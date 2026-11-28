@@ -56,10 +56,10 @@ git pull --ff-only origin dev
 git switch -c 'feat/#12-attendance-export'
 ```
 
-커밋과 PR 제목은 `type: 설명 (#이슈번호)` 형식입니다. 예: `chore: GitHub 워크플로우 구축 (#3)`.
+커밋은 `type: 설명 (#이슈번호)` 형식입니다. 예: `chore: GitHub 워크플로우 구축 (#3)`. 이슈·PR 제목은 `[Type] 내용` 형식입니다. 예: `[Chore] GitHub 워크플로우 구축`.
 일반 PR은 `dev`를 대상으로 만들고 템플릿에 목적, 영향, 이슈, 검증 결과, UI 전후, 리뷰 집중 사항을 작성합니다.
-분할 PR은 `Refs #3`, 전체 완료 PR은 `Closes #3`로 연결합니다.
-기본 브랜치가 `main`이므로 `dev` 병합만으로 이슈 자동 종료를 기대하지 않습니다.
+PR 하나 = 이슈 하나로, 본문에 `Closes #3` 1개로 연결합니다. 작업이 PR 여러 개로 나뉘면 하위 이슈로 나눕니다. `Refs`는 쓰지 않습니다.
+기본 브랜치가 `dev`이므로 `Closes`로 연결한 PR이 `dev`에 병합되면 이슈가 자동으로 닫힙니다.
 릴리즈 PR에는 포함 이슈, 주요 변경, 검증 결과를 정리합니다.
 hotfix는 main 병합 후 dev에도 반영 PR을 만들어 누락을 방지합니다.
 병합한 단기 브랜치만 삭제하고 main/dev는 유지합니다.
@@ -102,3 +102,15 @@ CI 장애는 실행 URL과 SHA를 기록한 뒤 수정 PR로 복구합니다. �
 - [setup-node 릴리즈](https://github.com/actions/setup-node/releases/tag/v7.0.0)
 - [Node.js 24.15.0 LTS](https://nodejs.org/en/blog/release/v24.15.0)
 - [CodeRabbit 설정](https://docs.coderabbit.ai/reference/configuration)
+
+## 협업 규칙
+
+브랜치·이슈·PR·리뷰는 engineering-playbook을 따른다.
+
+- 공통: conventions/issue-pr.md, conventions/git.md, conventions/code-review.md
+- 이 저장소의 차이: conventions/repos.md의 frontend_admin 행
+- 이슈 생성: engineering-playbook 저장소의 tools/new-issue.sh(playbook을 클론해 실행, 필수 6값), PR은 Closes 1개
+- AI 도구 사용: conventions/ai-usage.md
+  이 저장소 고유 규칙(여기에만 둠):
+- 커밋: `type: 설명 (#이슈번호)`(type은 feat fix docs style refactor test chore ci build perf revert), 훅 없음
+- PR 저장소별 확인: lint·format·check-types·build 4종 통과, UI 변경 시 전후 화면
