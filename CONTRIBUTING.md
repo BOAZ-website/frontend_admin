@@ -109,7 +109,7 @@ CI 장애는 실행 URL과 SHA를 기록한 뒤 수정 PR로 복구합니다. �
 
 - 공통: conventions/issue-pr.md, conventions/git.md, conventions/code-review.md
 - 이 저장소의 차이: conventions/repos.md의 frontend_admin 행
-- 이슈 생성: tools/new-issue.sh(필수 6값), PR은 Closes 1개
+- 이슈 생성: engineering-playbook 저장소의 tools/new-issue.sh(playbook을 클론해 실행, 필수 6값), PR은 Closes 1개
 - AI 도구 사용: conventions/ai-usage.md
   이 저장소 고유 규칙(여기에만 둠):
 - 커밋: `type: 설명 (#이슈번호)`(type은 feat fix docs style refactor test chore ci build perf revert), 훅 없음
