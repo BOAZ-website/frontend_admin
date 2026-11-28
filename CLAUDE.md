@@ -95,7 +95,7 @@ Tailwind CSS v4를 `@tailwindcss/vite` 플러그인으로 사용합니다. `post
 - 리뷰 반영은 그 PR 브랜치에만 커밋합니다. 그 변경을 다른 작업 브랜치로 병합해 옮기지 않습니다.
 - PR에 충돌이 표시되거나 `dev`의 새 변경이 필요할 때 `git fetch origin && git merge origin/dev`로 최신 `dev`를 작업 브랜치에 병합하고, 충돌을 푼 뒤 이어서 작업합니다. `git pull`은 개인 설정에 따라 rebase되거나 멈추므로 쓰지 않습니다. rebase와 강제 푸시는 쓰지 않습니다.
 - 다음 일은 하기 전에 사용자에게 묻습니다: 작업 브랜치 위에 브랜치 만들기, 작업 브랜치끼리 병합하기, 강제 푸시, `main`·`dev`에 직접 커밋·푸시하기.
-- 이슈 제목은 `[type][작업 이름] 할 일`, PR 제목은 `type: [작업 이름] 한 일 (#이슈번호)` 형식입니다(`README.md` "이름 규칙"). 작업 이름은 WBS 티켓이면 티켓의 한국어 이름, 아니면 바뀌는 영역의 한국어 이름이고, 티켓 ID는 본문에 적습니다.
+- 이슈 제목은 `[Type] [작업 이름] 할 일`, PR 제목은 `[Type] [작업 이름] 한 일` 형식입니다(`README.md` "이름 규칙"). 작업 이름은 WBS 티켓이면 티켓의 한국어 이름, 아니면 바뀌는 영역의 한국어 이름이고, 티켓 ID는 본문에 적습니다.
 - 이슈는 `README.md` "이슈와 PR" 절의 기준에 맞을 때만 만듭니다. 리뷰 반영이나 작은 후속 작업으로 새 이슈를 만들지 않고, 같은 티켓 이슈가 있으면 그 이슈를 씁니다. 티켓 하나에 이슈 하나가 기본이며, 나눠야 할 것 같으면 운영진과 정하도록 사용자에게 알리고 나눈 이슈 번호는 진행 현황표에 모두 적습니다. 새 이슈가 필요해 보이면 만들기 전에 사용자에게 묻습니다.
 
 ## 작성 관례
@@ -124,8 +124,14 @@ Notion 문서, PR·이슈 본문, 저장소 안 문서를 쓰거나 고칠 때 �
 - 연결된 Notion 티켓이 있으면 템플릿의 첫 섹션(개요·목적 등) 안에 링크를 적습니다.
 - 고치지 않는 것: 회의 발언 기록 원문, 외부 자료 인용, 코드 블록, 다른 문서가 링크하는 파일·폴더 이름
 
-## 이슈와 PR 생성(engineering-playbook `conventions/issue-pr.md`)
+## 협업 규칙
 
-- 개발 작업은 GitHub 이슈를 먼저 만들고 Notion 티켓을 만든다. 이슈는 engineering-playbook `tools/new-issue.sh`로 만든다. Assignee, 작업 종류 라벨, Type, Priority, 보드("BOAZ-website project") 편입, Project 6개가 필수이며 스크립트가 한 번에 지정한다
-- PR 하나 = 이슈 하나. PR 본문에 `Closes #번호`를 적는다. 작업이 PR 여러 개로 나뉘면 `tools/new-issue.sh -p 상위번호`로 하위 이슈를 만들고 PR마다 하위 이슈 하나를 닫는다
-- PR은 Assignee(작성자)와 Reviewer(작성자가 아닌 사람 1명 이상)를 반드시 지정한다
+브랜치·이슈·PR·리뷰는 engineering-playbook을 따른다.
+
+- 공통: conventions/issue-pr.md, conventions/git.md, conventions/code-review.md
+- 이 저장소의 차이: conventions/repos.md의 frontend_admin 행
+- 이슈 생성: tools/new-issue.sh(필수 6값), PR은 Closes 1개
+- AI 도구 사용: conventions/ai-usage.md
+  이 저장소 고유 규칙(여기에만 둠):
+- 커밋: `type: 설명 (#이슈번호)`(type은 feat fix docs style refactor test chore ci build perf revert), 훅 없음
+- PR 저장소별 확인: lint·format·check-types·build 4종 통과, UI 변경 시 전후 화면
