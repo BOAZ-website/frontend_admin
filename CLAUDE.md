@@ -120,7 +120,7 @@ Tailwind CSS v4를 `@tailwindcss/vite` 플러그인으로 사용합니다. `post
 `README.md` "브랜치" 절이 기준입니다. AI 도구로 작업할 때 특히 지킬 것만 적습니다.
 
 - 리뷰 반영은 그 PR 브랜치에만 커밋합니다. 그 변경을 다른 작업 브랜치로 병합해 옮기지 않습니다.
-- `dev`의 새 변경이 필요할 때 `git pull`은 개인 설정에 따라 rebase되거나 멈추므로 쓰지 않고, `git fetch origin +refs/heads/dev:refs/remotes/origin/dev && git merge origin/dev`를 씁니다.
+- `dev`의 새 변경이 필요할 때 `git pull`은 개인 설정에 따라 rebase되거나 멈추므로 쓰지 않고, `git fetch origin +refs/heads/dev:refs/remotes/origin/dev && git merge --ff origin/dev`를 씁니다.
 - 다음 일은 하기 전에 사용자에게 묻습니다: 작업 브랜치 위에 브랜치 만들기, 작업 브랜치끼리 병합하기, 강제 푸시, `main`·`dev`에 직접 커밋·푸시하기.
 - 이슈 제목은 `[Type] [작업 이름] 할 일`, PR 제목은 `[Type] [작업 이름] 한 일` 형식입니다(`README.md` "이름 규칙"). 작업 이름은 WBS 티켓이면 티켓의 한국어 이름, 아니면 바뀌는 영역의 한국어 이름이고, 티켓 ID는 본문에 적습니다.
 - 이슈는 `README.md` "이슈와 PR" 절의 기준에 맞을 때만 만듭니다. 리뷰 반영이나 작은 후속 작업으로 새 이슈를 만들지 않고, 같은 티켓 이슈가 있으면 그 이슈를 씁니다. 티켓 하나에 이슈 하나가 기본이며, 나눠야 할 것 같으면 운영진과 정하도록 사용자에게 알리고 나눈 이슈 번호는 진행 현황표에 모두 적습니다. 새 이슈가 필요해 보이면 만들기 전에 사용자에게 묻습니다.

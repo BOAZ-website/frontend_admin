@@ -45,9 +45,8 @@
 - 긴급 수정은 `main`에 병합한 뒤 `dev`에도 PR로 반영합니다.
 
 ```sh
-# 받을 브랜치를 명시해 fetch 설정과 관계없이 origin/dev를 갱신합니다(engineering-playbook conventions/git.md)
-git fetch origin +refs/heads/dev:refs/remotes/origin/dev
-git switch -c 'feat/#12-attendance-export' origin/dev
+# 받을 브랜치를 명시해 fetch 설정과 관계없이 origin/dev를 갱신하고, 받기에 실패하면 멈춥니다(engineering-playbook conventions/git.md)
+git fetch origin +refs/heads/dev:refs/remotes/origin/dev && git switch --no-track -c 'feat/#12-attendance-export' origin/dev
 # 처음 푸시할 때 원격 브랜치를 만들고 연결합니다
 git push -u origin 'feat/#12-attendance-export'
 ```
@@ -62,9 +61,8 @@ git push -u origin 'feat/#12-attendance-export'
 
 ```sh
 git switch 'feat/#12-attendance-export'
-# 개인 pull 설정(pull.rebase, pull.ff)과 관계없이 병합만 하도록 두 명령으로 나눕니다(engineering-playbook conventions/git.md)
-git fetch origin +refs/heads/dev:refs/remotes/origin/dev
-git merge origin/dev
+# 개인 pull·merge 설정과 관계없이 받은 뒤 병합만 하고, 받기에 실패하면 멈춥니다(engineering-playbook conventions/git.md)
+git fetch origin +refs/heads/dev:refs/remotes/origin/dev && git merge --ff origin/dev
 # 충돌이 나면 파일을 고친 뒤: git add <파일> && git commit
 git push
 ```

@@ -51,9 +51,8 @@ Prettier는 앱 코드, 설정, 협업 문서를 검사하며 원본 디자인 �
 브랜치명에 `#`가 있으므로 명령에서 따옴표로 감쌉니다.
 
 ```sh
-# 받을 브랜치를 명시해 fetch 설정과 관계없이 origin/dev를 갱신합니다(engineering-playbook conventions/git.md)
-git fetch origin +refs/heads/dev:refs/remotes/origin/dev
-git switch -c 'feat/#12-attendance-export' origin/dev
+# 받을 브랜치를 명시해 fetch 설정과 관계없이 origin/dev를 갱신하고, 받기에 실패하면 멈춥니다(engineering-playbook conventions/git.md)
+git fetch origin +refs/heads/dev:refs/remotes/origin/dev && git switch --no-track -c 'feat/#12-attendance-export' origin/dev
 ```
 
 커밋은 `type: 설명 (#이슈번호)` 형식입니다. 예: `chore: GitHub 워크플로우 구축 (#3)`. 이슈·PR 제목은 `[Type] 내용` 형식입니다. 예: `[Chore] GitHub 워크플로우 구축`.
