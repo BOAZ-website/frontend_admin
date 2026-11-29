@@ -161,4 +161,5 @@ Notion 문서, PR·이슈 본문, 저장소 안 문서를 쓰거나 고칠 때 �
 | AI 도구 사용   | `conventions/ai-usage.md`                                                                                                   |
 
 - 이 저장소의 Project 기본값: 관리자 페이지 개발
+
 <!-- playbook-block:end -->
