@@ -50,6 +50,8 @@ Prettier는 앱 코드, 설정, 협업 문서를 검사하며 원본 디자인 �
 `style`은 포맷 변경이며 화면 디자인 변경은 `feat` 또는 `fix`로 구분합니다.
 브랜치명에 `#`가 있으므로 명령에서 따옴표로 감쌉니다.
 
+아래 `git` 명령은 `&&`로 받기와 다음 명령을 잇습니다. Git Bash나 PowerShell 7 이상에서 실행합니다(Windows PowerShell 5.1은 `&&`를 지원하지 않음).
+
 ```sh
 # 받을 브랜치를 명시해 fetch 설정과 관계없이 origin/dev를 갱신하고, 받기에 실패하면 멈춥니다(engineering-playbook conventions/git.md)
 git fetch origin +refs/heads/dev:refs/remotes/origin/dev && git switch --no-track -c 'feat/#12-attendance-export' origin/dev
