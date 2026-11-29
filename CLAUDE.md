@@ -147,17 +147,18 @@ Notion 문서, PR·이슈 본문, 저장소 안 문서를 쓰거나 고칠 때 �
 - PR 저장소별 확인: lint·format·check-types·build 4종 통과, UI 변경 시 전후 화면
 
 <!-- playbook-block:start 2026-11-29 -->
+
 ## 작업별로 먼저 읽을 playbook 문서
 
 규칙은 아래 문서에만 있다. 이 파일에 기준을 복사하지 않는다. 해당 작업을 하기 전에 그 절을 읽고 따른다.
 
-| 작업 | 먼저 읽을 곳(`../engineering-playbook/` 기준) |
-|---|---|
-| 이슈 만들기 | `conventions/issue-pr.md` "이슈", "분류 방식", "분류 기준". 이슈는 `gh issue create`가 아니라 `tools/new-issue.sh`로 만든다 |
-| 브랜치·커밋 | `conventions/git.md`, 이 저장소 값은 `conventions/repos.md`의 이 저장소 행 |
-| PR 올리기·머지 | `conventions/issue-pr.md` "PR 제목과 이슈 연결", "PR", "체크리스트 완료와 머지·종료" |
-| 리뷰 | `conventions/code-review.md` |
-| AI 도구 사용 | `conventions/ai-usage.md` |
+| 작업           | 먼저 읽을 곳(`../engineering-playbook/` 기준)                                                                               |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| 이슈 만들기    | `conventions/issue-pr.md` "이슈", "분류 방식", "분류 기준". 이슈는 `gh issue create`가 아니라 `tools/new-issue.sh`로 만든다 |
+| 브랜치·커밋    | `conventions/git.md`, 이 저장소 값은 `conventions/repos.md`의 이 저장소 행                                                  |
+| PR 올리기·머지 | `conventions/issue-pr.md` "PR 제목과 이슈 연결", "PR", "체크리스트 완료와 머지·종료"                                        |
+| 리뷰           | `conventions/code-review.md`                                                                                                |
+| AI 도구 사용   | `conventions/ai-usage.md`                                                                                                   |
 
 - 이 저장소의 Project 기본값: 관리자 페이지 개발
 <!-- playbook-block:end -->
