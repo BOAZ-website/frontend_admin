@@ -44,12 +44,18 @@
 - 작업 브랜치는 최신 `dev`에서 만듭니다. 긴급 수정만 `main`에서 만듭니다.
 - 긴급 수정은 `main`에 병합한 뒤 `dev`에도 PR로 반영합니다.
 
-아래 `git` 명령은 `&&`로 받기와 다음 명령을 잇습니다. Git Bash나 PowerShell 7 이상에서 실행합니다(Windows PowerShell 5.1은 `&&`를 지원하지 않음).
+아래 명령은 bash(Git Bash, macOS 터미널)와 PowerShell 7 이상용입니다. Windows에 기본으로 깔린 Windows PowerShell 5.1은 `&&`를 지원하지 않으므로 그 아래 `powershell` 블록을 씁니다(engineering-playbook `conventions/git.md`).
 
 ```sh
 # 받을 브랜치를 명시해 fetch 설정과 관계없이 origin/dev를 갱신하고, 받기에 실패하면 멈춥니다(engineering-playbook conventions/git.md)
 git fetch origin +refs/heads/dev:refs/remotes/origin/dev && git switch --no-track -c 'feat/#12-attendance-export' origin/dev
 # 처음 푸시할 때 원격 브랜치를 만들고 연결합니다
+git push -u origin 'feat/#12-attendance-export'
+```
+
+```powershell
+# Windows PowerShell 5.1: 받기에 실패하면 브랜치를 만들지 않습니다
+git fetch origin +refs/heads/dev:refs/remotes/origin/dev; if ($LASTEXITCODE -eq 0) { git switch --no-track -c 'feat/#12-attendance-export' origin/dev }
 git push -u origin 'feat/#12-attendance-export'
 ```
 
@@ -66,6 +72,13 @@ git switch 'feat/#12-attendance-export'
 # 개인 pull·merge 설정과 관계없이 받은 뒤 병합만 하고, 받기에 실패하면 멈춥니다(engineering-playbook conventions/git.md)
 git fetch origin +refs/heads/dev:refs/remotes/origin/dev && git merge --ff origin/dev
 # 충돌이 나면 파일을 고친 뒤: git add <파일> && git commit
+git push
+```
+
+```powershell
+# Windows PowerShell 5.1: 받기에 실패하면 병합하지 않습니다
+git switch 'feat/#12-attendance-export'
+git fetch origin +refs/heads/dev:refs/remotes/origin/dev; if ($LASTEXITCODE -eq 0) { git merge --ff origin/dev }
 git push
 ```
 
