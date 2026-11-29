@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-<!-- playbook-block:start 2026-11-29d -->
+<!-- playbook-block:start 2026-11-29f -->
 
 ## 필수: engineering-playbook 먼저 받기
 
@@ -11,24 +11,72 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   (
     set -e
     P=../engineering-playbook
-    [ -d "$P" ] || git clone https://github.com/BOAZ-website/engineering-playbook.git "$P"
-    url=$(git -C "$P" remote get-url origin)
-    [ "${url%.git}" = https://github.com/BOAZ-website/engineering-playbook ] || { echo "중단: origin이 공식 저장소가 아님($url)"; exit 1; }
-    git -C "$P" fetch origin +refs/heads/main:refs/remotes/origin/main
-    want=$(git -C "$P" rev-parse refs/remotes/origin/main)
-    git -C "$P" switch -q main
-    git -C "$P" merge -q --ff-only "$want"
-    [ "$(git -C "$P" rev-parse HEAD)" = "$want" ] || { echo "중단: HEAD가 공식 main과 다름"; exit 1; }
-    [ -z "$(git -C "$P" status --porcelain -uno)" ] || { echo "중단: 수정한 파일이 있음"; exit 1; }
-    [ -z "$(git -C "$P" ls-files -v | grep '^[a-zS] ')" ] || { echo "중단: 변경을 숨기는 표시(assume-unchanged·skip-worktree)가 있음"; exit 1; }
+    fail() { echo "중단: $1" >&2; exit 1; }
+    [ -d "$P" ] || git clone -q https://github.com/BOAZ-website/engineering-playbook.git "$P" || fail "클론 실패"
+    cdup=$(git -C "$P" rev-parse --show-cdup) || fail "저장소를 읽지 못함"
+    [ -z "$cdup" ] || fail "${P}가 저장소 최상위 폴더가 아님"
+    url=$(git -C "$P" remote get-url origin) || fail "origin을 읽지 못함"
+    u=${url%/}; u=${u%.git}
+    case "$u" in
+      https://github.com/BOAZ-website/engineering-playbook|git@github.com:BOAZ-website/engineering-playbook|ssh://git@github.com/BOAZ-website/engineering-playbook) ;;
+      *) fail "origin이 공식 저장소가 아님(허용: https://github.com/BOAZ-website/engineering-playbook, git@github.com:BOAZ-website/engineering-playbook, ssh://git@github.com/BOAZ-website/engineering-playbook)" ;;
+    esac
+    hidden() {
+      lf=$(git -C "$P" ls-files -v) || fail "파일 목록을 읽지 못함"
+      rc=0; printf '%s\n' "$lf" | LC_ALL=C grep -q '^[a-zS] ' || rc=$?
+      [ "$rc" -ne 0 ] || fail "변경을 숨기는 표시(assume-unchanged·skip-worktree)가 있음"
+      [ "$rc" -eq 1 ] || fail "검사 실패(grep 종료 코드 $rc)"
+    }
+    st=$(git -C "$P" status --porcelain -uno) || fail "상태를 읽지 못함"
+    [ -z "$st" ] || fail "수정한 파일이 있음"
+    hidden
+    git -C "$P" fetch -q origin +refs/heads/main:refs/remotes/origin/main || fail "받기 실패"
+    want=$(git -C "$P" rev-parse --verify refs/remotes/origin/main) || fail "origin/main을 읽지 못함"
+    git -C "$P" switch -q main || fail "main으로 바꾸지 못함"
+    git -C "$P" merge -q --ff-only "$want" || fail "main을 공식 main으로 맞추지 못함"
+    head=$(git -C "$P" rev-parse --verify HEAD) || fail "HEAD를 읽지 못함"
+    [ "$head" = "$want" ] || fail "HEAD가 공식 main과 다름"
+    st=$(git -C "$P" status --porcelain -uno) || fail "상태를 읽지 못함"
+    [ -z "$st" ] || fail "수정한 파일이 있음"
+    hidden
     echo "확인 완료: $want"
   )
   ```
-- 확인 기준: 명령이 `확인 완료`를 출력하고 종료 코드 0으로 끝났을 때만 그 내용을 따른다. 어느 단계든 실패하면 그 자리에서 멈추고 0이 아닌 종료 코드를 낸다(origin이 공식 저장소가 아니면 받기 전에 멈춰 기존 `main`을 바꾸지 않음).
+- 확인 기준: 명령이 `확인 완료`를 출력하고 종료 코드 0으로 끝났을 때만 그 내용을 따른다. 어느 단계든 실패하면 그 자리에서 멈추고 0이 아닌 종료 코드를 낸다. `../engineering-playbook`이 저장소 최상위 폴더가 아니거나 origin이 공식 저장소가 아니거나 수정한 파일·변경을 숨기는 표시가 있으면 받기 전에 멈춰 기존 `main`을 바꾸지 않는다.
+- 공식 저장소 주소로 인정하는 것은 `https://github.com/BOAZ-website/engineering-playbook`, `git@github.com:BOAZ-website/engineering-playbook`, `ssh://git@github.com/BOAZ-website/engineering-playbook` 세 가지(끝의 `.git`, `/`는 있어도 됨)뿐이다. 포크나 다른 주소로 받은 폴더는 기준으로 쓰지 않는다.
 - 브랜치·커밋·이슈·PR·리뷰·권한·문서 작성을 포함한 모든 개발 규칙은 engineering-playbook의 지침을 따른다. 이 파일과 playbook 내용이 다르면 playbook이 우선한다.
 - AI 도구는 위 확인 기준을 만족하지 못하면 개발 작업(코드 수정, 커밋, 이슈·PR 생성)을 시작하지 않고 사용자에게 알린다. playbook 없이 AI로 개발할 수 없다.
+- 파일 수정, 커밋, 푸시, 이슈·PR 생성, 댓글·리뷰 게시를 하지 않는 읽기·리뷰·질문 답변은 위 확인 없이 할 수 있다. 읽기 전용 환경에서는 받기 명령을 실행하지 않는다.
+- 확인 없이 한 리뷰는 playbook 기준을 확인하지 못했음을 결과에 밝히고, playbook 규칙 위반 여부는 단정하지 않는다. 결과를 댓글로 올리거나 파일을 고치려면 먼저 위 확인 기준을 만족해야 한다.
 
 <!-- playbook-block:end -->
+
+<!-- playbook-block:start 2026-11-29e -->
+
+## 작업별로 먼저 읽을 playbook 문서
+
+공통 규칙은 아래 문서에만 있고 이 파일에 복사하지 않는다. 이 저장소 고유 규칙은 아래 "협업 규칙" 절에만 둔다. 해당 작업을 하기 전에 표의 문서와 "협업 규칙" 절을 함께 읽고 따른다.
+
+| 작업                                       | 먼저 읽을 곳(`../engineering-playbook/` 기준)                                                                               |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| 이슈 만들기                                | `conventions/issue-pr.md` "이슈", "분류 방식", "분류 기준". 이슈는 `gh issue create`가 아니라 `tools/new-issue.sh`로 만든다 |
+| 브랜치·커밋                                | `conventions/git.md`, 이 저장소 값은 `conventions/repos.md`의 이 저장소 행                                                  |
+| PR 올리기·머지                             | `conventions/issue-pr.md` "PR 제목과 이슈 연결", "PR", "체크리스트 완료와 머지·종료"                                        |
+| 리뷰                                       | `conventions/code-review.md`                                                                                                |
+| 문서 작성(README, 주석, 이슈·PR 본문 포함) | `conventions/doc-writing.md`                                                                                                |
+| AI 도구 사용                               | `conventions/ai-usage.md`                                                                                                   |
+
+- 이 저장소의 Project 기본값: 관리자 페이지 개발
+
+<!-- playbook-block:end -->
+
+## 협업 규칙
+
+이 저장소에만 있는 규칙이다. 공통 규칙은 위 "작업별로 먼저 읽을 playbook 문서"를 따른다.
+
+- 커밋: `type: 설명 (#이슈번호)`(type은 feat fix docs style refactor test chore ci build perf revert), 훅 없음
+- PR 저장소별 확인: lint·format·check-types·build 4종 통과, UI 변경 시 전후 화면
+- 이 저장소 고유 규칙은 이 절 말고도 아래 "브랜치 관례"(리뷰 반영·`dev` 반영·사용자 확인이 필요한 작업, 이슈·PR 제목의 작업 이름)와 "작성 관례"(WBS 진행 현황표 갱신) 절에 있다. 작업 전에 함께 읽는다
 
 ## 프로젝트 성격
 
@@ -133,34 +181,3 @@ Tailwind CSS v4를 `@tailwindcss/vite` 플러그인으로 사용합니다. `post
   - 플랫폼 기반(PLT) 티켓의 완료: 티켓 Acceptance를 모두 충족함
 - `tsconfig.app.json`에 `noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax`, `erasableSyntaxOnly`가 켜져 있습니다. 사용하지 않는 매개변수는 기존 코드처럼 `_onToggleRole`, `_sIdx`와 같이 밑줄 접두사를 붙여 처리하고, 타입 임포트는 반드시 `import type`으로 작성해야 합니다.
 - 코드를 쓰고 고칠 때는 [`docs/04-code-style.md`](docs/04-code-style.md)의 규칙을 따릅니다. 이 파일과 그 문서가 다르면 그 문서를 따릅니다. 리뷰 코멘트와 PR 본문에서는 그 문서의 규칙 ID(`R7-1` 등)로 가리킵니다.
-
-## 협업 규칙
-
-브랜치·이슈·PR·리뷰는 engineering-playbook을 따른다.
-
-- 공통: conventions/issue-pr.md, conventions/git.md, conventions/code-review.md
-- 이 저장소의 차이: conventions/repos.md의 frontend_admin 행
-- 이슈 생성: engineering-playbook 저장소의 tools/new-issue.sh(playbook을 클론해 실행, 필수 6값), PR은 Closes 1개
-- AI 도구 사용: conventions/ai-usage.md
-  이 저장소 고유 규칙(여기에만 둠):
-- 커밋: `type: 설명 (#이슈번호)`(type은 feat fix docs style refactor test chore ci build perf revert), 훅 없음
-- PR 저장소별 확인: lint·format·check-types·build 4종 통과, UI 변경 시 전후 화면
-
-<!-- playbook-block:start 2026-11-29b -->
-
-## 작업별로 먼저 읽을 playbook 문서
-
-규칙은 아래 문서에만 있다. 이 파일에 기준을 복사하지 않는다. 해당 작업을 하기 전에 그 절을 읽고 따른다.
-
-| 작업                                       | 먼저 읽을 곳(`../engineering-playbook/` 기준)                                                                               |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| 이슈 만들기                                | `conventions/issue-pr.md` "이슈", "분류 방식", "분류 기준". 이슈는 `gh issue create`가 아니라 `tools/new-issue.sh`로 만든다 |
-| 브랜치·커밋                                | `conventions/git.md`, 이 저장소 값은 `conventions/repos.md`의 이 저장소 행                                                  |
-| PR 올리기·머지                             | `conventions/issue-pr.md` "PR 제목과 이슈 연결", "PR", "체크리스트 완료와 머지·종료"                                        |
-| 리뷰                                       | `conventions/code-review.md`                                                                                                |
-| 문서 작성(README, 주석, 이슈·PR 본문 포함) | `conventions/doc-writing.md`                                                                                                |
-| AI 도구 사용                               | `conventions/ai-usage.md`                                                                                                   |
-
-- 이 저장소의 Project 기본값: 관리자 페이지 개발
-
-<!-- playbook-block:end -->
