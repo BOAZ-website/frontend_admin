@@ -50,10 +50,16 @@ Prettier는 앱 코드, 설정, 협업 문서를 검사하며 원본 디자인 �
 `style`은 포맷 변경이며 화면 디자인 변경은 `feat` 또는 `fix`로 구분합니다.
 브랜치명에 `#`가 있으므로 명령에서 따옴표로 감쌉니다.
 
+아래 명령은 bash(Git Bash, macOS 터미널)와 PowerShell 7 이상용입니다. Windows에 기본으로 깔린 Windows PowerShell 5.1은 `&&`를 지원하지 않으므로 그 아래 `powershell` 블록을 씁니다(engineering-playbook `conventions/git.md`).
+
 ```sh
-git switch dev
-git pull --ff-only origin dev
-git switch -c 'feat/#12-attendance-export'
+# 받을 브랜치를 명시해 fetch 설정과 관계없이 origin/dev를 갱신하고, 받기에 실패하면 멈춥니다(engineering-playbook conventions/git.md)
+git fetch origin +refs/heads/dev:refs/remotes/origin/dev && git switch --no-track -c 'feat/#12-attendance-export' origin/dev
+```
+
+```powershell
+# Windows PowerShell 5.1: 받기에 실패하면 브랜치를 만들지 않습니다
+git fetch origin +refs/heads/dev:refs/remotes/origin/dev; if ($LASTEXITCODE -eq 0) { git switch --no-track -c 'feat/#12-attendance-export' origin/dev }
 ```
 
 커밋은 `type: 설명 (#이슈번호)` 형식입니다. 예: `chore: GitHub 워크플로우 구축 (#3)`. 이슈·PR 제목은 `[Type] 내용` 형식입니다. 예: `[Chore] GitHub 워크플로우 구축`.
