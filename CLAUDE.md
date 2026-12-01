@@ -153,9 +153,9 @@ Tailwind CSS v4를 `@tailwindcss/vite` 플러그인으로 사용합니다. `post
 
 `src/app/styles/index.css`가 `fonts.css` → `tailwind.css` → `theme.css` 순서로 임포트하는 구조이며, `tailwind.css`는 `source(none)`으로 자동 탐색을 끄고 `@source '../../**/*.{js,ts,jsx,tsx}'`로 스캔 범위를 명시합니다. 클래스가 적용되지 않는다면 이 `@source` 범위를 먼저 확인해야 합니다.
 
-모서리는 종류마다 하나로 맞춥니다: 입력칸·버튼·드롭다운은 `rounded-sm`, 표·카드·목록 상자는 `rounded-md`, 팝업 창은 `rounded-lg`입니다. 실제 크기는 `--radius`에서 계산되어 각각 6.5px·8.5px·10.5px입니다. 서류 평가 탭의 큰 패널(12px)과 지원자 상세 팝업(16px)은 #114에서 만드는 `rounded-panel`·`rounded-sheet`를 씁니다(클래스가 생기기 전에는 쓰지 않습니다). 완전히 둥근 `rounded-full`은 배지·프로필 사진과, 사이드바 현재 메뉴 표시선·밑줄 탭의 선택 막대에만 씁니다. `rounded-xl` 이상은 쓰지 않습니다. 기준은 `docs/04-code-style.md` 12-1절과 `docs/05-design-system.md` 6절입니다.
+모서리는 종류마다 하나로 맞춥니다: 입력칸·버튼·드롭다운은 `rounded-sm`, 표·카드·목록 상자는 `rounded-md`, 팝업 창과 사이드바 메뉴 항목은 `rounded-lg`입니다. 실제 크기는 `--radius`에서 계산되어 각각 6.5px·8.5px·10.5px입니다. 서류 평가 탭의 큰 패널(12px)과 지원자 상세 팝업(16px)은 #114에서 만드는 `rounded-panel`·`rounded-sheet`를 씁니다(클래스가 생기기 전에는 쓰지 않습니다). 완전히 둥근 `rounded-full`은 배지·프로필 사진과, 사이드바 현재 메뉴 표시선·밑줄 탭의 선택 막대에만 씁니다. `rounded-xl` 이상은 쓰지 않습니다. 기준은 `docs/04-code-style.md` 12-1절과 `docs/05-design-system.md` 6절입니다.
 
-`theme.css`에 `:root` CSS 변수(shadcn 계열 토큰과 `--sidebar-*`)가 정의되어 있고 `.dark` 블록도 있지만, 다크 모드 토글은 구현되어 있지 않습니다. 실제 화면은 대부분 Tailwind의 slate 계열 클래스를 직접 쓰며, 폰트는 Pretendard(`index.html`과 `fonts.css`에서 CDN으로 이중 로드)입니다.
+`theme.css`에 `:root` CSS 변수(shadcn 계열 토큰과 `--sidebar-*`)가 정의되어 있고 `.dark` 블록도 있지만, 다크 모드 토글은 구현되어 있지 않습니다. 실제 화면은 대부분 Tailwind의 slate 계열 클래스를 직접 쓰지만, 새 코드와 고치는 줄은 ADOPT-05 역할 클래스(`bg-background`, `text-muted-foreground` 등)를 씁니다(`docs/04-code-style.md` R12-6). `.dark` 블록은 ADOPT-05-06에 따라 지울 대상입니다. 폰트는 Pretendard(`index.html`과 `fonts.css`에서 CDN으로 이중 로드)입니다.
 
 ## 참고 문서
 
