@@ -206,13 +206,14 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 항목 | 값 | 출처 | 관리자 콘솔 지금 | 구분 |
 | --- | --- | --- | --- | --- |
 | 전체 바탕 | `#f8fafc` | `App.tsx:446` | 같음 | 임시 |
-| 사이드바 폭 | 240px(`w-60`) | `App.tsx:454` | 260px, 끌어서 조절 | 임시 |
+| 사이드바 폭 | `w-60`(기본 글자 14px에서 210px) | `App.tsx:454` | 260px, 끌어서 조절 | 임시 |
 | 사이드바 접기 동작과 모션 | 관리자 콘솔 지금 구현 유지(R12-19) | - | - | - |
-| 사이드바 브랜드 글자 | 15px semibold `sky-950` | `App.tsx:132` | `text-sm` semibold `slate-900` | 임시 |
+| 사이드바 브랜드 글자 | `text-sm`(14px) semibold `sky-950`. 서류 평가 앱은 15px이지만 글자 단계에 없어 14px로 둠 | `App.tsx:132` | `text-sm` semibold `slate-900` | 임시 |
 | 메뉴 그룹 제목 | 12px semibold `slate-500` | `App.tsx:416` | 10.5px bold 대문자 `slate-400` | 임시 |
-| 메뉴 항목 | 14px, 평소 medium `slate-600`, 현재 메뉴는 semibold `slate-900`·`slate-100` 바탕·왼쪽 3px `slate-700` 표시선 | `App.tsx:430`, `App.tsx:432` | `text-xs`, 현재 메뉴는 연한 파란 바탕 | 임시 |
-| 상단바 | 높이 56px(`h-14`), 흰 바탕, 아래 테두리 `slate-200/80` | `App.tsx:506` | 같음 | 임시 |
-| 상단바 제목 | 18px bold `slate-900` | `App.tsx:528` | 제목 대신 경로 표시(예: 출결 관리 > 출결 점수 집계) | 임시 |
+| 메뉴 항목 | `text-sm`(14px), 모서리 `rounded-lg`, 평소 medium `slate-600`, 현재 메뉴는 semibold `slate-900`·`slate-100` 바탕·왼쪽 3px `slate-700` 표시선(끝이 둥근 막대) | `App.tsx:430`, `App.tsx:432` | `text-xs`, 현재 메뉴는 연한 파란 바탕 | 임시 |
+| 상단바 | 높이 `h-14`(기본 글자 14px에서 49px), 흰 바탕, 아래 테두리 `slate-200/80` | `App.tsx:506` | 같음 | 임시 |
+| 상단바 사용자 이름 | `text-lg`(18px) bold `slate-900`, 앞에 본인 부문 캐릭터 그림 | `App.tsx:528` | `text-sm`, 앞에 사람 아이콘 | 임시 |
+| 상단바 왼쪽 | 서류 평가 앱에는 화면 제목·경로가 없음 | `App.tsx:506` | 경로 표시(예: 출결 관리 > 출결 점수 집계). 그대로 둠 | - |
 | 본문 여백 | `px-8 py-7` | `App.tsx:553` | 같음(`src/app/App.tsx`의 `main`) | 임시 |
 
 - 메뉴 구조: 서류 평가 앱은 2단계(그룹 → 화면)이고 관리자 콘솔은 3단계(섹션 → 그룹 → 화면)다. 3단계를 어떤 모양으로 보일지는 #114에서 정한다.
@@ -225,7 +226,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 기본 글자 | 14px(관리자 콘솔과 같음) | `src/app/styles/theme.css` |
 | 크기 단계 | 12·13·14·16·18·21·24px. 16px 기준 단위 `--u = 1rem × 16 / 14` | `review-design.css:848` |
 | 중간 단계(13px, 21px) | 서류 평가 화면에서만 쓰여 이름 붙은 단계로 두지 않음. #115에서 필요하면 그때 추가 | #111 결정 |
-| 관리자 콘솔 적용 | Tailwind 글자 단계(`text-xs` 12px ~ `text-2xl` 24px)와 R12-7 | #111 |
+| 관리자 콘솔 적용 | Tailwind 글자 단계(`text-xs` 12px ~ `text-2xl` 24px)와 R12-7. **#111이 머지된 뒤의 값**이다. 그 전에는 기본 글자 14px 기준이라 `text-xs`가 10.5px다 | #111 |
 | 굵기 | semibold를 주로 쓰고, 제목만 bold | `src/` 전체 `font-*` 사용 횟수 |
 
 ### 6-3. 색
@@ -236,15 +237,17 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 본문 글자(서류 평가 화면) | `#303236`, `#4b4d52` | `review-design.css:3`, `:10` | 임시 |
 | 보조 글자(서류 평가 화면) | `#85878c`, `#96989d` | `review-design.css:303`, `:372` | 임시. 아래 "대비" 참고 |
 | 테두리(서류 평가 화면) | `#e6e6e9`, `#ededee` | `review-design.css:18`, `:183` | 임시 |
-| 눌렀을 때 바탕 | `#f5f5f6` | `review-design.css:32` | 임시 |
-| 판정: 합격 | 글자 `#0f5132`, 바탕 `#def2e6` | `review-design.css:121`, `:549` | 임시 |
-| 판정: 보류 | 글자 `#7c4a03`, 바탕 `#fef3c7` | `review-design.css:124`, `:554` | 임시 |
-| 판정: 불합격 | 글자 `#8a1c32`, 바탕 `#fce4e6` | `review-design.css:127`, `:559` | 임시 |
+| 버튼에 마우스를 올렸을 때 바탕 | `#f5f5f6` | `review-design.css:32` | 임시 |
+| 선택된(눌린) 버튼 바탕 | `#ededf0` | `review-design.css:35` | 임시 |
+| 판정: 합격 | 글자 `#0f5132`, 바탕 `#def2e6` | `review-design.css:551`, `:549` | 임시 |
+| 판정: 보류 | 글자 `#7c4a03`, 바탕 `#fef3c7` | `review-design.css:556`, `:554` | 임시 |
+| 판정: 불합격 | 글자 `#8a1c32`, 바탕 `#fce4e6` | `review-design.css:561`, `:559` | 임시 |
 | 강조색 | 따로 두지 않음. 로고 쪽 `sky` 계열만 | `App.tsx:132` | - |
 | 표 안 상태 글자 색, 열 머리 색 | 관리자 콘솔 지금 구현 유지(R12-19) | - | - |
 
 - 대비: 보조 글자 `#85878c`(흰 바탕 약 3.6:1)와 `#96989d`(약 2.9:1)는 R12-7(읽어야 하는 글자는 `slate-500`, 약 4.8:1보다 진하게)에 못 미친다. 그래서 관리자 콘솔에서는 **읽어야 하는 보조 글자는 `slate-500` 이상으로 올리고, 꾸밈용 표시에만 서류 평가 앱 값을 쓴다**(2026-12-01 결정).
-- 판정 색은 #114에서 `theme.css` 변수로 두고 클래스로 쓴다(R12-4).
+- 판정 색은 평가 양식의 판정 버튼(`.review-choices`) 색이다. 서류 평가 앱 표 열 머리의 판정 색(`review-design.css:121`·`:124`·`:127`)은 가져오지 않는다(R12-19, 표는 관리자 콘솔 구현 유지).
+- 판정 색은 #114에서 `theme.css` 변수로 두고 클래스로 쓴다(R12-6).
 
 ### 6-4. 모서리와 그림자
 
@@ -252,20 +255,22 @@ const columns: DataTableColumn<RosterRow>[] = [
 | --- | --- | --- |
 | 입력칸·버튼 | `rounded-sm`(실제 6.5px) | `src/shared/ui/systemStyles.ts` |
 | 표·작은 카드 | `rounded-md`(실제 8.5px) | `src/` 전체에서 가장 많이 씀 |
-| 큰 패널(답변, 평가 양식, 목록 상자) | 12px, 테두리 `#ededee`, 그림자 없음 | `review-design.css:183`, `:208`, `:235`, `:321` |
-| 지원자 상세 팝업 | 16px | `review-design.css:157` |
+| 큰 패널(답변, 평가 양식, 목록 상자) | 12px(`rounded-panel`, #114에서 `theme.css`에 `--radius-panel`로 만듦), 테두리 `#ededee`, 그림자 없음 | `review-design.css:184`, `:208`, `:235`, `:322` |
+| 지원자 상세 팝업 | 16px(`rounded-sheet`, #114에서 `--radius-sheet`로 만듦) | `review-design.css:157` |
+| 사이드바 메뉴 항목 | `rounded-lg`(실제 10.5px) | `App.tsx:430` |
+| 현재 메뉴 표시선 | `rounded-full`(끝이 둥근 3px 막대) | `App.tsx:432` |
 | 그림자 | 서류 평가 화면 안은 그림자를 끔. 드롭다운·상세 팝업에만 그림자 | `review-design.css:22`, `:157` |
 
 ### 6-5. 화면 조각
 
 | 조각 | 값 | 출처 | 관리자 콘솔 지금 |
 | --- | --- | --- | --- |
-| 탭 | 밑줄 탭: 14px semibold, 탭 사이 32px(`gap-8`), 선택된 탭 아래 2px 막대 | `src/pages/recruiting-evaluation/ui/SegmentedTabs.tsx:32`, `:43`, `:47` | 알약 모양 탭(회색 상자 안의 흰 버튼) |
+| 탭 | 밑줄 탭: `text-sm`(14px) semibold, 선택된 탭 아래 2px 막대. 탭 사이는 목록 화면 `gap-8`, 지원자 상세 화면 12px | `src/pages/recruiting-evaluation/ui/SegmentedTabs.tsx:32`, `:43`, `:47`, `review-design.css:1291` | 알약 모양 탭(회색 상자 안의 흰 버튼) |
 | 글자 버튼 | 테두리·바탕 없음, `#475569` semibold | `review-design.css`(`.review-link-button`) | 테두리 버튼 |
 | 입력칸 | `systemStyles.ts`의 `FIELD_INPUT`, 안내 글자 `slate-500` | `src/shared/ui/systemStyles.ts:33` | 안내 글자 `slate-400` |
-| 알림(Toast) | `slate-800` 바탕 흰 글자, 3초 | `src/shared/ui/Toast.tsx:16`, `:19` | 실패는 `rose-700` |
-| 말풍선 | `#1e293b` 바탕, 11px, 모서리 4px | `review-design.css:1224` | `Tooltip.tsx` |
-| 키보드 포커스 | 입력칸을 뺀 모든 요소에 2px `#64748b`, 간격 2px. 표 행은 안쪽 | `src/app/styles/index.css:11`, `:16` | 브라우저 기본 1px 반투명 |
+| 알림(Toast) | `slate-800` 바탕 흰 글자, 3초. 성공은 `role="status"`, 실패는 `role="alert"` | `src/shared/ui/Toast.tsx:16`, `:19` | 실패는 `rose-700` |
+| 말풍선 | `#1e293b` 바탕, `text-xs`(12px), 모서리 `rounded-sm`. 서류 평가 앱은 11px·4px지만 R12-7(12px 이상)과 모서리 클래스에 맞춤. Esc로 닫히고, 마우스를 말풍선 위로 옮겨도 사라지지 않음 | `review-design.css:1224` | `Tooltip.tsx` |
+| 키보드 포커스 | 입력칸을 뺀 모든 요소에 2px `#64748b`, 간격 2px. 표 행은 안쪽. 입력칸은 포커스 때 테두리 `slate-500` 이상(서류 평가 앱 `slate-400`은 대비 약 2.6:1이라 올림) | `src/app/styles/index.css:11`, `:16`, `src/shared/ui/systemStyles.ts:33` | 서류 평가 탭은 2px `#555`(`src/app/styles/review-design.css:40`), 그 밖의 화면은 브라우저 기본 1px 반투명(`theme.css`의 `outline-ring/50`) |
 | 표 | 관리자 콘솔 지금 구현 유지(R12-19) | - | - |
 
 - 알림: 서류 평가 앱은 성공·실패 알림이 같은 색이다. 상태를 색만으로 구분하지 않도록, 실패 알림에는 문구("실패" 등)를 함께 둔다.
@@ -276,7 +281,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 항목 | 기준 |
 | --- | --- |
 | 글자 대비 | 읽어야 하는 글자는 바탕 대비 4.5:1 이상 |
-| 테두리·아이콘·포커스 대비 | 3:1 이상 |
+| 테두리·아이콘·포커스 대비 | 조작하거나 상태를 알아보는 데 필요한 경계(입력칸 테두리, 선택 표시), 아이콘, 포커스 표시는 3:1 이상. 구역을 나누는 장식용 구분선(패널 테두리 `#ededee` 등)은 이 기준에서 뺌 |
 | 키보드 | 마우스 없이 Tab·Enter·화살표만으로 사이드바의 모든 메뉴로 이동할 수 있고, 포커스가 어디 있는지 항상 보임 |
 | 비교 | 두 앱을 같은 화면 크기(1440×900)로 띄워, 같은 화면(서류 평가 목록, 평가 상세, 사이드바 펼침·접힘)을 캡처해 PR에 나란히 올림 |
 | 표 | 바꾸기 전과 표 스타일, 접을 때 넓어지는 모션이 같음(출결 점수 집계 화면에서 확인) |

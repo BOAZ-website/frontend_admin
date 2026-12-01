@@ -561,17 +561,18 @@ function readDraft(): ScoreRuleDraft | null {
 | 입력칸, 버튼, 드롭다운 | `rounded-sm` | 6.5px |
 | 표, 카드, 목록 상자 | `rounded-md` | 8.5px |
 | 팝업 창 | `rounded-lg` | 10.5px |
-| 서류 평가 탭의 큰 패널(답변, 평가 양식, 목록 상자) | #114에서 만드는 패널 모서리 클래스 | 12px |
-| 지원자 상세 팝업 | #114에서 만드는 상세 팝업 모서리 클래스 | 16px |
+| 사이드바 메뉴 항목 | `rounded-lg` | 10.5px |
+| 서류 평가 탭의 큰 패널(답변, 평가 양식, 목록 상자) | `rounded-panel`(#114에서 `theme.css`에 `--radius-panel: 12px`로 만듦) | 12px |
+| 지원자 상세 팝업 | `rounded-sheet`(#114에서 `--radius-sheet: 16px`로 만듦) | 16px |
 | 배지, 프로필 사진 | `rounded-full` | 둥근 끝 |
 
 - 실제 크기는 `theme.css`의 `--radius`(0.75rem, 기본 글자 14px에서 10.5px)에서 계산된 값이다(2026-12-01 개발 서버에서 잼). 서류 평가 앱도 같은 `theme.css`라 값이 같다.
-- 12px·16px는 서류 평가 앱(`review-design.css`)에서 가져온 값이다(`docs/05-design-system.md` 6절). 클래스가 생기기 전에는 쓰지 않는다.
+- 12px·16px는 서류 평가 앱(`review-design.css`)에서 가져온 값이다(`docs/05-design-system.md` 6절). `rounded-xl`(14.5px)로 대신하지 않고, `rounded-panel`·`rounded-sheet`가 생기기 전에는 쓰지 않는다.
 
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
-| R12-1 | **금지**: `rounded-xl` 이상(`rounded-2xl`, `rounded-3xl`)과 모서리 임의 값. 12px·16px는 위 표의 대상에만, #114에서 만드는 클래스로 씀 | 리뷰 |
-| R12-2 | **금지**: 배지·프로필 사진이 아닌 곳에 `rounded-full` | 리뷰 |
+| R12-1 | **금지**: `rounded-xl` 이상(`rounded-2xl`, `rounded-3xl`)과 모서리 임의 값. 12px·16px는 위 표의 대상에만 `rounded-panel`·`rounded-sheet`로 씀 | 리뷰 |
+| R12-2 | **금지**: 배지·프로필 사진이 아닌 곳에 `rounded-full`. 예외: 사이드바 현재 메뉴 표시선, 밑줄 탭의 선택 막대(끝이 둥근 막대) | 리뷰 |
 
 ### 12-2. 간격
 
@@ -590,7 +591,7 @@ function readDraft(): ScoreRuleDraft | null {
 | R12-8 | **반드시** 서체는 Pretendard 하나이고, 아이디·코드만 고정폭 서체를 씀. **금지**: 새 서체를 들이는 것 | 리뷰 |
 | R12-9 | **반드시** 표·목록·폼은 왼쪽 정렬, 숫자는 오른쪽 정렬 | 리뷰 |
 | R12-10 | **금지**: 그라데이션, 반투명 흐림 효과(`backdrop-blur`), 이모지 장식, 뜻 없는 장식 아이콘. 그림자는 팝업·드롭다운처럼 떠 있는 것에만 씀 | 리뷰 |
-| R12-18 | **반드시** 키보드(Tab)로 옮긴 포커스는 2px `#64748b` 윤곽선과 2px 간격으로 보임(서류 평가 앱 `src/app/styles/index.css`와 같음). 글자 입력칸은 테두리 색으로 포커스를 보임 | 리뷰 |
+| R12-18 | **반드시** 키보드(Tab)로 옮긴 포커스는 2px `#64748b` 윤곽선과 2px 간격으로 보임(서류 평가 앱 `src/app/styles/index.css`와 같음). 글자 입력칸은 포커스 때 테두리를 `slate-500` 이상으로 바꿔 보임(바탕 대비 3:1 이상). 서류 평가 탭의 `src/app/styles/review-design.css` 포커스 규칙(2px `#555`)은 #114에서 이 규칙으로 바꿈 | 리뷰 |
 | R12-19 | **반드시** 표는 관리자 콘솔의 지금 구현을 유지함: 표 컴포넌트(`shared/ui/table/`), 표 클래스(`systemStyles.ts`의 `TABLE_BOX`·`TH_CLASS`·`TD_CLASS`·`ROW_CLASS`), 열 머리 색, 칸 안 상태 글자 색. 사이드바를 접거나 분할 화면(`SplitView.tsx`)의 패널을 닫을 때 표가 넓어지는 동작과 모션도 유지함. **금지**: 서류 평가 앱 표 모양으로 바꾸는 것 | 리뷰 |
 
 ### 12-4. 팝업
