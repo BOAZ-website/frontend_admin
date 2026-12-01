@@ -161,44 +161,49 @@
     font-size: var(--font-size);
   }
 
+  /*
+   * 기본 요소(제목, label, button, input)는 글자 크기 클래스가 없을 때 쓰는 크기다.
+   * 위 글자 단계(--text-*)를 16px 기준으로 바꿔도 이 요소들은 서류 평가 앱과 같은 크기로 두려고,
+   * Tailwind 기본 rem 값(기본 글자 14px 기준)을 직접 적는다(#111).
+   */
   h1 {
-    font-size: var(--text-2xl);
+    font-size: 1.5rem;
     font-weight: var(--font-weight-medium);
     line-height: 1.5;
   }
 
   h2 {
-    font-size: var(--text-xl);
+    font-size: 1.25rem;
     font-weight: var(--font-weight-medium);
     line-height: 1.5;
   }
 
   h3 {
-    font-size: var(--text-lg);
+    font-size: 1.125rem;
     font-weight: var(--font-weight-medium);
     line-height: 1.5;
   }
 
   h4 {
-    font-size: var(--text-base);
+    font-size: 1rem;
     font-weight: var(--font-weight-medium);
     line-height: 1.5;
   }
 
   label {
-    font-size: var(--text-base);
+    font-size: 1rem;
     font-weight: var(--font-weight-medium);
     line-height: 1.5;
   }
 
   button {
-    font-size: var(--text-base);
+    font-size: 1rem;
     font-weight: var(--font-weight-medium);
     line-height: 1.5;
   }
 
   input {
-    font-size: var(--text-base);
+    font-size: 1rem;
     font-weight: var(--font-weight-normal);
     line-height: 1.5;
   }
