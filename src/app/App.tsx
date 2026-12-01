@@ -456,6 +456,8 @@ export default function App() {
 
   /** 바닥글의 취소: 비밀번호 칸을 접고, 키보드 사용자가 제자리에 있도록 펼침 버튼으로 포커스를 돌린다. */
   function cancelMyPassword() {
+    // 저장 요청은 이미 보냈으므로 접어도 취소되지 않는다. 결과가 나올 때까지 막는다.
+    if (isSavingMyPw) return;
     collapseMyPassword();
     window.setTimeout(() => myPwToggleRef.current?.focus());
   }
@@ -467,8 +469,9 @@ export default function App() {
     collapseMyPassword();
   }
 
-  /** 닫기 버튼·Escape·바깥 누르기. 입력한 비밀번호가 있으면 먼저 확인한다(R12-14). */
+  /** 닫기 버튼·Escape·바깥 누르기. 입력한 비밀번호가 있으면 먼저 확인한다(R12-14). 저장 중에는 닫지 않는다(닫아도 변경은 취소되지 않음). */
   function requestCloseMyProfile() {
+    if (isSavingMyPw) return;
     const hasInput = myCurrentPw !== '' || myNewPw !== '' || myConfirmPw !== '';
     if (hasInput && !window.confirm('입력한 내용을 저장하지 않고 닫을까요?')) return;
     closeMyProfile();
@@ -1040,16 +1043,18 @@ export default function App() {
                     <button
                       type="button"
                       onClick={cancelMyPassword}
-                      className="h-10 cursor-pointer rounded-sm bg-slate-100 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600"
+                      disabled={isSavingMyPw}
+                      className="h-10 cursor-pointer rounded-sm bg-slate-100 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       취소
                     </button>
                     <button
                       type="submit"
                       disabled={isSavingMyPw}
+                      aria-busy={isSavingMyPw}
                       className={`h-10 cursor-pointer rounded-sm text-sm font-bold transition-colors ${myTrackButtonClass} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600 disabled:cursor-not-allowed disabled:opacity-50`}
                     >
-                      변경
+                      {isSavingMyPw ? '변경 중…' : '변경'}
                     </button>
                   </div>
                 </form>
