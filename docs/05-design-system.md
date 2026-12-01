@@ -174,7 +174,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 
 | 단계 | 할 일 | 이 저장소에서 하는 것 | 완료 확인 |
 | --- | --- | --- | --- |
-| 1. 값 정리 | 화면의 직접 색(`slate-*`, hex)을 역할 이름(`bg-background`, `text-muted-foreground`, `bg-primary` 등)으로 바꿈 | `theme.css`의 `:root` 값을 확정하고(`--primary`와 `--destructive`가 같은 `#ef4444`인 문제, `--radius` 0.75rem 계산값과 12-1절 4·6·8px 차이 정리) 화면 클래스를 바꿈. 디자인 시스템 ADOPT-05·06 | `grep -rE 'slate-[0-9]' src` 0건 |
+| 1. 값 정리 | 화면의 직접 색(`slate-*`, hex)을 역할 이름(`bg-background`, `text-muted-foreground`, `bg-primary` 등)으로 바꿈 | `theme.css`의 `:root` 값을 확정하고(`--primary`와 `--destructive`가 같은 `#ef4444`인 문제, `--radius` 0.75rem 계산값 6.5·8.5·10.5px를 그대로 기준으로 둠(#113에서 정함, `04-code-style.md` 12-1절)) 화면 클래스를 바꿈. 디자인 시스템 ADOPT-05·06 | `grep -rE 'slate-[0-9]' src` 0건 |
 | 2. 조각 폴더화 | 2절 표의 조각을 `src/shared/ui/<이름>/`으로 옮김 | 조각 하나 = PR 하나. 표(`table/`)는 2026-11-13에 시작함 | 2절 표 상태가 모두 "완료" |
 | 3. 명세 작성 | 옮긴 조각의 모양·동작을 디자인 시스템 저장소 `admin/components/<이름>.md`에 적음 | 명세와 코드가 다르면 이 저장소 코드를 명세에 맞춤 | 조각마다 명세 파일이 있음 |
 | 4. 값 이전 | `theme.css` 값을 `admin/tokens/`로 옮기고 `dist/admin.css`를 빌드 | `admin.css`를 `src/app/styles/index.css`에서 import하고 `theme.css`의 같은 값을 지움 | `theme.css`에 팔레트 hex 0건 |
@@ -238,14 +238,15 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 보조 글자(서류 평가 화면) | `#85878c`, `#96989d` | `review-design.css:303`, `:372` | 임시. 아래 "대비" 참고 |
 | 테두리(서류 평가 화면) | `#e6e6e9`, `#ededee` | `review-design.css:18`, `:183` | 임시 |
 | 버튼에 마우스를 올렸을 때 바탕 | `#f5f5f6` | `review-design.css:32` | 임시 |
-| 선택된(눌린) 버튼 바탕 | `#ededf0` | `review-design.css:35` | 임시 |
+| 선택된(눌린) 버튼 바탕 | `#ededf0` | `review-design.css:36` | 임시 |
 | 판정: 합격 | 글자 `#0f5132`, 바탕 `#def2e6` | `review-design.css:551`, `:549` | 임시 |
 | 판정: 보류 | 글자 `#7c4a03`, 바탕 `#fef3c7` | `review-design.css:556`, `:554` | 임시 |
 | 판정: 불합격 | 글자 `#8a1c32`, 바탕 `#fce4e6` | `review-design.css:561`, `:559` | 임시 |
 | 강조색 | 따로 두지 않음. 로고 쪽 `sky` 계열만 | `App.tsx:132` | - |
 | 표 안 상태 글자 색, 열 머리 색 | 관리자 콘솔 지금 구현 유지(R12-19) | - | - |
 
-- 대비: 보조 글자 `#85878c`(흰 바탕 약 3.6:1)와 `#96989d`(약 2.9:1)는 R12-7(읽어야 하는 글자는 `slate-500`, 약 4.8:1보다 진하게)에 못 미친다. 그래서 관리자 콘솔에서는 **읽어야 하는 보조 글자는 `slate-500` 이상으로 올리고, 꾸밈용 표시에만 서류 평가 앱 값을 쓴다**(2026-12-01 결정).
+- 대비: 보조 글자 `#85878c`(흰 바탕 약 3.6:1)와 `#96989d`(약 2.9:1)는 R12-7(읽어야 하는 글자는 `slate-500` 이상, 흰 바탕에서 약 4.8:1)에 못 미친다. 그래서 관리자 콘솔에서는 **읽어야 하는 보조 글자는 `slate-500` 이상으로 올리고, 꾸밈용 표시에만 서류 평가 앱 값을 쓴다**(2026-12-01 결정).
+- `slate-100` 바탕 위 글자: `slate-500`은 `slate-100`(`#f1f5f9`) 위에서 약 4.3:1이라 기준에 못 미친다. 현재 메뉴처럼 `slate-100`이나 그보다 진한 바탕 위의 읽는 글자는 `slate-600` 이상을 쓴다.
 - 판정 색은 평가 양식의 판정 버튼(`.review-choices`) 색이다. 서류 평가 앱 표 열 머리의 판정 색(`review-design.css:121`·`:124`·`:127`)은 가져오지 않는다(R12-19, 표는 관리자 콘솔 구현 유지).
 - 판정 색은 #114에서 `theme.css` 변수로 두고 클래스로 쓴다(R12-6).
 
@@ -259,17 +260,17 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 지원자 상세 팝업 | 16px(`rounded-sheet`, #114에서 `--radius-sheet`로 만듦) | `review-design.css:157` |
 | 사이드바 메뉴 항목 | `rounded-lg`(실제 10.5px) | `App.tsx:430` |
 | 현재 메뉴 표시선 | `rounded-full`(끝이 둥근 3px 막대) | `App.tsx:432` |
-| 그림자 | 서류 평가 화면 안은 그림자를 끔. 드롭다운·상세 팝업에만 그림자 | `review-design.css:22`, `:157` |
+| 그림자 | 서류 평가 화면 안은 그림자를 끔. 드롭다운·상세 팝업에만 그림자 | `review-design.css:22`, `:68`(드롭다운), `:158`(상세 팝업) |
 
 ### 6-5. 화면 조각
 
 | 조각 | 값 | 출처 | 관리자 콘솔 지금 |
 | --- | --- | --- | --- |
-| 탭 | 밑줄 탭: `text-sm`(14px) semibold, 선택된 탭 아래 2px 막대. 탭 사이는 목록 화면 `gap-8`, 지원자 상세 화면 12px | `src/pages/recruiting-evaluation/ui/SegmentedTabs.tsx:32`, `:43`, `:47`, `review-design.css:1291` | 알약 모양 탭(회색 상자 안의 흰 버튼) |
+| 탭 | 밑줄 탭: `text-sm`(14px) semibold, 선택된 탭 아래 2px `slate-700` 막대. 탭에는 `role="tab"`과 `aria-selected`를 둠. 탭 사이는 목록 화면 `gap-8`, 지원자 상세 화면 12px | `src/pages/recruiting-evaluation/ui/SegmentedTabs.tsx:32`, `:43`, `:47`, `review-design.css:1292` | 알약 모양 탭(회색 상자 안의 흰 버튼) |
 | 글자 버튼 | 테두리·바탕 없음, `#475569` semibold | `review-design.css`(`.review-link-button`) | 테두리 버튼 |
-| 입력칸 | `systemStyles.ts`의 `FIELD_INPUT`, 안내 글자 `slate-500` | `src/shared/ui/systemStyles.ts:33` | 안내 글자 `slate-400` |
-| 알림(Toast) | `slate-800` 바탕 흰 글자, 3초. 성공은 `role="status"`, 실패는 `role="alert"` | `src/shared/ui/Toast.tsx:16`, `:19` | 실패는 `rose-700` |
-| 말풍선 | `#1e293b` 바탕, `text-xs`(12px), 모서리 `rounded-sm`. 서류 평가 앱은 11px·4px지만 R12-7(12px 이상)과 모서리 클래스에 맞춤. Esc로 닫히고, 마우스를 말풍선 위로 옮겨도 사라지지 않음 | `review-design.css:1224` | `Tooltip.tsx` |
+| 입력칸 | `systemStyles.ts`의 `FIELD_INPUT`, 안내 글자 `slate-500`. 평소 테두리는 `slate-400`, 바탕은 `slate-50`으로 둬 테두리와 바탕으로 칸임을 알 수 있게 함(서류 평가 앱 `slate-200` 테두리는 흰 바탕에서 약 1.2:1이라 올림) | `src/shared/ui/systemStyles.ts:33` | 안내 글자 `slate-400`, 테두리 `slate-200`, 바탕 흰색 |
+| 알림(Toast) | `slate-800` 바탕 흰 글자. 성공은 `role="status"`로 3초 뒤 사라짐. 실패는 `role="alert"`로 닫기 버튼을 누를 때까지 남음. 마우스를 올리거나 포커스가 있으면 사라지지 않음. 자동으로 사라지는 알림에는 버튼 등 조작할 것을 넣지 않음 | `src/shared/ui/Toast.tsx:16`, `:19`(색·시간) | 실패는 `rose-700` |
+| 말풍선 | `#1e293b` 바탕, `text-xs`(12px), 모서리 `rounded-sm`. 서류 평가 앱은 11px·4px지만 R12-7(12px 이상)과 모서리 클래스에 맞춤. 키보드 포커스로도 뜨고, 마우스나 포커스가 떠날 때까지 남음. Esc로 닫히고, 마우스를 말풍선 위로 옮겨도 사라지지 않음 | `review-design.css:1224` | `Tooltip.tsx` |
 | 키보드 포커스 | 입력칸을 뺀 모든 요소에 2px `#64748b`, 간격 2px. 표 행은 안쪽. 입력칸은 포커스 때 테두리 `slate-500` 이상(서류 평가 앱 `slate-400`은 대비 약 2.6:1이라 올림) | `src/app/styles/index.css:11`, `:16`, `src/shared/ui/systemStyles.ts:33` | 서류 평가 탭은 2px `#555`(`src/app/styles/review-design.css:40`), 그 밖의 화면은 브라우저 기본 1px 반투명(`theme.css`의 `outline-ring/50`) |
 | 표 | 관리자 콘솔 지금 구현 유지(R12-19) | - | - |
 
@@ -281,10 +282,10 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 항목 | 기준 |
 | --- | --- |
 | 글자 대비 | 읽어야 하는 글자는 바탕 대비 4.5:1 이상 |
-| 테두리·아이콘·포커스 대비 | 조작하거나 상태를 알아보는 데 필요한 경계(입력칸 테두리, 선택 표시), 아이콘, 포커스 표시는 3:1 이상. 구역을 나누는 장식용 구분선(패널 테두리 `#ededee` 등)은 이 기준에서 뺌 |
-| 키보드 | 마우스 없이 Tab·Enter·화살표만으로 사이드바의 모든 메뉴로 이동할 수 있고, 포커스가 어디 있는지 항상 보임 |
+| 테두리·아이콘·포커스 대비 | 조작하거나 상태를 알아보는 데 필요한 경계(선택 표시), 아이콘, 포커스 표시는 3:1 이상. 입력칸은 테두리와 바탕 색으로 칸임을 알 수 있으면 됨(6-5절 입력칸). 구역을 나누는 장식용 구분선(패널 테두리 `#ededee` 등)은 이 기준에서 뺌 |
+| 키보드 | 마우스 없이 Tab·Enter·화살표만으로 사이드바의 모든 메뉴로 이동할 수 있고, 포커스가 어디 있는지 항상 보임. 현재 메뉴에는 `aria-current="page"`를 둠 |
 | 비교 | 두 앱을 같은 화면 크기(1440×900)로 띄워, 같은 화면(서류 평가 목록, 평가 상세, 사이드바 펼침·접힘)을 캡처해 PR에 나란히 올림 |
-| 표 | 바꾸기 전과 표 스타일, 접을 때 넓어지는 모션이 같음(출결 점수 집계 화면에서 확인) |
+| 표 | 바꾸기 전과 표 스타일, 사이드바를 접을 때 넓어지는 모션이 같음(출결 점수 집계 화면에서 확인). 분할 화면 패널을 닫을 때 표가 넓어지는 모션이 같음(감사 로그 화면에서 확인) |
 
 ## 멈춰야 하는 경우
 
