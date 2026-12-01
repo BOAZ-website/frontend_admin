@@ -12,7 +12,7 @@ import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityBu
 const LOGIN_LABEL = 'block text-sm font-medium text-slate-500';
 const LOGIN_INPUT_BASE =
   'w-full border-0 border-b bg-transparent px-0 py-2 text-sm text-slate-900 outline-none transition-colors';
-const LOGIN_INPUT = `${LOGIN_INPUT_BASE} border-slate-300 focus:border-slate-500`;
+const LOGIN_INPUT = `${LOGIN_INPUT_BASE} border-slate-500 focus:border-slate-800`;
 const LOGIN_INPUT_ERROR = `${LOGIN_INPUT_BASE} border-red-500`;
 
 /** 입력칸 오른쪽 끝의 버튼 묶음(보기·지우기). */
@@ -157,7 +157,7 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps) {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="h-12 w-full cursor-pointer rounded-sm bg-sky-600 text-sm font-bold text-white transition-colors hover:bg-sky-700 active:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-60"
+          className="h-12 w-full cursor-pointer rounded-sm bg-sky-700 text-sm font-bold text-white transition-colors hover:bg-sky-800 active:bg-sky-900 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isSubmitting ? '로그인 중' : '로그인'}
         </button>

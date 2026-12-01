@@ -16,7 +16,8 @@ export const DIALOG_LABEL = 'block text-xs font-medium text-slate-500';
 
 /**
  * 팝업 안 한 줄 입력칸. 상자 없이 밑줄(1px)만 있고, 누르면 밑줄 색만 짙어진다. 로그인 화면 입력칸과 같은 모양이다.
+ * 밑줄은 흰 바탕과 대비 3:1 이상(WCAG 1.4.11)이 되게 slate-500으로 둔다.
  * 내 계정 창처럼 입력칸이 몇 개뿐인 창에 쓴다.
  */
 export const DIALOG_INPUT =
-  'w-full border-0 border-b border-slate-300 bg-transparent px-0 py-2 text-sm text-slate-900 outline-none transition-colors focus:border-slate-500';
+  'w-full border-0 border-b border-slate-500 bg-transparent px-0 py-2 text-sm text-slate-900 outline-none transition-colors focus:border-slate-800';

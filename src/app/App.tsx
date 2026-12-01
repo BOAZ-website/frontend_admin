@@ -21,6 +21,7 @@ import { SemesterManagementPage } from '@/pages/system-semesters/ui/SemesterMana
 import { LoginModal } from '@/widgets/login-modal/ui/LoginModal';
 import { LoginScreen } from '@/widgets/login-modal/ui/LoginScreen';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
+import { ApiError } from '@/shared/api/apiError';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { ClearFieldButton } from '@/shared/ui/field/ClearFieldButton';
 import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityButton';
@@ -57,7 +58,7 @@ const MY_ACCOUNT_MENU_ROW =
   'flex w-full cursor-pointer items-center gap-3 border-t border-slate-100 py-3 text-sm font-medium text-slate-700 transition-colors hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600';
 /** 내 계정 창의 비밀번호 입력칸. 테두리는 세 칸을 묶은 상자가 그린다. */
 const MY_PW_INPUT =
-  'h-10 w-full bg-transparent py-0 pr-20 pl-3 text-sm text-slate-900 outline-none placeholder:text-slate-400';
+  'h-10 w-full bg-transparent py-0 pr-20 pl-3 text-sm text-slate-900 outline-none placeholder:text-slate-500';
 /** 내 계정 창의 소속 배지(팀, 부문). */
 const MY_ACCOUNT_BADGE =
   'shrink-0 rounded-full border border-slate-200 px-1.5 text-[11px] leading-[18px] font-medium text-slate-500';
@@ -350,6 +351,8 @@ export default function App() {
   /** 글자로 보이게 켠 비밀번호 칸의 id. 칸마다 따로 켜고 끈다. */
   const [visibleMyPwIds, setVisibleMyPwIds] = useState<string[]>([]);
   const [myPwError, setMyPwError] = useState('');
+  /** 오류가 난 칸의 id(aria-invalid·빨간 표시). myPwError가 비어 있으면 쓰지 않으므로 오류를 지울 때 함께 비우지 않는다. */
+  const [myPwInvalidIds, setMyPwInvalidIds] = useState<string[]>([]);
   const [isSavingMyPw, setIsSavingMyPw] = useState(false);
   /** 내 계정 창의 비밀번호 변경 칸을 펼쳤는지. 처음에는 접어 두고 "비밀번호 변경" 글자 버튼으로 연다. */
   const [isMyPwOpen, setIsMyPwOpen] = useState(false);
@@ -480,10 +483,20 @@ export default function App() {
     if (!session) return;
     const requestSession = session;
     if (!myCurrentPw.trim() || !myNewPw.trim() || !myConfirmPw.trim()) {
+      setMyPwInvalidIds(
+        [
+          ['my-current-pw', myCurrentPw],
+          ['my-new-pw', myNewPw],
+          ['my-confirm-pw', myConfirmPw],
+        ]
+          .filter(([, value]) => !value.trim())
+          .map(([id]) => id),
+      );
       setMyPwError('모든 항목을 입력해 주세요.');
       return;
     }
     if (myNewPw !== myConfirmPw) {
+      setMyPwInvalidIds(['my-confirm-pw']);
       setMyPwError('새 비밀번호와 비밀번호 확인이 일치하지 않습니다.');
       return;
     }
@@ -496,6 +509,11 @@ export default function App() {
     } catch (error) {
       setIsSavingMyPw(false);
       if (sessionRef.current !== requestSession) return;
+      setMyPwInvalidIds(
+        error instanceof ApiError && error.code === 'INVALID_CURRENT_PASSWORD'
+          ? ['my-current-pw']
+          : [],
+      );
       setMyPwError(error instanceof Error ? error.message : '비밀번호를 바꾸지 못했습니다.');
       return;
     }
@@ -907,7 +925,7 @@ export default function App() {
                   }}
                 >
                   {/* 세 칸을 테두리 하나로 묶고 가로선으로 나눈다. 칸 이름은 안내 글자(placeholder)로 보이고, 화면 읽기용 라벨은 숨긴다. */}
-                  <div className="divide-y divide-slate-200 overflow-hidden rounded-sm border border-slate-300 bg-white transition-colors focus-within:border-slate-400">
+                  <div className="divide-y divide-slate-200 overflow-hidden rounded-sm border border-slate-500 bg-white transition-colors focus-within:border-slate-700">
                     {[
                       {
                         id: 'my-current-pw',
@@ -937,10 +955,10 @@ export default function App() {
                       },
                     ].map((field) => (
                       // 칸마다 오른쪽 끝에 보기·지우기 버튼을 둔다(로그인 창과 같다).
-                      // 오류가 났을 때 비어 있는 칸은 옅은 빨간 바탕으로 표시한다.
+                      // 오류가 난 칸은 옅은 빨간 바탕과 왼쪽 빨간 줄로 표시한다(바탕만으로는 흰 바탕과 잘 구분되지 않는다).
                       <div
                         key={field.id}
-                        className={`relative ${myPwError && !field.value.trim() ? 'bg-red-50' : ''}`}
+                        className={`relative ${myPwError && myPwInvalidIds.includes(field.id) ? 'bg-red-50 shadow-[inset_3px_0_0_var(--color-red-500)]' : ''}`}
                       >
                         <label htmlFor={field.id} className="sr-only">
                           {field.label}
@@ -957,9 +975,16 @@ export default function App() {
                           }}
                           // 칸을 누르기만 해도 오류 표시를 지운다(고치러 들어왔다는 뜻이다).
                           onFocus={() => setMyPwError('')}
-                          aria-invalid={myPwError !== '' && !field.value.trim()}
+                          aria-invalid={myPwError !== '' && myPwInvalidIds.includes(field.id)}
                           placeholder={field.label}
-                          aria-describedby={field.hint ? 'my-new-pw-hint' : undefined}
+                          aria-describedby={
+                            [
+                              field.hint && 'my-new-pw-hint',
+                              myPwError && myPwInvalidIds.includes(field.id) && 'my-pw-error',
+                            ]
+                              .filter(Boolean)
+                              .join(' ') || undefined
+                          }
                           // 펼치자마자 현재 비밀번호를 입력하게 첫 칸에 포커스를 둔다.
                           autoFocus={field.id === 'my-current-pw'}
                           className={MY_PW_INPUT}
@@ -975,6 +1000,7 @@ export default function App() {
                               )
                             }
                             controls={field.id}
+                            label={field.label}
                           />
                           {field.value && (
                             <ClearFieldButton
@@ -991,31 +1017,37 @@ export default function App() {
                   </div>
                   {/* 상자 아래 한 줄. 평소에는 백엔드 ADMIN-06의 비밀번호 규칙을, 오류가 나면 같은 자리에 오류 문구를 보인다.
                       줄이 늘지 않아 오류가 나도 아래 버튼이 밀리지 않는다. */}
-                  {myPwError ? (
-                    <p role="alert" className="text-[11px] leading-4 break-keep text-red-600">
-                      {myPwError}
-                    </p>
-                  ) : (
+                  {/* 두 문구를 처음부터 함께 두고 하나만 보인다. 오류 영역(role="alert")이 늘 있어야 화면 낭독기가 바뀐 내용을 읽고,
+                      새 비밀번호 칸의 aria-describedby도 사라지지 않는 안내를 가리킨다. */}
+                  {/* 두 문구를 한 격자 칸에 겹쳐 둔다. 칸 높이는 더 긴 쪽을 따르므로 여러 줄 오류도 아래 버튼을 덮지 않는다. */}
+                  <div className="grid">
                     <p
                       id="my-new-pw-hint"
-                      className="text-[11px] leading-4 break-keep text-slate-400"
+                      className={`[grid-area:1/1] text-[11px] leading-4 break-keep text-slate-500 ${myPwError ? 'invisible' : ''}`}
                     >
                       새 비밀번호는 8자 이상, 영문·숫자·특수문자(!@#$%^&*) 포함
                     </p>
-                  )}
+                    <p
+                      id="my-pw-error"
+                      role="alert"
+                      className="[grid-area:1/1] text-[11px] leading-4 break-keep text-red-600"
+                    >
+                      {myPwError}
+                    </p>
+                  </div>
                   {/* 취소·변경 두 버튼이 위 묶음 상자와 같은 폭을 반씩 나눈다. */}
                   <div className="grid grid-cols-2 gap-2 pt-1">
                     <button
                       type="button"
                       onClick={cancelMyPassword}
-                      className="h-10 cursor-pointer rounded-sm bg-slate-100 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-slate-400"
+                      className="h-10 cursor-pointer rounded-sm bg-slate-100 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600"
                     >
                       취소
                     </button>
                     <button
                       type="submit"
                       disabled={isSavingMyPw}
-                      className={`h-10 cursor-pointer rounded-sm text-sm font-bold transition-colors ${myTrackButtonClass} focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-slate-400 disabled:cursor-not-allowed disabled:opacity-50`}
+                      className={`h-10 cursor-pointer rounded-sm text-sm font-bold transition-colors ${myTrackButtonClass} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600 disabled:cursor-not-allowed disabled:opacity-50`}
                     >
                       변경
                     </button>

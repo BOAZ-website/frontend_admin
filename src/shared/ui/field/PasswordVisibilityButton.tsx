@@ -6,6 +6,8 @@ interface PasswordVisibilityButtonProps {
   onToggle: () => void;
   /** 보이고 가릴 입력칸의 id. */
   controls: string;
+  /** 칸 이름. 비밀번호 칸이 여러 개인 창에서 버튼 이름을 나눈다(예: "새 비밀번호 보기"). */
+  label?: string;
 }
 
 /**
@@ -16,14 +18,15 @@ export function PasswordVisibilityButton({
   isVisible,
   onToggle,
   controls,
+  label = '비밀번호',
 }: PasswordVisibilityButtonProps) {
   return (
     <button
       type="button"
       onClick={onToggle}
-      aria-label={isVisible ? '비밀번호 숨기기' : '비밀번호 보기'}
+      aria-label={`${label} ${isVisible ? '숨기기' : '보기'}`}
       aria-controls={controls}
-      className="cursor-pointer rounded-sm p-1.5 text-slate-500 transition-colors hover:text-slate-700 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-slate-400"
+      className="cursor-pointer rounded-sm p-1.5 text-slate-500 transition-colors hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600"
     >
       <span aria-hidden="true" className="relative block">
         <Eye size={16} strokeWidth={1.5} />
