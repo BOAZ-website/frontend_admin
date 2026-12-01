@@ -664,7 +664,7 @@ function EditorModal({
               </select>
             </label>
             <div className="flex flex-col gap-1.5">
-              <span className="flex h-4 items-center text-xs font-semibold text-slate-700">
+              <span className="flex min-h-4 items-center text-xs font-semibold text-slate-700">
                 노출 설정
               </span>
               <label className="flex h-[42px] items-center gap-2 rounded-lg border border-slate-200 px-3 cursor-pointer">
