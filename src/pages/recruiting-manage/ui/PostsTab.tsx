@@ -154,7 +154,9 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
 
       {state.error && <DataLoadFailedNotice onRetry={state.reload} />}
       {state.recruitments === null && !state.error && (
-        <p className="text-xs text-slate-500">모집 공고를 불러오는 중입니다.</p>
+        <p role="status" className="text-xs text-slate-500">
+          모집 공고를 불러오는 중입니다.
+        </p>
       )}
       {state.recruitments?.length === 0 && (
         <p className="rounded-md border border-slate-200 bg-white px-4 py-8 text-center text-xs text-slate-500">

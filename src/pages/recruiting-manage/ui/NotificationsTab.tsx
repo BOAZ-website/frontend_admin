@@ -45,7 +45,7 @@ async function copyText(text: string): Promise<boolean> {
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
-    window.alert('클립보드에 복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요.');
+    window.alert('클립보드에 복사하지 못했습니다. 직접 선택해 복사해 주세요.');
     return false;
   }
 }
@@ -225,7 +225,9 @@ export function NotificationsTab({ recruitments, onToast }: NotificationsTabProp
 
         {state.error && <DataLoadFailedNotice onRetry={state.reload} />}
         {state.subscriptions === null && !state.error && (
-          <p className="text-xs text-slate-500">명단을 불러오는 중입니다.</p>
+          <p role="status" className="text-xs text-slate-500">
+            명단을 불러오는 중입니다.
+          </p>
         )}
         {state.subscriptions && (
           <div className="overflow-hidden rounded-md border border-slate-200 bg-white">

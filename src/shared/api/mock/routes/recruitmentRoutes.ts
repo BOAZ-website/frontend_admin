@@ -257,7 +257,7 @@ export const recruitmentRoutes: MockRoute[] = [
     summary:
       '문항 여러 개 등록 { recruitment_id, questions[] }. 하나라도 거절되면 모두 등록되지 않는다. 없는 공고 404, 라벨·순서 번호 중복 409, 유형에 맞는 값 없음 400',
     audit: recruitmentAudit('RECRUITMENT_UPDATE', ({ body }) =>
-      idList((body as { recruitment_id?: unknown } | null)?.recruitment_id),
+      idList(readBody(body).recruitment_id),
     ),
     handler: ({ db, body }): QuestionIdsResponse => {
       requireAny(db, 'RECRUITMENT_NOTICE_WRITE');
@@ -338,7 +338,7 @@ export const recruitmentRoutes: MockRoute[] = [
     summary:
       '모집 공고 등록 { term, start_date, end_date, schedule[], brochure_url? }. 기수 중복 409, 마감이 시작보다 늦지 않으면 400',
     audit: recruitmentAudit('RECRUITMENT_CREATE', (_request, result) =>
-      idList((result as { recruitment_id?: unknown } | null)?.recruitment_id),
+      idList(readBody(result).recruitment_id),
     ),
     handler: ({ db, body }): RecruitmentIdResponse => {
       requireAny(db, 'RECRUITMENT_NOTICE_WRITE');

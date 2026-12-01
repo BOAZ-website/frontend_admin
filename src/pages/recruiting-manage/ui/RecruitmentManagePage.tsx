@@ -411,7 +411,9 @@ export function RecruitmentManagePage({
               </h3>
 
               {previewStatus === 'loading' && (
-                <p className="text-xs text-slate-500">문항을 불러오는 중입니다.</p>
+                <p role="status" className="text-xs text-slate-500">
+                  문항을 불러오는 중입니다.
+                </p>
               )}
               {previewStatus === 'noRecruitment' && (
                 <p className="text-xs text-slate-500">

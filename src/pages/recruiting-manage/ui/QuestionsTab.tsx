@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Edit3, Plus, Trash2 } from 'lucide-react';
 
 import type { QuestionCreateItem } from '@/entities/recruitment/model/dto';
@@ -183,6 +183,8 @@ export function QuestionsTab({
   const [draft, setDraft] = useState<QuestionDraft | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
+  // 상태는 다음 렌더에 반영되므로, 같은 틱의 두 번째 클릭이 이동 요청 3개를 섞지 않게 바로 막는다.
+  const busyRef = useRef(false);
   const isBusy = busyId !== null || state.isLoading;
   const questions = state.questions ?? [];
   const shown = questions.filter((q) => filter === 'ALL' || q.category === filter);
@@ -224,13 +226,15 @@ export function QuestionsTab({
 
   const handleMove = async (question: Question, direction: 'UP' | 'DOWN') => {
     const changes = moveQuestionChanges(questions, question.question_id, direction);
-    if (changes.length === 0) return;
+    if (changes.length === 0 || busyRef.current) return;
+    busyRef.current = true;
     setBusyId(question.question_id);
     try {
       await state.update(changes);
     } catch (error) {
       alertApiError(error);
     } finally {
+      busyRef.current = false;
       setBusyId(null);
     }
   };
@@ -291,7 +295,9 @@ export function QuestionsTab({
       )}
       {state.error && <DataLoadFailedNotice onRetry={state.reload} />}
       {recruitmentId !== null && state.questions === null && !state.error && (
-        <p className="text-xs text-slate-500">문항을 불러오는 중입니다.</p>
+        <p role="status" className="text-xs text-slate-500">
+          문항을 불러오는 중입니다.
+        </p>
       )}
 
       {state.questions && (
