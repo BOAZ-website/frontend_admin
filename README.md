@@ -6,21 +6,21 @@
 
 ## 이름 규칙
 
-| 대상      | 형식                                  | 예시                                                   |
-| --------- | ------------------------------------- | ------------------------------------------------------ |
-| 이슈 제목 | `[type][작업 이름] 할 일`             | `[feat][출결 점수 집계] 최종 집계 엑셀 내보내기`       |
-| 브랜치    | `type/#이슈번호-영문-설명`            | `feat/#12-attendance-export`                           |
-| 커밋      | `type: 설명 (#이슈번호)`              | `feat: 출결 현황 표에 엑셀 내보내기 버튼 추가 (#12)`   |
-| PR 제목   | `type: [작업 이름] 한 일 (#이슈번호)` | `feat: [출결 점수 집계] 최종 집계 엑셀 내보내기 (#12)` |
+| 대상      | 형식                       | 예시                                                 |
+| --------- | -------------------------- | ---------------------------------------------------- |
+| 이슈 제목 | `[Type] [작업 이름] 할 일` | `[Feat] [출결 점수 집계] 최종 집계 엑셀 내보내기`    |
+| 브랜치    | `type/#이슈번호-영문-설명` | `feat/#12-attendance-export`                         |
+| 커밋      | `type: 설명 (#이슈번호)`   | `feat: 출결 현황 표에 엑셀 내보내기 버튼 추가 (#12)` |
+| PR 제목   | `[Type] [작업 이름] 한 일` | `[Feat] [출결 점수 집계] 최종 집계 엑셀 내보내기`    |
 
-- type은 아래 표의 값만, 소문자로 씁니다. 이슈 제목·브랜치·PR 제목에는 같은 type을 씁니다. 커밋은 커밋마다 그 변경에 맞는 type을 씁니다.
+- 브랜치·커밋의 type은 아래 표의 값만, 소문자로 씁니다. 이슈·PR 제목의 `[Type]`은 engineering-playbook `conventions/issue-pr.md` "제목"의 9종(`[Feat]` `[Fix]` `[Hotfix]` `[Docs]` `[Refactor]` `[Style]` `[Test]` `[Release]` `[Chore]`)이며 `ci`·`build`·`revert`는 `[Chore]`, `perf`는 `[Refactor]`로 씁니다. 이슈·브랜치·PR은 같은 종류를 씁니다. 커밋은 커밋마다 그 변경에 맞는 type을 씁니다.
 - **작업 이름**은 그 일이 속한 단위를 한국어로 씁니다. 이슈 제목과 PR 제목에 같은 작업 이름을 씁니다.
   - WBS 티켓이면 `docs/03-wbs-fe.md`의 티켓 제목에서 한국어 이름을 그대로 씁니다. 예: `SYS-ACC` → `운영진 계정 관리`, `ATT-SUM` → `출결 점수 집계`. `SYS-ACC` 같은 티켓 ID는 제목에 쓰지 않고 이슈 본문 첫 섹션에 적습니다.
   - WBS 티켓이 아니면 바뀌는 영역을 한국어로 씁니다. 예: `[docs][협업 규칙] 작업 브랜치를 dev에서 만드는 규칙 보강`, `[fix][로그인] 새로고침하면 로그아웃되는 문제`
 - **할 일·한 일**은 무엇을 하는지 구체적으로 씁니다. "기능 구현", "수정", "UI 개선"처럼 무엇인지 알 수 없는 말만 쓰지 않습니다.
 - 브랜치·커밋·PR에는 반드시 이슈 번호를 넣습니다.
 - 브랜치 설명은 영어 소문자와 하이픈(`-`)만 씁니다. 이슈·커밋·PR 설명은 한국어로 씁니다.
-- 긴급 수정 브랜치는 `hotfix/#이슈번호-영문-설명` 형식입니다. 예: `hotfix/#21-login-session-expired`
+- 긴급 수정 브랜치는 `hotfix/#이슈번호-영문-설명` 형식입니다. 예: `hotfix/#21-login-session-expired`. 긴급 수정의 이슈·PR 제목은 `[Hotfix]`를 쓰고, 위 표에 `hotfix`가 없으므로 커밋 type만 `fix`를 씁니다.
 
 ## type
 
@@ -44,11 +44,18 @@
 - 작업 브랜치는 최신 `dev`에서 만듭니다. 긴급 수정만 `main`에서 만듭니다.
 - 긴급 수정은 `main`에 병합한 뒤 `dev`에도 PR로 반영합니다.
 
+아래 명령은 bash(Git Bash, macOS 터미널)와 PowerShell 7 이상용입니다. Windows에 기본으로 깔린 Windows PowerShell 5.1은 `&&`를 지원하지 않으므로 그 아래 `powershell` 블록을 씁니다(engineering-playbook `conventions/git.md`).
+
 ```sh
-git switch dev
-git pull --ff-only origin dev
-git switch -c 'feat/#12-attendance-export'
+# 받을 브랜치를 명시해 fetch 설정과 관계없이 origin/dev를 갱신하고, 받기에 실패하면 멈춥니다(engineering-playbook conventions/git.md)
+git fetch origin +refs/heads/dev:refs/remotes/origin/dev && git switch --no-track -c 'feat/#12-attendance-export' origin/dev
 # 처음 푸시할 때 원격 브랜치를 만들고 연결합니다
+git push -u origin 'feat/#12-attendance-export'
+```
+
+```powershell
+# Windows PowerShell 5.1: 받기에 실패하면 브랜치를 만들지 않습니다
+git fetch origin +refs/heads/dev:refs/remotes/origin/dev; if ($LASTEXITCODE -eq 0) { git switch --no-track -c 'feat/#12-attendance-export' origin/dev }
 git push -u origin 'feat/#12-attendance-export'
 ```
 
@@ -62,10 +69,16 @@ git push -u origin 'feat/#12-attendance-export'
 
 ```sh
 git switch 'feat/#12-attendance-export'
-# 개인 pull 설정(pull.rebase, pull.ff)과 관계없이 병합만 하도록 두 명령으로 나눕니다
-git fetch origin
-git merge origin/dev
+# 개인 pull·merge 설정과 관계없이 받은 뒤 병합만 하고, 받기에 실패하면 멈춥니다(engineering-playbook conventions/git.md)
+git fetch origin +refs/heads/dev:refs/remotes/origin/dev && git merge --ff origin/dev
 # 충돌이 나면 파일을 고친 뒤: git add <파일> && git commit
+git push
+```
+
+```powershell
+# Windows PowerShell 5.1: 받기에 실패하면 병합하지 않습니다
+git switch 'feat/#12-attendance-export'
+git fetch origin +refs/heads/dev:refs/remotes/origin/dev; if ($LASTEXITCODE -eq 0) { git merge --ff origin/dev }
 git push
 ```
 
@@ -79,7 +92,7 @@ git push
   - 다음은 이슈를 만들지 않습니다: PR 리뷰 반영(그 PR에서 고칩니다), 문구·오타 몇 줄 수정(관련 PR에 함께 넣습니다), 같은 티켓 안의 작은 하위 작업(티켓 이슈의 완료 조건 체크리스트로 관리합니다).
   - 문구·오타 수정을 함께 넣을 관련 PR이 없으면 이슈를 만듭니다. 브랜치·커밋·PR에 이슈 번호가 있어야 하기 때문입니다.
 - 일반 PR은 `dev`를 대상으로 만듭니다. `main` 대상 PR은 릴리즈(`dev` → `main`)와 긴급 수정만 만듭니다.
-- 이슈의 일부만 처리하면 `Refs #번호`, 이슈를 모두 끝내면 `Closes #번호`로 연결합니다.
+- PR 하나 = 이슈 하나. PR 본문에 `Closes #번호` 1개로 연결합니다. 작업이 PR 여러 개로 나뉘면 하위 이슈로 나누고 PR마다 하위 이슈 하나를 닫습니다. `Refs`는 쓰지 않습니다(engineering-playbook `conventions/issue-pr.md` "PR 제목과 이슈 연결").
 - 기본 브랜치가 `dev`이므로, `Closes #번호`로 연결한 PR이 `dev`에 병합되면 이슈가 자동으로 닫힙니다. `dev`가 아닌 브랜치로 병합한 PR은 이슈가 닫히지 않으니 직접 닫습니다.
 
 ## PR 전 로컬 검사

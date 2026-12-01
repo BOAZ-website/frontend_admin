@@ -2,6 +2,82 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+<!-- playbook-block:start 2026-11-29f -->
+
+## 필수: engineering-playbook 먼저 받기
+
+- 이 저장소에서 작업하기 전에 이 저장소 폴더에서 아래 명령을 그대로 실행한다. engineering-playbook 공식 저장소의 `main`을 같은 상위 폴더(`../engineering-playbook`)에 받고 확인한다. 처음이면 클론하고, 이미 있으면 최신으로 맞춘다.
+  ```bash
+  (
+    set -e
+    P=../engineering-playbook
+    fail() { echo "중단: $1" >&2; exit 1; }
+    [ -d "$P" ] || git clone -q https://github.com/BOAZ-website/engineering-playbook.git "$P" || fail "클론 실패"
+    cdup=$(git -C "$P" rev-parse --show-cdup) || fail "저장소를 읽지 못함"
+    [ -z "$cdup" ] || fail "${P}가 저장소 최상위 폴더가 아님"
+    url=$(git -C "$P" remote get-url origin) || fail "origin을 읽지 못함"
+    u=${url%/}; u=${u%.git}
+    case "$u" in
+      https://github.com/BOAZ-website/engineering-playbook|git@github.com:BOAZ-website/engineering-playbook|ssh://git@github.com/BOAZ-website/engineering-playbook) ;;
+      *) fail "origin이 공식 저장소가 아님(허용: https://github.com/BOAZ-website/engineering-playbook, git@github.com:BOAZ-website/engineering-playbook, ssh://git@github.com/BOAZ-website/engineering-playbook)" ;;
+    esac
+    hidden() {
+      lf=$(git -C "$P" ls-files -v) || fail "파일 목록을 읽지 못함"
+      rc=0; printf '%s\n' "$lf" | LC_ALL=C grep -q '^[a-zS] ' || rc=$?
+      [ "$rc" -ne 0 ] || fail "변경을 숨기는 표시(assume-unchanged·skip-worktree)가 있음"
+      [ "$rc" -eq 1 ] || fail "검사 실패(grep 종료 코드 $rc)"
+    }
+    st=$(git -C "$P" status --porcelain -uno) || fail "상태를 읽지 못함"
+    [ -z "$st" ] || fail "수정한 파일이 있음"
+    hidden
+    git -C "$P" fetch -q origin +refs/heads/main:refs/remotes/origin/main || fail "받기 실패"
+    want=$(git -C "$P" rev-parse --verify refs/remotes/origin/main) || fail "origin/main을 읽지 못함"
+    git -C "$P" switch -q main || fail "main으로 바꾸지 못함"
+    git -C "$P" merge -q --ff-only "$want" || fail "main을 공식 main으로 맞추지 못함"
+    head=$(git -C "$P" rev-parse --verify HEAD) || fail "HEAD를 읽지 못함"
+    [ "$head" = "$want" ] || fail "HEAD가 공식 main과 다름"
+    st=$(git -C "$P" status --porcelain -uno) || fail "상태를 읽지 못함"
+    [ -z "$st" ] || fail "수정한 파일이 있음"
+    hidden
+    echo "확인 완료: $want"
+  )
+  ```
+- 확인 기준: 명령이 `확인 완료`를 출력하고 종료 코드 0으로 끝났을 때만 그 내용을 따른다. 어느 단계든 실패하면 그 자리에서 멈추고 0이 아닌 종료 코드를 낸다. `../engineering-playbook`이 저장소 최상위 폴더가 아니거나 origin이 공식 저장소가 아니거나 수정한 파일·변경을 숨기는 표시가 있으면 받기 전에 멈춰 기존 `main`을 바꾸지 않는다.
+- 공식 저장소 주소로 인정하는 것은 `https://github.com/BOAZ-website/engineering-playbook`, `git@github.com:BOAZ-website/engineering-playbook`, `ssh://git@github.com/BOAZ-website/engineering-playbook` 세 가지(끝의 `.git`, `/`는 있어도 됨)뿐이다. 포크나 다른 주소로 받은 폴더는 기준으로 쓰지 않는다.
+- 브랜치·커밋·이슈·PR·리뷰·권한·문서 작성을 포함한 모든 개발 규칙은 engineering-playbook의 지침을 따른다. 이 파일과 playbook 내용이 다르면 playbook이 우선한다.
+- AI 도구는 위 확인 기준을 만족하지 못하면 개발 작업(코드 수정, 커밋, 이슈·PR 생성)을 시작하지 않고 사용자에게 알린다. playbook 없이 AI로 개발할 수 없다.
+- 파일 수정, 커밋, 푸시, 이슈·PR 생성, 댓글·리뷰 게시를 하지 않는 읽기·리뷰·질문 답변은 위 확인 없이 할 수 있다. 읽기 전용 환경에서는 받기 명령을 실행하지 않는다.
+- 확인 없이 한 리뷰는 playbook 기준을 확인하지 못했음을 결과에 밝히고, playbook 규칙 위반 여부는 단정하지 않는다. 결과를 댓글로 올리거나 파일을 고치려면 먼저 위 확인 기준을 만족해야 한다.
+
+<!-- playbook-block:end -->
+
+<!-- playbook-block:start 2026-11-29e -->
+
+## 작업별로 먼저 읽을 playbook 문서
+
+공통 규칙은 아래 문서에만 있고 이 파일에 복사하지 않는다. 이 저장소 고유 규칙은 아래 "협업 규칙" 절에만 둔다. 해당 작업을 하기 전에 표의 문서와 "협업 규칙" 절을 함께 읽고 따른다.
+
+| 작업                                       | 먼저 읽을 곳(`../engineering-playbook/` 기준)                                                                               |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| 이슈 만들기                                | `conventions/issue-pr.md` "이슈", "분류 방식", "분류 기준". 이슈는 `gh issue create`가 아니라 `tools/new-issue.sh`로 만든다 |
+| 브랜치·커밋                                | `conventions/git.md`, 이 저장소 값은 `conventions/repos.md`의 이 저장소 행                                                  |
+| PR 올리기·머지                             | `conventions/issue-pr.md` "PR 제목과 이슈 연결", "PR", "체크리스트 완료와 머지·종료"                                        |
+| 리뷰                                       | `conventions/code-review.md`                                                                                                |
+| 문서 작성(README, 주석, 이슈·PR 본문 포함) | `conventions/doc-writing.md`                                                                                                |
+| AI 도구 사용                               | `conventions/ai-usage.md`                                                                                                   |
+
+- 이 저장소의 Project 기본값: 관리자 페이지 개발
+
+<!-- playbook-block:end -->
+
+## 협업 규칙
+
+이 저장소에만 있는 규칙이다. 공통 규칙은 위 "작업별로 먼저 읽을 playbook 문서"를 따른다.
+
+- 커밋: `type: 설명 (#이슈번호)`(type은 feat fix docs style refactor test chore ci build perf revert), 훅 없음
+- PR 저장소별 확인: lint·format·check-types·build 4종 통과, UI 변경 시 전후 화면
+- 이 저장소 고유 규칙은 이 절 말고도 아래 "브랜치 관례"(리뷰 반영·`dev` 반영·사용자 확인이 필요한 작업, 이슈·PR 제목의 작업 이름)와 "작성 관례"(WBS 진행 현황표 갱신) 절에 있다. 작업 전에 함께 읽는다
+
 ## 프로젝트 성격
 
 BOAZ 빅데이터 동아리 관리자 콘솔(`admin.bigdataboaz.com`)의 프론트엔드입니다. Figma Make로 생성된 코드 번들에서 출발했고, 2026-10-31 기준 **백엔드가 연결되지 않은 UI 프로토타입**입니다.
@@ -91,35 +167,17 @@ Tailwind CSS v4를 `@tailwindcss/vite` 플러그인으로 사용합니다. `post
 
 `README.md` "브랜치" 절이 기준입니다. AI 도구로 작업할 때 특히 지킬 것만 적습니다.
 
-- 작업 브랜치는 최신 `dev`에서 만들고, 다른 작업 브랜치 위에 쌓지 않습니다(`main` ← `dev` ← 작업 브랜치 한 층).
 - 리뷰 반영은 그 PR 브랜치에만 커밋합니다. 그 변경을 다른 작업 브랜치로 병합해 옮기지 않습니다.
-- PR에 충돌이 표시되거나 `dev`의 새 변경이 필요할 때 `git fetch origin && git merge origin/dev`로 최신 `dev`를 작업 브랜치에 병합하고, 충돌을 푼 뒤 이어서 작업합니다. `git pull`은 개인 설정에 따라 rebase되거나 멈추므로 쓰지 않습니다. rebase와 강제 푸시는 쓰지 않습니다.
+- `dev`의 새 변경이 필요할 때 `git pull`은 개인 설정에 따라 rebase되거나 멈추므로 쓰지 않고, `git fetch origin +refs/heads/dev:refs/remotes/origin/dev && git merge --ff origin/dev`를 씁니다.
 - 다음 일은 하기 전에 사용자에게 묻습니다: 작업 브랜치 위에 브랜치 만들기, 작업 브랜치끼리 병합하기, 강제 푸시, `main`·`dev`에 직접 커밋·푸시하기.
-- 이슈 제목은 `[type][작업 이름] 할 일`, PR 제목은 `type: [작업 이름] 한 일 (#이슈번호)` 형식입니다(`README.md` "이름 규칙"). 작업 이름은 WBS 티켓이면 티켓의 한국어 이름, 아니면 바뀌는 영역의 한국어 이름이고, 티켓 ID는 본문에 적습니다.
+- 이슈 제목은 `[Type] [작업 이름] 할 일`, PR 제목은 `[Type] [작업 이름] 한 일` 형식입니다(`README.md` "이름 규칙"). 작업 이름은 WBS 티켓이면 티켓의 한국어 이름, 아니면 바뀌는 영역의 한국어 이름이고, 티켓 ID는 본문에 적습니다.
 - 이슈는 `README.md` "이슈와 PR" 절의 기준에 맞을 때만 만듭니다. 리뷰 반영이나 작은 후속 작업으로 새 이슈를 만들지 않고, 같은 티켓 이슈가 있으면 그 이슈를 씁니다. 티켓 하나에 이슈 하나가 기본이며, 나눠야 할 것 같으면 운영진과 정하도록 사용자에게 알리고 나눈 이슈 번호는 진행 현황표에 모두 적습니다. 새 이슈가 필요해 보이면 만들기 전에 사용자에게 묻습니다.
 
 ## 작성 관례
 
 - UI 문구와 커밋 메시지는 한국어를 사용하고, 식별자와 타입 이름은 영어를 사용합니다.
-- 커밋 메시지는 `feat:`, `refactor:` 접두사를 사용하는 Conventional Commits 형식입니다.
 - WBS 티켓 작업을 끝내면 같은 PR에서 `docs/03-wbs-fe.md` 진행 현황표의 그 티켓 행을 고칩니다. `현재 상태`를 바뀐 단계로 바꾸고, 완료 기준을 채웠으면 `완료`로 적습니다. GitHub 이슈 칸이 비어 있으면 이슈 번호도 적습니다.
   - 화면 티켓의 완료: 티켓 What의 핵심 기능마다 화면이 있음. 데이터가 목업·임시 API여도 됨(실제 API 연동은 별도)
   - 플랫폼 기반(PLT) 티켓의 완료: 티켓 Acceptance를 모두 충족함
 - `tsconfig.app.json`에 `noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax`, `erasableSyntaxOnly`가 켜져 있습니다. 사용하지 않는 매개변수는 기존 코드처럼 `_onToggleRole`, `_sIdx`와 같이 밑줄 접두사를 붙여 처리하고, 타입 임포트는 반드시 `import type`으로 작성해야 합니다.
 - 코드를 쓰고 고칠 때는 [`docs/04-code-style.md`](docs/04-code-style.md)의 규칙을 따릅니다. 이 파일과 그 문서가 다르면 그 문서를 따릅니다. 리뷰 코멘트와 PR 본문에서는 그 문서의 규칙 ID(`R7-1` 등)로 가리킵니다.
-
-## 문서 작성 규칙
-
-Notion 문서, PR·이슈 본문, 저장소 안 문서를 쓰거나 고칠 때 적용합니다. AI 도구에 문서 작성을 맡길 때도 이 절을 따르게 합니다.
-
-- 문서만 읽고 이해할 수 있게 씁니다. 작성 당시 맥락(회의, 대화)을 모르는 팀원이 처음 읽어도 뜻이 통해야 합니다.
-- 비유 표현을 쓰지 않습니다. 뜻 그대로의 말로 씁니다.
-- 팀에서 만들어 붙인 말은 쓰지 않습니다. 써야 하면 무엇인지 풀어 씁니다. BOAZ 도메인 용어(기수, 트랙, BASE·ADV·스터디, HOST 계정 등)와 WBS 티켓 ID는 그대로 씁니다.
-- 업계 표준 기술 용어는 그대로 씁니다(API, 스키마, 토큰, PR 등). 과하게 풀어 써서 산출물 이름이 사라지게 하지 않습니다.
-- 작성자만 뜻을 아는 식별자를 쓰지 않습니다: 커밋 해시, 워크플로 실행 번호, 개인 GitHub 계정명. 팀원이 찾아갈 수 있는 대상(저장소·브랜치 이름, 파일 경로, PR·이슈 번호와 링크)은 써도 됩니다. 단, CI 장애·검증 기록처럼 추적이 목적인 기록에는 커밋 해시와 워크플로 실행 URL을 적을 수 있습니다.
-- 담당은 실명 대신 역할로 씁니다. 예: 프론트엔드 담당, 운영진
-- 날짜는 `2026-09-30` 형식의 절대 날짜로 씁니다. "다음 주", "금일" 같은 상대 표현을 쓰지 않습니다.
-- 영어 설정 이름은 무엇을 하는 설정인지 한국어로 풀고, 필요하면 괄호에 원래 이름을 적습니다. 예: 관리자에게도 규칙 적용(enforce admins)
-- PR·이슈 본문은 저장소 템플릿(`.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/`)의 섹션 이름과 순서를 그대로 지킵니다. 템플릿이 내용이 없으면 삭제하라고 안내한 섹션만 지울 수 있습니다. 템플릿에 없는 섹션을 만들지 않고, 문서 작업 중에 템플릿 파일 자체를 고치지 않습니다.
-- 연결된 Notion 티켓이 있으면 템플릿의 첫 섹션(개요·목적 등) 안에 링크를 적습니다.
-- 고치지 않는 것: 회의 발언 기록 원문, 외부 자료 인용, 코드 블록, 다른 문서가 링크하는 파일·폴더 이름
