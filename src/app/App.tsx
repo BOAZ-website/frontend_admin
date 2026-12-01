@@ -61,7 +61,7 @@ const MY_PW_INPUT =
   'h-10 w-full bg-transparent py-0 pr-20 pl-3 text-sm text-slate-900 outline-none placeholder:text-slate-500';
 /** 내 계정 창의 소속 배지(팀, 부문). */
 const MY_ACCOUNT_BADGE =
-  'shrink-0 rounded-full border border-slate-200 px-1.5 text-[11px] leading-[18px] font-medium text-slate-500';
+  'shrink-0 rounded-full border border-slate-200 px-2 text-xs leading-5 font-medium text-slate-500';
 const NO_WEEKS: WeekInfo[] = [];
 
 /** 서류 평가 부문 메뉴의 화면 ID. 세 메뉴가 같은 평가 목록을 부문만 바꿔 보여 준다. */
@@ -841,7 +841,7 @@ export default function App() {
             {myAccountError && (
               <div
                 role="alert"
-                className="mb-3 flex items-center justify-between gap-3 rounded-sm bg-red-50 px-3 py-2 text-xs text-red-600"
+                className="mb-3 flex items-center justify-between gap-3 rounded-sm bg-red-50 px-3 py-2 text-xs text-red-700"
               >
                 <span>내 계정 정보를 불러오지 못했습니다.</span>
                 <button
@@ -1026,14 +1026,14 @@ export default function App() {
                   <div className="grid">
                     <p
                       id="my-new-pw-hint"
-                      className={`[grid-area:1/1] text-[11px] leading-4 break-keep text-slate-500 ${myPwError ? 'invisible' : ''}`}
+                      className={`[grid-area:1/1] text-xs leading-4 break-keep text-slate-500 ${myPwError ? 'invisible' : ''}`}
                     >
                       새 비밀번호는 8자 이상, 영문·숫자·특수문자(!@#$%^&*) 포함
                     </p>
                     <p
                       id="my-pw-error"
                       role="alert"
-                      className="[grid-area:1/1] text-[11px] leading-4 break-keep text-red-600"
+                      className="[grid-area:1/1] text-xs leading-4 break-keep text-red-600"
                     >
                       {myPwError}
                     </p>

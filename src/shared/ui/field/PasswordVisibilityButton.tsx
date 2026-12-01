@@ -26,12 +26,12 @@ export function PasswordVisibilityButton({
       onClick={onToggle}
       aria-label={`${label} ${isVisible ? '숨기기' : '보기'}`}
       aria-controls={controls}
-      className="cursor-pointer rounded-sm p-1.5 text-slate-500 transition-colors hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600"
+      className="cursor-pointer rounded-sm p-2 text-slate-500 transition-colors hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600"
     >
       <span aria-hidden="true" className="relative block">
         <Eye size={16} strokeWidth={1.5} />
         {!isVisible && (
-          <span className="absolute top-1/2 left-1/2 h-px w-[19px] -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-full bg-current" />
+          <span className="absolute top-1/2 left-1/2 h-px w-5 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-full bg-current" />
         )}
       </span>
     </button>

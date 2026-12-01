@@ -13,7 +13,7 @@ export function ClearFieldButton({ label, onClear }: ClearFieldButtonProps) {
       type="button"
       onClick={onClear}
       aria-label={label}
-      className="cursor-pointer rounded-sm p-1.5 text-slate-500 transition-colors hover:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600"
+      className="cursor-pointer rounded-sm p-2 text-slate-500 transition-colors hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600"
     >
       <CircleX size={14} strokeWidth={1.5} aria-hidden="true" />
     </button>
