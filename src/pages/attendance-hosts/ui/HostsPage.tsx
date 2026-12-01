@@ -4,7 +4,7 @@ import { Check, ChevronDown, ChevronRight, Copy, KeyRound, X } from 'lucide-reac
 import type { LeaderAccount } from '@/entities/host-account/model/types';
 import { studyDisplayName } from '@/entities/study-team/model/db';
 import type { StudyTeamInfo } from '@/entities/study-team/model/types';
-import { passwordResetBlockReasonOf } from '@/pages/attendance-hosts/model/passwordResetBlock';
+import { passwordResetBlockReasonOf } from '@/entities/admin-account/model/passwordResetBlock';
 import { useHostsPageData } from '@/pages/attendance-hosts/model/useHostsPageData';
 import { buildAccountDelivery } from '@/features/account-delivery/model/accountDeliveryMessages';
 import { alertApiError } from '@/shared/lib/alertApiError';

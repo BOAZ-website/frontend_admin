@@ -7,6 +7,7 @@ import {
   saveAccountPermissions,
 } from '@/entities/admin-account/api/adminAccountApi';
 import { can } from '@/entities/admin-account/model/can';
+import { passwordResetBlockReasonOf } from '@/entities/admin-account/model/passwordResetBlock';
 import type { AccountHolder, AdminAccount } from '@/entities/admin-account/model/types';
 import type { ClubMember } from '@/entities/club-member/model/types';
 import { buildAccountDelivery } from '@/features/account-delivery/model/accountDeliveryMessages';
@@ -127,19 +128,18 @@ export function useAccountsPage(): AccountsPageState {
   const derive = (loaded: AdminConsoleData): AccountsPageDerived => {
     const { me, accounts, holders } = loaded;
     const isSelf = (account: AdminAccount) => account.id === me.id;
-    const canWriteOthers = can(me, 'ADMIN_ACCOUNT_WRITE');
     const canManagePermissions = can(me, 'ADMIN_PERMISSION_WRITE');
     const canIssueAccounts = can(me, 'ADMIN_ACCOUNT_CREATE_DELETE');
     const actions: AccountActions = {
+      // 본인은 내 계정 창에서만 바꾸고(#92), MASTER는 서버도 400 CANNOT_MODIFY_MASTER_CREDENTIALS로 막는다.
+      // 본인·MASTER는 HOST 계정 탭과 같은 판단·문구를 쓴다. 그 밖의 계정은 이 화면 기준(ADMIN_ACCOUNT_WRITE)으로만 연다.
+      // HOST_ACCOUNT_WRITE만으로는 열지 않는다(06-system.md "비밀번호를 바꾸는 곳").
       passwordResetBlockReason: (account) => {
-        // 본인 비밀번호는 화면 위 프로필의 내 계정 창에서만 바꾼다(#92). 이 화면은 다른 운영진 재설정만 한다.
-        if (isSelf(account)) return '본인 비밀번호는 화면 위 내 계정에서 바꿔 주세요.';
-        // 서버도 400 CANNOT_MODIFY_MASTER_CREDENTIALS로 막는다. 비밀번호를 입력하기 전에 버튼에서 알린다.
-        if (account.role === 'MASTER') {
-          return '서비스운영팀장(MASTER) 계정의 비밀번호는 본인만 바꿀 수 있습니다.';
-        }
-        if (!canWriteOthers) return '다른 운영진의 비밀번호를 재설정할 권한이 없습니다.';
-        return null;
+        if (isSelf(account) || account.role === 'MASTER')
+          return passwordResetBlockReasonOf(me, account);
+        return can(me, 'ADMIN_ACCOUNT_WRITE')
+          ? null
+          : '다른 운영진의 비밀번호를 재설정할 권한이 없습니다.';
       },
       deleteBlockReason: (account) => {
         if (account.role === 'MASTER') return '서비스운영팀장(MASTER) 계정은 삭제할 수 없습니다.';

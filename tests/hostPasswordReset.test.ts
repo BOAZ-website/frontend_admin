@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { passwordResetBlockReasonOf } from '../src/pages/attendance-hosts/model/passwordResetBlock';
+import { passwordResetBlockReasonOf } from '../src/entities/admin-account/model/passwordResetBlock';
 
 const ME_ID = 5;
 const meWith = (...permissions: string[]) => ({ id: ME_ID, effectivePermissions: permissions });
@@ -41,4 +41,12 @@ test('서비스운영팀장(MASTER) 계정은 다른 사람이 재설정할 수 
 
 test('내 권한을 읽지 못했으면 막지 않고 서버 판정에 맡긴다', () => {
   assert.equal(passwordResetBlockReasonOf(null, OPERATOR), null);
+});
+
+test('타 계정 정보 수정 권한이 없으면 운영진 계정 재설정을 막는다', () => {
+  assert.match(passwordResetBlockReasonOf(meWith(), OPERATOR) ?? '', /타 계정 정보 수정/);
+});
+
+test('타 계정 정보 수정 권한이 있으면 HOST 계정도 재설정할 수 있다', () => {
+  assert.equal(passwordResetBlockReasonOf(meWith('ADMIN_ACCOUNT_WRITE'), HOST), null);
 });

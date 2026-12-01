@@ -1,9 +1,8 @@
-import { can } from '@/entities/admin-account/model/can';
-import type { AdminAccount } from '@/entities/admin-account/model/types';
-import type { LeaderAccount } from '@/entities/host-account/model/types';
+import { can } from './can';
+import type { AdminAccount } from './types';
 
 /**
- * 그룹 계정 관리 표에서 이 계정의 비밀번호 재설정을 막는 이유. 막지 않으면 null.
+ * 이 계정의 비밀번호 재설정을 막는 이유. 막지 않으면 null. 권한 관리 화면과 HOST 계정 탭이 함께 쓴다.
  * 임시 API의 판정(adminAccountRoutes.ts requirePasswordWrite)과 같고, 화면은 버튼을 흐리게 두고 이유를 보인다(R11-2).
  *   · 본인 계정: 화면 위 내 계정 창에서 바꾼다
  *   · 서비스운영팀장(MASTER) 계정: 본인만 바꾼다
@@ -12,7 +11,7 @@ import type { LeaderAccount } from '@/entities/host-account/model/types';
  */
 export function passwordResetBlockReasonOf(
   me: Pick<AdminAccount, 'id' | 'effectivePermissions'> | null,
-  account: LeaderAccount,
+  account: Pick<AdminAccount, 'id' | 'role'>,
 ): string | null {
   if (!me) return null;
   if (account.id === me.id) return '본인 비밀번호는 화면 위 내 계정에서 바꿔 주세요.';
