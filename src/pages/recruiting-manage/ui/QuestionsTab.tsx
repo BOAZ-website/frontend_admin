@@ -406,6 +406,7 @@ export function QuestionsTab({
         <RecruitingDialog
           title={draft.questionId === null ? '새 지원서 문항 추가' : '문항 수정'}
           isSaving={isSaving}
+          draft={draft}
           onClose={() => setDraft(null)}
           onSave={() => void handleSave()}
         >

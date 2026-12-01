@@ -147,7 +147,7 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
             기수별 접수 기간, 전형 일정, 홍보 책자를 관리합니다.
           </p>
         </div>
-        <Btn onClick={openNew} disabled={state.recruitments === null}>
+        <Btn onClick={openNew} disabled={state.recruitments === null || deletingId !== null}>
           <Plus size={14} /> 새 모집 공고 등록
         </Btn>
       </div>
@@ -207,13 +207,17 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
                 ) : (
                   <span className="text-xs text-slate-500">홍보 책자 미등록</span>
                 )}
-                <Btn variant="outline" onClick={() => setDraft(draftOf(recruitment))}>
+                <Btn
+                  variant="outline"
+                  onClick={() => setDraft(draftOf(recruitment))}
+                  disabled={deletingId !== null}
+                >
                   <Edit3 size={13} /> 수정
                 </Btn>
                 <button
                   type="button"
                   onClick={() => void handleDelete(recruitment)}
-                  disabled={deletingId === recruitment.recruitment_id}
+                  disabled={deletingId !== null}
                   aria-label={`제${recruitment.term}기 모집 공고 삭제`}
                   className={`${ICON_BTN} hover:text-red-600 disabled:opacity-40`}
                 >
@@ -253,6 +257,7 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
         <RecruitingDialog
           title={draft.recruitmentId === null ? '새 모집 공고 등록' : '모집 공고 수정'}
           isSaving={isSaving}
+          draft={draft}
           onClose={() => setDraft(null)}
           onSave={() => void handleSave()}
         >

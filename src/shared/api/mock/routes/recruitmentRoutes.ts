@@ -47,7 +47,7 @@ import {
 
 import { isValidIsoDate, kstDateTime } from '@/shared/lib/date';
 
-import { ApiError, type MockRoute } from '../router';
+import { ApiError, type MockRequest, type MockRoute, type RouteAudit } from '../router';
 import { parsePositiveInt, readBody, type Body } from '../validate';
 import { requireAny } from './adminAccountRoutes';
 
@@ -215,6 +215,21 @@ function requireUniqueQuestion(
 
 // 등록 순서에 뜻이 있다. '/subscriptions'와 '/questions'가 '/:id'보다 앞에 있어야
 // DELETE /subscriptions가 공고 삭제(DELETE /:id)로 가지 않는다(라우터는 먼저 맞는 경로를 쓴다).
+/** 값 하나를 감사 기록의 대상 ID 목록으로 바꾼다. 값이 없으면 빈 목록이다. */
+const idList = (id: unknown): string[] => (id === undefined || id === null ? [] : [String(id)]);
+
+/** 문항 변경은 그 문항이 속한 공고의 수정으로 남긴다. 삭제 전에 읽어야 하므로 처리 전 대상으로 쓴다. */
+const recruitmentOfQuestion = ({ db, params }: MockRequest): string[] =>
+  idList(findQuestion(db, Number(params.questionId))?.recruitmentId);
+
+const changedFields: RouteAudit['detail'] = ({ body }) => ({ fields: Object.keys(readBody(body)) });
+
+const recruitmentAudit = (
+  action: RouteAudit['action'],
+  targets: RouteAudit['targets'],
+  extra: Partial<RouteAudit> = {},
+): RouteAudit => ({ action, targetType: 'RECRUITMENT', targets, ...extra });
+
 export const recruitmentRoutes: MockRoute[] = [
   {
     method: 'GET',
@@ -229,6 +244,8 @@ export const recruitmentRoutes: MockRoute[] = [
     method: 'DELETE',
     pattern: `${BASE}/subscriptions`,
     summary: '사전 알림 신청 명단 전체 삭제',
+    // 명단 전체가 대상이라 대상 ID가 없다.
+    audit: recruitmentAudit('PRE_NOTIFICATION_DELETE', () => []),
     handler: ({ db }): void => {
       requireAny(db, 'PRE_NOTIFICATION_DELETE');
       deleteAllSubscriptions(db);
@@ -239,6 +256,9 @@ export const recruitmentRoutes: MockRoute[] = [
     pattern: `${BASE}/questions`,
     summary:
       '문항 여러 개 등록 { recruitment_id, questions[] }. 하나라도 거절되면 모두 등록되지 않는다. 없는 공고 404, 라벨·순서 번호 중복 409, 유형에 맞는 값 없음 400',
+    audit: recruitmentAudit('RECRUITMENT_UPDATE', ({ body }) =>
+      idList((body as { recruitment_id?: unknown } | null)?.recruitment_id),
+    ),
     handler: ({ db, body }): QuestionIdsResponse => {
       requireAny(db, 'RECRUITMENT_NOTICE_WRITE');
       const input = readBody(body);
@@ -261,6 +281,7 @@ export const recruitmentRoutes: MockRoute[] = [
     pattern: `${BASE}/questions/:questionId`,
     summary:
       '문항 수정. 보낸 값만 바뀌고 description·limit_length·metadata는 null로 지운다. 없는 문항 404, 라벨·순서 번호 중복 409',
+    audit: recruitmentAudit('RECRUITMENT_UPDATE', recruitmentOfQuestion, { detail: changedFields }),
     handler: ({ db, params, body }): QuestionIdResponse => {
       requireAny(db, 'RECRUITMENT_NOTICE_WRITE');
       const questionId = idOf(params.questionId, 'questionId');
@@ -276,6 +297,7 @@ export const recruitmentRoutes: MockRoute[] = [
     method: 'DELETE',
     pattern: `${BASE}/questions/:questionId`,
     summary: '문항 삭제. 없는 문항 404, 답변이 있는 문항 400',
+    audit: recruitmentAudit('RECRUITMENT_UPDATE', recruitmentOfQuestion),
     handler: ({ db, params }): void => {
       requireAny(db, 'RECRUITMENT_NOTICE_WRITE');
       const questionId = idOf(params.questionId, 'questionId');
@@ -315,6 +337,9 @@ export const recruitmentRoutes: MockRoute[] = [
     pattern: BASE,
     summary:
       '모집 공고 등록 { term, start_date, end_date, schedule[], brochure_url? }. 기수 중복 409, 마감이 시작보다 늦지 않으면 400',
+    audit: recruitmentAudit('RECRUITMENT_CREATE', (_request, result) =>
+      idList((result as { recruitment_id?: unknown } | null)?.recruitment_id),
+    ),
     handler: ({ db, body }): RecruitmentIdResponse => {
       requireAny(db, 'RECRUITMENT_NOTICE_WRITE');
       return { recruitment_id: insertRecruitment(db, recruitmentValues(db, body)) };
@@ -325,6 +350,10 @@ export const recruitmentRoutes: MockRoute[] = [
     pattern: `${BASE}/:id`,
     summary:
       '모집 공고 수정. 보낸 값만 바뀌고 brochure_url은 null로 지운다. 없는 공고 404, 기수 중복 409',
+    audit: recruitmentAudit('RECRUITMENT_UPDATE', ({ params }) => idList(params.id), {
+      detail: changedFields,
+      compareTable: 'recruitment',
+    }),
     handler: ({ db, params, body }): RecruitmentIdResponse => {
       requireAny(db, 'RECRUITMENT_NOTICE_WRITE');
       const id = idOf(params.id, 'id');
@@ -338,6 +367,7 @@ export const recruitmentRoutes: MockRoute[] = [
     method: 'DELETE',
     pattern: `${BASE}/:id`,
     summary: '모집 공고 삭제. 없는 공고 404, 문항이나 지원자가 있는 공고 400',
+    audit: recruitmentAudit('RECRUITMENT_DELETE', ({ params }) => idList(params.id)),
     handler: ({ db, params }): void => {
       requireAny(db, 'RECRUITMENT_NOTICE_WRITE');
       const id = idOf(params.id, 'id');

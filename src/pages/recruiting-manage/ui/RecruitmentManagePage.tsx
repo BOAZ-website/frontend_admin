@@ -227,8 +227,12 @@ export function RecruitmentManagePage({
       ],
     ];
 
+    // 예시 답변은 고정이므로 머리글 수에 맞춰 자르거나 빈 칸으로 채운다(문항 수가 바뀌어도 열이 밀리지 않게).
     const dataRows = mockRows.map((row) =>
-      row.map((v) => `"${sanitizeCsvValue(v).replace(/"/g, '""')}"`).join(','),
+      allHeaders
+        .map((_header, index) => row[index] ?? '')
+        .map((v) => `"${sanitizeCsvValue(v).replace(/"/g, '""')}"`)
+        .join(','),
     );
     const csvContent = '\uFEFF' + [headerRow, ...dataRows].join('\n');
 

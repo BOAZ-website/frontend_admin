@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
 import { useDialogKeyboard } from '@/shared/lib/useDialogKeyboard';
@@ -12,6 +12,8 @@ import {
 interface RecruitingDialogProps {
   title: string;
   isSaving: boolean;
+  /** 창 안에서 고치는 값. 열 때 값과 달라졌으면 닫기 전에 묻는다(R12-14). */
+  draft: unknown;
   onClose: () => void;
   onSave: () => void;
   children: ReactNode;
@@ -24,6 +26,7 @@ interface RecruitingDialogProps {
 export function RecruitingDialog({
   title,
   isSaving,
+  draft,
   onClose,
   onSave,
   children,
@@ -31,8 +34,17 @@ export function RecruitingDialog({
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  // 창은 열 때마다 새로 그려지므로 처음 값을 한 번만 적어 둔다.
+  const [initialDraft] = useState(() => JSON.stringify(draft));
   const requestClose = () => {
-    if (!isSaving) onClose();
+    if (isSaving) return;
+    if (
+      JSON.stringify(draft) !== initialDraft &&
+      !window.confirm('입력한 내용을 저장하지 않고 닫을까요?')
+    ) {
+      return;
+    }
+    onClose();
   };
   useDialogKeyboard(panelRef, requestClose);
   useEffect(() => {

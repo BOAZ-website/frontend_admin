@@ -94,6 +94,9 @@ export function moveQuestionChanges(
     .sort((a, b) => a.order_num - b.order_num);
   const neighbor = siblings[siblings.indexOf(target) + (direction === 'UP' ? -1 : 1)];
   if (!neighbor) return [];
+  // 한계: 서버가 (공고, 분류, 순서 번호) 중복을 막고 교환 API가 없어 요청 3개로 나눈다.
+  // 중간에 실패하면 대상 문항이 맨 끝에 남을 수 있다(호출부가 목록을 다시 읽고 오류를 띄움).
+  // 실제 API 연동 때 백엔드에 순서 일괄 변경 API(트랜잭션)를 요청해 바꾼다.
   return [
     { questionId, request: { order_num: nextOrderNum(questions, target.category) } },
     { questionId: neighbor.question_id, request: { order_num: target.order_num } },
