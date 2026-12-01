@@ -22,7 +22,7 @@ export const DEFAULT_BUTTON_CLASS = 'bg-slate-200 text-slate-800 hover:bg-slate-
 /** 부문 코드(ENGINEERING 등)나 이름으로 버튼 색 클래스를 찾는다. */
 export const trackButtonClassOf = (track: string | null | undefined): string => {
   const label = trackLabelOf(track);
-  return label && label in TRACK_BUTTON_CLASS
+  return label && Object.hasOwn(TRACK_BUTTON_CLASS, label)
     ? TRACK_BUTTON_CLASS[label as UserTrack]
     : DEFAULT_BUTTON_CLASS;
 };

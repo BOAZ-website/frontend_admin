@@ -11,4 +11,4 @@ const TRACK_LABEL_BY_CODE: Record<string, string> = {
 
 /** 부문 코드나 이름을 화면 이름으로 바꾼다. 모르는 값은 그대로, 빈 값은 null. */
 export const trackLabelOf = (track: string | null | undefined): string | null =>
-  track ? (TRACK_LABEL_BY_CODE[track] ?? track) : null;
+  track ? (Object.hasOwn(TRACK_LABEL_BY_CODE, track) ? TRACK_LABEL_BY_CODE[track] : track) : null;

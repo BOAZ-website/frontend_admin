@@ -56,17 +56,25 @@ function PasswordResetButton({
   const isBlocked = blockReason !== null;
   return (
     <Tooltip label={blockReason ?? '비밀번호 재설정'} isBlocked={isBlocked}>
-      <button
-        type="button"
-        onClick={onClick}
-        disabled={isBlocked}
-        aria-label={
-          isBlocked ? `${name} 비밀번호 재설정: ${blockReason}` : `${name} 비밀번호 재설정`
-        }
-        className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors enabled:hover:bg-slate-100 enabled:hover:text-slate-800 disabled:cursor-not-allowed disabled:text-slate-300"
+      {/* 막힌 버튼은 포커스를 못 받으므로, 막혔을 때만 감싼 칸이 포커스를 받아 이유(말풍선)를 키보드로도 읽게 한다. */}
+      <span
+        tabIndex={isBlocked ? 0 : undefined}
+        role={isBlocked ? 'group' : undefined}
+        aria-label={isBlocked ? `${name} 비밀번호 재설정: ${blockReason}` : undefined}
+        className="inline-flex rounded-sm focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-slate-400"
       >
-        <KeyRound size={14} aria-hidden="true" />
-      </button>
+        <button
+          type="button"
+          onClick={onClick}
+          disabled={isBlocked}
+          aria-label={
+            isBlocked ? `${name} 비밀번호 재설정: ${blockReason}` : `${name} 비밀번호 재설정`
+          }
+          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors enabled:hover:bg-slate-100 enabled:hover:text-slate-800 disabled:cursor-not-allowed disabled:text-slate-300"
+        >
+          <KeyRound size={14} aria-hidden="true" />
+        </button>
+      </span>
     </Tooltip>
   );
 }

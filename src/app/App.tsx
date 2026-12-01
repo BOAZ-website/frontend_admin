@@ -265,6 +265,11 @@ export default function App() {
   // 새로고침하면 임시 DB가 새로 만들어져 세션이 사라지는데, 비밀번호 없이 세션을 되살리는 경로는 개발 모드에만 있다.
   // 그래서 개발 모드에서만 남긴 아이디(없으면 첫 운영진 계정)로 되살리고, 배포 빌드는 다시 로그인하게 한다.
   const [session, setSession] = useState<AuthSession | null>(null);
+  /** 가장 최근 세션. 비동기 응답이 돌아왔을 때 요청 때의 세션과 같은지 비교하는 데 쓴다. */
+  const sessionRef = useRef(session);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
   const [isRestoringSession, setIsRestoringSession] = useState<boolean>(() => {
     if (!IS_DEV_ACCOUNTS_ENABLED) return false;
     try {
@@ -335,7 +340,7 @@ export default function App() {
       localStorage.setItem('boaz_is_logged_in', 'false');
       localStorage.removeItem(USERNAME_KEY);
     } catch {}
-    setShowMyProfileModal(false);
+    closeMyProfile();
   }
 
   const [showMyProfileModal, setShowMyProfileModal] = useState(false);
@@ -352,10 +357,14 @@ export default function App() {
   const myPwToggleRef = useRef<HTMLButtonElement>(null);
   /**
    * 내 계정 창을 열 때 읽는 내 계정(GET /api/v1/admin/accounts/me). 읽는 중이면 undefined, 못 읽으면 null.
-   * 권한과 부문(프로필 그림)을 여기서 얻는다. 임시 API는 HOST 세션의 /me를 403으로 답하므로 HOST 계정은 null이 된다.
+   * 권한과 부문(프로필 그림)을 여기서 얻는다. 못 읽은 경우(HOST 계정 등)에도 null이며, 읽기 실패는 myAccountError가 따로 알린다.
    * 창을 닫을 때 undefined로 되돌려, 다른 계정으로 다시 로그인해 열어도 이전 계정의 값이 보이지 않게 한다.
    */
   const [myAccount, setMyAccount] = useState<AdminAccount | null | undefined>(undefined);
+  /** 내 계정 읽기 실패 여부. 실패하면 알림과 다시 시도 버튼을 보인다. */
+  const [myAccountError, setMyAccountError] = useState(false);
+  /** 다시 시도 버튼을 누를 때마다 늘려 읽기 effect를 다시 돌린다. */
+  const [myAccountRetry, setMyAccountRetry] = useState(0);
   const myPermissions =
     myAccount === undefined ? undefined : (myAccount?.effectivePermissions ?? null);
   const myTrackImage = trackImageOf(myAccount?.track);
@@ -366,18 +375,22 @@ export default function App() {
   useEffect(() => {
     if (!showMyProfileModal) return;
     let isCancelled = false;
+    setMyAccountError(false);
     fetchMyAccount()
       .then((me) => {
         if (!isCancelled) setMyAccount(me);
       })
       .catch(() => {
         // 권한을 못 읽으면 계정 정보는 숨기고, 비밀번호 변경 가능 여부는 서버 판정에 맡긴다.
-        if (!isCancelled) setMyAccount(null);
+        if (!isCancelled) {
+          setMyAccount(null);
+          setMyAccountError(true);
+        }
       });
     return () => {
       isCancelled = true;
     };
-  }, [showMyProfileModal]);
+  }, [showMyProfileModal, myAccountRetry]);
   /**
    * 본인 비밀번호 변경은 "본인 계정 정보 수정" 또는 "타 계정 정보 수정" 권한(백엔드 ADMIN-06).
    * 읽는 중에는 칸을 숨기고, 권한을 못 읽었으면 칸을 보이고 서버 판정에 맡긴다.
@@ -387,6 +400,8 @@ export default function App() {
     (myPermissions === null ||
       myPermissions.includes('ADMIN_ACCOUNT_SELF_WRITE') ||
       myPermissions.includes('ADMIN_ACCOUNT_WRITE'));
+  /** 이름·아이디·소속 영역은 "본인 계정 정보 조회" 권한이 있을 때만 보인다. */
+  const canReadSelf = myPermissions?.includes('ADMIN_ACCOUNT_SELF_READ') ?? false;
 
   /** 팀 id 또는 팀 이름(호스트 계정에 적힌 값)으로 팀 id를 찾는다. 이름은 부문이 다르면 겹칠 수 있어 처음 일치하는 팀을 쓴다. */
   function resolveTeamId(idOrName?: string): string {
@@ -445,7 +460,15 @@ export default function App() {
   function closeMyProfile() {
     setShowMyProfileModal(false);
     setMyAccount(undefined);
+    setMyAccountError(false);
     collapseMyPassword();
+  }
+
+  /** 닫기 버튼·Escape·바깥 누르기. 입력한 비밀번호가 있으면 먼저 확인한다(R12-14). */
+  function requestCloseMyProfile() {
+    const hasInput = myCurrentPw !== '' || myNewPw !== '' || myConfirmPw !== '';
+    if (hasInput && !window.confirm('입력한 내용을 저장하지 않고 닫을까요?')) return;
+    closeMyProfile();
   }
 
   /**
@@ -455,6 +478,7 @@ export default function App() {
   async function handleSaveMyPassword() {
     setMyPwError('');
     if (!session) return;
+    const requestSession = session;
     if (!myCurrentPw.trim() || !myNewPw.trim() || !myConfirmPw.trim()) {
       setMyPwError('모든 항목을 입력해 주세요.');
       return;
@@ -465,16 +489,19 @@ export default function App() {
     }
     setIsSavingMyPw(true);
     try {
-      await changeAdminPassword(session.accountId, {
+      await changeAdminPassword(requestSession.accountId, {
         current_password: myCurrentPw,
         new_password: myNewPw,
       });
     } catch (error) {
-      setMyPwError(error instanceof Error ? error.message : '비밀번호를 바꾸지 못했습니다.');
       setIsSavingMyPw(false);
+      if (sessionRef.current !== requestSession) return;
+      setMyPwError(error instanceof Error ? error.message : '비밀번호를 바꾸지 못했습니다.');
       return;
     }
     setIsSavingMyPw(false);
+    // 응답을 기다리는 사이 세션이 바뀌었으면(로그아웃·다른 계정 로그인) 알림·로그아웃·닫기를 하지 않는다.
+    if (sessionRef.current !== requestSession) return;
     closeMyProfile();
     window.alert('비밀번호를 바꿨습니다. 새 비밀번호로 다시 로그인해 주세요.');
     await signOut();
@@ -784,45 +811,62 @@ export default function App() {
           title={<span className="sr-only">내 계정</span>}
           width="md"
           headerDivider={false}
-          onClose={closeMyProfile}
+          onClose={requestCloseMyProfile}
           closeLabel="내 계정 창 닫기"
         >
           {/* 위에 누구인지(사진·이름·아이디·소속 배지), 아래에 메뉴 줄(비밀번호 변경·로그아웃). */}
           {/* 보이는 제목이 없어 빈 머리글 줄(닫기 버튼 높이)만큼 위로 당긴다. 오른쪽은 닫기 버튼 자리를 비운다. */}
-          <div className="-mt-14">
-            <div className="flex items-center gap-4 pr-10 pb-4">
-              {/* 부문이 있으면 무조건 그 부문 캐릭터(분석·시각화·엔지니어링, trackImage.ts), 부문을 모르면(HOST 등) 이름 첫 글자. 장식이라 alt를 비운다. */}
-              {myTrackImage ? (
-                <img
-                  src={myTrackImage}
-                  alt=""
-                  width={56}
-                  height={56}
-                  className="size-14 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-2"
-                />
-              ) : (
-                <span
-                  aria-hidden="true"
-                  className="flex size-14 shrink-0 items-center justify-center rounded-full bg-slate-100 text-lg font-semibold text-slate-600"
+          <div className={canReadSelf ? '-mt-14' : undefined}>
+            {myAccountError && (
+              <div
+                role="alert"
+                className="mb-3 flex items-center justify-between gap-3 rounded-sm bg-red-50 px-3 py-2 text-xs text-red-600"
+              >
+                <span>내 계정 정보를 불러오지 못했습니다.</span>
+                <button
+                  type="button"
+                  onClick={() => setMyAccountRetry((count) => count + 1)}
+                  className="shrink-0 cursor-pointer rounded-sm px-2 py-1 font-semibold underline hover:bg-red-100"
                 >
-                  {/* 계정을 읽는 동안은 비워 둔다. 부문이 있으면 곧 캐릭터로 바뀌므로 첫 글자를 잠깐 보이지 않게 한다. */}
-                  {myAccount !== undefined && session.name.slice(0, 1)}
-                </span>
-              )}
-              <div className="min-w-0 flex-1">
-                {/* 첫 줄은 이름과 소속 배지(팀·부문), 둘째 줄은 아이디. */}
-                <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
-                  <span className="mr-1.5 truncate text-lg font-bold text-slate-900">
-                    {session.name}
-                  </span>
-                  {myTitle && <span className={MY_ACCOUNT_BADGE}>{myTitle}</span>}
-                  {myAccount?.track && (
-                    <span className={MY_ACCOUNT_BADGE}>{trackLabelOf(myAccount.track)}</span>
-                  )}
-                </p>
-                <p className="mt-1 truncate text-xs text-slate-500">{session.username}</p>
+                  다시 시도
+                </button>
               </div>
-            </div>
+            )}
+            {canReadSelf && (
+              <div className="flex items-center gap-4 pr-10 pb-4">
+                {/* 부문이 있으면 무조건 그 부문 캐릭터(분석·시각화·엔지니어링, trackImage.ts), 부문을 모르면(HOST 등) 이름 첫 글자. 장식이라 alt를 비운다. */}
+                {myTrackImage ? (
+                  <img
+                    src={myTrackImage}
+                    alt=""
+                    width={56}
+                    height={56}
+                    className="size-14 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-2"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="flex size-14 shrink-0 items-center justify-center rounded-full bg-slate-100 text-lg font-semibold text-slate-600"
+                  >
+                    {/* 계정을 읽는 동안은 비워 둔다. 부문이 있으면 곧 캐릭터로 바뀌므로 첫 글자를 잠깐 보이지 않게 한다. */}
+                    {myAccount !== undefined && session.name.slice(0, 1)}
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  {/* 첫 줄은 이름과 소속 배지(팀·부문), 둘째 줄은 아이디. */}
+                  <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                    <span className="mr-1.5 truncate text-lg font-bold text-slate-900">
+                      {session.name}
+                    </span>
+                    {myTitle && <span className={MY_ACCOUNT_BADGE}>{myTitle}</span>}
+                    {myAccount?.track && (
+                      <span className={MY_ACCOUNT_BADGE}>{trackLabelOf(myAccount.track)}</span>
+                    )}
+                  </p>
+                  <p className="mt-1 truncate text-xs text-slate-500">{session.username}</p>
+                </div>
+              </div>
+            )}
 
             {/* 메뉴 줄. 줄마다 위에 구분선을 긋는다. */}
             {/* HOST 계정도 admin 표에 있어 운영진 계정과 같은 API로 본인 비밀번호를 바꾼다. */}

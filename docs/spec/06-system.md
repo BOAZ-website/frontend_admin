@@ -174,7 +174,7 @@
 | 권한 | 이름 | 기본 보유 | 화면에서 막는 것 | 임시 API가 검사하는 경로 | 백엔드 |
 | --- | --- | --- | --- | --- | --- |
 | `ADMIN_ACCOUNT_READ` | 운영진 계정 목록 조회 | O O O O X X X | 권한 관리 화면의 운영진 표. 없으면 내 계정 카드만 보임(`useAdminConsole.ts`) | `GET /api/v1/admin/accounts`, `GET /api/v1/admin/account-holders` | `GET /accounts`에 같은 권한. 기본값 같음. `account-holders`는 없음 |
-| `ADMIN_ACCOUNT_SELF_READ` | 본인 계정 정보 조회 | O O O O O O X | 내 계정 창에서는 쓰지 않음. 이름 아래 직함(서비스운영팀장, 기획팀 팀장, 그룹 리더)은 로그인 세션의 등급·팀으로 만들어 누구에게나 보임(`roleTitle.ts`) | `GET /api/v1/admin/accounts/me`(임시 API는 HOST 세션에 403) | `GET /accounts/me`는 권한 검사 없이 모든 계정이 조회(ADMIN-07). `GET /accounts/{id}`에서 본인 조회에 씀. 기본값 같음 |
+| `ADMIN_ACCOUNT_SELF_READ` | 본인 계정 정보 조회 | O O O O O O X | 내 계정 창의 이름·아이디·소속 영역은 이 권한이 있을 때만 보인다. 이름 아래 직함(서비스운영팀장, 기획팀 팀장, 그룹 리더)은 로그인 세션의 등급·팀으로 만들어 누구에게나 보임(`roleTitle.ts`) | `GET /api/v1/admin/accounts/me`(로그인한 계정이면 HOST 세션도 본인 정보를 받는다. `actorOf`만 확인) | `GET /accounts/me`는 권한 검사 없이 모든 계정이 조회(ADMIN-07). `GET /accounts/{id}`에서 본인 조회에 씀. 기본값 같음 |
 | `ADMIN_ACCOUNT_SELF_WRITE` | 본인 계정 정보 수정 / 비밀번호 변경 | O O O O O O O | 내 계정 창의 비밀번호 칸 | `PATCH /api/v1/admin/accounts/:id/password`(본인), `PATCH /api/v1/admin/accounts/:id`(본인) | 두 경로에 같은 권한(ADMIN-06·04). 기본값 같음 |
 | `ADMIN_ACCOUNT_WRITE` | 타 계정 정보 수정 / 비밀번호 변경 | O X X X X X X | 권한 관리 표의 비밀번호 재설정, HOST 계정 화면의 운영진 계정 재설정. 마지막 보유자와 본인에게서는 회수할 수 없음 | 같은 두 경로(다른 계정) | 같음. 기본값 같음 |
 | `ADMIN_ACCOUNT_CREATE_DELETE` | 운영진 계정 생성 / 삭제 | O X X X X X X | 권한 관리 "+ 계정" 버튼, 삭제 버튼 | `POST /api/v1/admin/accounts`, `DELETE /api/v1/admin/accounts/:id`, `PUT /api/v1/admin/operators/:userId` | `POST /accounts`(ADMIN-02), `DELETE /accounts/{id}`(ADMIN-05)에 같은 권한. `PUT /operators/{userId}`는 없음 |

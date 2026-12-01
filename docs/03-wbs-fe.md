@@ -85,7 +85,7 @@ GitHub 이슈와 노션 링크는 생성 시 채운다.
 | ATT-SUM | 임시 API | M5 | (#18 닫힘) | 등록 | 최종 집계 내보내기 3종(현재 CSV 버튼 비활성, "활동 점수가 아직 연결되지 않아 저장할 수 없습니다"), 개인 상세 진입(SUM-05, ATT-TL 선행), 집계 단위(Term 전체·방학·학기) 맞춤 |
 | ATT-TL | 없음 | M5 |  |  | 티켓 전체(본문 What·Acceptance 참고) |
 | SYS-GATE | 일부 | M2 |  | 등록 | `/me` 권한 목록 기반 판정, 경로 가드, 403 화면, 버튼 단위 제한, 시안용 빠른 로그인·역할 전환 제거. HOST 메뉴 제한이 사이드바에만 있어 주소 해시로 다른 화면 진입 가능. |
-| SYS-ACC | 임시 API | M6 | #46 · #92 | 등록 | 실제 API 연동. 운영진 지정과 계정 발급을 한 요청으로 처리하는 방식은 백엔드 확인 필요 |
+| SYS-ACC | 완료 (임시 API) | M6 | #46 · #92 | 등록 | 실제 API 연동. 운영진 지정과 계정 발급을 한 요청으로 처리하는 방식은 백엔드 확인 필요 |
 | SYS-PERM | 완료 (임시 API) | M6 | #47 | 등록 | 실제 API 연동, 동시 수정 시 덮어쓰기 방지(기대 버전 비교)를 백엔드와 협의 |
 | SYS-MEM | 임시 API | M6 | (#30 닫힘) | 등록 | 승격 일시·처리자·출신 지원서 기수(MEM-02). MEM-03은 ATT-TL(M5) 뒤. 동아리원 API 권한 확인(#59). 탈퇴 명단의 쪽 나눔을 서버에서 할지 백엔드 협의 |
 | SYS-SEM | 임시 API | M4 | #78 | | `ATTENDANCE_ROSTER_READ`·`WRITE` 권한 판정(SYS-GATE 뒤), 무효 주차 변경 이력 표시(RULE-02), 실제 API 연동(계약 초안은 `spec/06-system.md` §4.6, SYS-API-4) |
@@ -550,7 +550,7 @@ GitHub 이슈와 노션 링크는 생성 시 채운다.
 
 ### SYS-ACC 운영진 계정 관리
 
-- 규모 `한 주` · 현재 상태: 임시 API (`src/pages/system-accounts/ui/SystemAccountsPage.tsx`의 `운영진 계정` 표, `src/shared/api/mock/routes/adminAccountRoutes.ts`) · GitHub 이슈 #46 (#38에서 분할). 별도 메뉴 없이 사이드바 `권한 관리` 화면 안에 있다(2026-10-22 결정)
+- 규모 `한 주` · 현재 상태: 완료 (임시 API) (`src/pages/system-accounts/ui/SystemAccountsPage.tsx`의 `운영진 계정` 표, `src/shared/api/mock/routes/adminAccountRoutes.ts`) · GitHub 이슈 #46 (#38에서 분할). 별도 메뉴 없이 사이드바 `권한 관리` 화면 안에 있다(2026-10-22 결정)
 - **선행:** SYS-DSN · SYS-AUTH · PLT-CONFIRM · PLT-ERRMSG. 확인 필요: SYS-API-1
 - **Why:** 운영진 계정 발급·수정·삭제를 DB 직접 수정 없이 화면에서 한다.
 - **What:** FE 기능 ID: ACC-01 계정 조회·지표·필터 · ACC-02 역할·권한 확인 · ACC-03 계정 발급 · ACC-04 계정 수정 — 오버라이드 삭제 경고, 본인 변경 차단 · ACC-05 비밀번호 변경 · ACC-06 계정 삭제 — 마지막 보유자 차단, 확인 모달

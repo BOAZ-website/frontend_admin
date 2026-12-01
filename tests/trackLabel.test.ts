@@ -20,3 +20,7 @@ test('returns null for empty values', () => {
   assert.equal(trackLabelOf(null), null);
   assert.equal(trackLabelOf(undefined), null);
 });
+
+test('does not read inherited object keys as codes', () => {
+  assert.equal(trackLabelOf('constructor'), 'constructor');
+});

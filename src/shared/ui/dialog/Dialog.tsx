@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 
@@ -58,15 +58,17 @@ export function Dialog({
   const titleId = useId();
   // 닫을 수 없는 창도 Tab이 창 안에서만 돌게 키보드 처리는 건다. Escape는 아무 일도 하지 않는다.
   useDialogKeyboard(panelRef, onClose ?? (() => {}));
+  // 자식 effect(로그인 칸 포커스 등)가 포커스를 옮기기 전, 첫 렌더 때 열기 전 요소를 기억한다.
+  const [previous] = useState(() => document.activeElement);
   useEffect(() => {
-    const previous = document.activeElement;
     const panel = panelRef.current;
     // 입력칸이 없으면 창 자체에 포커스를 둔다. 닫기 버튼에 두면 열자마자 포커스 테두리가 가장 눈에 띈다.
     (panel?.querySelector<HTMLElement>('input, select, textarea') ?? panel)?.focus();
     return () => {
       if (previous instanceof HTMLElement) previous.focus();
     };
-  }, []);
+    // previous는 첫 렌더 값으로 고정이라 이 effect는 열 때 한 번만 돈다.
+  }, [previous]);
 
   return (
     <div
