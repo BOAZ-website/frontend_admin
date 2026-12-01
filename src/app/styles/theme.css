@@ -92,6 +92,19 @@
     'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto,
     'Helvetica Neue', 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --font-code: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  /*
+   * 글자 크기 단계. 서류 평가 앱(frontend_recruiting_admin)과 같은 배율이다(#111).
+   * 기본 글자(html 14px)와 rem으로 정한 간격은 그대로 두고, 글자 크기만 16px 기준 값으로 둔다.
+   * 14px 기준 그대로면 text-xs(0.75rem)가 10.5px가 되어 R12-7(본문 12px 이상)에 못 미친다.
+   * 줄 높이는 Tailwind 기본 비율(--text-*--line-height)을 그대로 쓴다.
+   */
+  --text-xs: calc(0.75rem * 16 / 14);
+  --text-sm: calc(0.875rem * 16 / 14);
+  --text-base: calc(1rem * 16 / 14);
+  --text-lg: calc(1.125rem * 16 / 14);
+  --text-xl: calc(1.25rem * 16 / 14);
+  --text-2xl: calc(1.5rem * 16 / 14);
 }
 
 @theme inline {
