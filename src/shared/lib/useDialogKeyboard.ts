@@ -11,7 +11,7 @@ const openDialogs: symbol[] = [];
  * 떠 있는 창(aria-modal)의 키보드 처리.
  *   · Escape: 포커스가 창 안 어디에 있든(빈 곳을 눌러 포커스가 body로 가도) onEscape를 부른다.
  *     창 안 드롭다운처럼 먼저 Escape를 처리한 요소가 preventDefault하면 부르지 않는다.
- *   · Tab: 포커스를 창 안에서만 돈다. 마지막 요소에서 Tab이면 처음으로, 처음에서 Shift+Tab이면 마지막으로 간다.
+ *   · Tab: 포커스를 창 안에서만 돈다. 마지막 요소에서 Tab이면 처음으로, 처음(또는 창 자체)에서 Shift+Tab이면 마지막으로 간다.
  *   · 창 위에 다른 창이 열려 있으면(예: 권한 창 위의 전달문 창) 위 창만 반응한다.
  */
 export function useDialogKeyboard(
@@ -43,7 +43,8 @@ export function useDialogKeyboard(
       const last = focusable[focusable.length - 1];
       const active = document.activeElement;
       const isInside = active instanceof Node && container.contains(active);
-      if (event.shiftKey && (active === first || !isInside)) {
+      // 창 자체에 포커스가 있을 때(입력칸 없는 창을 막 연 때)도 처음 요소에 있는 것처럼 본다.
+      if (event.shiftKey && (active === first || active === container || !isInside)) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && (active === last || !isInside)) {

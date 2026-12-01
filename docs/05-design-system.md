@@ -73,7 +73,7 @@ src/shared/ui/
 | 버튼 | `CreateButton.tsx`, `systemStyles.ts`의 `MODAL_CONFIRM_BTN`·`MODAL_CANCEL_BTN`·`ICON_BTN`·`FIELD_TEXT_BTN` | 5 / 10 / 8 / 2 / 5 | `button/` | 대기 |
 | 입력칸 | `systemStyles.ts`의 `FIELD_INPUT`, `DateTextInput.tsx`, `DatePickerField.tsx` | 8 / 2 / 1 | `field/` | 대기 |
 | 드롭다운 | `SelectDropdown.tsx`, `FilterDropdown.tsx` | 6 / 4 | `dropdown/` | 대기 |
-| 팝업 바탕 | `modalStyles.ts`의 `MODAL_SURFACE`·`MODAL_PRIMARY_BTN`, `shared/lib/useDialogKeyboard.ts` | 10 / 1 / 9 | `dialog/` | 대기. 확인·안내 창은 4절 |
+| 팝업 바탕 | `dialog/Dialog.tsx`·`dialog/dialogStyles.ts`(2026-11-23 추가), `modalStyles.ts`의 `MODAL_SURFACE`·`MODAL_PRIMARY_BTN`, `shared/lib/useDialogKeyboard.ts` | 1 / 10 / 1 / 9 | `dialog/` | 일부 완료. `Dialog` 추가, 내 계정 창과 로그인 창(로그인한 채 다시 여는 창)에 적용(#92). 나머지 팝업은 고칠 때 바꿈(04-code-style 기존 위반 목록). 확인·안내 창은 4절 |
 | 여러 개 고르기(체크박스 그룹) | `CheckListPopover.tsx` (Radix Popover + Checkbox) | 1 (반기 관리 휴강) | `checklist/` | 정함: 여러 개 고르는 목록은 이 조각만 씀 |
 | 말풍선 | `Tooltip.tsx` | 14 | `tooltip/` | 대기 |
 | 분할 화면 | `SplitView.tsx` | 4 | `split-view/` | 대기 |
@@ -187,6 +187,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | D5-3 | **반드시** 디자인 시스템 명세와 이 저장소 코드가 다르면 명세를 고칠지 코드를 고칠지 먼저 묻고, 정한 쪽으로 맞춤 | 리뷰 |
 
 - 근거: 2026-11-13 기준 이 저장소에는 shadcn 컴포넌트 파일이 없고(`src/components/ui` 없음), shadcn 역할 이름은 `theme.css` 변수로만 있으며 화면에서 `bg-primary`를 쓰는 곳은 0곳이다. 그래서 역할 이름으로 화면을 바꾸는 1단계가 먼저 끝나야 값 이전(4단계)이 화면을 깨지 않는다.
+- 예외: 부문별 "변경" 버튼 색(`src/entities/user/model/trackAccent.ts`)은 부문 캐릭터 그림에서 뽑은 색 코드(hex)를 직접 적는다. Tailwind 기본 색에 맞는 것이 없고, 글자 대비는 5.4~7.7:1로 기준(4.5:1)을 넘는다. 1단계에서 부문 색 역할 이름(토큰)을 만들면 그쪽으로 옮긴다.
 - 다시 볼 때: #97 구조가 바뀌면 5-1절 표를 고친다. 4단계가 끝나면 D5-1을 지운다.
 
 ## 멈춰야 하는 경우
@@ -223,5 +224,6 @@ npx tsx --test tests/*.test.ts
 
 ## 변경 기록
 
+- 2026-12-01: 부문별 버튼 색(`trackAccent.ts`)의 색 코드 직접 사용을 1단계(값 정리)의 예외로 적음(#92).
 - 2026-11-13: 여러 개 고르는 목록(체크박스 그룹)은 `shared/ui/CheckListPopover.tsx`로 정함. 동작은 Radix UI(`@radix-ui/react-popover`, `@radix-ui/react-checkbox`)가 맡고, 줄마다 체크박스가 있음.
 - 2026-11-13: 처음 작성. 표 컴포넌트(`shared/ui/table/`) 위치와 컬럼 정의 관례, 옮길 대상 목록, 확인·안내 팝업은 브라우저 기본 창으로 정함(`04-code-style.md` R12-15~R12-17). 디자인 시스템 저장소 #97 구조에 맞춘 역할 나누기와 정리 순서(5절) 추가.
