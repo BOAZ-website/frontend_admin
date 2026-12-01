@@ -14,7 +14,7 @@ export interface OperatorAssignRequest {
 
 /**
  * 비밀번호 변경(PATCH .../password, 백엔드 ADMIN-06). 필드 이름은 백엔드 명세 그대로(snake_case)다.
- * 본인 계정이면 현재 비밀번호가 필요하다(없으면 400, 틀리면 401 INVALID_CURRENT_PASSWORD).
+ * 본인 계정이면 현재 비밀번호가 필요하다(없으면 400, 틀리면 400 INVALID_CURRENT_PASSWORD).
  */
 export interface AdminPasswordRequest {
   new_password: string;

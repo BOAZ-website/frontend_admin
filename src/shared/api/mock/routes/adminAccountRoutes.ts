@@ -563,7 +563,8 @@ export const adminAccountRoutes: MockRoute[] = [
         }
         // 백엔드처럼 401로 답한다. 토큰 문제가 아니므로 실제 API 연결 때 error_code로 구분한다(PLT-CLIENT).
         if (currentPassword !== target.password) {
-          throw new ApiError(401, 'INVALID_CURRENT_PASSWORD', '현재 비밀번호가 올바르지 않습니다.');
+          // 401은 인증 실패에만 쓴다(backend-docs ADMIN-06, 2026-10-30 결정). 401이면 화면이 토큰 갱신을 시도한다.
+          throw new ApiError(400, 'INVALID_CURRENT_PASSWORD', '현재 비밀번호가 올바르지 않습니다.');
         }
       }
       updateAdminPassword(db, target.id, newPassword);

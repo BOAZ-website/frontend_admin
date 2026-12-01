@@ -199,7 +199,7 @@ test('본인 비밀번호는 현재 비밀번호가 맞아야 바뀐다', async 
         current_password: 'wrong',
         new_password: 'Boaz!2030',
       }),
-    401,
+    400,
     'INVALID_CURRENT_PASSWORD',
   );
   // 본인 변경인데 현재 비밀번호가 없으면 백엔드 ADMIN-06처럼 400 INVALID_INPUT_VALUE다.

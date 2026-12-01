@@ -190,7 +190,7 @@ API는 하나다: `PATCH /api/v1/admin/accounts/{id}/password`(ADMIN-06). 경로
 
 | 바꾸는 것 | 화면 | 필요한 권한 | 기본 보유 | 요청 본문 |
 | --- | --- | --- | --- | --- |
-| 본인 비밀번호 | 화면 위 프로필의 "내 계정" 창에서만. 현재 비밀번호를 먼저 입력한다. 바꾸면 다시 로그인한다 | `ADMIN_ACCOUNT_SELF_WRITE` 또는 `ADMIN_ACCOUNT_WRITE` | 전원(HOST 포함) | `{ current_password, new_password }`. 현재 비밀번호가 없으면 400 `INVALID_INPUT_VALUE`, 틀리면 401 `INVALID_CURRENT_PASSWORD` |
+| 본인 비밀번호 | 화면 위 프로필의 "내 계정" 창에서만. 현재 비밀번호를 먼저 입력한다. 바꾸면 다시 로그인한다 | `ADMIN_ACCOUNT_SELF_WRITE` 또는 `ADMIN_ACCOUNT_WRITE` | 전원(HOST 포함) | `{ current_password, new_password }`. 현재 비밀번호가 없으면 400 `INVALID_INPUT_VALUE`, 틀리면 400 `INVALID_CURRENT_PASSWORD`(backend-docs ADMIN-06. 401은 인증 실패에만 씀) |
 | 다른 운영진 계정 | 권한 관리 화면 관리 칸의 비밀번호 재설정 | `ADMIN_ACCOUNT_WRITE` | 서비스운영팀장 | `{ new_password }` |
 | HOST 계정 | 그룹 계정 관리 화면의 비밀번호 재설정 | `HOST_ACCOUNT_WRITE` 또는 `ADMIN_ACCOUNT_WRITE` | 서비스운영팀장, 운영지원팀 | `{ new_password }` |
 
@@ -202,6 +202,7 @@ API는 하나다: `PATCH /api/v1/admin/accounts/{id}/password`(ADMIN-06). 경로
 | 없는 것 | 영향 | 이번 결정 |
 | --- | --- | --- |
 | ADMIN-06이 `HOST_ACCOUNT_WRITE`로 HOST 계정 비밀번호를 재설정하는 규칙 | 실제 백엔드에 연결하면 운영지원팀의 HOST 계정 재설정이 403이 됨 | 권한 표(운영지원팀 가능)대로 두고 백엔드에 추가 요청 |
+| 현재 비밀번호가 틀렸을 때 400 `INVALID_CURRENT_PASSWORD` | 백엔드 dev는 아직 401(`ErrorCode.INVALID_CURRENT_PASSWORD`, 2026-12-01 확인). 실제 API에 연결하면 화면이 토큰 갱신을 시도해 오류 안내 대신 로그아웃될 수 있음 | 명세(400)대로 두고 백엔드에 맞춤 요청(BOAZ-website/backend#232 ADMIN-06) |
 | HOST 계정 API(`GET`·`POST /api/v1/hosts`) | 그룹 계정 관리 화면은 임시 API로만 동작 | 백엔드 HOST 계정 작업 때 |
 | 권한 관리 API(권한 카탈로그 `GET /api/v1/admin/permissions`, 계정별 권한 저장 `PUT /api/v1/admin/accounts/{id}/permissions`, 계정 보유자 목록 `GET /api/v1/admin/account-holders`) | 권한 창은 임시 API로만 동작 | SYS-PERM 실제 API 연동 때 |
 | `PERMISSION_MANAGE_READ`·`PERMISSION_MANAGE_WRITE` 권한 | 권한 표의 "권한 관리 조회·CUD" 행을 서버가 검사하지 않음 | 프론트도 아직 판단에 쓰지 않음. 쓰는 기준을 백엔드와 정함 |
