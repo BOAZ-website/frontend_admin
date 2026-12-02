@@ -174,11 +174,11 @@ const columns: DataTableColumn<RosterRow>[] = [
 
 | 단계 | 할 일 | 이 저장소에서 하는 것 | 완료 확인 |
 | --- | --- | --- | --- |
-| 1. 값 정리 | 화면의 직접 색(`slate-*`, hex)을 역할 이름(`bg-background`, `text-muted-foreground`, `bg-primary` 등)으로 바꿈 | `theme.css`의 `:root` 값을 확정하고(`--primary`와 `--destructive`가 같은 `#ef4444`인 문제, `--radius` 0.75rem 계산값 6.5·8.5·10.5px를 그대로 기준으로 둠(#113에서 정함, `04-code-style.md` 12-1절)) 화면 클래스를 바꿈. 디자인 시스템 ADOPT-05·06 | `grep -rE 'slate-[0-9]' src` 0건 |
+| 1. 값 정리 | 화면의 직접 색(Tailwind 기본 팔레트, hex)을 역할 이름(`bg-background`, `text-muted-foreground`, `bg-primary` 등)으로 바꿈. R12-19로 남겨 둔 표의 상태 색도 같은 색의 역할 변수로 옮김 | `theme.css`의 `:root` 값을 확정하고(`--primary`와 `--destructive`가 같은 `#ef4444`인 문제, `--radius` 0.75rem 계산값 6.5·8.5·10.5px를 그대로 기준으로 둠(#113에서 정함, `04-code-style.md` 12-1절)) 화면 클래스를 바꿈. 디자인 시스템 ADOPT-05·06 | 5단계에서 끌 Tailwind 기본 팔레트 전체(`slate`, `gray`, `red`, `rose`, `orange`, `amber`, `emerald`, `green`, `sky`, `blue` 등)의 색 클래스가 `src`에 0건 |
 | 2. 조각 폴더화 | 2절 표의 조각을 `src/shared/ui/<이름>/`으로 옮김 | 조각 하나 = PR 하나. 표(`table/`)는 2026-11-13에 시작함 | 2절 표 상태가 모두 "완료" |
 | 3. 명세 작성 | 옮긴 조각의 모양·동작을 디자인 시스템 저장소 `admin/components/<이름>.md`에 적음 | 명세와 코드가 다르면 이 저장소 코드를 명세에 맞춤 | 조각마다 명세 파일이 있음 |
 | 4. 값 이전 | `theme.css` 값을 `admin/tokens/`로 옮기고 `dist/admin.css`를 빌드 | `admin.css`를 `src/app/styles/index.css`에서 import하고 `theme.css`의 같은 값을 지움 | `theme.css`에 팔레트 hex 0건 |
-| 5. 막기 | 허용 목록 밖 Tailwind 색을 쓰지 못하게 함 | ESLint 규칙 또는 `@theme { --color-*: initial; }`(디자인 시스템 ADOPT-06-10) | 새 `slate-*` 클래스가 CI에서 막힘 |
+| 5. 막기 | 허용 목록 밖 Tailwind 색을 쓰지 못하게 함 | ESLint 규칙 또는 `@theme { --color-*: initial; }`(디자인 시스템 ADOPT-06-10) | 1단계 치환이 모두 끝난 뒤 차단(ADOPT-06-10). 새 기본 팔레트 클래스가 CI에서 막힘 |
 
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
@@ -208,7 +208,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 
 | 항목 | 값 | 출처 | 관리자 콘솔(2026-12-01) |
 | --- | --- | --- | --- |
-| 전체 바탕 | `--background`(`#FFFFFF`, ADOPT-05-01). 서류 평가 앱 `#f8fafc`는 참고 | `App.tsx:446` | `#f8fafc` |
+| 전체 바탕 | `--background`(`#FFFFFF`, ADOPT-05-01). 서류 평가 앱 `#f8fafc`는 참고 | `App.tsx:446` | `#f8fafc`(`src/app/App.tsx:561`, `:578`, `src/app/styles/theme.css:5`) |
 | 사이드바 폭·바탕 | `w-60`(210px), 바탕 `--background`, 오른쪽 테두리 `--border`(`#E6E6E6`). 서류 평가 앱의 옅은 그림자(`shadow-[0_0_15px_rgba(0,0,0,0.02)]`)는 R12-10(그림자는 떠 있는 것에만) 때문에 쓰지 않음. 서류 평가 앱도 기본 글자가 14px라 `w-60`이 210px로 같으므로 단계 클래스 `w-60`을 그대로 씀. 2026-12-01 기준 있는 끌어서 폭을 바꾸는 기능(저장 키 `boaz_sidebar_width`)을 남길지는 #114에서 정함 [확인 필요: 끌어서 조절 기능 유지 여부] | `App.tsx:453`, `App.tsx:454` | 기본 260px, 180~480px로 끌어서 조절, 흰 바탕(`src/widgets/sidebar/ui/Sidebar.tsx:55`(폭), `:147`(바탕)) |
 | 사이드바 접기 동작 | 관리자 콘솔의 2026-12-01 기준 동작 유지: 사이드바를 접으면 표가 바로 전체 폭으로 넓어짐(모션 없음, R12-19). 서류 평가 앱은 0.2초 동안 폭이 줄어드는 모션이 있음(`App.tsx:453`) | - | - |
 | 사이드바 브랜드 글자 | `text-sm`(14px) semibold `--foreground`(`#1A1A1A`). 서류 평가 앱은 15px이지만 글자 단계에 없어 14px로 둠 | `App.tsx:132` | `text-sm` semibold `slate-900` |
@@ -251,6 +251,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 판정: 불합격 | 위험 `--destructive` 글자 `#C92A2D`, 바탕 `#FFF3F3`(5.03:1) | ADOPT-05-03 | 글자 `#8a1c32`, 바탕 `#fce4e6` |
 | 표 안 상태 글자 색, 열 머리 색 | 관리자 콘솔의 2026-12-01 기준 구현 유지. 대비 기준에 못 미치는 색만 올림(예: '미정' `slate-400` → `text-muted-foreground`, R12-19) | `src/pages/attendance-scores/ui/ScoresPage.tsx:161`(관리자 콘솔) | - |
 
+- 경고 글자(`#B45309`)는 보조 면(`--muted` `#F5F5F5`) 위에서 4.61:1로 여유가 작아, 보조 면 위에는 쓰지 않고 흰 바탕이나 자기 바탕(`#FFFBEB`) 위에만 쓴다.
 - 밝은 회색: `#999999`와 그보다 밝은 회색(흰 바탕 2.85:1 이하)은 글자와 입력칸 테두리에 쓰지 않는다(ADOPT-05-01). 읽는 글자의 가장 밝은 색은 `--muted-foreground`다.
 - 판정 색은 평가 양식의 판정 버튼(`.review-choices`)에 쓰는 의미 색이다. 서류 평가 앱 표 열 머리의 판정 색(`review-design.css:121`·`:124`·`:127`)은 가져오지 않는다(R12-19, 표는 관리자 콘솔 구현 유지). 상태는 색만으로 구분하지 않는다(ADOPT-05-04, 6-6절).
 - 2026-12-02 기준 `theme.css`의 역할 변수 값은 ADOPT-05와 다르다(예: `--primary`와 `--destructive`가 같은 값, `--success`·`--warning` 없음). #114에서 ADOPT-05 값으로 정한다.
@@ -261,13 +262,13 @@ const columns: DataTableColumn<RosterRow>[] = [
 | --- | --- | --- |
 | 입력칸·버튼 | `rounded-sm`(실제 6.5px). 입력·버튼 `rounded-sm`, 카드·표 `rounded-md`, 팝업 `rounded-lg`는 ADOPT-05-05 기준과 같고, 실제 크기는 `--radius` 계산값(6.5·8.5·10.5px)으로 정함 | `src/shared/ui/systemStyles.ts` |
 | 표·작은 카드 | `rounded-md`(실제 8.5px) | `src/` 전체에서 가장 많이 씀 |
-| 큰 패널(답변, 평가 양식, 목록 상자) | 12px(`rounded-panel`, #114에서 `theme.css`에 `--radius-panel`로 만듦), 테두리 `--border`, 그림자 없음 | `review-design.css:184`, `:208`, `:235`, `:322` |
-| 지원자 상세 팝업 | 16px(`rounded-sheet`, #114에서 `--radius-sheet`로 만듦) | `review-design.css:157` |
+| 큰 패널(답변, 평가 양식, 목록 상자) | `rounded-lg`(실제 10.5px), 테두리 `--border`, 그림자 없음. 서류 평가 앱 12px는 참고 | `review-design.css:184`, `:208`, `:235`, `:322` |
+| 지원자 상세 팝업 | `rounded-lg`(실제 10.5px). 서류 평가 앱 16px는 참고 | `review-design.css:157` |
 | 사이드바 메뉴 항목 | `rounded-lg`(실제 10.5px) | `App.tsx:430` |
 | 현재 메뉴 표시선 | `rounded-full`(끝이 둥근 3px 막대) | `App.tsx:432` |
 | 그림자 | 서류 평가 화면 안은 그림자를 끔. 드롭다운·상세 팝업에만 그림자 | `review-design.css:22`, `:68`(드롭다운), `:158`(상세 팝업) |
 
-- 12px·16px 예외: ADOPT-05-05는 `rounded-xl` 이상을 쓰지 않고 팝업을 `rounded-lg`로 둔다. 서류 평가 탭의 큰 패널과 상세 팝업은 서류 평가 앱과 같은 모양을 유지하려고 12px·16px를 예외로 둔다. 다른 화면에는 쓰지 않는다. [확인 필요: 예외 유지 여부 팀 확인]
+- 모서리 12px·16px: 쓰지 않는다. 큰 패널과 상세 팝업도 `rounded-lg`로 통일한다(2026-12-02 PM 확정). ADOPT-05-05(`rounded-xl` 이상 쓰지 않음)·ADOPT-02-02(12px 토큰 쓰지 않음)와 같은 방향이고, 상세 팝업이 일반 팝업보다 둥글지 않게 하기 위함이다. 관리자 콘솔 `review-design.css`에 이미 있는 12px·16px는 #115에서 `rounded-lg`로 바꾼다.
 - 그림자: ADOPT-06-06(카드 `shadow-2xs`, 팝업 `shadow-2xl`)과 다르다. 서류 평가 탭은 서류 평가 앱을 따른다. 그 밖의 화면은 2026-12-01 기준 그림자를 그대로 두고(R12-10: 그림자는 떠 있는 것에만), 맞출지는 #116에서 정한다. [확인 필요: ADOPT-06-06과의 관계 팀 확인]
 
 ### 6-5. 화면 조각
@@ -279,13 +280,13 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 글자 입력칸(`input` 글자형, `textarea`) | 안내 글자 `--muted-foreground`(`#666666`). 평소 테두리 `#666666`(흰 바탕 5.74:1, ADOPT-05-01). 서류 평가 앱 `slate-200` 테두리(약 1.2:1)는 참고 | `src/shared/ui/systemStyles.ts:33` | 안내 글자 `slate-400`, 테두리 `slate-200` |
 | 알림(Toast) | `--foreground`(`#1A1A1A`) 바탕 흰 글자(17.4:1). 서류 평가 앱 `slate-800`은 참고. 성공은 3초 뒤 사라짐. 실패는 닫을 때까지 남음(#113에서 정함, 2026-12-01. 서류 평가 앱은 실패도 3초 뒤 닫힘) | `src/shared/ui/Toast.tsx:16`, `:19`, `:33`(색·시간) | 실패는 `rose-700` |
 | 말풍선 | `--foreground` 바탕 흰 글자, `text-xs`(12px), 모서리 `rounded-sm`. 서류 평가 앱은 11px·4px지만 R12-7(12px 이상)과 모서리 클래스에 맞춤 | `review-design.css:1216`–`:1226` | `Tooltip.tsx` |
-| 키보드 포커스 | `--ring`(`#6250C7`) 2px, 흰 간격 2px(ADOPT-05-02). 표 행은 안쪽(간격 -2px). 글자 입력칸과 `select`도 포커스 때 같은 2px 윤곽선을 둬 평소 테두리와 구분함(#113에서 정함, 2026-12-01). 서류 평가 앱은 2px `#64748b`이고 입력칸은 윤곽선 없이 테두리 색만 `slate-400`으로 바꿈(참고) | `src/app/styles/index.css:6`–`:9`(입력칸을 빼는 이유), `:11`–`:14`, `:16`, `src/shared/ui/systemStyles.ts:33`(입력칸) | 화면마다 다름: 서류 평가 탭은 2px `#555`(`review-design.css:41`, 관리자 콘솔), 그 밖은 `focus-visible:ring-slate-300` 13곳, `focus-visible:outline-slate-600` 6곳, `focus:ring-blue-500` 4곳 등과 기본 `outline-ring/50`(`theme.css`) |
+| 키보드 포커스 | `--ring`(`#6250C7`) 2px, 흰 간격 2px(ADOPT-05-02). 표 행은 안쪽(간격 -2px). 글자 입력칸과 `select`도 포커스 때 같은 2px 윤곽선을 둬 평소 테두리와 구분함(#113에서 정함, 2026-12-01). 서류 평가 앱은 2px `#64748b`이고 입력칸은 윤곽선 없이 테두리 색만 `slate-400`으로 바꿈(참고) | `src/app/styles/index.css:6`–`:9`(입력칸을 빼는 이유), `:11`–`:14`, `:16`, `src/shared/ui/systemStyles.ts:33`(입력칸) | 화면마다 다름: 서류 평가 탭은 2px `#555`(`review-design.css:41`, 관리자 콘솔), 그 밖은 `focus-visible:ring-slate-300` 13곳, `focus-visible:outline-slate-600` 6곳, `ring-blue-500` 6곳(4개 파일) 등과 기본 `outline-ring/50`(`theme.css`) |
 | 표 | 관리자 콘솔의 2026-12-01 기준 구현 유지(R12-19) | - | - |
 
 - 적용 범위: 공통 입력칸 클래스 `FIELD_INPUT`(`systemStyles.ts`)은 출결·시스템 및 계정 화면(회원 관리 포함)만 쓴다(`CredentialIssueModal.tsx`, `RosterSection.tsx`, `NewSemesterPanel.tsx`, `ExistingSemesterPanel.tsx`, `EventAttendanceManagePage.tsx`, `MemberManagementPage.tsx`, `DatePickerField.tsx`). 그래서 입력칸의 평소 테두리와 안내 글자 색은 #114에서 바꾸지 않고 #116에서 화면별로 바꾼다. #114는 색 변수와 화면 공통 영역(사이드바·상단바), 알림, 키보드 포커스를 바꾼다. 포커스 윤곽선은 앱 전체에 한 규칙으로 걸리므로 입력칸을 포함해 #114에서 한 번에 바꾼다.
 - `FIELD_INPUT`을 쓰지 않고 `<input>`·`<textarea>`를 직접 쓰는 파일도 있다(2026-12-02 기준 26개 파일, `04-code-style.md` 부록의 R12-18 줄). 서류 평가 탭 파일은 #115, 출결·시스템 및 계정 화면 파일은 #116에서 바꾼다. 공통 입력 조각(`SearchInput.tsx`, `DateTextInput.tsx`, `PasswordResetDialog.tsx`, 로그인·계정 정보 전달 창, 내 계정 창)과 콘텐츠·리크루팅 공고 화면은 맡을 이슈가 아직 없다. [확인 필요: 담당 이슈]
 - 알림: 서류 평가 앱은 성공·실패 알림이 같은 색이다. 상태를 색만으로 구분하지 않도록, 실패 알림은 문구로도 실패임을 알 수 있어야 한다.
-- design-system 저장소로 옮길 값(이관 후보): 큰 패널 모서리(12px·16px 예외가 확정되면). 색은 이미 ADOPT-05 값이라 옮길 것이 없다. 옮기는 일은 ADOPT 일정(#112)에서 정한다.
+- design-system 저장소로 옮길 값: 없음. 색은 ADOPT-05 값이고 모서리는 ADOPT-05-05의 클래스를 쓴다.
 
 ### 6-6. 합격 기준
 
@@ -297,11 +298,18 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 색이 아닌 구분 | 판정 버튼의 눌린 바탕(`#ECFDF5`·`#FFFBEB`·`#FFF3F3`)은 흰 바탕 대비 약 1.0~1.1:1이라 색만으로는 선택 상태를 알 수 없음. 선택 상태는 굵기와 함께 화면 읽기 프로그램이 알 수 있는 눌림 상태(또는 체크 표시)로도 구분함(WCAG 2.2 1.4.1) |
 | 화면에 남는 알림 | 실패 알림의 닫기 버튼은 24×24px 이상(2.5.8). 알림이 키보드 포커스가 간 요소를 가리지 않음(2.4.11) |
 | 말풍선 | 마우스나 포커스로 뜬 말풍선은 Esc로 닫을 수 있고, 마우스를 말풍선 위로 옮겨도 사라지지 않으며, 마우스나 포커스가 떠날 때까지 남음(1.4.13) |
+| 오류 표시 | 오류는 빨강만으로 알리지 않고 글자로 알리며, 오류가 난 입력칸에 `aria-invalid`를 둠(engineering-playbook `products/admin.md` "접근성 최소 기준") |
+| 움직임 | 운영체제의 움직임 줄이기 설정(`prefers-reduced-motion`)을 따름. 분할 화면 패널이 밀려 들어오는 이동 등 화면의 움직임이 대상(같은 기준) |
+| 비활성 요소 | 비활성 요소(`#B3B3B3` 또는 투명도)는 글자·경계 대비 기준에서 뺌(WCAG 2.2 1.4.3·1.4.11의 예외) |
 | 12px 미만 글자 | 직접 적은 `text-[Npx]` 중 12px 미만이 맡은 범위에서 0곳: #114(공통 조각), #115(서류 평가 탭), #116(출결·시스템 및 계정 화면)이 각 PR 머지 때 확인 |
 | 키보드 | 마우스 없이 Tab·Enter만으로 사이드바의 모든 메뉴로 이동할 수 있고, 포커스가 어디 있는지 항상 보임. 화면 읽기 프로그램도 어느 메뉴가 현재 화면인지 알 수 있음 |
 | 비교 | 두 앱을 같은 화면 크기(1440×900)로 띄워, 같은 화면(서류 평가 목록, 평가 상세, 사이드바 펼침·접힘)을 캡처해 PR에 나란히 올림 |
-| 측정 방법 | 대비: Chrome 개발자 도구의 색 대비 표시나 WebAIM Contrast Checker로 글자색·바탕색 값을 넣어 계산함. 키보드: 사이드바 첫 메뉴부터 Tab으로 끝까지 옮기며 메뉴마다 포커스가 보이는지 표로 적음. 캡처 파일 이름: `<이슈 번호>-<화면>-<before 또는 after>.png`(예: `114-sidebar-after.png`) |
+| 측정 방법 | 대비: Chrome 개발자 도구의 색 대비 표시나 WebAIM Contrast Checker로 글자색·바탕색 값을 넣어 계산함. 포커스: 개발자 도구의 계산된 스타일에서 `outline-width` 2px, `outline-offset` 2px를 확인함. 12px 미만 글자: 아래 명령의 결과가 맡은 범위에서 0건. 키보드: 사이드바 첫 메뉴부터 Tab으로 끝까지 옮기며 메뉴마다 포커스가 보이는지 표로 적음. 캡처 파일 이름: `<이슈 번호>-<화면>-<before 또는 after>.png`(예: `114-sidebar-after.png`) |
 | 표 | 바꾸기 전과 표 스타일이 같음(대비 기준에 못 미치는 상태 글자·열 머리 색만 올림, R12-19). 사이드바를 접으면 표가 바로 전체 폭으로 넓어지는 동작이 같음(출결 점수 집계 화면). 분할 화면 패널을 닫으면 목록이 즉시 전체 폭으로 넓어짐(감사 로그 화면. 닫을 때는 모션이 없고, 열 때만 패널이 밀려 들어옴) |
+
+```bash
+grep -rnE 'text-\[([0-9]|1[01])(\.[0-9]+)?px\]' src
+```
 
 ## 멈춰야 하는 경우
 

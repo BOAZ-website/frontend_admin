@@ -560,18 +560,16 @@ function readDraft(): ScoreRuleDraft | null {
 | --- | --- | --- |
 | 입력칸, 버튼, 드롭다운 | `rounded-sm` | 6.5px |
 | 표, 카드, 목록 상자 | `rounded-md` | 8.5px |
-| 팝업 창 | `rounded-lg` | 10.5px |
+| 팝업 창(서류 평가 탭의 큰 패널·지원자 상세 팝업 포함) | `rounded-lg` | 10.5px |
 | 사이드바 메뉴 항목 | `rounded-lg` | 10.5px |
-| 서류 평가 탭의 큰 패널(답변, 평가 양식, 목록 상자) | `rounded-panel`(#114에서 `theme.css`에 `--radius-panel: 12px`로 만듦) | 12px |
-| 지원자 상세 팝업 | `rounded-sheet`(#114에서 `--radius-sheet: 16px`로 만듦) | 16px |
 | 배지, 프로필 사진 | `rounded-full` | 둥근 끝 |
 
 - 실제 크기는 `theme.css`의 `--radius`(0.75rem, 기본 글자 14px에서 10.5px)에서 계산된 값임(2026-12-01 개발 서버에서 측정함). 서류 평가 앱도 같은 `theme.css`라 값이 같음.
-- 12px·16px는 서류 평가 앱(`review-design.css`)에서 가져온 값임(`docs/05-design-system.md` 6절). `rounded-xl`(14.5px)로 대신하지 않고, 새 코드는 `rounded-panel`·`rounded-sheet`가 생기기 전에는 쓰지 않음. 관리자 콘솔 `src/app/styles/review-design.css`에 이미 있는 12px(`:158`, `:182`, `:209`, `:306`)·16px(`:132`)는 #115에서 `rounded-panel`·`rounded-sheet`로 바꿈.
+- 서류 평가 앱의 큰 패널 12px·상세 팝업 16px는 쓰지 않고 `rounded-lg`로 통일함(2026-12-02 PM 확정, ADOPT-05-05·02-02). 관리자 콘솔 `src/app/styles/review-design.css`에 이미 있는 12px(`:158`, `:182`, `:209`, `:306`)·16px(`:132`)는 #115에서 `rounded-lg`로 바꿈.
 
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
-| R12-1 | **금지**: `rounded-xl` 이상(`rounded-2xl`, `rounded-3xl`)과 모서리 임의 값(`.css` 파일의 `border-radius` 포함). 12px·16px는 위 표의 대상에만 `rounded-panel`·`rounded-sheet`로 씀 | 리뷰 |
+| R12-1 | **금지**: `rounded-xl` 이상(`rounded-2xl`, `rounded-3xl`)과 모서리 임의 값(`.css` 파일의 `border-radius` 포함) | 리뷰 |
 | R12-2 | **금지**: 배지·프로필 사진이 아닌 곳에 `rounded-full`. 예외: 사이드바 현재 메뉴 표시선, 밑줄 탭의 선택 막대 | 리뷰 |
 
 ### 12-2. 간격
@@ -586,12 +584,12 @@ function readDraft(): ScoreRuleDraft | null {
 
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
-| R12-6 | **반드시** 색은 ADOPT-05 값(`docs/05-design-system.md` 6-3절)을 씀. 새 코드와 고치는 줄은 Tailwind 기본 팔레트(`slate-*` 등), `bg-white`, hex 대신 역할 클래스(`bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-muted`, `bg-primary`, `text-destructive` 등)를 씀(ADOPT-05-07. ADOPT의 "수정 파일"은 고친 줄 단위로 적용함. 파일 전체를 한 번에 바꾸면 #116 전까지 출결·시스템 화면 모양을 유지한다는 약속과 어긋나기 때문). 상태는 의미 색(성공·경고·위험)으로 나타내되 색만으로 구분하지 않고, 배지·알림에 아이콘이나 문구를 함께 둠(ADOPT-05-04). 빨강·초록은 오류·정상, 추가·제외처럼 뜻이 있을 때만 씀. 서류 평가 앱 색은 참고로만 두고 쓰지 않음. 예외: R12-19의 표 클래스(`TABLE_BOX`·`TH_CLASS`·`TD_CLASS`·`ROW_CLASS`) 색, 표 안의 상태 글자 색과 열 머리 색은 #116에서 정할 때까지 2026-12-01 기준 구현을 유지함 | 리뷰 |
-| R12-7 | **반드시** 본문 글자는 12px(`text-xs`, #111 머지 뒤 값) 이상. 읽어야 하는 글자는 `--foreground`(`#1A1A1A`)나 `--muted-foreground`(`#666666`, 흰 바탕 5.74:1, `#F5F5F5` 위 5.27:1)로 씀. `#999999`와 그보다 밝은 회색(`slate-400` 등)은 글자와 입력칸 테두리에 쓰지 않음(ADOPT-05-01) | 리뷰 |
+| R12-6 | **반드시** 색은 ADOPT-05 값(`docs/05-design-system.md` 6-3절)을 씀. 새 코드·수정 파일은 Tailwind 기본 팔레트(`slate-*` 등)와 `bg-white` 대신 역할 클래스(`bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-muted`, `bg-primary`, `text-destructive` 등)를 씀(ADOPT-05-07). 이 의무는 #114에서 `theme.css`의 역할 변수 값이 ADOPT-05로 바뀐 뒤부터 적용하고, 그 전에는 `bg-primary` 같은 강조색·의미 색 역할 클래스를 새로 쓰지 않음(2026-12-02 기준 `--primary`가 `--destructive`와 같은 빨강이라서). 상태는 의미 색(성공·경고·위험)으로 나타내되 색만으로 구분하지 않고, 배지·알림에 아이콘이나 문구를 함께 둠(ADOPT-05-04). 빨강·초록은 오류·정상, 추가·제외처럼 뜻이 있을 때만 씀. 서류 평가 앱 색은 참고로만 두고 쓰지 않음. 예외: R12-19의 표 클래스(`TABLE_BOX`·`TH_CLASS`·`TD_CLASS`·`ROW_CLASS`) 색, 표 안의 상태 글자 색과 열 머리 색은 #116에서 정할 때까지 2026-12-01 기준 구현을 유지함 | 리뷰 |
+| R12-7 | **반드시** 본문 글자는 12px(`text-xs`, #111 머지 뒤 값) 이상. 읽어야 하는 글자의 색은 `--foreground`(`#1A1A1A`), `--muted-foreground`(`#666666`, 흰 바탕 5.74:1, `#F5F5F5` 위 5.27:1), 의미 색 글자(`--primary`, 성공·경고·위험 글자색, `docs/05-design-system.md` 6-3절의 대비 조건 안에서), 강조색·어두운 바탕 위의 흰 글자 중에서 씀. `#999999`와 그보다 밝은 회색(`slate-400` 등)은 글자와 입력칸 테두리에 쓰지 않음(ADOPT-05-01) | 리뷰 |
 | R12-8 | **반드시** 서체는 Pretendard 하나이고, 아이디·코드만 고정폭 서체를 씀. **금지**: 새 서체를 들이는 것 | 리뷰 |
 | R12-9 | **반드시** 표·목록·폼은 왼쪽 정렬, 숫자는 오른쪽 정렬 | 리뷰 |
 | R12-10 | **금지**: 그라데이션, 반투명 흐림 효과(`backdrop-blur`), 이모지 장식, 뜻 없는 장식 아이콘. 그림자는 팝업·드롭다운처럼 떠 있는 것에만 씀 | 리뷰 |
-| R12-18 | **반드시** 키보드(Tab)로 옮긴 포커스는 2px `--ring`(`#6250C7`) 윤곽선과 흰 간격 2px로 보임(ADOPT-05-02). 글자 입력칸(`input` 글자형, `textarea`)은 평소 테두리를 `#666666`으로 두고(ADOPT-05-01), 포커스 때 같은 2px 윤곽선을 더해 평소와 구분함. 포커스 윤곽선은 #114에서 입력칸까지 한 번에 바꾸고, 공통 입력칸 클래스 `FIELD_INPUT`의 평소 테두리는 #116에서 바꾸며, 그 전까지는 기존 위반임(부록) | 리뷰 |
+| R12-18 | **반드시** 키보드(Tab)로 옮긴 포커스는 2px `--ring`(`#6250C7`) 윤곽선과 흰 간격 2px로 보임(ADOPT-05-02). 글자 입력칸(`input` 글자형, `textarea`)은 평소 테두리를 `#666666`으로 두고(ADOPT-05-01), 포커스 때 같은 2px 윤곽선을 더해 평소와 구분함. 지금 어기는 곳과 맡을 이슈는 부록 | 리뷰 |
 | R12-19 | **반드시** 표는 관리자 콘솔의 2026-12-01 기준 구현을 유지함: 표 컴포넌트(`shared/ui/table/`), 표 클래스(`systemStyles.ts`의 `TABLE_BOX`·`TH_CLASS`·`TD_CLASS`·`ROW_CLASS`), 열 머리 색, 칸 안 상태 글자 색. `TD_CLASS`의 가운데 정렬은 R12-9(왼쪽 정렬, 숫자는 오른쪽)의 예외임. 예외: 대비 기준(R12-7)에 못 미치는 상태 글자·열 머리 색은 기준에 맞게 올림(예: '미정' `slate-400` → `text-muted-foreground`). 사이드바를 접으면 표가 바로 전체 폭으로 넓어지는 동작(모션 없음), 분할 화면(`SplitView.tsx`)의 패널을 닫으면 목록이 즉시 전체 폭으로 넓어지는 동작도 유지함. **금지**: 서류 평가 앱 표 모양으로 바꾸는 것 | 리뷰 |
 
 ### 12-4. 팝업
@@ -779,12 +777,12 @@ R0-3에 따라 예외로 두는 위반임. R0-4 범위 안에서 해당 파일�
 | R9-1 | `any` 22건: `InternalCategoryAttendancePage` 12, `RecruitmentManagePage` 6, `EvaluationManagePage` 3, `CurriculumSection` 1 (`eslint-suppressions.json` 기준) | 구체 타입으로 바꾸고 억제 파일의 건수를 줄임 |
 | R10-6 | 빈 `catch` 13곳 (회의록 기준) | 무시해도 되는 곳은 주석을 달고, 아니면 `alertApiError`로 바꿈 |
 | R12-1 | `rounded-xl` 이상과 모서리 임의 값 67곳(9개 파일, 2026-12-02 기준): `RecruitmentManagePage.tsx` 39, `ArchivingSection.tsx` 10, `FaqSection.tsx` 6, `CurriculumSection.tsx` 5, `Sidebar.tsx` 2, `ReviewsSection.tsx` 2, `CheckListPopover.tsx`·`SemesterCalendar.tsx`·`InternalCategoryAttendancePage.tsx` 각 1 | 12-1절 표의 클래스로 바꿈. 사이드바·공통 조각은 #114, 출결·반기 관리는 #116. 콘텐츠·리크루팅 공고 화면은 담당 이슈를 정해야 함 [확인 필요: 담당 이슈] |
-| R12-1 | 관리자 콘솔 `review-design.css`의 12px(`:158`, `:182`, `:209`, `:306`)·16px(`:132`) | #115에서 `rounded-panel`·`rounded-sheet`로 바꿈 |
+| R12-1 | 관리자 콘솔 `review-design.css`의 12px(`:158`, `:182`, `:209`, `:306`)·16px(`:132`) | #115에서 `rounded-lg`로 바꿈 |
 | R12-5 | 반 단위 간격 약 640곳(49개 파일) | 화면을 다시 디자인할 때 정수 클래스로 바꿈 |
-| R12-6 | Tailwind 기본 팔레트 `slate-*` 클래스 약 3,010곳(91개 파일, 2026-12-02 기준)과 화면에 직접 적은 hex | `docs/05-design-system.md` 5-2절 1단계(ADOPT-05·06)에서 화면 단위로 역할 클래스로 바꿈. 그 전에도 고치는 줄은 역할 클래스를 씀 |
+| R12-6 | Tailwind 기본 팔레트 `slate-*` 클래스 약 3,010곳(91개 파일, 2026-12-02 기준)과 화면에 직접 적은 hex | `docs/05-design-system.md` 5-2절 1단계(ADOPT-05·06)에서 화면 단위로 역할 클래스로 바꿈. #116 전까지 출결·시스템 화면 모양을 유지해야 하므로, 그 화면 파일을 고칠 때는 고친 줄만 역할 클래스로 바꿈 |
 | R12-7 | 글자색 `text-slate-400` 255곳(37개 파일, 2026-12-02 기준) | 맡은 화면 범위대로 #114·#115·#116에서 `text-muted-foreground` 이상으로 올림. 콘텐츠·리크루팅 공고 화면은 담당 이슈를 정해야 함 [확인 필요: 담당 이슈] |
 | R12-11 | 팝업 바탕을 직접 만든 20개 파일 중 `useDialogKeyboard`를 쓰지 않는 파일 | 팝업을 고칠 때 붙임 |
-| R12-18 | 공통 입력칸 클래스 `FIELD_INPUT`(`systemStyles.ts`)의 평소 테두리 `slate-200` | #116에서 화면별로 `#666666`으로 바꿈 |
+| R12-18 | 공통 입력칸 클래스 `FIELD_INPUT`(`systemStyles.ts`)의 평소 테두리 `slate-200` | #116에서 화면별로 `#666666`으로 바꿈. 포커스 윤곽선은 앱 전체에 한 규칙으로 걸리므로 입력칸까지 #114에서 한 번에 바꿈 |
 | R12-18 | `FIELD_INPUT`을 쓰지 않고 `<input>`·`<textarea>`가 있는 26개 파일(2026-12-02 기준, 체크박스만 있는 파일 포함) | 서류 평가 탭은 #115, 출결·시스템 및 계정 화면은 #116. 공통 입력 조각과 콘텐츠·리크루팅 공고 화면은 담당 이슈를 정해야 함 [확인 필요: 담당 이슈] |
 | R12-18 | 모든 요소(입력칸 포함)의 포커스가 반투명 윤곽선(`theme.css`의 `outline-ring/50`)임 | #114에서 `--ring` 2px와 흰 간격 2px로 바꿈 |
 | R12-18 | 포커스를 테두리 색으로만 보이는 `focus:border-slate-400`·`focus:border-blue-500` 42곳과 `focus-visible:ring-slate-300`(`CreateButton` 등 9개 파일) 13곳, 모두 55곳(26개 파일, 2026-12-02 기준) | #114에서 `--ring` 한 가지로 통일(ADOPT-06-04). 화면 파일의 것은 맡은 화면 범위대로 #115·#116 |
