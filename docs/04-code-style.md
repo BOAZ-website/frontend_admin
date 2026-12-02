@@ -559,8 +559,8 @@ function readDraft(): ScoreRuleDraft | null {
 | 대상 | 클래스 | 실제 크기 |
 | --- | --- | --- |
 | 입력칸, 버튼, 드롭다운 | `rounded-sm` | 6.5px |
-| 표, 카드, 목록 상자 | `rounded-md` | 8.5px |
-| 팝업 창(서류 평가 탭의 큰 패널·지원자 상세 팝업 포함) | `rounded-lg` | 10.5px |
+| 표, 카드, 목록 상자(서류 평가 탭의 큰 목록 상자는 아래 `rounded-lg`) | `rounded-md` | 8.5px |
+| 팝업 창, 서류 평가 탭의 큰 패널(답변, 평가 양식, 큰 목록 상자), 지원자 상세 팝업 | `rounded-lg` | 10.5px |
 | 사이드바 메뉴 항목 | `rounded-lg` | 10.5px |
 | 배지, 프로필 사진 | `rounded-full` | 둥근 끝 |
 
@@ -777,7 +777,7 @@ R0-3에 따라 예외로 두는 위반임. R0-4 범위 안에서 해당 파일�
 | R9-1 | `any` 22건: `InternalCategoryAttendancePage` 12, `RecruitmentManagePage` 6, `EvaluationManagePage` 3, `CurriculumSection` 1 (`eslint-suppressions.json` 기준) | 구체 타입으로 바꾸고 억제 파일의 건수를 줄임 |
 | R10-6 | 빈 `catch` 13곳 (회의록 기준) | 무시해도 되는 곳은 주석을 달고, 아니면 `alertApiError`로 바꿈 |
 | R12-1 | `rounded-xl` 이상과 모서리 임의 값 67곳(9개 파일, 2026-12-02 기준): `RecruitmentManagePage.tsx` 39, `ArchivingSection.tsx` 10, `FaqSection.tsx` 6, `CurriculumSection.tsx` 5, `Sidebar.tsx` 2, `ReviewsSection.tsx` 2, `CheckListPopover.tsx`·`SemesterCalendar.tsx`·`InternalCategoryAttendancePage.tsx` 각 1 | 12-1절 표의 클래스로 바꿈. 사이드바·공통 조각은 #114, 출결·반기 관리는 #116. 콘텐츠·리크루팅 공고 화면은 담당 이슈를 정해야 함 [확인 필요: 담당 이슈] |
-| R12-1 | 관리자 콘솔 `review-design.css`의 12px(`:158`, `:182`, `:209`, `:306`)·16px(`:132`) | #115에서 `rounded-lg`로 바꿈 |
+| R12-1 | 관리자 콘솔 `src/app/styles/review-design.css`의 모서리 직접 값(2026-12-02 기준): 16px(`:132`), 12px(`:158`, `:182`, `:209`, `:306`), 8px(`:29`, `:47`), 6px(`:327`, `:572`, `:654`), 0.25rem(`:59`) | #115에서 12-1절 표의 클래스 값으로 바꿈: 큰 패널·상세 팝업은 `rounded-lg`, 그 밖은 대상 종류에 맞춰 `rounded-sm`·`rounded-md` |
 | R12-5 | 반 단위 간격 약 640곳(49개 파일) | 화면을 다시 디자인할 때 정수 클래스로 바꿈 |
 | R12-6 | Tailwind 기본 팔레트 `slate-*` 클래스 약 3,010곳(91개 파일, 2026-12-02 기준)과 화면에 직접 적은 hex | `docs/05-design-system.md` 5-2절 1단계(ADOPT-05·06)에서 화면 단위로 역할 클래스로 바꿈. #116 전까지 출결·시스템 화면 모양을 유지해야 하므로, 그 화면 파일을 고칠 때는 고친 줄만 역할 클래스로 바꿈 |
 | R12-7 | 글자색 `text-slate-400` 255곳(37개 파일, 2026-12-02 기준) | 맡은 화면 범위대로 #114·#115·#116에서 `text-muted-foreground` 이상으로 올림. 콘텐츠·리크루팅 공고 화면은 담당 이슈를 정해야 함 [확인 필요: 담당 이슈] |

@@ -262,7 +262,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | --- | --- | --- |
 | 입력칸·버튼 | `rounded-sm`(실제 6.5px). 입력·버튼 `rounded-sm`, 카드·표 `rounded-md`, 팝업 `rounded-lg`는 ADOPT-05-05 기준과 같고, 실제 크기는 `--radius` 계산값(6.5·8.5·10.5px)으로 정함 | `src/shared/ui/systemStyles.ts` |
 | 표·작은 카드 | `rounded-md`(실제 8.5px) | `src/` 전체에서 가장 많이 씀 |
-| 큰 패널(답변, 평가 양식, 목록 상자) | `rounded-lg`(실제 10.5px), 테두리 `--border`, 그림자 없음. 서류 평가 앱 12px는 참고 | `review-design.css:184`, `:208`, `:235`, `:322` |
+| 큰 패널(답변, 평가 양식, 큰 목록 상자) | `rounded-lg`(실제 10.5px). 그 밖의 목록 상자는 `rounded-md`(`04-code-style.md` 12-1절), 테두리 `--border`, 그림자 없음. 서류 평가 앱 12px는 참고 | `review-design.css:184`, `:208`, `:235`, `:322` |
 | 지원자 상세 팝업 | `rounded-lg`(실제 10.5px). 서류 평가 앱 16px는 참고 | `review-design.css:157` |
 | 사이드바 메뉴 항목 | `rounded-lg`(실제 10.5px) | `App.tsx:430` |
 | 현재 메뉴 표시선 | `rounded-full`(끝이 둥근 3px 막대) | `App.tsx:432` |
@@ -304,7 +304,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 12px 미만 글자 | 직접 적은 `text-[Npx]` 중 12px 미만이 맡은 범위에서 0곳: #114(공통 조각), #115(서류 평가 탭), #116(출결·시스템 및 계정 화면)이 각 PR 머지 때 확인 |
 | 키보드 | 마우스 없이 Tab·Enter만으로 사이드바의 모든 메뉴로 이동할 수 있고, 포커스가 어디 있는지 항상 보임. 화면 읽기 프로그램도 어느 메뉴가 현재 화면인지 알 수 있음 |
 | 비교 | 두 앱을 같은 화면 크기(1440×900)로 띄워, 같은 화면(서류 평가 목록, 평가 상세, 사이드바 펼침·접힘)을 캡처해 PR에 나란히 올림 |
-| 측정 방법 | 대비: Chrome 개발자 도구의 색 대비 표시나 WebAIM Contrast Checker로 글자색·바탕색 값을 넣어 계산함. 포커스: 개발자 도구의 계산된 스타일에서 `outline-width` 2px, `outline-offset` 2px를 확인함. 12px 미만 글자: 아래 명령의 결과가 맡은 범위에서 0건. 키보드: 사이드바 첫 메뉴부터 Tab으로 끝까지 옮기며 메뉴마다 포커스가 보이는지 표로 적음. 캡처 파일 이름: `<이슈 번호>-<화면>-<before 또는 after>.png`(예: `114-sidebar-after.png`) |
+| 측정 방법 | 대비: Chrome 개발자 도구의 색 대비 표시나 WebAIM Contrast Checker로 글자색·바탕색 값을 넣어 계산함. 포커스: 개발자 도구의 계산된 스타일에서 `outline-width` 2px, `outline-offset` 2px를 확인함(표 행은 안쪽에 그리므로 `outline-offset` -2px). 12px 미만 글자: 아래 명령의 결과가 맡은 범위에서 0건. 키보드: 사이드바 첫 메뉴부터 Tab으로 끝까지 옮기며 메뉴마다 포커스가 보이는지 표로 적음. 캡처 파일 이름: `<이슈 번호>-<화면>-<before 또는 after>.png`(예: `114-sidebar-after.png`) |
 | 표 | 바꾸기 전과 표 스타일이 같음(대비 기준에 못 미치는 상태 글자·열 머리 색만 올림, R12-19). 사이드바를 접으면 표가 바로 전체 폭으로 넓어지는 동작이 같음(출결 점수 집계 화면). 분할 화면 패널을 닫으면 목록이 즉시 전체 폭으로 넓어짐(감사 로그 화면. 닫을 때는 모션이 없고, 열 때만 패널이 밀려 들어옴) |
 
 ```bash
