@@ -175,7 +175,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 
 | 단계 | 할 일 | 이 저장소에서 하는 것 | 완료 확인 |
 | --- | --- | --- | --- |
-| 1. 값 정리 | 화면의 직접 색(Tailwind 기본 팔레트, hex)을 역할 이름(`bg-background`, `text-muted-foreground`, `bg-primary` 등)으로 바꿈. R12-19로 남겨 둔 표의 상태 색도 같은 색의 역할 변수로 옮김 | `theme.css`의 `:root` 값을 확정하고(`--primary`와 `--destructive`가 같은 `#ef4444`인 문제, `--radius` 0.75rem 계산값 6.5·8.5·10.5px를 그대로 기준으로 둠(#113에서 정함, `04-code-style.md` 12-1절)) 화면 클래스를 바꿈. 디자인 시스템 ADOPT-05·06 | 5단계에서 끌 Tailwind 기본 팔레트 전체(`slate`, `gray`, `red`, `rose`, `orange`, `amber`, `emerald`, `green`, `sky`, `blue` 등)의 색 클래스가 `src`에 0건 |
+| 1. 값 정리 | 화면의 직접 색(Tailwind 기본 팔레트, hex)을 역할 이름(`bg-background`, `text-muted-foreground`, `bg-primary` 등)으로 바꿈. R12-19로 남겨 둔 표의 상태 색도 같은 색의 역할 변수로 옮김 | `theme.css`의 `:root` 값을 확정하고(`--primary`와 `--destructive`가 같은 `#ef4444`인 문제, `--radius` 0.75rem 계산값 6.5·8.5·10.5px를 ADOPT-05-05 결정 전까지 임시 기준으로 둠(#113, 6절 머리 표, `04-code-style.md` 12-1절)) 화면 클래스를 바꿈. 디자인 시스템 ADOPT-05·06 | 5단계에서 끌 Tailwind 기본 팔레트 전체(`slate`, `gray`, `red`, `rose`, `orange`, `amber`, `emerald`, `green`, `sky`, `blue` 등)의 색 클래스가 `src`에 0건 |
 | 2. 조각 폴더화 | 2절 표의 조각을 `src/shared/ui/<이름>/`으로 옮김 | 조각 하나 = PR 하나. 표(`table/`)는 2026-11-13에 시작함 | 2절 표 상태가 모두 "완료" |
 | 3. 명세 작성 | 옮긴 조각의 모양·동작을 명세로 적음. 둘 곳은 관리자 콘솔 오픈 뒤 `admin/` 범위와 함께 정함(결정 0010) | 명세와 코드가 다르면 이 저장소 코드를 명세에 맞춤 | 조각마다 명세가 있음 |
 | 4. 값 이전 | `theme.css` 값 가운데 홈페이지와 같은 값을 `home/` 토큰으로 맞춤 | `@boaz/design-system/home/tailwind-theme.css`를 `src/app/styles/index.css`에서 import하고, `theme.css`에는 관리자 전용 값만 남김 | `theme.css`에 `home/` 토큰과 같은 값 0건 |
@@ -183,7 +183,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
-| D5-1 | **반드시** 1단계가 끝나기 전에는 관리자 값을 디자인 시스템 저장소로 옮기지 않음. 값을 바꿀 때마다 디자인 시스템 릴리스가 필요해지기 때문이다 | 리뷰 |
+| D5-1 | **반드시** 1단계가 끝나기 전에는 `theme.css` 값을 `home/` 토큰으로 맞추거나 `home/tailwind-theme.css`를 import하지 않음. 값을 바꿀 때마다 디자인 시스템 릴리스가 필요해지기 때문이다 | 리뷰 |
 | D5-2 | **반드시** 조각을 옮기는 PR과 화면 기능 PR을 나눔(D0-2) | 리뷰 |
 | D5-3 | **반드시** 디자인 시스템 명세와 이 저장소 코드가 다르면 명세를 고칠지 코드를 고칠지 먼저 묻고, 정한 쪽으로 맞춤 | 리뷰 |
 
@@ -283,7 +283,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 글자 입력칸(`input` 글자형, `textarea`) | 안내 글자 `--muted-foreground`. 평소 테두리는 6-3절의 글자 입력칸 테두리 색(ADOPT-05-01). 오류가 난 입력칸은 테두리 `--destructive`와 입력칸 아래 문구, `aria-invalid`로 알리고, 포커스 때도 윤곽선은 `--ring`을 씀(포커스 표시와 오류 표시를 따로 보임). 서류 평가 앱 `slate-200` 테두리(약 1.2:1)는 참고 | `src/shared/ui/systemStyles.ts:33` | 안내 글자 `slate-400`, 테두리 `slate-200` |
 | 알림(Toast) | `--foreground` 바탕 흰 글자. 알림 안 버튼(닫기 등)의 포커스는 흰색 2px 윤곽선(키보드 포커스 줄). 서류 평가 앱 `slate-800`은 참고. 성공은 3초 뒤 사라짐. 실패는 닫을 때까지 남음(#113에서 정함, 2026-12-01. 서류 평가 앱은 실패도 3초 뒤 닫힘) | `src/shared/ui/Toast.tsx:16`, `:19`, `:33`(색·시간) | 실패는 `rose-700` |
 | 말풍선 | `--foreground` 바탕 흰 글자, `text-xs`(12px), 모서리 `rounded-sm`. 서류 평가 앱은 11px·4px지만 R12-7(12px 이상)과 모서리 클래스에 맞춤 | `review-design.css:1216`–`:1226` | `Tooltip.tsx` |
-| 키보드 포커스 | `--ring` 2px 윤곽선과 2px 간격(`outline-offset: 2px`, ADOPT-05-02). 간격 자리에는 부모 바탕이 보임(회색 면이나 어두운 알림 안에서는 흰색이 아님). 표 행과, 스크롤 영역(`overflow`) 안 입력칸처럼 바깥 윤곽선이 잘리는 곳은 안쪽(`outline-offset: -2px`). 어두운 바탕(알림) 위 버튼은 흰색 2px 윤곽선(`--ring`은 `--foreground` 위 2.89:1로 3:1 미만). 글자 입력칸과 `select`도 포커스 때 같은 2px 윤곽선을 둬 평소 테두리와 구분함(#113에서 정함, 2026-12-01). 서류 평가 앱 `main`은 2px `#64748b`이고 입력칸은 윤곽선 없이 테두리 색만 `slate-400`으로 바꿈(참고. #39 머지 뒤 다시 확인) | `src/app/styles/index.css:6`–`:9`(입력칸을 빼는 이유), `:11`–`:14`, `:16`, `src/shared/ui/systemStyles.ts:33`(입력칸) | 화면마다 다름: 서류 평가 탭은 2px `#555`(`review-design.css:41`, 관리자 콘솔), 그 밖은 `focus-visible:ring-slate-300` 13곳, `focus-visible:outline-slate-600` 6곳, `ring-blue-500` 6곳(4개 파일) 등과 기본 `outline-ring/50`(`theme.css`) |
+| 키보드 포커스 | `--ring` 2px 윤곽선과 2px 간격(`outline-offset: 2px`, ADOPT-05-02). 간격 자리에는 부모 바탕이 보임(회색 면이나 어두운 알림 안에서는 흰색이 아님). 표 행과, 스크롤 영역(`overflow`) 안처럼 바깥 윤곽선이 잘리는 요소는 안쪽(`outline-offset: -2px`). 어두운 바탕(알림) 위 버튼은 흰색 2px 윤곽선(`--ring`은 `--foreground` 위 2.89:1로 3:1 미만). 글자 입력칸과 `select`도 포커스 때 같은 2px 윤곽선을 둬 평소 테두리와 구분함(#113에서 정함, 2026-12-01). 서류 평가 앱 `main`은 2px `#64748b`이고 입력칸은 윤곽선 없이 테두리 색만 `slate-400`으로 바꿈(참고. #39 머지 뒤 다시 확인) | `src/app/styles/theme.css:153`(지금의 `outline-ring/50`), `src/shared/ui/systemStyles.ts:33`(입력칸). 새 포커스 규칙을 둘 위치는 #114에서 정함 | 화면마다 다름: 서류 평가 탭은 2px `#555`(`review-design.css:41`, 관리자 콘솔), 그 밖은 `focus-visible:ring-slate-300` 13곳, `focus-visible:outline-slate-600` 6곳, `ring-blue-500` 6곳(4개 파일) 등과 기본 `outline-ring/50`(`theme.css`) |
 | 목록 항목(드롭다운·목록에서 키보드로 가리킨 항목) | `--muted` 바탕과 안쪽 2px `--ring` 윤곽선(`outline-offset: -2px`)을 함께 둠. 바탕만으로는 흰 바탕과 1.09:1이라 구분되지 않음. 안쪽 선을 `box-shadow`(`inset`)로 그리지 않음(Windows 고대비 모드에서 사라짐). 목록을 `document.body`에 그리는 조각(`SelectDropdown.tsx`, `CheckListPopover.tsx`)은 페이지 CSS가 닿지 않으므로 이 표시를 그 조각의 클래스에 둠 | 서류 평가 앱 PR #39(머지 전, 참고) | 화면마다 다름 |
 | 표 | 관리자 콘솔의 2026-12-01 기준 구현 유지(R12-19) | - | - |
 
@@ -308,7 +308,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 12px 미만 글자 | 직접 적은 `text-[Npx]` 중 12px 미만이 맡은 범위에서 0곳: #114(공통 조각), #115(서류 평가 탭), #116(출결·시스템 및 계정 화면)이 각 PR 머지 때 확인 |
 | 키보드 | 마우스 없이 Tab·Enter만으로 사이드바의 모든 메뉴로 이동할 수 있고, 포커스가 어디 있는지 항상 보임. 화면 읽기 프로그램도 어느 메뉴가 현재 화면인지 알 수 있음 |
 | 비교 | 두 앱을 같은 화면 크기(1440×900)로 띄워, 같은 화면(서류 평가 목록, 평가 상세, 사이드바 펼침·접힘)을 캡처해 PR에 나란히 올림 |
-| 측정 방법 | 대비: Chrome 개발자 도구의 색 대비 표시나 WebAIM Contrast Checker로 글자색·바탕색 값을 넣어 계산함. 포커스: 개발자 도구의 계산된 스타일에서 `outline-width` 2px, `outline-offset` 2px를 확인함(표 행과 스크롤 영역 안 입력칸은 안쪽에 그리므로 `outline-offset` -2px). 알림 닫기 버튼은 Tab으로 옮겨 `outline-color`가 흰색(`rgb(255, 255, 255)`)인지 확인함. 목록 항목은 드롭다운을 열고 화살표 키로 옮기며 가리킨 항목의 `outline-offset` -2px와 `box-shadow: none`을 확인함. 12px 미만 글자: 아래 명령의 결과가 맡은 범위에서 0건. 키보드: 사이드바 첫 메뉴부터 Tab으로 끝까지 옮기며 메뉴마다 포커스가 보이는지 표로 적음. 캡처 파일 이름: `<이슈 번호>-<화면>-<before 또는 after>.png`(예: `114-sidebar-after.png`) |
+| 측정 방법 | 대비: Chrome 개발자 도구의 색 대비 표시나 WebAIM Contrast Checker로 글자색·바탕색 값을 넣어 계산함. 포커스: 개발자 도구의 계산된 스타일에서 `outline-width` 2px, `outline-offset` 2px를 확인함(표 행과 스크롤 영역(`overflow`) 안처럼 바깥 윤곽선이 잘리는 요소는 안쪽에 그리므로 `outline-offset` -2px). 알림 닫기 버튼은 Tab으로 옮겨 `outline-color`가 흰색(`rgb(255, 255, 255)`)인지 확인함. 목록 항목은 드롭다운을 열고 화살표 키로 옮기며 가리킨 항목의 `outline-offset` -2px와 `box-shadow: none`을 확인함. 12px 미만 글자: 아래 명령의 결과가 맡은 범위에서 0건. 키보드: 사이드바 첫 메뉴부터 Tab으로 끝까지 옮기며 메뉴마다 포커스가 보이는지 표로 적음. 캡처 파일 이름: `<이슈 번호>-<화면>-<before 또는 after>.png`(예: `114-sidebar-after.png`) |
 | 표 | 바꾸기 전과 표 스타일이 같음(대비 기준에 못 미치는 상태 글자·열 머리 색만 올림, R12-19). 사이드바를 접으면 표가 바로 전체 폭으로 넓어지는 동작이 같음(출결 점수 집계 화면). 분할 화면 패널을 닫으면 목록이 즉시 전체 폭으로 넓어짐(감사 로그 화면. 닫을 때는 모션이 없고, 열 때만 패널이 밀려 들어옴) |
 
 ```bash
