@@ -195,10 +195,10 @@ function formatEventDate(date: string): string {
 function EventMeta({ event }: { event: AttendanceEvent }) {
   const parts = [event.date ? formatEventDate(event.date) : '', event.location].filter(Boolean);
   if (parts.length === 0) {
-    return <p className="flex h-4 items-center text-xs text-slate-300">-</p>;
+    return <p className="flex min-h-4 items-center text-xs text-slate-300">-</p>;
   }
   return (
-    <p className="flex h-4 min-w-0 items-center gap-2.5 text-xs text-slate-500">
+    <p className="flex min-h-4 min-w-0 items-center gap-2.5 text-xs text-slate-500">
       {parts.map((part, idx) => (
         <span key={part} className="flex min-w-0 items-center gap-2.5">
           {idx > 0 && <span className="h-3 w-px shrink-0 bg-slate-300" aria-hidden="true" />}
