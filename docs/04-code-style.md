@@ -567,6 +567,7 @@ function readDraft(): ScoreRuleDraft | null {
 | 배지, 프로필 사진 | `rounded-full` | 둥근 끝 |
 
 - 실제 크기는 `theme.css`의 `--radius`(0.75rem, 기본 글자 14px에서 10.5px)에서 계산된 값임(2026-12-01 개발 서버에서 측정함). 서류 평가 앱도 같은 `theme.css`라 값이 같음.
+- 서류 평가 탭(`.evaluation-page`)의 `rounded-sm` 버튼·입력칸은 관리자 콘솔 `src/app/styles/review-design.css:58`–`:60`이 0.25rem(3.5px)으로 덮어써서, 지금 실제 크기는 6.5px가 아님. #115에서 이 덮어쓰기를 지움(부록 A의 R12-1 줄).
 - 실제 크기(6.5·8.5·10.5px)는 임시 값임(design-system ADOPT-05-05 결정 전). ADOPT-05-05가 정해지면 그 값에 맞춤 [확인 필요: design-system 맞춤 이슈 번호].
 - 서류 평가 앱의 큰 패널 12px·상세 팝업 16px는 쓰지 않고 `rounded-lg`로 통일함(2026-12-02 PM 확정, ADOPT-05-05·02-02). 관리자 콘솔 `src/app/styles/review-design.css`에 이미 있는 12px(`:158`, `:182`, `:209`, `:306`)·16px(`:132`)는 #115에서 `rounded-lg`로 바꿈.
 
@@ -587,7 +588,7 @@ function readDraft(): ScoreRuleDraft | null {
 
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
-| R12-6 | **반드시** 색은 ADOPT-05 값(`docs/05-design-system.md` 6-3절)을 씀. 새 코드·수정 파일은 Tailwind 기본 팔레트(`slate-*` 등)와 `bg-white` 대신 역할 클래스(`bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-muted`, `bg-primary`, `text-destructive` 등)를 씀(ADOPT-05-07). 이 의무는 #114에서 `theme.css`의 역할 변수 값이 ADOPT-05로 바뀐 뒤부터 적용하고, 그 전에는 `bg-primary` 같은 강조색·의미 색 역할 클래스를 새로 쓰지 않음(2026-12-02 기준 `--primary`가 `--destructive`와 같은 빨강이라서). 상태는 의미 색(성공·경고·위험)으로 나타내되 색만으로 구분하지 않고, 배지·알림에 아이콘이나 문구를 함께 둠(ADOPT-05-04). 빨강·초록은 오류·정상, 추가·제외처럼 뜻이 있을 때만 씀. 서류 평가 앱 색은 참고로만 두고 쓰지 않음. 예외: R12-19의 표 클래스(`TABLE_BOX`·`TH_CLASS`·`TD_CLASS`·`ROW_CLASS`) 색, 표 안의 상태 글자 색과 열 머리 색은 #116에서 정할 때까지 2026-12-01 기준 구현을 유지함 | 리뷰 |
+| R12-6 | **반드시** 색은 ADOPT-05 값(`docs/05-design-system.md` 6-3절)을 씀. 새 코드와 기존 파일에서 고친 줄은 Tailwind 기본 팔레트(`slate-*` 등)와 `bg-white` 대신 역할 클래스(`bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-muted`, `bg-primary`, `text-destructive` 등)를 씀(ADOPT-05-07). 이 의무는 #114에서 `theme.css`의 역할 변수 값이 ADOPT-05로 바뀐 뒤부터 적용하고, 그 전에는 `bg-primary` 같은 강조색·의미 색 역할 클래스를 새로 쓰지 않음(2026-12-02 기준 `--primary`가 `--destructive`와 같은 빨강이라서). 상태는 의미 색(성공·경고·위험)으로 나타내되 색만으로 구분하지 않고, 배지·알림에 아이콘이나 문구를 함께 둠(ADOPT-05-04). 빨강·초록은 오류·정상, 추가·제외처럼 뜻이 있을 때만 씀. 서류 평가 앱 색은 참고로만 두고 쓰지 않음. 예외: R12-19의 표 클래스(`TABLE_BOX`·`TH_CLASS`·`TD_CLASS`·`ROW_CLASS`) 색, 표 안의 상태 글자 색과 열 머리 색은 #116에서 정할 때까지 2026-12-01 기준 구현을 유지함 | 리뷰 |
 | R12-7 | **반드시** 본문 글자는 12px(`text-xs`) 이상. 글자 크기는 `theme.css`의 글자 단계(`text-xs` 12px, `text-sm` 14px, `text-base` 16px, `text-lg` 18px, `text-xl` 20px, `text-2xl` 24px)로 씀. 이 단계는 서류 평가 앱과 같은 배율로, 기본 글자(14px)와 글자 클래스가 없는 기본 요소(제목, `label`, `button`, `input`)의 크기는 그대로 두고 글자 단계만 16px 기준으로 둠(#111). 이 글자 단계는 ADOPT-06-07 결정 전의 임시 값임(`docs/05-design-system.md` 6절 머리 표). `text-3xl` 이상은 서류 평가 앱처럼 14px 기준 그대로 둠(예: `ApplicantsOverview.tsx`의 지원자 수, 26.25px). 읽어야 하는 글자의 색은 `--foreground`, `--muted-foreground`, 의미 색 글자(`--primary`, 성공·경고·위험 글자색), 강조색·어두운 바탕 위의 흰 글자 중에서 쓰고, 값과 대비 조건은 `docs/05-design-system.md` 6-3절을 따름. `--muted-foreground`보다 밝은 회색(`slate-400` 등, 경계 값은 6-3절)은 글자와 입력칸 테두리에 쓰지 않음(ADOPT-05-01) | 리뷰 |
 | R12-8 | **반드시** 서체는 Pretendard 하나이고, 아이디·코드만 고정폭 서체를 씀. **금지**: 새 서체를 들이는 것 | 리뷰 |
 | R12-9 | **반드시** 표·목록·폼은 왼쪽 정렬, 숫자는 오른쪽 정렬 | 리뷰 |
@@ -786,6 +787,7 @@ R0-3에 따라 예외로 두는 위반임. R0-4 범위 안에서 해당 파일�
 | R12-6 | Tailwind 기본 팔레트 `slate-*` 클래스 약 3,010곳(91개 파일, 2026-12-02 기준)과 화면에 직접 적은 hex | `docs/05-design-system.md` 5-2절 1단계(ADOPT-05·06)에서 화면 단위로 역할 클래스로 바꿈. #116 전까지 출결·시스템 화면 모양을 유지해야 하므로, 그 화면 파일을 고칠 때는 고친 줄만 역할 클래스로 바꿈 |
 | R12-7 | 글자색 `text-slate-400` 255곳(37개 파일, 2026-12-02 기준) | 맡은 화면 범위대로 #114·#115·#116에서 `text-muted-foreground` 이상으로 올림. 콘텐츠·리크루팅 공고 화면은 담당 이슈를 정해야 함 [확인 필요: 담당 이슈] |
 | R12-4·R12-7 | 글자 크기를 직접 적은 `text-[Npx]` 261곳(21개 파일, 2026-12-01 `grep -rhoE "text-\[[0-9.]+px\]" src` 기준) | 글자 단계 이름(`text-xs` 등)으로 바꿈. 공통 파일은 #114, 서류 평가 탭은 #115, 출결·시스템 화면은 #116 |
+| R12-7 | 관리자 콘솔 `src/app/styles/review-design.css`에 직접 적은 12px 미만 글자(2026-12-04 기준): 11px(`:94`, `:422`), 0.75rem(10.5px, `:62`) | #115에서 12px 이상으로 바꿈 |
 | R12-11 | 팝업 바탕을 직접 만든 20개 파일 중 `useDialogKeyboard`를 쓰지 않는 파일 | 팝업을 고칠 때 붙임 |
 | R12-18 | 공통 입력칸 클래스 `FIELD_INPUT`(`systemStyles.ts`)의 평소 테두리 `slate-200` | #116에서 화면별로 입력칸 테두리 색(`docs/05-design-system.md` 6-3절)으로 바꿈. 포커스 윤곽선은 앱 전체에 한 규칙으로 걸리므로 입력칸까지 #114에서 한 번에 바꿈 |
 | R12-18 | `FIELD_INPUT`을 쓰지 않고 `<input>`·`<textarea>`가 있는 26개 파일(2026-12-02 기준, 체크박스만 있는 파일 포함) | 서류 평가 탭은 #115, 출결·시스템 및 계정 화면은 #116. 공통 입력 조각과 콘텐츠·리크루팅 공고 화면은 담당 이슈를 정해야 함 [확인 필요: 담당 이슈] |
