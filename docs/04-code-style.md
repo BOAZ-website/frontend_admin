@@ -568,7 +568,7 @@ function readDraft(): ScoreRuleDraft | null {
 
 - 실제 크기는 `theme.css`의 `--radius`(0.75rem, 기본 글자 14px에서 10.5px)에서 계산된 값임(2026-12-01 개발 서버에서 측정함). 서류 평가 앱도 같은 `theme.css`라 값이 같음.
 - 서류 평가 탭(`.evaluation-page`)의 `rounded-sm` 버튼·입력칸은 관리자 콘솔 `src/app/styles/review-design.css:58`–`:60`이 0.25rem(3.5px)으로 덮어써서, 지금 실제 크기는 6.5px가 아님. #115에서 이 덮어쓰기를 지움(부록 A의 R12-1 줄).
-- 실제 크기(6.5·8.5·10.5px)는 임시 값임(design-system ADOPT-05-05 결정 전). ADOPT-05-05가 정해지면 그 값에 맞춤 [확인 필요: design-system 맞춤 이슈 번호].
+- 실제 크기(6.5·8.5·10.5px)는 임시 값임(design-system ADOPT-05-05 결정 전). ADOPT-05-05가 정해지면 그 값에 맞춤 (맞춤 이슈 [design-system#113](https://github.com/BOAZ-website/design-system/issues/113)).
 - 서류 평가 앱의 큰 패널 12px·상세 팝업 16px는 쓰지 않고 `rounded-lg`로 통일함(2026-12-02 PM 확정, ADOPT-05-05·02-02). 관리자 콘솔 `src/app/styles/review-design.css`에 이미 있는 12px(`:158`, `:182`, `:209`, `:306`)·16px(`:132`)는 #115에서 `rounded-lg`로 바꿈.
 
 | ID | 규칙 | 검사 |
