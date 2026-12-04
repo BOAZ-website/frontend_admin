@@ -153,9 +153,9 @@ Tailwind CSS v4를 `@tailwindcss/vite` 플러그인으로 사용합니다. `post
 
 `src/app/styles/index.css`가 `fonts.css` → `tailwind.css` → `theme.css` 순서로 임포트하는 구조이며, `tailwind.css`는 `source(none)`으로 자동 탐색을 끄고 `@source '../../**/*.{js,ts,jsx,tsx}'`로 스캔 범위를 명시합니다. 클래스가 적용되지 않는다면 이 `@source` 범위를 먼저 확인해야 합니다.
 
-모서리는 종류마다 하나로 맞춥니다: 입력칸·버튼·드롭다운은 `rounded-sm`(4px), 표·카드·목록 상자는 `rounded-md`(6px), 팝업 창은 `rounded-lg`(8px)입니다. 완전히 둥근 `rounded-full`은 배지·프로필 사진에만 쓰고, 12px 이상(`rounded-xl`, `rounded-2xl`)은 쓰지 않습니다. 출결 화면(`src/pages/attendance-*`)과 `src/shared/ui`는 이 기준으로 맞춰져 있습니다.
+모서리는 종류마다 하나로 맞춥니다: 입력칸·버튼·드롭다운은 `rounded-sm`, 표·카드·목록 상자는 `rounded-md`, 팝업 창과 사이드바 메뉴 항목은 `rounded-lg`입니다. 예외와 실제 크기는 `docs/04-code-style.md` 12-1절, 디자인 기준 값은 `docs/05-design-system.md` 6절을 따릅니다.
 
-`theme.css`에 `:root` CSS 변수(shadcn 계열 토큰과 `--sidebar-*`)가 정의되어 있고 `.dark` 블록도 있지만, 다크 모드 토글은 구현되어 있지 않습니다. 실제 화면은 대부분 Tailwind의 slate 계열 클래스를 직접 쓰며, 폰트는 Pretendard(`index.html`과 `fonts.css`에서 CDN으로 이중 로드)입니다.
+`theme.css`에 `:root` CSS 변수(shadcn 계열 토큰과 `--sidebar-*`)가 정의되어 있고 `.dark` 블록도 있지만, 다크 모드 토글은 구현되어 있지 않습니다. 실제 화면은 대부분 Tailwind의 slate 계열 클래스를 직접 씁니다. #114에서 `theme.css`의 역할 변수 값을 ADOPT-05로 바꾼 뒤부터는 새 코드와 고치는 줄에 역할 클래스(`bg-background`, `text-muted-foreground` 등)를 씁니다. 그 전에는 `--primary`가 `--destructive`와 같은 빨강이라 `bg-primary` 같은 강조색·의미 색 역할 클래스를 새로 쓰지 않습니다(`docs/04-code-style.md` R12-6). `.dark` 블록은 ADOPT-05-06에 따라 지울 대상입니다. 폰트는 Pretendard(`index.html`과 `fonts.css`에서 CDN으로 이중 로드)입니다.
 
 ## 참고 문서
 

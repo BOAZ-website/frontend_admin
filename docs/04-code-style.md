@@ -554,37 +554,47 @@ function readDraft(): ScoreRuleDraft | null {
 
 ## 12. 화면 스타일과 팝업
 
+- 적용 범위: 12절 규칙은 새로 만든 파일과 이번 작업으로 고친 줄에 적용함(R0-1). 이미 있는 위반(`.css` 파일의 모서리 값, `text-[Npx]`, 반 단위 간격, `rounded-xl` 이상 등)은 부록 A 목록대로 #114·#115·#116에서 정리하고, 이 규칙을 지키려고 관계없는 줄을 고치지 않음(R0-2).
+
 ### 12-1. 모서리
 
-| 대상 | 클래스 |
-| --- | --- |
-| 입력칸, 버튼, 드롭다운 | `rounded-sm` |
-| 표, 카드, 목록 상자 | `rounded-md` |
-| 팝업 창 | `rounded-lg` |
-| 배지, 프로필 사진 | `rounded-full` |
+| 대상 | 클래스 | 실제 크기 |
+| --- | --- | --- |
+| 입력칸, 버튼, 드롭다운 | `rounded-sm` | 6.5px |
+| 표, 카드, 목록 상자(서류 평가 탭의 큰 목록 상자는 아래 `rounded-lg`) | `rounded-md` | 8.5px |
+| 팝업 창, 서류 평가 탭의 큰 패널(답변, 평가 양식, 큰 목록 상자), 지원자 상세 팝업 | `rounded-lg` | 10.5px |
+| 사이드바 메뉴 항목 | `rounded-lg` | 10.5px |
+| 배지, 프로필 사진 | `rounded-full` | 둥근 끝 |
+
+- 실제 크기는 `theme.css`의 `--radius`(0.75rem, 기본 글자 14px에서 10.5px)에서 계산된 값임(2026-12-01 개발 서버에서 측정함). 서류 평가 앱도 같은 `theme.css`라 값이 같음.
+- 서류 평가 탭(`.evaluation-page`)의 `rounded-sm` 버튼·입력칸은 관리자 콘솔 `src/app/styles/review-design.css:58`–`:60`이 0.25rem(3.5px)으로 덮어써서, 지금 실제 크기는 6.5px가 아님. #115에서 이 덮어쓰기를 지움(부록 A의 R12-1 줄).
+- 실제 크기(6.5·8.5·10.5px)는 임시 값임(design-system ADOPT-05-05 결정 전). ADOPT-05-05가 정해지면 그 값에 맞춤 (맞춤 이슈 [design-system#113](https://github.com/BOAZ-website/design-system/issues/113)).
+- 서류 평가 앱의 큰 패널 12px·상세 팝업 16px는 쓰지 않고 `rounded-lg`로 통일함(2026-12-02 PM 확정, ADOPT-05-05·02-02). 관리자 콘솔 `src/app/styles/review-design.css`에 이미 있는 12px(`:158`, `:182`, `:209`, `:306`)·16px(`:132`)는 #115에서 `rounded-lg`로 바꿈.
 
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
-| R12-1 | **금지**: `rounded-xl` 이상(`rounded-2xl`, `rounded-3xl`) | 리뷰 |
-| R12-2 | **금지**: 배지·프로필 사진이 아닌 곳에 `rounded-full` | 리뷰 |
+| R12-1 | **금지**: `rounded-xl` 이상(`rounded-2xl`, `rounded-3xl`)과 모서리 임의 값(`.css` 파일의 `border-radius` 포함) | 리뷰 |
+| R12-2 | **금지**: 배지·프로필 사진이 아닌 곳에 `rounded-full`. 예외: 사이드바 현재 메뉴 표시선, 밑줄 탭의 선택 막대 | 리뷰 |
 
 ### 12-2. 간격
 
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
-| R12-3 | **반드시** padding·margin·gap은 4px 배수. Tailwind 간격 숫자 1이 4px이므로 숫자가 정수인 클래스만 씀. 예: `p-1`(4px), `p-2`(8px), `gap-4`(16px) | 리뷰 |
+| R12-3 | **반드시** padding·margin·gap은 Tailwind 간격 숫자가 정수인 클래스만 씀. 기본 글자가 14px라 간격 숫자 1은 3.5px(0.25rem)임. 예: `p-1`(3.5px), `p-2`(7px), `gap-4`(14px) | 리뷰 |
 | R12-4 | **금지**: 임의 값(`p-[13px]`, `mt-[7px]`) | 리뷰 |
-| R12-5 | **금지**: 4px 배수가 아닌 기본 클래스(`p-0.5`, `gap-1.5`, `py-2.5`) | 리뷰 |
+| R12-5 | **금지**: 간격 숫자가 정수가 아닌 기본 클래스(`p-0.5`, `gap-1.5`, `py-2.5`) | 리뷰 |
 
 ### 12-3. 색, 글자, 꾸밈
 
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
-| R12-6 | **반드시** 바탕색은 slate 계열을 쓰고, 주색·강조색은 기존 화면에서 이미 쓰는 클래스를 그대로 씀. 빨강·초록은 오류·정상, 추가·제외처럼 뜻이 있을 때만 씀 | 리뷰 |
-| R12-7 | **반드시** 본문 글자는 12px(`text-xs`) 이상. 글자 크기는 `theme.css`의 글자 단계(`text-xs` 12px, `text-sm` 14px, `text-base` 16px, `text-lg` 18px, `text-xl` 20px, `text-2xl` 24px)로 씀. 이 단계는 서류 평가 앱과 같은 배율로, 기본 글자(14px)와 글자 클래스가 없는 기본 요소(제목, `label`, `button`, `input`)의 크기는 그대로 두고 글자 단계만 16px 기준으로 둠(#111). `text-3xl` 이상은 서류 평가 앱처럼 14px 기준 그대로 둠(예: `ApplicantsOverview.tsx`의 지원자 수, 26.25px). 읽어야 하는 글자는 흰 바탕에서 `slate-500`보다 진하게 씀(`slate-400`은 보조 표시에만) | 리뷰 |
+| R12-6 | **반드시** 색은 ADOPT-05 값(`docs/05-design-system.md` 6-3절)을 씀. 새 코드와 기존 파일에서 고친 줄은 Tailwind 기본 팔레트(`slate-*` 등)와 `bg-white` 대신 역할 클래스(`bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-muted`, `bg-primary`, `text-destructive` 등)를 씀(ADOPT-05-07). 이 의무는 #114에서 `theme.css`의 역할 변수 값이 ADOPT-05로 바뀐 뒤부터 적용하고, 그 전에는 `bg-primary` 같은 강조색·의미 색 역할 클래스를 새로 쓰지 않음(2026-12-02 기준 `--primary`가 `--destructive`와 같은 빨강이라서). 상태는 의미 색(성공·경고·위험)으로 나타내되 색만으로 구분하지 않고, 배지·알림에 아이콘이나 문구를 함께 둠(ADOPT-05-04). 빨강·초록은 오류·정상, 추가·제외처럼 뜻이 있을 때만 씀. 서류 평가 앱 색은 참고로만 두고 쓰지 않음. 예외: R12-19의 표 클래스(`TABLE_BOX`·`TH_CLASS`·`TD_CLASS`·`ROW_CLASS`) 색, 표 안의 상태 글자 색과 열 머리 색은 #116에서 정할 때까지 2026-12-01 기준 구현을 유지함 | 리뷰 |
+| R12-7 | **반드시** 본문 글자는 12px(`text-xs`) 이상. 글자 크기는 `theme.css`의 글자 단계(`text-xs` 12px, `text-sm` 14px, `text-base` 16px, `text-lg` 18px, `text-xl` 20px, `text-2xl` 24px)로 씀. 이 단계는 서류 평가 앱과 같은 배율로, 기본 글자(14px)와 글자 클래스가 없는 기본 요소(제목, `label`, `button`, `input`)의 크기는 그대로 두고 글자 단계만 16px 기준으로 둠(#111). 이 글자 단계는 ADOPT-06-07 결정 전의 임시 값임(`docs/05-design-system.md` 6절 머리 표). `text-3xl` 이상은 서류 평가 앱처럼 14px 기준 그대로 둠(예: `ApplicantsOverview.tsx`의 지원자 수, 26.25px). 읽어야 하는 글자의 색은 `--foreground`, `--muted-foreground`, 의미 색 글자(`--primary`, 성공·경고·위험 글자색), 강조색·어두운 바탕 위의 흰 글자 중에서 쓰고, 값과 대비 조건은 `docs/05-design-system.md` 6-3절을 따름. `--muted-foreground`보다 밝은 회색(`slate-400` 등, 경계 값은 6-3절)은 글자와 입력칸 테두리에 쓰지 않음(ADOPT-05-01) | 리뷰 |
 | R12-8 | **반드시** 서체는 Pretendard 하나이고, 아이디·코드만 고정폭 서체를 씀. **금지**: 새 서체를 들이는 것 | 리뷰 |
 | R12-9 | **반드시** 표·목록·폼은 왼쪽 정렬, 숫자는 오른쪽 정렬 | 리뷰 |
 | R12-10 | **금지**: 그라데이션, 반투명 흐림 효과(`backdrop-blur`), 이모지 장식, 뜻 없는 장식 아이콘. 그림자는 팝업·드롭다운처럼 떠 있는 것에만 씀 | 리뷰 |
+| R12-18 | **반드시** 키보드(Tab)로 옮긴 포커스는 2px `--ring` 윤곽선과 2px 간격(`outline-offset: 2px`)으로 보임(ADOPT-05-02). 간격 자리에는 부모 바탕이 그대로 보임. 예외: (1) 어두운 바탕(알림 등) 위의 버튼은 흰색 2px 윤곽선을 씀. (2) 표 행과, 스크롤 영역(`overflow`) 안처럼 바깥 윤곽선이 잘리는 요소는 `outline-offset: -2px`로 안쪽에 그림. (3) 드롭다운·목록에서 키보드로 가리킨 항목은 `--muted` 바탕과 안쪽 2px `--ring` 윤곽선(`outline-offset: -2px`)을 함께 둠. 목록을 `document.body`에 그리는 컴포넌트(Radix Popover 등)는 페이지 CSS가 닿지 않으므로 이 표시를 컴포넌트 클래스에 둠. **금지**: 포커스 선을 `box-shadow`(`inset` 포함)로 그리는 것. 글자 입력칸(`input` 글자형, `textarea`)은 평소 테두리를 입력칸 테두리 색으로 두고(ADOPT-05-01), 포커스 때 같은 2px 윤곽선을 더해 평소와 구분함. 오류가 난 입력칸은 테두리를 `--destructive`로 두고, 포커스 때도 윤곽선은 `--ring`을 씀(오류는 테두리·문구·`aria-invalid`로 알림). 값은 `docs/05-design-system.md` 6-3·6-5절, 지금 어기는 곳과 맡을 이슈는 부록 | 리뷰 |
+| R12-19 | **반드시** 표는 관리자 콘솔의 2026-12-01 기준 구현을 유지함: 표 컴포넌트(`shared/ui/table/`), 표 클래스(`systemStyles.ts`의 `TABLE_BOX`·`TH_CLASS`·`TD_CLASS`·`ROW_CLASS`), 열 머리 색, 칸 안 상태 글자 색. `TD_CLASS`의 가운데 정렬은 R12-9(왼쪽 정렬, 숫자는 오른쪽)의 예외임. 예외: 대비 기준(R12-7)에 못 미치는 상태 글자·열 머리 색은 기준에 맞게 올림(예: '미정' `slate-400` → `text-muted-foreground`). 사이드바를 접으면 표가 바로 전체 폭으로 넓어지는 동작(모션 없음), 분할 화면(`SplitView.tsx`)의 패널을 닫으면 목록이 즉시 전체 폭으로 넓어지는 동작도 유지함. **금지**: 서류 평가 앱 표 모양으로 바꾸는 것 | 리뷰 |
 
 ### 12-4. 팝업
 
@@ -598,6 +608,7 @@ function readDraft(): ScoreRuleDraft | null {
 | R12-16 | **반드시** 알리기만 하는 안내 창은 `window.alert`을 씀. API 오류는 R10-2대로 `alertApiError`를 씀 | 리뷰 |
 | R12-17 | **반드시** 창 안에서 고르거나 입력해야 하는 팝업만 컴포넌트로 만들고, 그 틀은 `shared/ui/dialog/Dialog.tsx`를 씀. `Dialog`가 R12-11~R12-13(키보드, `role="dialog"`·`aria-labelledby`, 겹친 팝업)을 맡음. **금지**: 화면에서 `fixed inset-0` 바탕과 카드를 새로 만드는 것 | 리뷰 |
 - 근거: 같은 종류의 요소가 화면마다 같은 모양이어야 함
+- 근거(R12-18): `--ring`은 알림 바탕(`--foreground`) 위에서 2.89:1로 WCAG 2.2 1.4.11 기준(3:1)에 못 미치고, 흰색은 17.4:1임. `--muted`는 흰 바탕과 1.09:1이라 바탕색만으로는 가리킨 목록 항목을 알 수 없음. `box-shadow`는 Windows 고대비 모드(강제 색)에서 그려지지 않아 포커스 선이 사라짐. 서류 평가 앱도 같은 방향으로 고치는 중임(BOAZ-website/frontend_recruiting_admin#39)
 - 근거(R12-15~R12-17): 확인·안내 창이 어떤 화면은 기본 창, 어떤 화면은 직접 만든 창이면 같은 종류의 물음이 다르게 보여 쓰는 사람이 헷갈림. 2026-11-13 기준 `window.confirm` 38곳·`window.alert` 20곳으로 이미 대부분이 기본 창임(프론트엔드 담당 결정, 2026-11-13). 화면 조각 정리 계획은 [`05-design-system.md`](05-design-system.md)
 - 다시 볼 때: Tailwind 테마에 간격·색·모서리 토큰을 따로 정의할 때. 입력하는 팝업용 공통 `Modal`이 생기면 R12-11~R12-13을 "`Modal`을 씀"으로 줄임. 기본 창으로 표현할 수 없는 확인(대상 이름을 직접 입력해야 실행 등)이 필요해지면 R12-15를 다시 봄
 
@@ -770,10 +781,18 @@ R0-3에 따라 예외로 두는 위반임. R0-4 범위 안에서 해당 파일�
 | R7-1 | `ui/` 파일 8개: `InternalCategoryAttendancePage`, `BaseAttendanceCreateModal`, `StudyMemberPicker`, `RulesPage`, `ScoresPage`, `MemberManagementPage`, `SystemAccountsPage`, `LoginModal` (회의록 기준) | API 호출을 `model/`의 Hook으로 옮김 |
 | R9-1 | `any` 22건: `InternalCategoryAttendancePage` 12, `RecruitmentManagePage` 6, `EvaluationManagePage` 3, `CurriculumSection` 1 (`eslint-suppressions.json` 기준) | 구체 타입으로 바꾸고 억제 파일의 건수를 줄임 |
 | R10-6 | 빈 `catch` 13곳 (회의록 기준) | 무시해도 되는 곳은 주석을 달고, 아니면 `alertApiError`로 바꿈 |
-| R12-1 | `rounded-xl` 이상을 쓰는 8개 파일 (회의록 기준) | 12-1절 표의 클래스로 바꿈 |
+| R12-1 | `rounded-xl` 이상과 모서리 임의 값 67곳(9개 파일, 2026-12-02 기준): `RecruitmentManagePage.tsx` 39, `ArchivingSection.tsx` 10, `FaqSection.tsx` 6, `CurriculumSection.tsx` 5, `Sidebar.tsx` 2, `ReviewsSection.tsx` 2, `CheckListPopover.tsx`·`SemesterCalendar.tsx`·`InternalCategoryAttendancePage.tsx` 각 1 | 12-1절 표의 클래스로 바꿈. 사이드바·공통 조각은 #114, 출결·반기 관리는 #116. 콘텐츠·리크루팅 공고 화면은 담당 이슈를 정해야 함 [확인 필요: 담당 이슈] |
+| R12-1 | 관리자 콘솔 `src/app/styles/review-design.css`의 모서리 직접 값(2026-12-02 기준): 16px(`:132`), 12px(`:158`, `:182`, `:209`, `:306`), 8px(`:29`, `:47`), 6px(`:327`, `:572`, `:654`), 0.25rem(`:59`) | #115에서 12-1절 표의 클래스 값으로 바꿈: 큰 패널·상세 팝업은 `rounded-lg`, 그 밖은 대상 종류에 맞춰 `rounded-sm`·`rounded-md` |
 | R12-5 | 반 단위 간격 약 640곳(49개 파일) | 화면을 다시 디자인할 때 정수 클래스로 바꿈 |
+| R12-6 | Tailwind 기본 팔레트 `slate-*` 클래스 약 3,010곳(91개 파일, 2026-12-02 기준)과 화면에 직접 적은 hex | `docs/05-design-system.md` 5-2절 1단계(ADOPT-05·06)에서 화면 단위로 역할 클래스로 바꿈. #116 전까지 출결·시스템 화면 모양을 유지해야 하므로, 그 화면 파일을 고칠 때는 고친 줄만 역할 클래스로 바꿈 |
+| R12-7 | 글자색 `text-slate-400` 255곳(37개 파일, 2026-12-02 기준) | 맡은 화면 범위대로 #114·#115·#116에서 `text-muted-foreground` 이상으로 올림. 콘텐츠·리크루팅 공고 화면은 담당 이슈를 정해야 함 [확인 필요: 담당 이슈] |
 | R12-4·R12-7 | 글자 크기를 직접 적은 `text-[Npx]` 261곳(21개 파일, 2026-12-01 `grep -rhoE "text-\[[0-9.]+px\]" src` 기준) | 글자 단계 이름(`text-xs` 등)으로 바꿈. 공통 파일은 #114, 서류 평가 탭은 #115, 출결·시스템 화면은 #116 |
+| R12-7 | 관리자 콘솔 `src/app/styles/review-design.css`에 직접 적은 12px 미만 글자(2026-12-04 기준): 11px(`:94`, `:422`), 0.75rem(10.5px, `:62`) | #115에서 12px 이상으로 바꿈 |
 | R12-11 | 팝업 바탕을 직접 만든 20개 파일 중 `useDialogKeyboard`를 쓰지 않는 파일 | 팝업을 고칠 때 붙임 |
+| R12-18 | 공통 입력칸 클래스 `FIELD_INPUT`(`systemStyles.ts`)의 평소 테두리 `slate-200` | #116에서 화면별로 입력칸 테두리 색(`docs/05-design-system.md` 6-3절)으로 바꿈. 포커스 윤곽선은 앱 전체에 한 규칙으로 걸리므로 입력칸까지 #114에서 한 번에 바꿈 |
+| R12-18 | `FIELD_INPUT`을 쓰지 않고 `<input>`·`<textarea>`가 있는 26개 파일(2026-12-02 기준, 체크박스만 있는 파일 포함) | 서류 평가 탭은 #115, 출결·시스템 및 계정 화면은 #116. 공통 입력 조각과 콘텐츠·리크루팅 공고 화면은 담당 이슈를 정해야 함 [확인 필요: 담당 이슈] |
+| R12-18 | 모든 요소(입력칸 포함)의 포커스가 반투명 윤곽선(`theme.css`의 `outline-ring/50`)임 | #114에서 `--ring` 2px 윤곽선과 2px 간격으로 바꿈 |
+| R12-18 | 포커스를 테두리 색으로만 보이는 `focus:border-slate-400`·`focus:border-blue-500` 42곳과 `focus-visible:ring-slate-300`(`CreateButton` 등 9개 파일) 13곳, 모두 55곳(26개 파일, 2026-12-02 기준) | #114에서 `--ring` 한 가지로 통일(ADOPT-06-04). 화면 파일의 것은 맡은 화면 범위대로 #115·#116 |
 | 그 밖 | `eslint-suppressions.json`의 `react-refresh/only-export-components` 2건(`InternalCategoryAttendancePage`), `no-unused-vars` 1건(`RecruitmentManagePage`) | 고치고 억제 파일의 건수를 줄임 |
 
 ## 부록 B. 자동으로 검사되는 것
