@@ -87,7 +87,7 @@ export function ApplicantDetailModal({
           </button>
         </div>
 
-        <div className="overflow-y-auto px-6 pt-3 pb-4">
+        <div className="overflow-y-auto px-[24px] pt-[12px] pb-4">
           {/* 답변이 없으면 인적사항이 마지막이라 아래 구분선을 두지 않는다. 답변 문항처럼 키보드(Tab)로 인적사항 묶음에 멈춰 읽을 수 있다. */}
           <dl
             className={`review-meta ${withAnswers ? '' : 'is-last'}`}
@@ -115,7 +115,7 @@ export function ApplicantDetailModal({
         </div>
 
         {onEvaluate && applicant.status === 'SUBMITTED' && (
-          <div className="flex justify-end border-t border-slate-200 px-6 py-3">
+          <div className="flex justify-end border-t border-slate-200 px-[24px] py-3">
             <button
               type="button"
               onClick={() => onEvaluate(applicant.id)}
