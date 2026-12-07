@@ -43,8 +43,22 @@ export function useDialogKeyboard(
       const last = focusable[focusable.length - 1];
       const active = document.activeElement;
       const isInside = active instanceof Node && container.contains(active);
-      // 창 자체나 Tab 순서 밖 요소(열 때 포커스를 받는 제목 등)에 포커스가 있을 때도 처음 요소에 있는 것처럼 본다.
       const isOutOfOrder = !focusable.some((element) => element === active);
+      // 위 목록에 없는 창 안 요소(열 때 포커스를 받는 제목, 브라우저가 Tab 순서에 넣는 가로 스크롤 상자 등)에서는
+      // DOM 위치로 바로 다음(Shift+Tab은 바로 앞) 요소로 보낸다. 그런 요소가 없을 때만 창 끝으로 돈다(서류 평가 앱 PR #78과 같음).
+      if (isOutOfOrder && isInside && active !== container) {
+        const isAfter = (element: HTMLElement) =>
+          Boolean(active.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING);
+        const target = event.shiftKey
+          ? [...focusable].reverse().find((element) => !isAfter(element))
+          : focusable.find(isAfter);
+        if (target) {
+          event.preventDefault();
+          target.focus();
+          return;
+        }
+      }
+      // 창 자체나 Tab 순서 밖 요소에 포커스가 있을 때도 처음 요소에 있는 것처럼 본다.
       if (event.shiftKey && (active === first || isOutOfOrder || !isInside)) {
         event.preventDefault();
         last.focus();
