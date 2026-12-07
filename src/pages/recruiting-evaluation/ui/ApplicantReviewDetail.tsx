@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
-import { Tooltip } from '@/shared/ui/Tooltip';
 
 import {
   type MyEvaluationErrors,
@@ -156,17 +155,15 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
         >
           {/* 제목은 지원자 이름이다. 운영진 평가 현황처럼 누르면 인적사항 창이 뜬다. */}
           <h2 id="review-answers-title" className="review-section-title review-status-name">
-            {/* 안내 말풍선은 공용 Tooltip을 쓴다. 말풍선 위로 마우스를 옮겨도 남고 Esc로 닫힌다(05 문서 6-7절). */}
-            <Tooltip label="인적사항 보기">
-              <button
-                type="button"
-                className="review-name-button"
-                aria-haspopup="dialog"
-                onClick={(event) => setProfileOpener(event.currentTarget)}
-              >
-                {a.name}
-              </button>
-            </Tooltip>
+            <button
+              type="button"
+              className="review-name-button"
+              data-tip="인적사항 보기"
+              aria-haspopup="dialog"
+              onClick={(event) => setProfileOpener(event.currentTarget)}
+            >
+              {a.name}
+            </button>
             <span className="review-tag">{TRACK_LABELS[a.track]}</span>
           </h2>
           <div className="review-scroll" aria-labelledby="review-answers-title">

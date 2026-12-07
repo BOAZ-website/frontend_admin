@@ -79,8 +79,7 @@ export function Tooltip({
     }
     const rect = anchorRef.current.getBoundingClientRect();
     setPosition({
-      // 간격(GAP)은 말풍선 안쪽 투명 여백으로 둔다. 버튼과 말풍선의 마우스 영역이 붙어 있어 천천히 옮겨도 닫히지 않는다(1.4.13).
-      top: side === 'top' ? rect.top : rect.bottom,
+      top: side === 'top' ? rect.top - GAP : rect.bottom + GAP,
       left: align === 'end' ? rect.right : rect.left + rect.width / 2,
     });
   }, [isOpen, align, side]);
@@ -94,10 +93,7 @@ export function Tooltip({
       className={`relative inline-flex ${isBlocked ? 'cursor-not-allowed' : ''}`}
       onMouseEnter={open}
       onMouseLeave={closeLater}
-      // 키보드로 왔을 때만 연다. 창을 닫고 버튼으로 포커스를 돌려줄 때(마우스로 연 경우) 말풍선이 저절로 뜨지 않게 한다.
-      onFocus={(event) => {
-        if (event.target instanceof HTMLElement && event.target.matches(':focus-visible')) open();
-      }}
+      onFocus={open}
       onBlur={close}
       // 누르면 닫아, 버튼이 다른 화면을 열 때 말풍선이 남지 않게 한다.
       onMouseDown={close}
@@ -112,16 +108,13 @@ export function Tooltip({
               top: position.top,
               left: position.left,
               transform: `translate(${translateX}, ${translateY})`,
-              [side === 'top' ? 'paddingBottom' : 'paddingTop']: GAP,
             }}
             onMouseEnter={cancelClose}
             onMouseLeave={closeLater}
-            className="fixed z-[10000] inline-flex"
+            className="fixed z-[10000] inline-flex items-center gap-1 whitespace-nowrap rounded-sm bg-slate-800 px-2 py-1 text-xs font-medium text-white"
           >
-            <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm bg-slate-800 px-2 py-1 text-xs font-medium text-white">
-              {isBlocked && <Ban size={11} className="shrink-0 text-rose-300" aria-hidden="true" />}
-              {label}
-            </span>
+            {isBlocked && <Ban size={11} className="shrink-0 text-rose-300" aria-hidden="true" />}
+            {label}
           </span>,
           document.body,
         )}

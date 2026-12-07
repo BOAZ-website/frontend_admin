@@ -4,7 +4,6 @@ import { ApiError } from '@/shared/api/apiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { RETRY_BTN } from '@/shared/ui/systemStyles';
-import { Tooltip } from '@/shared/ui/Tooltip';
 
 import {
   aggregateEvaluations,
@@ -159,17 +158,15 @@ export function EvaluatorResultsTab({
       {/* 지원자 이름이 제목이다. 누르면 인적사항 창이 뜬다. */}
       <div className="flex items-center justify-end gap-1">
         <h2 className="review-status-name mr-auto">
-          {/* 안내 말풍선은 공용 Tooltip을 쓴다. 말풍선 위로 마우스를 옮겨도 남고 Esc로 닫힌다(05 문서 6-7절). */}
-          <Tooltip label="인적사항 보기">
-            <button
-              type="button"
-              className="review-name-button"
-              aria-haspopup="dialog"
-              onClick={(event) => onOpenProfile(event.currentTarget)}
-            >
-              {applicantName}
-            </button>
-          </Tooltip>
+          <button
+            type="button"
+            className="review-name-button"
+            data-tip="인적사항 보기"
+            aria-haspopup="dialog"
+            onClick={(event) => onOpenProfile(event.currentTarget)}
+          >
+            {applicantName}
+          </button>
           <span className="review-tag">{trackLabel}</span>
         </h2>
       </div>
