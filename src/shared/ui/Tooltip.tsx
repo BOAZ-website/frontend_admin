@@ -77,7 +77,7 @@ export function Tooltip({
               left: position.left,
               transform: `translate(${translateX}, ${translateY})`,
             }}
-            className="pointer-events-none fixed z-[10000] inline-flex items-center gap-1 whitespace-nowrap rounded-sm bg-slate-800 px-2 py-1 text-[11px] font-medium text-white shadow-sm"
+            className="pointer-events-none fixed z-[10000] inline-flex items-center gap-1 whitespace-nowrap rounded-sm bg-slate-800 px-2 py-1 text-xs font-medium text-white"
           >
             {isBlocked && <Ban size={11} className="shrink-0 text-rose-300" aria-hidden="true" />}
             {label}

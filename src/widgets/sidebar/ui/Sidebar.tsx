@@ -1,5 +1,5 @@
 ﻿import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, Menu } from 'lucide-react';
 
 import type { UserRole } from '@/entities/user/model/types';
 import boazLogo from '@/shared/assets/boaz-logo.png';
@@ -7,123 +7,44 @@ import type { ActivePage } from '@/shared/config/activePage';
 
 import { navigationForRole } from '../model/navigation';
 
-export function Sidebar({
-  activePage,
-  onChange,
-  open,
-  onClose,
-  currentRole,
-}: {
+/** 접힌 사이드바에서 ☰나 왼쪽 가장자리에 마우스가 머문 뒤 떠 있는 메뉴를 여는 시간, 벗어난 뒤 닫는 시간(서류 평가 앱과 같음). */
+const PEEK_OPEN_DELAY_MS = 300;
+const PEEK_CLOSE_DELAY_MS = 200;
+
+/** 사이드바 메뉴와 서류 평가 앱 사이드바의 Tab 위치 표시. 전역 규칙(안쪽 선)보다 앞서도록 ring에 !를 붙인다. */
+const SIDEBAR_FOCUS =
+  'focus-visible:bg-slate-100/70 focus-visible:ring-1! focus-visible:ring-slate-400';
+
+const getSectionIdFromPage = (page?: string): string => {
+  if (!page || typeof page !== 'string') return 'recruiting';
+  if (page.startsWith('content')) return 'content';
+  if (page.startsWith('recruiting')) return 'recruiting';
+  if (page.startsWith('evaluation')) return 'evaluation';
+  if (page.startsWith('att-')) return 'attendance';
+  if (page.startsWith('system')) return 'system';
+  return 'recruiting';
+};
+
+interface SidebarProps {
   activePage: ActivePage;
   onChange: (p: ActivePage) => void;
   open: boolean;
-  onClose: () => void;
+  onToggle: () => void;
   currentRole: UserRole;
-  onToggleRole?: () => void;
-  onOpenLogin?: () => void;
-  loggedHostTeam?: string;
-  loggedUsername?: string;
-}) {
-  const getSectionIdFromPage = (page?: string): string => {
-    if (!page || typeof page !== 'string') return 'recruiting';
-    if (page.startsWith('content')) return 'content';
-    if (page.startsWith('recruiting')) return 'recruiting';
-    if (page.startsWith('evaluation')) return 'evaluation';
-    if (page.startsWith('att-')) return 'attendance';
-    if (page.startsWith('system')) return 'system';
-    return 'recruiting';
-  };
+}
 
-  const [expandedSection, setExpandedSection] = useState<string>(() => {
-    return getSectionIdFromPage(activePage);
-  });
+/**
+ * 왼쪽 사이드바. 모양은 서류 평가 앱과 같고(폭 210px 고정, 현재 메뉴 왼쪽 표시선), 메뉴만 관리자 콘솔의 3단계(섹션 → 그룹 → 화면)다.
+ * 접으면 바로 사라지고(모션 없음, docs/05-design-system.md E5) 왼쪽 위 ☰나 왼쪽 가장자리에 마우스를 올리면 메뉴가 떠서 나온다.
+ */
+export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: SidebarProps) {
+  const [expandedSection, setExpandedSection] = useState<string>(() =>
+    getSectionIdFromPage(activePage),
+  );
 
   useEffect(() => {
-    const currentSection = getSectionIdFromPage(activePage);
-    setExpandedSection(currentSection);
+    setExpandedSection(getSectionIdFromPage(activePage));
   }, [activePage]);
-
-  const toggleSection = (sectionId: string, e?: React.MouseEvent) => {
-    e?.stopPropagation();
-    setExpandedSection((prev) => (prev === sectionId ? '' : sectionId));
-  };
-
-  // Notion-style Resizable Sidebar Width (Stored in localStorage)
-  const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem('boaz_sidebar_width');
-      return saved ? Math.max(180, Math.min(480, Number(saved))) : 260;
-    } catch {
-      return 260;
-    }
-  });
-
-  const [isResizing, setIsResizing] = useState(false);
-  const dragStartRef = useRef<{ x: number; isDrag: boolean }>({ x: 0, isDrag: false });
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-    e.preventDefault();
-    dragStartRef.current = { x: e.clientX, isDrag: false };
-    setIsResizing(true);
-  };
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length > 0) {
-      dragStartRef.current = { x: e.touches[0].clientX, isDrag: false };
-      setIsResizing(true);
-    }
-  };
-
-  useEffect(() => {
-    if (!isResizing) return;
-
-    const handleMouseMove = (e: MouseEvent) => {
-      if (Math.abs(e.clientX - dragStartRef.current.x) > 3) {
-        dragStartRef.current.isDrag = true;
-      }
-      const newWidth = Math.max(180, Math.min(480, e.clientX));
-      setSidebarWidth(newWidth);
-    };
-
-    const handleTouchMove = (e: TouchEvent) => {
-      if (e.touches.length > 0) {
-        if (Math.abs(e.touches[0].clientX - dragStartRef.current.x) > 3) {
-          dragStartRef.current.isDrag = true;
-        }
-        const newWidth = Math.max(180, Math.min(480, e.touches[0].clientX));
-        setSidebarWidth(newWidth);
-      }
-    };
-
-    const handleMouseUp = () => {
-      setIsResizing(false);
-      if (!dragStartRef.current.isDrag) {
-        onClose();
-      } else {
-        try {
-          localStorage.setItem('boaz_sidebar_width', String(sidebarWidth));
-        } catch {}
-      }
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    };
-
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
-    window.addEventListener('touchmove', handleTouchMove);
-    window.addEventListener('touchend', handleMouseUp);
-
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-      window.removeEventListener('touchmove', handleTouchMove);
-      window.removeEventListener('touchend', handleMouseUp);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    };
-  }, [isResizing, sidebarWidth, onClose]);
 
   useEffect(() => {
     if (currentRole === 'HOST') {
@@ -133,171 +54,204 @@ export function Sidebar({
     }
   }, [currentRole]);
 
+  const [isPeeking, setIsPeeking] = useState(false);
+  const peekTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showPeek = () => {
+    if (peekTimerRef.current) clearTimeout(peekTimerRef.current);
+    if (isPeeking) return;
+    peekTimerRef.current = setTimeout(() => setIsPeeking(true), PEEK_OPEN_DELAY_MS);
+  };
+  const hidePeek = () => {
+    if (peekTimerRef.current) clearTimeout(peekTimerRef.current);
+    peekTimerRef.current = setTimeout(() => setIsPeeking(false), PEEK_CLOSE_DELAY_MS);
+  };
+  useEffect(
+    () => () => {
+      if (peekTimerRef.current) clearTimeout(peekTimerRef.current);
+    },
+    [],
+  );
+  // 다시 펼치면 떠 있는 메뉴 상태를 지운다.
+  useEffect(() => {
+    if (open) setIsPeeking(false);
+  }, [open]);
+
+  const toggleSection = (sectionId: string, e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    setExpandedSection((prev) => (prev === sectionId ? '' : sectionId));
+  };
+
   const filteredNav = navigationForRole(currentRole);
 
-  if (!open) {
-    return null;
+  const renderNav = (onNavigate?: () => void) => (
+    <nav aria-label="관리자 메뉴" className="flex-1 space-y-1 overflow-y-auto px-3 py-3">
+      {filteredNav.map((section) => {
+        const Icon = section.icon;
+        const isExpanded = expandedSection === section.id;
+        const isSelected = Boolean(
+          activePage &&
+          (activePage.startsWith(section.id) ||
+            (section.id === 'attendance' && activePage.startsWith('att-'))),
+        );
+
+        return (
+          <div key={section.id} className="space-y-1">
+            {/* 섹션 줄(관리자 콘솔에만 있는 맨 위 단계). 누르면 펼치고 그 섹션의 첫 화면으로 간다. */}
+            <div
+              onClick={() => {
+                toggleSection(section.id);
+                if (section.id === 'recruiting') {
+                  onChange('recruiting-posts');
+                } else if (section.id === 'evaluation') {
+                  onChange('evaluation-applicants');
+                } else if (section.id === 'attendance') {
+                  onChange(currentRole === 'HOST' ? 'att-input-study' : 'att-session');
+                } else if (section.id === 'content') {
+                  onChange('content-archive');
+                } else if (section.id === 'system') {
+                  onChange('system-members');
+                }
+              }}
+              className={`group flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left transition-all select-none ${
+                isSelected
+                  ? 'bg-slate-100 font-semibold text-slate-900'
+                  : 'font-semibold text-slate-700 hover:bg-slate-100/70 hover:text-slate-900'
+              }`}
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <Icon
+                  size={15}
+                  strokeWidth={isSelected ? 2.2 : 1.8}
+                  className={`shrink-0 transition-colors ${
+                    isSelected ? 'text-slate-700' : 'text-slate-500 group-hover:text-slate-700'
+                  }`}
+                />
+                <span className="truncate text-sm tracking-tight">{section.label}</span>
+              </div>
+              <button
+                type="button"
+                onClick={(e) => toggleSection(section.id, e)}
+                className={`-mr-1 cursor-pointer rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-700 ${SIDEBAR_FOCUS}`}
+                aria-label={`${section.label} ${isExpanded ? '접기' : '펼치기'}`}
+                aria-expanded={isExpanded}
+              >
+                {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+              </button>
+            </div>
+
+            {isExpanded && (
+              <div className="ml-2 space-y-2 border-l border-slate-100 py-1 pl-2">
+                {section.groups.map((grp, gIdx) => (
+                  <div key={gIdx} className="space-y-1">
+                    {grp.title && (
+                      <p className="px-2 pt-1 text-xs font-semibold tracking-tight text-slate-500 select-none">
+                        {grp.title}
+                      </p>
+                    )}
+                    {/* 페이지는 그룹 제목보다 한 단계 안쪽에 두어, 제목 아래에 딸린 메뉴로 읽히게 한다. */}
+                    <div className={`space-y-1 ${grp.title ? 'pl-3' : ''}`}>
+                      {grp.pages.map((page) => {
+                        const isActive = activePage === page.id;
+                        return (
+                          <button
+                            key={page.id}
+                            type="button"
+                            aria-current={isActive ? 'page' : undefined}
+                            onClick={() => {
+                              onNavigate?.();
+                              onChange(page.id as ActivePage);
+                            }}
+                            // 현재 메뉴는 배경과 함께 왼쪽 표시선을 둔다(서류 평가 앱과 같음).
+                            className={`relative flex w-full cursor-pointer items-center rounded-lg px-3 py-2 text-left text-sm transition-all ${SIDEBAR_FOCUS} ${
+                              isActive
+                                ? 'bg-slate-100 font-semibold text-slate-900 before:absolute before:top-1.5 before:bottom-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-slate-700'
+                                : 'font-normal text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                            }`}
+                          >
+                            <span className="truncate">{page.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </nav>
+  );
+
+  if (open) {
+    return (
+      <aside className="z-20 flex h-full w-60 shrink-0 flex-col border-r border-slate-200/40 bg-white shadow-[0_0_15px_rgba(0,0,0,0.02)] select-none">
+        <div className="flex h-14 shrink-0 items-center border-b border-slate-100 px-4">
+          {/* 로고와 이름. 누르면 접힌다(Ctrl/Cmd+\ 와 같다). */}
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-label="사이드바 접기"
+            className={`group flex cursor-pointer items-center gap-2 rounded-md ${SIDEBAR_FOCUS}`}
+          >
+            <img
+              src={boazLogo}
+              alt=""
+              width={28}
+              height={28}
+              className="size-7 rounded-full border border-slate-100/80 object-contain shadow-2xs transition-colors group-hover:border-slate-300"
+            />
+            <span className="text-sm font-semibold whitespace-nowrap text-sky-950">
+              bigdata BOAZ
+            </span>
+          </button>
+        </div>
+        {renderNav()}
+      </aside>
+    );
   }
 
   return (
-    <aside
-      style={{
-        width: `${sidebarWidth}px`,
+    // ☰와 떠 있는 메뉴를 본문보다 앞에 두어 Tab이 ☰ → 메뉴 → 본문 순서로 간다. 키보드로 ☰에 오면 메뉴를 띄운다.
+    <div
+      className="contents"
+      onFocus={(event) => {
+        if (!event.target.matches(':focus-visible')) return;
+        if (peekTimerRef.current) clearTimeout(peekTimerRef.current);
+        setIsPeeking(true);
       }}
-      className={`relative shrink-0 h-full flex flex-col bg-white border-r border-slate-200/40 shadow-[0_0_15px_rgba(0,0,0,0.02)] select-none z-20 transition-[width] ${
-        isResizing ? 'transition-none' : 'duration-75'
-      }`}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setIsPeeking(false);
+      }}
     >
-      {/* Brand Header */}
-      <div className="h-14 shrink-0 px-4 flex items-center justify-between border-b border-slate-100 bg-white">
-        <div className="flex items-center gap-2.5">
-          <img
-            src={boazLogo}
-            alt="bigdata BOAZ"
-            className="w-8 h-8 rounded-full object-contain shrink-0 select-none border border-slate-100/80 shadow-2xs"
-          />
-          <span className="text-sm font-semibold text-slate-900 tracking-tight whitespace-nowrap">
-            bigdata BOAZ
-          </span>
-        </div>
-      </div>
-
-      {/* Navigation List */}
-      <nav
-        className="flex-1 overflow-y-auto px-3 py-3 space-y-1"
-        style={{ scrollbarWidth: 'none' }}
-      >
-        {filteredNav.map((section) => {
-          const Icon = section.icon;
-          const isExpanded = expandedSection === section.id;
-          const isSelected = Boolean(
-            activePage &&
-            (activePage.startsWith(section.id) ||
-              (section.id === 'attendance' && activePage.startsWith('att-'))),
-          );
-
-          return (
-            <div key={section.id} className="space-y-0.5">
-              {/* Top-level Section Category Button */}
-              <div
-                onClick={() => {
-                  toggleSection(section.id);
-                  if (section.id === 'recruiting') {
-                    onChange('recruiting-posts');
-                  } else if (section.id === 'evaluation') {
-                    onChange('evaluation-applicants');
-                  } else if (section.id === 'attendance') {
-                    onChange(currentRole === 'HOST' ? 'att-input-study' : 'att-session');
-                  } else if (section.id === 'content') {
-                    onChange('content-archive');
-                  } else if (section.id === 'system') {
-                    onChange('system-members');
-                  }
-                }}
-                className={`flex items-center justify-between w-full px-3 py-2 rounded-xl text-left transition-all cursor-pointer group select-none ${
-                  isSelected
-                    ? 'bg-slate-100/90 text-slate-950 font-bold shadow-2xs'
-                    : 'text-slate-700 hover:bg-slate-100/60 hover:text-slate-950 font-semibold'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Icon
-                    size={15}
-                    strokeWidth={isSelected ? 2.2 : 1.8}
-                    className={`shrink-0 transition-colors ${
-                      isSelected ? 'text-sky-500' : 'text-slate-400 group-hover:text-slate-600'
-                    }`}
-                  />
-                  <span className="text-[12.5px] font-bold tracking-tight truncate">
-                    {section.label}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => toggleSection(section.id, e)}
-                  className="p-1 -mr-1 rounded-md hover:bg-slate-200/70 transition-colors text-slate-400 hover:text-slate-700 cursor-pointer"
-                  title={isExpanded ? '접기' : '펼치기'}
-                >
-                  {isExpanded ? (
-                    <ChevronDown size={14} className="text-slate-500" />
-                  ) : (
-                    <ChevronRight size={14} className="text-slate-400" />
-                  )}
-                </button>
-              </div>
-
-              {/* Submenu Accordion */}
-              {isExpanded && (
-                <div className="ml-2 pl-2.5 py-1 space-y-2 border-l border-slate-100 animate-in fade-in duration-100">
-                  {section.groups.map((grp, gIdx) => (
-                    <div key={gIdx} className="space-y-0.5">
-                      {grp.title && (
-                        <p className="text-[10.5px] font-bold text-slate-400 px-2 pt-1 pb-0.5 tracking-tight uppercase select-none">
-                          {grp.title}
-                        </p>
-                      )}
-                      {/* 페이지는 그룹 제목보다 한 단계 안쪽에 두어, 제목 아래에 딸린 메뉴로 읽히게 한다. */}
-                      <div className={`space-y-0.5 ${grp.title ? 'pl-3' : ''}`}>
-                        {grp.pages.map((page) => {
-                          const isActive = activePage === page.id;
-                          return (
-                            <button
-                              key={page.id}
-                              aria-current={isActive ? 'page' : undefined}
-                              onClick={() => onChange(page.id as ActivePage)}
-                              className={`flex items-center w-full px-2.5 py-1.5 rounded-lg text-left text-xs transition-all cursor-pointer ${
-                                isActive
-                                  ? 'bg-sky-50 text-sky-600 font-bold shadow-2xs'
-                                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70 font-medium'
-                              }`}
-                            >
-                              <span className="truncate">{page.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </nav>
-
-      {/* Notion-style Right Resizer Drag & Close Handle */}
-      <div
-        onMouseDown={handleMouseDown}
-        onTouchStart={handleTouchStart}
-        className="absolute top-0 -right-1 w-2.5 h-full cursor-col-resize select-none z-30 group flex items-center justify-center"
-      >
-        {/* Extremely faint guide line on hover / drag */}
-        <div
-          className={`w-[1px] h-full transition-colors duration-150 ${
-            isResizing ? 'bg-slate-300' : 'bg-transparent group-hover:bg-slate-300/40'
-          }`}
-        />
-
-        {/* Notion-style Floating Toast / Tooltip */}
-        <div
-          className={`absolute top-20 left-3.5 z-50 pointer-events-none transition-all duration-150 ease-out whitespace-nowrap ${
-            isResizing
-              ? 'opacity-0 scale-95'
-              : 'opacity-0 group-hover:opacity-100 group-hover:translate-x-0 -translate-x-1'
-          }`}
+      <div className="fixed top-3.5 left-4 z-50" onMouseEnter={showPeek} onMouseLeave={hidePeek}>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label="사이드바 열기"
+          className={`flex cursor-pointer rounded-md p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-900 ${SIDEBAR_FOCUS}`}
         >
-          <div className="bg-[#2b2d31] text-white px-2.5 py-1.5 rounded-[6px] shadow-lg border border-white/5 flex flex-col gap-0.5 text-[12px] leading-snug tracking-tight">
-            <div className="flex items-center gap-1.5">
-              <span className="font-medium text-white">닫기</span>
-              <span className="text-[#9b9ea4] font-normal">클릭하거나 Ctrl+\ 사용</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-medium text-white">크기 조정</span>
-              <span className="text-[#9b9ea4] font-normal">드래그</span>
-            </div>
-          </div>
-        </div>
+          <Menu size={20} aria-hidden="true" />
+        </button>
       </div>
-    </aside>
+      {/* 왼쪽 가장자리 좁은 띠. 마우스를 대면 메뉴가 떠서 나온다. */}
+      <div
+        aria-hidden="true"
+        className="fixed top-14 bottom-0 left-0 z-30 w-3"
+        onMouseEnter={showPeek}
+        onMouseLeave={hidePeek}
+      />
+      <div
+        inert={!isPeeking}
+        aria-hidden={!isPeeking}
+        onMouseEnter={showPeek}
+        onMouseLeave={hidePeek}
+        className={`fixed top-16 bottom-4 left-2 z-40 flex w-60 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_12px_32px_-12px_rgba(15,23,42,0.25)] transition-[translate,opacity] duration-200 ease-out select-none motion-reduce:transition-none ${
+          isPeeking ? 'translate-x-0 opacity-100' : '-translate-x-[calc(100%+16px)] opacity-0'
+        }`}
+      >
+        {renderNav(() => setIsPeeking(false))}
+      </div>
+    </div>
   );
 }

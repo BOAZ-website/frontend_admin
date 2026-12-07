@@ -84,6 +84,10 @@
   background: #f1f5f9 !important;
   color: #020617 !important;
 }
+/* 가리킨(마우스·방향키) 항목은 테두리 없이 고른 항목보다 한 단계 진한 배경으로만 보인다. 위의 배경 일괄 규칙을 이기려고 !important를 쓴다(서류 평가 앱과 같음). */
+.evaluation-page [role='option'][data-active='true'] {
+  background: var(--color-slate-200) !important;
+}
 /* 필터 드롭다운 목록은 화면 밖(document.body)에 뜨는 SelectDropdown 목록과 같은 모양으로 둔다(그림자·각진 선택지). */
 .evaluation-page [role='listbox'] {
   box-shadow: 0 12px 32px -14px rgba(15, 23, 42, 0.28) !important;
