@@ -133,9 +133,9 @@ export interface PromoteUsersResponse {
 }
 
 /**
- * 개인 평가에서 고를 수 있는 판정. 개인 평가의 PENDING(미정)은 예전에 저장된 기록을 보여 줄 때만 쓴다.
- * 최종 평가 드롭다운은 이 셋 앞에 미정을 더 둔다. 최종 판정 변경(REC-ADMIN-18)은 PENDING도 받으므로(evaluationMock의 FINAL_DECISIONS),
- * 골라 두었던 최종 판정을 처음 상태(미정)로 되돌릴 수 있다(서류 평가 앱과 같음).
+ * 고를 수 있는 판정(개인 평가 버튼, 최종 평가 드롭다운). 개인 평가의 PENDING(미정)은 처음 값이거나 저장된 기록을 보여 줄 때만 쓴다.
+ * 최종 평가 드롭다운은 이 목록 앞에 미정을 더해, 골라 두었던 판정을 처음 상태로 되돌려 저장할 수 있다
+ * (백엔드 최종 판정 변경 API가 PENDING을 받는다. 서류 평가 앱과 같음).
  */
 export const SELECTABLE_DECISIONS: readonly EvaluationDecision[] = ['PASS', 'HOLD', 'FAIL'];
 
