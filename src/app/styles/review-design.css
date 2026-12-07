@@ -89,7 +89,7 @@
   box-shadow: inset 0 0 0 1px var(--color-slate-400);
 }
 /* 표가 넘쳐 가로 스크롤이 생기면 브라우저가 스크롤 상자를 Tab 순서에 넣는다(←/→로 잘린 칸을 봄). 표시가 없으면 Tab이 멈춘 것처럼
-   보이므로 문항과 같은 색의 선을 표 바깥에 그린다(서류 평가 앱 PR #78과 같음). */
+   보이므로 문항과 같은 색의 선을 표 바깥에 그린다. */
 .evaluation-page .review-answer-grid-scroll:focus-visible {
   border-radius: 4px;
   outline: 1px solid var(--color-slate-400) !important;
@@ -1204,7 +1204,7 @@
 .evaluation-page .review-question {
   position: relative;
 }
-/* 구분선을 문항 영역 밖(앞 문항과의 사이)에 그려, Tab으로 문항에 왔을 때 포커스 상자 안에 선이 들어가지 않게 한다(서류 평가 앱 PR #78과 같음, E8).
+/* 구분선을 문항 영역 밖(앞 문항과의 사이)에 그려, Tab으로 문항에 왔을 때 포커스 상자 안에 선이 들어가지 않게 한다(E8).
    평소 화면의 간격·선 위치는 서류 평가 앱(위 여백 36px, 선은 그 안 12px)과 같다: 바깥 24px + 안쪽 12px, 선은 바깥 여백 가운데. */
 .evaluation-page .review-question + .review-question {
   margin-top: 24px;
