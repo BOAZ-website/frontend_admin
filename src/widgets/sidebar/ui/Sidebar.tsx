@@ -244,7 +244,10 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
         setIsPeeking(true);
       }}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setIsPeeking(false);
+        if (event.currentTarget.contains(event.relatedTarget)) return;
+        // 마우스로 메뉴 안의 포커스 안 받는 칸(맨 위 카테고리 줄 등)을 누르면 포커스가 body로 빠진다. 커서가 메뉴 위에 있으면 닫지 않는다.
+        if (peekPanelRef.current?.matches(':hover')) return;
+        setIsPeeking(false);
       }}
     >
       <div className="fixed top-3.5 left-4 z-50" onMouseEnter={showPeek} onMouseLeave={hidePeek}>
