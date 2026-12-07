@@ -78,7 +78,10 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
   );
   // 다시 펼치면 떠 있는 메뉴 상태를 지운다.
   useEffect(() => {
-    if (open) setIsPeeking(false);
+    if (!open) return;
+    // 펼치면 떠 있는 메뉴를 닫고, 아직 실행되지 않은 열기 타이머도 지운다(펼친 뒤 타이머가 돌아 다시 접을 때 메뉴가 저절로 뜨지 않게).
+    if (peekTimerRef.current) clearTimeout(peekTimerRef.current);
+    setIsPeeking(false);
   }, [open]);
 
   // 로고(접기)나 ☰(펴기)로 여닫으면 그 버튼이 사라지므로, 맞은편 버튼으로 포커스를 옮겨 Enter를 이어 눌러도 계속 여닫게 한다(서류 평가 앱과 같음).
@@ -137,7 +140,7 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
               }}
               className={`group flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left transition-all select-none ${
                 isSelected
-                  ? 'bg-slate-100 font-semibold text-slate-900'
+                  ? 'font-semibold text-slate-900'
                   : 'font-semibold text-slate-700 hover:bg-slate-100/70 hover:text-slate-900'
               }`}
             >

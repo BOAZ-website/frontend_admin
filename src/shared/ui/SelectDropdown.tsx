@@ -54,6 +54,10 @@ export function SelectDropdown<T extends string>({
   disabled = false,
 }: SelectDropdownProps<T>) {
   const [isOpen, setIsOpen] = useState(false);
+  // 열린 채로 쓸 수 없게(disabled) 바뀌면 목록을 닫는다.
+  useEffect(() => {
+    if (disabled) setIsOpen(false);
+  }, [disabled]);
   const [position, setPosition] = useState<ListPosition | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -158,6 +162,8 @@ export function SelectDropdown<T extends string>({
             id={keyboard.listId}
             role="listbox"
             aria-label={ariaLabel}
+            // 목록 위아래 여백을 눌러도 포커스가 버튼에 남아 Escape·방향키가 계속 듣게 한다.
+            onMouseDown={(event) => event.preventDefault()}
             style={{
               top: position.top,
               bottom: position.bottom,

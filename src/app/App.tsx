@@ -53,7 +53,7 @@ const NO_TRACKS: UserTrack[] = [];
 
 /** 내 계정 창의 메뉴 줄(비밀번호 변경, 로그아웃). 위에 구분선을 긋고 줄 전체를 누를 수 있다. */
 const MY_ACCOUNT_MENU_ROW =
-  'flex w-full cursor-pointer items-center gap-3 border-t border-slate-100 py-3 text-sm font-medium text-slate-700 transition-colors hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600';
+  'flex w-full cursor-pointer items-center gap-3 border-t border-slate-100 py-3 text-sm font-medium text-slate-700 transition-colors hover:text-slate-950';
 /** 내 계정 창의 비밀번호 입력칸. 테두리는 세 칸을 묶은 상자가 그린다. */
 const MY_PW_INPUT =
   'h-10 w-full bg-transparent py-0 pr-20 pl-3 text-sm text-slate-900 outline-none placeholder:text-slate-500';
@@ -467,6 +467,12 @@ export default function App() {
     window.setTimeout(() => myPwToggleRef.current?.focus());
   }
 
+  /** 내 계정 창을 연다. 앞서 계정 정보를 못 읽었으면(null) 다시 읽는 동안 비밀번호 변경 칸을 숨기도록 "읽는 중"으로 되돌린다. */
+  function openMyProfile() {
+    if (myAccount === null) setMyAccount(undefined);
+    setShowMyProfileModal(true);
+  }
+
   function closeMyProfile() {
     setShowMyProfileModal(false);
     // 상단바의 부문 캐릭터가 계속 쓰므로 계정 정보는 지우지 않는다.
@@ -537,6 +543,7 @@ export default function App() {
   const isEvaluation = Boolean(activePage?.startsWith('evaluation'));
   const isContentPage = Boolean(activePage?.startsWith('content'));
   const isAttendancePage = Boolean(activePage?.startsWith('att-'));
+  const isSystemPage = Boolean(activePage?.startsWith('system'));
 
   if (isRestoringSession || (!currentTeams && !teamDbError)) {
     return (
@@ -606,6 +613,12 @@ export default function App() {
                     <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
                   </>
                 )}
+                {isSystemPage && (
+                  <>
+                    <span className="font-medium text-slate-500">시스템 및 계정</span>
+                    <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
+                  </>
+                )}
                 <span className="text-slate-900 font-semibold tracking-tight">
                   {PAGE_LABELS[activePage] || '관리자 콘솔'}
                 </span>
@@ -617,7 +630,7 @@ export default function App() {
           <div className="flex shrink-0 items-center gap-2 select-none">
             <button
               type="button"
-              onClick={() => setShowMyProfileModal(true)}
+              onClick={openMyProfile}
               className="flex cursor-pointer items-center gap-2 rounded-sm text-lg font-bold text-slate-900 transition-colors hover:text-slate-700"
               title="내 계정 정보"
             >
@@ -1022,7 +1035,7 @@ export default function App() {
                       type="button"
                       onClick={cancelMyPassword}
                       disabled={isSavingMyPw}
-                      className="h-10 cursor-pointer rounded-sm bg-slate-100 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="h-10 cursor-pointer rounded-sm bg-slate-100 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       취소
                     </button>
@@ -1030,7 +1043,7 @@ export default function App() {
                       type="submit"
                       disabled={isSavingMyPw}
                       aria-busy={isSavingMyPw}
-                      className={`h-10 cursor-pointer rounded-sm text-sm font-bold transition-colors ${myTrackButtonClass} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600 disabled:cursor-not-allowed disabled:opacity-50`}
+                      className={`h-10 cursor-pointer rounded-sm text-sm font-bold transition-colors ${myTrackButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
                     >
                       {isSavingMyPw ? '변경 중…' : '변경'}
                     </button>
