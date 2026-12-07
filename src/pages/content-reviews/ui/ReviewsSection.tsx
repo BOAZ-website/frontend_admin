@@ -166,10 +166,10 @@ export function ReviewsSection() {
           </span>
         </div>
 
-        {/* Add Button */}
+        {/* Add Button. 콘텐츠 화면 디자인이 아직 정해지지 않아, 우선 빨간 바탕에서 더 잘 읽히는 검정 글자로 둔다(흰 글자 3.76:1, `slate-900` 4.74:1). */}
         <button
           onClick={handleAddNew}
-          className="px-4 py-1.5 rounded-md text-xs font-bold text-white transition-all hover:opacity-90 active:scale-[0.98] cursor-pointer flex items-center gap-1.5"
+          className="px-4 py-1.5 rounded-md text-xs font-bold text-slate-900 transition-all hover:opacity-90 active:scale-[0.98] cursor-pointer flex items-center gap-1.5"
           style={{ background: '#ef4444' }}
         >
           <Plus size={13} /> 새 후기 등록
@@ -362,7 +362,7 @@ export function ReviewsSection() {
               </button>
               <button
                 onClick={handleSave}
-                className="px-5 py-2 rounded-md text-xs font-bold text-white cursor-pointer hover:opacity-90"
+                className="px-5 py-2 rounded-md text-xs font-bold text-slate-900 cursor-pointer hover:opacity-90"
                 style={{ background: '#ef4444' }}
               >
                 저장
