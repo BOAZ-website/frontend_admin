@@ -7,6 +7,8 @@ import {
   isDraftChanged,
   saveFailureNoticeOf,
   SCORE_OPTIONS,
+  SCORE_SELECT_OPTIONS,
+  scoreFromSelect,
   toSaveInput,
   validateMyEvaluation,
 } from '../src/pages/recruiting-evaluation/model/myEvaluationForm';
@@ -16,7 +18,7 @@ test('점수 선택지는 명세 범위 1~10을 1점 단위로 둔다', () => {
   assert.deepEqual(SCORE_OPTIONS, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 });
 
-test('내 평가가 없으면 빈 폼(처음 점수 8점)이고, 있으면 저장 값으로 채우며 빈 점수는 8점, 빈 메모는 빈 문자열이다', () => {
+test('내 평가가 없으면 빈 폼(점수 선택 전)이고, 있으면 저장 값으로 채우며 미정은 판정 없음, 빈 메모는 빈 문자열이다', () => {
   assert.deepEqual(draftFromMyEvaluation(null), EMPTY_DRAFT);
   assert.deepEqual(
     draftFromMyEvaluation({
@@ -27,7 +29,7 @@ test('내 평가가 없으면 빈 폼(처음 점수 8점)이고, 있으면 저�
       memo: null,
       interview_question: '역할은?',
     }),
-    { decision: 'PENDING', score: 8, memo: '', interview_question: '역할은?' },
+    { decision: null, score: null, memo: '', interview_question: '역할은?' },
   );
 });
 
@@ -52,7 +54,7 @@ test('저장 요청은 네 필드를 모두 보내고, 판정이 없으면 만�
   assert.equal(toSaveInput(EMPTY_DRAFT), null);
   assert.deepEqual(toSaveInput({ ...EMPTY_DRAFT, decision: 'FAIL' }), {
     decision: 'FAIL',
-    score: 8,
+    score: null,
     memo: '',
     interview_question: '',
   });
@@ -90,4 +92,11 @@ test('저장 실패는 오류 코드로 안내 문구와 목록 복귀를 고른
     message: '평가를 저장하지 못했습니다. 다시 시도해주세요.',
     leave: false,
   });
+});
+
+test('점수 드롭다운은 맨 앞에 빈 값(선택)을 두고, 빈 값은 점수 없음(null)으로 바꾼다', () => {
+  assert.deepEqual(SCORE_SELECT_OPTIONS[0], { value: '', label: '선택' });
+  assert.equal(SCORE_SELECT_OPTIONS.length, 11);
+  assert.equal(scoreFromSelect(''), null);
+  assert.equal(scoreFromSelect('7'), 7);
 });

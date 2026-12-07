@@ -313,7 +313,6 @@ export function EvaluationManagePage({
           fetchAnswers={fetchAnswers}
           fetchEvaluations={fetchEvaluations}
           fetchInterviewQuestions={fetchInterviewQuestions}
-          onNotify={showToast}
           isMyEvaluationLoading={isMyEvaluationLoading}
           myEvaluationError={myEvaluationError}
           onRetryMyEvaluation={() => void handleOpenModal(selectedApplicant, modalTab, reviewQueue)}
@@ -331,6 +330,7 @@ export function EvaluationManagePage({
             locked: isMyEvaluationLoading || myEvaluationError !== null,
             onChange: (patch) => setDraft((current) => ({ ...current, ...patch })),
             onStart: () => true,
+            isDirty: isDraftDirty,
             onCancel: () => {
               setDraft(savedDraft);
               setShowDraftErrors(false);

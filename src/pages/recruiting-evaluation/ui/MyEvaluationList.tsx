@@ -3,15 +3,12 @@ import { useState } from 'react';
 
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { FilterDropdown, type FilterDropdownOption } from '@/shared/ui/FilterDropdown';
-import { RefreshButton } from '@/shared/ui/RefreshButton';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 
 import {
-  DEFAULT_REVIEW_QUERY,
   displayValue,
   filterReviewList,
-  isFilteredReviewQuery,
   MY_EVALUATION_FILTER_LABELS,
   type MyEvaluationFilter,
   REVIEW_SORT_LABELS,
@@ -76,14 +73,13 @@ const FINAL_FILTER_OPTIONS: readonly FilterDropdownOption<ReviewListQuery['final
   })),
 ];
 
-const FINAL_DECISION_SELECT_OPTIONS = SELECTABLE_DECISIONS.map((decision) => ({
-  value: decision,
-  label: DECISION_LABELS[decision],
-}));
-// 미정(PENDING)은 고를 수 없고, 아직 미정인 행에서만 처음 값으로 보여 준다.
-const PENDING_SELECT_OPTIONS = [
+// 최종 평가 선택지. 미정(PENDING)은 처음 값이라, 골라 두었던 판정을 미정으로 되돌리면 처음 상태와 같아진다(서류 평가 앱과 같음).
+const FINAL_DECISION_SELECT_OPTIONS = [
   { value: 'PENDING' as const, label: DECISION_LABELS.PENDING },
-  ...FINAL_DECISION_SELECT_OPTIONS,
+  ...SELECTABLE_DECISIONS.map((decision) => ({
+    value: decision,
+    label: DECISION_LABELS[decision],
+  })),
 ];
 
 /**
@@ -192,7 +188,6 @@ export function MyEvaluationList({
               value={query.search}
               onChange={(search) => updateQuery({ search })}
             />
-            <RefreshButton isLoading={list.isLoading} onClick={list.reload} />
           </div>
         </div>
       </div>
@@ -284,11 +279,7 @@ export function MyEvaluationList({
                             <SelectDropdown
                               ariaLabel={`${displayValue(applicant.name)} 최종 평가`}
                               value={finalDraftOf(applicant)}
-                              options={
-                                finalDraftOf(applicant) === 'PENDING'
-                                  ? PENDING_SELECT_OPTIONS
-                                  : FINAL_DECISION_SELECT_OPTIONS
-                              }
+                              options={FINAL_DECISION_SELECT_OPTIONS}
                               disabled={savingFinalIds.includes(applicant.id)}
                               onChange={(decision) => void handleChangeFinal(applicant, decision)}
                               buttonClassName="h-[30px] w-full"
@@ -320,18 +311,7 @@ export function MyEvaluationList({
             {submitted.length === 0 ? (
               <p>평가할 제출 완료 지원서가 없습니다.</p>
             ) : (
-              <>
-                <p>조건에 맞는 지원자가 없습니다.</p>
-                {isFilteredReviewQuery(query) && (
-                  <button
-                    type="button"
-                    onClick={() => onQueryChange({ ...DEFAULT_REVIEW_QUERY, sort: query.sort })}
-                    className="px-4"
-                  >
-                    필터 초기화
-                  </button>
-                )}
-              </>
+              <p>조건에 맞는 지원자가 없습니다.</p>
             )}
           </div>
         )}

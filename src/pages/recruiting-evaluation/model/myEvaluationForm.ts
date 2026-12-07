@@ -14,8 +14,15 @@ import type {
 /** 점수 선택지. FE·BE 명세의 score 범위(1~10 정수)를 1점 단위로 둔다. */
 export const SCORE_OPTIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-/** 새 평가의 처음 점수. 화면에 '점수 없음' 선택지가 없어, 점수 없이 저장된 기록도 이 값으로 보여 준다. */
-export const DEFAULT_SCORE = 8;
+/** 점수 드롭다운 선택지. 맨 앞 '선택'(빈 값)은 점수 없음이다. 점수는 비워도 저장된다(서류 평가 앱과 같음). */
+export const SCORE_SELECT_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: '', label: '선택' },
+  ...SCORE_OPTIONS.map((score) => ({ value: String(score), label: `${score}점` })),
+];
+
+/** 드롭다운 값('' 또는 '1'~'10')을 점수로 바꾼다. 빈 값이면 점수 없음(null). */
+export const scoreFromSelect = (value: string): number | null =>
+  value === '' ? null : Number(value);
 
 /** 입력 중인 내 평가. 판정을 아직 고르지 않았으면 decision이 null이다. */
 export interface MyEvaluationDraft {
@@ -27,17 +34,20 @@ export interface MyEvaluationDraft {
 
 export const EMPTY_DRAFT: MyEvaluationDraft = {
   decision: null,
-  score: DEFAULT_SCORE,
+  score: null,
   memo: '',
   interview_question: '',
 };
 
-/** 저장된 내 평가로 폼을 채운다. 평가가 없으면(null) 빈 폼이고, 점수가 없으면 처음 점수로 채운다. */
+/**
+ * 저장된 내 평가로 폼을 채운다. 평가가 없으면(null) 빈 폼이고, 점수가 없으면 '선택'(null)으로 둔다.
+ * 예전에 판정을 해제해 미정(PENDING)으로 저장된 평가는 판정을 고르지 않은 것으로 두어, 셋 중 하나를 골라야 저장되게 한다.
+ */
 export function draftFromMyEvaluation(mine: MyEvaluationDto | null): MyEvaluationDraft {
   if (!mine) return EMPTY_DRAFT;
   return {
-    decision: mine.decision,
-    score: mine.score ?? DEFAULT_SCORE,
+    decision: mine.decision === 'PENDING' ? null : mine.decision,
+    score: mine.score,
     memo: mine.memo ?? '',
     interview_question: mine.interview_question ?? '',
   };

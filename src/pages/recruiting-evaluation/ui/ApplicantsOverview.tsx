@@ -4,7 +4,6 @@ import { TRACK_IMAGE_BY_CODE } from '@/entities/user/model/trackImage';
 import { dateTimeTextOf } from '@/shared/lib/date';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { FilterDropdown, type FilterDropdownOption } from '@/shared/ui/FilterDropdown';
-import { RefreshButton } from '@/shared/ui/RefreshButton';
 import { SearchInput } from '@/shared/ui/SearchInput';
 
 import {
@@ -14,7 +13,6 @@ import {
   DEFAULT_APPLICANT_QUERY,
   displayValue,
   filterApplicants,
-  isFilteredQuery,
   summarizeApplicants,
   TRACK_FILTER_OPTIONS,
 } from '../model/applicantList';
@@ -167,7 +165,6 @@ export function ApplicantsOverview({
                 value={query.search}
                 onChange={(search) => updateQuery({ search })}
               />
-              <RefreshButton isLoading={list.isLoading} onClick={list.reload} />
             </div>
           </div>
         </div>
@@ -239,18 +236,7 @@ export function ApplicantsOverview({
               {applicants.length === 0 ? (
                 <p>등록된 지원자가 없습니다.</p>
               ) : (
-                <>
-                  <p>조건에 맞는 지원자가 없습니다.</p>
-                  {isFilteredQuery(query) && (
-                    <button
-                      type="button"
-                      onClick={() => setQuery({ ...DEFAULT_APPLICANT_QUERY, sort: query.sort })}
-                      className="px-4"
-                    >
-                      필터 초기화
-                    </button>
-                  )}
-                </>
+                <p>조건에 맞는 지원자가 없습니다.</p>
               )}
             </div>
           )}

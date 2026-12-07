@@ -376,17 +376,6 @@
 .review-record-head strong {
   flex: 1;
 }
-/* 관리자 콘솔 전용: 운영진 평가 현황의 면접 추천 질문 옆 복사 버튼(서류 평가 앱에는 없음, #110에서 정함). */
-.review-record-question {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-.review-record-question button {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
 .review-record dl {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

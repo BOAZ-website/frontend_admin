@@ -7,7 +7,6 @@ import {
   filterApplicants,
   filterByMyEvaluation,
   isAnswerEmpty,
-  isFilteredQuery,
   minorDoubleMajorText,
   phoneText,
   summarizeApplicants,
@@ -65,12 +64,6 @@ test('통계는 지원 현황은 전체를, 평가 현황은 제출 완료만 �
     submitted.length,
   );
   assert.equal(summary.myEvaluated, submitted.filter((row) => row.my_decision !== null).length);
-});
-
-test('필터를 하나라도 바꾸면 필터 초기화 대상이고 정렬만 바꾸면 아니다', () => {
-  assert.equal(isFilteredQuery(DEFAULT_APPLICANT_QUERY), false);
-  assert.equal(isFilteredQuery({ ...DEFAULT_APPLICANT_QUERY, sort: 'NAME' }), false);
-  assert.equal(isFilteredQuery({ ...DEFAULT_APPLICANT_QUERY, search: ' 가 ' }), true);
 });
 
 test('비어 있는 값은 -로, 목록은 쉼표로, 참거짓은 예·아니오로 보여 준다', () => {

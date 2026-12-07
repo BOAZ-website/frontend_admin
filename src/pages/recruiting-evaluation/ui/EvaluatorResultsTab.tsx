@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pencil } from 'lucide-react';
 
 import { ApiError } from '@/shared/api/apiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
-import { RefreshButton } from '@/shared/ui/RefreshButton';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
-import { ICON_BTN, RETRY_BTN } from '@/shared/ui/systemStyles';
-import type { ToastMessage } from '@/shared/ui/Toast';
+import { RETRY_BTN } from '@/shared/ui/systemStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
 
 import {
@@ -15,9 +12,9 @@ import {
   orderForViewer,
 } from '../model/evaluationStatus';
 import {
-  DEFAULT_SCORE,
   type MyEvaluationDraft,
-  SCORE_OPTIONS,
+  SCORE_SELECT_OPTIONS,
+  scoreFromSelect,
   validateMyEvaluation,
 } from '../model/myEvaluationForm';
 import {
@@ -28,6 +25,10 @@ import {
 } from '../model/types';
 import { ValueText } from './ValueText';
 
+/** 내 판정이 저장돼 있는지. 미정이면 수정 버튼 대신 개인 평가 탭에서 처음 평가한다(서류 평가 앱과 같음). */
+const hasSavedDecision = (row: { decision: string | null }) =>
+  row.decision !== null && row.decision !== 'PENDING';
+
 /** 본인 행 편집. 개인 평가 탭과 같은 초안·검증·저장을 페이지가 맡고, 이 표는 그리기와 편집 여부만 가진다. */
 export interface OwnRowEditing {
   draft: MyEvaluationDraft;
@@ -37,6 +38,9 @@ export interface OwnRowEditing {
   onChange: (patch: Partial<MyEvaluationDraft>) => void;
   /** 편집을 시작해도 되는지. 저장하지 않은 입력이 있으면 페이지가 묻고, 초안을 저장값으로 되돌린다. */
   onStart: () => boolean;
+  /** 저장값과 다른 입력이 있는지. 없으면 확인을 눌러도 묻지 않고 편집만 끝낸다. */
+  isDirty: boolean;
+  /** 입력을 저장값으로 되돌린다. */
   onCancel: () => void;
   /** 저장에 성공하면 true. 실패하면 페이지가 알리고 입력은 그대로 둔다. */
   onSave: () => Promise<boolean>;
@@ -51,8 +55,6 @@ interface EvaluatorResultsTabProps {
   /** 바뀌면 평가 기록을 다시 읽는다. 개인 평가 탭에서 저장한 뒤 현황을 맞출 때 쓴다. */
   refreshKey: number;
   editing: OwnRowEditing;
-  /** 질문 복사 완료 안내. 토스트는 페이지가 하나만 그린다. */
-  onNotify: (message: string, tone: ToastMessage['tone']) => void;
   /** 맨 위 제목으로 보여 줄 지원자 이름. */
   applicantName: string;
   /** 이름 옆 부문 태그 글자(예: 분석). */
@@ -69,16 +71,13 @@ const COLUMNS: { label: string; width?: string }[] = [
   { label: '평가 의견' },
   { label: '면접 추천 질문' },
 ];
-const EDIT_WIDTH = '120px';
+// 수정·확인 글자 버튼 하나만 들어가는 칸. 남는 폭은 평가 의견·면접 추천 질문이 나눠 쓴다.
+const EDIT_WIDTH = '72px';
 
 // 고를 수 있는 판정은 합격·보류·불합격이다. 미평가(null)는 처음 값으로만 보여 준다.
 const DECISION_OPTIONS = SELECTABLE_DECISIONS.map((decision) => ({
   value: decision,
   label: DECISION_LABELS[decision],
-}));
-const SCORE_SELECT_OPTIONS = SCORE_OPTIONS.map((score) => ({
-  value: String(score),
-  label: `${score}점`,
 }));
 
 /**
@@ -93,7 +92,6 @@ export function EvaluatorResultsTab({
   fetchInterviewQuestions,
   refreshKey,
   editing,
-  onNotify,
   applicantName,
   trackLabel,
   onOpenProfile,
@@ -108,6 +106,8 @@ export function EvaluatorResultsTab({
     mergeEvaluatorRecords(evaluations.data ?? [], questions.data ?? []),
     currentEvaluatorId,
   );
+  // 수정 열은 내 판정이 저장돼 있을 때(또는 고치는 중)만 둔다. 미정이면 열을 빼고 그 폭을 다른 열이 나눠 쓴다.
+  const showEditColumn = isEditing || rows.some((row) => row.isMe && hasSavedDecision(row));
   // 판정 수는 PASS·HOLD·FAIL을 저장한 평가자 수다. 미평가(null)와 미정은 세지 않고, 총점은 null 점수를 뺀 합이다.
   const aggregate = aggregateEvaluations(rows);
 
@@ -127,18 +127,18 @@ export function EvaluatorResultsTab({
     reloadQuestions();
   }, [refreshKey, reloadEvaluations, reloadQuestions]);
 
-  // 보안 연결이 아니거나 브라우저가 막으면 clipboard가 없거나 거절된다. 둘 다 실패 안내로 처리한다.
-  const handleCopy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      onNotify('질문이 복사되었습니다.', 'success');
-    } catch {
-      window.alert('질문을 복사하지 못했습니다. 질문을 직접 선택해 복사해주세요.');
-    }
-  };
-
+  // 확인: 바뀐 게 없으면 편집만 끝내고, 있으면 저장할지 묻는다. 취소하면 입력을 되돌리고 편집을 끝낸다(서류 평가 앱과 같음).
   // 입력 오류는 행 안에 쓰지 않고 브라우저 알림 창으로 알린다(행 높이가 바뀌지 않게).
   const handleSave = async () => {
+    if (!editing.isDirty) {
+      setIsEditing(false);
+      return;
+    }
+    if (!window.confirm('수정한 평가를 저장하시겠습니까?')) {
+      editing.onCancel();
+      setIsEditing(false);
+      return;
+    }
     const message = Object.values(validateMyEvaluation(editing.draft))[0];
     if (message) {
       window.alert(message);
@@ -156,7 +156,7 @@ export function EvaluatorResultsTab({
 
   return (
     <section className="review-paper review-status" aria-label="운영진 평가 현황">
-      {/* 지원자 이름이 제목이다. 누르면 인적사항 창이 뜬다. 새로고침은 오른쪽에 둔다. */}
+      {/* 지원자 이름이 제목이다. 누르면 인적사항 창이 뜬다. */}
       <div className="flex items-center justify-end gap-1">
         <h2 className="review-status-name mr-auto">
           {/* 안내 말풍선은 공용 Tooltip을 쓴다. 말풍선 위로 마우스를 옮겨도 남고 Esc로 닫힌다(05 문서 6-7절). */}
@@ -172,11 +172,6 @@ export function EvaluatorResultsTab({
           </Tooltip>
           <span className="review-tag">{trackLabel}</span>
         </h2>
-        <RefreshButton
-          ariaLabel="운영진 평가 현황 새로고침"
-          isLoading={isLoading}
-          onClick={reload}
-        />
       </div>
       {error ? (
         <div
@@ -221,7 +216,7 @@ export function EvaluatorResultsTab({
                   {COLUMNS.map((column) => (
                     <col key={column.label} style={{ width: column.width }} />
                   ))}
-                  <col style={{ width: EDIT_WIDTH }} />
+                  {showEditColumn && <col style={{ width: EDIT_WIDTH }} />}
                 </colgroup>
                 <thead>
                   <tr>
@@ -230,9 +225,11 @@ export function EvaluatorResultsTab({
                         {column.label}
                       </th>
                     ))}
-                    <th scope="col" className="px-4 py-3">
-                      <span className="sr-only">수정</span>
-                    </th>
+                    {showEditColumn && (
+                      <th scope="col" className="px-4 py-3">
+                        <span className="sr-only">수정</span>
+                      </th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -253,6 +250,8 @@ export function EvaluatorResultsTab({
                                   : DECISION_OPTIONS
                               }
                               onChange={(decision) => decision && editing.onChange({ decision })}
+                              // 저장 중에는 보낸 값과 화면 값이 달라지지 않게 행 입력을 모두 잠근다.
+                              disabled={editing.saving}
                               buttonClassName="review-cell-select h-[30px] w-full"
                             />
                           ) : row.decision ? (
@@ -265,9 +264,12 @@ export function EvaluatorResultsTab({
                           {isRowEditing ? (
                             <SelectDropdown
                               ariaLabel="내 점수"
-                              value={String(draft.score ?? DEFAULT_SCORE)}
+                              value={draft.score === null ? '' : String(draft.score)}
                               options={SCORE_SELECT_OPTIONS}
-                              onChange={(score) => editing.onChange({ score: Number(score) })}
+                              onChange={(score) =>
+                                editing.onChange({ score: scoreFromSelect(score) })
+                              }
+                              disabled={editing.saving}
                               buttonClassName="review-cell-select h-[30px] w-full"
                             />
                           ) : (
@@ -278,6 +280,7 @@ export function EvaluatorResultsTab({
                           {isRowEditing ? (
                             <textarea
                               aria-label="내 평가 의견"
+                              disabled={editing.saving}
                               value={draft.memo}
                               onChange={(e) => editing.onChange({ memo: e.target.value })}
                             />
@@ -289,60 +292,45 @@ export function EvaluatorResultsTab({
                           {isRowEditing ? (
                             <textarea
                               aria-label="내 면접 추천 질문"
+                              disabled={editing.saving}
                               value={draft.interview_question}
                               onChange={(e) =>
                                 editing.onChange({ interview_question: e.target.value })
                               }
                             />
-                          ) : row.interview_question ? (
-                            <div className="review-record-question">
-                              <span>{row.interview_question}</span>
-                              <button
-                                type="button"
-                                aria-label={`${row.displayName} 질문 복사`}
-                                onClick={() => void handleCopy(row.interview_question ?? '')}
-                              >
-                                복사
-                              </button>
-                            </div>
-                          ) : null}
+                          ) : (
+                            row.interview_question
+                          )}
                         </td>
-                        <td className="px-4 whitespace-nowrap">
-                          {isRowEditing ? (
-                            <div className="flex items-center gap-1">
+                        {showEditColumn && (
+                          <td className="px-4 whitespace-nowrap">
+                            {isRowEditing ? (
                               <button
                                 type="button"
+                                className="review-row-action review-link-button"
                                 disabled={editing.saving}
                                 onClick={() => void handleSave()}
                               >
-                                {editing.saving ? '저장 중…' : '저장'}
+                                {editing.saving ? '저장 중…' : '확인'}
                               </button>
-                              <button
-                                type="button"
-                                disabled={editing.saving}
-                                onClick={() => {
-                                  editing.onCancel();
-                                  setIsEditing(false);
-                                }}
-                              >
-                                취소
-                              </button>
-                            </div>
-                          ) : (
-                            row.isMe && (
-                              <button
-                                type="button"
-                                aria-label="내 평가 수정"
-                                title="수정"
-                                disabled={editing.locked}
-                                onClick={() => editing.onStart() && setIsEditing(true)}
-                                className={ICON_BTN}
-                              >
-                                <Pencil size={14} aria-hidden="true" />
-                              </button>
-                            )
-                          )}
-                        </td>
+                            ) : (
+                              row.isMe &&
+                              hasSavedDecision(row) && (
+                                // 상자 없는 글자 버튼이다(review-design.css). 누르면 같은 자리에 확인이 나온다.
+                                // 저장된 판정이 있을 때만 보인다. 처음 평가는 개인 평가 탭에서 한다.
+                                <button
+                                  type="button"
+                                  aria-label="내 평가 수정"
+                                  className="review-row-action review-link-button"
+                                  disabled={editing.locked || editing.saving || isLoading}
+                                  onClick={() => editing.onStart() && setIsEditing(true)}
+                                >
+                                  수정
+                                </button>
+                              )
+                            )}
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

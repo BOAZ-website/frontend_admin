@@ -3,9 +3,12 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { Tooltip } from '@/shared/ui/Tooltip';
-import type { ToastMessage } from '@/shared/ui/Toast';
 
-import { DEFAULT_SCORE, type MyEvaluationErrors, SCORE_OPTIONS } from '../model/myEvaluationForm';
+import {
+  type MyEvaluationErrors,
+  SCORE_SELECT_OPTIONS,
+  scoreFromSelect,
+} from '../model/myEvaluationForm';
 import {
   type ApplicantAnswerDto,
   type ApplicantEvaluationDto,
@@ -23,11 +26,6 @@ import { type SegmentedTabItem, SegmentedTabs } from './SegmentedTabs';
 
 /** 지원자 상세 오른쪽 영역의 탭. 평가 현황은 조회 전용이고, 입력은 개인 평가 탭에만 있다. */
 export type ReviewDetailTab = 'review' | 'status';
-
-const SCORE_SELECT_OPTIONS = SCORE_OPTIONS.map((score) => ({
-  value: String(score),
-  label: `${score}점`,
-}));
 
 // 이동할 지원자가 없어 이전·다음 버튼이 잠겼을 때 보이는 설명.
 const NO_OTHER_APPLICANT = '이동할 다른 지원자가 없습니다';
@@ -47,7 +45,6 @@ interface ApplicantReviewDetailProps {
   fetchAnswers: (applicantIdKey: string) => Promise<ApplicantAnswerDto[]>;
   fetchEvaluations: (applicantIdKey: string) => Promise<EvaluatorDetailItem[]>;
   fetchInterviewQuestions: (applicantIdKey: string) => Promise<InterviewQuestionItem[]>;
-  onNotify: (message: string, tone: ToastMessage['tone']) => void;
   /** 내 평가(REC-ADMIN-16)를 읽는 중이면 폼을 잠근다. */
   isMyEvaluationLoading: boolean;
   myEvaluationError: Error | null;
@@ -144,7 +141,6 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
           fetchInterviewQuestions={p.fetchInterviewQuestions}
           refreshKey={p.statusRefreshKey}
           editing={p.ownRowEditing}
-          onNotify={p.onNotify}
           applicantName={a.name}
           trackLabel={TRACK_LABELS[a.track]}
           onOpenProfile={() => setIsProfileOpen(true)}
@@ -215,10 +211,10 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
                 <div className="review-score">
                   <SelectDropdown
                     ariaLabel="점수"
-                    value={String(p.score ?? DEFAULT_SCORE)}
+                    value={p.score === null ? '' : String(p.score)}
                     options={SCORE_SELECT_OPTIONS}
                     disabled={isFormLocked}
-                    onChange={(score) => p.onScore(Number(score))}
+                    onChange={(score) => p.onScore(scoreFromSelect(score))}
                     buttonClassName="h-8 w-20 text-left"
                   />
                   <span>/ 10</span>
@@ -244,8 +240,8 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
                       aria-pressed={p.decision === d}
                       // 판정별 색(review-design.css)을 고르는 표시다.
                       data-decision={d}
-                      // 고른 버튼을 다시 누르면 해제한다. 평가를 지우는 API가 없어 미정(PENDING)으로 저장된다.
-                      onClick={() => p.onDecision(p.decision === d ? 'PENDING' : d)}
+                      // 고른 버튼을 다시 눌러도 해제하지 않는다. 판정은 셋 중 하나를 반드시 고른다(서류 평가 앱과 같음).
+                      onClick={() => p.onDecision(d)}
                     >
                       {DECISION_LABELS[d]}
                     </button>
