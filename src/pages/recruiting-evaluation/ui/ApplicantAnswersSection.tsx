@@ -1,5 +1,6 @@
 import { ApiError } from '@/shared/api/apiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
+import { RETRY_BTN } from '@/shared/ui/systemStyles';
 
 import type { ApplicantAnswerDto } from '../model/types';
 import { ApplicantAnswerList } from './ApplicantAnswerList';
@@ -31,22 +32,32 @@ export function ApplicantAnswersSection({
           ? deniedAction
           : { label: '다시 시도', onClick: answers.reload };
     return (
-      <div role="alert" className="flex flex-col items-start gap-3 py-6">
-        <p className="text-sm font-semibold">
+      <div
+        role="alert"
+        className="flex min-h-[240px] flex-col items-center justify-center gap-3 text-sm"
+      >
+        <p>
           {errorCode === 'APPLICATION_NOT_FOUND'
             ? '지원서를 찾을 수 없습니다.'
             : errorCode === 'ACCESS_DENIED'
               ? '해당 지원서를 열람할 권한이 없습니다.'
               : '지원서를 불러오지 못했습니다.'}
         </p>
-        <button type="button" onClick={action.onClick} className="px-3">
+        <button type="button" onClick={action.onClick} data-keep-color className={RETRY_BTN}>
           {action.label}
         </button>
       </div>
     );
   }
   if (!answers.data || answers.isLoading) {
-    return <p className="review-answer py-6">지원서를 불러오는 중입니다.</p>;
+    // 읽는 동안 문구 없이 영역 높이를 유지한다(서류 평가 앱과 같음). 화면 읽기 프로그램에만 알린다.
+    return (
+      <div className="relative min-h-[240px]" aria-busy={answers.isLoading}>
+        <p role="status" className="sr-only">
+          지원서를 불러오는 중입니다.
+        </p>
+      </div>
+    );
   }
   return <ApplicantAnswerList answers={answers.data} />;
 }

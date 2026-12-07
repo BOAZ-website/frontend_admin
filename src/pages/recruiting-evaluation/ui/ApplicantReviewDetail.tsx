@@ -1,9 +1,9 @@
-import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import type { ToastMessage } from '@/shared/ui/Toast';
 
-import { applicantInfoFields } from '../model/applicantList';
 import { DEFAULT_SCORE, type MyEvaluationErrors, SCORE_OPTIONS } from '../model/myEvaluationForm';
 import {
   type ApplicantAnswerDto,
@@ -16,6 +16,7 @@ import {
   TRACK_LABELS,
 } from '../model/types';
 import { ApplicantAnswersSection } from './ApplicantAnswersSection';
+import { ApplicantDetailModal } from './ApplicantDetailModal';
 import { EvaluatorResultsTab, type OwnRowEditing } from './EvaluatorResultsTab';
 import { type SegmentedTabItem, SegmentedTabs } from './SegmentedTabs';
 
@@ -26,6 +27,9 @@ const SCORE_SELECT_OPTIONS = SCORE_OPTIONS.map((score) => ({
   value: String(score),
   label: `${score}점`,
 }));
+
+// 이동할 지원자가 없어 이전·다음 버튼이 잠겼을 때 보이는 설명.
+const NO_OTHER_APPLICANT = '이동할 다른 지원자가 없습니다';
 
 const DETAIL_TABS: SegmentedTabItem<ReviewDetailTab>[] = [
   { id: 'review', label: '개인 평가' },
@@ -81,50 +85,54 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
   const a = p.applicant;
   // 내 평가를 읽는 중·실패했거나 저장 중이면 입력을 잠근다(저장 중 값이 바뀌어 다른 값이 저장되지 않게).
   const isFormLocked = p.isMyEvaluationLoading || p.myEvaluationError !== null || p.saving;
+  // 개인 평가·운영진 평가 현황 제목의 이름을 누르면 인적사항을 창으로 띄운다(답변은 빼고).
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
   return (
     <div className="evaluation-page evaluation-scale applicant-review">
-      <div className="review-toolbar">
-        <button type="button" disabled={p.saving} onClick={p.onBack}>
-          <ArrowLeft size={14} aria-hidden="true" />
-          목록
+      {/* 한 줄: 왼쪽은 목록 버튼과 개인 평가·운영진 평가 현황 밑줄 탭, 오른쪽은 순번과 이전·다음. 밑줄 선은 줄 전체에 그린다. */}
+      <div className="review-tab-row">
+        <button
+          type="button"
+          className="review-list-button"
+          aria-label="지원자 목록으로"
+          title="지원자 목록으로"
+          disabled={p.saving}
+          onClick={p.onBack}
+        >
+          <ArrowLeft size={18} aria-hidden="true" />
         </button>
-        <span className="review-spacer" />
-        <span>
-          {p.position} / {p.total}
-        </span>
-        <button disabled={p.saving} onClick={() => p.onNavigate('PREV')}>
-          <ChevronLeft size={14} aria-hidden="true" />
-          이전
-        </button>
-        <button disabled={p.saving} onClick={() => p.onNavigate('NEXT')}>
-          다음
-          <ChevronRight size={14} aria-hidden="true" />
-        </button>
-      </div>
-      {/* 인적사항은 탭과 관계없이 그대로다. 전체 지원 현황 상세와 같은 항목을 접지 않고 모두 보여 준다. */}
-      <section className="review-paper review-profile" aria-label="지원자 정보">
-        <div className="review-person">
-          <h1>{a.name}</h1>
-          <span className="review-tag">{TRACK_LABELS[a.track]}</span>
+        <SegmentedTabs
+          label="지원자 상세 영역"
+          items={DETAIL_TABS}
+          value={p.tab}
+          onChange={p.onTabChange}
+        />
+        <div className="review-toolbar">
+          <span>
+            {p.position} / {p.total}
+          </span>
+          <button
+            type="button"
+            className="review-nav-button"
+            disabled={p.saving || p.total <= 1}
+            onClick={() => p.onNavigate('PREV')}
+            aria-label="이전 지원자"
+            title={p.total <= 1 ? NO_OTHER_APPLICANT : '이전 지원자'}
+          >
+            <ChevronLeft size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="review-nav-button"
+            disabled={p.saving || p.total <= 1}
+            onClick={() => p.onNavigate('NEXT')}
+            aria-label="다음 지원자"
+            title={p.total <= 1 ? NO_OTHER_APPLICANT : '다음 지원자'}
+          >
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
         </div>
-        <dl className="review-meta">
-          {applicantInfoFields(a)
-            .filter(([label]) => label !== '부문')
-            .map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-        </dl>
-      </section>
-      {/* 탭은 인적사항 아래, 탭에 따라 바뀌는 영역 바로 위에 둔다. */}
-      <SegmentedTabs
-        label="지원자 상세 영역"
-        items={DETAIL_TABS}
-        value={p.tab}
-        onChange={p.onTabChange}
-      />
+      </div>
       {/* 운영진 평가 현황은 아래 영역 전체 너비를 쓴다. 개인 평가 영역은 입력값이 남도록 숨기기만 한다. */}
       {p.tab === 'status' && (
         <EvaluatorResultsTab
@@ -136,18 +144,31 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
           refreshKey={p.statusRefreshKey}
           editing={p.ownRowEditing}
           onNotify={p.onNotify}
+          applicantName={a.name}
+          trackLabel={TRACK_LABELS[a.track]}
+          onOpenProfile={() => setIsProfileOpen(true)}
         />
       )}
       <div className="review-layout" hidden={p.tab !== 'review'}>
-        {/* 답변과 내 평가는 제목을 남긴 채 각자 스크롤한다. tabIndex로 키보드로도 스크롤 영역에 들어간다. */}
+        {/* 답변과 내 평가는 제목을 남긴 채 각자 스크롤한다. 스크롤 상자 자체는 Tab에 멈추지 않고, 안쪽 문항·입력칸으로 바로 간다. */}
         <article
           className="review-paper review-scroll-panel"
           aria-labelledby="review-answers-title"
         >
-          <h2 id="review-answers-title" className="review-section-title">
-            지원서 답변
+          {/* 제목은 지원자 이름이다. 운영진 평가 현황처럼 누르면 인적사항 창이 뜬다. */}
+          <h2 id="review-answers-title" className="review-section-title review-status-name">
+            <button
+              type="button"
+              className="review-name-button"
+              data-tip="인적사항 보기"
+              aria-haspopup="dialog"
+              onClick={() => setIsProfileOpen(true)}
+            >
+              {a.name}
+            </button>
+            <span className="review-tag">{TRACK_LABELS[a.track]}</span>
           </h2>
-          <div className="review-scroll" tabIndex={0} aria-labelledby="review-answers-title">
+          <div className="review-scroll" aria-labelledby="review-answers-title">
             <ApplicantAnswersSection
               applicantId={a.id}
               fetchAnswers={p.fetchAnswers}
@@ -157,18 +178,26 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
           </div>
         </article>
         <aside className="review-aside">
+          {/* 위 탭이 '개인 평가'라 카드 안 제목은 두지 않는다. */}
           <form
             className="review-panel review-scroll-panel"
+            aria-label="개인 평가"
+            aria-busy={p.saving}
             onSubmit={(e) => {
               e.preventDefault();
               p.onSave();
             }}
           >
-            <div className="review-heading">
-              <h2 id="review-my-title">개인 평가</h2>
-            </div>
-            <div className="review-scroll" tabIndex={0} aria-labelledby="review-my-title">
-              {p.isMyEvaluationLoading && <p role="status">평가를 불러오는 중입니다.</p>}
+            <div
+              className={`review-scroll ${p.saving ? 'opacity-70' : ''}`}
+              aria-label="개인 평가 입력"
+            >
+              {/* 읽는 동안은 입력이 잠겨 흐려진다. 안내 줄을 끼워 넣으면 입력칸이 밀려 화면이 튀어 화면 읽기 프로그램에만 알린다. */}
+              {p.isMyEvaluationLoading && (
+                <p role="status" className="sr-only">
+                  평가를 불러오는 중입니다.
+                </p>
+              )}
               {p.myEvaluationError && (
                 <div role="alert">
                   <p>평가를 불러오지 못했습니다.</p>
@@ -209,6 +238,8 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
                       key={d}
                       type="button"
                       aria-pressed={p.decision === d}
+                      // 판정별 색(review-design.css)을 고르는 표시다.
+                      data-decision={d}
                       // 고른 버튼을 다시 누르면 해제한다. 평가를 지우는 API가 없어 미정(PENDING)으로 저장된다.
                       onClick={() => p.onDecision(p.decision === d ? 'PENDING' : d)}
                     >
@@ -216,11 +247,14 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
                     </button>
                   ))}
                 </div>
-                {p.errors.decision && (
-                  <p id="review-decision-error" role="alert" className="review-field-error">
-                    {p.errors.decision}
-                  </p>
-                )}
+                {/* 판정 오류 문구 자리는 늘 비워 둔다. 문구가 떠도 아래 칸이 밀리지 않는다. */}
+                <p
+                  id="review-decision-error"
+                  role="alert"
+                  className="review-field-error review-field-slot"
+                >
+                  {p.errors.decision}
+                </p>
                 <label className="review-label" htmlFor="review-memo">
                   평가 의견
                 </label>
@@ -246,11 +280,30 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
               type="submit"
               disabled={!p.isDirty || p.saving || isFormLocked}
             >
-              {p.saving ? '저장 중…' : '저장하기'}
+              {p.saving ? (
+                <span className="inline-flex items-center justify-center gap-1.5">
+                  <Loader2
+                    size={14}
+                    aria-hidden="true"
+                    className="animate-spin motion-reduce:animate-none"
+                  />
+                  저장 중…
+                </span>
+              ) : (
+                '저장하기'
+              )}
             </button>
           </form>
         </aside>
       </div>
+      {isProfileOpen && (
+        <ApplicantDetailModal
+          applicant={a}
+          fetchAnswers={p.fetchAnswers}
+          onClose={() => setIsProfileOpen(false)}
+          withAnswers={false}
+        />
+      )}
     </div>
   );
 }

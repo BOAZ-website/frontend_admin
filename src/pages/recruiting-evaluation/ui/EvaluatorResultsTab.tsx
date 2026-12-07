@@ -5,7 +5,7 @@ import { ApiError } from '@/shared/api/apiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { RefreshButton } from '@/shared/ui/RefreshButton';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
-import { ICON_BTN } from '@/shared/ui/systemStyles';
+import { ICON_BTN, RETRY_BTN } from '@/shared/ui/systemStyles';
 import type { ToastMessage } from '@/shared/ui/Toast';
 
 import {
@@ -25,6 +25,7 @@ import {
   type InterviewQuestionItem,
   SELECTABLE_DECISIONS,
 } from '../model/types';
+import { ValueText } from './ValueText';
 
 /** 본인 행 편집. 개인 평가 탭과 같은 초안·검증·저장을 페이지가 맡고, 이 표는 그리기와 편집 여부만 가진다. */
 export interface OwnRowEditing {
@@ -51,14 +52,20 @@ interface EvaluatorResultsTabProps {
   editing: OwnRowEditing;
   /** 질문 복사 완료 안내. 토스트는 페이지가 하나만 그린다. */
   onNotify: (message: string, tone: ToastMessage['tone']) => void;
+  /** 맨 위 제목으로 보여 줄 지원자 이름. */
+  applicantName: string;
+  /** 이름 옆 부문 태그 글자(예: 분석). */
+  trackLabel: string;
+  /** 이름을 누르면 인적사항 창을 연다. */
+  onOpenProfile: () => void;
 }
 
 // 서류 평가 목록 표(MyEvaluationList)와 같은 방식: 짧은 열은 고정 너비, 메모·면접 추천 질문은 남는 너비를 나눠 쓴다.
 const COLUMNS: { label: string; width?: string }[] = [
-  { label: '평가자', width: '112px' },
+  { label: '평가자', width: '96px' },
   { label: '평가', width: '112px' },
   { label: '점수', width: '120px' },
-  { label: '메모' },
+  { label: '평가 의견' },
   { label: '면접 추천 질문' },
 ];
 const EDIT_WIDTH = '120px';
@@ -86,6 +93,9 @@ export function EvaluatorResultsTab({
   refreshKey,
   editing,
   onNotify,
+  applicantName,
+  trackLabel,
+  onOpenProfile,
 }: EvaluatorResultsTabProps) {
   const evaluations = useLoaded(String(applicantId), fetchEvaluations);
   const questions = useLoaded(String(applicantId), fetchInterviewQuestions);
@@ -145,8 +155,20 @@ export function EvaluatorResultsTab({
 
   return (
     <section className="review-paper review-status" aria-label="운영진 평가 현황">
-      {/* 제목은 위의 탭 이름과 겹쳐 두지 않고 새로고침만 오른쪽에 둔다. */}
-      <div className="flex justify-end">
+      {/* 지원자 이름이 제목이다. 누르면 인적사항 창이 뜬다. 새로고침은 오른쪽에 둔다. */}
+      <div className="flex items-center justify-end gap-1">
+        <h2 className="review-status-name mr-auto">
+          <button
+            type="button"
+            className="review-name-button"
+            data-tip="인적사항 보기"
+            aria-haspopup="dialog"
+            onClick={onOpenProfile}
+          >
+            {applicantName}
+          </button>
+          <span className="review-tag">{trackLabel}</span>
+        </h2>
         <RefreshButton
           ariaLabel="운영진 평가 현황 새로고침"
           isLoading={isLoading}
@@ -154,18 +176,26 @@ export function EvaluatorResultsTab({
         />
       </div>
       {error ? (
-        <div role="alert" className="flex flex-col items-start gap-3 py-6">
-          <p className="text-sm font-semibold">
+        <div
+          role="alert"
+          className="flex min-h-[240px] flex-col items-center justify-center gap-3 text-sm"
+        >
+          <p>
             {error instanceof ApiError && error.code === 'APPLICATION_NOT_FOUND'
               ? '지원서를 찾을 수 없습니다.'
               : '평가 결과를 불러오지 못했습니다.'}
           </p>
-          <button type="button" onClick={reload}>
+          <button type="button" onClick={reload} data-keep-color className={RETRY_BTN}>
             다시 시도
           </button>
         </div>
       ) : !isLoaded ? (
-        <p role="status">평가 결과를 불러오는 중입니다.</p>
+        // 읽는 동안 문구 없이 영역 높이를 유지한다(서류 평가 앱과 같음). 화면 읽기 프로그램에만 알린다.
+        <div className="min-h-[240px]" aria-busy="true">
+          <p role="status" className="sr-only">
+            평가 결과를 불러오는 중입니다.
+          </p>
+        </div>
       ) : (
         <>
           <dl className="review-status-summary" aria-label="운영진 평가 집계">
@@ -208,7 +238,7 @@ export function EvaluatorResultsTab({
                     const { draft } = editing;
                     return (
                       <tr key={row.admin_id}>
-                        <td className="px-4 whitespace-nowrap">{row.displayName}</td>
+                        <td className="px-4 break-keep wrap-break-word">{row.displayName}</td>
                         <td className="px-4 whitespace-nowrap">
                           {isRowEditing ? (
                             <SelectDropdown
@@ -220,7 +250,7 @@ export function EvaluatorResultsTab({
                                   : DECISION_OPTIONS
                               }
                               onChange={(decision) => decision && editing.onChange({ decision })}
-                              buttonClassName="h-[30px] w-20"
+                              buttonClassName="review-cell-select h-[30px] w-full"
                             />
                           ) : row.decision ? (
                             DECISION_LABELS[row.decision]
@@ -235,16 +265,16 @@ export function EvaluatorResultsTab({
                               value={String(draft.score ?? DEFAULT_SCORE)}
                               options={SCORE_SELECT_OPTIONS}
                               onChange={(score) => editing.onChange({ score: Number(score) })}
-                              buttonClassName="h-[30px] w-24"
+                              buttonClassName="review-cell-select h-[30px] w-full"
                             />
                           ) : (
-                            row.score
+                            <ValueText value={row.score === null ? '-' : String(row.score)} />
                           )}
                         </td>
                         <td className="review-status-text px-4">
                           {isRowEditing ? (
                             <textarea
-                              aria-label="내 평가 메모"
+                              aria-label="내 평가 의견"
                               value={draft.memo}
                               onChange={(e) => editing.onChange({ memo: e.target.value })}
                             />

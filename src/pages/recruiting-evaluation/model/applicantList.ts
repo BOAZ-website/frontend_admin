@@ -3,9 +3,9 @@
  */
 import { can } from '@/entities/admin-account/model/can';
 import type { AdminAccount } from '@/entities/admin-account/model/types';
-import { dateTimeTextOf } from '@/shared/lib/date';
 
 import {
+  type ApplicantAnswerDto,
   APPLICATION_STATUS_LABELS,
   type ApplicantSummaryDto,
   type ApplicantEvaluationDto,
@@ -139,29 +139,70 @@ export function displayValue(
 ): string {
   if (value === null || value === undefined || value === '') return '-';
   if (Array.isArray(value)) return value.length ? value.join(', ') : '-';
-  if (typeof value === 'boolean') return value ? '있음' : '없음';
+  // 지원서 화면의 대학원 진학 여부 선택지(예 / 아니오)와 같다.
+  if (typeof value === 'boolean') return value ? '예' : '아니오';
   return String(value);
+}
+
+/** 지원서는 하이픈 없이 받는다(01012345678). 읽기 쉽게 010-1234-5678 모양으로 보여 주고, 다른 모양이면 그대로 둔다. */
+export function phoneText(phone: string | null): string {
+  if (!phone) return '-';
+  const digits = phone.replace(/-/g, '');
+  if (/^01\d{9}$/.test(digits))
+    return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+  if (/^01\d{8}$/.test(digits))
+    return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  return phone;
+}
+
+/** 지원서 답변이 비었는지. 글은 공백뿐이면 빈 것이고, 표는 모든 줄이 비어 있으면 빈 것이다. */
+export function isAnswerEmpty(answer: ApplicantAnswerDto['answer']): boolean {
+  if (answer === null || answer === undefined) return true;
+  if (typeof answer === 'string') return answer.trim() === '';
+  return Object.values(answer).every(
+    (value) => value === null || (typeof value === 'string' && value.trim() === ''),
+  );
+}
+
+/**
+ * 복수/부전공은 지원서에서 칸을 하나씩 늘려 적으므로(최대 3개) 쉼표로 이어 한 줄에 보여 준다.
+ * 선택 항목이라 제출한 지원서가 비어 있으면 "없음", 임시저장이라 아직 안 적었으면 다른 항목처럼 "-"다.
+ */
+export function minorDoubleMajorText(
+  applicant: Pick<ApplicantSummaryDto, 'minor_double_major' | 'status'>,
+): string {
+  // 서버에는 null·빈 문자열이 섞여 저장될 수 있어 글자가 있는 항목만 남긴다.
+  const majors = (applicant.minor_double_major ?? []).filter(
+    (major): major is string => typeof major === 'string' && major.trim() !== '',
+  );
+  if (majors.length) return majors.join(', ');
+  return applicant.status === 'SUBMITTED' ? '없음' : '-';
 }
 
 /**
  * 지원자 인적사항 항목(이름 제외). 전체 지원 현황 상세와 서류 평가 상세가 같은 항목을 같은 순서로 보여 준다.
  * 순서는 API 명세(REC-ADMIN-13 ApplicantSummaryResponse)의 필드 순서이고, 내부 식별자(id·user_id)는 뺀다.
+ * 제출일은 전체 지원 현황 목록의 열로만 보여 주고 여기서는 뺀다.
+ * 항목 이름과 값 문구는 지원서 화면과 같다(서류 평가 앱과 같음).
  */
 export function applicantInfoFields(applicant: ApplicantSummaryDto): [string, string][] {
   return [
     ['상태', APPLICATION_STATUS_LABELS[applicant.status]],
     ['부문', applicant.track ? TRACK_LABELS[applicant.track] : '-'],
     ['이메일', displayValue(applicant.email)],
-    ['전화번호', displayValue(applicant.phone)],
+    ['전화번호', phoneText(applicant.phone)],
     ['학교', displayValue(applicant.university)],
     ['전공', displayValue(applicant.major)],
-    ['부·복수전공', displayValue(applicant.minor_double_major)],
-    ['마지막 학기', displayValue(applicant.last_semester)],
-    ['병역', applicant.military_status ? MILITARY_STATUS_LABELS[applicant.military_status] : '-'],
+    ['복수/부전공', minorDoubleMajorText(applicant)],
+    // 백엔드에 저장된 숫자 그대로 보여 준다(학년·학기로 바꾸지 않는다).
+    ['마지막 재학 학기', displayValue(applicant.last_semester)],
+    [
+      '병역 이수 여부',
+      applicant.military_status ? MILITARY_STATUS_LABELS[applicant.military_status] : '-',
+    ],
     ['생년월일', displayValue(applicant.birth_date)],
-    ['졸업 예정', displayValue(applicant.graduation_date)],
-    ['대학원 진학 계획', displayValue(applicant.grad_school_plan)],
-    ['제출일', applicant.submitted_at ? dateTimeTextOf(applicant.submitted_at) : '-'],
+    ['졸업 예정시점', displayValue(applicant.graduation_date)],
+    ['대학원 진학 여부', displayValue(applicant.grad_school_plan)],
   ];
 }
 

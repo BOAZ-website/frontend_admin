@@ -26,6 +26,7 @@ import {
 } from '../model/types';
 import { useVisibleTracks } from '../model/useVisibleTracks';
 import { ApplicantDetailModal } from './ApplicantDetailModal';
+import { ValueText } from './ValueText';
 import { ListLoadError } from './ListLoadError';
 
 interface ApplicantsOverviewProps {
@@ -46,6 +47,18 @@ const SORT_OPTIONS: readonly FilterDropdownOption<ApplicantSort>[] = (
 ).map((sort) => ({ value: sort, label: APPLICANT_SORT_LABELS[sort] }));
 
 const COLUMNS = ['이름', '부문', '학교', '전공', '학기', '졸업 예정', '제출일', '상태'];
+/** 열 너비의 비율. 필터·검색으로 행이 바뀌어도 열 너비가 그대로이게 표를 table-fixed로 두고 이 비율을 쓴다. */
+const COLUMN_WEIGHTS: Record<string, number> = {
+  이름: 10,
+  부문: 9,
+  학교: 16,
+  전공: 16,
+  학기: 7,
+  '졸업 예정': 12,
+  제출일: 18,
+  상태: 12,
+};
+const TOTAL_WEIGHT = COLUMNS.reduce((sum, label) => sum + COLUMN_WEIGHTS[label], 0);
 
 /** 전체 지원 현황(EVL-APP). DRAFT를 포함한 지원서 목록과 지원서 상세를 보여 준다. */
 export function ApplicantsOverview({
@@ -87,7 +100,8 @@ export function ApplicantsOverview({
   }
 
   return (
-    <div className="space-y-4">
+    // 요약 칸 배치는 화면 폭이 아니라 이 영역의 폭(@container)을 따른다. 사이드바를 펴면 영역이 좁아지기 때문이다.
+    <div className="@container space-y-4">
       {isFirstLoad && (
         <p role="status" className="rounded-md border border-slate-200 bg-white p-6 text-sm">
           지원자 목록을 불러오는 중입니다.
@@ -96,13 +110,13 @@ export function ApplicantsOverview({
 
       <section
         aria-label="지원 현황 요약"
-        className="mb-12 grid grid-cols-1 gap-y-4 rounded-md border border-slate-200 bg-white px-8 py-7 lg:grid-flow-col lg:grid-cols-none lg:auto-cols-[minmax(0,1fr)] lg:items-center"
+        className="mb-12 grid grid-cols-2 gap-y-4 rounded-md border border-slate-200 bg-white px-8 py-7 @lg:grid-cols-3 @4xl:grid-flow-col @4xl:grid-cols-none @4xl:auto-cols-[minmax(0,1fr)] @4xl:items-center @4xl:px-0"
       >
         <dl className="contents">
           {stats.map(([label, count, image], index) => (
             <div
               key={label}
-              className={`px-2 text-center ${index > 0 ? 'lg:border-l lg:border-slate-200' : ''}`}
+              className={`px-2 text-center ${index > 0 ? '@4xl:border-l @4xl:border-slate-200' : ''}`}
             >
               <dt className="flex items-center justify-center gap-1.5 text-sm leading-5 text-slate-500">
                 {image && (
@@ -116,7 +130,7 @@ export function ApplicantsOverview({
                 )}
                 {label}
               </dt>
-              <dd className="mt-2 text-3xl leading-9 font-bold text-slate-900">{count}명</dd>
+              <dd className="mt-2 text-3xl leading-9 font-semibold text-slate-900">{`${count}명`}</dd>
             </div>
           ))}
         </dl>
@@ -149,7 +163,7 @@ export function ApplicantsOverview({
             <div className="review-search-group">
               <SearchInput
                 ariaLabel="지원자 검색"
-                placeholder="이름·이메일·학교·전공"
+                placeholder="이름, 이메일, 학교, 전공"
                 value={query.search}
                 onChange={(search) => updateQuery({ search })}
               />
@@ -159,8 +173,16 @@ export function ApplicantsOverview({
         </div>
 
         <div className="rounded-md border border-slate-200 bg-white">
-          <div className="overflow-x-auto">
-            <table className="review-list-table w-full min-w-[880px] text-xs">
+          <div className="review-table-scroll">
+            <table className="review-list-table w-full min-w-[880px] table-fixed text-xs">
+              <colgroup>
+                {COLUMNS.map((label) => (
+                  <col
+                    key={label}
+                    style={{ width: `${(COLUMN_WEIGHTS[label] / TOTAL_WEIGHT) * 100}%` }}
+                  />
+                ))}
+              </colgroup>
               <thead>
                 <tr>
                   {COLUMNS.map((label) => (
@@ -180,16 +202,30 @@ export function ApplicantsOverview({
                     onKeyDown={(event) => event.key === 'Enter' && setDetail(applicant)}
                     className="cursor-pointer"
                   >
-                    <td className="px-4 font-semibold">{displayValue(applicant.name)}</td>
-                    <td className="px-4">
-                      {applicant.track ? TRACK_LABELS[applicant.track] : '-'}
+                    <td className="px-4 font-semibold truncate" title={applicant.name ?? undefined}>
+                      {displayValue(applicant.name)}
                     </td>
-                    <td className="px-4">{displayValue(applicant.university)}</td>
-                    <td className="px-4">{displayValue(applicant.major)}</td>
-                    <td className="px-4 text-right">{displayValue(applicant.last_semester)}</td>
-                    <td className="px-4">{displayValue(applicant.graduation_date)}</td>
+                    <td className="px-4">
+                      <ValueText value={applicant.track ? TRACK_LABELS[applicant.track] : '-'} />
+                    </td>
+                    <td className="px-4">
+                      <ValueText value={displayValue(applicant.university)} />
+                    </td>
+                    <td className="px-4">
+                      <ValueText value={displayValue(applicant.major)} />
+                    </td>
+                    <td className="px-4 text-right">
+                      <ValueText value={displayValue(applicant.last_semester)} />
+                    </td>
+                    <td className="px-4">
+                      <ValueText value={displayValue(applicant.graduation_date)} />
+                    </td>
                     <td className="px-4 whitespace-nowrap">
-                      {applicant.submitted_at ? dateTimeTextOf(applicant.submitted_at) : '-'}
+                      <ValueText
+                        value={
+                          applicant.submitted_at ? dateTimeTextOf(applicant.submitted_at) : '-'
+                        }
+                      />
                     </td>
                     <td className="px-4">{APPLICATION_STATUS_LABELS[applicant.status]}</td>
                   </tr>
