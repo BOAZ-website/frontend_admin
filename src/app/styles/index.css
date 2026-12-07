@@ -45,7 +45,8 @@
   background-color: color-mix(in oklab, var(--color-slate-100) 70%, transparent) !important;
 }
 /* 글자 입력칸은 덧그리는 선 없이 원래 1px 테두리 색만 진하게 한다(마우스로 눌러도 보인다). */
-:is(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select):focus {
+/* :where로 우선순위를 0으로 두어 아래 고대비 모드 규칙이 입력칸 윤곽선을 되살릴 수 있게 한다. */
+:where(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select):focus {
   outline: none !important;
   border-color: var(--color-slate-400) !important;
 }

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Ban } from 'lucide-react';
 
@@ -21,6 +21,8 @@ interface TooltipProps {
 }
 
 const GAP = 6;
+/** 버튼에서 말풍선으로 마우스를 옮기는 동안(6px 간격) 닫지 않고 기다리는 시간. */
+const CLOSE_DELAY_MS = 100;
 
 /**
  * 아이콘 버튼 등에 붙이는 말풍선. 브라우저 기본 말풍선(title)은 한참 뒤에 뜨므로,
@@ -38,6 +40,36 @@ export function Tooltip({
   const anchorRef = useRef<HTMLSpanElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelClose = () => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+  };
+  const open = () => {
+    cancelClose();
+    setIsOpen(true);
+  };
+  // 마우스가 버튼이나 말풍선을 벗어나면 잠깐 뒤에 닫는다. 그 사이 말풍선 위로 옮기면 열린 채 둔다(WCAG 2.2 1.4.13).
+  const closeLater = () => {
+    cancelClose();
+    closeTimerRef.current = setTimeout(() => setIsOpen(false), CLOSE_DELAY_MS);
+  };
+  const close = () => {
+    cancelClose();
+    setIsOpen(false);
+  };
+  useEffect(() => cancelClose, []);
+
+  // 열린 동안 Esc로 닫는다. 포커스는 버튼에 그대로 둔다(1.4.13).
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+      setIsOpen(false);
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen]);
 
   // 열릴 때 버튼 위치를 재어 말풍선 자리를 정한다.
   useLayoutEffect(() => {
@@ -59,12 +91,12 @@ export function Tooltip({
     <span
       ref={anchorRef}
       className={`relative inline-flex ${isBlocked ? 'cursor-not-allowed' : ''}`}
-      onMouseEnter={() => setIsOpen(true)}
-      onMouseLeave={() => setIsOpen(false)}
-      onFocus={() => setIsOpen(true)}
-      onBlur={() => setIsOpen(false)}
+      onMouseEnter={open}
+      onMouseLeave={closeLater}
+      onFocus={open}
+      onBlur={close}
       // 누르면 닫아, 버튼이 다른 화면을 열 때 말풍선이 남지 않게 한다.
-      onMouseDown={() => setIsOpen(false)}
+      onMouseDown={close}
     >
       {children}
       {isOpen &&
@@ -77,7 +109,9 @@ export function Tooltip({
               left: position.left,
               transform: `translate(${translateX}, ${translateY})`,
             }}
-            className="pointer-events-none fixed z-[10000] inline-flex items-center gap-1 whitespace-nowrap rounded-sm bg-slate-800 px-2 py-1 text-xs font-medium text-white"
+            onMouseEnter={cancelClose}
+            onMouseLeave={closeLater}
+            className="fixed z-[10000] inline-flex items-center gap-1 whitespace-nowrap rounded-sm bg-slate-800 px-2 py-1 text-xs font-medium text-white"
           >
             {isBlocked && <Ban size={11} className="shrink-0 text-rose-300" aria-hidden="true" />}
             {label}

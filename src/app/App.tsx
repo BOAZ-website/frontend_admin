@@ -18,7 +18,6 @@ import { MemberManagementPage } from '@/pages/member-management/ui/MemberManagem
 import { AuditLogPage } from '@/pages/system-audit/ui/AuditLogPage';
 import { SystemAccountsPage } from '@/pages/system-accounts/ui/SystemAccountsPage';
 import { SemesterManagementPage } from '@/pages/system-semesters/ui/SemesterManagementPage';
-import { LoginModal } from '@/widgets/login-modal/ui/LoginModal';
 import { LoginScreen } from '@/widgets/login-modal/ui/LoginScreen';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
 import { ApiError } from '@/shared/api/apiError';
@@ -278,7 +277,6 @@ export default function App() {
       return true;
     }
   });
-  const [loginModalOpen, setLoginModalOpen] = useState(false);
   // HOST 진입 화면은 로그인 세션이 알려 준 맡은 그룹(현재 반기 팀장인 팀)의 첫 팀으로 정한다.
   const loggedHostTeam = session?.leaderTeamIds[0] ?? '';
   const displayName = session?.name ?? '';
@@ -340,6 +338,8 @@ export default function App() {
       localStorage.removeItem(USERNAME_KEY);
     } catch {}
     closeMyProfile();
+    setMyAccount(undefined);
+    hasMyAccountRef.current = false;
   }
 
   const [showMyProfileModal, setShowMyProfileModal] = useState(false);
@@ -375,13 +375,18 @@ export default function App() {
   const myTitle = session ? roleTitleOf(session) : null;
   // 로그인하면 한 번 읽어 상단바 이름 앞 부문 캐릭터에 쓰고, 내 계정 창을 열 때마다 다시 읽는다.
   const sessionAccountId = session?.accountId;
+  // 한 번 읽은 뒤에는 창을 닫을 때 다시 읽지 않는다. 로그아웃하면 지운다(signOut).
+  const hasMyAccountRef = useRef(false);
   useEffect(() => {
     if (sessionAccountId === undefined) return;
+    if (!showMyProfileModal && hasMyAccountRef.current) return;
     let isCancelled = false;
     setMyAccountError(false);
     fetchMyAccount()
       .then((me) => {
-        if (!isCancelled) setMyAccount(me);
+        if (isCancelled) return;
+        hasMyAccountRef.current = true;
+        setMyAccount(me);
       })
       .catch(() => {
         // 권한을 못 읽으면 계정 정보는 숨기고, 비밀번호 변경 가능 여부는 서버 판정에 맡긴다.
@@ -464,7 +469,7 @@ export default function App() {
 
   function closeMyProfile() {
     setShowMyProfileModal(false);
-    setMyAccount(undefined);
+    // 상단바의 부문 캐릭터가 계속 쓰므로 계정 정보는 지우지 않는다.
     setMyAccountError(false);
     collapseMyPassword();
   }
@@ -576,7 +581,7 @@ export default function App() {
         >
           <div className="flex min-w-0 items-center gap-2.5">
             {!sidebarOpen && (
-              <div className="flex items-center gap-1.5 text-xs">
+              <div className="flex items-center gap-2 text-xs">
                 {isRecruiting && (
                   <>
                     <span className="font-medium text-slate-500">리크루팅</span>
@@ -609,7 +614,7 @@ export default function App() {
           </div>
 
           {/* 이름 앞에 본인 부문 캐릭터를 둔다(서류 평가 앱과 같음). 부문이 없으면 사람 아이콘. 이름을 누르면 내 계정 창이 열린다. */}
-          <div className="flex shrink-0 items-center gap-1.5 select-none">
+          <div className="flex shrink-0 items-center gap-2 select-none">
             <button
               type="button"
               onClick={() => setShowMyProfileModal(true)}
@@ -1047,9 +1052,6 @@ export default function App() {
       )}
 
       {/* Login Modal */}
-      {loginModalOpen && (
-        <LoginModal onClose={() => setLoginModalOpen(false)} onLoginSuccess={handleLoginSuccess} />
-      )}
     </div>
   );
 }

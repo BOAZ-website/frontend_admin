@@ -61,9 +61,14 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
     if (isPeeking) return;
     peekTimerRef.current = setTimeout(() => setIsPeeking(true), PEEK_OPEN_DELAY_MS);
   };
+  // 떠 있는 메뉴 안에 키보드 포커스가 있으면 마우스가 벗어나도 닫지 않는다. 키보드가 밖으로 나갈 때는 onBlur가 닫는다.
+  const peekPanelRef = useRef<HTMLDivElement>(null);
   const hidePeek = () => {
     if (peekTimerRef.current) clearTimeout(peekTimerRef.current);
-    peekTimerRef.current = setTimeout(() => setIsPeeking(false), PEEK_CLOSE_DELAY_MS);
+    peekTimerRef.current = setTimeout(() => {
+      if (peekPanelRef.current?.querySelector(':focus-visible')) return;
+      setIsPeeking(false);
+    }, PEEK_CLOSE_DELAY_MS);
   };
   useEffect(
     () => () => {
@@ -74,6 +79,24 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
   // 다시 펼치면 떠 있는 메뉴 상태를 지운다.
   useEffect(() => {
     if (open) setIsPeeking(false);
+  }, [open]);
+
+  // 로고(접기)나 ☰(펴기)로 여닫으면 그 버튼이 사라지므로, 맞은편 버튼으로 포커스를 옮겨 Enter를 이어 눌러도 계속 여닫게 한다(서류 평가 앱과 같음).
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const openButtonRef = useRef<HTMLButtonElement>(null);
+  const shouldMoveToggleFocusRef = useRef(false);
+  // 포커스를 옮기는 동안에는 ☰에 포커스가 와도 떠 있는 메뉴를 열지 않는다.
+  const isMovingToggleFocusRef = useRef(false);
+  const toggleFromButton = () => {
+    shouldMoveToggleFocusRef.current = true;
+    onToggle();
+  };
+  useEffect(() => {
+    if (!shouldMoveToggleFocusRef.current) return;
+    shouldMoveToggleFocusRef.current = false;
+    isMovingToggleFocusRef.current = true;
+    (open ? closeButtonRef : openButtonRef).current?.focus();
+    isMovingToggleFocusRef.current = false;
   }, [open]);
 
   const toggleSection = (sectionId: string, e?: React.MouseEvent) => {
@@ -131,7 +154,7 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
               <button
                 type="button"
                 onClick={(e) => toggleSection(section.id, e)}
-                className={`-mr-1 cursor-pointer rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-700 ${SIDEBAR_FOCUS}`}
+                className={`-mr-1 cursor-pointer rounded-sm p-1 text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-700 ${SIDEBAR_FOCUS}`}
                 aria-label={`${section.label} ${isExpanded ? '접기' : '펼치기'}`}
                 aria-expanded={isExpanded}
               >
@@ -189,10 +212,11 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
         <div className="flex h-14 shrink-0 items-center border-b border-slate-100 px-4">
           {/* 로고와 이름. 누르면 접힌다(Ctrl/Cmd+\ 와 같다). */}
           <button
+            ref={closeButtonRef}
             type="button"
-            onClick={onToggle}
+            onClick={toggleFromButton}
             aria-label="사이드바 접기"
-            className={`group flex cursor-pointer items-center gap-2 rounded-md ${SIDEBAR_FOCUS}`}
+            className={`group flex cursor-pointer items-center gap-2 rounded-sm ${SIDEBAR_FOCUS}`}
           >
             <img
               src={boazLogo}
@@ -216,7 +240,7 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
     <div
       className="contents"
       onFocus={(event) => {
-        if (!event.target.matches(':focus-visible')) return;
+        if (isMovingToggleFocusRef.current || !event.target.matches(':focus-visible')) return;
         if (peekTimerRef.current) clearTimeout(peekTimerRef.current);
         setIsPeeking(true);
       }}
@@ -226,10 +250,11 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
     >
       <div className="fixed top-3.5 left-4 z-50" onMouseEnter={showPeek} onMouseLeave={hidePeek}>
         <button
+          ref={openButtonRef}
           type="button"
-          onClick={onToggle}
+          onClick={toggleFromButton}
           aria-label="사이드바 열기"
-          className={`flex cursor-pointer rounded-md p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-900 ${SIDEBAR_FOCUS}`}
+          className={`flex cursor-pointer rounded-sm p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-900 ${SIDEBAR_FOCUS}`}
         >
           <Menu size={20} aria-hidden="true" />
         </button>
@@ -242,6 +267,7 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
         onMouseLeave={hidePeek}
       />
       <div
+        ref={peekPanelRef}
         inert={!isPeeking}
         aria-hidden={!isPeeking}
         onMouseEnter={showPeek}

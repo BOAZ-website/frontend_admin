@@ -316,7 +316,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 사이드바 메뉴, 상단바 로그아웃 | Tab으로 왔을 때만 바깥 1px `slate-400` 선(`ring-1`)과 `slate-100` 70% 바탕 | `App.tsx:574`, `:759` |
 | 포커스를 받는 영역(문항, 인적사항 묶음) | 버튼과 같은 선·바탕, `rounded-md` | `review-design.css:86`–`:90` |
 | Windows 고대비 모드(`forced-colors: active`) | 입력칸을 포함한 모든 요소에 1px `CanvasText` 윤곽선을 되살림. 이 모드에서는 `box-shadow`와 바탕색이 지워지기 때문. 서류 평가 앱은 서류 평가 탭 입력칸에서 `.evaluation-page :is(input, select, textarea):focus`의 `outline: none !important`가 이 규칙보다 우선해 윤곽선이 사라지므로, 관리자 콘솔은 #114에서 이 우선순위를 고쳐 입력칸에도 윤곽선이 보이게 함 | `index.css:18`–`:24`, `review-design.css:60`–`:63` |
-| 알림 안 닫기 버튼 | `red-600` 윤곽선 | `src/shared/ui/Toast.tsx:56` |
+| 알림 안 닫기 버튼 | 다른 버튼과 같은 안쪽 1px `slate-400` 선과 연한 바탕. 서류 평가 앱 코드의 `focus-visible:outline-red-600!`은 전역 `outline: none`에 가려 그려지지 않으므로 관리자 콘솔은 그 클래스를 두지 않음 | `src/shared/ui/Toast.tsx:56`, `index.css:9`–`:12` |
 
 - 적용 범위: 포커스 규칙은 앱 전체에 한 규칙으로 걸리므로 #114에서 한 번에 바꾼다. 화면 파일에 직접 붙은 포커스 클래스(`focus:border-slate-400` 등)는 맡은 화면 범위대로 #115·#116에서 지운다.
 - 공통 입력칸 클래스 `FIELD_INPUT`(`systemStyles.ts`)은 출결·시스템 및 계정 화면(회원 관리 포함)만 쓴다. 그래서 입력칸의 평소 테두리와 안내 글자 색은 #116에서 화면별로 바꾼다.
@@ -373,7 +373,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 12px 미만 글자 | 직접 적은 `text-[Npx]`와 `.css` 파일의 `font-size` 중 12px 미만이 맡은 범위에서 0곳: #114(공통 조각), #115(서류 평가 탭), #116(출결·시스템 및 계정 화면)이 각 PR 머지 때 확인 |
 | 키보드 | 마우스 없이 Tab·Enter만으로 사이드바의 모든 메뉴로 이동할 수 있고, 포커스가 어디 있는지 항상 보임. 화면 읽기 프로그램도 어느 메뉴가 현재 화면인지 알 수 있음(`aria-current="page"`). #114 완료 때 서류 평가 탭 입력칸을 Tab으로 옮기고 공용 드롭다운(`SelectDropdown`, `FilterDropdown`)을 방향키로 옮기며 6-5절 표시가 보이는지 확인함. 지금 두 드롭다운은 Escape만 처리하므로, #114 범위에 서류 평가 앱(`useListboxKeyboard.ts`)과 같은 키보드 동작을 넣음: 열 때 첫 옵션(또는 고른 옵션)으로 포커스, 위아래 방향키 이동, Enter로 고르기, Escape 뒤 버튼으로 포커스 복귀. 서류 평가 탭의 `#555` 2px 윤곽선(관리자 콘솔 `review-design.css`)과 화면 파일에 붙은 포커스 클래스는 #114의 전역 규칙으로 대신함 |
 | 표 | 바꾸기 전과 표 스타일이 같음(대비 기준에 못 미치는 상태 글자·열 머리 색만 올림, R12-19). 사이드바를 접으면 표가 바로 전체 폭으로 넓어짐(출결 점수 집계 화면). 분할 화면 패널을 닫으면 목록이 즉시 전체 폭으로 넓어짐(감사 로그 화면) |
-| 측정 방법 | 대비: Chrome 개발자 도구의 색 대비 표시나 WebAIM Contrast Checker로 계산함. 포커스: 개발자 도구의 계산된 스타일에서 입력칸은 `border-color`, 버튼은 `box-shadow`(안쪽 1px, 주 버튼은 바깥 2px, 사이드바 메뉴는 바깥 1px)와 `background-color`를 확인하고, 선 색이 모두 `slate-400`(`#94a3b8`, 계산값 `oklch(0.704 0.04 256.788)`)인지 봄. 알림 안 닫기 버튼은 `outline-color`가 `red-600`인지 봄. 그다음 렌더링 탭의 `forced-colors: active` 흉내로 `outline` 1px를 확인함. 모서리: 계산된 `border-radius`가 6-4절 값과 같음. 12px 미만 글자: 아래 명령의 결과 가운데 12px 미만인 값(px 검사는 결과 전부, rem 검사는 rem 값 × 14가 12보다 작은 값)이 맡은 범위에서 0건. 캡처 파일 이름: `<이슈 번호>-<화면>-<before 또는 after>.png`(예: `114-sidebar-after.png`) |
+| 측정 방법 | 대비: Chrome 개발자 도구의 색 대비 표시나 WebAIM Contrast Checker로 계산함. 포커스: 개발자 도구의 계산된 스타일에서 입력칸은 `border-color`, 버튼은 `box-shadow`(안쪽 1px, 주 버튼은 바깥 2px, 사이드바 메뉴는 바깥 1px)와 `background-color`를 확인하고, 선 색이 모두 `slate-400`(`#94a3b8`, 계산값 `oklch(0.704 0.04 256.788)`)인지 봄. 알림 안 닫기 버튼도 다른 버튼과 같은 안쪽 선과 바탕인지 봄. 그다음 렌더링 탭의 `forced-colors: active` 흉내로 `outline` 1px를 확인함. 모서리: 계산된 `border-radius`가 6-4절 값과 같음. 12px 미만 글자: 아래 명령의 결과 가운데 12px 미만인 값(px 검사는 결과 전부, rem 검사는 rem 값 × 14가 12보다 작은 값)이 맡은 범위에서 0건. 캡처 파일 이름: `<이슈 번호>-<화면>-<before 또는 after>.png`(예: `114-sidebar-after.png`) |
 
 | # | 확인할 것 | 담당 | 기한 |
 | --- | --- | --- | --- |

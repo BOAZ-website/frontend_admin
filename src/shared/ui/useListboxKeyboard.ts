@@ -32,11 +32,14 @@ export function useListboxKeyboard<T extends string>({
   // 열 때마다 지금 고른 항목을 가리킨다.
   useEffect(() => {
     if (!isOpen) return;
+    // 항목이 없으면 아무것도 가리키지 않는다(-1). 없는 항목 id를 aria-activedescendant로 내보내지 않기 위함이다.
     setActiveIndex(
-      Math.max(
-        0,
-        options.findIndex((option) => option.value === value),
-      ),
+      options.length === 0
+        ? -1
+        : Math.max(
+            0,
+            options.findIndex((option) => option.value === value),
+          ),
     );
     // 여는 순간의 값만 쓴다. 열려 있는 동안 고른 값이 바뀌어도 가리키는 항목을 되돌리지 않는다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -97,7 +100,10 @@ export function useListboxKeyboard<T extends string>({
     buttonProps: {
       role: 'combobox',
       'aria-controls': isOpen ? listId : undefined,
-      'aria-activedescendant': isOpen && activeIndex >= 0 ? optionId(activeIndex) : undefined,
+      'aria-activedescendant':
+        isOpen && activeIndex >= 0 && activeIndex < options.length
+          ? optionId(activeIndex)
+          : undefined,
     },
   };
 }

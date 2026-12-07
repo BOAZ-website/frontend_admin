@@ -53,7 +53,7 @@ export function Toast({ toast, onClose }: ToastProps) {
             type="button"
             aria-label="알림 닫기"
             onClick={onClose}
-            className="cursor-pointer rounded-sm p-0.5 hover:bg-red-50 focus-visible:outline-red-600!"
+            className="inline-grid size-7 cursor-pointer place-items-center rounded-sm hover:bg-red-50"
           >
             <X size={14} aria-hidden="true" />
           </button>
