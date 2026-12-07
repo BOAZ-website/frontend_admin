@@ -93,7 +93,10 @@ export function Tooltip({
       className={`relative inline-flex ${isBlocked ? 'cursor-not-allowed' : ''}`}
       onMouseEnter={open}
       onMouseLeave={closeLater}
-      onFocus={open}
+      // 키보드로 왔을 때만 연다. 창을 닫고 버튼으로 포커스를 돌려줄 때(마우스로 연 경우) 말풍선이 저절로 뜨지 않게 한다.
+      onFocus={(event) => {
+        if (event.target instanceof HTMLElement && event.target.matches(':focus-visible')) open();
+      }}
       onBlur={close}
       // 누르면 닫아, 버튼이 다른 화면을 열 때 말풍선이 남지 않게 한다.
       onMouseDown={close}

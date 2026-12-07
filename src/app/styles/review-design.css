@@ -506,7 +506,7 @@
 .review-question-description {
   margin-top: 4px;
   color: #6b6e74;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: keep-all;
@@ -995,7 +995,7 @@
   align-self: flex-end;
   margin-bottom: -4px;
   padding-left: calc(0.75 * var(--u) + 1px);
-  font-size: calc(0.8125 * var(--u));
+  font-size: calc(0.875 * var(--u));
 }
 .evaluation-scale .review-list-toolbar button[aria-haspopup='listbox'] {
   height: auto;
@@ -1120,9 +1120,9 @@
 .evaluation-scale.applicant-review {
   container-type: inline-size;
 }
-/* 지원자 이름은 영역 제목(지원서 답변·개인 평가, 18px)보다 한 단계 크게 21px로 둔다. */
+/* 지원자 이름은 영역 제목(지원서 답변·개인 평가, 18px)보다 한 단계 크게 20px로 둔다(E1, 서류 평가 앱 21px). */
 .evaluation-scale .review-person h1 {
-  font-size: calc(1.3125 * var(--u));
+  font-size: calc(1.25 * var(--u));
 }
 /* 이름 옆 부문 배지는 이름에 맞춰 조금 작게 둔다. */
 .evaluation-scale .review-person .review-tag {
@@ -1139,7 +1139,7 @@
   font-size: calc(0.8125 * var(--u));
 }
 .evaluation-scale :is(.review-question-description, .review-answer-length) {
-  font-size: calc(0.8125 * var(--u));
+  font-size: calc(0.75 * var(--u));
 }
 .evaluation-scale .review-question {
   --question-gap: calc(1.5 * var(--u));
@@ -1296,7 +1296,7 @@
 }
 .evaluation-scale.applicant-review .review-profile .review-meta {
   gap: 8px 20px;
-  font-size: 13px;
+  font-size: 12px;
 }
 .evaluation-scale.applicant-review .review-profile .review-meta dt {
   margin-bottom: 1px;
@@ -1306,7 +1306,7 @@
 /* 운영진 평가 현황과 개인 평가 제목의 지원자 이름. 두 화면에서 같은 크기다. */
 .evaluation-scale .review-status-name,
 .evaluation-scale .review-section-title.review-status-name {
-  font-size: calc(1.3125 * var(--u));
+  font-size: calc(1.25 * var(--u));
   font-weight: 700;
   line-height: 1.3;
 }
@@ -1379,44 +1379,6 @@
   outline: 1px solid var(--color-slate-400) !important;
   outline-offset: 4px;
 }
-/* 이름에 마우스를 올리거나 키보드로 고르면 아래에 안내(data-tip)를 띄운다. 저장 알림(Toast)과 같은 어두운 상자 모양이다. */
-.evaluation-page button.review-name-button[data-tip] {
-  position: relative;
-}
-.evaluation-page button.review-name-button[data-tip]::after {
-  content: attr(data-tip);
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 20;
-  padding: 4px 8px;
-  border-radius: 4px;
-  background: #1e293b;
-  color: #fff;
-  /* 관리자 콘솔은 12px 미만을 쓰지 않는다(docs/05-design-system.md E1, 서류 평가 앱 11px). */
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 14px;
-  letter-spacing: 0;
-  white-space: nowrap;
-  box-shadow:
-    0 10px 15px -3px rgb(0 0 0 / 0.1),
-    0 4px 6px -4px rgb(0 0 0 / 0.1);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 120ms ease-out;
-}
-.evaluation-page button.review-name-button[data-tip]:hover::after,
-.evaluation-page button.review-name-button[data-tip]:focus-visible::after {
-  opacity: 1;
-  transition-delay: 150ms;
-}
-@media (prefers-reduced-motion: reduce) {
-  .evaluation-page button.review-name-button[data-tip]::after {
-    transition: none;
-  }
-}
-
 /* 지원서 상세 창의 닫기(X) 버튼. 테두리·배경 없이 아이콘만 두고, 마우스를 올리면 옅은 회색 네모 배경이 생긴다. */
 .evaluation-page .evaluation-detail button.review-close-button {
   display: inline-flex;

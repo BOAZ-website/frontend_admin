@@ -146,13 +146,14 @@ export function displayValue(
 
 /** 지원서는 하이픈 없이 받는다(01012345678). 읽기 쉽게 010-1234-5678 모양으로 보여 주고, 다른 모양이면 그대로 둔다. */
 export function phoneText(phone: string | null): string {
-  if (!phone) return '-';
-  const digits = phone.replace(/-/g, '');
+  const trimmed = phone?.trim();
+  if (!trimmed) return '-';
+  const digits = trimmed.replace(/-/g, '');
   if (/^01\d{9}$/.test(digits))
     return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
   if (/^01\d{8}$/.test(digits))
     return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
-  return phone;
+  return trimmed;
 }
 
 /** 지원서 답변이 비었는지. 글은 공백뿐이면 빈 것이고, 표는 모든 줄이 비어 있으면 빈 것이다. */

@@ -88,6 +88,8 @@ test('전화번호는 하이픈을 넣어 보여 주고, 다른 모양은 그대
   assert.equal(phoneText('0101234567'), '010-123-4567');
   assert.equal(phoneText('02-123-4567'), '02-123-4567');
   assert.equal(phoneText(null), '-');
+  assert.equal(phoneText(' 01012345678 '), '010-1234-5678');
+  assert.equal(phoneText('   '), '-');
 });
 
 test('복수/부전공은 비어 있으면 제출 완료는 없음, 임시저장은 -로 보여 준다', () => {

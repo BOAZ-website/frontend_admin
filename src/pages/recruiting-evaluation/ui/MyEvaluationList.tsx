@@ -318,7 +318,7 @@ export function MyEvaluationList({
         {!isFirstLoad && rows.length === 0 && (
           <div role="status" className="flex flex-col items-center gap-3 p-8 text-sm">
             {submitted.length === 0 ? (
-              <p>등록된 지원자가 없습니다.</p>
+              <p>평가할 제출 완료 지원서가 없습니다.</p>
             ) : (
               <>
                 <p>조건에 맞는 지원자가 없습니다.</p>

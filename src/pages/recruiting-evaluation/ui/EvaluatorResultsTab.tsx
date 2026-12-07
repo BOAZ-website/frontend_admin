@@ -7,6 +7,7 @@ import { RefreshButton } from '@/shared/ui/RefreshButton';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { ICON_BTN, RETRY_BTN } from '@/shared/ui/systemStyles';
 import type { ToastMessage } from '@/shared/ui/Toast';
+import { Tooltip } from '@/shared/ui/Tooltip';
 
 import {
   aggregateEvaluations,
@@ -158,15 +159,17 @@ export function EvaluatorResultsTab({
       {/* 지원자 이름이 제목이다. 누르면 인적사항 창이 뜬다. 새로고침은 오른쪽에 둔다. */}
       <div className="flex items-center justify-end gap-1">
         <h2 className="review-status-name mr-auto">
-          <button
-            type="button"
-            className="review-name-button"
-            data-tip="인적사항 보기"
-            aria-haspopup="dialog"
-            onClick={onOpenProfile}
-          >
-            {applicantName}
-          </button>
+          {/* 안내 말풍선은 공용 Tooltip을 쓴다. 말풍선 위로 마우스를 옮겨도 남고 Esc로 닫힌다(05 문서 6-7절). */}
+          <Tooltip label="인적사항 보기">
+            <button
+              type="button"
+              className="review-name-button"
+              aria-haspopup="dialog"
+              onClick={onOpenProfile}
+            >
+              {applicantName}
+            </button>
+          </Tooltip>
           <span className="review-tag">{trackLabel}</span>
         </h2>
         <RefreshButton

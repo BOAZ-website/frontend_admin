@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
+import { Tooltip } from '@/shared/ui/Tooltip';
 import type { ToastMessage } from '@/shared/ui/Toast';
 
 import { DEFAULT_SCORE, type MyEvaluationErrors, SCORE_OPTIONS } from '../model/myEvaluationForm';
@@ -157,15 +158,17 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
         >
           {/* 제목은 지원자 이름이다. 운영진 평가 현황처럼 누르면 인적사항 창이 뜬다. */}
           <h2 id="review-answers-title" className="review-section-title review-status-name">
-            <button
-              type="button"
-              className="review-name-button"
-              data-tip="인적사항 보기"
-              aria-haspopup="dialog"
-              onClick={() => setIsProfileOpen(true)}
-            >
-              {a.name}
-            </button>
+            {/* 안내 말풍선은 공용 Tooltip을 쓴다. 말풍선 위로 마우스를 옮겨도 남고 Esc로 닫힌다(05 문서 6-7절). */}
+            <Tooltip label="인적사항 보기">
+              <button
+                type="button"
+                className="review-name-button"
+                aria-haspopup="dialog"
+                onClick={() => setIsProfileOpen(true)}
+              >
+                {a.name}
+              </button>
+            </Tooltip>
             <span className="review-tag">{TRACK_LABELS[a.track]}</span>
           </h2>
           <div className="review-scroll" aria-labelledby="review-answers-title">
@@ -190,6 +193,7 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
           >
             <div
               className={`review-scroll ${p.saving ? 'opacity-70' : ''}`}
+              role="group"
               aria-label="개인 평가 입력"
             >
               {/* 읽는 동안은 입력이 잠겨 흐려진다. 안내 줄을 끼워 넣으면 입력칸이 밀려 화면이 튀어 화면 읽기 프로그램에만 알린다. */}
