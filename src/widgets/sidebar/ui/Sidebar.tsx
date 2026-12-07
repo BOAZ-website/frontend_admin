@@ -106,7 +106,7 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
 
   const filteredNav = navigationForRole(currentRole);
 
-  const renderNav = (onNavigate?: () => void) => (
+  const renderNav = () => (
     <nav aria-label="관리자 메뉴" className="flex-1 space-y-1 overflow-y-auto px-3 py-3">
       {filteredNav.map((section) => {
         const Icon = section.icon;
@@ -181,7 +181,6 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
                             type="button"
                             aria-current={isActive ? 'page' : undefined}
                             onClick={() => {
-                              onNavigate?.();
                               onChange(page.id as ActivePage);
                             }}
                             // 현재 메뉴는 배경과 함께 왼쪽 표시선을 둔다(서류 평가 앱과 같음).
@@ -271,12 +270,26 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
         inert={!isPeeking}
         aria-hidden={!isPeeking}
         onMouseEnter={showPeek}
-        onMouseLeave={hidePeek}
+        onMouseLeave={(event) => {
+          // 오른쪽(본문 쪽)으로 나가면 바로 닫아, 메뉴에 가려진 본문의 탭·버튼을 곧바로 누를 수 있게 한다.
+          // 위쪽(☰로 돌아감)이나 왼쪽 가장자리로 나갈 때만 잠깐 기다린다.
+          const rect = event.currentTarget.getBoundingClientRect();
+          if (
+            event.clientX >= rect.right - 1 &&
+            !peekPanelRef.current?.querySelector(':focus-visible')
+          ) {
+            if (peekTimerRef.current) clearTimeout(peekTimerRef.current);
+            setIsPeeking(false);
+            return;
+          }
+          hidePeek();
+        }}
         className={`fixed top-16 bottom-4 left-2 z-40 flex w-60 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_12px_32px_-12px_rgba(15,23,42,0.25)] transition-[translate,opacity] duration-200 ease-out select-none motion-reduce:transition-none ${
           isPeeking ? 'translate-x-0 opacity-100' : '-translate-x-[calc(100%+16px)] opacity-0'
         }`}
       >
-        {renderNav(() => setIsPeeking(false))}
+        {/* 메뉴를 눌러도 떠 있는 채 두고, 커서가 메뉴를 벗어날 때 닫는다. */}
+        {renderNav()}
       </div>
     </div>
   );
