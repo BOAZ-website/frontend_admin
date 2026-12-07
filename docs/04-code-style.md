@@ -607,7 +607,7 @@ function readDraft(): ScoreRuleDraft | null {
 | R12-16 | **반드시** 알리기만 하는 안내 창은 `window.alert`을 씀. API 오류는 R10-2대로 `alertApiError`를 씀 | 리뷰 |
 | R12-17 | **반드시** 창 안에서 고르거나 입력해야 하는 팝업만 컴포넌트로 만들고, 그 틀은 `shared/ui/dialog/Dialog.tsx`를 씀. `Dialog`가 R12-11~R12-13(키보드, `role="dialog"`·`aria-labelledby`, 겹친 팝업)을 맡음. **금지**: 화면에서 `fixed inset-0` 바탕과 카드를 새로 만드는 것 | 리뷰 |
 - 근거: 같은 종류의 요소가 화면마다 같은 모양이어야 함
-- 근거(R12-18): 서류 평가 앱 2026-12-06 배포본(BOAZ-website/frontend_recruiting_admin#39·#49·#61)과 같게 맞춤(2026-12-07). `slate-400`은 흰 바탕 2.56:1, 두께 1px로 engineering-playbook `products/admin.md` "접근성 최소 기준"(3:1·2px 이상)과 다르며, 그 기준의 "예외는 저장소 명세"에 따라 `docs/05-design-system.md` 6-7절에 예외로 적음. 최종 결정은 engineering-playbook#179. `box-shadow`와 바탕색은 Windows 고대비 모드에서 지워지므로 그 모드에서만 윤곽선을 되살림
+- 근거(R12-18): 서류 평가 앱 2026-12-06 배포본(BOAZ-website/frontend_recruiting_admin#39·#49·#61)과 같게 맞춤(2026-12-07). `slate-400`은 흰 바탕 2.56:1, 두께 1px로 engineering-playbook `products/admin.md` "접근성 최소 기준"(3:1·2px 이상)과 다르며, 그 기준의 "예외는 저장소 명세"에 따라 `docs/05-design-system.md` 6-7절에 예외로 적음. engineering-playbook 결정 0020(#179)으로 정함. `box-shadow`와 바탕색은 Windows 고대비 모드에서 지워지므로 그 모드에서만 윤곽선을 되살림
 - 근거(R12-15~R12-17): 확인·안내 창이 어떤 화면은 기본 창, 어떤 화면은 직접 만든 창이면 같은 종류의 물음이 다르게 보여 쓰는 사람이 헷갈림. 2026-11-13 기준 `window.confirm` 38곳·`window.alert` 20곳으로 이미 대부분이 기본 창임(프론트엔드 담당 결정, 2026-11-13). 화면 조각 정리 계획은 [`05-design-system.md`](05-design-system.md)
 - 다시 볼 때: Tailwind 테마에 간격·색·모서리 토큰을 따로 정의할 때. 입력하는 팝업용 공통 `Modal`이 생기면 R12-11~R12-13을 "`Modal`을 씀"으로 줄임. 기본 창으로 표현할 수 없는 확인(대상 이름을 직접 입력해야 실행 등)이 필요해지면 R12-15를 다시 봄
 
