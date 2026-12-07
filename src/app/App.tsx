@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight, Lock, LogOut, PanelLeft, User } from 'lucide-react';
+import { ChevronRight, Lock, LogOut, User } from 'lucide-react';
 
 import { EventAttendanceContainer } from '@/pages/attendance-events/ui/EventAttendanceContainer';
 import { HostsPage } from '@/pages/attendance-hosts/ui/HostsPage';
@@ -18,7 +18,6 @@ import { MemberManagementPage } from '@/pages/member-management/ui/MemberManagem
 import { AuditLogPage } from '@/pages/system-audit/ui/AuditLogPage';
 import { SystemAccountsPage } from '@/pages/system-accounts/ui/SystemAccountsPage';
 import { SemesterManagementPage } from '@/pages/system-semesters/ui/SemesterManagementPage';
-import { LoginModal } from '@/widgets/login-modal/ui/LoginModal';
 import { LoginScreen } from '@/widgets/login-modal/ui/LoginScreen';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
 import { ApiError } from '@/shared/api/apiError';
@@ -27,7 +26,6 @@ import { ClearFieldButton } from '@/shared/ui/field/ClearFieldButton';
 import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityButton';
 
 import { Sidebar } from '@/widgets/sidebar/ui/Sidebar';
-import boazLogo from '@/shared/assets/boaz-logo.png';
 import { useAttendanceMeta } from '@/entities/attendance/model/useAttendanceMeta';
 import { useCurrentTeams } from '@/entities/study-team/model/useCurrentTeams';
 import { changeAdminPassword, fetchMyAccount } from '@/entities/admin-account/api/adminAccountApi';
@@ -55,7 +53,7 @@ const NO_TRACKS: UserTrack[] = [];
 
 /** 내 계정 창의 메뉴 줄(비밀번호 변경, 로그아웃). 위에 구분선을 긋고 줄 전체를 누를 수 있다. */
 const MY_ACCOUNT_MENU_ROW =
-  'flex w-full cursor-pointer items-center gap-3 border-t border-slate-100 py-3 text-sm font-medium text-slate-700 transition-colors hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600';
+  'flex w-full cursor-pointer items-center gap-3 border-t border-slate-100 py-3 text-sm font-medium text-slate-700 transition-colors hover:text-slate-950';
 /** 내 계정 창의 비밀번호 입력칸. 테두리는 세 칸을 묶은 상자가 그린다. */
 const MY_PW_INPUT =
   'h-10 w-full bg-transparent py-0 pr-20 pl-3 text-sm text-slate-900 outline-none placeholder:text-slate-500';
@@ -279,10 +277,8 @@ export default function App() {
       return true;
     }
   });
-  const [loginModalOpen, setLoginModalOpen] = useState(false);
   // HOST 진입 화면은 로그인 세션이 알려 준 맡은 그룹(현재 반기 팀장인 팀)의 첫 팀으로 정한다.
   const loggedHostTeam = session?.leaderTeamIds[0] ?? '';
-  const loggedUsername = session?.username ?? '';
   const displayName = session?.name ?? '';
 
   useEffect(() => {
@@ -342,6 +338,8 @@ export default function App() {
       localStorage.removeItem(USERNAME_KEY);
     } catch {}
     closeMyProfile();
+    setMyAccount(undefined);
+    hasMyAccountRef.current = false;
   }
 
   const [showMyProfileModal, setShowMyProfileModal] = useState(false);
@@ -375,13 +373,20 @@ export default function App() {
   const myTrackButtonClass = trackButtonClassOf(myAccount?.track);
   /** 이름 옆 소속(서비스운영팀, 기획팀, 그룹 리더 등). 등급 코드 대신 보인다. */
   const myTitle = session ? roleTitleOf(session) : null;
+  // 로그인하면 한 번 읽어 상단바 이름 앞 부문 캐릭터에 쓰고, 내 계정 창을 열 때마다 다시 읽는다.
+  const sessionAccountId = session?.accountId;
+  // 한 번 읽은 뒤에는 창을 닫을 때 다시 읽지 않는다. 로그아웃하면 지운다(signOut).
+  const hasMyAccountRef = useRef(false);
   useEffect(() => {
-    if (!showMyProfileModal) return;
+    if (sessionAccountId === undefined) return;
+    if (!showMyProfileModal && hasMyAccountRef.current) return;
     let isCancelled = false;
     setMyAccountError(false);
     fetchMyAccount()
       .then((me) => {
-        if (!isCancelled) setMyAccount(me);
+        if (isCancelled) return;
+        hasMyAccountRef.current = true;
+        setMyAccount(me);
       })
       .catch(() => {
         // 권한을 못 읽으면 계정 정보는 숨기고, 비밀번호 변경 가능 여부는 서버 판정에 맡긴다.
@@ -393,7 +398,7 @@ export default function App() {
     return () => {
       isCancelled = true;
     };
-  }, [showMyProfileModal, myAccountRetry]);
+  }, [sessionAccountId, showMyProfileModal, myAccountRetry]);
   /**
    * 본인 비밀번호 변경은 "본인 계정 정보 수정" 또는 "타 계정 정보 수정" 권한(백엔드 ADMIN-06).
    * 읽는 중에는 칸을 숨기고, 권한을 못 읽었으면 칸을 보이고 서버 판정에 맡긴다.
@@ -462,9 +467,15 @@ export default function App() {
     window.setTimeout(() => myPwToggleRef.current?.focus());
   }
 
+  /** 내 계정 창을 연다. 앞서 계정 정보를 못 읽었으면(null) 다시 읽는 동안 비밀번호 변경 칸을 숨기도록 "읽는 중"으로 되돌린다. */
+  function openMyProfile() {
+    if (myAccount === null) setMyAccount(undefined);
+    setShowMyProfileModal(true);
+  }
+
   function closeMyProfile() {
     setShowMyProfileModal(false);
-    setMyAccount(undefined);
+    // 상단바의 부문 캐릭터가 계속 쓰므로 계정 정보는 지우지 않는다.
     setMyAccountError(false);
     collapseMyPassword();
   }
@@ -532,6 +543,7 @@ export default function App() {
   const isEvaluation = Boolean(activePage?.startsWith('evaluation'));
   const isContentPage = Boolean(activePage?.startsWith('content'));
   const isAttendancePage = Boolean(activePage?.startsWith('att-'));
+  const isSystemPage = Boolean(activePage?.startsWith('system'));
 
   if (isRestoringSession || (!currentTeams && !teamDbError)) {
     return (
@@ -563,106 +575,85 @@ export default function App() {
         activePage={activePage}
         onChange={handlePageChange}
         open={sidebarOpen}
-        onClose={() => {
-          setSidebarOpen(false);
-          try {
-            localStorage.setItem('boaz_sidebar_open_v2', 'false');
-          } catch {}
-        }}
+        onToggle={toggleSidebar}
         currentRole={currentRole}
-        onOpenLogin={() => setLoginModalOpen(true)}
-        loggedHostTeam={loggedHostTeam}
-        loggedUsername={loggedUsername}
       />
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#f8fafc]">
-        {/* Topbar */}
-        <header className="h-14 shrink-0 flex items-center justify-between px-6 bg-white border-b border-slate-200/80 select-none z-10">
-          <div className="flex items-center gap-2.5">
-            {!sidebarOpen ? (
-              <button
-                type="button"
-                onClick={toggleSidebar}
-                className="p-0.5 rounded-full hover:ring-2 hover:ring-slate-200 transition-all cursor-pointer select-none shrink-0"
-                title="사이드바 열기"
-              >
-                <img
-                  src={boazLogo}
-                  alt="bigdata BOAZ"
-                  className="w-7 h-7 rounded-full object-contain select-none border border-slate-100 shadow-2xs"
-                />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={toggleSidebar}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-                title="사이드바 접기"
-              >
-                <PanelLeft size={16} />
-              </button>
-            )}
-
+        {/* Topbar. 사이드바를 접으면 왼쪽 위에 ☰가 고정되므로(Sidebar) 그만큼 비우고 화면 경로를 보인다(E6). */}
+        <header
+          className={`h-14 shrink-0 flex items-center justify-between gap-4 pr-6 bg-white border-b border-slate-200/80 select-none z-10 ${
+            sidebarOpen ? 'pl-6' : 'pl-14'
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
             {!sidebarOpen && (
-              <>
-                <div className="w-[1px] h-3.5 bg-slate-200" />
-
-                <div className="flex items-center gap-1.5 text-xs">
-                  {isRecruiting && (
-                    <>
-                      <span className="font-medium text-slate-500">리크루팅</span>
-                      <ChevronRight size={12} className="text-slate-400 stroke-[2]" />
-                    </>
-                  )}
-                  {isEvaluation && (
-                    <>
-                      <span className="font-medium text-slate-500">서류 평가</span>
-                      <ChevronRight size={12} className="text-slate-400 stroke-[2]" />
-                    </>
-                  )}
-                  {isContentPage && (
-                    <>
-                      <span className="font-medium text-slate-500">콘텐츠 관리</span>
-                      <ChevronRight size={12} className="text-slate-400 stroke-[2]" />
-                    </>
-                  )}
-                  {isAttendancePage && (
-                    <>
-                      <span className="font-medium text-slate-500">출결 관리</span>
-                      <ChevronRight size={12} className="text-slate-400 stroke-[2]" />
-                    </>
-                  )}
-                  <span className="text-slate-900 font-semibold tracking-tight">
-                    {PAGE_LABELS[activePage] || '관리자 콘솔'}
-                  </span>
-                </div>
-              </>
+              <div className="flex items-center gap-2 text-xs">
+                {isRecruiting && (
+                  <>
+                    <span className="font-medium text-slate-500">리크루팅</span>
+                    <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
+                  </>
+                )}
+                {isEvaluation && (
+                  <>
+                    <span className="font-medium text-slate-500">서류 평가</span>
+                    <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
+                  </>
+                )}
+                {isContentPage && (
+                  <>
+                    <span className="font-medium text-slate-500">콘텐츠 관리</span>
+                    <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
+                  </>
+                )}
+                {isAttendancePage && (
+                  <>
+                    <span className="font-medium text-slate-500">출결 관리</span>
+                    <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
+                  </>
+                )}
+                {isSystemPage && (
+                  <>
+                    <span className="font-medium text-slate-500">시스템 및 계정</span>
+                    <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
+                  </>
+                )}
+                <span className="text-slate-900 font-semibold tracking-tight">
+                  {PAGE_LABELS[activePage] || '관리자 콘솔'}
+                </span>
+              </div>
             )}
           </div>
 
-          {/* Right User Auth Area (media_1789198942116 style) */}
-          <div className="flex items-center">
-            <div className="flex items-center gap-4 text-sm select-none">
-              <button
-                type="button"
-                onClick={() => setShowMyProfileModal(true)}
-                className="flex items-center gap-1.5 font-semibold text-slate-900 hover:text-slate-700 transition-colors cursor-pointer group"
-                title="내 프로필 정보 확인"
-              >
-                <User
-                  size={14}
-                  className="text-slate-800 fill-slate-800 group-hover:text-slate-950 group-hover:fill-slate-950 transition-colors"
+          {/* 이름 앞에 본인 부문 캐릭터를 둔다(서류 평가 앱과 같음). 부문이 없으면 사람 아이콘. 이름을 누르면 내 계정 창이 열린다. */}
+          <div className="flex shrink-0 items-center gap-2 select-none">
+            <button
+              type="button"
+              onClick={openMyProfile}
+              className="flex cursor-pointer items-center gap-2 rounded-sm text-lg font-bold text-slate-900 transition-colors hover:text-slate-700"
+              title="내 계정 정보"
+            >
+              {myTrackImage ? (
+                <img
+                  src={myTrackImage}
+                  alt=""
+                  width={26}
+                  height={26}
+                  className="size-[26px] rounded-full border border-slate-100/80 bg-white object-contain p-[2px] shadow-2xs"
                 />
-                <span>{displayName}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="text-sm text-slate-500 hover:text-slate-900 font-normal transition-colors cursor-pointer"
-              >
-                로그아웃
-              </button>
-            </div>
+              ) : (
+                <User size={18} className="text-slate-700" aria-hidden="true" />
+              )}
+              <span>{displayName}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="cursor-pointer rounded-sm px-1 text-sm text-slate-600 transition-colors hover:text-slate-900 focus-visible:bg-slate-100/70 focus-visible:ring-1! focus-visible:ring-slate-400"
+            >
+              로그아웃
+            </button>
           </div>
         </header>
 
@@ -1044,7 +1035,7 @@ export default function App() {
                       type="button"
                       onClick={cancelMyPassword}
                       disabled={isSavingMyPw}
-                      className="h-10 cursor-pointer rounded-sm bg-slate-100 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="h-10 cursor-pointer rounded-sm bg-slate-100 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       취소
                     </button>
@@ -1052,7 +1043,7 @@ export default function App() {
                       type="submit"
                       disabled={isSavingMyPw}
                       aria-busy={isSavingMyPw}
-                      className={`h-10 cursor-pointer rounded-sm text-sm font-bold transition-colors ${myTrackButtonClass} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600 disabled:cursor-not-allowed disabled:opacity-50`}
+                      className={`h-10 cursor-pointer rounded-sm text-sm font-bold transition-colors ${myTrackButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
                     >
                       {isSavingMyPw ? '변경 중…' : '변경'}
                     </button>
@@ -1074,9 +1065,6 @@ export default function App() {
       )}
 
       {/* Login Modal */}
-      {loginModalOpen && (
-        <LoginModal onClose={() => setLoginModalOpen(false)} onLoginSuccess={handleLoginSuccess} />
-      )}
     </div>
   );
 }

@@ -70,7 +70,7 @@ function PasswordResetButton({
           aria-label={
             isBlocked ? `${name} 비밀번호 재설정: ${blockReason}` : `${name} 비밀번호 재설정`
           }
-          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors enabled:hover:bg-slate-100 enabled:hover:text-slate-800 disabled:cursor-not-allowed disabled:text-slate-300"
+          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-slate-500 transition-colors enabled:hover:bg-slate-100 enabled:hover:text-slate-800 disabled:cursor-not-allowed disabled:text-slate-300"
         >
           <KeyRound size={14} aria-hidden="true" />
         </button>
