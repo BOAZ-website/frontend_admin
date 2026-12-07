@@ -84,7 +84,9 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
   // 내 평가를 읽는 중·실패했거나 저장 중이면 입력을 잠근다(저장 중 값이 바뀌어 다른 값이 저장되지 않게).
   const isFormLocked = p.isMyEvaluationLoading || p.myEvaluationError !== null || p.saving;
   // 개인 평가·운영진 평가 현황 제목의 이름을 누르면 인적사항을 창으로 띄운다(답변은 빼고).
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  // 열 때 누른 이름 버튼을 기억해 두었다가, 창을 닫으면 그 버튼으로 포커스를 돌려준다.
+  const [profileOpener, setProfileOpener] = useState<HTMLElement | null>(null);
+  const isProfileOpen = profileOpener !== null;
   return (
     <div className="evaluation-page evaluation-scale applicant-review">
       {/* 한 줄: 왼쪽은 목록 버튼과 개인 평가·운영진 평가 현황 밑줄 탭, 오른쪽은 순번과 이전·다음. 밑줄 선은 줄 전체에 그린다. */}
@@ -143,7 +145,7 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
           editing={p.ownRowEditing}
           applicantName={a.name}
           trackLabel={TRACK_LABELS[a.track]}
-          onOpenProfile={() => setIsProfileOpen(true)}
+          onOpenProfile={setProfileOpener}
         />
       )}
       <div className="review-layout" hidden={p.tab !== 'review'}>
@@ -160,7 +162,7 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
                 type="button"
                 className="review-name-button"
                 aria-haspopup="dialog"
-                onClick={() => setIsProfileOpen(true)}
+                onClick={(event) => setProfileOpener(event.currentTarget)}
               >
                 {a.name}
               </button>
@@ -300,8 +302,9 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
         <ApplicantDetailModal
           applicant={a}
           fetchAnswers={p.fetchAnswers}
-          onClose={() => setIsProfileOpen(false)}
+          onClose={() => setProfileOpener(null)}
           withAnswers={false}
+          returnFocusTo={profileOpener}
         />
       )}
     </div>

@@ -59,8 +59,8 @@ interface EvaluatorResultsTabProps {
   applicantName: string;
   /** 이름 옆 부문 태그 글자(예: 분석). */
   trackLabel: string;
-  /** 이름을 누르면 인적사항 창을 연다. */
-  onOpenProfile: () => void;
+  /** 이름을 누르면 인적사항 창을 연다. 닫을 때 포커스를 돌려줄 수 있게 누른 버튼을 넘긴다. */
+  onOpenProfile: (opener: HTMLElement) => void;
 }
 
 // 서류 평가 목록 표(MyEvaluationList)와 같은 방식: 짧은 열은 고정 너비, 메모·면접 추천 질문은 남는 너비를 나눠 쓴다.
@@ -165,7 +165,7 @@ export function EvaluatorResultsTab({
               type="button"
               className="review-name-button"
               aria-haspopup="dialog"
-              onClick={onOpenProfile}
+              onClick={(event) => onOpenProfile(event.currentTarget)}
             >
               {applicantName}
             </button>

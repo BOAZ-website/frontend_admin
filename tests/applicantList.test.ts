@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  applicantInfoFields,
   DEFAULT_APPLICANT_QUERY,
   displayValue,
   filterApplicants,
@@ -140,4 +141,12 @@ test('계정 부문은 백엔드의 영어 코드와 임시 API의 한글 이름
   const account = (track: string) => ({ teamName: '기획팀', track, effectivePermissions: [] });
   assert.deepEqual(visibleTracksOf(account('VISUALIZATION')), ['VISUALIZATION']);
   assert.deepEqual(visibleTracksOf(account('시각화')), ['VISUALIZATION']);
+});
+
+test('인적사항은 기본으로 제출일을 빼고, withSubmittedAt이면 끝에 붙인다', () => {
+  const applicant = INITIAL_DATA.applicants.find((row) => row.submitted_at !== null)!;
+  const labels = applicantInfoFields(applicant).map(([label]) => label);
+  assert.equal(labels.includes('제출일'), false);
+  const withDate = applicantInfoFields(applicant, { withSubmittedAt: true });
+  assert.deepEqual(withDate.at(-1), ['제출일', dateTimeTextOf(applicant.submitted_at!)]);
 });

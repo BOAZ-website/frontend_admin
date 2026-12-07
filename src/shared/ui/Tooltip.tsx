@@ -79,7 +79,8 @@ export function Tooltip({
     }
     const rect = anchorRef.current.getBoundingClientRect();
     setPosition({
-      top: side === 'top' ? rect.top - GAP : rect.bottom + GAP,
+      // 간격(GAP)은 말풍선 안쪽 투명 여백으로 둔다. 버튼과 말풍선의 마우스 영역이 붙어 있어 천천히 옮겨도 닫히지 않는다(1.4.13).
+      top: side === 'top' ? rect.top : rect.bottom,
       left: align === 'end' ? rect.right : rect.left + rect.width / 2,
     });
   }, [isOpen, align, side]);
@@ -111,13 +112,16 @@ export function Tooltip({
               top: position.top,
               left: position.left,
               transform: `translate(${translateX}, ${translateY})`,
+              [side === 'top' ? 'paddingBottom' : 'paddingTop']: GAP,
             }}
             onMouseEnter={cancelClose}
             onMouseLeave={closeLater}
-            className="fixed z-[10000] inline-flex items-center gap-1 whitespace-nowrap rounded-sm bg-slate-800 px-2 py-1 text-xs font-medium text-white"
+            className="fixed z-[10000] inline-flex"
           >
-            {isBlocked && <Ban size={11} className="shrink-0 text-rose-300" aria-hidden="true" />}
-            {label}
+            <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm bg-slate-800 px-2 py-1 text-xs font-medium text-white">
+              {isBlocked && <Ban size={11} className="shrink-0 text-rose-300" aria-hidden="true" />}
+              {label}
+            </span>
           </span>,
           document.body,
         )}

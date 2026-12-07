@@ -237,6 +237,7 @@ export function MemberRegistrationList({
             fetchAnswers={fetchAnswers}
             onClose={() => setDetail(null)}
             onMissing={handleMissing}
+            withSubmittedAt
           />
         )}
       </div>

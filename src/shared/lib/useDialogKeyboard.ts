@@ -43,8 +43,9 @@ export function useDialogKeyboard(
       const last = focusable[focusable.length - 1];
       const active = document.activeElement;
       const isInside = active instanceof Node && container.contains(active);
-      // 창 자체에 포커스가 있을 때(입력칸 없는 창을 막 연 때)도 처음 요소에 있는 것처럼 본다.
-      if (event.shiftKey && (active === first || active === container || !isInside)) {
+      // 창 자체나 Tab 순서 밖 요소(열 때 포커스를 받는 제목 등)에 포커스가 있을 때도 처음 요소에 있는 것처럼 본다.
+      const isOutOfOrder = !focusable.some((element) => element === active);
+      if (event.shiftKey && (active === first || isOutOfOrder || !isInside)) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && (active === last || !isInside)) {

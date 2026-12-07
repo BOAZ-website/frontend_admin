@@ -18,6 +18,10 @@ interface ApplicantDetailModalProps {
   onEvaluate?: (applicantId: number) => void;
   /** false면 인적사항만 보이고 답변은 뺀다. 평가 화면에서 이름을 눌러 열 때 쓴다. */
   withAnswers?: boolean;
+  /** 인적사항 끝에 제출일을 붙인다. 목록에 제출일 열이 없는 합격자 부원 등록이 쓴다. */
+  withSubmittedAt?: boolean;
+  /** 닫을 때 포커스를 돌려줄 요소. 누른 버튼에 포커스를 주지 않는 브라우저(Safari)도 연 버튼으로 돌아오게 직접 넘긴다. */
+  returnFocusTo?: HTMLElement | null;
 }
 
 /** 지원서 상세(APP-06). 기본 정보와 답변을 보여 주는 조회 전용 창이다. 전체 지원 현황과 합격자 부원 등록이 쓴다. */
@@ -28,15 +32,19 @@ export function ApplicantDetailModal({
   onMissing,
   onEvaluate,
   withAnswers = true,
+  withSubmittedAt = false,
+  returnFocusTo = null,
 }: ApplicantDetailModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   // 바깥 배경에서 누르기 시작해 바깥에서 뗐을 때만 닫는다. 창 안에서 글자를 끌어 선택하다 바깥에서 떼도 닫히지 않는다.
   const isBackdropPressRef = useRef(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  // 연 순간의 값만 쓴다(창이 열려 있는 동안 바뀌어도 처음 연 버튼으로 돌아간다).
+  const returnFocusRef = useRef(returnFocusTo);
   useDialogKeyboard(panelRef, onClose);
   // 열면 제목으로 포커스를 옮기고, 닫으면 열기 전 요소로 돌려 준다(그 요소가 아직 화면에 있을 때만). 서류 평가 앱과 같다.
   useEffect(() => {
-    const opener = document.activeElement;
+    const opener = returnFocusRef.current ?? document.activeElement;
     titleRef.current?.focus();
     return () => {
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
@@ -44,7 +52,7 @@ export function ApplicantDetailModal({
   }, []);
   const titleId = `applicant-detail-${applicant.id}`;
 
-  const infoFields = applicantInfoFields(applicant);
+  const infoFields = applicantInfoFields(applicant, { withSubmittedAt });
 
   return (
     <div

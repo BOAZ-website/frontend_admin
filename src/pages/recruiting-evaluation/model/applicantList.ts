@@ -3,6 +3,7 @@
  */
 import { can } from '@/entities/admin-account/model/can';
 import type { AdminAccount } from '@/entities/admin-account/model/types';
+import { dateTimeTextOf } from '@/shared/lib/date';
 
 import {
   type ApplicantAnswerDto,
@@ -179,11 +180,14 @@ export function minorDoubleMajorText(
 /**
  * 지원자 인적사항 항목(이름 제외). 전체 지원 현황 상세와 서류 평가 상세가 같은 항목을 같은 순서로 보여 준다.
  * 순서는 API 명세(REC-ADMIN-13 ApplicantSummaryResponse)의 필드 순서이고, 내부 식별자(id·user_id)는 뺀다.
- * 제출일은 전체 지원 현황 목록의 열로만 보여 주고 여기서는 뺀다.
+ * 제출일은 전체 지원 현황 목록의 열로 보여 주므로 기본은 뺀다. 제출일 열이 없는 합격자 부원 등록은 withSubmittedAt으로 끝에 붙인다.
  * 항목 이름과 값 문구는 지원서 화면과 같다(서류 평가 앱과 같음).
  */
-export function applicantInfoFields(applicant: ApplicantSummaryDto): [string, string][] {
-  return [
+export function applicantInfoFields(
+  applicant: ApplicantSummaryDto,
+  { withSubmittedAt = false }: { withSubmittedAt?: boolean } = {},
+): [string, string][] {
+  const fields: [string, string][] = [
     ['상태', APPLICATION_STATUS_LABELS[applicant.status]],
     ['부문', applicant.track ? TRACK_LABELS[applicant.track] : '-'],
     ['이메일', displayValue(applicant.email)],
@@ -200,6 +204,11 @@ export function applicantInfoFields(applicant: ApplicantSummaryDto): [string, st
     ['생년월일', displayValue(applicant.birth_date)],
     ['졸업 예정시점', displayValue(applicant.graduation_date)],
     ['대학원 진학 여부', displayValue(applicant.grad_school_plan)],
+  ];
+  if (!withSubmittedAt) return fields;
+  return [
+    ...fields,
+    ['제출일', applicant.submitted_at ? dateTimeTextOf(applicant.submitted_at) : '-'],
   ];
 }
 
