@@ -265,14 +265,15 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
         onMouseEnter={showPeek}
         onMouseLeave={hidePeek}
       />
+      {/* 떠 있는 메뉴와 그 둘레의 보이지 않는 여유 영역(왼쪽·오른쪽 16px·위아래 틈). 커서가 메뉴 가장자리를 조금 넘어도 닫히지 않는다. */}
       <div
         ref={peekPanelRef}
         inert={!isPeeking}
         aria-hidden={!isPeeking}
         onMouseEnter={showPeek}
         onMouseLeave={(event) => {
-          // 오른쪽(본문 쪽)으로 나가면 바로 닫아, 메뉴에 가려진 본문의 탭·버튼을 곧바로 누를 수 있게 한다.
-          // 위쪽(☰로 돌아감)이나 왼쪽 가장자리로 나갈 때만 잠깐 기다린다.
+          // 여유 영역의 오른쪽(본문 쪽)으로 나가면 바로 닫아, 메뉴에 가려졌던 본문의 탭·버튼을 곧바로 누를 수 있게 한다.
+          // 위쪽(☰로 돌아감)으로 나갈 때만 잠깐 기다린다.
           const rect = event.currentTarget.getBoundingClientRect();
           if (
             event.clientX >= rect.right - 1 &&
@@ -284,12 +285,16 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
           }
           hidePeek();
         }}
-        className={`fixed top-16 bottom-4 left-2 z-40 flex w-60 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_12px_32px_-12px_rgba(15,23,42,0.25)] transition-[translate,opacity] duration-200 ease-out select-none motion-reduce:transition-none ${
-          isPeeking ? 'translate-x-0 opacity-100' : '-translate-x-[calc(100%+16px)] opacity-0'
-        }`}
+        className="fixed top-12 bottom-0 left-0 z-40 flex pt-4 pr-4 pb-4 pl-2"
       >
-        {/* 메뉴를 눌러도 떠 있는 채 두고, 커서가 메뉴를 벗어날 때 닫는다. */}
-        {renderNav()}
+        <div
+          className={`flex w-60 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_12px_32px_-12px_rgba(15,23,42,0.25)] transition-[translate,opacity] duration-200 ease-out select-none motion-reduce:transition-none ${
+            isPeeking ? 'translate-x-0 opacity-100' : '-translate-x-[calc(100%+16px)] opacity-0'
+          }`}
+        >
+          {/* 메뉴를 눌러도 떠 있는 채 두고, 커서가 여유 영역을 벗어날 때 닫는다. */}
+          {renderNav()}
+        </div>
       </div>
     </div>
   );
