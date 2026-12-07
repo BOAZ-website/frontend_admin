@@ -1202,13 +1202,15 @@
 .evaluation-page .review-question {
   position: relative;
 }
+/* 관리자 콘솔: 구분선을 문항 영역 밖(앞 문항과의 사이)에 그려, Tab으로 문항에 왔을 때 포커스 상자 안에 선이 들어가지 않게 한다(E8).
+   평소 화면의 간격·선 위치는 서류 평가 앱(위 여백 36px, 선은 그 안 12px)과 같다: 바깥 24px + 안쪽 12px, 선은 바깥 여백 가운데. */
 .evaluation-page .review-question + .review-question {
-  margin-top: 0;
-  padding-top: 36px;
+  margin-top: 24px;
+  padding-top: 12px;
 }
 .evaluation-page .review-question + .review-question::before {
   position: absolute;
-  top: 12px;
+  top: -12px;
   right: 12px;
   left: 12px;
   height: 1px;
