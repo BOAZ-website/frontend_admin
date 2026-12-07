@@ -288,7 +288,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 그림자 | 드롭다운·팝업처럼 떠 있는 것과 사이드바(옅은 그림자)에만 씀. 서류 평가 화면 안 카드·표·패널은 그림자를 끔 | `review-design.css:32`(그림자 끔), `:137`(드롭다운), `:241`(상세 팝업), `App.tsx:597`(사이드바) |
 
 - `rounded-xl` 이상은 서류 평가 앱 화면 코드(`.tsx`)에 0곳이라 쓰지 않는다. 지원자 상세 팝업의 16px는 서류 평가 탭 `.css`에만 둔다.
-- 2026-12-06 design-system ADOPT-05-05(6.5·8.5·10.5px, `rounded-xl` 이상 금지)는 공용 조각에서는 이 절과 같고, 서류 평가 탭 전용 조각의 px 값과 사이드바 그림자(ADOPT-06-06)만 다르다. design-system `docs/wbs/50-adopt.md`를 이 절에 맞추는 일은 design-system 이슈로 처리한다. [확인 필요: design-system 이슈 번호]
+- 2026-12-06 design-system ADOPT-05-05(6.5·8.5·10.5px, `rounded-xl` 이상 금지)는 공용 조각에서는 이 절과 같고, 서류 평가 탭 전용 조각의 px 값과 사이드바 그림자(ADOPT-06-06)만 다르다. design-system `docs/wbs/50-adopt.md`를 이 절에 맞추는 일은 design-system 이슈([design-system#115](https://github.com/BOAZ-website/design-system/issues/115))로 처리한다.
 
 ### 6-5. 화면 조각
 
