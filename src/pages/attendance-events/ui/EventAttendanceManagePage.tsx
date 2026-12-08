@@ -117,13 +117,13 @@ const MODAL_CANCEL_BTN =
 const MODAL_CONFIRM_BTN =
   'h-9 rounded-sm border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-50 cursor-pointer';
 /** 팝업 입력 항목의 이름과 입력칸. */
-const FIELD_LABEL = 'mb-1.5 block text-[11px] font-semibold text-slate-500';
+const FIELD_LABEL = 'mb-1.5 block text-xs font-semibold text-slate-500';
 const FIELD_INPUT =
   'h-10 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 hover:border-slate-300 focus:border-slate-400';
 /** 형식이 틀린 입력칸(빨간 테두리)과 그 아래 고치는 방법 안내. */
 const FIELD_INPUT_ERROR =
   'h-10 w-full rounded-sm border border-red-400 bg-white px-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-red-500';
-const FIELD_ERROR = 'mt-1 text-[11px] font-medium text-red-500';
+const FIELD_ERROR = 'mt-1 text-xs font-medium text-red-500';
 
 /** 출결 버튼 하나의 너비(px). 모든 출결 버튼은 값과 상관없이 같은 크기다. */
 const STATUS_BTN_WIDTH = 64;
@@ -131,7 +131,7 @@ const STATUS_BTN_WIDTH = 64;
 const STATUS_BTN_GROUP =
   'inline-flex shrink-0 gap-0.5 p-0.5 rounded-md bg-slate-100/90 border border-slate-200/60 shadow-2xs select-none';
 const STATUS_BTN =
-  'inline-flex h-[28px] w-[64px] shrink-0 items-center justify-center gap-1 rounded-md px-1 text-[11px] leading-none whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300';
+  'inline-flex h-[28px] w-[64px] shrink-0 items-center justify-center gap-1 rounded-md px-1 text-xs leading-none whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300';
 
 /**
  * 회원 정보(이름·기수·부문)처럼 고칠 수 없는 칸. 수정 중에 누르면 안내를 띄운다.
@@ -269,7 +269,7 @@ function ColumnToggleButton({ label, isCollapsed, onToggle }: ColumnToggleButton
       onClick={onToggle}
       aria-expanded={!isCollapsed}
       title={isCollapsed ? `${label} 입력 열기` : `${label} 입력 닫기`}
-      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold transition-colors cursor-pointer hover:bg-slate-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
+      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-bold transition-colors cursor-pointer hover:bg-slate-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
     >
       {isCollapsed ? (
         <ChevronRight size={13} aria-hidden="true" />
@@ -2548,7 +2548,7 @@ export function EventAttendanceManagePage({
                   <col style={{ width: '80px', minWidth: '80px', maxWidth: '80px' }} />
                 </colgroup>
                 <thead className="bg-slate-50/80 select-none">
-                  <tr className="border-b border-slate-200 divide-x divide-slate-200 bg-slate-100/90 text-slate-700 font-bold text-[11px] whitespace-nowrap h-11">
+                  <tr className="border-b border-slate-200 divide-x divide-slate-200 bg-slate-100/90 text-slate-700 font-bold text-xs whitespace-nowrap h-11">
                     <th
                       style={{ width: `${colWidths.index || 48}px`, minWidth: '48px' }}
                       className="relative text-center px-2 py-2.5 text-slate-400 font-bold"
@@ -2788,8 +2788,9 @@ export function EventAttendanceManagePage({
                                         className={`${STATUS_BTN} ${
                                           isCurrent ? OPTION_BTN_ACTIVE : OPTION_BTN_INACTIVE
                                         }`}
+                                        title={option}
                                       >
-                                        {option}
+                                        <span className="min-w-0 truncate">{option}</span>
                                       </button>
                                     );
                                   })}
@@ -2887,8 +2888,9 @@ export function EventAttendanceManagePage({
                                         className={`${STATUS_BTN} ${
                                           isCurrent ? OPTION_BTN_ACTIVE : OPTION_BTN_INACTIVE
                                         }`}
+                                        title={option.label}
                                       >
-                                        <span>{option.label}</span>
+                                        <span className="min-w-0 truncate">{option.label}</span>
                                       </button>
                                     );
                                   })}
@@ -3303,7 +3305,7 @@ export function EventAttendanceManagePage({
               <div className={quickAddActivityTermField ? 'grid grid-cols-2 gap-x-3' : ''}>
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-[11px] font-semibold text-slate-500">이름 *</label>
+                    <label className="text-xs font-semibold text-slate-500">이름 *</label>
                     {/* 외부 참석자는 컨퍼런스 1/2차형만 받는다. 외부인을 고르면 외부 참석자 양식(이름·출석·비고)으로 바뀐다. */}
                     {isConferenceEvent && (
                       <div
@@ -3463,8 +3465,9 @@ export function EventAttendanceManagePage({
                                 className={`${STATUS_BTN} ${
                                   isCurrent ? OPTION_BTN_ACTIVE : OPTION_BTN_INACTIVE
                                 }`}
+                                title={option}
                               >
-                                {option}
+                                <span className="min-w-0 truncate">{option}</span>
                               </button>
                             );
                           })}
@@ -3757,7 +3760,7 @@ export function EventAttendanceManagePage({
                     <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
                       <table className="min-w-full w-max text-xs text-left whitespace-nowrap">
                         <thead>
-                          <tr className="bg-slate-100/90 border-b border-slate-200 text-slate-700 text-[11px] font-bold">
+                          <tr className="bg-slate-100/90 border-b border-slate-200 text-slate-700 text-xs font-bold">
                             <th className="px-3 py-2 text-center w-10"></th>
                             {tableColumnsOf(editingEvent, false).map((column) =>
                               column.kind === 'field' ? (
@@ -3793,7 +3796,7 @@ export function EventAttendanceManagePage({
                         </thead>
                         <tbody>
                           <tr className="text-slate-400">
-                            <td className="px-3 py-2 text-center text-[11px]">1</td>
+                            <td className="px-3 py-2 text-center text-xs">1</td>
                             {tableColumnsOf(editingEvent, false).map((column) => (
                               <td
                                 key={column.key}

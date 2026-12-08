@@ -423,7 +423,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                 <div>
                   <label
                     htmlFor="rule-settings-name"
-                    className="text-[11px] font-semibold text-slate-500"
+                    className="text-xs font-semibold text-slate-500"
                   >
                     규칙 제목
                   </label>
@@ -442,7 +442,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                   <div
                     className={`grid gap-3 ${metadataRule.status === 'ACTIVE' ? 'grid-cols-1' : 'grid-cols-2'}`}
                   >
-                    <label className="block text-[11px] font-semibold text-slate-500">
+                    <label className="block text-xs font-semibold text-slate-500">
                       시작일
                       <input
                         type="date"
@@ -454,7 +454,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                       />
                     </label>
                     {metadataRule.status !== 'ACTIVE' && (
-                      <label className="block text-[11px] font-semibold text-slate-500">
+                      <label className="block text-xs font-semibold text-slate-500">
                         종료일
                         <input
                           type="date"
@@ -523,7 +523,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
             <form onSubmit={handleCreateNewRule} className="flex min-h-0 flex-1 flex-col">
               <div className="min-h-0 flex-1 space-y-5 overflow-y-auto [scrollbar-gutter:stable] px-6 py-4">
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="block text-[11px] font-semibold text-slate-500">
+                  <label className="block text-xs font-semibold text-slate-500">
                     규칙명 <span className="text-rose-500">*</span>
                     <input
                       type="text"
@@ -535,7 +535,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                       className="mt-1.5 h-9 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none transition-colors hover:border-slate-300 focus:border-slate-400"
                     />
                   </label>
-                  <label className="block text-[11px] font-semibold text-slate-500">
+                  <label className="block text-xs font-semibold text-slate-500">
                     시작일 <span className="text-rose-500">*</span>
                     <input
                       type="date"
@@ -622,7 +622,7 @@ function RuleSectionTable({
     <section className="space-y-2">
       <div className="flex items-baseline gap-2">
         <h4 className="text-sm font-normal text-slate-900">{section.title}</h4>
-        {section.scope && <span className="text-[11px] text-slate-400">{section.scope}</span>}
+        {section.scope && <span className="text-xs text-slate-400">{section.scope}</span>}
       </div>
       {/* 표와 기준 설명을 나란히 둔다. 패널이 좁으면 설명이 표 아래로 내려간다. */}
       <div className="flex flex-wrap items-start gap-x-5 gap-y-3">
@@ -711,7 +711,7 @@ function RuleSectionTable({
           </table>
         </div>
         {section.notes && (
-          <ul className="min-w-[220px] flex-1 list-disc space-y-1 pl-4 pt-1 text-[11px] leading-relaxed text-slate-500">
+          <ul className="min-w-[220px] flex-1 list-disc space-y-1 pl-4 pt-1 text-xs leading-relaxed text-slate-500">
             {section.notes.map((note) => (
               <li key={note}>{note}</li>
             ))}
@@ -719,7 +719,7 @@ function RuleSectionTable({
         )}
       </div>
       {section.footnotes && (
-        <ul className="space-y-0.5 text-[11px] text-slate-400">
+        <ul className="space-y-0.5 text-xs text-slate-400">
           {section.footnotes.map((note) => (
             <li key={note}>· {note}</li>
           ))}

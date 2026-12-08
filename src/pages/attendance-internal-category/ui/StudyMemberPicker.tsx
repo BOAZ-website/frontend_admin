@@ -21,7 +21,7 @@ interface StudyMemberPickerProps {
 }
 
 const TAG_BASE =
-  'cursor-pointer rounded-sm border px-2 py-1 text-[11px] font-semibold transition-colors';
+  'cursor-pointer rounded-sm border px-2 py-1 text-xs font-semibold transition-colors';
 const TAG_ON = 'border-[#1E6F94] bg-[#1E6F94] text-white';
 const TAG_OFF = 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50';
 const ROW_GRID =
@@ -91,11 +91,11 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
       <div className="space-y-2 rounded-sm border border-slate-200 bg-slate-50 p-2.5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-slate-500">기수</span>
+            <span className="text-xs font-semibold text-slate-500">기수</span>
             <TermSelect value={term} terms={availableTerms} onChange={setTerm} />
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-slate-500">부문</span>
+            <span className="text-xs font-semibold text-slate-500">부문</span>
             {trackOptions.map((track) => (
               <button
                 key={track}
@@ -120,7 +120,7 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
             type="button"
             disabled={!hasUnselected}
             onClick={() => onChange(addMembers(value, filtered))}
-            className="shrink-0 cursor-pointer rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-white"
+            className="shrink-0 cursor-pointer rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-white"
           >
             전체 선택
           </button>
@@ -133,7 +133,7 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
         >
           <div
             role="row"
-            className={`${ROW_GRID} sticky top-0 z-[1] border-b border-slate-200 bg-slate-100 py-1.5 text-[11px] font-semibold text-slate-500`}
+            className={`${ROW_GRID} sticky top-0 z-[1] border-b border-slate-200 bg-slate-100 py-1.5 text-xs font-semibold text-slate-500`}
           >
             <span role="columnheader" aria-label="선택" />
             <span role="columnheader">이름</span>
@@ -175,7 +175,7 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
                       event.stopPropagation();
                       onChange(toggleMember(value, user));
                     }}
-                    className={`flex h-3.5 w-3.5 cursor-pointer items-center justify-center rounded-sm border text-[9px] ${
+                    className={`flex h-3.5 w-3.5 cursor-pointer items-center justify-center rounded-sm border text-xs leading-none ${
                       isMember
                         ? 'border-slate-400 bg-slate-300 text-slate-800'
                         : 'border-slate-300 bg-white'
@@ -204,7 +204,7 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
                       event.stopPropagation();
                       onChange(toggleLeader(value, user));
                     }}
-                    className={`cursor-pointer rounded-sm border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                    className={`cursor-pointer rounded-sm border px-2 py-0.5 text-xs font-semibold transition-colors ${
                       isLeader
                         ? TAG_ON
                         : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700'
@@ -223,7 +223,7 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
             {orderedMembers.map((member) => (
               <span
                 key={member.id}
-                className="inline-flex items-center gap-1 rounded-sm border border-slate-300 bg-white py-0.5 pl-2 pr-1 text-[11px] font-semibold text-slate-700"
+                className="inline-flex items-center gap-1 rounded-sm border border-slate-300 bg-white py-0.5 pl-2 pr-1 text-xs font-semibold text-slate-700"
               >
                 {member.id === value.leaderId && (
                   <span aria-label="스터디장" className="text-black">

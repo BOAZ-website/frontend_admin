@@ -48,7 +48,7 @@ export function TermSelect({ value, terms, onChange }: TermSelectProps) {
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex min-w-[4.5rem] cursor-pointer items-center justify-between gap-1.5 rounded-sm border border-slate-300 bg-white py-1 pl-2 pr-1.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:border-slate-400 focus-visible:outline-none"
+        className="flex min-w-[4.5rem] cursor-pointer items-center justify-between gap-1.5 rounded-sm border border-slate-300 bg-white py-1 pl-2 pr-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:border-slate-400 focus-visible:outline-none"
       >
         {value === null ? '전체' : `${value}기`}
         <ChevronDown size={12} className="text-slate-400" />
@@ -66,7 +66,7 @@ export function TermSelect({ value, terms, onChange }: TermSelectProps) {
                 <button
                   type="button"
                   onClick={() => select(option.term)}
-                  className={`flex w-full cursor-pointer items-center justify-between gap-2 px-2 py-1 text-left text-[11px] font-semibold transition-colors ${
+                  className={`flex w-full cursor-pointer items-center justify-between gap-2 px-2 py-1 text-left text-xs font-semibold transition-colors ${
                     isSelected ? 'bg-[#1E6F94] text-white' : 'text-slate-700 hover:bg-slate-100'
                   }`}
                 >
