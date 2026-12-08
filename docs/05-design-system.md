@@ -197,7 +197,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 
 | 항목 | 내용 |
 | --- | --- |
-| 기준 | 서류 평가 앱 `main`의 최신 커밋(2026-12-08 확인 bd1db6e, BOAZ-website/frontend_recruiting_admin#78 머지 뒤). 배포본이 아니라 `main` 최신을 기준으로 함(배포본은 `main`보다 늦을 수 있음). 머지 전 브랜치(PR 등)의 값은 쓰지 않음. 서류 평가 앱이 보관되기 전(2026-12-25까지) `main`의 스타일 파일이 바뀌면 이 절의 값과 출처 줄을 다시 맞춤. 출처 줄은 d49fae3에 맞춤(#115). bd1db6e는 문항 구분선 위치와 가로 스크롤 표 포커스 선 규칙만 더해, 6절 표의 값은 그대로임. **보관 뒤에는 이 절이 정본이고 서류 평가 앱과 동기화하지 않음** |
+| 기준 | 서류 평가 앱 `main`의 최신 커밋(2026-12-08 확인 bd1db6e, BOAZ-website/frontend_recruiting_admin#78 머지 뒤). 배포본이 아니라 `main` 최신을 기준으로 함(배포본은 `main`보다 늦을 수 있음). 머지 전 브랜치(PR 등)의 값은 쓰지 않음. 서류 평가 앱이 보관되기 전(2026-12-25까지) `main`의 스타일 파일이 바뀌면 이 절의 값과 출처 줄을 다시 맞춤. 출처 줄은 bd1db6e에 맞춤(#115). 출처 줄은 모두 서류 평가 앱 파일의 줄이고, 관리자 콘솔 파일 줄은 "(관리자 콘솔)"을 붙임. **보관 뒤에는 이 절이 정본이고 서류 평가 앱과 동기화하지 않음** |
 | 서류 평가 앱과 다르게 두는 것 | 아래 "예외" 표의 항목만. 그 밖에는 서류 평가 앱 값을 그대로 씀 |
 | 출처 표기 | 값마다 서류 평가 앱의 파일·줄을 적음(`App.tsx`는 `src/app/App.tsx`, `review-design.css`는 `src/app/styles/review-design.css`, `index.css`는 `src/app/styles/index.css`). 두 저장소에 같은 이름의 파일이 있으므로, 표시가 없는 출처는 모두 서류 평가 앱 파일임. 관리자 콘솔 파일은 "(관리자 콘솔)"을 붙이거나 "관리자 콘솔(2026-12-01)" 열에 적음 |
 | 적용 | 색 변수·`--radius`·화면 공통 영역(사이드바·상단바)·공통 조각·키보드 포커스는 #114, 서류 평가 탭은 #115, 출결·시스템 및 계정 화면은 #116 |
@@ -251,8 +251,8 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 전체 바탕 | `bg-[#f8fafc]`(`slate-50`) | `App.tsx:619` |
 | 카드·팝업·사이드바·상단바 바탕 | `bg-white` `#ffffff` | `App.tsx:626`, `:756` |
 | 본문 글자 | `slate-900` `#0f172a`(17.85:1) | `App.tsx:603` |
-| 보조 글자, 밑줄 탭 막대 | `slate-500` `#64748b`(4.76:1, `#f8fafc` 위 4.55:1) | `App.tsx:587`, `review-design.css:952` |
-| 메뉴 글자, 글자 버튼 | `slate-600` `#475569`(7.58:1) | `App.tsx:604`, `review-design.css:1331` |
+| 보조 글자, 밑줄 탭 막대 | `slate-500` `#64748b`(4.76:1, `#f8fafc` 위 4.55:1) | `App.tsx:587`, `review-design.css:973` |
+| 메뉴 글자, 글자 버튼 | `slate-600` `#475569`(7.58:1) | `App.tsx:604`, `review-design.css:1353` |
 | 구분선·카드 테두리 | `slate-200` `#e2e8f0`. 사이드바 오른쪽은 40%, 상단바 아래는 80% 투명도 | `App.tsx:627`, `:701`, `:756` |
 | 보조 면(현재 메뉴, 표 머리글, 배지 바탕) | `slate-100` `#f1f5f9`. 마우스 올림은 `slate-100/70` | `App.tsx:603`, `:604` |
 | 현재 메뉴 표시선 | `slate-700` `#334155`(`#f1f5f9` 위 9.45:1) | `App.tsx:603` |
@@ -264,14 +264,14 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 서류 평가 탭 테두리 | `#e6e6e9` | `review-design.css:28` |
 | 서류 평가 탭 입력칸 | 바탕 `#fafafa`, 테두리 `#e6e6e9`(바탕 대비 1.19:1, 서류 평가 앱과 같음, 6-7절 대비 예외) | `review-design.css:50`–`:53` |
 | 서류 평가 탭 버튼 | 마우스 올림 바탕 `#f5f5f6`. 선택된 버튼 바탕 `#ededf0`, 테두리 `#cccccc` | `review-design.css:41`–`:48` |
-| 판정: 합격 | 글자 `#0f5132`, 바탕 `#def2e6`(8.0:1), 테두리 `#b6e3c9` | `review-design.css:671`–`:675` |
-| 판정: 보류 | 글자 `#7c4a03`, 바탕 `#fef3c7`(6.65:1), 테두리 `#fde68a` | `review-design.css:676`–`:680` |
-| 판정: 불합격 | 글자 `#8a1c32`, 바탕 `#fce4e6`(7.58:1), 테두리 `#f8b4bc` | `review-design.css:681`–`:685` |
-| 알림·말풍선 바탕 | `slate-800` `#1e293b`. 위 글자 `#ffffff`(14.63:1) | `src/shared/ui/Toast.tsx:21`, `review-design.css:1392` |
+| 판정: 합격 | 글자 `#0f5132`, 바탕 `#def2e6`(8.0:1), 테두리 `#b6e3c9` | `review-design.css:692`–`:696` |
+| 판정: 보류 | 글자 `#7c4a03`, 바탕 `#fef3c7`(6.65:1), 테두리 `#fde68a` | `review-design.css:697`–`:701` |
+| 판정: 불합격 | 글자 `#8a1c32`, 바탕 `#fce4e6`(7.58:1), 테두리 `#f8b4bc` | `review-design.css:702`–`:706` |
+| 알림·말풍선 바탕 | `slate-800` `#1e293b`. 위 글자 `#ffffff`(14.63:1) | `src/shared/ui/Toast.tsx:21`, `review-design.css:1405` |
 | 출결·시스템 및 계정 화면 표 안 상태 글자 색, 열 머리 색 | 관리자 콘솔의 2026-12-01 기준 구현 유지(E4). 대비 기준에 못 미치는 색만 올림(예: '미정' `slate-400` → `slate-500`, R12-19) | `src/pages/attendance-scores/ui/ScoresPage.tsx:161`(관리자 콘솔) |
 
 - 서류 평가 탭(`.evaluation-page`)은 위 표의 "서류 평가 탭" 값으로 `--foreground`·`--muted-foreground`를 덮어쓰고 글자·바탕·테두리 클래스를 일괄로 바꾼다. 서류 평가 앱과 같은 방식이다(`review-design.css:2`–`:6`).
-- 판정 색은 판정 버튼(`.review-choices`)과 표 열 머리(`review-design.css:192`–`:200`)에 쓴다. 관리자 콘솔 출결 화면의 상태 칩과 같은 색이다(`review-design.css:664` 주석). 상태는 색만으로 구분하지 않는다(6-7절).
+- 판정 색은 판정 버튼(`.review-choices`)과 표 열 머리(`review-design.css:200`–`:208`)에 쓴다. 관리자 콘솔 출결 화면의 상태 칩과 같은 색이다(`review-design.css:685` 주석). 상태는 색만으로 구분하지 않는다(6-7절).
 - 밝은 회색: `#94a3b8`(`slate-400`)와 그보다 밝은 회색은 읽는 글자에 쓰지 않는다. 읽는 글자의 가장 밝은 색은 `slate-500`(서류 평가 탭 안은 `#73757b`)다.
 - 2026-12-07 기준 관리자 콘솔 `theme.css`의 역할 변수는 서류 평가 앱과 같다. 화면에 남은 `sky-*`·`blue-*`·`rose-*` 등은 #114~#116에서 이 표의 클래스로 바꾼다.
 
@@ -284,9 +284,9 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 입력칸, 버튼, 드롭다운(공용 조각) | `rounded-sm`(6.5px) | `src/shared/ui/SelectDropdown.tsx:144`, `src/app/main.tsx:21` |
 | 표, 카드, 목록 상자, 알림 | `rounded-md`(8.5px) | `src/shared/ui/SelectDropdown.tsx:168`, `src/shared/ui/Toast.tsx:47` |
 | 팝업 창, 사이드바 메뉴 항목, 떠 있는 사이드바 | `rounded-lg`(10.5px) | `App.tsx:601`, `:701` |
-| 배지 원형 표시, 프로필 사진, 현재 메뉴 표시선, 밑줄 탭 막대 | `rounded-full` | `review-design.css:589`, `App.tsx:141`, `:603` |
-| 서류 평가 탭 전용 조각(`.css`) | 서류 평가 앱 값 그대로: 버튼·입력칸 8px, 작은 표시(태그·상태 요약 상자·빈 목록 안내·작은 도구 버튼) 6px, 체크 표시·말풍선·표 안 입력칸 4px, 포커스를 받는 문항 10px, 큰 패널(답변·평가 양식·목록 상자) 12px, 지원자 상세 팝업 16px, 평가 도구 줄의 공용 버튼·입력칸 0.25rem(3.5px) | `review-design.css:39`, `:53`, `:87`, `:117`, `:240`, `:267`, `:291`, `:318`, `:405`, `:425`, `:604`, `:820`, `:863`, `:1391` |
-| 그림자 | 드롭다운·팝업처럼 떠 있는 것과 사이드바(옅은 그림자)에만 씀. 서류 평가 화면 안 카드·표·패널은 그림자를 끔 | `review-design.css:32`(그림자 끔), `:137`(드롭다운), `:241`(상세 팝업), `App.tsx:626`(사이드바) |
+| 배지 원형 표시, 프로필 사진, 현재 메뉴 표시선, 밑줄 탭 막대 | `rounded-full` | `review-design.css:610`, `App.tsx:141`, `:603` |
+| 서류 평가 탭 전용 조각(`.css`) | 서류 평가 앱 값 그대로: 버튼·입력칸 8px, 작은 표시(태그·상태 요약 상자·빈 목록 안내·작은 도구 버튼) 6px, 체크 표시·말풍선·표 안 입력칸 4px, 포커스를 받는 문항 10px, 큰 패널(답변·평가 양식·목록 상자) 12px, 지원자 상세 팝업 16px, 평가 도구 줄의 공용 버튼·입력칸 0.25rem(3.5px) | `review-design.css:39`, `:53`, `:87`, `:125`, `:248`, `:275`, `:299`, `:326`, `:413`, `:433`, `:625`, `:841`, `:884`, `:1404` |
+| 그림자 | 드롭다운·팝업처럼 떠 있는 것과 사이드바(옅은 그림자)에만 씀. 서류 평가 화면 안 카드·표·패널은 그림자를 끔 | `review-design.css:32`(그림자 끔), `:145`(드롭다운), `:249`(상세 팝업), `App.tsx:626`(사이드바) |
 
 - `rounded-xl` 이상은 서류 평가 앱 화면 코드(`.tsx`)에 0곳이라 쓰지 않는다. 지원자 상세 팝업의 16px는 서류 평가 탭 `.css`에만 둔다.
 - 2026-12-06 design-system ADOPT-05-05(6.5·8.5·10.5px, `rounded-xl` 이상 금지)는 공용 조각에서는 이 절과 같고, 서류 평가 탭 전용 조각의 px 값과 사이드바 그림자(ADOPT-06-06)만 다르다. design-system `docs/wbs/50-adopt.md`를 이 절에 맞추는 일은 design-system 이슈([design-system#115](https://github.com/BOAZ-website/design-system/issues/115))로 처리한다.
@@ -296,13 +296,13 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 조각 | 값 | 출처 | 관리자 콘솔(2026-12-01) |
 | --- | --- | --- | --- |
 | 주 버튼 | 높이 `h-9`, `rounded-sm`, `slate-900` 바탕, `text-xs` semibold 흰 글자, 마우스를 올리면 한 단계 밝은 바탕 | `src/app/main.tsx:21` | 화면마다 다름(`bg-slate-900`·`bg-blue-600` 등 5종) |
-| 탭 | 밑줄 탭: `text-sm`(14px) semibold, 탭 사이 `gap-8`, 아래 테두리 `slate-200`, 선택된 탭 아래 `slate-500` 막대(기본 탭은 `h-0.5`, 기본 글자 14px에서 1.75px). 지원자 상세의 탭 줄은 탭 사이 12px, 막대 2px, 막대 끝이 각짐 | `src/pages/recruiting-evaluation/ui/SegmentedTabs.tsx:32`, `:43`, `:47`, `review-design.css:951`–`:953`, `:1458`–`:1462`, `:1490`–`:1493` | 알약 모양 탭(회색 상자 안의 흰 버튼) |
-| 글자 버튼 | 테두리·바탕 없음, 글자 버튼 색(6-3절) semibold | `review-design.css:1327`–`:1332` | 테두리 버튼 |
-| 글자 입력칸(`input` 글자형, `textarea`, `select`) | 서류 평가 탭은 6-3절 서류 평가 탭 입력칸 값, `rounded-sm`, 글자 13px 대신 `text-xs`(12px, E1). 그 밖의 화면은 흰 바탕과 `slate-200` 테두리. 오류가 난 입력칸은 테두리 `red-600`와 입력칸 아래 문구, `aria-invalid`로 알림 | `review-design.css:50`–`:56`, `:705` | 안내 글자 `slate-400`, 테두리 `slate-200` |
+| 탭 | 밑줄 탭: `text-sm`(14px) semibold, 탭 사이 `gap-8`, 아래 테두리 `slate-200`, 선택된 탭 아래 `slate-500` 막대(기본 탭은 `h-0.5`, 기본 글자 14px에서 1.75px). 지원자 상세의 탭 줄은 탭 사이 12px, 막대 2px, 막대 끝이 각짐 | `src/pages/recruiting-evaluation/ui/SegmentedTabs.tsx:32`, `:43`, `:47`, `review-design.css:972`–`:974`, `:1480`–`:1484`, `:1512`–`:1515` | 알약 모양 탭(회색 상자 안의 흰 버튼) |
+| 글자 버튼 | 테두리·바탕 없음, 글자 버튼 색(6-3절) semibold | `review-design.css:1349`–`:1354` | 테두리 버튼 |
+| 글자 입력칸(`input` 글자형, `textarea`, `select`) | 서류 평가 탭은 6-3절 서류 평가 탭 입력칸 값, `rounded-sm`, 글자 13px 대신 `text-xs`(12px, E1). 그 밖의 화면은 흰 바탕과 `slate-200` 테두리. 오류가 난 입력칸은 테두리 `red-600`와 입력칸 아래 문구, `aria-invalid`로 알림 | `review-design.css:50`–`:56`, `:726` | 안내 글자 `slate-400`, 테두리 `slate-200` |
 | 알림(Toast) | 화면 아래 가운데, `rounded-md`, `text-sm`. 성공은 어두운 바탕(6-3절) 흰 글자, 3초 뒤 사라짐. 실패는 흰 바탕·`slate-200` 테두리·`red-600` 글자이고 닫기 버튼을 누를 때까지 남음 | `src/shared/ui/Toast.tsx:17`–`:22`, `:47` | 실패는 `rose-700` 바탕 |
-| 말풍선 | 어두운 바탕(6-3절) 흰 글자, `text-xs`(12px, E1. 서류 평가 앱 11px), 4px. 서류 평가 탭 지원자 이름 말풍선은 서류 평가 앱과 같은 CSS 말풍선(`review-design.css`의 `data-tip`)이라 Esc로 닫히지 않음(6-7절, #110) | `review-design.css:1381`–`:1416` | `Tooltip.tsx` |
-| 드롭다운 목록 | 떠 있는 그림자 `0 12px 32px -14px rgba(15, 23, 42, 0.28)`, 선택지는 모서리 없음. 고른 항목은 `slate-100` 바탕과 아래 1px `slate-100` 선, 키보드·마우스로 가리킨 항목은 `slate-200` 바탕 | `review-design.css:126`–`:144` | 화면마다 다름 |
-| 키보드 포커스 | 아래 표 | `index.css:6`–`:24`, `review-design.css:58`–`:96` | 화면마다 다름: 서류 평가 탭은 2px `#555`, 그 밖은 `focus-visible:ring-slate-300` 13곳, `focus-visible:outline-slate-600` 6곳, `ring-blue-500` 6곳 등과 기본 `outline-ring/50`(`theme.css`) |
+| 말풍선 | 어두운 바탕(6-3절) 흰 글자, `text-xs`(12px, E1. 서류 평가 앱 11px), 4px. 서류 평가 탭 지원자 이름 말풍선은 서류 평가 앱과 같은 CSS 말풍선(`review-design.css`의 `data-tip`)이라 Esc로 닫히지 않음(6-7절, #110) | `review-design.css:1397`–`:1409` | `Tooltip.tsx` |
+| 드롭다운 목록 | 떠 있는 그림자 `0 12px 32px -14px rgba(15, 23, 42, 0.28)`, 선택지는 모서리 없음. 고른 항목은 `slate-100` 바탕과 아래 1px `slate-100` 선, 키보드·마우스로 가리킨 항목은 `slate-200` 바탕 | `review-design.css:134`–`:152` | 화면마다 다름 |
+| 키보드 포커스 | 아래 표 | `index.css:6`–`:24`, `review-design.css:58`–`:104` | 화면마다 다름: 서류 평가 탭은 2px `#555`, 그 밖은 `focus-visible:ring-slate-300` 13곳, `focus-visible:outline-slate-600` 6곳, `ring-blue-500` 6곳 등과 기본 `outline-ring/50`(`theme.css`) |
 | 표 | 서류 평가 탭은 서류 평가 표, 출결·시스템 및 계정 화면은 화면마다 지금 표 스타일 그대로(6-6절) | 6-6절 | - |
 
 **키보드 포커스** (서류 평가 앱 방식)
@@ -315,8 +315,8 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 그 밖의 버튼 | Tab으로 왔을 때만 안쪽 1px `slate-400` 선. 연한 바탕(`slate-100` 70%)은 서류 평가 탭(`review-design.css`)과 사이드바·상단바처럼 바탕을 정한 곳에만 둠. 앱 전체 규칙으로 바탕을 덮으면 `style`로 바탕을 준 버튼이나 색 있는 영역 안 버튼의 글자가 안 보이게 되기 때문(PR #119 리뷰) | `review-design.css:73`–`:85`, `index.css`(관리자 콘솔) |
 | 주 버튼 | Tab으로 왔을 때 바깥 2px `slate-400` 선(`ring-2`) | `src/app/main.tsx:21` |
 | 사이드바 메뉴, 상단바 로그아웃 | Tab으로 왔을 때만 바깥 1px `slate-400` 선(`ring-1`)과 `slate-100` 70% 바탕 | `App.tsx:601`, `:788` |
-| 포커스를 받는 영역(문항, 인적사항 묶음) | 버튼과 같은 선·바탕, `rounded-md` | `review-design.css:86`–`:90` |
-| 서류 평가 표 행(`tr`) | 선 없이 `slate-100` 바탕만(6-6절 "행"). 관리자 콘솔 앱 전체 포커스 규칙(안쪽 1px 선)은 서류 평가 탭(`.evaluation-page`) 안에 걸지 않으므로, 서류 평가 탭은 서류 평가 앱 `review-design.css`의 포커스 규칙만 씀(이름·글자 버튼은 바깥 1px 선 하나) | `review-design.css:225`–`:227`, `index.css:14`–`:30`(관리자 콘솔) |
+| 포커스를 받는 영역(문항, 인적사항 묶음) | 버튼과 같은 선·바탕, `rounded-md` | `review-design.css:86`–`:98` |
+| 서류 평가 표 행(`tr`) | 선 없이 `slate-100` 바탕만(6-6절 "행"). 관리자 콘솔 앱 전체 포커스 규칙(안쪽 1px 선)은 서류 평가 탭(`.evaluation-page`) 안에 걸지 않으므로, 서류 평가 탭은 서류 평가 앱 `review-design.css`의 포커스 규칙만 씀(이름·글자 버튼은 바깥 1px 선 하나) | `review-design.css:233`–`:235`, `index.css:14`–`:30`(관리자 콘솔) |
 | Windows 고대비 모드(`forced-colors: active`) | 입력칸을 포함한 모든 요소에 1px `CanvasText` 윤곽선을 되살림. 이 모드에서는 `box-shadow`와 바탕색이 지워지기 때문. 서류 평가 앱은 서류 평가 탭 입력칸에서 `.evaluation-page :is(input, select, textarea):focus`의 `outline: none !important`가 이 규칙보다 우선해 윤곽선이 사라지므로, 관리자 콘솔은 #114에서 이 우선순위를 고쳐 입력칸에도 윤곽선이 보이게 함 | `index.css:18`–`:24`, `review-design.css:60`–`:63` |
 | 알림 안 닫기 버튼 | 다른 버튼과 같은 안쪽 1px `slate-400` 선과 연한 바탕. 서류 평가 앱 코드의 `focus-visible:outline-red-600!`은 전역 `outline: none`에 가려 그려지지 않으므로 관리자 콘솔은 그 클래스를 두지 않음 | `src/shared/ui/Toast.tsx:56`, `index.css:9`–`:12` |
 
@@ -339,7 +339,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 본문 칸 | 12px, 위아래 6px, 가운데 정렬. 글자 값 열(이름·학교·전공·이메일 등)은 머리·본문 모두 왼쪽 정렬 |
 | 행 | 높이 50px, 행 사이·칸 사이 `slate-200` 1px 선, 마우스 올림 `#f8fafc` 70%, 키보드로 옮긴 행 `slate-100` 바탕 |
 | 판정 열 | 합격·보류·불합격 열 머리 글자는 6-3절 판정 글자색, 같은 열 숫자 칸은 연한 판정 바탕(`#f2faf5`, `#fffbeb`, `#fef5f6`) |
-| 출처 | `review-design.css:149`–`:232`, `:1032`–`:1055` |
+| 출처 | `review-design.css:157`–`:240`, `:1053`–`:1076` |
 
 **출결·시스템 및 계정 표(관리자 콘솔 구현 그대로)**
 
@@ -425,6 +425,7 @@ npx tsx --test tests/*.test.ts
 
 ## 변경 기록
 
+- 2026-12-08: 6절 출처 줄을 서류 평가 앱 `main` bd1db6e 기준으로 다시 맞춤(#115). 이름 말풍선 출처가 관리자 콘솔 파일 줄을 가리키던 것을 서류 평가 앱 파일 줄로 고침.
 - 2026-12-08: 서류 평가 탭 지원자 이름 말풍선이 6-7절 말풍선 기준(Esc로 닫기 등)을 아직 못 지킨다는 것과 맡을 이슈(#110)를 6-5·6-7절에 적음(#115).
 - 2026-12-08: 서류 평가 앱 `main`이 문항 구분선을 문항 영역 밖에 그리도록 바뀌어(bd1db6e) 예외 E8을 지움. 기준 커밋을 bd1db6e로 고침(#115).
 - 2026-12-08: 관리자 콘솔 앱 전체 포커스 규칙을 서류 평가 탭 안에 걸지 않게 함(이름·글자 버튼 포커스가 두 겹으로 보이던 문제). 가로로 넘치는 표 답변 상자의 포커스 선과 창 안 Tab 이동(목록 밖 요소에서 화면 순서대로 다음·앞 요소로)을 더함(#115).
