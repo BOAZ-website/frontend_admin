@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 
 import { fetchUsers } from '@/entities/user/api/usersApi';
 import {
@@ -175,13 +175,13 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
                       event.stopPropagation();
                       onChange(toggleMember(value, user));
                     }}
-                    className={`flex h-3.5 w-3.5 cursor-pointer items-center justify-center rounded-sm border text-xs leading-none ${
+                    className={`flex h-3.5 w-3.5 cursor-pointer items-center justify-center rounded-sm border ${
                       isMember
                         ? 'border-slate-400 bg-slate-300 text-slate-800'
                         : 'border-slate-300 bg-white'
                     }`}
                   >
-                    {isMember ? '✓' : ''}
+                    {isMember && <Check size={10} strokeWidth={3} aria-hidden="true" />}
                   </button>
                 </span>
                 <span

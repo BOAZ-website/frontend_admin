@@ -5160,13 +5160,15 @@ export function InternalCategoryAttendancePage({
                       >
                         <span
                           aria-hidden="true"
-                          className={`flex h-3.5 w-3.5 items-center justify-center rounded-sm border text-xs leading-none ${
+                          className={`flex h-3.5 w-3.5 items-center justify-center rounded-sm border ${
                             newStudyKind === 'MENTORING'
                               ? 'border-slate-400 bg-slate-300 text-slate-900'
                               : 'border-slate-300 bg-white'
                           }`}
                         >
-                          {newStudyKind === 'MENTORING' ? '✓' : ''}
+                          {newStudyKind === 'MENTORING' && (
+                            <Check size={10} strokeWidth={3} aria-hidden="true" />
+                          )}
                         </span>
                         멘멘스터디
                       </button>
