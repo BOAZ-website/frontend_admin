@@ -3,15 +3,12 @@ import { useState } from 'react';
 
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { FilterDropdown, type FilterDropdownOption } from '@/shared/ui/FilterDropdown';
-import { RefreshButton } from '@/shared/ui/RefreshButton';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 
 import {
-  DEFAULT_REVIEW_QUERY,
   displayValue,
   filterReviewList,
-  isFilteredReviewQuery,
   MY_EVALUATION_FILTER_LABELS,
   type MyEvaluationFilter,
   REVIEW_SORT_LABELS,
@@ -27,6 +24,7 @@ import {
   type TrackType,
 } from '../model/types';
 import { ListLoadError } from './ListLoadError';
+import { ValueText } from './ValueText';
 
 interface MyEvaluationListProps {
   fetchApplicants: () => Promise<ApplicantEvaluationDto[]>;
@@ -48,15 +46,16 @@ interface MyEvaluationListProps {
 
 // 부문은 메뉴가 정하므로 부문 열이 없다. 평가자별 상세는 상세 화면의 운영진 평가 현황에서 본다.
 // 열 너비를 고정해 판정 글자, '저장 중…'이 바뀌어도 표가 움직이지 않게 한다. 학교·전공은 남는 너비를 나눠 쓴다.
-const COLUMNS: { label: string; width?: string }[] = [
+// decision이 있는 열은 머리글을 판정 버튼과 같은 색으로 칠한다(review-design.css).
+const COLUMNS: { label: string; width?: string; decision?: 'PASS' | 'HOLD' | 'FAIL' }[] = [
   { label: '이름', width: '96px' },
   { label: '학교' },
   { label: '전공' },
   { label: '학기', width: '64px' },
   { label: '졸업 예정', width: '88px' },
-  { label: '합격', width: '64px' },
-  { label: '보류', width: '64px' },
-  { label: '불합', width: '64px' },
+  { label: '합격', width: '64px', decision: 'PASS' },
+  { label: '보류', width: '64px', decision: 'HOLD' },
+  { label: '불합', width: '64px', decision: 'FAIL' },
   { label: '총점수', width: '72px' },
   { label: '개인 평가', width: '96px' },
   { label: '최종 평가', width: '168px' },
@@ -74,14 +73,13 @@ const FINAL_FILTER_OPTIONS: readonly FilterDropdownOption<ReviewListQuery['final
   })),
 ];
 
-const FINAL_DECISION_SELECT_OPTIONS = SELECTABLE_DECISIONS.map((decision) => ({
-  value: decision,
-  label: DECISION_LABELS[decision],
-}));
-// 미정(PENDING)은 고를 수 없고, 아직 미정인 행에서만 처음 값으로 보여 준다.
-const PENDING_SELECT_OPTIONS = [
+// 최종 평가 선택지. 미정(PENDING)은 처음 값이라, 골라 두었던 판정을 미정으로 되돌리면 처음 상태와 같아진다(서류 평가 앱과 같음).
+const FINAL_DECISION_SELECT_OPTIONS = [
   { value: 'PENDING' as const, label: DECISION_LABELS.PENDING },
-  ...FINAL_DECISION_SELECT_OPTIONS,
+  ...SELECTABLE_DECISIONS.map((decision) => ({
+    value: decision,
+    label: DECISION_LABELS[decision],
+  })),
 ];
 
 /**
@@ -186,11 +184,10 @@ export function MyEvaluationList({
           <div className="review-search-group">
             <SearchInput
               ariaLabel="지원자 검색"
-              placeholder="이름·이메일·학교·전공"
+              placeholder="이름, 이메일, 학교, 전공"
               value={query.search}
               onChange={(search) => updateQuery({ search })}
             />
-            <RefreshButton isLoading={list.isLoading} onClick={list.reload} />
           </div>
         </div>
       </div>
@@ -201,8 +198,8 @@ export function MyEvaluationList({
             지원자 목록을 불러오는 중입니다.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="review-list-table review-eval-table w-full min-w-[1040px] table-fixed text-xs">
+          <div className="review-table-scroll">
+            <table className="review-list-table review-eval-table w-full table-fixed text-xs">
               <colgroup>
                 {COLUMNS.map((column) => (
                   <col key={column.label} style={{ width: column.width }} />
@@ -212,7 +209,12 @@ export function MyEvaluationList({
               <thead>
                 <tr>
                   {COLUMNS.map((column) => (
-                    <th key={column.label} scope="col" className="px-4 py-3 text-left">
+                    <th
+                      key={column.label}
+                      scope="col"
+                      data-decision={column.decision}
+                      className="px-4 py-3 text-left"
+                    >
                       {column.label}
                     </th>
                   ))}
@@ -232,22 +234,33 @@ export function MyEvaluationList({
                       onKeyDown={(event) => event.key === 'Enter' && handleOpen(applicant.id)}
                       className="cursor-pointer"
                     >
-                      <td className="px-4 font-semibold truncate">
+                      <td
+                        className="px-4 font-semibold truncate"
+                        title={applicant.name ?? undefined}
+                      >
                         {displayValue(applicant.name)}
                       </td>
                       <td className="px-4 truncate" title={applicant.university ?? undefined}>
-                        {displayValue(applicant.university)}
+                        <ValueText value={displayValue(applicant.university)} />
                       </td>
                       <td className="px-4 truncate" title={applicant.major ?? undefined}>
-                        {displayValue(applicant.major)}
+                        <ValueText value={displayValue(applicant.major)} />
                       </td>
-                      <td className="px-4">{displayValue(applicant.last_semester)}</td>
+                      <td className="px-4">
+                        <ValueText value={displayValue(applicant.last_semester)} />
+                      </td>
                       <td className="px-4 whitespace-nowrap">
-                        {displayValue(applicant.graduation_date)}
+                        <ValueText value={displayValue(applicant.graduation_date)} />
                       </td>
-                      <td className="px-4">{applicant.pass_count}</td>
-                      <td className="px-4">{applicant.hold_count}</td>
-                      <td className="px-4">{applicant.fail_count}</td>
+                      <td data-decision="PASS" className="px-4">
+                        {applicant.pass_count}
+                      </td>
+                      <td data-decision="HOLD" className="px-4">
+                        {applicant.hold_count}
+                      </td>
+                      <td data-decision="FAIL" className="px-4">
+                        {applicant.fail_count}
+                      </td>
                       <td className="px-4">{applicant.total_score}</td>
                       <td className="px-4 whitespace-nowrap">
                         {applicant.my_decision === null
@@ -257,28 +270,24 @@ export function MyEvaluationList({
                       <td className="px-4 whitespace-nowrap">
                         {canWriteFinalDecision ? (
                           // 행을 누르거나 Enter를 치면 상세가 열리므로 판정 고르기·저장 클릭과 키 입력은 행으로 올려 보내지 않는다.
+                          // 드롭다운은 칸 너비를 채운다. 열이 비율대로 넓어져도 칸 안에서 떠 보이지 않는다.
                           <div
-                            className="flex items-center gap-2"
+                            className="grid"
                             onClick={(event) => event.stopPropagation()}
                             onKeyDown={(event) => event.stopPropagation()}
                           >
                             <SelectDropdown
                               ariaLabel={`${displayValue(applicant.name)} 최종 평가`}
                               value={finalDraftOf(applicant)}
-                              options={
-                                finalDraftOf(applicant) === 'PENDING'
-                                  ? PENDING_SELECT_OPTIONS
-                                  : FINAL_DECISION_SELECT_OPTIONS
-                              }
+                              options={FINAL_DECISION_SELECT_OPTIONS}
                               disabled={savingFinalIds.includes(applicant.id)}
                               onChange={(decision) => void handleChangeFinal(applicant, decision)}
-                              buttonClassName="h-[30px] w-20"
+                              buttonClassName="h-[30px] w-full"
                             />
                           </div>
                         ) : (
-                          <span className="review-tag">
-                            {DECISION_LABELS[applicant.final_decision]}
-                          </span>
+                          // 바꿀 권한이 없으면 개인 평가 칸처럼 글자로만 보여 준다.
+                          DECISION_LABELS[applicant.final_decision]
                         )}
                       </td>
                       {/* 행을 누르면 평가 화면이 열린다는 표시. 꾸밈이라 화면 읽기 프로그램은 건너뛴다. */}
@@ -302,18 +311,7 @@ export function MyEvaluationList({
             {submitted.length === 0 ? (
               <p>평가할 제출 완료 지원서가 없습니다.</p>
             ) : (
-              <>
-                <p>조건에 맞는 지원자가 없습니다.</p>
-                {isFilteredReviewQuery(query) && (
-                  <button
-                    type="button"
-                    onClick={() => onQueryChange({ ...DEFAULT_REVIEW_QUERY, sort: query.sort })}
-                    className="px-4"
-                  >
-                    필터 초기화
-                  </button>
-                )}
-              </>
+              <p>조건에 맞는 지원자가 없습니다.</p>
             )}
           </div>
         )}

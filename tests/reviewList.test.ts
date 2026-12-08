@@ -4,7 +4,6 @@ import test from 'node:test';
 import {
   DEFAULT_REVIEW_QUERY,
   filterReviewList,
-  isFilteredReviewQuery,
 } from '../src/pages/recruiting-evaluation/model/applicantList';
 import {
   aggregateEvaluations,
@@ -64,11 +63,6 @@ test('합격 평가 많은순은 합격 수, 같으면 총점이 큰 순이고 �
         (a.total_score === b.total_score && a.pass_count >= b.pass_count),
     );
   }
-});
-
-test('정렬만 바꾸면 필터 초기화 대상이 아니고 최종 판정 필터를 바꾸면 대상이다', () => {
-  assert.equal(isFilteredReviewQuery({ ...DEFAULT_REVIEW_QUERY, sort: 'TOTAL_SCORE_DESC' }), false);
-  assert.equal(isFilteredReviewQuery({ ...DEFAULT_REVIEW_QUERY, finalDecision: 'HOLD' }), true);
 });
 
 test('로그인한 평가자는 id로 찾아 맨 위에 두고 나머지는 원래 순서를 지킨다', () => {
