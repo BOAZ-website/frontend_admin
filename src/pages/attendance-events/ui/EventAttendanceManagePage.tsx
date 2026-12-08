@@ -2790,7 +2790,9 @@ export function EventAttendanceManagePage({
                                         }`}
                                         title={option}
                                       >
-                                        <span className="min-w-0 truncate">{option}</span>
+                                        <span className="line-clamp-2 min-w-0 break-keep whitespace-normal">
+                                          {option}
+                                        </span>
                                       </button>
                                     );
                                   })}
@@ -2890,7 +2892,9 @@ export function EventAttendanceManagePage({
                                         }`}
                                         title={option.label}
                                       >
-                                        <span className="min-w-0 truncate">{option.label}</span>
+                                        <span className="line-clamp-2 min-w-0 break-keep whitespace-normal">
+                                          {option.label}
+                                        </span>
                                       </button>
                                     );
                                   })}
@@ -3467,7 +3471,9 @@ export function EventAttendanceManagePage({
                                 }`}
                                 title={option}
                               >
-                                <span className="min-w-0 truncate">{option}</span>
+                                <span className="line-clamp-2 min-w-0 break-keep whitespace-normal">
+                                  {option}
+                                </span>
                               </button>
                             );
                           })}
