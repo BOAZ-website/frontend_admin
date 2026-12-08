@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Dispatch, SetStateAction } from 'react';
+import type { Dispatch, ReactElement, SetStateAction } from 'react';
 import {
   Check,
   ChevronDown,
@@ -132,6 +132,23 @@ const STATUS_BTN_GROUP =
   'inline-flex shrink-0 gap-0.5 p-0.5 rounded-md bg-slate-100/90 border border-slate-200/60 shadow-2xs select-none';
 const STATUS_BTN =
   'inline-flex h-[28px] w-[64px] shrink-0 items-center justify-center gap-1 rounded-md px-1 text-xs leading-none whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300';
+
+/** 64px 버튼 두 줄에 다 들어가지 않을 수 있는 긴 출결 이름(9자 이상)의 최소 글자 수. */
+const OPTION_TOOLTIP_MIN_LENGTH = 9;
+
+/**
+ * 사용자가 정한 출결 이름 버튼. 긴 이름은 두 줄에서 잘릴 수 있으므로,
+ * 마우스를 올리거나 키보드로 버튼에 오면 뜨는 말풍선으로 전체 이름을 보인다(브라우저 title은 키보드 포커스에 뜨지 않음).
+ */
+function withOptionTooltip(key: string, label: string, button: ReactElement) {
+  return label.length >= OPTION_TOOLTIP_MIN_LENGTH ? (
+    <Tooltip key={key} label={label} side="top">
+      {button}
+    </Tooltip>
+  ) : (
+    button
+  );
+}
 
 /**
  * 회원 정보(이름·기수·부문)처럼 고칠 수 없는 칸. 수정 중에 누르면 안내를 띄운다.
@@ -2767,7 +2784,9 @@ export function EventAttendanceManagePage({
                                 >
                                   {(cf.options ?? []).map((option) => {
                                     const isCurrent = val === option;
-                                    return (
+                                    return withOptionTooltip(
+                                      option,
+                                      option,
                                       <button
                                         key={option}
                                         type="button"
@@ -2788,12 +2807,11 @@ export function EventAttendanceManagePage({
                                         className={`${STATUS_BTN} ${
                                           isCurrent ? OPTION_BTN_ACTIVE : OPTION_BTN_INACTIVE
                                         }`}
-                                        title={option}
                                       >
                                         <span className="line-clamp-2 min-w-0 break-keep wrap-break-word whitespace-normal">
                                           {option}
                                         </span>
-                                      </button>
+                                      </button>,
                                     );
                                   })}
                                 </div>
@@ -2877,7 +2895,9 @@ export function EventAttendanceManagePage({
                                 >
                                   {column.options.map((option) => {
                                     const isCurrent = customStatusIn(att) === option.code;
-                                    return (
+                                    return withOptionTooltip(
+                                      option.code,
+                                      option.label,
                                       <button
                                         key={option.code}
                                         type="button"
@@ -2890,12 +2910,11 @@ export function EventAttendanceManagePage({
                                         className={`${STATUS_BTN} ${
                                           isCurrent ? OPTION_BTN_ACTIVE : OPTION_BTN_INACTIVE
                                         }`}
-                                        title={option.label}
                                       >
                                         <span className="line-clamp-2 min-w-0 break-keep wrap-break-word whitespace-normal">
                                           {option.label}
                                         </span>
-                                      </button>
+                                      </button>,
                                     );
                                   })}
                                   <button
@@ -3459,7 +3478,9 @@ export function EventAttendanceManagePage({
                         <div role="radiogroup" aria-label={cf.label} className={STATUS_BTN_GROUP}>
                           {(cf.options ?? []).map((option) => {
                             const isCurrent = currentVal === option;
-                            return (
+                            return withOptionTooltip(
+                              option,
+                              option,
                               <button
                                 key={option}
                                 type="button"
@@ -3469,12 +3490,11 @@ export function EventAttendanceManagePage({
                                 className={`${STATUS_BTN} ${
                                   isCurrent ? OPTION_BTN_ACTIVE : OPTION_BTN_INACTIVE
                                 }`}
-                                title={option}
                               >
                                 <span className="line-clamp-2 min-w-0 break-keep wrap-break-word whitespace-normal">
                                   {option}
                                 </span>
-                              </button>
+                              </button>,
                             );
                           })}
                         </div>
