@@ -2790,7 +2790,7 @@ export function EventAttendanceManagePage({
                                         }`}
                                         title={option}
                                       >
-                                        <span className="line-clamp-2 min-w-0 break-keep whitespace-normal">
+                                        <span className="line-clamp-2 min-w-0 break-keep wrap-break-word whitespace-normal">
                                           {option}
                                         </span>
                                       </button>
@@ -2892,7 +2892,7 @@ export function EventAttendanceManagePage({
                                         }`}
                                         title={option.label}
                                       >
-                                        <span className="line-clamp-2 min-w-0 break-keep whitespace-normal">
+                                        <span className="line-clamp-2 min-w-0 break-keep wrap-break-word whitespace-normal">
                                           {option.label}
                                         </span>
                                       </button>
@@ -3471,7 +3471,7 @@ export function EventAttendanceManagePage({
                                 }`}
                                 title={option}
                               >
-                                <span className="line-clamp-2 min-w-0 break-keep whitespace-normal">
+                                <span className="line-clamp-2 min-w-0 break-keep wrap-break-word whitespace-normal">
                                   {option}
                                 </span>
                               </button>
