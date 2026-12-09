@@ -570,7 +570,7 @@ export function InputPage({
               {studyDisplayName(team)}
             </h4>
             {team.leaderName && (
-              <p className="text-[11px] text-slate-500 font-medium">스터디장: {team.leaderName}</p>
+              <p className="text-xs text-slate-500 font-medium">스터디장: {team.leaderName}</p>
             )}
           </div>
           <ChevronRight
@@ -1071,7 +1071,7 @@ export function InputPage({
                   <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                     내 담당 팀
                   </span>
-                  <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                  <span className="px-1.5 py-0.2 rounded text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">
                     HOST 전용
                   </span>
                 </div>
@@ -1088,7 +1088,7 @@ export function InputPage({
                   <p className="text-xs font-bold text-slate-800">
                     {isAdv ? '개설된 팀이 없습니다' : '등록된 스터디가 없습니다'}
                   </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-400 mt-0.5">
                     {isAdv
                       ? 'ADV 출결 관리에서 팀을 개설해 주세요.'
                       : '스터디 출결 관리에서 스터디를 생성해 주세요.'}
@@ -1134,7 +1134,7 @@ export function InputPage({
                                     {studyDisplayName(team)}
                                   </h4>
                                   {team.leaderName && (
-                                    <p className="text-[11px] text-slate-500 font-medium">
+                                    <p className="text-xs text-slate-500 font-medium">
                                       팀장: {team.leaderName}
                                     </p>
                                   )}
@@ -1163,18 +1163,18 @@ export function InputPage({
                   .filter((group) => group.label !== '멘멘 스터디' || termPeriod === '방학')
                   .map((group) => (
                     <section key={group.label} className="space-y-2.5">
-                      <h3 className="px-1 text-[11px] font-bold text-slate-400 select-none">
+                      <h3 className="px-1 text-xs font-bold text-slate-400 select-none">
                         {group.label}
                       </h3>
                       {group.label === '멘멘 스터디' ? (
                         <div className="space-y-4 pl-2">
                           {mentoringTrackGroups.map((trackGroup) => (
                             <div key={trackGroup.label} className="space-y-2">
-                              <h4 className="px-1 text-[11px] font-bold text-slate-500 select-none">
+                              <h4 className="px-1 text-xs font-bold text-slate-500 select-none">
                                 {trackGroup.label}
                               </h4>
                               {trackGroup.teams.length === 0 ? (
-                                <p className="px-1 py-1 text-[11px] text-slate-400">
+                                <p className="px-1 py-1 text-xs text-slate-400">
                                   등록된 스터디가 없습니다.
                                 </p>
                               ) : (
@@ -1186,7 +1186,7 @@ export function InputPage({
                           ))}
                         </div>
                       ) : group.teams.length === 0 ? (
-                        <div className="rounded-md border border-dashed border-slate-200 bg-slate-50/50 px-3 py-4 text-center text-[11px] text-slate-400">
+                        <div className="rounded-md border border-dashed border-slate-200 bg-slate-50/50 px-3 py-4 text-center text-xs text-slate-400">
                           등록된 {group.label}가 없습니다.
                         </div>
                       ) : (
@@ -1276,7 +1276,7 @@ export function InputPage({
                       {currentStudy ? studyDisplayName(currentStudy) : selectedTeamName}
                     </h3>
                     {isHost && (
-                      <span className="shrink-0 px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shadow-2xs">
+                      <span className="shrink-0 px-2.5 py-0.5 rounded-md text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 shadow-2xs">
                         HOST 담당 팀
                       </span>
                     )}
@@ -1290,7 +1290,7 @@ export function InputPage({
                         <span>제출 완료</span>
                         {(rec?.submittedAt ||
                           (weekNum === 1 ? '2026-08-04 21:15' : '2026-08-11 20:47')) && (
-                          <span className="text-[11px] font-normal tabular-nums text-slate-400">
+                          <span className="text-xs font-normal tabular-nums text-slate-400">
                             {formatSubmittedAt(
                               rec?.submittedAt ||
                                 (weekNum === 1 ? '2026-08-04 21:15' : '2026-08-11 20:47'),
@@ -1317,7 +1317,7 @@ export function InputPage({
                         <div className="inline-flex h-8 items-center gap-2 text-xs text-slate-700 select-none">
                           <span className="font-semibold">제출 완료</span>
                           {rec?.submittedAt && (
-                            <span className="border-l border-slate-200 pl-2 text-[11px] font-normal tabular-nums text-slate-400">
+                            <span className="border-l border-slate-200 pl-2 text-xs font-normal tabular-nums text-slate-400">
                               {formatSubmittedAt(rec.submittedAt)}
                             </span>
                           )}
@@ -1417,7 +1417,7 @@ export function InputPage({
                                 e.stopPropagation();
                                 fileInputRef.current?.click();
                               }}
-                              className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium text-slate-600 transition-colors hover:bg-white hover:text-slate-900"
+                              className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-slate-600 transition-colors hover:bg-white hover:text-slate-900"
                               title="사진 변경"
                             >
                               <Upload size={11} aria-hidden="true" />
@@ -1549,7 +1549,7 @@ export function InputPage({
                 <div className="py-10 text-center bg-slate-50 rounded-md border border-dashed border-slate-200 space-y-2">
                   <Users size={28} className="mx-auto text-slate-300" />
                   <p className="text-xs font-bold text-slate-700">아직 등록된 팀원이 없습니다</p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-xs text-slate-500">
                     {isAdv
                       ? '팀 개설 시 등록된 팀원 명단이 표시됩니다.'
                       : '스터디 생성 시 선택한 스터디원 명단이 표시됩니다.'}
@@ -1563,7 +1563,7 @@ export function InputPage({
                       style={tableMinWidth > 0 ? { minWidth: `${tableMinWidth}px` } : undefined}
                     >
                       <thead className="bg-slate-50/80 select-none">
-                        <tr className="border-b border-slate-200 divide-x divide-slate-200 text-slate-700 font-semibold text-[11px] whitespace-nowrap h-11">
+                        <tr className="border-b border-slate-200 divide-x divide-slate-200 text-slate-700 font-semibold text-xs whitespace-nowrap h-11">
                           {/* 이름 */}
                           <th
                             style={{ width: `${effectiveColWidths.name}px` }}
@@ -1826,7 +1826,7 @@ export function InputPage({
                                             type="button"
                                             onClick={() => setStatus(rowKey, btn.id)}
                                             disabled={isFutureWeek}
-                                            className={`py-1 text-[10.5px] font-semibold rounded transition-all text-center whitespace-nowrap px-0.5 ${
+                                            className={`py-1 text-xs font-semibold rounded transition-all text-center whitespace-nowrap px-0.5 ${
                                               isFutureWeek
                                                 ? 'cursor-not-allowed opacity-50 ' +
                                                   styleCfg.inactive
