@@ -133,7 +133,10 @@ const STATUS_BTN_GROUP =
 const STATUS_BTN =
   'inline-flex h-[28px] w-[64px] shrink-0 items-center justify-center gap-1 rounded-md px-1 text-xs leading-none whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300';
 
-/** 64px 버튼 두 줄에 다 들어가지 않을 수 있는 긴 출결 이름(9자 이상)의 최소 글자 수. */
+/**
+ * 64px 버튼 두 줄에 다 들어가지 않을 수 있는 긴 출결 이름(9자 이상)의 최소 글자 수.
+ * 버튼 폭 64px(`STATUS_BTN`의 `w-[64px] px-1`)·글자 12px(`text-xs`) 기준으로 잰 근사값이라, 둘 중 하나를 바꾸면 이 값도 다시 잰다.
+ */
 const OPTION_TOOLTIP_MIN_LENGTH = 9;
 
 /**
