@@ -86,7 +86,7 @@ function scoreClassOf(score: number | string): string {
   if (typeof score === 'string') return 'text-slate-700';
   if (score > 0) return 'text-emerald-600';
   if (score < 0) return 'text-rose-600';
-  return 'text-slate-400';
+  return 'text-slate-500';
 }
 
 // 왼쪽 규칙 목록 너비(px). 가운데 구분선을 끌어 바꾼다.
@@ -435,7 +435,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                     onChange={(event) => {
                       setMetadata((prev) => ({ ...prev, name: event.target.value }));
                     }}
-                    className="mt-1.5 h-10 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition-colors focus:border-slate-400"
+                    className="mt-1.5 h-10 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition-colors"
                   />
                 </div>
                 <div>
@@ -450,7 +450,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                         onChange={(event) => {
                           setMetadata((prev) => ({ ...prev, startDate: event.target.value }));
                         }}
-                        className="mt-1.5 h-10 w-full rounded-sm border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none transition-colors focus:border-slate-400"
+                        className="mt-1.5 h-10 w-full rounded-sm border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none transition-colors"
                       />
                     </label>
                     {metadataRule.status !== 'ACTIVE' && (
@@ -462,7 +462,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                           onChange={(event) => {
                             setMetadata((prev) => ({ ...prev, endDate: event.target.value }));
                           }}
-                          className="mt-1.5 h-10 w-full rounded-sm border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none transition-colors focus:border-slate-400"
+                          className="mt-1.5 h-10 w-full rounded-sm border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none transition-colors"
                         />
                       </label>
                     )}
@@ -524,7 +524,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
               <div className="min-h-0 flex-1 space-y-5 overflow-y-auto [scrollbar-gutter:stable] px-6 py-4">
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block text-xs font-semibold text-slate-500">
-                    규칙명 <span className="text-rose-500">*</span>
+                    규칙명 <span className="text-red-600">*</span>
                     <input
                       type="text"
                       required
@@ -532,11 +532,11 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                       onChange={(event) =>
                         setNewRuleForm((prev) => ({ ...prev, name: event.target.value }))
                       }
-                      className="mt-1.5 h-9 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none transition-colors hover:border-slate-300 focus:border-slate-400"
+                      className="mt-1.5 h-9 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none transition-colors hover:border-slate-300"
                     />
                   </label>
                   <label className="block text-xs font-semibold text-slate-500">
-                    시작일 <span className="text-rose-500">*</span>
+                    시작일 <span className="text-red-600">*</span>
                     <input
                       type="date"
                       required
@@ -544,7 +544,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                       onChange={(e) =>
                         setNewRuleForm((prev) => ({ ...prev, startDate: e.target.value }))
                       }
-                      className="mt-1.5 h-9 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none transition-colors hover:border-slate-300 focus:border-slate-400"
+                      className="mt-1.5 h-9 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none transition-colors hover:border-slate-300"
                     />
                   </label>
                 </div>
@@ -622,7 +622,7 @@ function RuleSectionTable({
     <section className="space-y-2">
       <div className="flex items-baseline gap-2">
         <h4 className="text-sm font-normal text-slate-900">{section.title}</h4>
-        {section.scope && <span className="text-xs text-slate-400">{section.scope}</span>}
+        {section.scope && <span className="text-xs text-slate-500">{section.scope}</span>}
       </div>
       {/* 표와 기준 설명을 나란히 둔다. 패널이 좁으면 설명이 표 아래로 내려간다. */}
       <div className="flex flex-wrap items-start gap-x-5 gap-y-3">
@@ -719,7 +719,7 @@ function RuleSectionTable({
         )}
       </div>
       {section.footnotes && (
-        <ul className="space-y-0.5 text-xs text-slate-400">
+        <ul className="space-y-0.5 text-xs text-slate-500">
           {section.footnotes.map((note) => (
             <li key={note}>· {note}</li>
           ))}

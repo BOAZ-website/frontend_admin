@@ -81,7 +81,7 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
             <button
               type="button"
               onClick={reload}
-              className="ml-3 cursor-pointer rounded-sm border border-red-200 bg-white px-3 py-1 font-semibold hover:bg-red-100"
+              className="ml-3 cursor-pointer rounded-sm border border-[#f8b4bc] bg-white px-3 py-1 font-semibold hover:bg-[#fce4e6]"
             >
               다시 시도
             </button>
@@ -205,7 +205,7 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
             type="button"
             onClick={handleNew}
             aria-label="반기 생성"
-            className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
+            className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors hover:text-slate-900"
           >
             <Plus size={16} strokeWidth={2.25} aria-hidden="true" />
           </button>

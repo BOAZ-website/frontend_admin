@@ -48,7 +48,7 @@ const NO_PARALLEL = 'none';
 const TRACK_OPTIONS: readonly UserTrack[] = ['분석', '시각화', '엔지니어링'];
 
 const joinedMark = (isJoined: boolean) =>
-  isJoined ? <span className={O_MARK}>O</span> : <span className="text-slate-400">-</span>;
+  isJoined ? <span className={O_MARK}>O</span> : <span className="text-slate-500">-</span>;
 
 interface RosterSectionProps {
   /** 저장된 명단(새 반기 작성에서는 확인한 자동 명단). */

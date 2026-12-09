@@ -53,10 +53,8 @@ export function ComboInput({
         role="combobox"
         placeholder={placeholder}
         aria-invalid={hasError}
-        className={`h-9 w-full rounded-sm border bg-white pl-3 pr-9 text-left text-xs font-semibold text-slate-800 shadow-2xs outline-none transition-colors placeholder:font-medium placeholder:text-slate-400 ${
-          hasError
-            ? 'border-red-400 focus:border-red-500'
-            : 'border-slate-200 hover:border-slate-300 focus:border-slate-400'
+        className={`h-9 w-full rounded-sm border bg-white pl-3 pr-9 text-left text-xs font-semibold text-slate-800 shadow-2xs outline-none transition-colors placeholder:font-medium placeholder:text-slate-500 ${
+          hasError ? 'border-red-600' : 'border-slate-200 hover:border-slate-300'
         }`}
       />
       <button
@@ -88,7 +86,7 @@ export function ComboInput({
                 onChange(option.value);
                 setIsOpen(false);
               }}
-              className={`flex w-full items-center border-b border-slate-100 px-4 py-2.5 text-left text-xs whitespace-nowrap transition-colors duration-150 last:border-b-0 hover:bg-slate-50 focus:bg-slate-50 focus:outline-none cursor-pointer ${
+              className={`flex w-full items-center border-b border-slate-100 px-4 py-2.5 text-left text-xs whitespace-nowrap transition-colors duration-150 last:border-b-0 hover:bg-slate-50 focus:bg-slate-50 cursor-pointer ${
                 option.value === value
                   ? 'bg-slate-100 font-semibold text-slate-950'
                   : 'text-slate-700'

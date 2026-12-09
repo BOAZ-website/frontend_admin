@@ -59,7 +59,7 @@ export function InlineEditableCell({
             e.currentTarget.blur();
           }
         }}
-        className={`w-full h-8 px-2.5 text-center text-xs rounded-md outline-none bg-white border border-slate-300 shadow-2xs focus:border-slate-400 ${textClass}`}
+        className={`w-full h-8 px-2.5 text-center text-xs rounded-md outline-none bg-white border border-slate-300 shadow-2xs ${textClass}`}
       />
     );
   }
@@ -69,9 +69,9 @@ export function InlineEditableCell({
       type="button"
       onClick={startEditing}
       aria-label={`${ariaLabel} 입력`}
-      className={`w-full h-8 px-2.5 rounded-md border border-transparent text-xs truncate cursor-text transition-colors hover:border-slate-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:border-slate-400 ${textClass}`}
+      className={`w-full h-8 px-2.5 rounded-md border border-transparent text-xs truncate cursor-text transition-colors hover:border-slate-200 hover:bg-slate-50 ${textClass}`}
     >
-      {value || <span className="text-slate-300">-</span>}
+      {value || <span className="text-slate-500">-</span>}
     </button>
   );
 }

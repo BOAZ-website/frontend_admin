@@ -69,7 +69,7 @@ export function PasswordResetDialog({ onClose, onSubmit }: PasswordResetDialogPr
               placeholder="새 비밀번호 직접 입력"
               value={newPassword}
               onChange={(event) => setNewPassword(event.target.value)}
-              className="w-full rounded-sm border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-800 outline-none transition-all focus:border-slate-400 focus:bg-white focus:ring-4 focus:ring-slate-100"
+              className="w-full rounded-sm border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-800 outline-none transition-all focus:bg-white"
             />
           </div>
           <button

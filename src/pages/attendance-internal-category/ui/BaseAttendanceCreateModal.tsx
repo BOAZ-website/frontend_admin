@@ -46,7 +46,7 @@ interface BaseAttendanceCreateModalProps {
 
 const TAG_BASE =
   'cursor-pointer rounded-sm border px-2 py-1 text-xs font-semibold transition-colors';
-const TAG_ON = 'border-[#1E6F94] bg-[#1E6F94] text-white';
+const TAG_ON = 'border-slate-700 bg-slate-700 text-white';
 const TAG_OFF = 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50';
 const ROW_GRID = 'grid grid-cols-[0.875rem_minmax(0,1fr)_2.75rem_5rem] items-center gap-x-3 px-3';
 const ROW_GRID_WITH_LEADER =
@@ -216,7 +216,7 @@ export function BaseAttendanceCreateModal({
                     value={teamName}
                     onChange={(event) => setTeamName(event.target.value)}
                     maxLength={50}
-                    className="w-full rounded-sm border border-slate-200 bg-white px-2.5 py-[9px] text-xs font-medium text-slate-900 outline-none transition-colors focus:border-slate-400"
+                    className="w-full rounded-sm border border-slate-200 bg-white px-2.5 py-[9px] text-xs font-medium text-slate-900 outline-none transition-colors"
                   />
                 </label>
               )}
@@ -236,7 +236,7 @@ export function BaseAttendanceCreateModal({
                       onClick={() => setTrack(name)}
                       className={`cursor-pointer px-2 py-2.5 text-xs font-semibold transition-colors ${
                         track === name
-                          ? 'bg-[#1E6F94] text-white'
+                          ? 'bg-slate-700 text-white'
                           : 'text-slate-700 hover:bg-slate-200'
                       }`}
                     >
@@ -291,7 +291,7 @@ export function BaseAttendanceCreateModal({
                     value={keyword}
                     onChange={(event) => setKeyword(event.target.value)}
                     placeholder="이름 검색"
-                    className="min-w-0 flex-1 rounded-sm border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 outline-none transition-colors focus:border-slate-400"
+                    className="min-w-0 flex-1 rounded-sm border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 outline-none transition-colors"
                   />
                   <button
                     type="button"
@@ -324,17 +324,17 @@ export function BaseAttendanceCreateModal({
                   </div>
 
                   {status === 'loading' && (
-                    <p className="px-3 py-3 text-center text-slate-400">
+                    <p className="px-3 py-3 text-center text-slate-500">
                       회원 목록을 불러오는 중...
                     </p>
                   )}
                   {status === 'error' && (
-                    <p className="px-3 py-3 text-center text-rose-600">
+                    <p className="px-3 py-3 text-center text-red-600">
                       회원 목록을 불러오지 못했습니다.
                     </p>
                   )}
                   {status === 'ready' && visibleUsers.length === 0 && (
-                    <p className="px-3 py-3 text-center text-slate-400">
+                    <p className="px-3 py-3 text-center text-slate-500">
                       조건에 맞는 회원이 없습니다.
                     </p>
                   )}

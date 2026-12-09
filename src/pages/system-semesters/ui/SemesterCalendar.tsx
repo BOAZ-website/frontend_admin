@@ -154,7 +154,7 @@ export function SemesterCalendar({ form, focusMonth }: SemesterCalendarProps) {
       {/* 가로 칸 사이를 띄우지 않아 휴강 주(월~일)가 한 줄의 회색 띠로 이어진다. */}
       {/* 맨 앞 열은 그 줄(월~일)의 BASE·ADV 주차다. */}
       <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] gap-y-1 text-center text-sm">
-        <span className="py-1 text-xs text-slate-400">주차</span>
+        <span className="py-1 text-xs text-slate-500">주차</span>
         {HEADER_WEEKDAYS.map((day) => (
           <span key={day} className="py-1 text-slate-500">
             {day}
