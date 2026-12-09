@@ -48,7 +48,7 @@ export function ScoreInput({
   const isAtMin = min !== undefined && value <= min;
 
   return (
-    <div className="inline-flex h-8 items-center rounded-sm border border-slate-200 bg-white shadow-2xs transition-colors hover:border-slate-300">
+    <div className="inline-flex h-8 items-center rounded-sm border border-slate-200 bg-white shadow-2xs transition-colors focus-within:border-slate-400 hover:border-slate-300">
       <button
         type="button"
         onClick={() => change(value - step)}

@@ -5,7 +5,7 @@ import { fetchUsers } from '@/entities/user/api/usersApi';
 import { filterUsers } from '@/entities/user/model/lib';
 import type { UserProfile, UserTrack } from '@/entities/user/model/types';
 import { DateTextInput } from '@/shared/ui/DateTextInput';
-import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
+import { BRAND_SELECTED, MODAL_SURFACE } from '@/shared/ui/modalStyles';
 
 import { TermSelect } from './TermSelect';
 
@@ -46,7 +46,6 @@ interface BaseAttendanceCreateModalProps {
 
 const TAG_BASE =
   'cursor-pointer rounded-sm border px-2 py-1 text-xs font-semibold transition-colors';
-const TAG_ON = 'border-slate-700 bg-slate-700 text-white';
 const TAG_OFF = 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50';
 const ROW_GRID = 'grid grid-cols-[0.875rem_minmax(0,1fr)_2.75rem_5rem] items-center gap-x-3 px-3';
 const ROW_GRID_WITH_LEADER =
@@ -278,7 +277,7 @@ export function BaseAttendanceCreateModal({
                         type="button"
                         aria-pressed={filterTracks.includes(name)}
                         onClick={() => toggleFilterTrack(name)}
-                        className={`${TAG_BASE} ${filterTracks.includes(name) ? TAG_ON : TAG_OFF}`}
+                        className={`${TAG_BASE} ${filterTracks.includes(name) ? BRAND_SELECTED : TAG_OFF}`}
                       >
                         {name}
                       </button>
@@ -392,7 +391,7 @@ export function BaseAttendanceCreateModal({
                               }}
                               className={`cursor-pointer rounded-sm border px-2 py-0.5 text-xs font-semibold transition-colors ${
                                 isLeader
-                                  ? TAG_ON
+                                  ? BRAND_SELECTED
                                   : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700'
                               }`}
                             >

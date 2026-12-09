@@ -12,6 +12,7 @@ import {
 } from '@/entities/user/model/lib';
 import type { UserProfile, UserTrack } from '@/entities/user/model/types';
 import { TermSelect } from './TermSelect';
+import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
 
 interface StudyMemberPickerProps {
   value: MemberSelection;
@@ -22,7 +23,6 @@ interface StudyMemberPickerProps {
 
 const TAG_BASE =
   'cursor-pointer rounded-sm border px-2 py-1 text-xs font-semibold transition-colors';
-const TAG_ON = 'border-slate-700 bg-slate-700 text-white';
 const TAG_OFF = 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50';
 const ROW_GRID =
   'grid grid-cols-[0.875rem_minmax(0,1fr)_2.75rem_5rem_3.5rem] items-center gap-x-3 px-3';
@@ -102,7 +102,7 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
                 type="button"
                 aria-pressed={tracks.includes(track)}
                 onClick={() => setTracks((prev) => toggle(prev, track))}
-                className={`${TAG_BASE} ${tracks.includes(track) ? TAG_ON : TAG_OFF}`}
+                className={`${TAG_BASE} ${tracks.includes(track) ? BRAND_SELECTED : TAG_OFF}`}
               >
                 {track}
               </button>
@@ -206,7 +206,7 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
                     }}
                     className={`cursor-pointer rounded-sm border px-2 py-0.5 text-xs font-semibold transition-colors ${
                       isLeader
-                        ? TAG_ON
+                        ? BRAND_SELECTED
                         : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700'
                     }`}
                   >
