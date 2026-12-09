@@ -77,6 +77,7 @@ src/shared/ui/
 | 팝업 바탕 | `dialog/Dialog.tsx`·`dialog/dialogStyles.ts`(2026-11-23 추가), `modalStyles.ts`의 `MODAL_SURFACE`·`MODAL_PRIMARY_BTN`, `shared/lib/useDialogKeyboard.ts` | 1 / 10 / 1 / 9 | `dialog/` | 일부 완료. `Dialog` 추가, 내 계정 창과 로그인 창(로그인한 채 다시 여는 창)에 적용(#92). 나머지 팝업은 고칠 때 바꿈(04-code-style 기존 위반 목록). 확인·안내 창은 4절 |
 | 여러 개 고르기(체크박스 그룹) | `CheckListPopover.tsx` (Radix Popover + Checkbox) | 1 (반기 관리 휴강) | `checklist/` | 정함: 여러 개 고르는 목록은 이 조각만 씀 |
 | 말풍선 | `Tooltip.tsx` | 14 | `tooltip/` | 대기 |
+| 밑줄 탭 | `tabs/UnderlineTabs.tsx`(2026-12-09 추가) | 1 (출결 점수 집계) | 그대로 | 일부 완료. 출결 점수 집계의 집계 탭에 씀(#124). 서류 평가 탭은 서류 평가 앱과 같은 `SegmentedTabs`를 그대로 씀. 콘텐츠 아카이브 탭(`ArchivingSection.tsx`)은 아직 직접 만든 밑줄 탭이라 그 화면을 고칠 때 바꿈. 출결 화면의 방학·학기 전환은 알약 모양 토글로 둠(2026-12-09 결정) |
 | 분할 화면 | `SplitView.tsx` | 4 | `split-view/` | 대기 |
 | 읽기 실패 안내 | `DataLoadFailedNotice.tsx`, `widgets/page-loading/` | 1 | `status/` | 대기 |
 | 쓰는 곳 없음 | `Btn.tsx`, `SectionCard.tsx`, `CardHeader.tsx`, `Tag.tsx` | 0 | 지울지 결정 | 결정 필요 |
@@ -425,6 +426,7 @@ npx tsx --test tests/*.test.ts
 
 ## 변경 기록
 
+- 2026-12-09: 2절 표에 밑줄 탭(`tabs/UnderlineTabs.tsx`)을 적음(#124). 출결 점수 집계의 알약 모양 집계 탭을 이 조각으로 바꿈. 두 출결 화면의 방학·학기 전환과 부문·기수 필터 5곳은 알약 모양 그대로 둠.
 - 2026-12-08: 6절 출처 줄을 서류 평가 앱 `main` bd1db6e 기준으로 다시 맞춤(#115). 이름 말풍선 출처가 관리자 콘솔 파일 줄을 가리키던 것을 서류 평가 앱 파일 줄로 고침.
 - 2026-12-08: 서류 평가 탭 지원자 이름 말풍선이 6-7절 말풍선 기준(Esc로 닫기 등)을 아직 못 지킨다는 것과 맡을 이슈(#110)를 6-5·6-7절에 적음(#115).
 - 2026-12-08: 서류 평가 앱 `main`이 문항 구분선을 문항 영역 밖에 그리도록 바뀌어(bd1db6e) 예외 E8을 지움. 기준 커밋을 bd1db6e로 고침(#115).
