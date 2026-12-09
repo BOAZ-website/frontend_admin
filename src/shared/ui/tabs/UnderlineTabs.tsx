@@ -20,7 +20,7 @@ interface UnderlineTabsProps<T extends string> {
  * 글자 14px semibold, 탭 사이 32px, 고른 탭은 `slate-900` 글자와 `slate-500` 막대, 나머지는 `slate-500` 글자.
  * 고른 탭은 aria-pressed로 표시하고, 탭 사이는 Tab 키로 옮긴다.
  * Tab으로 왔을 때는 서류 평가 앱 지원자 상세 탭처럼 글자 둘레에 위아래 6px, 양옆 10px를 띄워 선을 그린다(전역 안쪽 선은 index.css에서 뺌).
- * 고대비 모드는 그 상자 대신 전역 윤곽선을 쓰고, 막대는 시스템 글자색으로 그린다.
+ * 고대비 모드에서도 같은 상자의 테두리가 시스템 글자색으로 보이고, 막대도 시스템 글자색으로 그린다.
  */
 export function UnderlineTabs<T extends string>({
   items,
@@ -40,7 +40,7 @@ export function UnderlineTabs<T extends string>({
               type="button"
               aria-pressed={isActive}
               onClick={() => onChange(id)}
-              className={`underline-tab relative isolate shrink-0 cursor-pointer pb-3 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:before:pointer-events-none focus-visible:before:absolute focus-visible:before:-inset-x-[10px] focus-visible:before:-top-[6px] focus-visible:before:bottom-[calc(--spacing(3)-6px)] focus-visible:before:-z-1 focus-visible:before:rounded-[6px] focus-visible:before:border focus-visible:before:border-slate-400 focus-visible:before:bg-slate-100/70 forced-colors:before:hidden ${
+              className={`underline-tab relative isolate shrink-0 cursor-pointer pb-3 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:before:pointer-events-none focus-visible:before:absolute focus-visible:before:-inset-x-[10px] focus-visible:before:-top-[6px] focus-visible:before:bottom-[calc(--spacing(3)-6px)] focus-visible:before:-z-1 focus-visible:before:rounded-[6px] focus-visible:before:border focus-visible:before:border-slate-400 focus-visible:before:bg-slate-100/70 ${
                 isActive ? 'text-slate-900' : 'text-slate-500'
               }`}
             >

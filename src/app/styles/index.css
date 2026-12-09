@@ -40,9 +40,10 @@
 /*
  * 윈도우 고대비 모드(forced-colors)에서는 브라우저가 box-shadow를 지우고 배경도 시스템 색으로 바꿔 위 표시가 사라진다.
  * 이때만 입력칸을 포함해 윤곽선을 되살린다. 평소 화면은 그대로다.
+ * 밑줄 탭은 글자 둘레 여백 상자의 테두리가 이 모드에서도 시스템 색으로 남으므로 윤곽선을 겹쳐 그리지 않는다.
  */
 @media (forced-colors: active) {
-  *:not(input, textarea, select):focus-visible,
+  *:not(input, textarea, select, .underline-tab):focus-visible,
   :is(input, textarea, select):focus-visible {
     outline: 1px solid CanvasText !important;
   }
