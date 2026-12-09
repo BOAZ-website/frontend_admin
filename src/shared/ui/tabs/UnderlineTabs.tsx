@@ -19,7 +19,8 @@ interface UnderlineTabsProps<T extends string> {
  * 보는 내용을 바꾸는 밑줄 탭. 서류 평가 앱 `SegmentedTabs`와 같은 모양·동작이다(`docs/05-design-system.md` 6절 "탭").
  * 글자 14px semibold, 탭 사이 32px, 고른 탭은 `slate-900` 글자와 `slate-500` 막대, 나머지는 `slate-500` 글자.
  * 고른 탭은 aria-pressed로 표시하고, 탭 사이는 Tab 키로 옮긴다.
- * 고대비 모드: 탭 줄이 가로로 넘치면 잘라 내므로 포커스 윤곽선을 버튼 안쪽에 그리고, 막대는 시스템 글자색으로 그린다.
+ * Tab으로 왔을 때는 서류 평가 앱 지원자 상세 탭처럼 글자 둘레에 위아래 6px, 양옆 10px를 띄워 선을 그린다(전역 안쪽 선은 index.css에서 뺌).
+ * 고대비 모드는 그 상자 대신 전역 윤곽선을 쓰고, 막대는 시스템 글자색으로 그린다.
  */
 export function UnderlineTabs<T extends string>({
   items,
@@ -30,11 +31,7 @@ export function UnderlineTabs<T extends string>({
 }: UnderlineTabsProps<T>) {
   return (
     <div className="flex items-end justify-between gap-3 border-b border-slate-200 px-1">
-      <div
-        role="group"
-        aria-label={label}
-        className="flex min-w-0 items-center gap-8 overflow-x-auto"
-      >
+      <div role="group" aria-label={label} className="flex items-center gap-8">
         {items.map(({ id, label: itemLabel }) => {
           const isActive = value === id;
           return (
@@ -43,7 +40,7 @@ export function UnderlineTabs<T extends string>({
               type="button"
               aria-pressed={isActive}
               onClick={() => onChange(id)}
-              className={`relative shrink-0 cursor-pointer pb-3 forced-colors:-outline-offset-1 text-sm font-semibold whitespace-nowrap transition-colors ${
+              className={`underline-tab relative isolate shrink-0 cursor-pointer pb-3 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:before:pointer-events-none focus-visible:before:absolute focus-visible:before:-inset-x-[10px] focus-visible:before:-top-[6px] focus-visible:before:bottom-[calc(--spacing(3)-6px)] focus-visible:before:-z-1 focus-visible:before:rounded-[6px] focus-visible:before:border focus-visible:before:border-slate-400 focus-visible:before:bg-slate-100/70 forced-colors:before:hidden ${
                 isActive ? 'text-slate-900' : 'text-slate-500'
               }`}
             >
