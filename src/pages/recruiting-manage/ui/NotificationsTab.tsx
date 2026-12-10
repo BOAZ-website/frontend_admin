@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { Copy, RotateCcw, Save, Search, Trash2 } from 'lucide-react';
+import { Copy, RotateCcw, Save, Trash2 } from 'lucide-react';
 
 import { useSubscriptions } from '@/entities/recruitment/model/useSubscriptions';
 import type { RecruitmentsState } from '@/entities/recruitment/model/useRecruitments';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { Btn } from '@/shared/ui/Btn';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
-import { FIELD_INPUT, FIELD_LABEL } from '@/shared/ui/systemStyles';
+import { SearchInput } from '@/shared/ui/SearchInput';
+import { FIELD_INPUT, ROW_CLASS, TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
 
 import { fillMessageTemplate } from '../model/recruitmentView';
 
@@ -204,25 +205,13 @@ export function NotificationsTab({
       </section>
 
       <section className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="w-64">
-            <label htmlFor="subscription-search" className={FIELD_LABEL}>
-              이메일 검색
-            </label>
-            <div className="relative">
-              <Search
-                size={13}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                aria-hidden="true"
-              />
-              <input
-                id="subscription-search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                className={`${FIELD_INPUT} pl-8`}
-              />
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SearchInput
+            ariaLabel="이메일 검색"
+            placeholder="이메일 검색"
+            value={query}
+            onChange={setQuery}
+          />
           <div className="flex items-center gap-2">
             <span className="text-xs text-slate-500">
               {shown.length} / {subscriptions.length}명
@@ -255,25 +244,23 @@ export function NotificationsTab({
           </p>
         )}
         {state.subscriptions && !isSubscriptionsStale && (
-          <div className="overflow-hidden rounded-md border border-slate-200 bg-white">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-100 text-left text-[#4b4d52]">
+          <div className={TABLE_BOX}>
+            <table className="w-full table-fixed">
+              <thead>
                 <tr className="divide-x divide-slate-200">
-                  <th className="px-4 py-4 font-semibold">이메일</th>
-                  <th className="w-48 px-4 py-4 font-semibold">신청 일시</th>
-                  <th className="w-24 px-4 py-4 font-semibold">
+                  <th className={TH_CLASS}>이메일</th>
+                  <th className={`w-48 ${TH_CLASS}`}>신청 일시</th>
+                  <th className={`w-24 ${TH_CLASS}`}>
                     <span className="sr-only">복사</span>
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {shown.map((item) => (
-                  <tr key={item.id} className="divide-x divide-slate-200">
-                    <td className="px-4 py-4 font-mono text-[#4b4d52]">{item.email}</td>
-                    <td className="px-4 py-4 text-[#4b4d52]">
-                      {item.created_at.replace('T', ' ')}
-                    </td>
-                    <td className="px-4 py-4">
+                  <tr key={item.id} className={ROW_CLASS}>
+                    <td className={TD_CLASS}>{item.email}</td>
+                    <td className={TD_CLASS}>{item.created_at.replace('T', ' ')}</td>
+                    <td className={TD_CLASS}>
                       <Btn
                         size="xs"
                         variant="ghost"
@@ -288,7 +275,7 @@ export function NotificationsTab({
                 ))}
                 {shown.length === 0 && (
                   <tr>
-                    <td colSpan={3} className="px-4 py-8 text-center text-[#4b4d52]">
+                    <td colSpan={3} className={`${TD_CLASS} py-8`}>
                       {keyword ? '검색 결과가 없습니다.' : '사전 알림 신청자가 없습니다.'}
                     </td>
                   </tr>
