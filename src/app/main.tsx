@@ -4,6 +4,7 @@ import type { ErrorInfo, ReactNode } from 'react';
 
 import App from './App.tsx';
 import { recordErrorReload } from './errorReload.ts';
+import { waitForStartup } from './startup.ts';
 
 import './styles/index.css';
 
@@ -89,7 +90,7 @@ async function prepareApi() {
   }
 }
 
-void prepareApi()
+void waitForStartup(prepareApi)
   .catch((error: unknown) => {
     console.error('임시 API를 시작하지 못했습니다:', error);
   })

@@ -63,15 +63,7 @@ async function requestServer<T>(baseUrl: string, { method, path, body }: ApiRequ
   if (response.status === 204) return undefined as T;
   const text = await response.text();
   try {
-    const result: unknown = text ? JSON.parse(text) : undefined;
-    // MSW 어댑터의 포장만 벗긴다. 기존 라우트의 응답 포장은 각 API 함수가 처리한다.
-    if (import.meta.env.DEV && !baseUrl) {
-      if (typeof result !== 'object' || result === null || !('data' in result)) {
-        throw new Error('임시 API 응답에 data가 없음');
-      }
-      return result.data as T;
-    }
-    return result as T;
+    return (text ? JSON.parse(text) : undefined) as T;
   } catch {
     throw new ApiError(response.status, 'INVALID_RESPONSE', '서버 응답 형식이 올바르지 않습니다.');
   }

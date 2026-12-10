@@ -24,7 +24,7 @@ export const worker = setupWorker(
       }
       const data = await mockRequest(request.method as HttpMethod, url.pathname + url.search, body);
       if (data === undefined) return new HttpResponse(null, { status: 204 });
-      return HttpResponse.json({ status: 200, data });
+      return HttpResponse.json(data);
     } catch (error) {
       if (error instanceof ApiError) {
         return HttpResponse.json(
