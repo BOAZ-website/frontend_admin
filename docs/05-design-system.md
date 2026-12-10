@@ -73,7 +73,7 @@ src/shared/ui/
 | 표 클래스 | `systemStyles.ts`의 `TABLE_BOX`·`TH_CLASS`·`TD_CLASS` | 8 | `table/`로 흡수 후 삭제 | 대기 |
 | 버튼 | `CreateButton.tsx`, `systemStyles.ts`의 `MODAL_CONFIRM_BTN`·`MODAL_CANCEL_BTN`·`ICON_BTN`·`FIELD_TEXT_BTN` | 5 / 10 / 8 / 2 / 5 | `button/` | 대기 |
 | 입력칸 | `systemStyles.ts`의 `FIELD_INPUT`, `DateTextInput.tsx`, `DatePickerField.tsx` | 8 / 2 / 1 | `field/` | 대기 |
-| 드롭다운 | `SelectDropdown.tsx`, `FilterDropdown.tsx` | 6 / 4 | `dropdown/` | 대기 |
+| 드롭다운 | `SelectDropdown.tsx`, `FilterDropdown.tsx`(도구 줄 필터, 높이 40px) | 6 / 4 | `dropdown/` | 대기 |
 | 팝업 바탕 | `dialog/Dialog.tsx`·`dialog/dialogStyles.ts`(2026-11-23 추가), `modalStyles.ts`의 `MODAL_SURFACE`·`MODAL_PRIMARY_BTN`, `shared/lib/useDialogKeyboard.ts` | 1 / 10 / 1 / 9 | `dialog/` | 일부 완료. `Dialog` 추가, 내 계정 창과 로그인 창(로그인한 채 다시 여는 창)에 적용(#92). 나머지 팝업은 고칠 때 바꿈(04-code-style 기존 위반 목록). 확인·안내 창은 4절 |
 | 여러 개 고르기(체크박스 그룹) | `CheckListPopover.tsx` (Radix Popover + Checkbox) | 1 (반기 관리 휴강) | `checklist/` | 정함: 여러 개 고르는 목록은 이 조각만 씀 |
 | 말풍선 | `Tooltip.tsx` | 14 | `tooltip/` | 대기 |
@@ -431,6 +431,7 @@ npx tsx --test tests/*.test.ts
 
 ## 변경 기록
 
+- 2026-12-11: 도구 줄의 필터 드롭다운(`FilterDropdown.tsx`)과 검색칸(`SearchInput.tsx`)을 서류 평가 탭과 같은 크기로 맞춤(#144). 드롭다운 버튼은 높이 40px·왼쪽 여백 16px·오른쪽 여백 40px, 검색칸은 높이 40px·너비 240px·왼쪽 여백 36px. 이 값을 공용 조각의 기본값으로 두고 서류 평가 탭이 덮어쓰던 `review-design.css` 규칙을 지움. 같은 줄의 추가 버튼(`CreateButton.tsx`)·기수 선택·날짜 필터도 높이 40px. 동아리원 명단·감사 로그·행사 출결·아카이빙이 화면 안에 직접 적던 검색칸을 `SearchInput`으로 바꿈. 필터와 검색칸은 도구 줄 오른쪽에 두고, 아카이빙의 추가 버튼은 탭 줄 오른쪽에 둠.
 - 2026-12-11: 콘텐츠 관리 화면(아카이빙, FAQ, 커리큘럼, 수료자 후기)의 탭·필터·표·버튼·팝업을 공용 조각으로 바꿈(#140). 2절 표에 묶음 토글(`tabs/SegmentedToggle.tsx`)을 적고, FAQ 확인 창을 기본 창으로 바꾼 것을 4절 표에 적음.
 - 2026-12-10: 서류 평가 탭 밖 표의 글자 크기·굵기·색·행 높이와 화면 제목 크기를 서류 평가 탭과 같게 맞춤(#138). 예외 E4를 표 상자·칸 여백·상태 색·이름 칸 색으로 좁히고 6-2·6-6·6-7절을 고침. 이름 칸과 분할 화면 왼쪽 목록 항목은 semibold `slate-900`, 머리글 바탕은 `slate-100` 하나, 열 너비 고정 표의 칸은 말줄임, 표 위 도구 줄 글자는 14px로 정함.
 - 2026-12-10: 6-2절 굵기 줄을 고침. 화면의 `font-medium`(500)을 `font-normal`(400)로, `font-black`(900)을 `font-bold`(700)로 바꾸고, `theme.css` 기본 요소(`h1`~`h4`, `label`, `button`)의 굵기를 400으로 바꿈(#136).
