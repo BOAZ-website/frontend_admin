@@ -1,17 +1,34 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { resolveImageUrl } from '@/shared/lib/imagePath';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
-  Code,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
-  FileJson,
   Pencil,
-  Plus,
   RefreshCw,
   Search,
   Trash2,
   Upload,
-  X,
   ZoomIn,
 } from 'lucide-react';
+
+import { useDialogKeyboard } from '@/shared/lib/useDialogKeyboard';
+import { CreateButton } from '@/shared/ui/CreateButton';
+import { Dialog } from '@/shared/ui/dialog/Dialog';
+import { DIALOG_CANCEL_BTN, DIALOG_PRIMARY_BTN } from '@/shared/ui/dialog/dialogStyles';
+import { FilterDropdown } from '@/shared/ui/FilterDropdown';
+import { SelectDropdown } from '@/shared/ui/SelectDropdown';
+import {
+  FIELD_INPUT,
+  FIELD_LABEL,
+  ICON_BTN,
+  ROW_CLASS,
+  TABLE_BOX,
+  TD_CLASS,
+  TH_CLASS,
+  FIELD_TEXT_BTN,
+} from '@/shared/ui/systemStyles';
+import { UnderlineTabs } from '@/shared/ui/tabs/UnderlineTabs';
 
 export type ArchiveType = 'project' | 'blog' | 'photo';
 export type TrackType = 'ALL' | 'ANALYSIS' | 'ENGINEERING' | 'VISUALIZATION';
@@ -32,14 +49,8 @@ export interface ArchiveItem {
   visible: boolean;
 }
 
-const SAMPLE_PROJECT_IMAGES = [
-  'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=800&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1504868584819-f8e8b4b6d7e3?w=800&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?w=800&auto=format&fit=crop&q=80',
-];
+/** 예시 항목이 함께 쓰는 사진(public/images). 출결 증빙 예시와 같은 파일이다. */
+const SAMPLE_IMAGE = resolveImageUrl({ path: 'images/study/sample-study-photo.jpg' });
 
 const INITIAL_ARCHIVE_DATA: ArchiveItem[] = [
   {
@@ -50,7 +61,7 @@ const INITIAL_ARCHIVE_DATA: ArchiveItem[] = [
     term: 21,
     contentDate: '2026-07-28',
     track: 'ANALYSIS',
-    imageUrl: SAMPLE_PROJECT_IMAGES[0],
+    imageUrl: SAMPLE_IMAGE,
     visible: true,
     links: {
       github: 'https://github.com/boaz-analysis/delivery-churn',
@@ -65,7 +76,7 @@ const INITIAL_ARCHIVE_DATA: ArchiveItem[] = [
     term: 21,
     contentDate: '2026-07-28',
     track: 'ENGINEERING',
-    imageUrl: SAMPLE_PROJECT_IMAGES[1],
+    imageUrl: SAMPLE_IMAGE,
     visible: true,
     links: { github: 'https://github.com/boaz-eng/ttareungi-sim' },
   },
@@ -77,7 +88,7 @@ const INITIAL_ARCHIVE_DATA: ArchiveItem[] = [
     term: 20,
     contentDate: '2026-01-20',
     track: 'VISUALIZATION',
-    imageUrl: SAMPLE_PROJECT_IMAGES[2],
+    imageUrl: SAMPLE_IMAGE,
     visible: true,
     links: {
       slideshare: 'https://slideshare.net/boaz/viz-awards',
@@ -92,7 +103,7 @@ const INITIAL_ARCHIVE_DATA: ArchiveItem[] = [
     term: 20,
     contentDate: '2026-01-20',
     track: 'ANALYSIS',
-    imageUrl: SAMPLE_PROJECT_IMAGES[3],
+    imageUrl: SAMPLE_IMAGE,
     visible: true,
     links: {
       github: 'https://github.com/boaz-analysis/fraud-detect',
@@ -107,7 +118,7 @@ const INITIAL_ARCHIVE_DATA: ArchiveItem[] = [
     term: 20,
     contentDate: '2026-01-20',
     track: 'ENGINEERING',
-    imageUrl: SAMPLE_PROJECT_IMAGES[4],
+    imageUrl: SAMPLE_IMAGE,
     visible: false,
     links: { github: 'https://github.com/boaz-eng/subway-realtime' },
   },
@@ -119,7 +130,7 @@ const INITIAL_ARCHIVE_DATA: ArchiveItem[] = [
     term: 19,
     contentDate: '2025-07-15',
     track: 'VISUALIZATION',
-    imageUrl: SAMPLE_PROJECT_IMAGES[5],
+    imageUrl: SAMPLE_IMAGE,
     visible: true,
     links: { web: 'https://framewatch.boaz.com' },
   },
@@ -131,7 +142,7 @@ const INITIAL_ARCHIVE_DATA: ArchiveItem[] = [
     term: 19,
     contentDate: '2025-07-15',
     track: 'ANALYSIS',
-    imageUrl: SAMPLE_PROJECT_IMAGES[0],
+    imageUrl: SAMPLE_IMAGE,
     visible: true,
     links: {
       github: 'https://github.com/boaz-analysis/card-consumption',
@@ -146,7 +157,7 @@ const INITIAL_ARCHIVE_DATA: ArchiveItem[] = [
     term: 19,
     contentDate: '2025-07-15',
     track: 'ENGINEERING',
-    imageUrl: SAMPLE_PROJECT_IMAGES[1],
+    imageUrl: SAMPLE_IMAGE,
     visible: true,
     links: { github: 'https://github.com/boaz-eng/review-llm' },
   },
@@ -159,7 +170,7 @@ const INITIAL_ARCHIVE_DATA: ArchiveItem[] = [
     term: 21,
     contentDate: '2026-06-12',
     track: 'ENGINEERING',
-    imageUrl: SAMPLE_PROJECT_IMAGES[4],
+    imageUrl: SAMPLE_IMAGE,
     visible: true,
     links: {
       medium: 'https://medium.com/boaz/k8s-airflow-batch',
@@ -174,7 +185,7 @@ const INITIAL_ARCHIVE_DATA: ArchiveItem[] = [
     term: 21,
     contentDate: '2026-05-30',
     track: 'ANALYSIS',
-    imageUrl: SAMPLE_PROJECT_IMAGES[0],
+    imageUrl: SAMPLE_IMAGE,
     visible: true,
     links: { medium: 'https://medium.com/boaz/tabnet-vs-lightgbm' },
   },
@@ -186,7 +197,7 @@ const INITIAL_ARCHIVE_DATA: ArchiveItem[] = [
     term: 20,
     contentDate: '2025-11-18',
     track: 'VISUALIZATION',
-    imageUrl: SAMPLE_PROJECT_IMAGES[2],
+    imageUrl: SAMPLE_IMAGE,
     visible: true,
     links: {
       medium: 'https://medium.com/boaz/d3-network-graph',
@@ -202,8 +213,7 @@ const INITIAL_ARCHIVE_DATA: ArchiveItem[] = [
     term: 21,
     contentDate: '2026-07-28',
     track: 'ALL',
-    imageUrl:
-      'https://images.unsplash.com/photo-1511578314322-379afb476865?w=800&auto=format&fit=crop&q=80',
+    imageUrl: SAMPLE_IMAGE,
     visible: true,
     links: { instagram: 'https://instagram.com/p/boaz_conf21' },
     half: '21-1',
@@ -216,8 +226,7 @@ const INITIAL_ARCHIVE_DATA: ArchiveItem[] = [
     term: 21,
     contentDate: '2026-08-05',
     track: 'ALL',
-    imageUrl:
-      'https://images.unsplash.com/photo-1528605248644-14dd04022da1?w=800&auto=format&fit=crop&q=80',
+    imageUrl: SAMPLE_IMAGE,
     visible: true,
     links: { instagram: 'https://instagram.com/p/boaz_summer26' },
     half: '21-1',
@@ -239,6 +248,43 @@ const LINK_LABELS: Record<string, string> = {
   instagram: 'Instagram',
 };
 
+const TRACK_FILTER_OPTIONS = [
+  { value: 'ALL', label: '전체 트랙' },
+  { value: 'ANALYSIS', label: '분석' },
+  { value: 'ENGINEERING', label: '엔지니어링' },
+  { value: 'VISUALIZATION', label: '시각화' },
+] as const;
+
+const TERM_FILTER_OPTIONS = [
+  { value: 'ALL', label: '전체 기수' },
+  { value: '21', label: '21기' },
+  { value: '20', label: '20기' },
+  { value: '19', label: '19기' },
+  { value: '18', label: '18기' },
+] as const;
+
+const HALF_FILTER_OPTIONS = [
+  { value: 'ALL', label: '전체 반기' },
+  { value: '21-1', label: '21-1' },
+  { value: '21-2', label: '21-2' },
+] as const;
+
+const VISIBILITY_FILTER_OPTIONS = [
+  { value: 'ALL', label: '전체 상태' },
+  { value: 'VISIBLE', label: '노출 중' },
+  { value: 'HIDDEN', label: '숨김' },
+] as const;
+
+/** 한 쪽에 보이는 항목 수. */
+const PAGE_SIZE = 5;
+
+const TRACK_EDIT_OPTIONS: { value: TrackType; label: string }[] = [
+  { value: 'ANALYSIS', label: '데이터 분석' },
+  { value: 'ENGINEERING', label: '데이터 엔지니어링' },
+  { value: 'VISUALIZATION', label: '데이터 시각화' },
+  { value: 'ALL', label: '공통 / 전 부문' },
+];
+
 export function ArchivingSection() {
   const [activeTab, setActiveTab] = useState<ArchiveType>('project');
   const [items, setItems] = useState<ArchiveItem[]>(INITIAL_ARCHIVE_DATA);
@@ -250,11 +296,9 @@ export function ArchivingSection() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string>('p1');
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
-  const [showPayloadModal, setShowPayloadModal] = useState(false);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [detailItem, setDetailItem] = useState<ArchiveItem | null>(null);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
   const [toast, setToast] = useState<string | null>(null);
   const [visibilityUndo, setVisibilityUndo] = useState<{
     id: string;
@@ -268,13 +312,6 @@ export function ArchivingSection() {
   const [isNew, setIsNew] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // Endpoint mapping
-  const endpointMap: Record<ArchiveType, string> = {
-    project: '/api/v1/admin/archiving/projects',
-    blog: '/api/v1/admin/archiving/blogs',
-    photo: '/api/v1/admin/archiving/activities',
-  };
 
   const filteredItems = items.filter((item) => {
     if (item.type !== activeTab) {
@@ -304,10 +341,10 @@ export function ArchivingSection() {
     return true;
   });
 
-  const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
-  const pageStart = (currentPage - 1) * pageSize;
-  const paginatedItems = filteredItems.slice(pageStart, pageStart + pageSize);
+  const pageStart = (currentPage - 1) * PAGE_SIZE;
+  const paginatedItems = filteredItems.slice(pageStart, pageStart + PAGE_SIZE);
   const isDirty = JSON.stringify(editForm) !== JSON.stringify(initialForm);
 
   function showToast(message: string) {
@@ -400,33 +437,6 @@ export function ArchivingSection() {
     }
     const url = URL.createObjectURL(file);
     setEditForm((prev) => ({ ...prev, imageUrl: url, imageFile: file }));
-  }
-
-  // 백엔드 ArchiveCreateRequest JSON 페이로드 생성
-  function buildBackendPayload() {
-    const dataPart = {
-      term: Number(editForm.term),
-      title: editForm.title,
-      teamName: editForm.teamName || null,
-      track: editForm.track,
-      links: JSON.stringify(editForm.links),
-      contentDate: editForm.contentDate,
-      ...(activeTab === 'photo' ? { half: editForm.half || '21-1' } : {}),
-    };
-    return {
-      endpoint: isNew
-        ? `POST ${endpointMap[activeTab]}`
-        : `PATCH ${endpointMap[activeTab]}/${editForm.id}`,
-      contentType: 'multipart/form-data',
-      parts: {
-        data: dataPart,
-        image: editForm.imageFile
-          ? `[File: ${editForm.imageFile.name}, size: ${editForm.imageFile.size} bytes]`
-          : editForm.imageUrl
-            ? `[Preserved URL: ${editForm.imageUrl}]`
-            : 'null (생략)',
-      },
-    };
   }
 
   function handleSave() {
@@ -533,36 +543,6 @@ export function ArchivingSection() {
   const currentFieldLabels = fieldLabels[activeTab];
 
   useEffect(() => {
-    if (!isEditorOpen) {
-      return;
-    }
-
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        handleCloseEditor();
-      }
-    }
-
-    window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
-  }, [isEditorOpen, handleCloseEditor]);
-
-  useEffect(() => {
-    if (!detailItem) {
-      return;
-    }
-
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setDetailItem(null);
-      }
-    }
-
-    window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
-  }, [detailItem]);
-
-  useEffect(() => {
     setPage(1);
   }, [selectedTrack, selectedTerm, selectedVisibility, selectedHalf, selectedOwner, searchQuery]);
 
@@ -586,334 +566,237 @@ export function ArchivingSection() {
   return (
     <div className="space-y-4">
       {/* ─── Top Tabs (프로젝트 | 기술블로그 | 활동사진) ─── */}
-      <div className="flex items-center justify-between border-b border-slate-200 px-1">
-        <div className="flex items-center gap-8">
-          {(['project', 'blog', 'photo'] as ArchiveType[]).map((tab) => {
-            const isActive = activeTab === tab;
-            return (
-              <button
-                key={tab}
-                onClick={() => handleTabChange(tab)}
-                className="pb-3 text-sm font-semibold relative transition-colors cursor-pointer"
-                style={{
-                  color: isActive ? '#0f172a' : '#64748b',
-                }}
-              >
-                {tabLabels[tab]}
-                {isActive && (
-                  <div
-                    className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full"
-                    style={{ background: '#2563eb' }}
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Backend API Debug Toggle */}
-        {import.meta.env.DEV && (
-          <button
-            onClick={() => setShowPayloadModal(true)}
-            className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5 pb-2 cursor-pointer font-mono"
-          >
-            <Code size={13} className="text-[#8ba5ff]" />
-            <span>데이터 상세 보기</span>
-          </button>
-        )}
-      </div>
+      <UnderlineTabs<ArchiveType>
+        label="아카이빙 종류"
+        items={(['project', 'blog', 'photo'] as ArchiveType[]).map((tab) => ({
+          id: tab,
+          label: tabLabels[tab],
+        }))}
+        value={activeTab}
+        onChange={handleTabChange}
+      />
 
       {/* ─── Filter Bar ─── */}
-      <div className="flex items-center justify-between gap-3 flex-wrap rounded-xl border border-slate-200 bg-white p-3">
-        <div className="flex items-center gap-2.5 flex-1 min-w-[320px]">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-1 flex-wrap items-center gap-2.5">
           {activeTab !== 'photo' && (
-            <select
+            <FilterDropdown<string>
+              ariaLabel="트랙 필터"
+              title="전체 트랙"
               value={selectedTrack}
-              onChange={(e) => setSelectedTrack(e.target.value)}
-              aria-label="트랙 필터"
-              className="px-3 py-1.5 text-xs rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground cursor-pointer"
-            >
-              <option value="ALL">전체 트랙</option>
-              <option value="ANALYSIS">분석</option>
-              <option value="ENGINEERING">엔지니어링</option>
-              <option value="VISUALIZATION">시각화</option>
-            </select>
+              options={TRACK_FILTER_OPTIONS}
+              onChange={setSelectedTrack}
+            />
           )}
 
-          {/* Term Filter */}
-          <select
+          <FilterDropdown<string>
+            ariaLabel="기수 필터"
+            title="전체 기수"
             value={selectedTerm}
-            onChange={(e) => setSelectedTerm(e.target.value)}
-            aria-label="기수 필터"
-            className="px-3 py-1.5 text-xs rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground cursor-pointer"
-          >
-            <option value="ALL" className="bg-white">
-              전체 기수
-            </option>
-            <option value="21" className="bg-white">
-              21기
-            </option>
-            <option value="20" className="bg-white">
-              20기
-            </option>
-            <option value="19" className="bg-white">
-              19기
-            </option>
-            <option value="18" className="bg-white">
-              18기
-            </option>
-          </select>
+            options={TERM_FILTER_OPTIONS}
+            onChange={setSelectedTerm}
+          />
 
           {activeTab === 'blog' && (
-            <select
+            <FilterDropdown<string>
+              ariaLabel="작성자 필터"
+              title="전체 작성자"
               value={selectedOwner}
-              onChange={(e) => setSelectedOwner(e.target.value)}
-              aria-label="작성자 필터"
-              className="px-3 py-1.5 text-xs rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground cursor-pointer"
-            >
-              <option value="ALL">전체 작성자</option>
-              {Array.from(
-                new Set(
-                  items
-                    .filter((item) => item.type === 'blog' && item.teamName)
-                    .map((item) => item.teamName as string),
-                ),
-              ).map((owner) => (
-                <option key={owner} value={owner}>
-                  {owner}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: 'ALL', label: '전체 작성자' },
+                ...Array.from(
+                  new Set(
+                    items
+                      .filter((item) => item.type === 'blog' && item.teamName)
+                      .map((item) => item.teamName as string),
+                  ),
+                ).map((owner) => ({ value: owner, label: owner })),
+              ]}
+              onChange={setSelectedOwner}
+            />
           )}
 
           {activeTab === 'photo' && (
-            <select
+            <FilterDropdown<string>
+              ariaLabel="활동 반기 필터"
+              title="전체 반기"
               value={selectedHalf}
-              onChange={(e) => setSelectedHalf(e.target.value)}
-              aria-label="활동 반기 필터"
-              className="px-3 py-1.5 text-xs rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground cursor-pointer"
-            >
-              <option value="ALL">전체 반기</option>
-              <option value="21-1">21-1</option>
-              <option value="21-2">21-2</option>
-            </select>
+              options={HALF_FILTER_OPTIONS}
+              onChange={setSelectedHalf}
+            />
           )}
 
-          <select
+          <FilterDropdown<string>
+            ariaLabel="노출 상태 필터"
+            title="전체 상태"
             value={selectedVisibility}
-            onChange={(e) => setSelectedVisibility(e.target.value)}
-            aria-label="노출 상태 필터"
-            className="px-3 py-1.5 text-xs rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground cursor-pointer"
-          >
-            <option value="ALL">전체 상태</option>
-            <option value="VISIBLE">노출 중</option>
-            <option value="HIDDEN">숨김</option>
-          </select>
+            options={VISIBILITY_FILTER_OPTIONS}
+            onChange={setSelectedVisibility}
+          />
 
-          {/* Search Box */}
-          <div className="relative flex-1 max-w-xs">
+          {/* Search Box: SearchInput은 너비가 w-44로 고정이라 긴 안내 문구가 잘려 모양만 맞춘다. */}
+          <div className="relative w-60 shrink-0">
             <input
+              type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={searchPlaceholder[activeTab]}
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground placeholder:text-muted-foreground/60"
+              className="h-9 w-full rounded-sm border border-slate-200 bg-white pl-8 pr-3 text-sm font-normal text-slate-800 shadow-2xs outline-none transition-colors placeholder:font-normal placeholder:text-slate-500 hover:border-slate-300 focus:border-slate-400"
             />
             <Search
               size={13}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
             />
           </div>
-
-          <span className="text-xs text-muted-foreground">총 {filteredItems.length}건</span>
         </div>
 
-        {/* New Item Button */}
-        <button
-          onClick={handleNewItem}
-          className="px-4 py-2 rounded-lg bg-blue-600 text-xs font-bold text-white shadow-sm transition-all hover:bg-blue-700 active:scale-[0.98] cursor-pointer flex items-center gap-1.5"
-        >
-          <Plus size={14} /> 새 {tabLabels[activeTab]}
-        </button>
+        <CreateButton label={`새 ${tabLabels[activeTab]}`} onClick={handleNewItem} />
       </div>
 
       {/* ─── Full-width archive list ─── */}
-      <div className="grid grid-cols-12 gap-5 items-start">
-        <div className="col-span-12 rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] text-sm">
-              <thead>
-                <tr className="divide-x divide-slate-200 border-b border-slate-200 bg-slate-100">
-                  <th className="text-left px-5 py-4 font-semibold text-[#4b4d52] w-24">이미지</th>
-                  <th className="text-left px-4 py-4 font-semibold text-[#4b4d52]">
-                    {tabLabels[activeTab]} 정보
-                  </th>
-                  <th className="text-center px-4 py-4 font-semibold text-[#4b4d52] w-24">기수</th>
-                  <th className="text-center px-4 py-4 font-semibold text-[#4b4d52] w-32">트랙</th>
-                  <th className="text-left px-4 py-4 font-semibold text-[#4b4d52] w-64">
-                    관련 링크
-                  </th>
-                  <th className="text-center px-5 py-4 font-semibold text-[#4b4d52] w-28">
-                    노출 상태
-                  </th>
-                  <th className="w-24 min-w-24 px-4 py-4 text-center font-semibold text-[#4b4d52]">
-                    관리
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {filteredItems.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="text-center py-12 text-sm text-[#4b4d52]">
-                      조건에 맞는 아카이빙 항목이 없습니다.
-                    </td>
+      <div className="grid grid-cols-12 items-start gap-5">
+        <div className="col-span-12">
+          <div className={TABLE_BOX}>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[920px] text-sm">
+                <thead>
+                  <tr className="h-12 divide-x divide-slate-200 border-b border-slate-200">
+                    <th className={`${TH_CLASS} w-24`}>이미지</th>
+                    <th className={`${TH_CLASS} text-left`}>{tabLabels[activeTab]} 정보</th>
+                    <th className={`${TH_CLASS} w-24`}>기수</th>
+                    <th className={`${TH_CLASS} w-32`}>트랙</th>
+                    <th className={`${TH_CLASS} w-64 text-left`}>관련 링크</th>
+                    <th className={`${TH_CLASS} w-28`}>노출 상태</th>
+                    <th className={`${TH_CLASS} w-24 min-w-24`}>관리</th>
                   </tr>
-                ) : (
-                  paginatedItems.map((item) => {
-                    const linksList = Object.keys(item.links).filter((k) => !!item.links[k]);
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {filteredItems.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-12 text-center text-sm text-[#4b4d52]">
+                        조건에 맞는 아카이빙 항목이 없습니다.
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedItems.map((item) => {
+                      const linksList = Object.keys(item.links).filter((k) => !!item.links[k]);
 
-                    return (
-                      <tr
-                        key={item.id}
-                        onClick={() => handleOpenDetail(item)}
-                        className="transition-colors cursor-pointer group relative divide-x divide-slate-200 hover:bg-blue-50/60"
-                        style={{ borderLeft: '3px solid transparent' }}
-                      >
-                        {/* 16:9 Thumbnail */}
-                        <td className="px-5 py-4">
-                          <div className="w-16 h-10 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center relative">
-                            {item.imageUrl ? (
-                              <img
-                                src={item.imageUrl}
-                                alt=""
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <span className="text-xs text-muted-foreground font-mono">16:9</span>
-                            )}
-                          </div>
-                        </td>
+                      return (
+                        <tr
+                          key={item.id}
+                          onClick={() => handleOpenDetail(item)}
+                          className={`${ROW_CLASS} cursor-pointer`}
+                        >
+                          {/* 16:9 Thumbnail */}
+                          <td className={`${TD_CLASS}`}>
+                            <div className="mx-auto w-16 h-10 rounded-md bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center relative">
+                              {item.imageUrl ? (
+                                <img
+                                  src={item.imageUrl}
+                                  alt=""
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <span className="text-xs text-slate-500 font-mono">16:9</span>
+                              )}
+                            </div>
+                          </td>
 
-                        {/* Title & Team/Author */}
-                        <td className="px-4 py-4 text-sm text-[#4b4d52]">
-                          <p className="text-sm font-semibold text-[#4b4d52] transition-colors line-clamp-1">
-                            {item.title}
-                          </p>
-                          <p className="text-sm text-[#4b4d52] mt-1 font-normal">
-                            {item.teamName || '—'}
-                          </p>
-                        </td>
+                          {/* Title & Team/Author */}
+                          <td className={`${TD_CLASS} text-left`}>
+                            <p className="line-clamp-1 font-semibold">{item.title}</p>
+                            <p className="mt-1">{item.teamName || '—'}</p>
+                          </td>
 
-                        {/* Term */}
-                        <td className="px-4 py-4 text-center text-sm text-[#4b4d52] font-semibold">
-                          {item.term}기
-                        </td>
+                          {/* Term */}
+                          <td className={`${TD_CLASS} font-semibold`}>{item.term}기</td>
 
-                        {/* Track */}
-                        <td className="px-4 py-4 text-center">
-                          <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-sm font-normal text-slate-600">
-                            {TRACK_LABELS[item.track]}
-                          </span>
-                        </td>
+                          {/* Track */}
+                          <td className={TD_CLASS}>{TRACK_LABELS[item.track]}</td>
 
-                        {/* Links */}
-                        <td className="px-4 py-4 text-sm text-[#4b4d52]">
-                          <div className="flex flex-wrap gap-1.5">
-                            {linksList.length > 0 ? (
-                              linksList.map((link) => (
-                                <span
-                                  key={link}
-                                  className="rounded-md border border-slate-200 bg-white px-2 py-1 text-sm font-normal text-slate-600"
-                                >
-                                  {LINK_LABELS[link] ?? link}
-                                </span>
-                              ))
-                            ) : (
-                              <span className="text-sm text-[#4b4d52]">등록된 링크 없음</span>
-                            )}
-                          </div>
-                        </td>
+                          {/* Links */}
+                          <td className={`${TD_CLASS} text-left`}>
+                            <div className="flex flex-wrap gap-1.5">
+                              {linksList.length > 0 ? (
+                                linksList.map((link) => (
+                                  <span
+                                    key={link}
+                                    className="rounded-md border border-slate-200 bg-white px-2 py-1 text-sm font-normal text-slate-600"
+                                  >
+                                    {LINK_LABELS[link] ?? link}
+                                  </span>
+                                ))
+                              ) : (
+                                <span>등록된 링크 없음</span>
+                              )}
+                            </div>
+                          </td>
 
-                        {/* Visibility */}
-                        <td className="min-w-24 px-4 py-4 text-center">
-                          <button
-                            type="button"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              handleToggleVisibility(item);
-                            }}
-                            className={`inline-flex rounded-full px-2.5 py-1 text-sm font-semibold transition-colors cursor-pointer ${item.visible ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
-                            aria-label={`${item.title} 노출 상태 변경`}
-                          >
-                            {item.visible ? '노출 중' : '숨김'}
-                          </button>
-                        </td>
+                          {/* Visibility */}
+                          <td className={`${TD_CLASS} min-w-24`}>
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                handleToggleVisibility(item);
+                              }}
+                              className={`cursor-pointer text-sm font-semibold underline-offset-2 hover:underline ${item.visible ? 'text-emerald-700' : 'text-slate-500'}`}
+                              aria-label={`${item.title} 노출 상태 변경`}
+                            >
+                              {item.visible ? '노출 중' : '숨김'}
+                            </button>
+                          </td>
 
-                        <td className="min-w-24 px-4 py-4 text-center">
-                          <button
-                            type="button"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              handleOpenEditor(item);
-                            }}
-                            className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 cursor-pointer"
-                            aria-label={`${item.title} 수정`}
-                          >
-                            <Pencil size={12} /> 수정
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                          <td className={`${TD_CLASS} min-w-24`}>
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                handleOpenEditor(item);
+                              }}
+                              className={`${FIELD_TEXT_BTN} text-sm whitespace-nowrap`}
+                              aria-label={`${item.title} 수정`}
+                            >
+                              수정
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
 
-          {/* Table Footer / Pagination */}
-          <div className="flex items-center justify-between px-5 py-3 border-t border-slate-200 text-xs text-muted-foreground">
-            <div className="flex items-center gap-3">
-              <span>
-                총 {filteredItems.length}개 중 {filteredItems.length === 0 ? 0 : pageStart + 1}–
-                {Math.min(pageStart + pageSize, filteredItems.length)}개 표시
-              </span>
-              <select
-                value={pageSize}
-                onChange={(event) => {
-                  setPageSize(Number(event.target.value));
-                  setPage(1);
-                }}
-                aria-label="페이지당 표시 개수"
-                className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs"
-              >
-                <option value="5">5개씩</option>
-                <option value="10">10개씩</option>
-                <option value="20">20개씩</option>
-              </select>
-            </div>
-            <div className="flex items-center gap-1.5">
+          {/* 쪽 넘김: 표 상자 밖 가운데에 둔다. */}
+          <div className="flex items-center justify-center pt-3">
+            {/* 동아리원 명단(탈동)의 쪽 넘김과 같은 모양. */}
+            <div role="group" aria-label="쪽 넘김" className="flex items-center gap-1">
               <button
+                type="button"
                 onClick={() => setPage((current) => Math.max(1, current - 1))}
                 disabled={currentPage === 1}
-                className="px-2.5 py-1 rounded bg-white hover:bg-slate-100 text-foreground border border-slate-200 text-xs font-normal cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label="이전 쪽"
+                className={ICON_BTN}
               >
-                이전
+                <ChevronLeft size={16} aria-hidden="true" />
               </button>
-              {Array.from({ length: totalPages }, (_, index) => index + 1).map((pageNumber) => (
-                <button
-                  key={pageNumber}
-                  onClick={() => setPage(pageNumber)}
-                  aria-current={currentPage === pageNumber ? 'page' : undefined}
-                  className={`h-7 min-w-7 rounded border px-2 text-xs font-semibold cursor-pointer ${currentPage === pageNumber ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'}`}
-                >
-                  {pageNumber}
-                </button>
-              ))}
+              <span
+                aria-live="polite"
+                className="min-w-16 text-center text-xs font-semibold tabular-nums text-slate-600"
+              >
+                {currentPage} / {totalPages}
+              </span>
               <button
+                type="button"
                 onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
                 disabled={currentPage === totalPages}
-                className="px-2.5 py-1 rounded bg-white hover:bg-slate-100 text-foreground border border-slate-200 text-xs font-normal cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label="다음 쪽"
+                className={ICON_BTN}
               >
-                다음
+                <ChevronRight size={16} aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -921,209 +804,186 @@ export function ArchivingSection() {
 
         {/* Read-only item detail modal */}
         {detailItem && (
-          <>
-            <div
-              className="fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-[3px]"
-              onClick={() => setDetailItem(null)}
-              aria-hidden="true"
-            />
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label={`${tabLabels[activeTab]} 세부정보`}
-              className="fixed left-1/2 top-1/2 z-50 flex w-[calc(100%-2rem)] max-w-2xl max-h-[calc(100vh-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
-            >
-              <div className="flex items-start justify-between border-b border-slate-200 px-6 py-5">
-                <div className="min-w-0 pr-4">
-                  <div className="mb-2 flex items-center gap-2">
-                    <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
-                      {tabLabels[detailItem.type]}
-                    </span>
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${detailItem.visible ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}
-                    >
-                      {detailItem.visible ? '노출 중' : '숨김'}
-                    </span>
-                  </div>
-                  <h3 className="truncate text-lg font-bold text-slate-900">{detailItem.title}</h3>
-                  <p className="mt-1 text-sm text-slate-500">
-                    {detailItem.teamName || `${currentFieldLabels.owner} 정보 없음`}
-                  </p>
-                </div>
+          <Dialog
+            title={detailItem.title}
+            description={detailItem.teamName || `${currentFieldLabels.owner} 정보 없음`}
+            onClose={() => setDetailItem(null)}
+            closeLabel="세부정보 창 닫기"
+            width="lg"
+            footer={
+              <>
                 <button
                   type="button"
                   onClick={() => setDetailItem(null)}
-                  className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-                  aria-label="세부정보 창 닫기"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              <div className="overflow-y-auto px-6 py-5">
-                {detailItem.imageUrl ? (
-                  <button
-                    type="button"
-                    onClick={() => setLightboxUrl(detailItem.imageUrl || null)}
-                    className="group relative mb-6 block w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100 cursor-zoom-in"
-                  >
-                    <img
-                      src={detailItem.imageUrl}
-                      alt={`${detailItem.title} 대표 이미지`}
-                      className="h-56 w-full object-cover"
-                    />
-                    <span className="absolute bottom-3 right-3 rounded-lg bg-slate-950/70 px-2.5 py-1.5 text-xs font-normal text-white opacity-0 transition-opacity group-hover:opacity-100">
-                      크게 보기
-                    </span>
-                  </button>
-                ) : (
-                  <div className="mb-6 flex h-40 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-400">
-                    등록된 대표 이미지가 없습니다.
-                  </div>
-                )}
-
-                <section>
-                  <h4 className="mb-3 text-xs font-bold text-slate-900">기본 정보</h4>
-                  <dl className="grid grid-cols-2 overflow-hidden rounded-xl border border-slate-200 md:grid-cols-3">
-                    <div className="border-b border-r border-slate-200 p-4 md:border-b-0">
-                      <dt className="text-xs font-normal text-slate-400">기수</dt>
-                      <dd className="mt-1.5 text-sm font-semibold text-slate-800">
-                        {detailItem.term}기
-                      </dd>
-                    </div>
-                    <div className="border-b border-slate-200 p-4 md:border-b-0 md:border-r">
-                      <dt className="text-xs font-normal text-slate-400">트랙</dt>
-                      <dd className="mt-1.5 text-sm font-semibold text-slate-800">
-                        {TRACK_LABELS[detailItem.track]}
-                      </dd>
-                    </div>
-                    <div className="col-span-2 p-4 md:col-span-1">
-                      <dt className="text-xs font-normal text-slate-400">
-                        {currentFieldLabels.date}
-                      </dt>
-                      <dd className="mt-1.5 text-sm font-semibold text-slate-800">
-                        {new Date(`${detailItem.contentDate}T00:00:00`).toLocaleDateString('ko-KR')}
-                      </dd>
-                    </div>
-                    {detailItem.type === 'photo' && (
-                      <div className="col-span-2 border-t border-slate-200 p-4 md:col-span-3">
-                        <dt className="text-xs font-normal text-slate-400">활동 반기</dt>
-                        <dd className="mt-1.5 text-sm font-semibold text-slate-800">
-                          {detailItem.half || '—'}
-                        </dd>
-                      </div>
-                    )}
-                  </dl>
-                </section>
-
-                <section className="mt-6">
-                  <h4 className="mb-3 text-xs font-bold text-slate-900">관련 링크</h4>
-                  {Object.entries(detailItem.links).filter(([, url]) => Boolean(url)).length > 0 ? (
-                    <div className="flex flex-wrap gap-2">
-                      {Object.entries(detailItem.links)
-                        .filter(([, url]) => Boolean(url))
-                        .map(([type, url]) => (
-                          <a
-                            key={type}
-                            href={url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
-                          >
-                            {LINK_LABELS[type] ?? type} <ExternalLink size={12} />
-                          </a>
-                        ))}
-                    </div>
-                  ) : (
-                    <p className="rounded-xl bg-slate-50 px-4 py-5 text-center text-xs text-slate-400">
-                      등록된 관련 링크가 없습니다.
-                    </p>
-                  )}
-                </section>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-6 py-4">
-                <button
-                  type="button"
-                  onClick={() => setDetailItem(null)}
-                  className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-xs font-normal text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer"
+                  className={DIALOG_CANCEL_BTN}
                 >
                   닫기
                 </button>
                 <button
                   type="button"
                   onClick={() => handleOpenEditor(detailItem)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-blue-700 cursor-pointer"
+                  className={`${DIALOG_PRIMARY_BTN} inline-flex items-center gap-1.5`}
                 >
-                  <Pencil size={13} /> 수정
+                  <Pencil size={13} aria-hidden="true" /> 수정
                 </button>
+              </>
+            }
+          >
+            <div>
+              <div className="mb-4 flex items-center gap-2">
+                <span className="text-xs font-semibold text-slate-600">
+                  {tabLabels[detailItem.type]}
+                </span>
+                <span
+                  className={`text-xs font-semibold ${detailItem.visible ? 'text-emerald-700' : 'text-slate-500'}`}
+                >
+                  {detailItem.visible ? '노출 중' : '숨김'}
+                </span>
               </div>
+
+              {detailItem.imageUrl ? (
+                <button
+                  type="button"
+                  onClick={() => setLightboxUrl(detailItem.imageUrl || null)}
+                  className="group relative mb-6 block w-full cursor-zoom-in overflow-hidden rounded-md border border-slate-200 bg-slate-100"
+                >
+                  <img
+                    src={detailItem.imageUrl}
+                    alt={`${detailItem.title} 대표 이미지`}
+                    className="h-56 w-full object-cover"
+                  />
+                  <span className="absolute bottom-3 right-3 rounded-sm bg-slate-800 px-2.5 py-1.5 text-xs font-normal text-white opacity-0 transition-opacity group-hover:opacity-100">
+                    크게 보기
+                  </span>
+                </button>
+              ) : (
+                <div className="mb-6 flex h-40 items-center justify-center rounded-md border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-500">
+                  등록된 대표 이미지가 없습니다.
+                </div>
+              )}
+
+              <section>
+                <h4 className="mb-3 text-xs font-bold text-slate-900">기본 정보</h4>
+                <dl className="grid grid-cols-2 overflow-hidden rounded-md border border-slate-200 md:grid-cols-3">
+                  <div className="border-b border-r border-slate-200 p-4 md:border-b-0">
+                    <dt className="text-xs font-normal text-slate-500">기수</dt>
+                    <dd className="mt-1.5 text-sm font-semibold text-slate-800">
+                      {detailItem.term}기
+                    </dd>
+                  </div>
+                  <div className="border-b border-slate-200 p-4 md:border-b-0 md:border-r">
+                    <dt className="text-xs font-normal text-slate-500">트랙</dt>
+                    <dd className="mt-1.5 text-sm font-semibold text-slate-800">
+                      {TRACK_LABELS[detailItem.track]}
+                    </dd>
+                  </div>
+                  <div className="col-span-2 p-4 md:col-span-1">
+                    <dt className="text-xs font-normal text-slate-500">
+                      {currentFieldLabels.date}
+                    </dt>
+                    <dd className="mt-1.5 text-sm font-semibold text-slate-800">
+                      {new Date(`${detailItem.contentDate}T00:00:00`).toLocaleDateString('ko-KR')}
+                    </dd>
+                  </div>
+                  {detailItem.type === 'photo' && (
+                    <div className="col-span-2 border-t border-slate-200 p-4 md:col-span-3">
+                      <dt className="text-xs font-normal text-slate-500">활동 반기</dt>
+                      <dd className="mt-1.5 text-sm font-semibold text-slate-800">
+                        {detailItem.half || '—'}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              </section>
+
+              <section className="mt-6">
+                <h4 className="mb-3 text-xs font-bold text-slate-900">관련 링크</h4>
+                {Object.entries(detailItem.links).filter(([, url]) => Boolean(url)).length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries(detailItem.links)
+                      .filter(([, url]) => Boolean(url))
+                      .map(([type, url]) => (
+                        <a
+                          key={type}
+                          href={url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-sm border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                        >
+                          {LINK_LABELS[type] ?? type} <ExternalLink size={12} aria-hidden="true" />
+                        </a>
+                      ))}
+                  </div>
+                ) : (
+                  <p className="rounded-md bg-slate-50 px-4 py-5 text-center text-xs text-slate-500">
+                    등록된 관련 링크가 없습니다.
+                  </p>
+                )}
+              </section>
             </div>
-          </>
+          </Dialog>
         )}
 
         {/* New and existing item editor modal */}
         {isEditorOpen && (
           <>
-            <div
-              className="fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-[3px]"
-              onClick={handleCloseEditor}
-              aria-hidden="true"
+            {/* 숨은 파일 입력칸은 팝업 밖에 둔다. 팝업 안에 있으면 팝업이 처음 포커스할 입력칸·Tab 순서에 잡힌다. */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleImageUpload}
+              className="hidden"
             />
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label={`${tabLabels[activeTab]} ${isNew ? '추가' : '수정'}`}
-              className="fixed left-1/2 top-1/2 z-50 flex w-[calc(100%-2rem)] max-w-3xl max-h-[calc(100vh-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
-            >
-              <div className="flex items-center justify-between border-b border-slate-200 px-6 py-5">
-                <div>
-                  <h3 className="text-lg font-bold text-foreground">
-                    {isNew ? `새 ${tabLabels[activeTab]} 등록` : `${tabLabels[activeTab]} 수정`}
-                  </h3>
-                  <p className="mt-1 max-w-md truncate text-xs text-muted-foreground">
-                    {isNew
-                      ? `사이트에 게시할 ${tabLabels[activeTab]} 정보를 입력해 주세요.`
-                      : editForm.title}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleCloseEditor}
-                    className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-slate-100 hover:text-foreground cursor-pointer"
-                    aria-label="편집 창 닫기"
-                  >
-                    <X size={16} />
+            <Dialog
+              title={isNew ? `새 ${tabLabels[activeTab]} 등록` : `${tabLabels[activeTab]} 수정`}
+              description={
+                <span className="block max-w-md truncate">
+                  {isNew
+                    ? `사이트에 게시할 ${tabLabels[activeTab]} 정보를 입력해 주세요.`
+                    : editForm.title}
+                </span>
+              }
+              onClose={handleCloseEditor}
+              closeLabel="편집 창 닫기"
+              width="xl"
+              footer={
+                <>
+                  {!isNew && (
+                    <button
+                      type="button"
+                      onClick={handleDelete}
+                      className="mr-auto cursor-pointer rounded-sm border border-red-200 px-4 py-2 text-xs font-normal text-red-600 transition-colors hover:bg-red-50"
+                    >
+                      삭제
+                    </button>
+                  )}
+                  <button type="button" onClick={handleCloseEditor} className={DIALOG_CANCEL_BTN}>
+                    취소
                   </button>
-                </div>
-              </div>
-
-              <div className="grid flex-1 grid-cols-1 items-start gap-6 overflow-y-auto px-6 py-5 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-                {/* Hidden File Input */}
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageUpload}
-                  className="hidden"
-                />
-
+                  <button type="button" onClick={handleSave} className={DIALOG_PRIMARY_BTN}>
+                    {isNew ? `${tabLabels[activeTab]} 등록` : '변경사항 저장'}
+                  </button>
+                </>
+              }
+            >
+              <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
                 {/* 16:9 Image Upload Area */}
                 <div>
                   <div className="mb-2 flex items-center justify-between">
-                    <label className="text-xs font-semibold text-foreground">대표 이미지</label>
-                    <span className="text-xs text-muted-foreground">권장 비율 16:9 · JPG, PNG</span>
+                    <label className="text-xs font-semibold text-slate-900">대표 이미지</label>
+                    <span className="text-xs text-slate-500">권장 비율 16:9 · JPG, PNG</span>
                   </div>
                   {editForm.imageUrl ? (
-                    <div className="relative rounded-lg overflow-hidden border border-slate-200 bg-slate-100 group">
+                    <div className="group relative overflow-hidden rounded-md border border-slate-200 bg-slate-100">
                       <img
                         src={editForm.imageUrl}
                         alt="대표 이미지 미리보기"
                         className={`w-full object-cover ${isNew ? 'h-52' : 'h-36'}`}
                       />
-                      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                      <div className="absolute inset-0 flex items-center justify-center gap-2 bg-slate-900/50 opacity-0 transition-opacity group-hover:opacity-100">
                         <button
+                          type="button"
                           onClick={() => setLightboxUrl(editForm.imageUrl || null)}
                           className="p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white text-xs"
                           title="확대 보기"
@@ -1131,6 +991,7 @@ export function ArchivingSection() {
                           <ZoomIn size={14} />
                         </button>
                         <button
+                          type="button"
                           onClick={() => fileInputRef.current?.click()}
                           className="p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white text-xs"
                           title="사진 변경"
@@ -1138,6 +999,7 @@ export function ArchivingSection() {
                           <RefreshCw size={14} />
                         </button>
                         <button
+                          type="button"
                           onClick={() =>
                             setEditForm((prev) => ({
                               ...prev,
@@ -1155,11 +1017,11 @@ export function ArchivingSection() {
                   ) : (
                     <div
                       onClick={() => fileInputRef.current?.click()}
-                      className={`w-full rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 hover:border-slate-400 hover:bg-slate-100 transition-all flex flex-col items-center justify-center gap-1.5 cursor-pointer ${isNew ? 'h-52' : 'h-36'}`}
+                      className={`flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-md border-2 border-dashed border-slate-300 bg-slate-50 transition-all hover:border-slate-400 hover:bg-slate-100 ${isNew ? 'h-52' : 'h-36'}`}
                     >
-                      <Upload size={18} className="text-muted-foreground" />
-                      <p className="text-xs font-normal text-foreground">클릭하여 이미지 업로드</p>
-                      <p className="text-xs text-muted-foreground">
+                      <Upload size={18} className="text-slate-500" />
+                      <p className="text-xs font-normal text-slate-900">클릭하여 이미지 업로드</p>
+                      <p className="text-xs text-slate-500">
                         목록과 상세 화면의 대표 이미지로 사용됩니다.
                       </p>
                     </div>
@@ -1169,13 +1031,13 @@ export function ArchivingSection() {
                 {/* Form Fields */}
                 <div className="space-y-4 text-xs">
                   <div className="flex items-center gap-2">
-                    <h4 className="text-xs font-bold text-foreground">기본 정보</h4>
+                    <h4 className="text-xs font-bold text-slate-900">기본 정보</h4>
                     <div className="h-px flex-1 bg-slate-200" />
                   </div>
                   {/* Title (필수) */}
                   <div>
-                    <label className="text-muted-foreground block mb-1">
-                      {currentFieldLabels.title} <span className="text-red-500 font-bold">*</span>
+                    <label className={FIELD_LABEL}>
+                      {currentFieldLabels.title} <span className="font-bold text-red-600">*</span>
                     </label>
                     <input
                       value={editForm.title}
@@ -1187,7 +1049,8 @@ export function ArchivingSection() {
                         setFormErrors((prev) => ({ ...prev, title: '' }))
                       )}
                       placeholder={`${currentFieldLabels.title}을 입력해 주세요`}
-                      className={`w-full px-3 py-2 rounded-md outline-none bg-slate-100 border text-foreground placeholder:text-muted-foreground/50 font-normal ${formErrors.title ? 'border-red-400' : 'border-slate-200'}`}
+                      aria-invalid={formErrors.title ? true : undefined}
+                      className={`${FIELD_INPUT} ${formErrors.title ? 'border-red-600!' : ''}`}
                     />
                     {formErrors.title && (
                       <p className="mt-1 text-xs text-red-600">{formErrors.title}</p>
@@ -1196,9 +1059,7 @@ export function ArchivingSection() {
 
                   {/* Owner (선택) */}
                   <div>
-                    <label className="text-muted-foreground block mb-1">
-                      {currentFieldLabels.owner}
-                    </label>
+                    <label className={FIELD_LABEL}>{currentFieldLabels.owner}</label>
                     <input
                       value={editForm.teamName ?? ''}
                       onChange={(e) =>
@@ -1208,15 +1069,15 @@ export function ArchivingSection() {
                         }))
                       }
                       placeholder={currentFieldLabels.ownerPlaceholder}
-                      className="w-full px-3 py-2 rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground placeholder:text-muted-foreground/50"
+                      className={FIELD_INPUT}
                     />
                   </div>
 
                   {/* Term & ContentDate */}
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-muted-foreground block mb-1">
-                        기수 <span className="text-red-500 font-bold">*</span>
+                      <label className={FIELD_LABEL}>
+                        기수 <span className="font-bold text-red-600">*</span>
                       </label>
                       <input
                         type="number"
@@ -1228,15 +1089,16 @@ export function ArchivingSection() {
                           })),
                           setFormErrors((prev) => ({ ...prev, term: '' }))
                         )}
-                        className={`w-full px-3 py-2 rounded-md outline-none bg-slate-100 border text-foreground font-mono ${formErrors.term ? 'border-red-400' : 'border-slate-200'}`}
+                        aria-invalid={formErrors.term ? true : undefined}
+                        className={`${FIELD_INPUT} font-mono ${formErrors.term ? 'border-red-600!' : ''}`}
                       />
                       {formErrors.term && (
                         <p className="mt-1 text-xs text-red-600">{formErrors.term}</p>
                       )}
                     </div>
                     <div>
-                      <label className="text-muted-foreground block mb-1">
-                        {currentFieldLabels.date} <span className="text-red-500 font-bold">*</span>
+                      <label className={FIELD_LABEL}>
+                        {currentFieldLabels.date} <span className="font-bold text-red-600">*</span>
                       </label>
                       <input
                         type="date"
@@ -1252,7 +1114,8 @@ export function ArchivingSection() {
                           }))
                         )}
                         max={new Date().toISOString().slice(0, 10)}
-                        className={`w-full px-3 py-2 rounded-md outline-none bg-slate-100 border text-foreground font-mono ${formErrors.contentDate ? 'border-red-400' : 'border-slate-200'}`}
+                        aria-invalid={formErrors.contentDate ? true : undefined}
+                        className={`${FIELD_INPUT} font-mono ${formErrors.contentDate ? 'border-red-600!' : ''}`}
                       />
                       {formErrors.contentDate && (
                         <p className="mt-1 text-xs text-red-600">{formErrors.contentDate}</p>
@@ -1262,37 +1125,26 @@ export function ArchivingSection() {
 
                   {/* Track */}
                   <div>
-                    <label className="text-muted-foreground block mb-1">
-                      트랙 <span className="text-red-500 font-bold">*</span>
-                    </label>
-                    <select
+                    <span className={FIELD_LABEL}>
+                      트랙 <span className="font-bold text-red-600">*</span>
+                    </span>
+                    <SelectDropdown<TrackType>
+                      ariaLabel="트랙"
                       value={editForm.track}
-                      onChange={(e) =>
+                      options={TRACK_EDIT_OPTIONS}
+                      onChange={(track) =>
                         setEditForm((prev) => ({
                           ...prev,
-                          track: e.target.value as TrackType,
+                          track,
                         }))
                       }
-                      className="w-full px-3 py-2 rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground cursor-pointer"
-                    >
-                      <option value="ANALYSIS" className="bg-white">
-                        데이터 분석
-                      </option>
-                      <option value="ENGINEERING" className="bg-white">
-                        데이터 엔지니어링
-                      </option>
-                      <option value="VISUALIZATION" className="bg-white">
-                        데이터 시각화
-                      </option>
-                      <option value="ALL" className="bg-white">
-                        공통 / 전 부문
-                      </option>
-                    </select>
+                      buttonClassName="h-10 w-full text-left"
+                    />
                   </div>
 
                   <div className="flex items-center gap-2 pt-1">
-                    <h4 className="text-xs font-bold text-foreground">관련 링크</h4>
-                    <span className="text-xs text-muted-foreground">선택 입력</span>
+                    <h4 className="text-xs font-bold text-slate-900">관련 링크</h4>
+                    <span className="text-xs text-slate-500">선택 입력</span>
                     <div className="h-px flex-1 bg-slate-200" />
                   </div>
 
@@ -1300,7 +1152,7 @@ export function ArchivingSection() {
                   {activeTab === 'project' && (
                     <>
                       <div>
-                        <label className="text-muted-foreground block mb-1">GitHub 링크</label>
+                        <label className={FIELD_LABEL}>GitHub 링크</label>
                         <input
                           value={editForm.links.github ?? ''}
                           onChange={(e) =>
@@ -1310,11 +1162,11 @@ export function ArchivingSection() {
                             }))
                           }
                           placeholder="https://github.com/..."
-                          className="w-full px-3 py-1.5 rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground placeholder:text-muted-foreground/50 font-mono text-xs"
+                          className={`${FIELD_INPUT} font-mono`}
                         />
                       </div>
                       <div>
-                        <label className="text-muted-foreground block mb-1">발표 자료 링크</label>
+                        <label className={FIELD_LABEL}>발표 자료 링크</label>
                         <input
                           value={editForm.links.slideshare ?? ''}
                           onChange={(e) =>
@@ -1327,11 +1179,11 @@ export function ArchivingSection() {
                             }))
                           }
                           placeholder="https://slideshare.net/..."
-                          className="w-full px-3 py-1.5 rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground placeholder:text-muted-foreground/50 font-mono text-xs"
+                          className={`${FIELD_INPUT} font-mono`}
                         />
                       </div>
                       <div>
-                        <label className="text-muted-foreground block mb-1">서비스 링크</label>
+                        <label className={FIELD_LABEL}>서비스 링크</label>
                         <input
                           value={editForm.links.web ?? ''}
                           onChange={(e) =>
@@ -1341,7 +1193,7 @@ export function ArchivingSection() {
                             }))
                           }
                           placeholder="https://..."
-                          className="w-full px-3 py-1.5 rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground placeholder:text-muted-foreground/50 font-mono text-xs"
+                          className={`${FIELD_INPUT} font-mono`}
                         />
                       </div>
                     </>
@@ -1350,7 +1202,7 @@ export function ArchivingSection() {
                   {activeTab === 'blog' && (
                     <>
                       <div>
-                        <label className="text-muted-foreground block mb-1">게시글 링크</label>
+                        <label className={FIELD_LABEL}>게시글 링크</label>
                         <input
                           value={editForm.links.medium ?? ''}
                           onChange={(e) =>
@@ -1360,11 +1212,11 @@ export function ArchivingSection() {
                             }))
                           }
                           placeholder="https://medium.com/boaz/..."
-                          className="w-full px-3 py-1.5 rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground placeholder:text-muted-foreground/50 font-mono text-xs"
+                          className={`${FIELD_INPUT} font-mono`}
                         />
                       </div>
                       <div>
-                        <label className="text-muted-foreground block mb-1">GitHub 링크</label>
+                        <label className={FIELD_LABEL}>GitHub 링크</label>
                         <input
                           value={editForm.links.github ?? ''}
                           onChange={(e) =>
@@ -1374,7 +1226,7 @@ export function ArchivingSection() {
                             }))
                           }
                           placeholder="https://github.com/..."
-                          className="w-full px-3 py-1.5 rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground placeholder:text-muted-foreground/50 font-mono text-xs"
+                          className={`${FIELD_INPUT} font-mono`}
                         />
                       </div>
                     </>
@@ -1383,7 +1235,7 @@ export function ArchivingSection() {
                   {activeTab === 'photo' && (
                     <>
                       <div>
-                        <label className="text-muted-foreground block mb-1">Instagram 링크</label>
+                        <label className={FIELD_LABEL}>Instagram 링크</label>
                         <input
                           value={editForm.links.instagram ?? ''}
                           onChange={(e) =>
@@ -1396,11 +1248,11 @@ export function ArchivingSection() {
                             }))
                           }
                           placeholder="https://instagram.com/p/..."
-                          className="w-full px-3 py-1.5 rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground placeholder:text-muted-foreground/50 font-mono text-xs"
+                          className={`${FIELD_INPUT} font-mono`}
                         />
                       </div>
                       <div>
-                        <label className="text-muted-foreground block mb-1">활동 반기</label>
+                        <label className={FIELD_LABEL}>활동 반기</label>
                         <input
                           value={editForm.half ?? '21-1'}
                           onChange={(e) =>
@@ -1410,15 +1262,15 @@ export function ArchivingSection() {
                             }))
                           }
                           placeholder="예: 21-1, 21-2"
-                          className="w-full px-3 py-1.5 rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground placeholder:text-muted-foreground/50 font-mono text-xs"
+                          className={`${FIELD_INPUT} font-mono`}
                         />
                       </div>
                     </>
                   )}
 
                   {/* Visibility Toggle */}
-                  <div className="pt-1 flex items-center gap-2">
-                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <div className="flex items-center gap-2 pt-1">
+                    <label className="flex cursor-pointer items-center gap-2 select-none">
                       <input
                         type="checkbox"
                         checked={editForm.visible}
@@ -1428,148 +1280,94 @@ export function ArchivingSection() {
                             visible: e.target.checked,
                           }))
                         }
-                        className="rounded accent-blue-600 cursor-pointer w-4 h-4"
+                        className="h-4 w-4 cursor-pointer rounded-sm accent-slate-900"
                       />
-                      <span className="text-xs text-foreground font-normal">사이트에 노출</span>
+                      <span className="text-xs font-normal text-slate-900">사이트에 노출</span>
                     </label>
                   </div>
                 </div>
               </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-6 py-4">
-                {!isNew && (
-                  <button
-                    onClick={handleDelete}
-                    className="mr-auto px-4 py-2.5 rounded-lg text-xs font-normal text-red-600 hover:bg-red-50 border border-red-200 transition-all cursor-pointer"
-                  >
-                    삭제
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleCloseEditor}
-                  className="px-5 py-2.5 rounded-lg text-xs font-normal text-slate-600 hover:text-foreground bg-white border border-slate-300 transition-all cursor-pointer"
-                >
-                  취소
-                </button>
-                <button
-                  onClick={handleSave}
-                  className="px-5 py-2.5 rounded-lg bg-blue-600 text-xs font-bold text-white shadow-sm transition-all hover:bg-blue-700 active:scale-[0.98] cursor-pointer"
-                >
-                  {isNew ? `${tabLabels[activeTab]} 등록` : '변경사항 저장'}
-                </button>
-              </div>
-            </div>
+            </Dialog>
           </>
         )}
       </div>
 
-      {/* Payload Debug Modal */}
-      {showPayloadModal && (
-        <div
-          className="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 backdrop-blur-xs"
-          onClick={() => setShowPayloadModal(false)}
-        >
-          <div
-            className="w-full max-w-lg rounded-2xl overflow-hidden p-6 space-y-4 bg-white border border-slate-200 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <div className="flex items-center gap-2">
-                <FileJson size={16} className="text-[#8ba5ff]" />
-                <h3 className="text-sm font-bold text-foreground">
-                  Backend API Multipart Spec Preview
-                </h3>
-              </div>
-              <button
-                onClick={() => setShowPayloadModal(false)}
-                className="text-muted-foreground hover:text-foreground"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs font-mono">
-              <div className="p-3 rounded-lg bg-slate-100 border border-slate-200">
-                <p className="text-[#34d399] font-bold mb-1">{buildBackendPayload().endpoint}</p>
-                <p className="text-muted-foreground text-xs">Content-Type: multipart/form-data</p>
-              </div>
-
-              <div className="p-3 rounded-lg bg-slate-100 border border-slate-200 overflow-x-auto">
-                <p className="text-xs text-amber-400 font-bold mb-2">
-                  {'// Part 1: data (JSON, ArchiveCreateRequest)'}
-                </p>
-                <pre className="text-xs text-foreground/90 whitespace-pre-wrap">
-                  {JSON.stringify(buildBackendPayload().parts.data, null, 2)}
-                </pre>
-              </div>
-
-              <div className="p-3 rounded-lg bg-slate-100 border border-slate-200">
-                <p className="text-xs text-amber-400 font-bold mb-1">
-                  {'// Part 2: image (MultipartFile)'}
-                </p>
-                <p className="text-xs text-muted-foreground">{buildBackendPayload().parts.image}</p>
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <button
-                onClick={() => setShowPayloadModal(false)}
-                className="px-4 py-2 rounded-md text-xs font-normal bg-slate-100 hover:bg-white/20 text-white"
-              >
-                닫기
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Lightbox Modal */}
-      {lightboxUrl && (
-        <div
-          className="fixed inset-0 bg-black/90 z-60 flex flex-col items-center justify-center p-4 cursor-pointer"
-          onClick={() => setLightboxUrl(null)}
-        >
-          <div
-            className="relative max-w-4xl max-h-[85vh] flex flex-col items-center"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <img
-              src={lightboxUrl}
-              alt=""
-              className="max-w-full max-h-[80vh] rounded-lg shadow-2xl object-contain border border-slate-300"
-            />
-            <div className="mt-3 flex items-center justify-between w-full text-xs text-slate-700">
-              <span>아카이빙 이미지 원본</span>
-              <button
-                onClick={() => setLightboxUrl(null)}
-                className="px-3 py-1 rounded bg-white/20 hover:bg-white/30 text-white font-normal cursor-pointer"
-              >
-                닫기
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {lightboxUrl && <ImageLightbox url={lightboxUrl} onClose={() => setLightboxUrl(null)} />}
 
       {toast && (
         <div
           role="status"
-          className="fixed right-6 top-20 z-70 flex max-w-sm items-center gap-4 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm font-normal text-white shadow-xl"
+          className="fixed right-6 top-20 z-70 flex max-w-sm items-center gap-4 rounded-md bg-slate-800 px-4 py-3 text-sm font-normal text-white shadow-lg"
         >
           <span>{toast}</span>
           {visibilityUndo && (
             <button
               type="button"
               onClick={handleUndoVisibility}
-              className="shrink-0 text-xs font-bold text-blue-300 hover:text-blue-200 cursor-pointer"
+              className="shrink-0 cursor-pointer text-xs font-bold text-white underline-offset-2 hover:underline"
             >
               되돌리기
             </button>
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+interface ImageLightboxProps {
+  url: string;
+  onClose: () => void;
+}
+
+/**
+ * 이미지 크게 보기. 공통 팝업 틀(머리글·바닥글)에 맞지 않아 키보드 처리(useDialogKeyboard)만 붙인다.
+ * 세부정보·편집 팝업(z-90) 위에서 열리므로 그보다 위층에 둔다. 닫으면 열기 전 요소로 포커스를 되돌린다.
+ */
+function ImageLightbox({ url, onClose }: ImageLightboxProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  useDialogKeyboard(panelRef, onClose);
+  const [previous] = useState(() => document.activeElement);
+  useEffect(() => {
+    closeRef.current?.focus();
+    return () => {
+      if (previous instanceof HTMLElement) previous.focus();
+    };
+  }, [previous]);
+
+  return (
+    <div
+      className="fixed inset-0 z-100 flex cursor-pointer flex-col items-center justify-center bg-slate-900/80 p-4"
+      onClick={onClose}
+    >
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="relative flex max-h-[85vh] max-w-4xl flex-col items-center"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <img
+          src={url}
+          alt=""
+          className="max-h-[80vh] max-w-full rounded-lg border border-slate-300 object-contain shadow-2xl"
+        />
+        <div className="mt-3 flex w-full items-center justify-between text-xs text-white">
+          <span id={titleId}>아카이빙 이미지 원본</span>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            className="cursor-pointer rounded-sm bg-white/20 px-3 py-1 font-normal text-white hover:bg-white/30"
+          >
+            닫기
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

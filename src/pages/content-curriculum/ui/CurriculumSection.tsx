@@ -1,27 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Info, Plus, Save, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Plus, Save, Trash2 } from 'lucide-react';
+
+import { CreateButton } from '@/shared/ui/CreateButton';
+import { ICON_BTN } from '@/shared/ui/systemStyles';
 
 export type CurriculumTrack = 'ANALYSIS' | 'ENGINEERING' | 'VISUALIZATION';
 
-const TRACK_THEME: Record<
-  CurriculumTrack,
-  { color: string; shadow: string; label: string; shortLabel: string }
-> = {
+/** 도구 줄의 테두리 버튼. CreateButton과 같은 모양이다. */
+const OUTLINE_BTN =
+  'inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-sm border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900';
+
+const TRACK_THEME: Record<CurriculumTrack, { label: string; shortLabel: string }> = {
   ANALYSIS: {
-    color: '#16a34a',
-    shadow: 'rgba(22, 163, 74, 0.3)',
     label: '데이터 분석 (Analysis)',
     shortLabel: '데이터 분석',
   },
   ENGINEERING: {
-    color: '#2563eb',
-    shadow: 'rgba(37, 99, 235, 0.3)',
     label: '데이터 엔지니어링 (Engineering)',
     shortLabel: '데이터 엔지니어링',
   },
   VISUALIZATION: {
-    color: '#ec4899',
-    shadow: 'rgba(236, 72, 153, 0.3)',
     label: '데이터 시각화 (Visualization)',
     shortLabel: '데이터 시각화',
   },
@@ -142,7 +140,6 @@ export function CurriculumSection() {
     Object.fromEntries(INITIAL_CURRICULUM.map((step) => [step.id, step.topics.join(', ')])),
   );
   const [, setSavedNotice] = useState(false);
-  const [targetStepCount, setTargetStepCount] = useState(18);
   const [addedStep, setAddedStep] = useState<{
     ids: string[];
     startStepNum: number;
@@ -217,54 +214,6 @@ export function CurriculumSection() {
     window.setTimeout(() => {
       document
         .getElementById(`curriculum-step-${newStep.id}`)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 0);
-  }
-
-  function handleGenerateSteps() {
-    const currentCount = currentSteps.length;
-    if (targetStepCount <= currentCount) {
-      return;
-    }
-
-    const timestamp = Date.now();
-    const newSteps: CurriculumStep[] = Array.from(
-      { length: targetStepCount - currentCount },
-      (_, index) => {
-        const stepNum = currentCount + index + 1;
-        return {
-          id: `c_${selectedTrack.toLowerCase()}_${timestamp}_${stepNum}`,
-          track: selectedTrack,
-          stepNum,
-          duration: `${stepNum}주차`,
-          title: '새 커리큘럼 주제',
-          description: '',
-          topics: [],
-        };
-      },
-    );
-
-    setCurriculums((prev) => [...prev, ...newSteps]);
-    setTopicDrafts((prev) => ({
-      ...prev,
-      ...Object.fromEntries(newSteps.map((step) => [step.id, ''])),
-    }));
-    setAddedStep({
-      ids: newSteps.map((step) => step.id),
-      startStepNum: currentCount + 1,
-      endStepNum: targetStepCount,
-    });
-    setExpandedIds((prev) => new Set(prev).add(newSteps[newSteps.length - 1].id));
-    markTrackDirty();
-
-    if (noticeTimerRef.current) {
-      window.clearTimeout(noticeTimerRef.current);
-    }
-    noticeTimerRef.current = window.setTimeout(() => setAddedStep(null), 4000);
-
-    window.setTimeout(() => {
-      document
-        .getElementById(`curriculum-step-${newSteps[newSteps.length - 1].id}`)
         ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 0);
   }
@@ -421,92 +370,45 @@ export function CurriculumSection() {
     <div className="space-y-5">
       {/* ─── Top Track Selector & Save Button ─── */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex gap-1.5 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
-          {(['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as CurriculumTrack[]).map((t) => {
-            const theme = TRACK_THEME[t];
-            return (
-              <button
-                key={t}
-                onClick={() => handleTrackChange(t)}
-                className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer"
-                style={
-                  selectedTrack === t
-                    ? {
-                        background: theme.color,
-                        color: '#fff',
-                        boxShadow: `0 0 10px ${theme.shadow}`,
-                      }
-                    : { color: '#64748b' }
-                }
-              >
-                {theme.label}
-                {dirtyTracks.has(t) && (
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${selectedTrack === t ? 'bg-white' : 'bg-amber-500'}`}
-                    title="저장되지 않은 변경사항"
-                  />
-                )}
-              </button>
-            );
-          })}
+        {/* 저장되지 않음 점 표시가 있어 SegmentedToggle 대신 같은 모양으로 둔다. */}
+        <div
+          role="group"
+          aria-label="트랙"
+          className="flex w-fit items-center rounded-md border border-slate-200/80 bg-slate-100/90 p-0.5 text-xs select-none"
+        >
+          {(['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as CurriculumTrack[]).map((t) => (
+            <button
+              key={t}
+              type="button"
+              aria-pressed={selectedTrack === t}
+              onClick={() => handleTrackChange(t)}
+              className={`flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1 font-bold whitespace-nowrap transition-all ${
+                selectedTrack === t
+                  ? 'bg-white text-slate-900 shadow-2xs'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              {TRACK_THEME[t].label}
+              {dirtyTracks.has(t) && (
+                <span
+                  className="h-1.5 w-1.5 rounded-full bg-amber-500"
+                  title="저장되지 않은 변경사항"
+                />
+              )}
+            </button>
+          ))}
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            onClick={handleAddStep}
-            className="px-3.5 py-2 rounded-lg text-xs font-normal text-foreground bg-slate-100 hover:bg-slate-100 border border-slate-200 transition-all cursor-pointer flex items-center gap-1.5"
-          >
-            <Plus size={13} /> 주차 추가
-          </button>
-          <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white p-1">
-            <label htmlFor="target-step-count" className="pl-2 text-xs font-normal text-slate-500">
-              총 주차 수
-            </label>
-            <select
-              id="target-step-count"
-              value={targetStepCount}
-              onChange={(event) => setTargetStepCount(Number(event.target.value))}
-              className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700 outline-none cursor-pointer"
-            >
-              {Array.from({ length: 24 }, (_, index) => index + 1).map((count) => (
-                <option key={count} value={count}>
-                  {count}주차
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={handleGenerateSteps}
-              disabled={targetStepCount <= currentSteps.length}
-              className="rounded-md px-3 py-1.5 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-              style={{ background: activeTheme.color }}
-            >
-              {targetStepCount}주차까지 생성
-            </button>
-          </div>
-          <button
-            onClick={handleSaveAll}
-            className="px-5 py-2 rounded-lg text-xs font-bold text-white transition-all hover:opacity-90 active:scale-[0.98] cursor-pointer flex items-center gap-1.5"
-            style={{ background: activeTheme.color }}
-          >
+          <CreateButton label="주차 추가" onClick={handleAddStep} />
+          <button onClick={handleSaveAll} className={OUTLINE_BTN}>
             <Save size={13} /> 트랙 커리큘럼 일괄 저장
           </button>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-        <p>
-          현재 {currentSteps.length}주차 구성
-          {targetStepCount > currentSteps.length && (
-            <>
-              {' · '}
-              <strong className="font-semibold text-slate-700">
-                {currentSteps.length + 1}~{targetStepCount}주차가 새로 생성됩니다.
-              </strong>{' '}
-              기존 주차 내용은 유지됩니다.
-            </>
-          )}
-        </p>
+        <p>현재 {currentSteps.length}주차 구성</p>
         <div className="flex items-center gap-3">
           {dirtyTracks.has(selectedTrack) ? (
             <span className="font-semibold text-amber-600">● 저장되지 않음</span>
@@ -534,34 +436,13 @@ export function CurriculumSection() {
         </div>
       </div>
 
-      {/* Info notice banner */}
-      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs text-muted-foreground">
-        <div className="flex items-center gap-2">
-          <Info size={14} className="text-[#8ba5ff] shrink-0" />
-          <span>
-            커리큘럼은 트랙별 주차 전체를 편집 후 [일괄 저장] 시 공식 홈페이지에 즉시 반영됩니다.
-          </span>
-        </div>
-        <span className="text-xs font-mono text-muted-foreground/70">
-          총 {currentSteps.length}주차 구성
-        </span>
-      </div>
-
       {/* ─── Step Cards List ─── */}
       <div className="space-y-4">
         {currentSteps.map((step) => (
           <div
             key={step.id}
             id={`curriculum-step-${step.id}`}
-            className="rounded-xl border border-slate-200 bg-white px-5 transition-all hover:border-slate-300"
-            style={
-              addedStep?.ids.includes(step.id)
-                ? {
-                    borderColor: activeTheme.color,
-                    boxShadow: `0 0 0 3px ${activeTheme.shadow}`,
-                  }
-                : undefined
-            }
+            className={`rounded-md border bg-white px-5 transition-all ${addedStep?.ids.includes(step.id) ? 'border-slate-500' : 'border-slate-200 hover:border-slate-300'}`}
           >
             {/* Header: Week Number, Title & Controls */}
             <div
@@ -578,29 +459,18 @@ export function CurriculumSection() {
                 ) : (
                   <ChevronRight size={16} className="shrink-0 text-slate-400" />
                 )}
-                <span
-                  className="w-6 h-6 rounded-full font-bold text-xs flex items-center justify-center font-mono"
-                  style={{
-                    color: activeTheme.color,
-                    background: `${activeTheme.color}1f`,
-                  }}
-                >
+                <span className="w-6 h-6 rounded-full bg-slate-100 font-bold text-xs text-slate-700 flex items-center justify-center font-mono">
                   {step.stepNum}
                 </span>
-                <span className="shrink-0 text-sm font-bold text-foreground">
+                <span className="shrink-0 text-sm font-semibold text-slate-900">
                   {step.stepNum}주차
                 </span>
                 <span className="truncate text-xs text-slate-500">{step.title}</span>
                 {addedStep?.ids.includes(step.id) && (
-                  <span
-                    className="rounded-full px-2 py-0.5 text-xs font-bold text-white"
-                    style={{ background: activeTheme.color }}
-                  >
-                    새로 추가됨
-                  </span>
+                  <span className="shrink-0 text-xs font-semibold text-slate-700">새로 추가됨</span>
                 )}
                 {formErrors[step.id] && (
-                  <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-600">
+                  <span className="shrink-0 text-xs font-semibold text-red-600">
                     입력 확인 필요
                   </span>
                 )}
@@ -610,14 +480,14 @@ export function CurriculumSection() {
                 <button
                   type="button"
                   onClick={() => handleInsertWeekAfter(step.stepNum)}
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs font-normal text-slate-500 hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-sm px-2 py-1.5 text-xs font-normal text-slate-500 hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
                   title="이 주차 다음에 새 주차 삽입"
                 >
                   <Plus size={12} /> 아래에 주차 삽입
                 </button>
                 <button
                   onClick={() => handleDeleteStep(step.id)}
-                  className="p-1.5 rounded hover:bg-slate-100 text-muted-foreground hover:text-red-400 cursor-pointer ml-1"
+                  className={`${ICON_BTN} ml-1`}
                   title="주차 삭제"
                 >
                   <Trash2 size={13} />
@@ -629,11 +499,11 @@ export function CurriculumSection() {
             {expandedIds.has(step.id) && (
               <div className="space-y-2.5 py-4 text-xs">
                 <div>
-                  <label className="text-xs text-muted-foreground block mb-1">주차 제목</label>
+                  <label className="text-xs text-slate-500 block mb-1">주차 제목</label>
                   <input
                     value={step.title}
                     onChange={(e) => handleUpdateStep(step.id, 'title', e.target.value)}
-                    className={`w-full px-3 py-2 rounded-md outline-none bg-slate-100 border text-foreground font-semibold text-xs ${formErrors[step.id]?.title ? 'border-red-400' : 'border-slate-200'}`}
+                    className={`w-full px-3 py-2 rounded-sm outline-none bg-slate-100 border text-slate-900 font-semibold text-xs ${formErrors[step.id]?.title ? 'border-red-400' : 'border-slate-200'}`}
                   />
                   {formErrors[step.id]?.title && (
                     <p className="mt-1 text-xs text-red-600">{formErrors[step.id].title}</p>
@@ -641,14 +511,12 @@ export function CurriculumSection() {
                 </div>
 
                 <div>
-                  <label className="text-xs text-muted-foreground block mb-1">
-                    학습 내용 및 목표
-                  </label>
+                  <label className="text-xs text-slate-500 block mb-1">학습 내용 및 목표</label>
                   <textarea
                     value={step.description}
                     onChange={(e) => handleUpdateStep(step.id, 'description', e.target.value)}
                     rows={2}
-                    className={`w-full px-3 py-2 rounded-md outline-none bg-slate-100 border text-foreground resize-none leading-relaxed text-xs ${formErrors[step.id]?.description ? 'border-red-400' : 'border-slate-200'}`}
+                    className={`w-full px-3 py-2 rounded-sm outline-none bg-slate-100 border text-slate-900 resize-none leading-relaxed text-xs ${formErrors[step.id]?.description ? 'border-red-400' : 'border-slate-200'}`}
                   />
                   {formErrors[step.id]?.description && (
                     <p className="mt-1 text-xs text-red-600">{formErrors[step.id].description}</p>
@@ -657,7 +525,7 @@ export function CurriculumSection() {
 
                 {/* Topic Tags Input */}
                 <div>
-                  <label className="text-xs text-muted-foreground block mb-1">
+                  <label className="text-xs text-slate-500 block mb-1">
                     다루는 기술 스택 / 토픽 키워드 (쉼표로 구분)
                   </label>
                   <input
@@ -676,13 +544,13 @@ export function CurriculumSection() {
                       handleUpdateStep(step.id, 'topics', parsed);
                     }}
                     placeholder="예: Python, Pandas, EDA"
-                    className="w-full px-3 py-1.5 rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground font-mono text-xs"
+                    className="w-full px-3 py-1.5 rounded-sm outline-none bg-slate-100 border border-slate-200 text-slate-900 font-mono text-xs"
                   />
                   <div className="flex flex-wrap gap-1.5 mt-2">
                     {step.topics.map((t) => (
                       <span
                         key={t}
-                        className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-xs text-muted-foreground font-mono"
+                        className="px-2 py-0.5 rounded-sm bg-slate-100 border border-slate-200 text-xs text-slate-500 font-mono"
                       >
                         #{t}
                       </span>
@@ -699,7 +567,7 @@ export function CurriculumSection() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed right-6 top-20 z-60 rounded-xl bg-slate-900 px-4 py-3 text-xs font-semibold text-white shadow-xl"
+          className="fixed right-6 top-20 z-60 rounded-md bg-slate-800 px-4 py-3 text-xs font-semibold text-white shadow-xl"
         >
           {toast}
         </div>
@@ -709,20 +577,14 @@ export function CurriculumSection() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed right-6 z-50 flex items-center gap-3 rounded-xl border bg-white px-4 py-3 shadow-xl ${toast ? 'top-36' : 'top-20'}`}
-          style={{ borderColor: activeTheme.color }}
+          className={`fixed right-6 z-50 flex items-center gap-3 rounded-md border border-slate-200 bg-white px-4 py-3 shadow-xl ${toast ? 'top-36' : 'top-20'}`}
         >
-          <span
-            className="flex h-7 w-7 items-center justify-center rounded-full text-white"
-            style={{ background: activeTheme.color }}
-          >
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-800 text-white">
             <Plus size={14} />
           </span>
           <div>
             <p className="text-xs font-bold text-slate-900">
-              {addedStep.startStepNum === addedStep.endStepNum
-                ? `${addedStep.endStepNum}주차가 추가되었습니다.`
-                : `${addedStep.startStepNum}~${addedStep.endStepNum}주차가 한 번에 추가되었습니다.`}
+              {addedStep.endStepNum}주차가 추가되었습니다.
             </p>
             <p className="mt-0.5 text-xs text-slate-500">{activeTheme.shortLabel} 커리큘럼</p>
           </div>
