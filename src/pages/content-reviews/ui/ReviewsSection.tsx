@@ -1,6 +1,8 @@
-import { TRACK_IMAGE_BY_CODE } from '@/entities/user/model/trackImage';
 import { useState } from 'react';
 import { Edit3, Trash2 } from 'lucide-react';
+
+import { getTrackFilterLabel, getTrackFullLabel, type Track } from '@/entities/track/model/track';
+import { TRACK_IMAGE } from '@/entities/user/model/trackImage';
 
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
@@ -15,7 +17,7 @@ import { SearchInput } from '@/shared/ui/SearchInput';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { ICON_BTN } from '@/shared/ui/systemStyles';
 
-export type ReviewTrack = 'ANALYSIS' | 'VISUALIZATION' | 'ENGINEERING';
+export type ReviewTrack = Track;
 
 export interface ReviewItem {
   id: string;
@@ -67,23 +69,20 @@ const INITIAL_REVIEWS: ReviewItem[] = [
   },
 ];
 
-const TRACK_LABELS: Record<ReviewTrack, string> = {
-  ANALYSIS: '데이터 분석',
-  VISUALIZATION: '데이터 시각화',
-  ENGINEERING: '데이터 엔지니어링',
-};
+const REVIEW_TRACKS = ['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as const;
 
+/** 여러 기수의 후기를 함께 거르므로 분석은 "AI(분석)"이다. */
 const TRACK_FILTER_OPTIONS = [
   { value: 'ALL', label: '전체 트랙' },
-  { value: 'ANALYSIS', label: '데이터 분석' },
-  { value: 'ENGINEERING', label: '데이터 엔지니어링' },
-  { value: 'VISUALIZATION', label: '데이터 시각화' },
+  ...REVIEW_TRACKS.map((track) => ({ value: track, label: getTrackFilterLabel(track) })),
 ];
-const TRACK_SELECT_OPTIONS: { value: ReviewTrack; label: string }[] = [
-  { value: 'ANALYSIS', label: 'ANALYSIS (데이터 분석)' },
-  { value: 'ENGINEERING', label: 'ENGINEERING (데이터 엔지니어링)' },
-  { value: 'VISUALIZATION', label: 'VISUALIZATION (데이터 시각화)' },
-];
+
+/** 수정 창의 트랙 선택지. 입력한 수료 기수로 이름을 고른다. */
+const trackSelectOptions = (term: number): { value: ReviewTrack; label: string }[] =>
+  REVIEW_TRACKS.map((track) => ({
+    value: track,
+    label: `${track} (${getTrackFullLabel(track, term)})`,
+  }));
 
 export function ReviewsSection() {
   const [reviews, setReviews] = useState<ReviewItem[]>(INITIAL_REVIEWS);
@@ -181,7 +180,7 @@ export function ReviewsSection() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <img
-                    src={TRACK_IMAGE_BY_CODE[review.track]}
+                    src={TRACK_IMAGE[review.track]}
                     alt=""
                     className="size-9 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-1.5"
                   />
@@ -193,7 +192,7 @@ export function ReviewsSection() {
                       </span>
                     </p>
                     <span className="text-xs text-slate-500 font-normal">
-                      {TRACK_LABELS[review.track]}
+                      {getTrackFullLabel(review.track, review.term)}
                     </span>
                   </div>
                 </div>
@@ -280,7 +279,7 @@ export function ReviewsSection() {
               <SelectDropdown<ReviewTrack>
                 ariaLabel="트랙"
                 value={editingReview.track}
-                options={TRACK_SELECT_OPTIONS}
+                options={trackSelectOptions(editingReview.term)}
                 onChange={(track) => setEditingReview((prev) => (prev ? { ...prev, track } : null))}
                 buttonClassName="h-9 w-full text-left"
               />

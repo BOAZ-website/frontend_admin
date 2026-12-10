@@ -4,6 +4,7 @@ import { CheckCircle2, Download } from 'lucide-react';
 import { useQuestions } from '@/entities/recruitment/model/useQuestions';
 import { useRecruitments } from '@/entities/recruitment/model/useRecruitments';
 import type { Question, QuestionCategory } from '@/entities/recruitment/model/types';
+import { getTrackFullLabel, getTrackLabel } from '@/entities/track/model/track';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
 import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
 import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
@@ -68,12 +69,14 @@ const INITIAL_LOCAL_APPLICANTS: LocalApplicant[] = [
   })),
 ];
 
-const CATEGORY_META: Record<QuestionCategory, { label: string; short: string }> = {
-  COMMON: { label: '전체 공통 문항', short: '공통' },
-  ANALYSIS: { label: '데이터 분석 트랙', short: '분석' },
-  ENGINEERING: { label: '데이터 엔지니어링 트랙', short: '엔지니어링' },
-  VISUALIZATION: { label: '데이터 시각화 트랙', short: '시각화' },
-};
+/** 문항 분류의 긴 이름과 짧은 이름. 공고 기수로 부문 이름을 고른다(28기부터 분석은 AI). */
+const categoryMetaOf = (
+  category: QuestionCategory,
+  term: number | null,
+): { label: string; short: string } =>
+  category === 'COMMON'
+    ? { label: '전체 공통 문항', short: '공통' }
+    : { label: `${getTrackFullLabel(category, term)} 트랙`, short: getTrackLabel(category, term) };
 
 /** 트랙 표시 배지. 트랙마다 색을 나누지 않고 보조 면(slate-100)에 둔다. */
 const TRACK_BADGE = 'rounded-sm bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700';
@@ -134,6 +137,7 @@ export function RecruitmentManagePage({
     recruitments.find((r) => r.recruitment_id === pickedRecruitmentId) ?? recruitments[0] ?? null;
   const questionsState = useQuestions(selectedRecruitment?.recruitment_id ?? null);
   const questions = questionsState.questions ?? [];
+  const previewTermNumber = selectedRecruitment?.term ?? null;
   const previewTerm = selectedRecruitment ? `제${selectedRecruitment.term}기` : '';
   const [previewTrack, setPreviewTrack] = useState<TrackType>('ANALYSIS');
   const [csvTerm] = useState<number>(28);
@@ -245,7 +249,7 @@ export function RecruitmentManagePage({
     URL.revokeObjectURL(url);
 
     setDownloadSuccess(
-      `${CATEGORY_META[track].short} 트랙 지원서 CSV가 성공적으로 다운로드되었습니다.`,
+      `${categoryMetaOf(track, csvTerm).short} 트랙 지원서 CSV가 성공적으로 다운로드되었습니다.`,
     );
     setTimeout(() => setDownloadSuccess(null), 4000);
   }
@@ -330,7 +334,10 @@ export function RecruitmentManagePage({
               label="미리볼 트랙"
               value={previewTrack}
               onChange={setPreviewTrack}
-              items={TRACKS.map((t) => ({ id: t, label: `${CATEGORY_META[t].short} 트랙 뷰` }))}
+              items={TRACKS.map((t) => ({
+                id: t,
+                label: `${categoryMetaOf(t, previewTermNumber).short} 트랙 뷰`,
+              }))}
             />
           </div>
 
@@ -339,7 +346,8 @@ export function RecruitmentManagePage({
             <div className="border-b border-slate-200 pb-4 space-y-1">
               <span className={TRACK_BADGE}>{previewTerm} 신입 지원서</span>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                BOAZ {previewTerm} 정규 부원 지원서 ({CATEGORY_META[previewTrack].label})
+                BOAZ {previewTerm} 정규 부원 지원서 (
+                {categoryMetaOf(previewTrack, previewTermNumber).label})
               </h1>
               <p className="text-xs text-slate-500">
                 작성 중인 내용은 임시저장(DRAFT)되며, 최종 제출(SUBMITTED) 전까지 자유롭게 수정할 수
@@ -358,7 +366,7 @@ export function RecruitmentManagePage({
                 <div>
                   <span className="text-slate-500 block text-xs">지원 트랙</span>
                   <span className="font-bold text-slate-800">
-                    {CATEGORY_META[previewTrack].label}
+                    {categoryMetaOf(previewTrack, previewTermNumber).label}
                   </span>
                 </div>
                 <div>
@@ -393,7 +401,7 @@ export function RecruitmentManagePage({
                 <p className="text-xs text-slate-500">등록된 문항이 없습니다.</p>
               )}
               {(previewStatus === 'ready' ? previewQuestions : []).map((q, idx) => {
-                const meta = CATEGORY_META[q.category];
+                const meta = categoryMetaOf(q.category, previewTermNumber);
                 return (
                   <div
                     key={q.question_id}
@@ -514,7 +522,7 @@ export function RecruitmentManagePage({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {TRACKS.map((track) => {
-              const meta = CATEGORY_META[track];
+              const meta = categoryMetaOf(track, csvTerm);
               const applicants = INITIAL_LOCAL_APPLICANTS.filter(
                 (a) => a.track === track && a.term === csvTerm,
               );

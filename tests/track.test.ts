@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  getCurrentTrackLabel,
+  getTrackFilterLabel,
+  getTrackFullLabel,
+  getTrackLabel,
+  toTrackCode,
+  trackLabelOf,
+} from '../src/entities/track/model/track';
+
+test('calls the analysis track AI from term 28 and 분석 before it', () => {
+  assert.equal(getTrackLabel('ANALYSIS', 27), '분석');
+  assert.equal(getTrackLabel('ANALYSIS', 28), 'AI');
+  assert.equal(getTrackLabel('ANALYSIS', 0), '분석');
+  assert.equal(getTrackLabel('ANALYSIS', null), '분석');
+  assert.equal(getTrackLabel('VISUALIZATION', 28), '시각화');
+  assert.equal(getTrackFullLabel('ANALYSIS', 27), '데이터 분석');
+  assert.equal(getTrackFullLabel('ANALYSIS', 28), 'AI');
+  assert.equal(getTrackFullLabel('ENGINEERING', 28), '데이터 엔지니어링');
+});
+
+test('uses AI on current screens and AI(분석) on mixed-term filters', () => {
+  assert.equal(getCurrentTrackLabel('ANALYSIS'), 'AI');
+  assert.equal(getTrackFilterLabel('ANALYSIS'), 'AI(분석)');
+  assert.equal(getTrackFilterLabel('ENGINEERING'), '엔지니어링');
+});
+
+test('reads track codes and Korean names as codes', () => {
+  assert.equal(toTrackCode('ANALYSIS'), 'ANALYSIS');
+  assert.equal(toTrackCode('시각화'), 'VISUALIZATION');
+  assert.equal(toTrackCode('ALL'), null);
+  assert.equal(toTrackCode('constructor'), null);
+  assert.equal(toTrackCode(''), null);
+});
+
+test('labels a member track by the member term', () => {
+  assert.equal(trackLabelOf('ANALYSIS', 28), 'AI');
+  assert.equal(trackLabelOf('분석', 27), '분석');
+  assert.equal(trackLabelOf('ALL', 28), '전부문');
+  assert.equal(trackLabelOf('NEW_TRACK', 28), 'NEW_TRACK');
+  assert.equal(trackLabelOf(null, 28), null);
+});

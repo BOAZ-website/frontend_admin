@@ -317,7 +317,7 @@ export function ArchiveEditorDialog({
                   ariaLabel="부문"
                   placeholder="부문 선택"
                   value={form.track}
-                  options={trackEditOptions(type)}
+                  options={trackEditOptions(type, form.term)}
                   onChange={(track) => change('track', track)}
                   buttonClassName={`h-10 w-full text-left text-sm! font-normal! ${form.track ? 'text-slate-900!' : 'text-slate-500!'} ${errors.track ? 'border-red-600!' : ''}`}
                 />

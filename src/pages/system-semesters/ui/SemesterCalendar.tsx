@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import type { SemesterActivity } from '@/entities/cohort/model/dto';
 import type { UserTrack } from '@/entities/user/model/types';
-import { TRACK_IMAGE } from '@/entities/user/model/trackImage';
+import { trackImageOf } from '@/entities/user/model/trackImage';
 import { calendarDaysOf, isoOfLocalDate } from '@/shared/lib/calendar';
 import { Tooltip } from '@/shared/ui/Tooltip';
 
@@ -96,7 +96,7 @@ function SessionIcon({
       } ${isInvalid ? 'opacity-40' : ''}`}
     >
       <img
-        src={TRACK_IMAGE[track]}
+        src={trackImageOf(track) ?? undefined}
         alt=""
         width={12}
         height={12}

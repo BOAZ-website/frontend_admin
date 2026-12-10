@@ -3,7 +3,7 @@ import { Pencil } from 'lucide-react';
 import type { ArchiveItem } from '@/entities/archive/model/types';
 import { resolveImageUrl } from '@/shared/lib/imagePath';
 
-import { TRACK_LABELS, termLabel } from '../model/archiveForm';
+import { archiveTrackLabelOf, termLabel } from '../model/archiveForm';
 
 /**
  * 수정 표시: iOS 사진 앱 위 버튼처럼 어두운 반투명 유리 원에 흰 연필.
@@ -53,7 +53,9 @@ export function ArchiveCard({ item, showTrack, onOpen }: ArchiveCardProps) {
           <span className="line-clamp-2 text-sm font-semibold text-slate-900">{item.title}</span>
         </span>
         <span className="flex flex-wrap gap-1.5 px-3 pb-3">
-          {showTrack && <span className={CARD_TAG}>{TRACK_LABELS[item.track]}</span>}
+          {showTrack && (
+            <span className={CARD_TAG}>{archiveTrackLabelOf(item.track, item.term)}</span>
+          )}
           <span className={CARD_TAG}>{termLabel(item.term)}</span>
         </span>
       </button>

@@ -1,3 +1,4 @@
+import { getCurrentTrackLabel } from '@/entities/track/model/track';
 import type { UserRole } from '@/entities/user/model/types';
 
 const SIDEBAR_NAV = [
@@ -54,7 +55,7 @@ const SIDEBAR_NAV = [
       {
         title: '서류 평가',
         pages: [
-          { id: 'evaluation-analysis', label: '분석' },
+          { id: 'evaluation-analysis', label: getCurrentTrackLabel('ANALYSIS') },
           { id: 'evaluation-visualization', label: '시각화' },
           { id: 'evaluation-engineering', label: '엔지니어링' },
         ],

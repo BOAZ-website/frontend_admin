@@ -3,14 +3,13 @@
  */
 import type { QuestionChange } from '@/entities/recruitment/model/useQuestions';
 import type { Question, QuestionCategory, Recruitment } from '@/entities/recruitment/model/types';
+import { getTrackFullLabel } from '@/entities/track/model/track';
 
-/** 문항 분류 이름과 화면에 보이는 순서. */
-export const CATEGORY_LABEL: Readonly<Record<QuestionCategory, string>> = {
-  COMMON: '전체 공통',
-  ANALYSIS: '데이터 분석',
-  ENGINEERING: '데이터 엔지니어링',
-  VISUALIZATION: '데이터 시각화',
-};
+/** 문항 분류 이름. 공고 기수로 부문 이름을 고른다(28기부터 분석은 AI). */
+export const categoryLabelOf = (category: QuestionCategory, term: number | null): string =>
+  category === 'COMMON' ? '전체 공통' : getTrackFullLabel(category, term);
+
+/** 문항 분류가 화면에 보이는 순서. */
 export const CATEGORY_ORDER: readonly QuestionCategory[] = [
   'COMMON',
   'ANALYSIS',

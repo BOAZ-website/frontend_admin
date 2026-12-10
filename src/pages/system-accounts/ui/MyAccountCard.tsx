@@ -1,5 +1,5 @@
 import type { AdminAccount, PermissionCatalog } from '@/entities/admin-account/model/types';
-import { trackLabelOf } from '@/entities/user/model/trackLabel';
+import { trackLabelOf } from '@/entities/track/model/track';
 import { TABLE_BOX } from '@/shared/ui/systemStyles';
 
 import { PermissionChips } from './PermissionChips';
@@ -16,7 +16,7 @@ interface MyAccountCardProps {
 export function MyAccountCard({ catalog, me }: MyAccountCardProps) {
   const items = [
     { label: '소속', value: me.teamName },
-    { label: '부문', value: trackLabelOf(me.track) },
+    { label: '부문', value: trackLabelOf(me.track, me.term) },
     { label: '기수', value: `${me.term}기` },
   ];
 

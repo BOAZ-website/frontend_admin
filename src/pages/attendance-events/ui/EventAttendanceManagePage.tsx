@@ -28,6 +28,7 @@ import {
   withMemberIdentity,
 } from '@/entities/event/model/memberIdentity';
 import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
+import { ANALYSIS_ALL_TERMS_LABEL } from '@/entities/track/model/track';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
@@ -2442,7 +2443,8 @@ export function EventAttendanceManagePage({
                   ).map((cat) => {
                     const labelMap: Record<string, string> = {
                       ALL: '전체',
-                      ANALYSIS: '분석',
+                      // 여러 기수 참가자를 함께 거르므로 분석은 "AI(분석)"이다.
+                      ANALYSIS: ANALYSIS_ALL_TERMS_LABEL,
                       VISUALIZATION: '시각화',
                       ENGINEERING: '엔지',
                       EXTERNAL: '외부',
