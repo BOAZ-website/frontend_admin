@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { BookOpen, Calendar, Clock, Edit3, Eye, Plus, Trash2 } from 'lucide-react';
+import { BookOpen, Calendar, Clock, Edit3, Eye, Trash2 } from 'lucide-react';
 
 import type { RecruitmentsState } from '@/entities/recruitment/model/useRecruitments';
 import type { Recruitment } from '@/entities/recruitment/model/types';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { kstDateTime } from '@/shared/lib/date';
 import { Btn } from '@/shared/ui/Btn';
+import { CreateButton } from '@/shared/ui/CreateButton';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
 import { FIELD_INPUT, FIELD_LABEL, ICON_BTN } from '@/shared/ui/systemStyles';
 
@@ -150,9 +151,11 @@ export function PostsTab({ state, onToast, onPreview }: PostsTabProps) {
             기수별 접수 기간, 전형 일정, 홍보 책자를 관리합니다.
           </p>
         </div>
-        <Btn onClick={openNew} disabled={state.recruitments === null || deletingId !== null}>
-          <Plus size={14} /> 새 모집 공고 등록
-        </Btn>
+        <CreateButton
+          label="새 모집 공고 등록"
+          onClick={openNew}
+          disabled={state.recruitments === null || deletingId !== null}
+        />
       </div>
 
       {state.error && <DataLoadFailedNotice onRetry={state.reload} />}

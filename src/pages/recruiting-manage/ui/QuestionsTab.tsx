@@ -12,11 +12,12 @@ import {
   type Recruitment,
 } from '@/entities/recruitment/model/types';
 import { alertApiError } from '@/shared/lib/alertApiError';
-import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
 import { Btn } from '@/shared/ui/Btn';
+import { CreateButton } from '@/shared/ui/CreateButton';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { FIELD_INPUT, FIELD_LABEL, ICON_BTN } from '@/shared/ui/systemStyles';
+import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
 
 import {
   CATEGORY_LABEL,
@@ -285,12 +286,11 @@ export function QuestionsTab({
               buttonClassName="h-8 w-32"
             />
           )}
-          <Btn
+          <CreateButton
+            label="새 문항 추가"
             onClick={() => setDraft(newDraft(filter === 'ALL' ? 'COMMON' : filter))}
             disabled={state.questions === null || isBusy}
-          >
-            <Plus size={14} /> 새 문항 추가
-          </Btn>
+          />
         </div>
       </div>
 
@@ -314,29 +314,19 @@ export function QuestionsTab({
       )}
 
       {state.questions && (
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="분류 선택">
-          {(['ALL', ...CATEGORY_ORDER] as const).map((category) => {
-            const count =
+        <SegmentedToggle<'ALL' | QuestionCategory>
+          label="분류 선택"
+          value={filter}
+          onChange={setFilter}
+          items={(['ALL', ...CATEGORY_ORDER] as const).map((category) => ({
+            id: category,
+            label: `${category === 'ALL' ? '전체' : CATEGORY_LABEL[category]} (${
               category === 'ALL'
                 ? questions.length
-                : questions.filter((q) => q.category === category).length;
-            return (
-              <button
-                key={category}
-                type="button"
-                onClick={() => setFilter(category)}
-                aria-pressed={filter === category}
-                className={`cursor-pointer rounded-sm border px-3 py-1 text-xs font-semibold ${
-                  filter === category
-                    ? BRAND_SELECTED
-                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                {category === 'ALL' ? '전체' : CATEGORY_LABEL[category]} ({count})
-              </button>
-            );
-          })}
-        </div>
+                : questions.filter((q) => q.category === category).length
+            })`,
+          }))}
+        />
       )}
       {state.questions && shown.length === 0 && (
         <p className="rounded-md border border-slate-200 bg-white px-4 py-8 text-center text-xs text-slate-500">
