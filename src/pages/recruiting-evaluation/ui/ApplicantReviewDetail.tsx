@@ -105,6 +105,7 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
           items={DETAIL_TABS}
           value={p.tab}
           onChange={p.onTabChange}
+          disabled={p.saving}
         />
         <div className="review-toolbar">
           <span>

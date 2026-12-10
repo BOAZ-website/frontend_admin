@@ -1,5 +1,6 @@
 import { useId } from 'react';
 
+import { splitAnswerLinks } from '../model/answerLinks';
 import { isAnswerEmpty } from '../model/applicantList';
 import type { ApplicantAnswerDto } from '../model/types';
 
@@ -43,7 +44,26 @@ export function ApplicantAnswerList({ answers }: ApplicantAnswerListProps) {
               </tbody>
             </table>
           ) : (
-            <p className="review-answer">{String(answer.answer ?? '')}</p>
+            <p className="review-answer">
+              {/* 서술형 답변 안의 http·https 주소만 새 탭으로 여는 링크로 만든다. */}
+              {answer.type === 'TEXT' && typeof answer.answer === 'string'
+                ? splitAnswerLinks(answer.answer).map((part, index) =>
+                    part.href ? (
+                      <a
+                        key={index}
+                        className="review-answer-link"
+                        href={part.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {part.text}
+                      </a>
+                    ) : (
+                      part.text
+                    ),
+                  )
+                : String(answer.answer ?? '')}
+            </p>
           )}
         </section>
       ))}
