@@ -170,6 +170,14 @@ export function EvaluationManagePage({
     [isDraftDirty],
   );
 
+  // 저장하지 않은 평가가 있으면 새로고침·탭 닫기·주소 이동 전에 브라우저가 한 번 묻는다(문구는 브라우저가 정한다).
+  useEffect(() => {
+    if (!isDraftDirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [isDraftDirty]);
+
   const showToast = (message: string, tone: ToastMessage['tone']) =>
     setToast({ id: Date.now(), message, tone });
 
