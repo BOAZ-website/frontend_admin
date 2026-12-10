@@ -3,7 +3,7 @@ import { KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
 
 import { TEAMS_WITHOUT_LEAD } from '@/entities/admin-account/model/teams';
 import type { AdminAccount } from '@/entities/admin-account/model/types';
-import { trackLabelOf } from '@/entities/user/model/trackLabel';
+import { trackLabelOf } from '@/entities/track/model/track';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { ICON_BTN, ID_CHIP, TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
 
@@ -167,7 +167,9 @@ export function OperatorRosterTable({
                           </button>
                         </td>
                         <td className={`${TD_CLASS} tabular-nums`}>{account.term}기</td>
-                        <td className={`${TD_CLASS}`}>{trackLabelOf(account.track) ?? '-'}</td>
+                        <td className={`${TD_CLASS}`}>
+                          {trackLabelOf(account.track, account.term) ?? '-'}
+                        </td>
                         <td className={TD_CLASS}>
                           <span className={ID_CHIP}>{account.username}</span>
                         </td>

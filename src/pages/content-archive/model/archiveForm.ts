@@ -11,6 +11,11 @@ import {
   isArchiveImageName,
 } from '@/entities/archive/model/rules';
 import type { ArchiveCategory, ArchiveItem, ArchiveTrack } from '@/entities/archive/model/types';
+import {
+  getTrackFilterLabel,
+  getTrackFullLabel,
+  getTrackLabel,
+} from '@/entities/track/model/track';
 import { resolveImageUrl } from '@/shared/lib/imagePath';
 
 /** 사이드바 화면 ID(content-archive-project 등)의 끝 이름. */
@@ -73,32 +78,33 @@ export const ARCHIVE_TYPES: Record<ArchiveType, ArchiveTypeConfig> = {
   },
 };
 
-/** 카드의 부문 표기. */
-export const TRACK_LABELS: Record<ArchiveTrack, string> = {
-  ALL: '전체',
-  ANALYSIS: '분석',
-  ENGINEERING: '엔지니어링',
-  VISUALIZATION: '시각화',
-};
+/** 카드의 부문 표기. 그 자료의 기수로 이름을 고른다(28기부터 분석은 AI). */
+export const archiveTrackLabelOf = (track: ArchiveTrack, term: number): string =>
+  track === 'ALL' ? '전체' : getTrackLabel(track, term);
 
+/** 목록 필터. 여러 기수 자료를 함께 거르므로 분석은 "AI(분석)"이다. */
 export const TRACK_FILTER_OPTIONS: readonly { value: ArchiveTrack; label: string }[] = [
   { value: 'ALL', label: '전체 부문' },
-  { value: 'ANALYSIS', label: '분석' },
-  { value: 'ENGINEERING', label: '엔지니어링' },
-  { value: 'VISUALIZATION', label: '시각화' },
+  ...(['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as const).map((track) => ({
+    value: track,
+    label: getTrackFilterLabel(track),
+  })),
 ];
 
-const TRACK_EDIT_OPTIONS: readonly { value: ArchiveTrack; label: string }[] = [
-  { value: 'ALL', label: '전부문' },
-  { value: 'ANALYSIS', label: '데이터 분석' },
-  { value: 'ENGINEERING', label: '데이터 엔지니어링' },
-  { value: 'VISUALIZATION', label: '데이터 시각화' },
-];
-
-export const trackEditOptions = (type: ArchiveType) =>
-  ARCHIVE_TYPES[type].allowsAllTrack
-    ? TRACK_EDIT_OPTIONS
-    : TRACK_EDIT_OPTIONS.filter((option) => option.value !== 'ALL');
+/** 등록·수정 창의 부문 선택지. 입력한 기수로 이름을 고르고, 기수가 비었으면 지난 이름을 쓴다. */
+export const trackEditOptions = (
+  type: ArchiveType,
+  term: string,
+): readonly { value: ArchiveTrack; label: string }[] => {
+  const termNumber = isDigits(term.trim()) ? Number(term.trim()) : null;
+  const options = (['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as const).map((track) => ({
+    value: track as ArchiveTrack,
+    label: getTrackFullLabel(track, termNumber),
+  }));
+  return ARCHIVE_TYPES[type].allowsAllTrack
+    ? [{ value: 'ALL', label: '전부문' }, ...options]
+    : options;
+};
 
 /** 기수 0은 7기 이전 자료다(백엔드 기수 목록 API·홈페이지와 같은 표기). */
 export const termLabel = (term: number) => (term === 0 ? '7기 이전' : `${term}기`);

@@ -34,7 +34,7 @@ import type { AdminAccount } from '@/entities/admin-account/model/types';
 import { SERVICE_OPERATIONS_TEAM } from '@/entities/admin-account/model/teams';
 import { trackButtonClassOf } from '@/entities/user/model/trackAccent';
 import { trackImageOf } from '@/entities/user/model/trackImage';
-import { trackLabelOf } from '@/entities/user/model/trackLabel';
+import { trackLabelOf } from '@/entities/track/model/track';
 import { roleTitleOf } from '@/entities/admin-account/model/roleTitle';
 import { logout, openDevDefaultSession, restoreSession } from '@/entities/auth/api/authApi';
 import type { AuthSession } from '@/entities/auth/model/types';
@@ -886,7 +886,9 @@ export default function App() {
                     </span>
                     {myTitle && <span className={MY_ACCOUNT_BADGE}>{myTitle}</span>}
                     {myAccount?.track && (
-                      <span className={MY_ACCOUNT_BADGE}>{trackLabelOf(myAccount.track)}</span>
+                      <span className={MY_ACCOUNT_BADGE}>
+                        {trackLabelOf(myAccount.track, myAccount.term)}
+                      </span>
                     )}
                   </p>
                   <p className="mt-1 truncate text-xs text-slate-500">{session.username}</p>

@@ -20,7 +20,7 @@ import { FIELD_INPUT, FIELD_LABEL, ICON_BTN } from '@/shared/ui/systemStyles';
 import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
 
 import {
-  CATEGORY_LABEL,
+  categoryLabelOf,
   CATEGORY_ORDER,
   moveQuestionChanges,
   nextOrderNum,
@@ -193,6 +193,7 @@ export function QuestionsTab({
   const isBusy = busyId !== null || state.isLoading;
   const questions = state.questions ?? [];
   const shown = questions.filter((q) => filter === 'ALL' || q.category === filter);
+  const term = recruitments.find((r) => r.recruitment_id === recruitmentId)?.term ?? null;
 
   const handleSave = async () => {
     if (!draft) return;
@@ -320,7 +321,7 @@ export function QuestionsTab({
           onChange={setFilter}
           items={(['ALL', ...CATEGORY_ORDER] as const).map((category) => ({
             id: category,
-            label: `${category === 'ALL' ? '전체' : CATEGORY_LABEL[category]} (${
+            label: `${category === 'ALL' ? '전체' : categoryLabelOf(category, term)} (${
               category === 'ALL'
                 ? questions.length
                 : questions.filter((q) => q.category === category).length
@@ -342,7 +343,7 @@ export function QuestionsTab({
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-bold text-slate-700">
-                {CATEGORY_LABEL[question.category]}
+                {categoryLabelOf(question.category, term)}
               </span>
               <span className="text-sm font-bold text-slate-900">[{question.label}]</span>
               {question.is_required && (
@@ -436,7 +437,7 @@ export function QuestionsTab({
               >
                 {CATEGORY_ORDER.map((c) => (
                   <option key={c} value={c}>
-                    {CATEGORY_LABEL[c]}
+                    {categoryLabelOf(c, term)}
                   </option>
                 ))}
               </select>

@@ -7,6 +7,7 @@ import {
   saveCurriculumSteps,
 } from '@/entities/curriculum/api/curriculumApi';
 import type { Curriculum, CurriculumTrack } from '@/entities/curriculum/model/types';
+import { getCurrentTrackLabel } from '@/entities/track/model/track';
 import { ApiError } from '@/shared/api/client';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
@@ -24,12 +25,11 @@ import {
   type StepTitles,
 } from '../model/curriculumSteps';
 
-/** 부문 탭. */
-const TRACK_TABS = [
-  { id: 'ANALYSIS', label: '분석' },
-  { id: 'VISUALIZATION', label: '시각화' },
-  { id: 'ENGINEERING', label: '엔지니어링' },
-] as const satisfies readonly { id: CurriculumTrack; label: string }[];
+/** 부문 탭. 지금 공개 중인 커리큘럼이라 지금 이름을 쓴다(분석은 AI). */
+const TRACK_TABS = (['ANALYSIS', 'VISUALIZATION', 'ENGINEERING'] as const).map((id) => ({
+  id,
+  label: getCurrentTrackLabel(id),
+})) satisfies readonly { id: CurriculumTrack; label: string }[];
 
 /** 공식 사이트(frontend curriculum-section)가 1~7주차를 방학세션, 그 뒤를 학기세션으로 나눠 보여 준다. */
 const BASE_SESSION_MAX_STEP = 7;

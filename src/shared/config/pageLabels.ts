@@ -16,7 +16,8 @@ export const PAGE_LABELS: Record<ActivePage, string> = {
   'recruiting-leads': '사전 알림 명단',
   evaluation: '서류 평가 관리',
   'evaluation-applicants': '전체 지원 현황',
-  'evaluation-analysis': '서류 평가 · 분석',
+  // shared는 entities를 가져오지 못해 이름을 적는다. 부문 이름 기준은 entities/track/model/track.ts의 getCurrentTrackLabel.
+  'evaluation-analysis': '서류 평가 · AI',
   'evaluation-visualization': '서류 평가 · 시각화',
   'evaluation-engineering': '서류 평가 · 엔지니어링',
   'evaluation-promote': '합격자 부원 등록',

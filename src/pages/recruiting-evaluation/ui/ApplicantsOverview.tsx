@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { TRACK_IMAGE_BY_CODE } from '@/entities/user/model/trackImage';
+import { TRACK_IMAGE } from '@/entities/user/model/trackImage';
 import { dateTimeTextOf } from '@/shared/lib/date';
 import { centerRowOnKeyboardFocus, openRowOnKey } from '@/shared/lib/rowKeyboard';
 import { useLoaded } from '@/shared/lib/useLoaded';
@@ -82,7 +82,7 @@ export function ApplicantsOverview({
     ...visibleTracks.map((track): [string, number, string] => [
       TRACK_LABELS[track],
       applicants.filter((applicant) => applicant.track === track).length,
-      TRACK_IMAGE_BY_CODE[track],
+      TRACK_IMAGE[track],
     ]),
   ];
 
