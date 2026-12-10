@@ -93,6 +93,10 @@ function getInitialActivePage(): ActivePage {
     }
     if (isActivePage(hash)) return hash;
     const saved = localStorage.getItem('boaz_active_page');
+    // 아카이빙 화면은 프로젝트·기술블로그·활동사진 메뉴로 나눴다. 예전 주소나 마지막으로 연 화면이면 프로젝트로 연다.
+    if (hash === 'content-archive' || (!hash && saved === 'content-archive')) {
+      return 'content-archive-project';
+    }
     // 부문 구분 없던 서류 평가 화면(evaluation-evals 등)은 부문별 메뉴로 나눴다. 예전 주소나 마지막으로 연 화면이면 첫 부문(분석)으로 연다.
     const isOldEvaluationPage = (page: string | null) =>
       page === 'evaluation-group' || page === 'evaluation-my' || page === 'evaluation-evals';
@@ -441,7 +445,7 @@ export default function App() {
       const isAdvTeam = advTeams.some((team) => team.id === next.leaderTeamIds[0]);
       setActivePage(isAdvTeam ? 'att-input-adv' : 'att-input-study');
     } else if (role === 'CONTENT_ADMIN') {
-      setActivePage('content-archive');
+      setActivePage('content-archive-project');
     } else if (role === 'SUPER') {
       setActivePage('recruiting');
     } else {
@@ -700,7 +704,11 @@ export default function App() {
           )}
 
           {/* 3. Content Management */}
-          {(activePage === 'content-archive' || activePage === 'content') && <ArchivingSection />}
+          {(activePage === 'content-archive-project' || activePage === 'content') && (
+            <ArchivingSection key="project" type="project" />
+          )}
+          {activePage === 'content-archive-blog' && <ArchivingSection key="blog" type="blog" />}
+          {activePage === 'content-archive-photo' && <ArchivingSection key="photo" type="photo" />}
           {activePage === 'content-faq' && <FaqSection />}
           {activePage === 'content-curriculum' && <CurriculumSection />}
           {activePage === 'content-reviews' && <ReviewsSection />}

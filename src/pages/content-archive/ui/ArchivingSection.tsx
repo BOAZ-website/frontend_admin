@@ -28,7 +28,6 @@ import {
   TH_CLASS,
   FIELD_TEXT_BTN,
 } from '@/shared/ui/systemStyles';
-import { UnderlineTabs } from '@/shared/ui/tabs/UnderlineTabs';
 
 export type ArchiveType = 'project' | 'blog' | 'photo';
 export type TrackType = 'ALL' | 'ANALYSIS' | 'ENGINEERING' | 'VISUALIZATION';
@@ -285,8 +284,14 @@ const TRACK_EDIT_OPTIONS: { value: TrackType; label: string }[] = [
   { value: 'ALL', label: '공통 / 전 부문' },
 ];
 
-export function ArchivingSection() {
-  const [activeTab, setActiveTab] = useState<ArchiveType>('project');
+interface ArchivingSectionProps {
+  /** 사이드바에서 고른 아카이빙 종류. 종류마다 화면 ID가 달라 종류가 바뀌면 화면을 새로 연다. */
+  type: ArchiveType;
+}
+
+export function ArchivingSection({ type: activeTab }: ArchivingSectionProps) {
+  const firstItem =
+    INITIAL_ARCHIVE_DATA.find((item) => item.type === activeTab) ?? INITIAL_ARCHIVE_DATA[0];
   const [items, setItems] = useState<ArchiveItem[]>(INITIAL_ARCHIVE_DATA);
   const [selectedTrack, setSelectedTrack] = useState<string>('ALL');
   const [selectedTerm, setSelectedTerm] = useState<string>('ALL');
@@ -294,7 +299,7 @@ export function ArchivingSection() {
   const [selectedHalf, setSelectedHalf] = useState('ALL');
   const [selectedOwner, setSelectedOwner] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedId, setSelectedId] = useState<string>('p1');
+  const [selectedId, setSelectedId] = useState<string>(firstItem.id);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [detailItem, setDetailItem] = useState<ArchiveItem | null>(null);
@@ -307,8 +312,8 @@ export function ArchivingSection() {
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   // Edit form state
-  const [editForm, setEditForm] = useState<ArchiveItem>(INITIAL_ARCHIVE_DATA[0]);
-  const [initialForm, setInitialForm] = useState<ArchiveItem>(INITIAL_ARCHIVE_DATA[0]);
+  const [editForm, setEditForm] = useState<ArchiveItem>(firstItem);
+  const [initialForm, setInitialForm] = useState<ArchiveItem>(firstItem);
   const [isNew, setIsNew] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -406,29 +411,6 @@ export function ArchivingSection() {
     setIsEditorOpen(false);
     setFormErrors({});
   }, [isDirty, isNew, items, selectedId, activeTab]);
-
-  function handleTabChange(tab: ArchiveType) {
-    setActiveTab(tab);
-    setIsEditorOpen(false);
-    setDetailItem(null);
-    setSelectedTrack('ALL');
-    setSelectedTerm('ALL');
-    setSelectedVisibility('ALL');
-    setSelectedHalf('ALL');
-    setSelectedOwner('ALL');
-    setSearchQuery('');
-    setPage(1);
-    const firstOfTab = items.find((i) => i.type === tab);
-    if (firstOfTab) {
-      setIsNew(false);
-      setSelectedId(firstOfTab.id);
-      const form = { ...firstOfTab, links: { ...firstOfTab.links } };
-      setEditForm(form);
-      setInitialForm(form);
-    } else {
-      handleNewItem();
-    }
-  }
 
   function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -565,20 +547,14 @@ export function ArchivingSection() {
 
   return (
     <div className="space-y-4">
-      {/* ─── Top Tabs (프로젝트 | 기술블로그 | 활동사진) ─── */}
-      <UnderlineTabs<ArchiveType>
-        label="아카이빙 종류"
-        items={(['project', 'blog', 'photo'] as ArchiveType[]).map((tab) => ({
-          id: tab,
-          label: tabLabels[tab],
-        }))}
-        value={activeTab}
-        onChange={handleTabChange}
-      />
+      <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 pb-2">
+        <h2 className="text-2xl font-bold tracking-tight text-slate-900">{tabLabels[activeTab]}</h2>
+        <CreateButton label={`새 ${tabLabels[activeTab]}`} onClick={handleNewItem} />
+      </div>
 
       {/* ─── Filter Bar ─── */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-1 flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {activeTab !== 'photo' && (
             <FilterDropdown<string>
               ariaLabel="트랙 필터"
@@ -650,8 +626,6 @@ export function ArchivingSection() {
             />
           </div>
         </div>
-
-        <CreateButton label={`새 ${tabLabels[activeTab]}`} onClick={handleNewItem} />
       </div>
 
       {/* ─── Full-width archive list ─── */}
