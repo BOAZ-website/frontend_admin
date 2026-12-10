@@ -7,16 +7,16 @@ export const LIST_SECTION_TITLE = 'px-1 text-xs font-semibold text-slate-500 sel
 /** 표에서 "해당함"을 나타내는 글자 "O"(팀장, 권한 매트릭스의 기본 권한). 출결 스터디 표의 스터디장 칸과 같은 모양(고정폭 굵은 12px)이다. */
 export const O_MARK = 'font-mono text-xs font-bold text-slate-900';
 export const TABLE_BOX = 'overflow-hidden rounded-md border border-slate-200 bg-white';
-/** 표 머리 칸. 출결 표처럼 칸마다 연한 회색 바탕에 굵은 글자다. 핵심 열은 text-slate-900을 덧붙인다. */
+/** 표 머리 칸. 서류 평가 표와 같은 값이다(05-design-system 6-6절): slate-100 바탕, 14px semibold #4b4d52. */
 export const TH_CLASS =
-  'bg-slate-100/90 px-2 py-1 text-center font-bold text-slate-700 whitespace-nowrap';
-/** 표 본문 칸. 출결 표처럼 가운데 정렬 12px이다. */
-export const TD_CLASS = 'px-2 py-2 text-center text-xs whitespace-nowrap';
+  'bg-slate-100 px-2 py-4 text-center text-sm font-semibold text-[#4b4d52] whitespace-nowrap';
+/** 표 본문 칸. 서류 평가 표와 같은 값이다: 가운데 정렬 14px #4b4d52, 위아래 14px로 행 높이 48px. */
+export const TD_CLASS = 'px-2 py-4 text-center text-sm text-[#4b4d52] whitespace-nowrap';
 /** 운영진·그룹 계정 표의 아이디 칸. 칩 없이 다른 칸과 같은 서체·크기(Pretendard 12px)로 둔다. */
 export const ID_CHIP = 'text-xs text-slate-700';
 /** 아이디 표시. 칩 없이 고정폭 글자로 둔다. */
 export const USERNAME_CHIP = 'font-mono text-xs text-slate-700';
-export const ROW_CLASS = 'h-11 divide-x divide-slate-200 transition-colors hover:bg-slate-50/70';
+export const ROW_CLASS = 'h-12 divide-x divide-slate-200 transition-colors hover:bg-slate-50/70';
 /** 표 행의 아이콘 버튼. 평소에는 연한 회색, 마우스를 올리면 진해지고 연한 배경이 깔린다. */
 export const ICON_BTN =
   'inline-flex size-7 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800';
