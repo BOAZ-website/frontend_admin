@@ -476,6 +476,14 @@ CREATE TABLE archive (
   content_date TEXT                                      -- 'YYYY-MM-DD'
 );
 
+-- ─────────────────────────── 커리큘럼 ───────────────────────────
+-- 부문마다 하나(백엔드 Curriculum 엔티티, UNIQUE(track)). 주차 목록은 JSON 배열로 통째 저장하고, 고치면 전체를 덮어쓴다.
+CREATE TABLE curriculum (
+  id               INTEGER PRIMARY KEY,
+  track            TEXT    NOT NULL UNIQUE CHECK (track IN ('ANALYSIS', 'ENGINEERING', 'VISUALIZATION')),
+  curriculum_steps TEXT    NOT NULL                    -- [{ "step": 1, "title": "...", "desc": "..." }]
+);
+
 -- ─────────────────────────── 보안 감사 로그 ───────────────────────────
 -- 관리자의 쓰기 작업 하나가 한 줄이다(docs/spec/04-evaluation.md §4.5 공용 감사 테이블, SYS-LOG가 조회).
 -- 대상이 지워져도 기록은 남아야 하므로 외래 키를 걸지 않는다. detail에는 식별자와 바꾼 항목 이름만 담고,
