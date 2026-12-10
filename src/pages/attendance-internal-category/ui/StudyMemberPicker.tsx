@@ -11,8 +11,8 @@ import {
   type MemberSelection,
 } from '@/entities/user/model/lib';
 import type { UserProfile, UserTrack } from '@/entities/user/model/types';
-import { TermSelect } from './TermSelect';
 import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
+import { TermSelect } from './TermSelect';
 
 interface StudyMemberPickerProps {
   value: MemberSelection;

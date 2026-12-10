@@ -4387,7 +4387,7 @@ export function InternalCategoryAttendancePage({
                                                 onClick={() =>
                                                   handleStatusChange(row.id, s, w.weekNum)
                                                 }
-                                                className={`py-1 text-[11px] font-semibold rounded transition-all cursor-pointer text-center whitespace-nowrap px-0.5 ${
+                                                className={`py-1 text-xs font-semibold rounded transition-all cursor-pointer text-center whitespace-nowrap px-0.5 ${
                                                   active
                                                     ? ATTEND_STATUS_STYLES[s].active
                                                     : ATTEND_STATUS_STYLES[s].inactive
@@ -4924,7 +4924,7 @@ export function InternalCategoryAttendancePage({
                                                 att.weekNum,
                                               )
                                             }
-                                            className={`py-1 text-[11px] font-semibold rounded transition-all cursor-pointer text-center whitespace-nowrap px-0.5 ${
+                                            className={`py-1 text-xs font-semibold rounded transition-all cursor-pointer text-center whitespace-nowrap px-0.5 ${
                                               active
                                                 ? ATTEND_STATUS_STYLES[s].active
                                                 : ATTEND_STATUS_STYLES[s].inactive
@@ -5068,6 +5068,7 @@ export function InternalCategoryAttendancePage({
 
       {submitToast && (
         <div
+          key={submitToast.isError ? 'error' : 'success'}
           role={submitToast.isError ? 'alert' : 'status'}
           className={`fixed right-6 top-20 z-70 flex max-w-sm items-center gap-2 rounded-md border px-4 py-3 text-sm font-medium shadow-xl ${
             submitToast.isError
