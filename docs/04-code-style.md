@@ -774,7 +774,6 @@ R0-3에 따라 예외로 두는 위반임. R0-4 범위 안에서 해당 파일�
 | --- | --- | --- |
 | R3-3 | 직접 쓴 `<button>` 310개(36개 파일, 회의록 기준) | 공통 `Button`이 생긴 뒤 화면을 고칠 때 바꿈 |
 | R12-17 | 공통 `Dialog` 없이 직접 만든 팝업: 17개 파일(`shared/ui/PasswordResetDialog.tsx`, `PdfPreviewModal.tsx`, `systemStyles.ts`, `pages/` 아래 14개. 2026-11-23 `grep -rln "fixed inset-0" src` 기준, 드롭다운 바탕 포함) | 그 화면을 고칠 때 `Dialog`로 바꿈. 내 계정 창(`app/App.tsx`)과 로그인 창(`widgets/login-modal/`)은 #92에서 바꿈 |
-| R12-15 | 직접 만든 확인 창 `ConfirmModal`(`pages/content-faq/ui/FaqSection.tsx`, 2곳) (2026-11-13 기준) | `window.confirm`으로 바꿈 |
 | R8-5 | 반기 관리 밖 탭의 감사 규칙이 `shared/api/mock/audit.ts`의 `AUDIT_RULES`·`IGNORED_WRITES`에 모여 있음 (2026-11-20 기준) | 그 탭의 라우트를 고칠 때 규칙을 라우트의 `audit`으로 옮기고 `audit.ts`에서 지움 |
 | R6-11 | `eslint-disable` 2곳(`app/App.tsx`, `EventAttendanceManagePage`) | 의존성을 고쳐 지움 |
 | R6-11 | `InternalCategoryAttendancePage`의 `exhaustive-deps` 5건(`eslint-suppressions.json`) | 의존성을 고치고 억제 파일의 건수를 줄임 |
