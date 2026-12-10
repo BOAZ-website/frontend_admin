@@ -21,6 +21,8 @@ interface SelectDropdownProps<T extends string> {
   buttonClassName?: string;
   /** 저장 중처럼 고를 수 없을 때 버튼을 잠근다. */
   disabled?: boolean;
+  /** value가 options에 없을 때(아직 고르지 않음) 버튼에 보일 안내 글자. 예: '부문 선택'. */
+  placeholder?: string;
 }
 
 /** 목록 자리. 버튼 아래로 열면 top, 위로 열면 bottom(화면 아래에서의 거리)을 쓴다. */
@@ -52,6 +54,7 @@ export function SelectDropdown<T extends string>({
   onChange,
   buttonClassName = '',
   disabled = false,
+  placeholder,
 }: SelectDropdownProps<T>) {
   const [isOpen, setIsOpen] = useState(false);
   // 열린 채로 쓸 수 없게(disabled) 바뀌면 목록을 닫는다.
@@ -61,7 +64,8 @@ export function SelectDropdown<T extends string>({
   const [position, setPosition] = useState<ListPosition | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const selectedLabel = options.find((option) => option.value === value)?.label ?? value;
+  const selectedLabel =
+    options.find((option) => option.value === value)?.label ?? placeholder ?? value;
 
   // 버튼 위치를 재어 목록 자리를 정한다. 보통은 버튼 아래로 열고, 아래 공간이 모자라고 위가 더 넓으면 위로 연다.
   // 위로 열 때는 transform으로 끌어올리지 않고 bottom으로 자리를 잡는다. transform을 쓰면 나타나는 애니메이션이

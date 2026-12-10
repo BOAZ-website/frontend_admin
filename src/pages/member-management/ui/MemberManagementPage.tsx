@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 
+import { Pagination } from '@/shared/ui/Pagination';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { FormDialog } from '@/shared/ui/FormDialog';
@@ -14,6 +15,7 @@ import {
   TH_CLASS,
 } from '@/shared/ui/systemStyles';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
+import { CreateButton } from '@/shared/ui/CreateButton';
 import { Tooltip } from '@/shared/ui/Tooltip';
 
 import {
@@ -79,7 +81,7 @@ const WITHDRAWN_PAGE_SIZE = 7;
  * 패널(SplitView)의 안쪽 여백(p-6, lg:p-7)만큼 바깥으로 넓혀 패널 아래 끝과 양옆에 딱 맞춘다.
  */
 const PAGER_BAR =
-  'sticky bottom-0 z-10 -mx-6 -mb-6 flex items-center justify-center gap-1 border-t border-slate-100 bg-white px-6 py-3 lg:-mx-7 lg:-mb-7 lg:px-7';
+  'sticky bottom-0 z-10 mt-auto -mx-6 -mb-6 flex items-center justify-center gap-1 border-t border-slate-100 bg-white px-6 py-3 lg:-mx-7 lg:-mb-7 lg:px-7';
 /** 관리 칸의 수정·탈동 처리 버튼. 탈동 처리는 마우스를 올리면 빨갛게 바뀐다. 쓸 수 없으면 흐리게 둔다. */
 const ICON_BTN_BASE =
   'inline-flex size-7 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors disabled:cursor-not-allowed disabled:opacity-40';
@@ -87,10 +89,6 @@ const ICON_BTN = `${ICON_BTN_BASE} hover:bg-slate-100 hover:text-slate-800`;
 const WITHDRAW_ICON_BTN = `${ICON_BTN_BASE} enabled:hover:bg-red-50 enabled:hover:text-red-600`;
 /** 기록이 없는 값(대학교·전공 등)을 표에 보여줄 때 쓰는 표시. */
 const EMPTY_CELL = '-';
-/** 제목 옆 아이콘 버튼(동아리원 추가). 테두리 없이 아이콘만 둔다. */
-const HEADER_ICON_BTN =
-  'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-sm text-slate-500 transition-colors hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 disabled:cursor-not-allowed disabled:opacity-40';
-
 // ─── 출결 화면(행사 출결·그룹 계정 관리)과 같은 입력칸·표·팝업 스타일 ───
 /** 팝업 안 드롭다운 버튼. 옆 입력칸(FIELD_INPUT)과 글자 크기·정렬·안쪽 여백을 맞추고 그림자를 뺀다. */
 const FIELD_SELECT =
@@ -525,17 +523,11 @@ export function MemberManagementPage() {
       <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-2 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">동아리원 명단</h1>
         <div className="flex items-center gap-2">
-          <Tooltip label="동아리원 추가" align="end">
-            <button
-              type="button"
-              onClick={openCreate}
-              disabled={loadStatus !== 'ready'}
-              aria-label="동아리원 추가"
-              className={HEADER_ICON_BTN}
-            >
-              <Plus size={16} aria-hidden="true" />
-            </button>
-          </Tooltip>
+          <CreateButton
+            label="동아리원 추가"
+            onClick={openCreate}
+            disabled={loadStatus !== 'ready'}
+          />
         </div>
       </div>
       {/* 2. 명단 목록(왼쪽)과 고른 명단의 표(오른쪽). 권한 관리 화면과 같은 분할 화면이다. */}
@@ -758,32 +750,12 @@ export function MemberManagementPage() {
 
         {/* 탈동 명단의 쪽 넘김. 한 쪽뿐이어도 자리를 남겨, 쪽 수가 바뀔 때 화면이 튀지 않게 한다. */}
         {isWithdrawnSheet && tableStatus === 'ready' && (
-          <div role="group" aria-label="쪽 넘김" className={PAGER_BAR}>
-            <button
-              type="button"
-              onClick={() => setWithdrawnPage((page) => Math.max(1, page - 1))}
-              disabled={withdrawnPage <= 1}
-              aria-label="이전 쪽"
-              className={ICON_BTN}
-            >
-              <ChevronLeft size={16} aria-hidden="true" />
-            </button>
-            <span
-              aria-live="polite"
-              className="min-w-16 text-center text-xs font-semibold tabular-nums text-slate-600"
-            >
-              {withdrawnPage} / {withdrawnPageCount}
-            </span>
-            <button
-              type="button"
-              onClick={() => setWithdrawnPage((page) => Math.min(withdrawnPageCount, page + 1))}
-              disabled={withdrawnPage >= withdrawnPageCount}
-              aria-label="다음 쪽"
-              className={ICON_BTN}
-            >
-              <ChevronRight size={16} aria-hidden="true" />
-            </button>
-          </div>
+          <Pagination
+            page={withdrawnPage}
+            totalPages={withdrawnPageCount}
+            onChange={setWithdrawnPage}
+            className={PAGER_BAR}
+          />
         )}
       </SplitView>
 

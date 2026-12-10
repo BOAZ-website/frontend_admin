@@ -7,6 +7,7 @@ import { InputPageContainer } from '@/pages/attendance-input/ui/InputPageContain
 import { InternalCategoryAttendanceContainer } from '@/pages/attendance-internal-category/ui/InternalCategoryAttendanceContainer';
 import { RulesPage } from '@/pages/attendance-rules/ui/RulesPage';
 import { ScoresPage } from '@/pages/attendance-scores/ui/ScoresPage';
+import type { ArchiveType } from '@/pages/content-archive/model/archiveForm';
 import { ArchivingSection } from '@/pages/content-archive/ui/ArchivingSection';
 import { CurriculumSection } from '@/pages/content-curriculum/ui/CurriculumSection';
 import { FaqSection } from '@/pages/content-faq/ui/FaqSection';
@@ -547,6 +548,15 @@ export default function App() {
   const isEvaluation = Boolean(activePage?.startsWith('evaluation'));
   const isContentPage = Boolean(activePage?.startsWith('content'));
   const isAttendancePage = Boolean(activePage?.startsWith('att-'));
+  // 아카이빙 세 종류는 한 화면을 같이 쓴다. 종류를 바꿔도 다시 만들지 않아 깜빡이지 않는다.
+  const archiveType: ArchiveType | null =
+    activePage === 'content-archive-blog'
+      ? 'blog'
+      : activePage === 'content-archive-photo'
+        ? 'photo'
+        : activePage === 'content-archive-project' || activePage === 'content'
+          ? 'project'
+          : null;
   const isSystemPage = Boolean(activePage?.startsWith('system'));
 
   if (isRestoringSession || (!currentTeams && !teamDbError)) {
@@ -704,11 +714,7 @@ export default function App() {
           )}
 
           {/* 3. Content Management */}
-          {(activePage === 'content-archive-project' || activePage === 'content') && (
-            <ArchivingSection key="project" type="project" />
-          )}
-          {activePage === 'content-archive-blog' && <ArchivingSection key="blog" type="blog" />}
-          {activePage === 'content-archive-photo' && <ArchivingSection key="photo" type="photo" />}
+          {archiveType && <ArchivingSection type={archiveType} />}
           {activePage === 'content-faq' && <FaqSection />}
           {activePage === 'content-curriculum' && <CurriculumSection />}
           {activePage === 'content-reviews' && <ReviewsSection />}

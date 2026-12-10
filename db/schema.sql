@@ -460,6 +460,22 @@ CREATE TABLE subscription (
   created_at TEXT NOT NULL                               -- 'YYYY-MM-DDTHH:MM:SS'
 );
 
+-- ─────────────────────────── 아카이빙 ───────────────────────────
+-- 프로젝트·기술블로그·활동사진. 열 이름은 백엔드 archive 테이블(Archive 엔티티)과 맞춘다.
+-- 백엔드는 이미지를 S3에 올리고 그 주소를 image_url에 둔다. 임시 API는 올린 이미지의 data URL이나 public/ 아래 상대 경로를 둔다.
+-- 활동 반기(half)는 백엔드도 열이 없고 이미지 저장 위치(activities/{기수}기/{반기}/...)에만 들어간다.
+CREATE TABLE archive (
+  id           INTEGER PRIMARY KEY,
+  category     TEXT    NOT NULL CHECK (category IN ('PROJECT', 'BLOG', 'ACTIVITY')),
+  term         INTEGER NOT NULL CHECK (term >= 0),       -- 기수. 0은 7기 이전
+  title        TEXT    NOT NULL,
+  team_name    TEXT,
+  track        TEXT    NOT NULL CHECK (track IN ('ALL', 'ANALYSIS', 'ENGINEERING', 'VISUALIZATION')),
+  image_url    TEXT    NOT NULL,
+  links        TEXT    NOT NULL,                         -- { 키: 주소 } JSON 객체
+  content_date TEXT                                      -- 'YYYY-MM-DD'
+);
+
 -- ─────────────────────────── 보안 감사 로그 ───────────────────────────
 -- 관리자의 쓰기 작업 하나가 한 줄이다(docs/spec/04-evaluation.md §4.5 공용 감사 테이블, SYS-LOG가 조회).
 -- 대상이 지워져도 기록은 남아야 하므로 외래 키를 걸지 않는다. detail에는 식별자와 바꾼 항목 이름만 담고,
