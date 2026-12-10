@@ -85,7 +85,7 @@ export function ScoreInput({
           }}
           className={`h-full w-10 bg-transparent text-right text-xs font-semibold tabular-nums outline-none ${colorClass}`}
         />
-        <span className="pl-0.5 text-xs text-slate-400" aria-hidden="true">
+        <span className="pl-0.5 text-xs text-slate-500" aria-hidden="true">
           {unit}
         </span>
       </label>

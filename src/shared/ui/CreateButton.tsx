@@ -20,7 +20,7 @@ export function CreateButton({ label, className = '', ...rest }: CreateButtonPro
     <button
       type="button"
       {...rest}
-      className={`inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-sm border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 ${className}`}
+      className={`inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-sm border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 ${className}`}
     >
       <Plus size={14} strokeWidth={2.25} aria-hidden="true" />
       <span>{label}</span>

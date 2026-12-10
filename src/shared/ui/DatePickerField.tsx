@@ -99,7 +99,7 @@ export function DatePickerField({
         aria-invalid={isInvalid || errorId !== undefined}
         aria-describedby={errorId}
         title={isInvalid ? '존재하지 않는 날짜입니다' : undefined}
-        className={`${FIELD_INPUT} pr-10 tabular-nums ${isInvalid || errorId ? 'border-red-400 focus:border-red-500' : ''}`}
+        className={`${FIELD_INPUT} pr-10 tabular-nums ${isInvalid || errorId ? 'border-red-600' : ''}`}
       />
       <button
         type="button"

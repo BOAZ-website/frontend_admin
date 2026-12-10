@@ -232,47 +232,47 @@ const ATTEND_STATUS_STYLES: Record<AttendStatus, { active: string; inactive: str
   present: {
     active: 'bg-[#def2e6] text-[#0f5132] font-bold border border-[#b6e3c9] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#0f5132] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#0f5132] hover:bg-white/60 border border-transparent font-medium',
   },
   late: {
     active: 'bg-[#fceed2] text-[#7c4a03] font-bold border border-[#f5d5a4] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-medium',
   },
   earlyLeave: {
     active: 'bg-[#fef3c7] text-[#7c4a03] font-bold border border-[#fde68a] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-medium',
   },
   absent: {
     active: 'bg-[#fce4e6] text-[#8a1c32] font-bold border border-[#f8b4bc] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#8a1c32] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#8a1c32] hover:bg-white/60 border border-transparent font-medium',
   },
   excusedAbsent: {
     active: 'bg-[#eff6ff] text-[#1e40af] font-bold border border-[#bfdbfe] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#1e40af] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#1e40af] hover:bg-white/60 border border-transparent font-medium',
   },
   remote: {
     active: 'bg-[#eef2ff] text-[#4338ca] font-bold border border-[#c7d2fe] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#4338ca] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#4338ca] hover:bg-white/60 border border-transparent font-medium',
   },
   unexcusedLate: {
     active: 'bg-[#fff7ed] text-[#c2410c] font-bold border border-[#fed7aa] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#c2410c] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#c2410c] hover:bg-white/60 border border-transparent font-medium',
   },
   unexcusedAbsent: {
     active: 'bg-[#fee2e2] text-[#991b1b] font-bold border border-[#fca5a5] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#991b1b] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#991b1b] hover:bg-white/60 border border-transparent font-medium',
   },
   unmarked: {
     active: 'bg-[#e9eef4] text-slate-800 font-bold border border-slate-300 shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-slate-700 hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-slate-700 hover:bg-white/60 border border-transparent font-medium',
   },
 };
 
@@ -298,7 +298,7 @@ export const EXPORT_ATTEND_STATUS_STYLE: Record<AttendStatus, string> = {
   remote: 'text-slate-800 font-medium',
   unexcusedLate: 'text-slate-800 font-medium',
   unexcusedAbsent: 'text-slate-800 font-medium',
-  unmarked: 'text-slate-300 font-normal',
+  unmarked: 'text-slate-500 font-normal',
 };
 
 export interface ExportColumnConfig {
@@ -1904,7 +1904,7 @@ export function InternalCategoryAttendancePage({
                 const cell = row?.weekData ? row.weekData[w.weekNum] : undefined;
                 const st: AttendStatus = cell?.status || 'unmarked';
                 const code = EXPORT_ATTEND_STATUS_CODE[st] || '-';
-                const styleClass = EXPORT_ATTEND_STATUS_STYLE[st] || 'text-slate-300';
+                const styleClass = EXPORT_ATTEND_STATUS_STYLE[st] || 'text-slate-500';
                 return (
                   <span className={`font-mono text-xs whitespace-nowrap ${styleClass}`}>
                     {code}
@@ -1934,7 +1934,7 @@ export function InternalCategoryAttendancePage({
               const isLeader = row?.isLeader || row?.name === selectedTeam?.leader;
               return (
                 <span
-                  className={`text-xs font-bold font-mono whitespace-nowrap ${isLeader ? 'text-slate-900' : 'text-slate-300 font-normal'}`}
+                  className={`text-xs font-bold font-mono whitespace-nowrap ${isLeader ? 'text-slate-900' : 'text-slate-500 font-normal'}`}
                 >
                   {isLeader ? '1' : '-'}
                 </span>
@@ -1954,7 +1954,7 @@ export function InternalCategoryAttendancePage({
                 <span
                   className={`font-bold font-mono whitespace-nowrap ${
                     score === 0
-                      ? 'text-slate-400 font-medium'
+                      ? 'text-slate-500 font-medium'
                       : score < 0
                         ? 'text-rose-600'
                         : 'text-emerald-700'
@@ -2010,14 +2010,14 @@ export function InternalCategoryAttendancePage({
             renderCell: (row: any) => {
               const isMember = row?.teamId === team.id;
               if (!isMember) {
-                return <span className="text-slate-300 whitespace-nowrap">-</span>;
+                return <span className="text-slate-500 whitespace-nowrap">-</span>;
               }
               const sc = row?.totalScore ?? 0;
               return (
                 <span
                   className={`font-bold font-mono whitespace-nowrap ${
                     sc === 0
-                      ? 'text-slate-400 font-medium'
+                      ? 'text-slate-500 font-medium'
                       : sc < 0
                         ? 'text-rose-600'
                         : 'text-emerald-700'
@@ -2044,7 +2044,7 @@ export function InternalCategoryAttendancePage({
                 <span
                   className={`font-bold font-mono whitespace-nowrap ${
                     score === 0
-                      ? 'text-slate-400 font-medium'
+                      ? 'text-slate-500 font-medium'
                       : score < 0
                         ? 'text-rose-600'
                         : 'text-emerald-700'
@@ -2105,7 +2105,7 @@ export function InternalCategoryAttendancePage({
               const cell = row?.weekData ? row.weekData[w.weekNum] : undefined;
               const st: AttendStatus = cell?.status || 'unmarked';
               const code = EXPORT_ATTEND_STATUS_CODE[st] || '-';
-              const styleClass = EXPORT_ATTEND_STATUS_STYLE[st] || 'text-slate-300';
+              const styleClass = EXPORT_ATTEND_STATUS_STYLE[st] || 'text-slate-500';
               return (
                 <span className={`font-mono text-xs whitespace-nowrap ${styleClass}`}>{code}</span>
               );
@@ -2161,7 +2161,7 @@ export function InternalCategoryAttendancePage({
               <span
                 className={`font-bold font-mono whitespace-nowrap ${
                   score === 0
-                    ? 'text-slate-400 font-medium'
+                    ? 'text-slate-500 font-medium'
                     : score < 0
                       ? 'text-rose-600'
                       : 'text-emerald-700'
@@ -2179,7 +2179,7 @@ export function InternalCategoryAttendancePage({
           renderCell: (row) => (
             <span
               className={`text-xs font-bold whitespace-nowrap ${
-                row?.isConcurrent ? 'text-indigo-700' : 'text-slate-400'
+                row?.isConcurrent ? 'text-indigo-700' : 'text-slate-500'
               }`}
             >
               {row?.isConcurrent ? '병행' : '비병행'}
@@ -2236,7 +2236,7 @@ export function InternalCategoryAttendancePage({
               const cell = row?.weekData ? row.weekData[w.weekNum] : undefined;
               const st: AttendStatus = cell?.status || 'unmarked';
               const code = EXPORT_ATTEND_STATUS_CODE[st] || '-';
-              const styleClass = EXPORT_ATTEND_STATUS_STYLE[st] || 'text-slate-300';
+              const styleClass = EXPORT_ATTEND_STATUS_STYLE[st] || 'text-slate-500';
               return (
                 <span className={`font-mono text-xs whitespace-nowrap ${styleClass}`}>{code}</span>
               );
@@ -2284,7 +2284,7 @@ export function InternalCategoryAttendancePage({
               <span
                 className={`font-bold font-mono whitespace-nowrap ${
                   score === 0
-                    ? 'text-slate-400 font-medium'
+                    ? 'text-slate-500 font-medium'
                     : score < 0
                       ? 'text-rose-600'
                       : 'text-emerald-700'
@@ -2304,7 +2304,7 @@ export function InternalCategoryAttendancePage({
                 renderCell: (row: { isConcurrent?: boolean }) => (
                   <span
                     className={`text-xs font-bold whitespace-nowrap ${
-                      row?.isConcurrent ? 'text-indigo-700' : 'text-slate-400'
+                      row?.isConcurrent ? 'text-indigo-700' : 'text-slate-500'
                     }`}
                   >
                     {row?.isConcurrent ? '병행' : '비병행'}
@@ -2584,7 +2584,7 @@ export function InternalCategoryAttendancePage({
                     : isActive
                       ? BRAND_SELECTED
                       : isWeekFuture
-                        ? 'cursor-pointer text-slate-400 hover:text-slate-700 bg-slate-50/70 border border-slate-200/70'
+                        ? 'cursor-pointer text-slate-500 hover:text-slate-700 bg-slate-50/70 border border-slate-200/70'
                         : 'cursor-pointer text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 bg-white border border-slate-200/90 shadow-2xs'
                 }`}
               >
@@ -2705,12 +2705,12 @@ export function InternalCategoryAttendancePage({
 
                   return (
                     <div key={trackName} className="space-y-2">
-                      <div className="px-1 text-xs font-bold text-slate-400 select-none">
+                      <div className="px-1 text-xs font-bold text-slate-500 select-none">
                         {trackName} 트랙
                       </div>
 
                       {trackTeams.length === 0 ? (
-                        <p className="px-1 py-1 text-xs text-slate-400">등록된 팀이 없습니다.</p>
+                        <p className="px-1 py-1 text-xs text-slate-500">등록된 팀이 없습니다.</p>
                       ) : (
                         <div className="space-y-2">
                           {trackTeams.map((team) => {
@@ -2777,7 +2777,7 @@ export function InternalCategoryAttendancePage({
                   .filter((group) => group.label !== '멘멘 스터디' || termPeriod === 'VACATION')
                   .map((group) => (
                     <section key={group.label} className="space-y-2.5">
-                      <h3 className="px-1 text-xs font-bold text-slate-400 select-none">
+                      <h3 className="px-1 text-xs font-bold text-slate-500 select-none">
                         {group.label}
                       </h3>
                       {group.label === '일반 스터디' && (
@@ -2821,7 +2821,7 @@ export function InternalCategoryAttendancePage({
                                 {trackGroup.label}
                               </h4>
                               {trackGroup.teams.length === 0 ? (
-                                <p className="px-1 py-1 text-xs text-slate-400">
+                                <p className="px-1 py-1 text-xs text-slate-500">
                                   등록된 스터디가 없습니다.
                                 </p>
                               ) : (
@@ -2833,7 +2833,7 @@ export function InternalCategoryAttendancePage({
                           ))}
                         </div>
                       ) : group.teams.length === 0 ? (
-                        <div className="rounded-md border border-dashed border-slate-200 bg-slate-50/50 px-3 py-4 text-center text-xs text-slate-400">
+                        <div className="rounded-md border border-dashed border-slate-200 bg-slate-50/50 px-3 py-4 text-center text-xs text-slate-500">
                           등록된 {group.label}가 없습니다.
                         </div>
                       ) : (
@@ -2931,7 +2931,7 @@ export function InternalCategoryAttendancePage({
               width: isFullScreen ? '100%' : `${100 - splitRatio}%`,
               minWidth: isFullScreen ? undefined : '340px',
             }}
-            className="rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 shadow-sm space-y-4 animate-in slide-in-from-right duration-150 min-w-0 flex-1 h-full overflow-y-auto [scrollbar-gutter:stable]"
+            className="rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-4 animate-in slide-in-from-right duration-150 min-w-0 flex-1 h-full overflow-y-auto [scrollbar-gutter:stable]"
           >
             {/* Peek Detail Header */}
             <div className="flex items-center justify-between gap-4 pb-3 border-b border-slate-100">
@@ -2982,7 +2982,7 @@ export function InternalCategoryAttendancePage({
               if (!currentDisplayPhoto) {
                 return (
                   <div className="flex w-full justify-center py-1">
-                    <div className="flex h-24 w-full max-w-[540px] items-center justify-center rounded-md border border-dashed border-slate-200 bg-slate-50/70 text-sm font-medium text-slate-400">
+                    <div className="flex h-24 w-full max-w-[540px] items-center justify-center rounded-md border border-dashed border-slate-200 bg-slate-50/70 text-sm font-medium text-slate-500">
                       등록된 사진이 없습니다.
                     </div>
                   </div>
@@ -2995,7 +2995,7 @@ export function InternalCategoryAttendancePage({
                     onClick={() =>
                       setZoomPhoto({ url: currentDisplayPhoto, weekLabel: `${currentWeekKey}주차` })
                     }
-                    className="relative group w-fit max-w-[480px] sm:max-w-[540px] rounded-md overflow-hidden border border-slate-200/90 bg-white shadow-2xs hover:shadow-md hover:border-slate-300 transition-all duration-300 cursor-zoom-in select-none"
+                    className="relative group w-fit max-w-[480px] sm:max-w-[540px] rounded-md overflow-hidden border border-slate-200/90 bg-white shadow-2xs hover:border-slate-300 transition-all duration-300 cursor-zoom-in select-none"
                     title="클릭하여 원본 사진 크게 보기"
                   >
                     <img
@@ -3045,7 +3045,7 @@ export function InternalCategoryAttendancePage({
                       <Check
                         size={20}
                         strokeWidth={2.4}
-                        className="shrink-0 text-emerald-500"
+                        className="shrink-0 text-[#0f5132]"
                         aria-label="업로드 완료"
                       />
                     </div>
@@ -3206,7 +3206,7 @@ export function InternalCategoryAttendancePage({
             {/* Table Container: 상단 모서리 깨짐 없는 깔끔한 솔리드 라운드 박스 */}
             {isTableEmpty ? (
               <div className="flex min-h-[50vh] items-center justify-center">
-                <p className="text-center text-sm font-medium text-slate-400">
+                <p className="text-center text-sm font-medium text-slate-500">
                   등록된 출결 기록이 없습니다
                 </p>
               </div>
@@ -3391,7 +3391,7 @@ export function InternalCategoryAttendancePage({
                               key={row.id}
                               className="hover:bg-slate-50/70 transition-colors divide-x divide-slate-200 h-[46px]"
                             >
-                              <td className="relative px-1 py-1.5 text-center text-slate-400 text-xs">
+                              <td className="relative px-1 py-1.5 text-center text-slate-500 text-xs">
                                 <div className="h-8 flex items-center justify-center">
                                   {idx + 1}
                                 </div>
@@ -3424,7 +3424,7 @@ export function InternalCategoryAttendancePage({
                                         <span
                                           className={`text-xs font-bold ${
                                             row.totalScore === 0
-                                              ? 'text-slate-400 font-medium'
+                                              ? 'text-slate-500 font-medium'
                                               : row.totalScore < 0
                                                 ? 'text-rose-600 font-bold'
                                                 : 'text-emerald-700 font-bold'
@@ -3446,7 +3446,7 @@ export function InternalCategoryAttendancePage({
                                   <span
                                     className={`text-xs font-bold ${
                                       row.totalScore === 0
-                                        ? 'text-slate-400 font-medium'
+                                        ? 'text-slate-500 font-medium'
                                         : row.totalScore < 0
                                           ? 'text-rose-600 font-bold'
                                           : 'text-emerald-700 font-bold'
@@ -3575,7 +3575,7 @@ export function InternalCategoryAttendancePage({
                                         <div className="font-mono font-bold text-slate-900 text-xs leading-none">
                                           {rawDate}
                                         </div>
-                                        <div className="text-xs text-slate-400 font-normal leading-tight mt-0.5">
+                                        <div className="text-xs text-slate-500 font-normal leading-tight mt-0.5">
                                           {w.label}
                                         </div>
                                       </>
@@ -3709,7 +3709,7 @@ export function InternalCategoryAttendancePage({
                                   <>
                                     <td
                                       rowSpan={isMentoringStudy ? 2 : 1}
-                                      className={`relative px-1 py-1.5 text-center text-slate-400 text-xs bg-white ${
+                                      className={`relative px-1 py-1.5 text-center text-slate-500 text-xs bg-white ${
                                         isMentoringStudy ? 'border-b border-b-slate-300' : ''
                                       }`}
                                     >
@@ -3907,7 +3907,7 @@ export function InternalCategoryAttendancePage({
                                                             ? 'text-orange-700'
                                                             : st === 'unexcusedAbsent'
                                                               ? 'text-red-700'
-                                                              : 'text-slate-400 font-medium'
+                                                              : 'text-slate-500 font-medium'
                                               }`}
                                             >
                                               {cfg.label}
@@ -3951,7 +3951,7 @@ export function InternalCategoryAttendancePage({
                                         <span
                                           className={`text-xs font-bold ${
                                             effectiveScore === 0
-                                              ? 'text-slate-400 font-medium'
+                                              ? 'text-slate-500 font-medium'
                                               : effectiveScore < 0
                                                 ? 'text-rose-600 font-bold'
                                                 : 'text-emerald-700 font-bold'
@@ -4122,7 +4122,7 @@ export function InternalCategoryAttendancePage({
                                       <div className="font-mono font-bold text-slate-900 text-xs leading-none">
                                         {rawDate}
                                       </div>
-                                      <div className="text-xs text-slate-400 font-normal leading-tight mt-0.5">
+                                      <div className="text-xs text-slate-500 font-normal leading-tight mt-0.5">
                                         {w.label}
                                       </div>
                                     </>
@@ -4334,7 +4334,7 @@ export function InternalCategoryAttendancePage({
                               key={row.id}
                               className="hover:bg-slate-50/70 transition-colors divide-x divide-slate-200 h-[46px]"
                             >
-                              <td className="relative px-1 py-1.5 text-center text-slate-400 text-xs">
+                              <td className="relative px-1 py-1.5 text-center text-slate-500 text-xs">
                                 <div className="h-8 flex items-center justify-center">
                                   {idx + 1}
                                 </div>
@@ -4449,7 +4449,7 @@ export function InternalCategoryAttendancePage({
                                                           ? 'text-orange-700'
                                                           : st === 'unexcusedAbsent'
                                                             ? 'text-red-700'
-                                                            : 'text-slate-400 font-medium'
+                                                            : 'text-slate-500 font-medium'
                                             }`}
                                           >
                                             {cfg.label}
@@ -4470,7 +4470,7 @@ export function InternalCategoryAttendancePage({
                                           {row.absenceCount}
                                         </span>
                                       ) : (
-                                        <span className="text-slate-300 font-medium">0</span>
+                                        <span className="text-slate-500 font-medium">0</span>
                                       )}
                                     </div>
                                   </td>
@@ -4482,7 +4482,7 @@ export function InternalCategoryAttendancePage({
                                           {row.unexcusedAbsenceCount}
                                         </span>
                                       ) : (
-                                        <span className="text-slate-300 font-medium">0</span>
+                                        <span className="text-slate-500 font-medium">0</span>
                                       )}
                                     </div>
                                   </td>
@@ -4494,7 +4494,7 @@ export function InternalCategoryAttendancePage({
                                           {row.lateEarlyLeaveCount}
                                         </span>
                                       ) : (
-                                        <span className="text-slate-300 font-medium">0</span>
+                                        <span className="text-slate-500 font-medium">0</span>
                                       )}
                                     </div>
                                   </td>
@@ -4507,7 +4507,7 @@ export function InternalCategoryAttendancePage({
                                             {row.remoteCount}
                                           </span>
                                         ) : (
-                                          <span className="text-slate-300 font-medium">0</span>
+                                          <span className="text-slate-500 font-medium">0</span>
                                         )}
                                       </div>
                                     </td>
@@ -4520,7 +4520,7 @@ export function InternalCategoryAttendancePage({
                                   <span
                                     className={`text-xs font-bold ${
                                       effectiveScore === 0
-                                        ? 'text-slate-400 font-medium'
+                                        ? 'text-slate-500 font-medium'
                                         : effectiveScore < 0
                                           ? 'text-rose-600 font-bold'
                                           : 'text-emerald-700 font-bold'
@@ -4795,7 +4795,7 @@ export function InternalCategoryAttendancePage({
                                     type="button"
                                     disabled={isSubmittingWeek}
                                     onClick={isEditingThisWeek ? completeEdit : startEdit}
-                                    className="absolute right-2 top-1/2 z-10 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm border border-slate-200 bg-slate-100 text-slate-500 transition-[background-color,color,transform] duration-150 hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 active:scale-95 disabled:cursor-wait disabled:opacity-60"
+                                    className="absolute right-2 top-1/2 z-10 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm border border-slate-200 bg-slate-100 text-slate-500 transition-[background-color,color,transform] duration-150 hover:bg-slate-200 hover:text-slate-800 active:scale-95 disabled:cursor-wait disabled:opacity-60"
                                     title={
                                       isEditingThisWeek
                                         ? usesSubmissionEdit
@@ -4817,7 +4817,7 @@ export function InternalCategoryAttendancePage({
                           {showsManageColumn && (
                             <th
                               style={{ width: '40px' }}
-                              className="text-center px-1 py-1 text-slate-400 font-semibold w-10"
+                              className="text-center px-1 py-1 text-slate-500 font-semibold w-10"
                             >
                               <div className="h-9 flex items-center justify-center">
                                 {isTableEditMode ? '관리' : ''}
@@ -4989,7 +4989,7 @@ export function InternalCategoryAttendancePage({
                                                       ? 'text-orange-700 font-bold'
                                                       : att.status === 'unexcusedAbsent'
                                                         ? 'text-red-700 font-bold'
-                                                        : 'text-slate-300 font-normal font-mono'
+                                                        : 'text-slate-500 font-normal font-mono'
                                         }`}
                                       >
                                         {att.status === 'unmarked'
@@ -5016,7 +5016,7 @@ export function InternalCategoryAttendancePage({
                                         )
                                       }
                                       placeholder="—"
-                                      className="w-full h-8 text-center px-3 text-xs font-sans text-slate-700 placeholder:text-slate-300 placeholder:font-mono rounded-sm bg-white border border-slate-200 hover:border-slate-300 focus:border-slate-400 focus:ring-2 focus:ring-slate-200 outline-none transition-all shadow-2xs"
+                                      className="w-full h-8 text-center px-3 text-xs font-sans text-slate-700 placeholder:text-slate-500 placeholder:font-mono rounded-sm bg-white border border-slate-200 hover:border-slate-300 outline-none transition-all shadow-2xs"
                                     />
                                   </div>
                                 </td>
@@ -5027,7 +5027,7 @@ export function InternalCategoryAttendancePage({
                                 >
                                   <div className="h-8 flex items-center justify-center">
                                     {att.memo || (
-                                      <span className="text-slate-300 font-mono">-</span>
+                                      <span className="text-slate-500 font-mono">-</span>
                                     )}
                                   </div>
                                 </td>
@@ -5068,18 +5068,16 @@ export function InternalCategoryAttendancePage({
 
       {submitToast && (
         <div
-          role="status"
-          className={`fixed right-6 top-20 z-70 flex max-w-sm items-center gap-2 rounded-md border px-4 py-3 text-sm font-medium text-white shadow-xl ${
-            submitToast.isError ? 'border-rose-700 bg-rose-900' : 'border-slate-700 bg-slate-900'
+          key={submitToast.isError ? 'error' : 'success'}
+          role={submitToast.isError ? 'alert' : 'status'}
+          className={`fixed right-6 top-20 z-70 flex max-w-sm items-center gap-2 rounded-md border px-4 py-3 text-sm font-medium shadow-xl ${
+            submitToast.isError
+              ? 'border-slate-200 bg-white text-red-600'
+              : 'border-slate-700 bg-slate-900 text-white'
           }`}
         >
           {!submitToast.isError && (
-            <Check
-              size={15}
-              strokeWidth={2.5}
-              className="shrink-0 text-emerald-300"
-              aria-hidden="true"
-            />
+            <Check size={15} strokeWidth={2.5} className="shrink-0 text-white" aria-hidden="true" />
           )}
           <span>{submitToast.message}</span>
         </div>
@@ -5144,7 +5142,7 @@ export function InternalCategoryAttendancePage({
                 <div>
                   <div className="mb-1.5 flex items-center justify-between">
                     <label className="text-sm font-semibold text-slate-700">
-                      스터디명 <span className="text-red-500">*</span>
+                      스터디명 <span className="text-red-600">*</span>
                     </label>
                     {termPeriod === 'VACATION' && (
                       <button
@@ -5156,7 +5154,7 @@ export function InternalCategoryAttendancePage({
                             kind === 'MENTORING' ? 'GENERAL' : 'MENTORING',
                           )
                         }
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-sm text-xs font-semibold text-slate-600 outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-sm text-xs font-semibold text-slate-600 outline-none"
                       >
                         <span
                           aria-hidden="true"
@@ -5179,7 +5177,7 @@ export function InternalCategoryAttendancePage({
                     onChange={(event) => setNewStudyName(event.target.value)}
                     placeholder="예: 추천 시스템 논문 스터디"
                     autoFocus
-                    className="w-full rounded-sm border border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-900 outline-none transition-colors focus:border-slate-400 focus:bg-white"
+                    className="w-full rounded-sm border border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-900 outline-none transition-colors focus:bg-white"
                   />
                 </div>
 
@@ -5209,7 +5207,7 @@ export function InternalCategoryAttendancePage({
                           onClick={() => setNewStudyTrack(track)}
                           className={`px-2 py-2.5 text-xs font-semibold transition-colors ${
                             newStudyTrack === track
-                              ? 'bg-[#1E6F94] text-white'
+                              ? 'bg-slate-700 text-white'
                               : 'cursor-pointer text-slate-700 hover:bg-slate-200'
                           }`}
                         >
@@ -5279,7 +5277,7 @@ export function InternalCategoryAttendancePage({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative max-w-3xl w-full bg-slate-900 rounded-3xl overflow-hidden shadow-2xl border border-white/10 p-2"
+            className="relative max-w-3xl w-full bg-slate-900 rounded-lg overflow-hidden shadow-2xl border border-white/10 p-2"
           >
             <button
               onClick={() => setZoomPhoto(null)}
@@ -5342,7 +5340,7 @@ export function InternalCategoryAttendancePage({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') saveTeamName();
                   }}
-                  className="h-10 min-w-0 flex-1 rounded-sm border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition-colors focus:border-slate-400"
+                  className="h-10 min-w-0 flex-1 rounded-sm border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition-colors"
                 />
                 <button
                   type="button"
@@ -5358,7 +5356,7 @@ export function InternalCategoryAttendancePage({
             <section aria-label="팀원">
               <p className="mb-1.5 text-xs font-semibold text-slate-500">
                 팀원{' '}
-                <span className="font-medium text-slate-400">
+                <span className="font-medium text-slate-500">
                   {(studyMembers?.[teamSettingsTeamId] ?? []).length}명
                 </span>
               </p>
@@ -5392,7 +5390,7 @@ export function InternalCategoryAttendancePage({
                     onChange={(e) => setNewMemberName(e.target.value)}
                     placeholder="이름을 입력해 팀원 추가"
                     aria-label="추가할 팀원 이름"
-                    className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
+                    className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-500"
                   />
                   <button
                     type="submit"
@@ -5405,14 +5403,14 @@ export function InternalCategoryAttendancePage({
                 {teamSettingsMessage && (
                   <p
                     role="alert"
-                    className="border-b border-slate-100 px-3 py-1.5 text-xs text-rose-600"
+                    className="border-b border-slate-100 px-3 py-1.5 text-xs text-red-600"
                   >
                     {teamSettingsMessage}
                   </p>
                 )}
                 <ul className="max-h-56 divide-y divide-slate-100 overflow-y-auto">
                   {(studyMembers?.[teamSettingsTeamId] ?? []).length === 0 && (
-                    <li className="px-3 py-6 text-center text-xs text-slate-400">
+                    <li className="px-3 py-6 text-center text-xs text-slate-500">
                       팀원이 없습니다.
                     </li>
                   )}
@@ -5438,7 +5436,7 @@ export function InternalCategoryAttendancePage({
                               {member.name}
                             </span>
                             <span
-                              className={`shrink-0 text-xs ${isLeader ? 'text-slate-600' : 'text-slate-400'}`}
+                              className={`shrink-0 text-xs ${isLeader ? 'text-slate-600' : 'text-slate-500'}`}
                             >
                               {member.year}기 {member.track ?? ''}
                             </span>
@@ -5598,7 +5596,7 @@ export function InternalCategoryAttendancePage({
                   >
                     <thead className="select-none divide-x divide-slate-200 border-b border-slate-200">
                       <tr className="h-10">
-                        <th className="w-10 text-center py-2 px-1 text-slate-400 font-mono font-medium bg-slate-50">
+                        <th className="w-10 text-center py-2 px-1 text-slate-500 font-mono font-medium bg-slate-50">
                           #
                         </th>
                         {activeModalCols.map((col, idx) => {
@@ -5656,7 +5654,7 @@ export function InternalCategoryAttendancePage({
                           key={row.id || rIdx}
                           className="h-9 hover:bg-slate-50/70 transition-colors divide-x divide-slate-100"
                         >
-                          <td className="text-center text-slate-400 font-mono text-xs px-1">
+                          <td className="text-center text-slate-500 font-mono text-xs px-1">
                             {rIdx + 1}
                           </td>
                           {activeModalCols.map((col) => (
@@ -5677,7 +5675,7 @@ export function InternalCategoryAttendancePage({
 
             {/* Modal Footer */}
             <div className="flex items-center justify-between px-6 py-3.5 bg-slate-50/80 border-t border-slate-100 shrink-0">
-              <span className="text-xs text-slate-400 font-medium">
+              <span className="text-xs text-slate-500 font-medium">
                 * 상위 5개 행 데이터 미리보기
               </span>
               <div className="flex items-center gap-2">

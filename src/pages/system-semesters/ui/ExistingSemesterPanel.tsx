@@ -27,7 +27,8 @@ const STATUS_TEXT: Record<Season['status'], { label: string; className: string }
 };
 /** ADV 팀장 입력 시작 주차를 비우는 선택지. 그때는 팀장 입력을 열지 않는다. */
 const ENTRY_CLOSED = 'closed';
-const ERROR_BOX = 'rounded-md border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-600';
+const ERROR_BOX =
+  'rounded-md border border-[#f8b4bc] bg-[#fce4e6] px-4 py-3 text-xs text-[#8a1c32]';
 
 interface ExistingSemesterPanelProps {
   season: Season;
@@ -149,7 +150,7 @@ export function ExistingSemesterPanel(props: ExistingSemesterPanelProps) {
                       aria-label="반기 이름"
                       maxLength={5}
                       disabled={view.pending !== null}
-                      className={`${FIELD_INPUT} ${view.basicsErrors.name ? 'border-red-400' : ''}`}
+                      className={`${FIELD_INPUT} ${view.basicsErrors.name ? 'border-red-600' : ''}`}
                     />
                   </LabeledRow>
                   <LabeledRow label="상·하반기" error={view.basicsErrors.half}>

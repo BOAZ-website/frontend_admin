@@ -85,7 +85,7 @@ export function AccountDeliveryDialog({
             aria-label="계정 전달문 내용"
             value={text}
             onChange={(event) => onTextChange(event.target.value)}
-            className="w-full resize-none rounded-sm border border-slate-200 bg-slate-50 p-4 font-mono text-xs leading-6 text-slate-700 outline-none transition-colors focus:border-slate-400 focus:bg-white"
+            className="w-full resize-none rounded-sm border border-slate-200 bg-slate-50 p-4 font-mono text-xs leading-6 text-slate-700 outline-none transition-colors focus:bg-white"
           />
           <div className="flex justify-end">
             <button

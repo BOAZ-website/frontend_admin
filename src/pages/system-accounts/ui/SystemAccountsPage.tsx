@@ -50,7 +50,7 @@ export function SystemAccountsPage() {
             <button
               type="button"
               onClick={() => void reload()}
-              className="ml-3 cursor-pointer rounded-sm border border-red-200 bg-white px-3 py-1 font-semibold hover:bg-red-100"
+              className="ml-3 cursor-pointer rounded-sm border border-[#f8b4bc] bg-white px-3 py-1 font-semibold hover:bg-[#fce4e6]"
             >
               다시 시도
             </button>
@@ -83,7 +83,7 @@ export function SystemAccountsPage() {
       {error && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-600"
+          className="flex items-center justify-between gap-3 rounded-md border border-[#f8b4bc] bg-[#fce4e6] px-4 py-3 text-xs text-[#8a1c32]"
         >
           <span>
             계정 정보를 다시 불러오지 못해 화면이 최신이 아닐 수 있습니다. ({error.message})
@@ -91,7 +91,7 @@ export function SystemAccountsPage() {
           <button
             type="button"
             onClick={() => void reload()}
-            className="shrink-0 cursor-pointer rounded-sm border border-red-200 bg-white px-3 py-1 font-semibold hover:bg-red-100"
+            className="shrink-0 cursor-pointer rounded-sm border border-[#f8b4bc] bg-white px-3 py-1 font-semibold hover:bg-[#fce4e6]"
           >
             다시 시도
           </button>

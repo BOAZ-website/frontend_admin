@@ -82,47 +82,47 @@ const ATTEND_STATUS_STYLES: Record<AttendanceStatus, { active: string; inactive:
   present: {
     active: 'bg-[#def2e6] text-[#0f5132] font-bold border border-[#b6e3c9] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#0f5132] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#0f5132] hover:bg-white/60 border border-transparent font-medium',
   },
   late: {
     active: 'bg-[#fceed2] text-[#7c4a03] font-bold border border-[#f5d5a4] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-medium',
   },
   earlyLeave: {
     active: 'bg-[#fef3c7] text-[#7c4a03] font-bold border border-[#fde68a] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-medium',
   },
   absent: {
     active: 'bg-[#fce4e6] text-[#8a1c32] font-bold border border-[#f8b4bc] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#8a1c32] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#8a1c32] hover:bg-white/60 border border-transparent font-medium',
   },
   excusedAbsent: {
     active: 'bg-[#eff6ff] text-[#1e40af] font-bold border border-[#bfdbfe] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#1e40af] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#1e40af] hover:bg-white/60 border border-transparent font-medium',
   },
   remote: {
     active: 'bg-[#eef2ff] text-[#4338ca] font-bold border border-[#c7d2fe] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#4338ca] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#4338ca] hover:bg-white/60 border border-transparent font-medium',
   },
   unexcusedLate: {
     active: 'bg-[#fff7ed] text-[#c2410c] font-bold border border-[#fed7aa] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#c2410c] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#c2410c] hover:bg-white/60 border border-transparent font-medium',
   },
   unexcusedAbsent: {
     active: 'bg-[#fee2e2] text-[#991b1b] font-bold border border-[#fca5a5] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#991b1b] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#991b1b] hover:bg-white/60 border border-transparent font-medium',
   },
   unmarked: {
     active: 'bg-[#e9eef4] text-slate-800 font-bold border border-slate-300 shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-slate-700 hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-slate-700 hover:bg-white/60 border border-transparent font-medium',
   },
 };
 
@@ -134,7 +134,7 @@ const PDF_TOAST_DURATION_MS = 3000;
 /** 비고 머리글 오른쪽에 수정·저장 아이콘 버튼을 놓는 자리. 버튼은 이 안에서 공용 말풍선(Tooltip)으로 감싼다. */
 const EDIT_ICON_SLOT_CLASS = 'absolute right-2 top-1/2 z-10 -translate-y-1/2';
 const EDIT_ICON_BUTTON_CLASS =
-  'inline-flex size-8 items-center justify-center rounded-sm border border-slate-200 bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 cursor-pointer';
+  'inline-flex size-8 items-center justify-center rounded-sm border border-slate-200 bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-800 cursor-pointer';
 
 export function InputPage({
   attendance,
@@ -683,7 +683,7 @@ export function InputPage({
         return <span className="text-red-700 font-bold">무단결석</span>;
       case 'unmarked':
       default:
-        return <span className="text-slate-400 font-normal">미정</span>;
+        return <span className="text-slate-500 font-normal">미정</span>;
     }
   };
 
@@ -1024,7 +1024,7 @@ export function InputPage({
                     : isActive
                       ? BRAND_SELECTED + ' cursor-pointer'
                       : isWeekFuture
-                        ? 'text-slate-400 hover:text-slate-700 bg-slate-50/70 border border-slate-200/70 cursor-pointer'
+                        ? 'text-slate-500 hover:text-slate-700 bg-slate-50/70 border border-slate-200/70 cursor-pointer'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 bg-white border border-slate-200/90 shadow-2xs cursor-pointer'
                 }`}
               >
@@ -1088,7 +1088,7 @@ export function InputPage({
                   <p className="text-xs font-bold text-slate-800">
                     {isAdv ? '개설된 팀이 없습니다' : '등록된 스터디가 없습니다'}
                   </p>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-500 mt-0.5">
                     {isAdv
                       ? 'ADV 출결 관리에서 팀을 개설해 주세요.'
                       : '스터디 출결 관리에서 스터디를 생성해 주세요.'}
@@ -1163,7 +1163,7 @@ export function InputPage({
                   .filter((group) => group.label !== '멘멘 스터디' || termPeriod === '방학')
                   .map((group) => (
                     <section key={group.label} className="space-y-2.5">
-                      <h3 className="px-1 text-xs font-bold text-slate-400 select-none">
+                      <h3 className="px-1 text-xs font-bold text-slate-500 select-none">
                         {group.label}
                       </h3>
                       {group.label === '멘멘 스터디' ? (
@@ -1174,7 +1174,7 @@ export function InputPage({
                                 {trackGroup.label}
                               </h4>
                               {trackGroup.teams.length === 0 ? (
-                                <p className="px-1 py-1 text-xs text-slate-400">
+                                <p className="px-1 py-1 text-xs text-slate-500">
                                   등록된 스터디가 없습니다.
                                 </p>
                               ) : (
@@ -1186,7 +1186,7 @@ export function InputPage({
                           ))}
                         </div>
                       ) : group.teams.length === 0 ? (
-                        <div className="rounded-md border border-dashed border-slate-200 bg-slate-50/50 px-3 py-4 text-center text-xs text-slate-400">
+                        <div className="rounded-md border border-dashed border-slate-200 bg-slate-50/50 px-3 py-4 text-center text-xs text-slate-500">
                           등록된 {group.label}가 없습니다.
                         </div>
                       ) : (
@@ -1236,7 +1236,7 @@ export function InputPage({
           className={`min-w-0 flex-1 h-full overflow-y-auto [scrollbar-gutter:stable] ${
             displayedTeams.length === 0
               ? ''
-              : 'rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 shadow-sm space-y-5 animate-in slide-in-from-right duration-150'
+              : 'rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-5 animate-in slide-in-from-right duration-150'
           }`}
         >
           {displayedTeams.length === 0 ? (
@@ -1290,7 +1290,7 @@ export function InputPage({
                         <span>제출 완료</span>
                         {(rec?.submittedAt ||
                           (weekNum === 1 ? '2026-08-04 21:15' : '2026-08-11 20:47')) && (
-                          <span className="text-xs font-normal tabular-nums text-slate-400">
+                          <span className="text-xs font-normal tabular-nums text-slate-500">
                             {formatSubmittedAt(
                               rec?.submittedAt ||
                                 (weekNum === 1 ? '2026-08-04 21:15' : '2026-08-11 20:47'),
@@ -1317,7 +1317,7 @@ export function InputPage({
                         <div className="inline-flex h-8 items-center gap-2 text-xs text-slate-700 select-none">
                           <span className="font-semibold">제출 완료</span>
                           {rec?.submittedAt && (
-                            <span className="border-l border-slate-200 pl-2 text-xs font-normal tabular-nums text-slate-400">
+                            <span className="border-l border-slate-200 pl-2 text-xs font-normal tabular-nums text-slate-500">
                               {formatSubmittedAt(rec.submittedAt)}
                             </span>
                           )}
@@ -1391,8 +1391,8 @@ export function InputPage({
                               }
                             : undefined
                         }
-                        className={`relative group rounded-md overflow-hidden border border-slate-200/90 shadow-2xs select-none transition-all duration-300 hover:shadow-md hover:border-slate-300 mx-auto max-w-[360px] max-h-[240px] ${
-                          canEdit ? 'cursor-pointer ring-2 ring-blue-500/20' : 'cursor-zoom-in'
+                        className={`relative group rounded-md overflow-hidden border border-slate-200/90 shadow-2xs select-none transition-all duration-300 hover:border-slate-300 mx-auto max-w-[360px] max-h-[240px] ${
+                          canEdit ? 'cursor-pointer ring-2 ring-slate-200' : 'cursor-zoom-in'
                         }`}
                         title={canEdit ? '클릭하여 사진 변경' : '클릭하여 원본 사진 크게 보기'}
                       >
@@ -1500,14 +1500,14 @@ export function InputPage({
                         <Check
                           size={20}
                           strokeWidth={2.4}
-                          className="shrink-0 text-emerald-500"
+                          className="shrink-0 text-[#0f5132]"
                           aria-label="업로드 완료"
                         />
                         {canEditPdf && (
                           <button
                             type="button"
                             onClick={handleRemovePdf}
-                            className="shrink-0 cursor-pointer rounded p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
+                            className="shrink-0 cursor-pointer rounded p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
                             title="파일 삭제"
                             aria-label="파일 삭제"
                           >
@@ -1858,13 +1858,13 @@ export function InputPage({
                                         value={currentMemo}
                                         onChange={(e) => setMemo(m.id, e.target.value)}
                                         placeholder="—"
-                                        className="w-full h-8 text-center px-3 text-xs font-sans text-slate-700 placeholder:text-slate-300 placeholder:font-mono rounded-sm bg-white border border-slate-200 hover:border-slate-300 focus:border-slate-400 focus:ring-2 focus:ring-slate-100 outline-none transition-all shadow-2xs"
+                                        className="w-full h-8 text-center px-3 text-xs font-sans text-slate-700 placeholder:text-slate-500 placeholder:font-mono rounded-sm bg-white border border-slate-200 hover:border-slate-300 outline-none transition-all shadow-2xs"
                                       />
                                     </div>
                                   ) : (
                                     <div className="h-8 flex items-center justify-center font-sans text-xs text-slate-600 truncate px-2">
                                       {currentMemo || (
-                                        <span className="text-slate-300 font-mono">—</span>
+                                        <span className="text-slate-500 font-mono">—</span>
                                       )}
                                     </div>
                                   )}
@@ -1927,12 +1927,7 @@ export function InputPage({
           role="status"
           className="fixed right-6 top-20 z-70 flex max-w-sm items-center gap-2 rounded-md border border-slate-700 bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-xl"
         >
-          <Check
-            size={15}
-            strokeWidth={2.5}
-            className="shrink-0 text-emerald-300"
-            aria-hidden="true"
-          />
+          <Check size={15} strokeWidth={2.5} className="shrink-0 text-white" aria-hidden="true" />
           <span>PDF 첨부가 완료되었습니다.</span>
         </div>
       )}

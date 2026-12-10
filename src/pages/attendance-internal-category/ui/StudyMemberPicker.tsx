@@ -11,6 +11,7 @@ import {
   type MemberSelection,
 } from '@/entities/user/model/lib';
 import type { UserProfile, UserTrack } from '@/entities/user/model/types';
+import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
 import { TermSelect } from './TermSelect';
 
 interface StudyMemberPickerProps {
@@ -22,7 +23,6 @@ interface StudyMemberPickerProps {
 
 const TAG_BASE =
   'cursor-pointer rounded-sm border px-2 py-1 text-xs font-semibold transition-colors';
-const TAG_ON = 'border-[#1E6F94] bg-[#1E6F94] text-white';
 const TAG_OFF = 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50';
 const ROW_GRID =
   'grid grid-cols-[0.875rem_minmax(0,1fr)_2.75rem_5rem_3.5rem] items-center gap-x-3 px-3';
@@ -81,7 +81,7 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
     <div>
       <div className="mb-1.5 flex items-center justify-between">
         <span className="text-sm font-semibold text-slate-700">
-          스터디원 <span className="font-medium text-slate-400">{value.members.length}명</span>
+          스터디원 <span className="font-medium text-slate-500">{value.members.length}명</span>
         </span>
         <span className="text-xs text-slate-500">
           스터디장: {leader ? <b className="text-slate-800">{leader.name}</b> : '미지정'}
@@ -102,7 +102,7 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
                 type="button"
                 aria-pressed={tracks.includes(track)}
                 onClick={() => setTracks((prev) => toggle(prev, track))}
-                className={`${TAG_BASE} ${tracks.includes(track) ? TAG_ON : TAG_OFF}`}
+                className={`${TAG_BASE} ${tracks.includes(track) ? BRAND_SELECTED : TAG_OFF}`}
               >
                 {track}
               </button>
@@ -114,7 +114,7 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
             placeholder="이름 검색"
-            className="min-w-0 flex-1 rounded-sm border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 outline-none transition-colors focus:border-slate-400"
+            className="min-w-0 flex-1 rounded-sm border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 outline-none transition-colors"
           />
           <button
             type="button"
@@ -145,13 +145,13 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
           </div>
 
           {status === 'loading' && (
-            <p className="px-3 py-3 text-center text-slate-400">회원 목록을 불러오는 중...</p>
+            <p className="px-3 py-3 text-center text-slate-500">회원 목록을 불러오는 중...</p>
           )}
           {status === 'error' && (
-            <p className="px-3 py-3 text-center text-red-500">회원 목록을 불러오지 못했습니다.</p>
+            <p className="px-3 py-3 text-center text-red-600">회원 목록을 불러오지 못했습니다.</p>
           )}
           {status === 'ready' && filtered.length === 0 && (
-            <p className="px-3 py-3 text-center text-slate-400">조건에 맞는 회원이 없습니다.</p>
+            <p className="px-3 py-3 text-center text-slate-500">조건에 맞는 회원이 없습니다.</p>
           )}
           {filtered.map((user) => {
             const isMember = memberIds.has(user.id);
@@ -206,7 +206,7 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
                     }}
                     className={`cursor-pointer rounded-sm border px-2 py-0.5 text-xs font-semibold transition-colors ${
                       isLeader
-                        ? TAG_ON
+                        ? BRAND_SELECTED
                         : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700'
                     }`}
                   >

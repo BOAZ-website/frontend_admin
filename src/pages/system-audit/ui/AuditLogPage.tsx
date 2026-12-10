@@ -27,7 +27,7 @@ const COLUMN_COUNT = 7;
 
 /** 도구 줄의 입력칸(검색). 동아리원 관리의 검색칸과 같은 모양이다. */
 const TOOLBAR_FIELD =
-  'h-9 rounded-sm border border-slate-200 bg-white px-3 text-xs font-normal text-slate-800 outline-none transition-colors hover:border-slate-300 focus:border-slate-400';
+  'h-9 rounded-sm border border-slate-200 bg-white px-3 text-xs font-normal text-slate-800 outline-none transition-colors hover:border-slate-300';
 /** 쪽 번호 버튼. 지금 쪽은 진한 굵은 글자로만 구분한다. */
 const PAGE_NUMBER_BTN =
   'inline-flex h-8 min-w-8 cursor-pointer items-center justify-center px-2 text-xs tabular-nums transition-colors';
@@ -140,7 +140,7 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
               onChange={(event) => view.handleChangeFilter({ q: event.target.value })}
               placeholder="검색"
               aria-label="수행자, 대상, 액션 검색"
-              className={`w-44 pl-8 placeholder:font-normal placeholder:text-slate-400 ${TOOLBAR_FIELD}`}
+              className={`w-44 pl-8 placeholder:font-normal placeholder:text-slate-500 ${TOOLBAR_FIELD}`}
             />
           </div>
         </div>
@@ -148,7 +148,7 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
         {error && (
           <p
             role="alert"
-            className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-600"
+            className="rounded-md border border-[#f8b4bc] bg-[#fce4e6] px-4 py-3 text-xs text-[#8a1c32]"
           >
             감사 로그를 불러오지 못했습니다.{' '}
             <button type="button" className={FIELD_TEXT_BTN} onClick={view.reloadLogs}>

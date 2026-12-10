@@ -275,6 +275,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 - 판정 색은 판정 버튼(`.review-choices`)과 표 열 머리(`review-design.css:200`–`:208`)에 쓴다. 관리자 콘솔 출결 화면의 상태 칩과 같은 색이다(`review-design.css:685` 주석). 상태는 색만으로 구분하지 않는다(6-7절).
 - 밝은 회색: `#94a3b8`(`slate-400`)와 그보다 밝은 회색은 읽는 글자에 쓰지 않는다. 읽는 글자의 가장 밝은 색은 `slate-500`(서류 평가 탭 안은 `#73757b`)다.
 - 2026-12-07 기준 관리자 콘솔 `theme.css`의 역할 변수는 서류 평가 앱과 같다. 화면에 남은 `sky-*`·`blue-*`·`rose-*` 등은 #114~#116에서 이 표의 클래스로 바꾼다.
+- 2026-12-09 #125에서 출결·시스템 및 계정 화면의 표 밖 색을 이 표의 클래스로 바꿨다. 반기 관리 달력의 기간 구분 색(`src/pages/system-semesters/ui/SemesterCalendar.tsx`의 `sky-*`·`pink-*`)과, 표와 같은 출결 버튼 색(지각 `#fceed2` 등)을 쓰는 출결 버튼 묶음(`src/pages/attendance-events/ui/EventAttendanceManagePage.tsx`, `src/pages/attendance-input/ui/InputPage.tsx`, `src/pages/attendance-internal-category/ui/InternalCategoryAttendancePage.tsx`)은 그대로 둔다. 서류 평가 화면과 함께 쓰는 `src/shared/ui/DateTextInput.tsx`의 오류 테두리 `rose-*`도 범위 밖이라 그대로 둔다. 이 출결 버튼 묶음에서 선택하지 않은 버튼 글자(`text-slate-500`)는 `slate-100` 바탕 위 대비가 4.34:1로 4.5:1에 못 미치지만, 2026-12-09 `text-slate-600`으로 올려 본 화면을 보고 지금 색을 두기로 했다(#131 리뷰). 예외 표(E1~E7)에 넣을지는 정하지 않았다[확인 필요: 예외로 둘지].
 
 ### 6-4. 모서리와 그림자
 
@@ -312,6 +313,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | --- | --- | --- |
 | 입력칸이 아닌 요소 전체 | 브라우저 윤곽선을 끔(`outline: none`) | `index.css:9`–`:12` |
 | 글자 입력칸, `select`, `textarea` | 덧그리는 선 없이 1px 테두리 색만 `slate-400`으로 진해짐(마우스로 눌러도 보임). 오류가 난 입력칸도 포커스 중에는 테두리가 `slate-400`이고, 오류는 입력칸 아래 오류 문구와 `aria-invalid`로 계속 알림. 그래서 포커스 표시(테두리)와 오류 표시(문구)가 서로 다른 요소로 구분됨. 포커스가 떠나면 테두리가 `red-600`로 돌아옴(서류 평가 앱과 같음) | `review-design.css:60`–`:63` |
+| 테두리 없는 입력칸을 감싼 상자(`src/pages/attendance-rules/ui/ScoreInput.tsx`의 배점·횟수 칸) | 안쪽 `input`에 테두리가 없어 전역 규칙이 보이지 않으므로, 테두리를 그리는 바깥 상자에 `focus-within:border-slate-400`을 둠. 전역 포커스 규칙의 예외 | `ScoreInput.tsx:51` |
 | 드롭다운 버튼(`role="combobox"`) | Tab으로 왔을 때 1px 테두리 색만 `slate-400`으로 진해짐 | `review-design.css:65`–`:67` |
 | 그 밖의 버튼 | Tab으로 왔을 때만 안쪽 1px `slate-400` 선. 연한 바탕(`slate-100` 70%)은 서류 평가 탭(`review-design.css`)과 사이드바·상단바처럼 바탕을 정한 곳에만 둠. 앱 전체 규칙으로 바탕을 덮으면 `style`로 바탕을 준 버튼이나 색 있는 영역 안 버튼의 글자가 안 보이게 되기 때문(PR #119 리뷰) | `review-design.css:73`–`:85`, `index.css`(관리자 콘솔) |
 | 주 버튼 | Tab으로 왔을 때 바깥 2px `slate-400` 선(`ring-2`) | `src/app/main.tsx:21` |
@@ -426,6 +428,8 @@ npx tsx --test tests/*.test.ts
 
 ## 변경 기록
 
+- 2026-12-09: 6-5절에 테두리 없는 입력칸을 감싼 상자의 포커스 표시(`focus-within`) 예외를 적고, 6-3절 그대로 둔 색에 출결 버튼 묶음 2곳과 `DateTextInput` 오류 테두리, 선택하지 않은 출결 버튼 글자 대비(4.34:1)를 그대로 둔 이유를 더함(#131 리뷰).
+- 2026-12-09: 6-3절에 #125에서 출결·시스템 및 계정 화면의 색을 바꾼 결과와 그대로 둔 곳(반기 관리 달력 기간 구분 색, 행사 빠른 추가 창의 출결 버튼 색)을 적음(#125).
 - 2026-12-09: 6-5절 말풍선 행에 공용 말풍선의 화면 가장자리 보정(8px 안쪽)과 긴 글자 줄바꿈을 적음(#127).
 - 2026-12-09: 2절 표에 밑줄 탭(`tabs/UnderlineTabs.tsx`)을 적음(#124). 밑줄 탭의 키보드 포커스는 지원자 상세 탭처럼 글자 둘레에 여백을 둔 상자로 그림(6-5절 탭 행). 출결 점수 집계의 알약 모양 집계 탭을 이 조각으로 바꿈. 두 출결 화면의 방학·학기 전환과 부문·기수 필터 5곳은 알약 모양 그대로 둠.
 - 2026-12-08: 6절 출처 줄을 서류 평가 앱 `main` bd1db6e 기준으로 다시 맞춤(#115). 이름 말풍선 출처가 관리자 콘솔 파일 줄을 가리키던 것을 서류 평가 앱 파일 줄로 고침.

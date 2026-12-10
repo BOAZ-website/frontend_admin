@@ -167,7 +167,7 @@ export function ScoresPage() {
         return <span className="text-blue-600 font-medium">인정결석</span>;
       case '미정':
       default:
-        return <span className="text-slate-400 font-normal">미정</span>;
+        return <span className="text-slate-500 font-normal">미정</span>;
     }
   };
 
@@ -394,7 +394,7 @@ export function ScoresPage() {
               placeholder="이름 검색"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 w-44"
+              className="pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-sm placeholder:text-slate-500 w-44"
             />
           </div>
 
@@ -744,7 +744,7 @@ export function ScoresPage() {
                     </th>
                   ))}
 
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-slate-400 font-normal">
+                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-slate-500 font-normal">
                     -
                   </th>
                   <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-amber-600 font-normal leading-tight">
@@ -949,16 +949,16 @@ export function ScoresPage() {
                       {m.newRecruitPromoScore}
                     </td>
 
-                    <td className="py-3 px-2 text-center font-mono text-slate-400 border-r border-slate-100">
+                    <td className="py-3 px-2 text-center font-mono text-slate-500 border-r border-slate-100">
                       {m.parallelMidScore > 0 ? m.parallelMidScore : '-'}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-400 border-r border-slate-100">
+                    <td className="py-3 px-2 text-center font-mono text-slate-500 border-r border-slate-100">
                       {m.parallelScore > 0 ? m.parallelScore : '-'}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-400 border-r border-slate-100">
+                    <td className="py-3 px-2 text-center font-mono text-slate-500 border-r border-slate-100">
                       {m.parallelAttendance > 0 ? m.parallelAttendance : '-'}
                     </td>
-                    <td className="py-3 px-2 text-center font-bold text-slate-400 border-r border-slate-100">
+                    <td className="py-3 px-2 text-center font-bold text-slate-500 border-r border-slate-100">
                       {m.parallelGiveup}
                     </td>
 
@@ -1072,16 +1072,16 @@ export function ScoresPage() {
                       {m.finalEtcScore}
                     </td>
 
-                    <td className="py-3 px-2 text-center font-mono text-slate-400 border-r border-slate-100">
+                    <td className="py-3 px-2 text-center font-mono text-slate-500 border-r border-slate-100">
                       {m.parallelMidScore > 0 ? m.parallelMidScore : '-'}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-400 border-r border-slate-100">
+                    <td className="py-3 px-2 text-center font-mono text-slate-500 border-r border-slate-100">
                       {m.parallelScore > 0 ? m.parallelScore : '-'}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-400 border-r border-slate-100">
+                    <td className="py-3 px-2 text-center font-mono text-slate-500 border-r border-slate-100">
                       {m.parallelAttendance > 0 ? m.parallelAttendance : '-'}
                     </td>
-                    <td className="py-3 px-2 text-center font-bold text-slate-400 border-r border-slate-100">
+                    <td className="py-3 px-2 text-center font-bold text-slate-500 border-r border-slate-100">
                       {m.parallelGiveup}
                     </td>
 
@@ -1098,7 +1098,7 @@ export function ScoresPage() {
                           상위 5명
                         </span>
                       ) : (
-                        <span className="text-slate-300 font-mono">—</span>
+                        <span className="text-slate-500 font-mono">—</span>
                       )}
                     </td>
                   </tr>
@@ -1111,7 +1111,7 @@ export function ScoresPage() {
         {(sheetError || isLoadingSheet) && (
           <div
             className={`px-5 py-3 border-t border-slate-200 text-xs ${
-              sheetError ? 'text-red-600 bg-red-50' : 'text-slate-500'
+              sheetError ? 'text-[#8a1c32] bg-[#fce4e6]' : 'text-slate-500'
             }`}
           >
             {sheetError

@@ -32,7 +32,7 @@ interface Tag {
 
 /** 기본값과 달라진 표시. 바탕·테두리 없이 글자 색만 쓴다(반기 명단 화면과 같다). */
 const SMALL_TAG = 'text-xs font-semibold whitespace-nowrap';
-const ADDED_TAG: Tag = { text: '추가', className: 'text-emerald-700' };
+const ADDED_TAG: Tag = { text: '추가', className: 'text-[#0f5132]' };
 const REMOVED_TAG: Tag = { text: '기본에서 제외', className: 'text-red-600' };
 /** 이 표들은 패널 안에 놓이므로 공통 표 상자(TABLE_BOX)와 달리 그림자 없이 테두리만 둔다. */
 const LIST_BOX = 'overflow-hidden rounded-md border border-slate-200 bg-white';
@@ -45,7 +45,7 @@ const ACTION = {
     label: '빼기',
     Icon: Minus,
     className:
-      'border-slate-200 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600',
+      'border-slate-200 text-slate-500 hover:border-[#f8b4bc] hover:bg-[#fce4e6] hover:text-[#8a1c32]',
   },
   add: {
     label: '추가',
@@ -166,7 +166,7 @@ export function AccountPermissionEditor({
 
       {/* 저장 바는 바꾼 것이 있을 때만 나타난다. */}
       {canEdit && isDirty && (
-        <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-white px-4 py-3 shadow-sm">
+        <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-white px-4 py-3">
           <span className="mr-auto text-xs text-slate-500">
             저장하지 않은 변경{' '}
             <strong className="font-semibold text-slate-900">{unsavedCount}</strong>건
