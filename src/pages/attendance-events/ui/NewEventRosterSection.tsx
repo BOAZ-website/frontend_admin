@@ -10,7 +10,7 @@ import {
   type RosterSlotId,
 } from '../model/eventFormat';
 
-const FIELD_LABEL = 'mb-1.5 block text-[11px] font-semibold text-slate-500';
+const FIELD_LABEL = 'mb-1.5 block text-xs font-semibold text-slate-500';
 
 export interface RosterUpload {
   fileName: string;
@@ -164,7 +164,7 @@ function RosterUploadSlot({ slot, upload, onSelectFile, onClear }: RosterUploadS
       )}
       {missingCurrent.length > 0 && (
         <p
-          className="mt-1.5 max-w-[360px] truncate text-[11px] text-amber-700"
+          className="mt-1.5 max-w-[360px] truncate text-xs text-amber-700"
           title={missingCurrent.map((person) => person.name).join(', ')}
         >
           현재 기수인데 회원 DB에 없는 사람 {missingCurrent.length}명:{' '}

@@ -646,7 +646,7 @@ function EditorModal({
         <div className="max-h-[68vh] space-y-5 overflow-y-auto px-6 py-5">
           <div className="grid items-end gap-4 sm:grid-cols-[1fr_160px]">
             <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
-              <span className="flex h-4 items-center gap-0.5">
+              <span className="flex min-h-4 items-center gap-0.5">
                 카테고리 <span className="text-red-500">*</span>
               </span>
               <select
@@ -664,7 +664,7 @@ function EditorModal({
               </select>
             </label>
             <div className="flex flex-col gap-1.5">
-              <span className="flex h-4 items-center text-xs font-semibold text-slate-700">
+              <span className="flex min-h-4 items-center text-xs font-semibold text-slate-700">
                 노출 설정
               </span>
               <label className="flex h-[42px] items-center gap-2 rounded-lg border border-slate-200 px-3 cursor-pointer">

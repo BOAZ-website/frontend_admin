@@ -34,13 +34,14 @@
 | 공통 기반(라우터·인증·API·공용 컴포넌트)을 만든다 | [`spec/00-platform.md`](spec/00-platform.md) — 도메인 요구가 어느 `PLT-*` 티켓에 귀속되는지 §5 |
 | 기능명세서 표기 규칙을 확인한다 | [`spec/README.md`](spec/README.md) — 읽는 순서 · Epic↔티켓 키 대응 · Open Issue 접두사 · 미결 목록 위치 |
 | 메뉴 구조를 바꾸려 한다 | [`ia/01-ia-strategy.md`](ia/01-ia-strategy.md)를 **먼저** 읽는다. 판단 기준이 거기 있다 |
-| 권한을 구현한다 | [`spec/06-system.md`](spec/06-system.md) §3 (정본, Permission 41개) → [`spec/02-role-model.md`](spec/02-role-model.md) §1 역할 4종 |
+| 권한을 구현한다 | [`spec/06-system.md`](spec/06-system.md) §3 (정본, Permission 41개) → 계정 권한의 화면·API·백엔드 대조는 §3.5 → [`spec/02-role-model.md`](spec/02-role-model.md) §1 역할 4종 |
 | 백엔드를 연동한다 | [`screens/07-ia-gap.md`](screens/07-ia-gap.md) §4 (API 근거 없는 기능) → 담당 도메인 문서 |
 | 회의에서 정할 것을 찾는다 | [`02-open-items.md`](02-open-items.md) |
 | 특정 화면의 코드 위치를 찾는다 | [`screens/06-screen-inventory.md`](screens/06-screen-inventory.md) |
 | 임시 API 경로와 그 API를 쓰는 화면을 찾는다 | [`frontend/01-mock-api.md`](frontend/01-mock-api.md) |
 | 임시 DB 테이블·열·관계를 확인한다 | [`frontend/02-mock-db.md`](frontend/02-mock-db.md) |
 | 일정·우선순위·담당 분야를 확인한다 | [`01-wbs.md`](01-wbs.md) — 화면 티켓은 EPIC 절, 결정 대기는 각 EPIC의 디자인 확정(`*-DSN`) 티켓과 API 확인 항목, 일정은 마일스톤 절 |
+| 서류 평가 화면의 글자 크기·여백 규칙을 다른 화면에 옮긴다 | [`screens/03-evaluation-layout.md`](screens/03-evaluation-layout.md) |
 | 코드를 쓰거나 리뷰한다 | [`04-code-style.md`](04-code-style.md) — 규칙 ID로 리뷰 코멘트를 단다. 기존 위반은 부록 A |
 
 ---
@@ -76,6 +77,7 @@ docs/
     ├── 01-content.md                  콘텐츠 관리
     ├── 02-recruiting.md               리크루팅 공고
     ├── 03-evaluation.md               서류 평가
+    ├── 03-evaluation-layout.md        서류 평가 화면 크기·여백 규칙 · 다른 화면에 옮기는 순서
     ├── 04-attendance.md               출결 & 점수 시스템
     ├── 05-system.md                   시스템·계정
     ├── 06-screen-inventory.md         사이드바 24 ↔ ActivePage 31 ↔ 컴포넌트

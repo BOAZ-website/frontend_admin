@@ -4,6 +4,7 @@ import { Check, ChevronDown, ChevronRight, Copy, KeyRound, X } from 'lucide-reac
 import type { LeaderAccount } from '@/entities/host-account/model/types';
 import { studyDisplayName } from '@/entities/study-team/model/db';
 import type { StudyTeamInfo } from '@/entities/study-team/model/types';
+import { passwordResetBlockReasonOf } from '@/entities/admin-account/model/passwordResetBlock';
 import { useHostsPageData } from '@/pages/attendance-hosts/model/useHostsPageData';
 import { buildAccountDelivery } from '@/features/account-delivery/model/accountDeliveryMessages';
 import { alertApiError } from '@/shared/lib/alertApiError';
@@ -39,6 +40,45 @@ interface LeaderRow {
   account: LeaderAccount | null;
 }
 
+/**
+ * 표의 비밀번호 재설정 버튼. 권한이 없거나 본인 계정이면 흐리게 두고 이유를 말풍선으로 보인다(R11-2).
+ * 권한 관리 화면의 관리 칸 버튼과 같은 방식이다.
+ */
+function PasswordResetButton({
+  name,
+  blockReason,
+  onClick,
+}: {
+  name: string;
+  blockReason: string | null;
+  onClick: () => void;
+}) {
+  const isBlocked = blockReason !== null;
+  return (
+    <Tooltip label={blockReason ?? '비밀번호 재설정'} isBlocked={isBlocked}>
+      {/* 막힌 버튼은 포커스를 못 받으므로, 막혔을 때만 감싼 칸이 포커스를 받아 이유(말풍선)를 키보드로도 읽게 한다. */}
+      <span
+        tabIndex={isBlocked ? 0 : undefined}
+        role={isBlocked ? 'group' : undefined}
+        aria-label={isBlocked ? `${name} 비밀번호 재설정: ${blockReason}` : undefined}
+        className="inline-flex rounded-sm focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-slate-400"
+      >
+        <button
+          type="button"
+          onClick={onClick}
+          disabled={isBlocked}
+          aria-label={
+            isBlocked ? `${name} 비밀번호 재설정: ${blockReason}` : `${name} 비밀번호 재설정`
+          }
+          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-slate-500 transition-colors enabled:hover:bg-slate-100 enabled:hover:text-slate-800 disabled:cursor-not-allowed disabled:text-slate-300"
+        >
+          <KeyRound size={14} aria-hidden="true" />
+        </button>
+      </span>
+    </Tooltip>
+  );
+}
+
 /** 스터디 유형 표시: 멘멘 스터디인지 일반 스터디인지. */
 const studyKindLabel = (kind: StudyTeamInfo['studyKind']): string =>
   kind === 'MENTORING' ? '멘멘 스터디' : '일반 스터디';
@@ -57,6 +97,7 @@ export function HostsPage({
   const {
     status: dataStatus,
     error: dataError,
+    me,
     leaders,
     advTeams,
     studyTeams,
@@ -231,7 +272,7 @@ export function HostsPage({
         {/* 좌측: 그룹 유형 탭 */}
         <aside className="w-full lg:w-48 shrink-0 space-y-2">
           <div className="px-1 pb-1">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
               그룹 유형
             </span>
           </div>
@@ -270,7 +311,7 @@ export function HostsPage({
                 <h2 className="text-base font-bold text-slate-900">
                   {categoryLabel} 그룹리더 계정 현황
                 </h2>
-                <p className="mt-1 text-[11px] text-slate-500">
+                <p className="mt-1 text-xs text-slate-500">
                   진행 중인 그룹의 현재 팀장입니다. 계정이 있는 팀장은 지정되는 순간 출결 입력
                   권한이 생기고, 계정이 없으면 &quot;발급 필요&quot;로 보입니다.
                 </p>
@@ -336,7 +377,7 @@ export function HostsPage({
                       <div>
                         <label
                           htmlFor="host-account-team"
-                          className="mb-1.5 block text-[11px] font-semibold text-slate-500"
+                          className="mb-1.5 block text-xs font-semibold text-slate-500"
                         >
                           팀
                         </label>
@@ -393,7 +434,7 @@ export function HostsPage({
                                   }`}
                                 >
                                   <span className="truncate">{row.teamTitle}</span>
-                                  <span className="shrink-0 text-[10px] font-medium text-slate-400">
+                                  <span className="shrink-0 text-xs font-medium text-slate-400">
                                     {activeCategory === 'STUDY'
                                       ? studyKindLabel(row.studyKind)
                                       : row.track}
@@ -404,7 +445,7 @@ export function HostsPage({
                           )}
                         </div>
                         {showRequiredErrors && !selectedIssueRow && (
-                          <span className="mt-1 block text-[10px] text-rose-600">
+                          <span className="mt-1 block text-xs text-rose-600">
                             팀을 선택해 주세요.
                           </span>
                         )}
@@ -420,7 +461,7 @@ export function HostsPage({
                           ] as const
                         ).map(([label, value]) => (
                           <div key={label}>
-                            <span className="mb-1.5 block text-[11px] font-semibold text-slate-500">
+                            <span className="mb-1.5 block text-xs font-semibold text-slate-500">
                               {label}
                             </span>
                             <div className="flex h-10 items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900">
@@ -433,7 +474,7 @@ export function HostsPage({
                       {/* 3. 아이디·초기 비밀번호 */}
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <label className="block">
-                          <span className="mb-1 block text-[11px] font-semibold text-slate-500">
+                          <span className="mb-1 block text-xs font-semibold text-slate-500">
                             아이디
                           </span>
                           <input
@@ -449,7 +490,7 @@ export function HostsPage({
                           />
                           <span
                             id="host-username-rule"
-                            className={`mt-1 block text-[10px] ${
+                            className={`mt-1 block text-xs ${
                               showRequiredErrors && !isUsernameValid
                                 ? 'text-rose-600'
                                 : 'text-slate-400'
@@ -459,7 +500,7 @@ export function HostsPage({
                           </span>
                         </label>
                         <label className="block">
-                          <span className="mb-1 block text-[11px] font-semibold text-slate-500">
+                          <span className="mb-1 block text-xs font-semibold text-slate-500">
                             초기 비밀번호
                           </span>
                           <input
@@ -473,7 +514,7 @@ export function HostsPage({
                             className="h-9 w-full rounded-sm border border-slate-200 bg-white px-3 font-code text-xs text-slate-900 outline-none transition-colors focus:border-slate-400"
                           />
                           {showRequiredErrors && !formPassword.trim() && (
-                            <span className="mt-1 block text-[10px] text-rose-600">
+                            <span className="mt-1 block text-xs text-rose-600">
                               비밀번호를 입력해 주세요.
                             </span>
                           )}
@@ -507,7 +548,7 @@ export function HostsPage({
               <div className="overflow-x-auto select-none relative">
                 <table className="w-full text-xs border-collapse">
                   <thead className="bg-slate-50/80 select-none">
-                    <tr className="border-b border-slate-200 divide-x divide-slate-200 text-slate-700 font-semibold text-[11px] whitespace-nowrap h-11">
+                    <tr className="border-b border-slate-200 divide-x divide-slate-200 text-slate-700 font-semibold text-xs whitespace-nowrap h-11">
                       <th className="text-center px-4 py-2 text-slate-700 font-bold bg-slate-100/90 min-w-[150px]">
                         팀 이름
                       </th>
@@ -565,11 +606,11 @@ export function HostsPage({
                             <>
                               <td className="px-4 py-2 text-center font-mono">
                                 <div className="flex items-center justify-center gap-1.5">
-                                  <code className="px-2 py-0.5 rounded-sm bg-slate-100 text-slate-800 text-[11px] border border-slate-200/80">
+                                  <code className="px-2 py-0.5 rounded-sm bg-slate-100 text-slate-800 text-xs border border-slate-200/80">
                                     {row.account.username}
                                   </code>
                                   {row.account.role !== 'HOST' && (
-                                    <span className="font-sans text-[10px] text-slate-400">
+                                    <span className="font-sans text-xs text-slate-400">
                                       운영진 계정
                                     </span>
                                   )}
@@ -584,22 +625,17 @@ export function HostsPage({
                                 </div>
                               </td>
                               <td className="px-2 py-2 text-center whitespace-nowrap">
-                                <Tooltip label="비밀번호 재설정">
-                                  <button
-                                    type="button"
-                                    onClick={() => openPasswordReset(row)}
-                                    aria-label={`${row.name} 비밀번호 재설정`}
-                                    className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800"
-                                  >
-                                    <KeyRound size={14} aria-hidden="true" />
-                                  </button>
-                                </Tooltip>
+                                <PasswordResetButton
+                                  name={row.name}
+                                  blockReason={passwordResetBlockReasonOf(me, row.account)}
+                                  onClick={() => openPasswordReset(row)}
+                                />
                               </td>
                             </>
                           ) : (
                             <>
                               <td className="px-4 py-2 text-center">
-                                <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+                                <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">
                                   발급 필요
                                 </span>
                               </td>

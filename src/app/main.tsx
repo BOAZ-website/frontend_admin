@@ -18,7 +18,7 @@ interface State {
 }
 
 const RELOAD_BTN =
-  'h-9 cursor-pointer rounded-sm bg-slate-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400';
+  'h-9 cursor-pointer rounded-sm bg-slate-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2! focus-visible:ring-slate-400';
 
 /**
  * 화면에서 처리하지 못한 오류를 브라우저 기본 알림창으로 알리고, 화면 복원용 저장값을 지운 뒤 새로고침한다.

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
-import { ChevronRight, PanelLeft, User, X } from 'lucide-react';
+import { ChevronRight, Lock, LogOut, User } from 'lucide-react';
 
 import { EventAttendanceContainer } from '@/pages/attendance-events/ui/EventAttendanceContainer';
 import { HostsPage } from '@/pages/attendance-hosts/ui/HostsPage';
@@ -12,23 +11,30 @@ import { ArchivingSection } from '@/pages/content-archive/ui/ArchivingSection';
 import { CurriculumSection } from '@/pages/content-curriculum/ui/CurriculumSection';
 import { FaqSection } from '@/pages/content-faq/ui/FaqSection';
 import { ReviewsSection } from '@/pages/content-reviews/ui/ReviewsSection';
+import type { TrackType } from '@/pages/recruiting-evaluation/model/types';
 import { EvaluationManagePage } from '@/pages/recruiting-evaluation/ui/EvaluationManagePage';
 import { RecruitmentManagePage } from '@/pages/recruiting-manage/ui/RecruitmentManagePage';
 import { MemberManagementPage } from '@/pages/member-management/ui/MemberManagementPage';
 import { AuditLogPage } from '@/pages/system-audit/ui/AuditLogPage';
 import { SystemAccountsPage } from '@/pages/system-accounts/ui/SystemAccountsPage';
 import { SemesterManagementPage } from '@/pages/system-semesters/ui/SemesterManagementPage';
-import { LoginModal } from '@/widgets/login-modal/ui/LoginModal';
-import { useDialogKeyboard } from '@/shared/lib/useDialogKeyboard';
+import { LoginScreen } from '@/widgets/login-modal/ui/LoginScreen';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
+import { ApiError } from '@/shared/api/apiError';
+import { Dialog } from '@/shared/ui/dialog/Dialog';
+import { ClearFieldButton } from '@/shared/ui/field/ClearFieldButton';
+import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityButton';
 
 import { Sidebar } from '@/widgets/sidebar/ui/Sidebar';
-import boazLogo from '@/shared/assets/boaz-logo.png';
 import { useAttendanceMeta } from '@/entities/attendance/model/useAttendanceMeta';
 import { useCurrentTeams } from '@/entities/study-team/model/useCurrentTeams';
-import { changeAdminPassword } from '@/entities/admin-account/api/adminAccountApi';
+import { changeAdminPassword, fetchMyAccount } from '@/entities/admin-account/api/adminAccountApi';
 import type { AdminAccount } from '@/entities/admin-account/model/types';
 import { SERVICE_OPERATIONS_TEAM } from '@/entities/admin-account/model/teams';
+import { trackButtonClassOf } from '@/entities/user/model/trackAccent';
+import { trackImageOf } from '@/entities/user/model/trackImage';
+import { trackLabelOf } from '@/entities/user/model/trackLabel';
+import { roleTitleOf } from '@/entities/admin-account/model/roleTitle';
 import { logout, openDevDefaultSession, restoreSession } from '@/entities/auth/api/authApi';
 import type { AuthSession } from '@/entities/auth/model/types';
 import type { SemesterDto } from '@/entities/cohort/model/dto';
@@ -38,12 +44,34 @@ import type { StudyTeamInfo } from '@/entities/study-team/model/types';
 import type { UserRole, UserTrack } from '@/entities/user/model/types';
 import type { ActivePage } from '@/shared/config/activePage';
 import { isActivePage, PAGE_LABELS } from '@/shared/config/pageLabels';
+import { IS_DEV_ACCOUNTS_ENABLED } from '@/shared/config/devAccounts';
 import { confirmLeave } from '@/shared/lib/leaveGuard';
 
 const NO_TEAMS: StudyTeamInfo[] = [];
 const NO_SEMESTERS: SemesterDto[] = [];
 const NO_TRACKS: UserTrack[] = [];
+
+/** 내 계정 창의 메뉴 줄(비밀번호 변경, 로그아웃). 위에 구분선을 긋고 줄 전체를 누를 수 있다. */
+const MY_ACCOUNT_MENU_ROW =
+  'flex w-full cursor-pointer items-center gap-3 border-t border-slate-100 py-3 text-sm font-medium text-slate-700 transition-colors hover:text-slate-950';
+/** 내 계정 창의 비밀번호 입력칸. 테두리는 세 칸을 묶은 상자가 그린다. */
+const MY_PW_INPUT =
+  'h-10 w-full bg-transparent py-0 pr-20 pl-3 text-sm text-slate-900 outline-none placeholder:text-slate-500';
+/** 내 계정 창의 소속 배지(팀, 부문). */
+const MY_ACCOUNT_BADGE =
+  'shrink-0 rounded-full border border-slate-200 px-2 text-xs leading-5 font-medium text-slate-500';
 const NO_WEEKS: WeekInfo[] = [];
+
+/** 서류 평가 부문 메뉴의 화면 ID. 세 메뉴가 같은 평가 목록을 부문만 바꿔 보여 준다. */
+const EVALUATION_TRACK_PAGES: Record<TrackType, ActivePage> = {
+  ANALYSIS: 'evaluation-analysis',
+  VISUALIZATION: 'evaluation-visualization',
+  ENGINEERING: 'evaluation-engineering',
+};
+const trackOfEvaluationPage = (page: ActivePage): TrackType | undefined =>
+  (Object.keys(EVALUATION_TRACK_PAGES) as TrackType[]).find(
+    (track) => EVALUATION_TRACK_PAGES[track] === page,
+  );
 
 /**
  * 주소(#)의 화면 이름. '#system-accounts/u_26_08'처럼 '/' 뒤에 화면 안의 위치(고른 계정 등)를 붙일 수 있어,
@@ -65,6 +93,12 @@ function getInitialActivePage(): ActivePage {
     }
     if (isActivePage(hash)) return hash;
     const saved = localStorage.getItem('boaz_active_page');
+    // 부문 구분 없던 서류 평가 화면(evaluation-evals 등)은 부문별 메뉴로 나눴다. 예전 주소나 마지막으로 연 화면이면 첫 부문(분석)으로 연다.
+    const isOldEvaluationPage = (page: string | null) =>
+      page === 'evaluation-group' || page === 'evaluation-my' || page === 'evaluation-evals';
+    if (isOldEvaluationPage(hash) || isOldEvaluationPage(saved)) {
+      return 'evaluation-analysis';
+    }
     if (saved && isActivePage(saved)) return saved;
   } catch {
     // ignore
@@ -81,33 +115,6 @@ function userRoleOf(session: AuthSession): UserRole {
   if (session.role === 'TEAM')
     return session.teamName === SERVICE_OPERATIONS_TEAM ? 'CONTENT_ADMIN' : 'TEAM';
   return 'SUPER';
-}
-
-/**
- * 내 계정 창의 판. 열리면 첫 입력칸(없으면 닫기 버튼)으로 포커스를 옮기고, 닫히면 열기 전 요소로 되돌린다.
- * Escape는 창 안 어디서든 받고, Tab 포커스는 창 안에서만 돈다(useDialogKeyboard).
- */
-function MyProfilePanel({ onEscape, children }: { onEscape: () => void; children: ReactNode }) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  useDialogKeyboard(panelRef, onEscape);
-  useEffect(() => {
-    const previous = document.activeElement;
-    panelRef.current?.querySelector<HTMLElement>('input, button')?.focus();
-    return () => {
-      if (previous instanceof HTMLElement) previous.focus();
-    };
-  }, []);
-  return (
-    <div
-      ref={panelRef}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="my-profile-title"
-      className="w-full max-w-sm rounded-lg bg-white shadow-lg"
-    >
-      {children}
-    </div>
-  );
 }
 
 /** 개발 모드에서 저장한 아이디 없이 처음 열었을 때 받은 첫 운영진 계정을 로그인 세션 모양으로 바꾼다. */
@@ -129,8 +136,8 @@ export default function App() {
   const { rules: scoreRules, reload: reloadScoreRules } = useScoreRules();
 
   const [activePage, setActivePage] = useState<ActivePage>(getInitialActivePage);
-  // 행사 출결 메뉴를 다시 누른 횟수. 바뀌면 행사 출결 화면이 행사 목록으로 돌아간다.
-  const [eventListRequest, setEventListRequest] = useState(0);
+  // 사이드바 메뉴를 누른 횟수. 바뀌면 행사 출결·서류 평가 화면이 상세를 닫고 목록으로 돌아간다.
+  const [listRequest, setListRequest] = useState(0);
 
   useEffect(() => {
     try {
@@ -257,18 +264,21 @@ export default function App() {
   // 새로고침하면 임시 DB가 새로 만들어져 세션이 사라지는데, 비밀번호 없이 세션을 되살리는 경로는 개발 모드에만 있다.
   // 그래서 개발 모드에서만 남긴 아이디(없으면 첫 운영진 계정)로 되살리고, 배포 빌드는 다시 로그인하게 한다.
   const [session, setSession] = useState<AuthSession | null>(null);
+  /** 가장 최근 세션. 비동기 응답이 돌아왔을 때 요청 때의 세션과 같은지 비교하는 데 쓴다. */
+  const sessionRef = useRef(session);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
   const [isRestoringSession, setIsRestoringSession] = useState<boolean>(() => {
-    if (!import.meta.env.DEV) return false;
+    if (!IS_DEV_ACCOUNTS_ENABLED) return false;
     try {
       return localStorage.getItem('boaz_is_logged_in') !== 'false';
     } catch {
       return true;
     }
   });
-  const [loginModalOpen, setLoginModalOpen] = useState(false);
   // HOST 진입 화면은 로그인 세션이 알려 준 맡은 그룹(현재 반기 팀장인 팀)의 첫 팀으로 정한다.
   const loggedHostTeam = session?.leaderTeamIds[0] ?? '';
-  const loggedUsername = session?.username ?? '';
   const displayName = session?.name ?? '';
 
   useEffect(() => {
@@ -312,6 +322,11 @@ export default function App() {
 
   async function handleLogout() {
     if (!window.confirm('로그아웃 하시겠습니까?')) return;
+    await signOut();
+  }
+
+  /** 세션을 닫고 로그인 창으로 돌아간다. 확인 창 없이 쓰는 곳(비밀번호 변경 뒤)도 있어 handleLogout과 나눈다. */
+  async function signOut() {
     try {
       await logout();
     } catch {
@@ -322,15 +337,79 @@ export default function App() {
       localStorage.setItem('boaz_is_logged_in', 'false');
       localStorage.removeItem(USERNAME_KEY);
     } catch {}
-    setShowMyProfileModal(false);
+    closeMyProfile();
+    setMyAccount(undefined);
+    hasMyAccountRef.current = false;
   }
 
   const [showMyProfileModal, setShowMyProfileModal] = useState(false);
   const [myCurrentPw, setMyCurrentPw] = useState('');
   const [myNewPw, setMyNewPw] = useState('');
   const [myConfirmPw, setMyConfirmPw] = useState('');
+  /** 글자로 보이게 켠 비밀번호 칸의 id. 칸마다 따로 켜고 끈다. */
+  const [visibleMyPwIds, setVisibleMyPwIds] = useState<string[]>([]);
   const [myPwError, setMyPwError] = useState('');
+  /** 오류가 난 칸의 id(aria-invalid·빨간 표시). myPwError가 비어 있으면 쓰지 않으므로 오류를 지울 때 함께 비우지 않는다. */
+  const [myPwInvalidIds, setMyPwInvalidIds] = useState<string[]>([]);
   const [isSavingMyPw, setIsSavingMyPw] = useState(false);
+  /** 내 계정 창의 비밀번호 변경 칸을 펼쳤는지. 처음에는 접어 두고 "비밀번호 변경" 글자 버튼으로 연다. */
+  const [isMyPwOpen, setIsMyPwOpen] = useState(false);
+  /** 비밀번호 변경 펼침 버튼. 취소로 접으면 포커스를 이 버튼으로 돌린다. */
+  const myPwToggleRef = useRef<HTMLButtonElement>(null);
+  /**
+   * 내 계정 창을 열 때 읽는 내 계정(GET /api/v1/admin/accounts/me). 읽는 중이면 undefined, 못 읽으면 null.
+   * 권한과 부문(프로필 그림)을 여기서 얻는다. 못 읽은 경우(HOST 계정 등)에도 null이며, 읽기 실패는 myAccountError가 따로 알린다.
+   * 창을 닫을 때 undefined로 되돌려, 다른 계정으로 다시 로그인해 열어도 이전 계정의 값이 보이지 않게 한다.
+   */
+  const [myAccount, setMyAccount] = useState<AdminAccount | null | undefined>(undefined);
+  /** 내 계정 읽기 실패 여부. 실패하면 알림과 다시 시도 버튼을 보인다. */
+  const [myAccountError, setMyAccountError] = useState(false);
+  /** 다시 시도 버튼을 누를 때마다 늘려 읽기 effect를 다시 돌린다. */
+  const [myAccountRetry, setMyAccountRetry] = useState(0);
+  const myPermissions =
+    myAccount === undefined ? undefined : (myAccount?.effectivePermissions ?? null);
+  const myTrackImage = trackImageOf(myAccount?.track);
+  /** 비밀번호 "변경" 버튼 색. 프로필 캐릭터처럼 부문마다 다르다. */
+  const myTrackButtonClass = trackButtonClassOf(myAccount?.track);
+  /** 이름 옆 소속(서비스운영팀, 기획팀, 그룹 리더 등). 등급 코드 대신 보인다. */
+  const myTitle = session ? roleTitleOf(session) : null;
+  // 로그인하면 한 번 읽어 상단바 이름 앞 부문 캐릭터에 쓰고, 내 계정 창을 열 때마다 다시 읽는다.
+  const sessionAccountId = session?.accountId;
+  // 한 번 읽은 뒤에는 창을 닫을 때 다시 읽지 않는다. 로그아웃하면 지운다(signOut).
+  const hasMyAccountRef = useRef(false);
+  useEffect(() => {
+    if (sessionAccountId === undefined) return;
+    if (!showMyProfileModal && hasMyAccountRef.current) return;
+    let isCancelled = false;
+    setMyAccountError(false);
+    fetchMyAccount()
+      .then((me) => {
+        if (isCancelled) return;
+        hasMyAccountRef.current = true;
+        setMyAccount(me);
+      })
+      .catch(() => {
+        // 권한을 못 읽으면 계정 정보는 숨기고, 비밀번호 변경 가능 여부는 서버 판정에 맡긴다.
+        if (!isCancelled) {
+          setMyAccount(null);
+          setMyAccountError(true);
+        }
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [sessionAccountId, showMyProfileModal, myAccountRetry]);
+  /**
+   * 본인 비밀번호 변경은 "본인 계정 정보 수정" 또는 "타 계정 정보 수정" 권한(백엔드 ADMIN-06).
+   * 읽는 중에는 칸을 숨기고, 권한을 못 읽었으면 칸을 보이고 서버 판정에 맡긴다.
+   */
+  const canWriteSelf =
+    myPermissions !== undefined &&
+    (myPermissions === null ||
+      myPermissions.includes('ADMIN_ACCOUNT_SELF_WRITE') ||
+      myPermissions.includes('ADMIN_ACCOUNT_WRITE'));
+  /** 이름·아이디·소속 영역은 "본인 계정 정보 조회" 권한이 있을 때만 보인다. */
+  const canReadSelf = myPermissions?.includes('ADMIN_ACCOUNT_SELF_READ') ?? false;
 
   /** 팀 id 또는 팀 이름(호스트 계정에 적힌 값)으로 팀 id를 찾는다. 이름은 부문이 다르면 겹칠 수 있어 처음 일치하는 팀을 쓴다. */
   function resolveTeamId(idOrName?: string): string {
@@ -370,44 +449,101 @@ export default function App() {
     }
   }
 
-  function closeMyProfile() {
-    setShowMyProfileModal(false);
+  /** 비밀번호 변경 칸을 접고 입력을 비운다(내 계정 창의 "비밀번호 변경" 접기·취소). */
+  function collapseMyPassword() {
+    setIsMyPwOpen(false);
     setMyCurrentPw('');
     setMyNewPw('');
     setMyConfirmPw('');
     setMyPwError('');
+    setVisibleMyPwIds([]);
   }
 
-  /** 본인 비밀번호를 바꾼다(운영진·HOST 계정). 현재 비밀번호는 서버가 확인한다. */
+  /** 바닥글의 취소: 비밀번호 칸을 접고, 키보드 사용자가 제자리에 있도록 펼침 버튼으로 포커스를 돌린다. */
+  function cancelMyPassword() {
+    // 저장 요청은 이미 보냈으므로 접어도 취소되지 않는다. 결과가 나올 때까지 막는다.
+    if (isSavingMyPw) return;
+    collapseMyPassword();
+    window.setTimeout(() => myPwToggleRef.current?.focus());
+  }
+
+  /** 내 계정 창을 연다. 앞서 계정 정보를 못 읽었으면(null) 다시 읽는 동안 비밀번호 변경 칸을 숨기도록 "읽는 중"으로 되돌린다. */
+  function openMyProfile() {
+    if (myAccount === null) setMyAccount(undefined);
+    setShowMyProfileModal(true);
+  }
+
+  function closeMyProfile() {
+    setShowMyProfileModal(false);
+    // 상단바의 부문 캐릭터가 계속 쓰므로 계정 정보는 지우지 않는다.
+    setMyAccountError(false);
+    collapseMyPassword();
+  }
+
+  /** 닫기 버튼·Escape·바깥 누르기. 입력한 비밀번호가 있으면 먼저 확인한다(R12-14). 저장 중에는 닫지 않는다(닫아도 변경은 취소되지 않음). */
+  function requestCloseMyProfile() {
+    if (isSavingMyPw) return;
+    const hasInput = myCurrentPw !== '' || myNewPw !== '' || myConfirmPw !== '';
+    if (hasInput && !window.confirm('입력한 내용을 저장하지 않고 닫을까요?')) return;
+    closeMyProfile();
+  }
+
+  /**
+   * 본인 비밀번호를 바꾼다(운영진·HOST 계정). 현재 비밀번호는 서버가 확인한다.
+   * 바꾸면 백엔드가 그 계정의 로그인(리프레시 토큰)을 지우므로(ADMIN-06), 알린 뒤 로그아웃해 다시 로그인하게 한다.
+   */
   async function handleSaveMyPassword() {
     setMyPwError('');
     if (!session) return;
+    const requestSession = session;
     if (!myCurrentPw.trim() || !myNewPw.trim() || !myConfirmPw.trim()) {
+      setMyPwInvalidIds(
+        [
+          ['my-current-pw', myCurrentPw],
+          ['my-new-pw', myNewPw],
+          ['my-confirm-pw', myConfirmPw],
+        ]
+          .filter(([, value]) => !value.trim())
+          .map(([id]) => id),
+      );
       setMyPwError('모든 항목을 입력해 주세요.');
       return;
     }
     if (myNewPw !== myConfirmPw) {
+      setMyPwInvalidIds(['my-confirm-pw']);
       setMyPwError('새 비밀번호와 비밀번호 확인이 일치하지 않습니다.');
       return;
     }
     setIsSavingMyPw(true);
     try {
-      await changeAdminPassword(session.accountId, {
-        currentPassword: myCurrentPw,
-        newPassword: myNewPw,
+      await changeAdminPassword(requestSession.accountId, {
+        current_password: myCurrentPw,
+        new_password: myNewPw,
       });
-      closeMyProfile();
     } catch (error) {
-      setMyPwError(error instanceof Error ? error.message : '비밀번호를 바꾸지 못했습니다.');
-    } finally {
       setIsSavingMyPw(false);
+      if (sessionRef.current !== requestSession) return;
+      setMyPwInvalidIds(
+        error instanceof ApiError && error.code === 'INVALID_CURRENT_PASSWORD'
+          ? ['my-current-pw']
+          : [],
+      );
+      setMyPwError(error instanceof Error ? error.message : '비밀번호를 바꾸지 못했습니다.');
+      return;
     }
+    setIsSavingMyPw(false);
+    // 응답을 기다리는 사이 세션이 바뀌었으면(로그아웃·다른 계정 로그인) 알림·로그아웃·닫기를 하지 않는다.
+    if (sessionRef.current !== requestSession) return;
+    closeMyProfile();
+    window.alert('비밀번호를 바꿨습니다. 새 비밀번호로 다시 로그인해 주세요.');
+    await signOut();
   }
 
   const isRecruiting = Boolean(activePage?.startsWith('recruiting'));
   const isEvaluation = Boolean(activePage?.startsWith('evaluation'));
   const isContentPage = Boolean(activePage?.startsWith('content'));
   const isAttendancePage = Boolean(activePage?.startsWith('att-'));
+  const isSystemPage = Boolean(activePage?.startsWith('system'));
 
   if (isRestoringSession || (!currentTeams && !teamDbError)) {
     return (
@@ -417,131 +553,107 @@ export default function App() {
     );
   }
 
-  // 로그인 전·로그아웃 뒤에는 어떤 화면도 열지 않고 로그인 창만 둔다(닫을 수 없다).
-  if (!session) {
-    return (
-      <div className="h-screen bg-[#f8fafc]">
-        <LoginModal onLoginSuccess={handleLoginSuccess} />
-      </div>
-    );
-  }
+  // 로그인 전·로그아웃 뒤에는 어떤 화면도 열지 않고 로그인 화면만 둔다.
+  if (!session) return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
   const currentRole = userRoleOf(session);
+  const handlePageChange = (page: ActivePage) => {
+    // 이미 열려 있는 행사 출결·서류 평가 메뉴를 다시 누르면 목록으로 돌아가게 알린다.
+    const isListPage = page === 'att-events' || page.startsWith('evaluation');
+    if (page === activePage && !isListPage) return;
+    const goToPage = () => {
+      setListRequest((count) => count + 1);
+      setActivePage(page);
+    };
+    // 저장하지 않은 수정 내용이 있는 화면이면 옮기기 전에 묻는다(취소하면 머문다).
+    // 저장 결과를 기다리는 화면(서류 평가)은 저장에 성공한 뒤 goToPage를 부른다.
+    if (confirmLeave(goToPage)) goToPage();
+  };
 
   return (
     <div className="flex h-screen overflow-hidden bg-[#f8fafc]">
       <Sidebar
         activePage={activePage}
-        onChange={(page) => {
-          // 이미 열려 있는 행사 출결 메뉴를 다시 누르면 행사 목록으로 돌아가게 알린다.
-          if (page === activePage && page === 'att-events') {
-            setEventListRequest((count) => count + 1);
-            return;
-          }
-          // 저장하지 않은 수정 내용이 있는 화면이면 옮기기 전에 묻는다(취소하면 머문다).
-          if (page !== activePage && !confirmLeave()) return;
-          setActivePage(page);
-        }}
+        onChange={handlePageChange}
         open={sidebarOpen}
-        onClose={() => {
-          setSidebarOpen(false);
-          try {
-            localStorage.setItem('boaz_sidebar_open_v2', 'false');
-          } catch {}
-        }}
+        onToggle={toggleSidebar}
         currentRole={currentRole}
-        onOpenLogin={() => setLoginModalOpen(true)}
-        loggedHostTeam={loggedHostTeam}
-        loggedUsername={loggedUsername}
       />
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#f8fafc]">
-        {/* Topbar */}
-        <header className="h-14 shrink-0 flex items-center justify-between px-6 bg-white border-b border-slate-200/80 select-none z-10">
-          <div className="flex items-center gap-2.5">
-            {!sidebarOpen ? (
-              <button
-                type="button"
-                onClick={toggleSidebar}
-                className="p-0.5 rounded-full hover:ring-2 hover:ring-slate-200 transition-all cursor-pointer select-none shrink-0"
-                title="사이드바 열기"
-              >
-                <img
-                  src={boazLogo}
-                  alt="bigdata BOAZ"
-                  className="w-7 h-7 rounded-full object-contain select-none border border-slate-100 shadow-2xs"
-                />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={toggleSidebar}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-                title="사이드바 접기"
-              >
-                <PanelLeft size={16} />
-              </button>
-            )}
-
+        {/* Topbar. 사이드바를 접으면 왼쪽 위에 ☰가 고정되므로(Sidebar) 그만큼 비우고 화면 경로를 보인다(E6). */}
+        <header
+          className={`h-14 shrink-0 flex items-center justify-between gap-4 pr-6 bg-white border-b border-slate-200/80 select-none z-10 ${
+            sidebarOpen ? 'pl-6' : 'pl-14'
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
             {!sidebarOpen && (
-              <>
-                <div className="w-[1px] h-3.5 bg-slate-200" />
-
-                <div className="flex items-center gap-1.5 text-xs">
-                  {isRecruiting && (
-                    <>
-                      <span className="font-medium text-slate-500">리크루팅</span>
-                      <ChevronRight size={12} className="text-slate-400 stroke-[2]" />
-                    </>
-                  )}
-                  {isEvaluation && (
-                    <>
-                      <span className="font-medium text-slate-500">서류 평가</span>
-                      <ChevronRight size={12} className="text-slate-400 stroke-[2]" />
-                    </>
-                  )}
-                  {isContentPage && (
-                    <>
-                      <span className="font-medium text-slate-500">콘텐츠 관리</span>
-                      <ChevronRight size={12} className="text-slate-400 stroke-[2]" />
-                    </>
-                  )}
-                  {isAttendancePage && (
-                    <>
-                      <span className="font-medium text-slate-500">출결 관리</span>
-                      <ChevronRight size={12} className="text-slate-400 stroke-[2]" />
-                    </>
-                  )}
-                  <span className="text-slate-900 font-semibold tracking-tight">
-                    {PAGE_LABELS[activePage] || '관리자 콘솔'}
-                  </span>
-                </div>
-              </>
+              <div className="flex items-center gap-2 text-xs">
+                {isRecruiting && (
+                  <>
+                    <span className="font-medium text-slate-500">리크루팅</span>
+                    <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
+                  </>
+                )}
+                {isEvaluation && (
+                  <>
+                    <span className="font-medium text-slate-500">서류 평가</span>
+                    <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
+                  </>
+                )}
+                {isContentPage && (
+                  <>
+                    <span className="font-medium text-slate-500">콘텐츠 관리</span>
+                    <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
+                  </>
+                )}
+                {isAttendancePage && (
+                  <>
+                    <span className="font-medium text-slate-500">출결 관리</span>
+                    <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
+                  </>
+                )}
+                {isSystemPage && (
+                  <>
+                    <span className="font-medium text-slate-500">시스템 및 계정</span>
+                    <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
+                  </>
+                )}
+                <span className="text-slate-900 font-semibold tracking-tight">
+                  {PAGE_LABELS[activePage] || '관리자 콘솔'}
+                </span>
+              </div>
             )}
           </div>
 
-          {/* Right User Auth Area (media_1789198942116 style) */}
-          <div className="flex items-center">
-            <div className="flex items-center gap-4 text-sm select-none">
-              <button
-                type="button"
-                onClick={() => setShowMyProfileModal(true)}
-                className="flex items-center gap-1.5 font-semibold text-slate-900 hover:text-slate-700 transition-colors cursor-pointer group"
-                title="내 프로필 정보 확인"
-              >
-                <User
-                  size={14}
-                  className="text-slate-800 fill-slate-800 group-hover:text-slate-950 group-hover:fill-slate-950 transition-colors"
+          {/* 이름 앞에 본인 부문 캐릭터를 둔다(서류 평가 앱과 같음). 부문이 없으면 사람 아이콘. 이름을 누르면 내 계정 창이 열린다. */}
+          <div className="flex shrink-0 items-center gap-2 select-none">
+            <button
+              type="button"
+              onClick={openMyProfile}
+              className="flex cursor-pointer items-center gap-2 rounded-sm text-lg font-bold text-slate-900 transition-colors hover:text-slate-700"
+              title="내 계정 정보"
+            >
+              {myTrackImage ? (
+                <img
+                  src={myTrackImage}
+                  alt=""
+                  width={26}
+                  height={26}
+                  className="size-[26px] rounded-full border border-slate-100/80 bg-white object-contain p-[2px] shadow-2xs"
                 />
-                <span>{displayName}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="text-sm text-slate-500 hover:text-slate-900 font-normal transition-colors cursor-pointer"
-              >
-                로그아웃
-              </button>
-            </div>
+              ) : (
+                <User size={18} className="text-slate-700" aria-hidden="true" />
+              )}
+              <span>{displayName}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="cursor-pointer rounded-sm px-1 text-sm text-slate-600 transition-colors hover:text-slate-900 focus-visible:bg-slate-100/70 focus-visible:ring-1! focus-visible:ring-slate-400"
+            >
+              로그아웃
+            </button>
           </div>
         </header>
 
@@ -574,13 +686,16 @@ export default function App() {
           {/* 2. Evaluation Management */}
           {isEvaluation && (
             <EvaluationManagePage
+              listRequest={listRequest}
               initialTab={
-                activePage === 'evaluation-applicants'
-                  ? 'applicants'
+                trackOfEvaluationPage(activePage)
+                  ? 'my'
                   : activePage === 'evaluation-promote'
                     ? 'promotions'
-                    : 'evaluations'
+                    : 'applicants'
               }
+              track={trackOfEvaluationPage(activePage) ?? 'ANALYSIS'}
+              onOpenTrack={(track) => setActivePage(EVALUATION_TRACK_PAGES[track])}
             />
           )}
 
@@ -644,7 +759,7 @@ export default function App() {
                 cohorts={semesterCohorts}
                 currentCohort={currentCohort}
                 cohortLabels={cohortLabels}
-                listRequest={eventListRequest}
+                listRequest={listRequest}
               />
             ))}
           {activePage === 'att-scores' && <ScoresPage />}
@@ -703,122 +818,253 @@ export default function App() {
 
       {/* 내 계정 정보와 비밀번호 변경 */}
       {showMyProfileModal && session && (
-        <div
-          className="fixed inset-0 z-90 flex items-center justify-center bg-slate-900/40 p-4"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeMyProfile();
-          }}
+        <Dialog
+          // 제목 "내 계정"은 화면에 보이지 않게 두고 창 이름(화면 읽기 프로그램)으로만 쓴다. 계정 정보가 창 맨 위에 온다.
+          title={<span className="sr-only">내 계정</span>}
+          width="md"
+          headerDivider={false}
+          onClose={requestCloseMyProfile}
+          closeLabel="내 계정 창 닫기"
         >
-          <MyProfilePanel onEscape={closeMyProfile}>
-            <div className="flex items-start justify-between border-b border-slate-200 px-6 py-4">
-              <div>
-                <h3 id="my-profile-title" className="text-base font-bold text-slate-900">
-                  내 계정
-                </h3>
-                <p className="mt-1 text-xs text-slate-500">
-                  {session.name} · {session.username}
-                </p>
+          {/* 위에 누구인지(사진·이름·아이디·소속 배지), 아래에 메뉴 줄(비밀번호 변경·로그아웃). */}
+          {/* 보이는 제목이 없어 빈 머리글 줄(닫기 버튼 높이)만큼 위로 당긴다. 오른쪽은 닫기 버튼 자리를 비운다. */}
+          <div className={canReadSelf ? '-mt-14' : undefined}>
+            {myAccountError && (
+              <div
+                role="alert"
+                className="mb-3 flex items-center justify-between gap-3 rounded-sm bg-red-50 px-3 py-2 text-xs text-red-700"
+              >
+                <span>내 계정 정보를 불러오지 못했습니다.</span>
+                <button
+                  type="button"
+                  onClick={() => setMyAccountRetry((count) => count + 1)}
+                  className="shrink-0 cursor-pointer rounded-sm px-2 py-1 font-semibold underline hover:bg-red-100"
+                >
+                  다시 시도
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={closeMyProfile}
-                aria-label="닫기"
-                className="cursor-pointer rounded-sm p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="space-y-4 px-6 py-4">
-              <dl className="space-y-2 text-sm">
-                <div className="flex gap-4">
-                  <dt className="w-20 shrink-0 text-xs leading-5 text-slate-500">등급</dt>
-                  <dd className="leading-5 text-slate-900">{session.role}</dd>
-                </div>
-                {session.teamName && (
-                  <div className="flex gap-4">
-                    <dt className="w-20 shrink-0 text-xs leading-5 text-slate-500">팀</dt>
-                    <dd className="leading-5 text-slate-900">{session.teamName}</dd>
-                  </div>
+            )}
+            {canReadSelf && (
+              <div className="flex items-center gap-4 pr-10 pb-4">
+                {/* 부문이 있으면 무조건 그 부문 캐릭터(분석·시각화·엔지니어링, trackImage.ts), 부문을 모르면(HOST 등) 이름 첫 글자. 장식이라 alt를 비운다. */}
+                {myTrackImage ? (
+                  <img
+                    src={myTrackImage}
+                    alt=""
+                    width={56}
+                    height={56}
+                    className="size-14 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-2"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="flex size-14 shrink-0 items-center justify-center rounded-full bg-slate-100 text-lg font-semibold text-slate-600"
+                  >
+                    {/* 계정을 읽는 동안은 비워 둔다. 부문이 있으면 곧 캐릭터로 바뀌므로 첫 글자를 잠깐 보이지 않게 한다. */}
+                    {myAccount !== undefined && session.name.slice(0, 1)}
+                  </span>
                 )}
-              </dl>
-
-              {/* HOST 계정도 admin 표에 있어 운영진 계정과 같은 API로 본인 비밀번호를 바꾼다. */}
-              <form
-                className="space-y-3 border-t border-slate-200 pt-4"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void handleSaveMyPassword();
-                }}
-              >
-                {[
-                  {
-                    id: 'my-current-pw',
-                    label: '현재 비밀번호',
-                    value: myCurrentPw,
-                    onChange: setMyCurrentPw,
-                    autoComplete: 'current-password',
-                  },
-                  {
-                    id: 'my-new-pw',
-                    label: '새 비밀번호',
-                    value: myNewPw,
-                    onChange: setMyNewPw,
-                    autoComplete: 'new-password',
-                  },
-                  {
-                    id: 'my-confirm-pw',
-                    label: '새 비밀번호 확인',
-                    value: myConfirmPw,
-                    onChange: setMyConfirmPw,
-                    autoComplete: 'new-password',
-                  },
-                ].map((field) => (
-                  <div key={field.id}>
-                    <label htmlFor={field.id} className="mb-1 block text-xs text-slate-500">
-                      {field.label}
-                    </label>
-                    <input
-                      id={field.id}
-                      type="password"
-                      autoComplete={field.autoComplete}
-                      value={field.value}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      className="h-10 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none hover:border-slate-300 focus:border-slate-400"
-                    />
-                  </div>
-                ))}
-                {myPwError && (
-                  <p role="alert" className="text-xs text-red-600">
-                    {myPwError}
+                <div className="min-w-0 flex-1">
+                  {/* 첫 줄은 이름과 소속 배지(팀·부문), 둘째 줄은 아이디. */}
+                  <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                    <span className="mr-1.5 truncate text-lg font-bold text-slate-900">
+                      {session.name}
+                    </span>
+                    {myTitle && <span className={MY_ACCOUNT_BADGE}>{myTitle}</span>}
+                    {myAccount?.track && (
+                      <span className={MY_ACCOUNT_BADGE}>{trackLabelOf(myAccount.track)}</span>
+                    )}
                   </p>
-                )}
-                <div className="flex justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={closeMyProfile}
-                    className="h-9 cursor-pointer rounded-sm px-4 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-                  >
-                    취소
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSavingMyPw}
-                    className="h-9 cursor-pointer rounded-sm bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    비밀번호 변경
-                  </button>
+                  <p className="mt-1 truncate text-xs text-slate-500">{session.username}</p>
                 </div>
-              </form>
-            </div>
-          </MyProfilePanel>
-        </div>
+              </div>
+            )}
+
+            {/* 메뉴 줄. 줄마다 위에 구분선을 긋는다. */}
+            {/* HOST 계정도 admin 표에 있어 운영진 계정과 같은 API로 본인 비밀번호를 바꾼다. */}
+            {!canWriteSelf && myPermissions !== undefined && (
+              <p className="flex items-center gap-3 border-t border-slate-100 py-3 text-sm text-slate-400">
+                <Lock size={16} aria-hidden="true" />
+                본인 비밀번호를 바꿀 권한이 없습니다.
+              </p>
+            )}
+            {canWriteSelf && (
+              <button
+                ref={myPwToggleRef}
+                type="button"
+                onClick={() => (isMyPwOpen ? cancelMyPassword() : setIsMyPwOpen(true))}
+                aria-expanded={isMyPwOpen}
+                aria-controls="my-password-form"
+                className={MY_ACCOUNT_MENU_ROW}
+              >
+                <Lock size={16} aria-hidden="true" className="text-slate-500" />
+                <span className="flex-1 text-left">비밀번호 변경</span>
+                {/* 펼치면 화살표가 아래를 향한다. */}
+                <ChevronRight
+                  size={16}
+                  aria-hidden="true"
+                  className={`text-slate-400 transition-transform ${isMyPwOpen ? 'rotate-90' : ''}`}
+                />
+              </button>
+            )}
+            {isMyPwOpen && (
+              // 펼친 입력칸은 "비밀번호 변경" 글자 시작에 맞춰 들여 써서 그 줄에 딸린 것으로 보이게 한다.
+              <div className="ml-7 pb-4">
+                <form
+                  id="my-password-form"
+                  className="space-y-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void handleSaveMyPassword();
+                  }}
+                >
+                  {/* 세 칸을 테두리 하나로 묶고 가로선으로 나눈다. 칸 이름은 안내 글자(placeholder)로 보이고, 화면 읽기용 라벨은 숨긴다. */}
+                  <div className="divide-y divide-slate-200 overflow-hidden rounded-sm border border-slate-500 bg-white transition-colors focus-within:border-slate-700">
+                    {[
+                      {
+                        id: 'my-current-pw',
+                        label: '현재 비밀번호',
+                        value: myCurrentPw,
+                        onChange: setMyCurrentPw,
+                        autoComplete: 'current-password',
+                        hint: false,
+                      },
+                      {
+                        id: 'my-new-pw',
+                        label: '새 비밀번호',
+                        value: myNewPw,
+                        onChange: setMyNewPw,
+                        // 'new-password'면 크롬이 누르자마자 비밀번호 생성을 띄운다. 끄려고 off를 쓴다.
+                        autoComplete: 'off',
+                        // 백엔드 ADMIN-06의 비밀번호 규칙 안내(상자 아래 문구)를 이 칸에 연결한다. 검사는 #94에서 붙인다.
+                        hint: true,
+                      },
+                      {
+                        id: 'my-confirm-pw',
+                        label: '새 비밀번호 확인',
+                        value: myConfirmPw,
+                        onChange: setMyConfirmPw,
+                        autoComplete: 'off',
+                        hint: false,
+                      },
+                    ].map((field) => (
+                      // 칸마다 오른쪽 끝에 보기·지우기 버튼을 둔다(로그인 창과 같다).
+                      // 오류가 난 칸은 옅은 빨간 바탕과 왼쪽 빨간 줄로 표시한다(바탕만으로는 흰 바탕과 잘 구분되지 않는다).
+                      <div
+                        key={field.id}
+                        className={`relative ${myPwError && myPwInvalidIds.includes(field.id) ? 'bg-red-50 shadow-[inset_3px_0_0_var(--color-red-500)]' : ''}`}
+                      >
+                        <label htmlFor={field.id} className="sr-only">
+                          {field.label}
+                        </label>
+                        <input
+                          id={field.id}
+                          type={visibleMyPwIds.includes(field.id) ? 'text' : 'password'}
+                          autoComplete={field.autoComplete}
+                          value={field.value}
+                          onChange={(event) => {
+                            field.onChange(event.target.value);
+                            // 다시 입력하기 시작하면 오류 표시를 지운다.
+                            setMyPwError('');
+                          }}
+                          // 칸을 누르기만 해도 오류 표시를 지운다(고치러 들어왔다는 뜻이다).
+                          onFocus={() => setMyPwError('')}
+                          aria-invalid={myPwError !== '' && myPwInvalidIds.includes(field.id)}
+                          placeholder={field.label}
+                          aria-describedby={
+                            [
+                              field.hint && 'my-new-pw-hint',
+                              myPwError && myPwInvalidIds.includes(field.id) && 'my-pw-error',
+                            ]
+                              .filter(Boolean)
+                              .join(' ') || undefined
+                          }
+                          // 펼치자마자 현재 비밀번호를 입력하게 첫 칸에 포커스를 둔다.
+                          autoFocus={field.id === 'my-current-pw'}
+                          className={MY_PW_INPUT}
+                        />
+                        <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center">
+                          <PasswordVisibilityButton
+                            isVisible={visibleMyPwIds.includes(field.id)}
+                            onToggle={() =>
+                              setVisibleMyPwIds((ids) =>
+                                ids.includes(field.id)
+                                  ? ids.filter((id) => id !== field.id)
+                                  : [...ids, field.id],
+                              )
+                            }
+                            controls={field.id}
+                            label={field.label}
+                          />
+                          {field.value && (
+                            <ClearFieldButton
+                              label={`${field.label} 지우기`}
+                              onClear={() => {
+                                field.onChange('');
+                                document.getElementById(field.id)?.focus();
+                              }}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {/* 상자 아래 한 줄. 평소에는 백엔드 ADMIN-06의 비밀번호 규칙을, 오류가 나면 같은 자리에 오류 문구를 보인다.
+                      줄이 늘지 않아 오류가 나도 아래 버튼이 밀리지 않는다. */}
+                  {/* 두 문구를 처음부터 함께 두고 하나만 보인다. 오류 영역(role="alert")이 늘 있어야 화면 낭독기가 바뀐 내용을 읽고,
+                      새 비밀번호 칸의 aria-describedby도 사라지지 않는 안내를 가리킨다. */}
+                  {/* 두 문구를 한 격자 칸에 겹쳐 둔다. 칸 높이는 더 긴 쪽을 따르므로 여러 줄 오류도 아래 버튼을 덮지 않는다. */}
+                  <div className="grid">
+                    <p
+                      id="my-new-pw-hint"
+                      className={`[grid-area:1/1] text-xs leading-4 break-keep text-slate-500 ${myPwError ? 'invisible' : ''}`}
+                    >
+                      새 비밀번호는 8자 이상, 영문·숫자·특수문자(!@#$%^&*) 포함
+                    </p>
+                    <p
+                      id="my-pw-error"
+                      role="alert"
+                      className="[grid-area:1/1] text-xs leading-4 break-keep text-red-600"
+                    >
+                      {myPwError}
+                    </p>
+                  </div>
+                  {/* 취소·변경 두 버튼이 위 묶음 상자와 같은 폭을 반씩 나눈다. */}
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={cancelMyPassword}
+                      disabled={isSavingMyPw}
+                      className="h-10 cursor-pointer rounded-sm bg-slate-100 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      취소
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSavingMyPw}
+                      aria-busy={isSavingMyPw}
+                      className={`h-10 cursor-pointer rounded-sm text-sm font-bold transition-colors ${myTrackButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
+                    >
+                      {isSavingMyPw ? '변경 중…' : '변경'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+            {/* 로그아웃(POST /api/v1/auth/logout, 백엔드는 /api/v1/auth/admin/logout). 화면 위 로그아웃과 같다. */}
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className={MY_ACCOUNT_MENU_ROW}
+            >
+              <LogOut size={16} aria-hidden="true" className="text-slate-500" />
+              <span className="flex-1 text-left">로그아웃</span>
+            </button>
+          </div>
+        </Dialog>
       )}
 
       {/* Login Modal */}
-      {loginModalOpen && (
-        <LoginModal onClose={() => setLoginModalOpen(false)} onLoginSuccess={handleLoginSuccess} />
-      )}
     </div>
   );
 }
