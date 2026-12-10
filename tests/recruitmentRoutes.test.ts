@@ -5,6 +5,7 @@ import test from 'node:test';
 import initSqlJs from 'sql.js';
 
 import type { Question, Recruitment, Subscription } from '../src/entities/recruitment/model/types';
+import { periodUpdateOf } from '../src/pages/recruiting-manage/model/recruitmentView';
 import { ApiError } from '../src/shared/api/apiError';
 import { recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
@@ -170,6 +171,42 @@ test('공고 수정은 보낸 값만 바꾸고, 홍보 책자 주소는 null을 
   assert.equal(after?.start_date, before?.start_date);
   assert.equal(after?.term, 27);
   assert.equal(after && 'brochure_url' in after, false);
+});
+
+test('공고 수정에서 schedule을 보내면 통째로 교체되고, 안 보내면 기존 일정이 유지된다', async () => {
+  const { call, recruitments } = await setup();
+  const scheduleOf = () => recruitments().find((item) => item.recruitment_id === TERM_27)?.schedule;
+  const before = scheduleOf();
+
+  call('PATCH', `${BASE}/${TERM_27}`, { brochure_url: null });
+  assert.deepEqual(scheduleOf(), before);
+
+  const next = [{ step: '서류 접수', startDate: '2026-01-05', endDate: '2026-01-29' }];
+  call('PATCH', `${BASE}/${TERM_27}`, { schedule: next });
+  assert.deepEqual(scheduleOf(), next);
+});
+
+test('두 사람이 같은 목록에서 시작일과 마감일을 따로 고쳐도 접수 기간과 서류 접수 일정이 어긋나지 않는다', async () => {
+  const { call, recruitments } = await setup();
+  const termOf = () => recruitments().find((item) => item.recruitment_id === TERM_27);
+  const stale = termOf();
+  assert.ok(stale);
+
+  // 시드 27기: 접수 2026-01-05 ~ 01-28. A는 시작일을, B는 같은 목록 상태에서 마감일을 고친다.
+  call('PATCH', `${BASE}/${TERM_27}`, periodUpdateOf(stale, '2026-01-06', '2026-01-28'));
+  call('PATCH', `${BASE}/${TERM_27}`, periodUpdateOf(stale, '2026-01-05', '2026-01-29'));
+
+  const after = termOf();
+  const documentStep = after?.schedule.find(
+    (item) =>
+      typeof item === 'object' && item !== null && Reflect.get(item, 'step') === '서류 접수',
+  );
+  assert.deepEqual(documentStep, {
+    step: '서류 접수',
+    startDate: after?.start_date.slice(0, 10),
+    endDate: after?.end_date.slice(0, 10),
+  });
+  assert.equal(after?.schedule.length, stale.schedule.length);
 });
 
 test('문항이나 지원자가 있는 공고는 삭제가 400 RECRUITMENT_HAS_REFERENCES로 막히고, 없으면 지워진다', async () => {

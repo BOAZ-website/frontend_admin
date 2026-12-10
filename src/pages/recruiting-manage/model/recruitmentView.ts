@@ -66,6 +66,47 @@ const isScheduleStep = (value: unknown): value is ScheduleStep =>
   value !== null &&
   ['step', 'startDate', 'endDate'].every((key) => typeof Reflect.get(value, key) === 'string');
 
+/**
+ * 공고 등록 때 접수 기간으로 만드는 전형 단계 이름. 접수 기간 수정 때 이 이름으로 단계를 찾는다.
+ * 전형 일정 편집(POST-06)에서 단계 이름 변경이나 삭제를 허용하면 식별 방식을 다시 정한다.
+ */
+export const DOCUMENT_STEP = '서류 접수';
+
+/**
+ * 접수 기간을 바꿀 때 전형 일정의 '서류 접수' 단계 날짜도 맞춘다. 서버가 schedule 배열을 통째로 교체하므로
+ * 다른 단계와 화면이 모르는 항목은 그대로 두고, 없는 단계는 만들지 않는다. 원본은 바꾸지 않는다.
+ */
+export function syncDocumentStep(
+  schedule: readonly unknown[],
+  startDate: string,
+  endDate: string,
+): unknown[] {
+  return schedule.map((item) =>
+    isScheduleStep(item) && item.step === DOCUMENT_STEP ? { ...item, startDate, endDate } : item,
+  );
+}
+
+/**
+ * 공고 수정 요청에 넣을 접수 기간과 전형 일정. 서버가 schedule을 통째로 교체하므로 접수 기간이 바뀐 때만
+ * 기존 일정에 맞춰 넣는다. 기존 공고를 모르면(목록을 아직 못 읽음) schedule은 넣지 않는다.
+ * 이때 바꾸지 않은 쪽 일시도 기존 값 그대로 함께 보낸다. 한쪽만 보내면, 그사이 다른 사람이 반대쪽을 바꿨을 때
+ * 서버의 접수 기간과 보낸 서류 접수 일정이 어긋난다. 서버에 버전 검사가 없어 나중에 저장한 쪽이 남는다.
+ */
+export function periodUpdateOf(
+  original: Pick<Recruitment, 'start_date' | 'end_date' | 'schedule'> | undefined,
+  startDate: string,
+  endDate: string,
+): { start_date?: string; end_date?: string; schedule?: unknown[] } {
+  const changed = changedPeriod(original, startDate, endDate);
+  const periodChanged = changed.start_date !== undefined || changed.end_date !== undefined;
+  if (!original || !periodChanged) return changed;
+  return {
+    start_date: changed.start_date ?? original.start_date,
+    end_date: changed.end_date ?? original.end_date,
+    schedule: syncDocumentStep(original.schedule, startDate, endDate),
+  };
+}
+
 /** 서버가 준 전형 일정 중 화면에 그릴 수 있는 항목만 고른다. */
 export function scheduleStepsOf(schedule: readonly unknown[]): ScheduleStep[] {
   return schedule.filter(isScheduleStep);

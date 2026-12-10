@@ -10,7 +10,8 @@ import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
 import { FIELD_INPUT, FIELD_LABEL, ICON_BTN } from '@/shared/ui/systemStyles';
 
 import {
-  changedPeriod,
+  DOCUMENT_STEP,
+  periodUpdateOf,
   recruitmentStatusOf,
   scheduleStepsOf,
   toDateTime,
@@ -97,14 +98,14 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
         // 전형 일정 편집(POST-06)은 디자인 확정 뒤에 만든다. 그 전에는 서류 접수 단계 하나로 등록한다.
         await state.create({
           ...period,
-          schedule: [{ step: '서류 접수', startDate: draft.startDate, endDate: draft.endDate }],
+          schedule: [{ step: DOCUMENT_STEP, startDate: draft.startDate, endDate: draft.endDate }],
           ...(brochureUrl ? { brochure_url: brochureUrl } : {}),
         });
       } else {
         const original = state.recruitments?.find((r) => r.recruitment_id === draft.recruitmentId);
         await state.update(draft.recruitmentId, {
           term: period.term,
-          ...changedPeriod(original, draft.startDate, draft.endDate),
+          ...periodUpdateOf(original, draft.startDate, draft.endDate),
           brochure_url: brochureUrl || null,
         });
       }

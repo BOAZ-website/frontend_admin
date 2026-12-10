@@ -7,8 +7,10 @@ import {
   fillMessageTemplate,
   moveQuestionChanges,
   nextOrderNum,
+  periodUpdateOf,
   recruitmentStatusOf,
   scheduleStepsOf,
+  syncDocumentStep,
   toDateTime,
 } from '../src/pages/recruiting-manage/model/recruitmentView';
 import { kstDateTime } from '../src/shared/lib/date';
@@ -109,4 +111,63 @@ test('공고 수정은 날짜를 바꾼 쪽의 일시만 보내, 그대로 둔 �
   assert.deepEqual(changedPeriod(original, '2026-12-02', '2026-12-20'), {
     start_date: '2026-12-02T00:00:00',
   });
+});
+
+test('접수 기간을 바꾸면 서류 접수 단계의 날짜만 바뀌고 그 항목의 다른 키는 남는다', () => {
+  const schedule = [
+    { step: '서류 접수', startDate: '2027-01-04', endDate: '2027-01-28', note: 'a' },
+  ];
+  assert.deepEqual(syncDocumentStep(schedule, '2027-01-04', '2027-01-29'), [
+    { step: '서류 접수', startDate: '2027-01-04', endDate: '2027-01-29', note: 'a' },
+  ]);
+});
+
+test('서류 접수가 아닌 단계와 모양이 다른 항목은 순서와 내용 그대로 보존한다', () => {
+  const interview = { step: '2차 면접 전형', startDate: '2027-02-01', endDate: '2027-02-03' };
+  const odd = { title: '모양이 다른 항목' };
+  const schedule = [
+    odd,
+    { step: '서류 접수', startDate: '2027-01-04', endDate: '2027-01-28' },
+    'text',
+    interview,
+  ];
+  const result = syncDocumentStep(schedule, '2027-01-05', '2027-01-30');
+  assert.equal(result[0], odd);
+  assert.equal(result[2], 'text');
+  assert.equal(result[3], interview);
+  assert.deepEqual(result[1], {
+    step: '서류 접수',
+    startDate: '2027-01-05',
+    endDate: '2027-01-30',
+  });
+});
+
+test('서류 접수 단계가 없으면 만들지 않고, 원본 배열과 항목은 바꾸지 않는다', () => {
+  const interview = { step: '2차 면접 전형', startDate: '2027-02-01', endDate: '2027-02-03' };
+  assert.deepEqual(syncDocumentStep([interview], '2027-01-04', '2027-01-29'), [interview]);
+  assert.deepEqual(syncDocumentStep([], '2027-01-04', '2027-01-29'), []);
+
+  const original = [{ step: '서류 접수', startDate: '2027-01-04', endDate: '2027-01-28' }];
+  const result = syncDocumentStep(original, '2027-01-04', '2027-01-29');
+  assert.notEqual(result, original);
+  assert.equal(original[0].endDate, '2027-01-28');
+});
+
+test('공고 수정은 접수 기간이 바뀐 때만 서류 접수를 맞춘 전형 일정을 함께 보낸다', () => {
+  const schedule = [
+    { step: '서류 접수', startDate: '2027-01-04', endDate: '2027-01-28' },
+    { step: '2차 면접 전형', startDate: '2027-02-01', endDate: '2027-02-03' },
+  ];
+  const original = { start_date: '2027-01-04T00:00:00', end_date: '2027-01-28T23:59:59', schedule };
+
+  assert.deepEqual(periodUpdateOf(original, '2027-01-04', '2027-01-28'), {});
+  assert.deepEqual(periodUpdateOf(original, '2027-01-04', '2027-01-29'), {
+    start_date: '2027-01-04T00:00:00',
+    end_date: '2027-01-29T23:59:59',
+    schedule: [{ step: '서류 접수', startDate: '2027-01-04', endDate: '2027-01-29' }, schedule[1]],
+  });
+  assert.equal(
+    Object.hasOwn(periodUpdateOf(undefined, '2027-01-04', '2027-01-29'), 'schedule'),
+    false,
+  );
 });
