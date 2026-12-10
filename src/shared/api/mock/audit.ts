@@ -504,6 +504,8 @@ function nonPersonLabel(db: Database, type: AuditTargetType, id: string): string
       return loadEventState(db).events.find((event) => event.id === id)?.title;
     case 'SEMESTER':
       return `${id} 반기`;
+    case 'RECRUITMENT':
+      return first("SELECT term || '기 모집 공고' AS value FROM recruitment WHERE id = ?");
     default:
       return undefined;
   }
