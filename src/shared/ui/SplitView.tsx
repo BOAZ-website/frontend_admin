@@ -107,7 +107,7 @@ export function SplitView({
             width: isFullScreen ? '100%' : `${100 - splitRatio}%`,
             minWidth: isFullScreen ? undefined : '340px',
           }}
-          className="h-full min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain rounded-md border border-slate-200/90 bg-white p-6 animate-in slide-in-from-right duration-150 [scrollbar-gutter:stable] lg:p-7"
+          className="flex h-full min-w-0 flex-1 flex-col space-y-4 overflow-y-auto *:shrink-0 overscroll-contain rounded-md border border-slate-200/90 bg-white p-6 animate-in slide-in-from-right duration-150 [scrollbar-gutter:stable] lg:p-7"
           aria-label={panelTitle}
         >
           <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-3">

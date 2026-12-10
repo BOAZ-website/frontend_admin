@@ -4,18 +4,11 @@ import test from 'node:test';
 import type { AuditFilterOptions } from '../src/entities/audit-log/model/dto';
 import {
   hashOfSheet,
-  pageNumbersOf,
   permissionOptionsOf,
   sheetOfHash,
 } from '../src/pages/system-audit/model/auditLogView';
 import { calendarGridOf, dateOfIso } from '../src/pages/system-audit/model/calendar';
 import { isoDateOf } from '../src/shared/lib/date';
-
-test('쪽 번호는 지금 쪽을 가운데 두고 최대 5개, 처음·끝에서는 끝까지 붙는다', () => {
-  assert.deepEqual(pageNumbersOf(1, 3), [1, 2, 3]);
-  assert.deepEqual(pageNumbersOf(5, 10), [3, 4, 5, 6, 7]);
-  assert.deepEqual(pageNumbersOf(10, 10), [6, 7, 8, 9, 10]);
-});
 
 test('주소의 분류는 아는 분류만 읽고, 모르면 전체다', () => {
   assert.equal(sheetOfHash('#system-audit/SYSTEM'), 'SYSTEM');

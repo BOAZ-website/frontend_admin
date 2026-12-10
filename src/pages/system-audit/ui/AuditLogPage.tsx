@@ -1,8 +1,7 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-
 import { AUDIT_ACTIONS, AUDIT_CATEGORIES } from '@/entities/audit-log/model/types';
 import { PAGE_LABELS } from '@/shared/config/pageLabels';
 import { twoDigitYearOf } from '@/shared/lib/date';
+import { Pagination } from '@/shared/ui/Pagination';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SplitListItem, SplitView } from '@/shared/ui/SplitView';
@@ -15,7 +14,6 @@ import {
   TH_CLASS,
 } from '@/shared/ui/systemStyles';
 
-import { pageNumbersOf } from '../model/auditLogView';
 import { EMPTY_AUDIT_FILTER, useAuditLogPage } from '../model/useAuditLogPage';
 import { AuditLogDetail } from './AuditLogDetail';
 import { DateFilter } from './DateFilter';
@@ -26,12 +24,6 @@ const X_MARK = 'font-mono text-sm font-bold text-red-600';
 /** 표에 보이는 열 수(전체 기록과 탭별 기록이 같다). */
 const COLUMN_COUNT = 7;
 
-/** 쪽 번호 버튼. 지금 쪽은 진한 굵은 글자로만 구분한다. */
-const PAGE_NUMBER_BTN =
-  'inline-flex h-8 min-w-8 cursor-pointer items-center justify-center px-2 text-xs tabular-nums transition-colors';
-/** 쪽 넘김의 이전·다음 버튼. */
-const PAGER_BTN =
-  'inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent';
 /** 상세 보기 버튼. 상세 창을 연 행은 눌린 모양(진한 테두리·회색 바탕)으로 둔다. */
 const DETAIL_BTN =
   'inline-flex h-7 cursor-pointer items-center gap-1 rounded-sm border px-2 text-xs font-semibold transition-colors';
@@ -262,47 +254,12 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
           </div>
         </div>
 
-        {/* 쪽 넘김: 가운데에 이전 · 쪽 번호 · 다음. 한 쪽뿐이어도 보인다(이전·다음은 꺼진다). */}
         {result && total > 0 && (
-          <nav aria-label="쪽 넘김" className="flex justify-center pt-2">
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => view.handleChangePage(result.page - 1)}
-                disabled={result.page <= 1}
-                aria-label="이전 쪽"
-                className={PAGER_BTN}
-              >
-                <ChevronLeft size={16} aria-hidden="true" />
-              </button>
-              {pageNumbersOf(result.page, view.lastPage).map((pageNumber) => {
-                const isCurrent = pageNumber === result.page;
-                return (
-                  <button
-                    key={pageNumber}
-                    type="button"
-                    onClick={() => view.handleChangePage(pageNumber)}
-                    aria-label={`${pageNumber}쪽`}
-                    aria-current={isCurrent ? 'page' : undefined}
-                    className={`${PAGE_NUMBER_BTN} ${
-                      isCurrent ? 'font-bold text-slate-900' : 'text-slate-500 hover:text-slate-900'
-                    }`}
-                  >
-                    {pageNumber}
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                onClick={() => view.handleChangePage(result.page + 1)}
-                disabled={result.page >= view.lastPage}
-                aria-label="다음 쪽"
-                className={PAGER_BTN}
-              >
-                <ChevronRight size={16} aria-hidden="true" />
-              </button>
-            </div>
-          </nav>
+          <Pagination
+            page={result.page}
+            totalPages={view.lastPage}
+            onChange={view.handleChangePage}
+          />
         )}
       </SplitView>
       {view.openEntry && (
