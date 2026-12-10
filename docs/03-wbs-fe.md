@@ -91,7 +91,7 @@ GitHub 이슈와 노션 링크는 생성 시 채운다.
 | SYS-SEM | 임시 API | M4 | #78 | | `ATTENDANCE_ROSTER_READ`·`WRITE` 권한 판정(SYS-GATE 뒤), 무효 주차 변경 이력 표시(RULE-02), 실제 API 연동(계약 초안은 `spec/06-system.md` §4.6, SYS-API-4) |
 | SYS-LOG | 완료 (임시 API) | M7 이후 | #48 | 등록 | 실제 저장·보관 기간(SYS-A-2, BE 몫), 콘텐츠 API 연결 뒤 파일 주소 기록 |
 | CNT-FAQ | 완료 (목업) | M0 |  | 등록 | 드래그 순서 변경(명세). 실데이터 완주는 PLT-PILOT(M0)에서 진행 예정(미착수) |
-| CNT-ARC | 완료 (목업) | M7 |  | 등록 | 삭제 확인을 브라우저 기본 창 대신 확인 모달로 교체(PLT-CONFIRM) |
+| CNT-ARC | 완료 (임시 API) | M7 | #149 | 등록 | 실제 API 연동(요청·응답은 백엔드 아카이빙 API 형식에 맞춤, 인증 머리글은 PLT-CLIENT). 삭제 확인을 브라우저 기본 창 대신 확인 모달로 교체(PLT-CONFIRM) |
 | CNT-REV | 완료 (목업) | M7 |  | 등록 | 이름·기수 중복 경고, 삭제 확인 시 원문 표시 |
 | CNT-CUR | 완료 (목업) | M7 |  | 등록 | 기존 단계 순서 변경 |
 
@@ -639,7 +639,7 @@ GitHub 이슈와 노션 링크는 생성 시 채운다.
 
 ### CNT-ARC 아카이빙
 
-- 규모 `2~3주` · 담당 FE · 현재 상태: 목업 (`src/pages/content-archive/ui/ArchivingSection.tsx`)
+- 규모 `2~3주` · 담당 FE · 현재 상태: 임시 API (`src/pages/content-archive/ui/ArchivingSection.tsx`)
 - **선행:** CNT-DSN · PLT-FORM(썸네일 업로드) · PLT-CONFIRM
 - **Why:** 프로젝트·기술블로그·활동사진을 공개 사이트에 올린다.
 - **What:** ARC-01 3탭 목록·필터·검색·페이지네이션 · ARC-02 업로드(편집 필드 7종, 썸네일) · ARC-03 수정 · ARC-04 삭제

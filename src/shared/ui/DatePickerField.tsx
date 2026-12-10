@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 
 import {
@@ -45,6 +45,8 @@ export function DatePickerField({
 }: DatePickerFieldProps) {
   const [text, setText] = useState(value);
   const [isOpen, setIsOpen] = useState(false);
+  const [opensUp, setOpensUp] = useState(false);
+  const popupRef = useRef<HTMLDivElement>(null);
   const today = isoOfLocalDate(new Date());
   const [shown, setShown] = useState(() => localDateOfIso(value || min || today));
   const year = shown.getFullYear();
@@ -57,6 +59,20 @@ export function DatePickerField({
     );
   }, [value]);
 
+  // 달력이 화면이나 스크롤되는 상자(팝업 창 등) 아래로 잘리면 입력칸 위로 연다.
+  useLayoutEffect(() => {
+    const popup = popupRef.current;
+    if (!isOpen || !popup) return;
+    let limit = window.innerHeight;
+    for (let el = popup.parentElement; el; el = el.parentElement) {
+      if (getComputedStyle(el).overflowY !== 'visible') {
+        limit = Math.min(limit, el.getBoundingClientRect().bottom);
+        break;
+      }
+    }
+    setOpensUp(popup.getBoundingClientRect().bottom > limit);
+  }, [isOpen]);
+
   const isInvalid = text.length === ISO_DATE_LENGTH && !isValidIsoDate(text);
 
   const handleTextChange = (raw: string) => {
@@ -66,6 +82,7 @@ export function DatePickerField({
   };
   const handleToggle = () => {
     if (!isOpen) setShown(localDateOfIso(value || min || today));
+    setOpensUp(false);
     setIsOpen(!isOpen);
   };
   const handlePick = (iso: string) => {
@@ -113,9 +130,10 @@ export function DatePickerField({
       </button>
       {isOpen && (
         <div
+          ref={popupRef}
           role="dialog"
           aria-label={`${ariaLabel} 달력`}
-          className="absolute left-0 top-full z-30 mt-2 w-64 rounded-md border border-slate-200 bg-white p-3 shadow-[0_12px_32px_-14px_rgba(15,23,42,0.28)]"
+          className={`absolute left-0 z-30 w-64 ${opensUp ? 'bottom-full mb-2' : 'top-full mt-2'} rounded-md border border-slate-200 bg-white p-3 shadow-[0_12px_32px_-14px_rgba(15,23,42,0.28)]`}
         >
           <div className="mb-2 flex items-center justify-between">
             <span className="pl-1 text-sm font-bold tabular-nums text-slate-900">
