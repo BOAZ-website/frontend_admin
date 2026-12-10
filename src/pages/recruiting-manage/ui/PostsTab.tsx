@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, Calendar, Clock, Edit3, Plus, Trash2 } from 'lucide-react';
+import { BookOpen, Calendar, Clock, Edit3, Eye, Plus, Trash2 } from 'lucide-react';
 
 import type { RecruitmentsState } from '@/entities/recruitment/model/useRecruitments';
 import type { Recruitment } from '@/entities/recruitment/model/types';
@@ -59,10 +59,12 @@ function draftProblem(draft: PostDraft): string | null {
 interface PostsTabProps {
   state: RecruitmentsState;
   onToast: (message: string) => void;
+  /** 그 공고의 지원자 화면 미리보기를 연다. */
+  onPreview: (recruitmentId: number) => void;
 }
 
 /** 모집 공고 관리(REC-POST). 목록·등록·수정·삭제와 홍보 책자 열기. */
-export function PostsTab({ state, onToast }: PostsTabProps) {
+export function PostsTab({ state, onToast, onPreview }: PostsTabProps) {
   const [draft, setDraft] = useState<PostDraft | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -210,6 +212,9 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
                 ) : (
                   <span className="text-xs text-slate-500">홍보 책자 미등록</span>
                 )}
+                <Btn variant="outline" onClick={() => onPreview(recruitment.recruitment_id)}>
+                  <Eye size={13} /> 미리보기
+                </Btn>
                 <Btn
                   variant="outline"
                   onClick={() => setDraft(draftOf(recruitment))}
