@@ -9,10 +9,13 @@ import { ApiError, type HttpMethod } from './apiError';
 export { ApiError, type HttpMethod };
 
 const REQUEST_TIMEOUT_MS = 10_000;
+/** 파일을 올리는 요청(FormData)의 제한 시간. 5MB 이미지는 느린 망에서 10초를 넘기므로 길게 둔다. */
+const UPLOAD_TIMEOUT_MS = 120_000;
 
 interface ApiRequest {
   method: HttpMethod;
   path: string;
+  /** JSON으로 보낼 값. FormData면 multipart/form-data로 그대로 보낸다. */
   body?: unknown;
 }
 
@@ -43,16 +46,28 @@ async function toApiError(response: Response): Promise<ApiError> {
 }
 
 async function requestServer<T>(baseUrl: string, { method, path, body }: ApiRequest): Promise<T> {
+  // FormData(multipart)는 브라우저가 경계(boundary)를 넣은 Content-Type을 직접 붙이므로 헤더를 적지 않는다.
+  const isJson = body !== undefined && !(body instanceof FormData);
   let response: Response;
   try {
     response = await fetch(`${baseUrl}${path}`, {
       method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: isJson ? { 'Content-Type': 'application/json' } : undefined,
+      body: isJson ? JSON.stringify(body) : (body as FormData | undefined),
       credentials: 'include',
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(
+        body instanceof FormData ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS,
+      ),
     });
-  } catch {
+  } catch (error) {
+    // 시간이 지나 끊은 쓰기 요청은 서버가 이미 저장했을 수 있다. 다시 누르면 같은 항목이 두 번 생길 수 있어 따로 알린다.
+    if (error instanceof DOMException && error.name === 'TimeoutError' && method !== 'GET') {
+      throw new ApiError(
+        0,
+        'TIMEOUT',
+        '서버 응답이 늦어 저장 결과를 확인하지 못했습니다. 목록에서 저장됐는지 먼저 확인해 주세요.',
+      );
+    }
     throw new ApiError(
       0,
       'NETWORK_ERROR',
@@ -69,6 +84,14 @@ export async function apiRequest<T = unknown>(request: ApiRequest): Promise<T> {
   const baseUrl = apiBaseUrl();
   if (baseUrl) return requestServer<T>(baseUrl, request);
 
+  // 운영 빌드에서 서버 주소가 빠지면 임시 DB에만 저장하고 성공처럼 보이므로, 임시 API를 쓰겠다고 적은 경우만 허용한다.
+  if (import.meta.env?.PROD && import.meta.env?.VITE_ALLOW_MOCK_API !== 'true') {
+    throw new ApiError(
+      0,
+      'API_NOT_CONFIGURED',
+      '서버 주소가 설정되지 않아 요청을 보낼 수 없습니다. 관리자에게 알려 주세요.',
+    );
+  }
   // 임시 API. 서버 주소가 있으면 이 모듈은 불러오지 않는다.
   const { mockRequest } = await import('./mock/mockTransport');
   return mockRequest<T>(request.method, request.path, request.body);

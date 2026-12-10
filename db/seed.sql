@@ -1812,3 +1812,20 @@ INSERT INTO subscription (id, email, created_at) VALUES
   (3, 'subscriber03@example.com', '2026-07-30T11:45:00'),
   (4, 'subscriber04@example.com', '2026-08-01T09:15:00'),
   (5, 'subscriber05@example.com', '2026-08-02T16:30:00');
+
+-- ─────────────────────────── 아카이빙 ───────────────────────────
+-- 프로젝트 8개(21·20·19기), 기술블로그 3개, 활동사진 2개. 이미지는 모두 출결 증빙 예시와 같은 public/ 사진이다.
+INSERT INTO archive (id, category, term, title, team_name, track, image_url, links, content_date) VALUES
+  (1, 'PROJECT', 21, '배달앱 리뷰 텍스트로 매장 이탈 예측', '리뷰읽는사람들', 'ANALYSIS', 'images/study/sample-study-photo.jpg', '{"github":"https://github.com/boaz-analysis/delivery-churn","slideshare":"https://slideshare.net/boaz/delivery-churn"}', '2026-07-28'),
+  (2, 'PROJECT', 21, '서울시 따릉이 재배치 시뮬레이션', '따릉이연구소', 'ENGINEERING', 'images/study/sample-study-photo.jpg', '{"github":"https://github.com/boaz-eng/ttareungi-sim"}', '2026-07-28'),
+  (3, 'PROJECT', 20, '공모전 수상작 다시 보기 대시보드', 'VizLab', 'VISUALIZATION', 'images/study/sample-study-photo.jpg', '{"slideshare":"https://slideshare.net/boaz/viz-awards","web":"https://vizlab.boaz.com"}', '2026-01-20'),
+  (4, 'PROJECT', 20, '중고거래 사기 탐지 모델', '중고나라조심', 'ANALYSIS', 'images/study/sample-study-photo.jpg', '{"github":"https://github.com/boaz-analysis/fraud-detect","slideshare":"https://slideshare.net/boaz/fraud-detect"}', '2026-01-20'),
+  (5, 'PROJECT', 20, '실시간 지하철 혼잡도 파이프라인', '8호선지옥철', 'ENGINEERING', 'images/study/sample-study-photo.jpg', '{"github":"https://github.com/boaz-eng/subway-realtime"}', '2026-01-20'),
+  (6, 'PROJECT', 19, '뉴스 프레임 비교 시각화', '프레임워치', 'VISUALIZATION', 'images/study/sample-study-photo.jpg', '{"web":"https://framewatch.boaz.com"}', '2025-07-15'),
+  (7, 'PROJECT', 19, '카드 소비 데이터 상권 분석', '골목상권팀', 'ANALYSIS', 'images/study/sample-study-photo.jpg', '{"github":"https://github.com/boaz-analysis/card-consumption","slideshare":"https://slideshare.net/boaz/card-consumption"}', '2025-07-15'),
+  (8, 'PROJECT', 19, '음식점 리뷰 요약 LLM 파이프라인', '요약해줘', 'ENGINEERING', 'images/study/sample-study-photo.jpg', '{"github":"https://github.com/boaz-eng/review-llm"}', '2025-07-15'),
+  (9, 'BLOG', 21, 'Kubernetes와 Airflow를 활용한 대용량 배치 처리 아키텍처', NULL, 'ENGINEERING', 'images/study/sample-study-photo.jpg', '{"medium":"https://medium.com/boaz/k8s-airflow-batch","github":"https://github.com/boaz-eng"}', '2026-06-12'),
+  (10, 'BLOG', 21, 'TabNet과 LightGBM 성능 비교 실험기', NULL, 'ANALYSIS', 'images/study/sample-study-photo.jpg', '{"medium":"https://medium.com/boaz/tabnet-vs-lightgbm"}', '2026-05-30'),
+  (11, 'BLOG', 20, 'D3.js로 인터랙티브 네트워크 그래프 만들기', NULL, 'VISUALIZATION', 'images/study/sample-study-photo.jpg', '{"medium":"https://medium.com/boaz/d3-network-graph","web":"https://d3-demo.boaz.com"}', '2025-11-18'),
+  (12, 'ACTIVITY', 21, '제21기 BOAZ 컨퍼런스 & 홈커밍데이 현장', NULL, 'ALL', 'images/study/sample-study-photo.jpg', '{"instagram":"https://instagram.com/p/boaz_conf21"}', '2026-07-28'),
+  (13, 'ACTIVITY', 21, '2026 여름 MT 및 네트워킹 나이트', NULL, 'ALL', 'images/study/sample-study-photo.jpg', '{"instagram":"https://instagram.com/p/boaz_summer26"}', '2026-08-05');
