@@ -402,21 +402,21 @@ export function RecruitmentManagePage({
               <h3 className="text-xs font-bold text-slate-700">1. 기본 인적 사항 (자동 기재)</h3>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div>
-                  <span className="text-slate-400 block text-[11px]">이름</span>
+                  <span className="text-slate-400 block text-xs">이름</span>
                   <span className="font-bold text-slate-800">홍길동</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">지원 트랙</span>
+                  <span className="text-slate-400 block text-xs">지원 트랙</span>
                   <span className="font-bold text-blue-600">
                     {CATEGORY_META[previewTrack].label}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">이메일</span>
+                  <span className="text-slate-400 block text-xs">이메일</span>
                   <span className="font-mono text-slate-800">gildong@univ.ac.kr</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">전화번호</span>
+                  <span className="text-slate-400 block text-xs">전화번호</span>
                   <span className="font-mono text-slate-800">010-1234-5678</span>
                 </div>
               </div>
@@ -452,7 +452,7 @@ export function RecruitmentManagePage({
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <span
-                          className="px-2 py-0.5 rounded text-[10px] font-bold border"
+                          className="px-2 py-0.5 rounded text-xs font-bold border"
                           style={{
                             background: meta.bg,
                             color: meta.color,
@@ -501,7 +501,7 @@ export function RecruitmentManagePage({
                               : ['항목 1']
                             ).map((rowLabel, rIdx) => (
                               <tr key={rIdx} className="hover:bg-slate-50/70">
-                                <td className="px-3 py-2 border-r border-slate-200 bg-slate-50 font-bold text-slate-800 text-[11px] font-sans">
+                                <td className="px-3 py-2 border-r border-slate-200 bg-slate-50 font-bold text-slate-800 text-xs font-sans">
                                   {rowLabel}
                                 </td>
                                 {q.metadata?.columns?.map((_, cIdx) => (

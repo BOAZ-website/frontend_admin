@@ -194,11 +194,11 @@ export function ReviewsSection() {
                   <div>
                     <p className="text-xs font-bold text-foreground flex items-center gap-1.5">
                       <span>{review.name}</span>
-                      <span className="text-[10px] text-muted-foreground font-mono font-normal">
+                      <span className="text-xs text-muted-foreground font-mono font-normal">
                         ({review.term}기)
                       </span>
                     </p>
-                    <span className="text-[10px] text-[#8ba5ff] font-medium">
+                    <span className="text-xs text-[#8ba5ff] font-medium">
                       {TRACK_LABELS[review.track]}
                     </span>
                   </div>
@@ -229,7 +229,7 @@ export function ReviewsSection() {
               </div>
             </div>
 
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-muted-foreground/60 font-mono">
+            <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-muted-foreground/60 font-mono">
               <span>POST /api/v1/admin/reviews</span>
               <span>{review.createdAt}</span>
             </div>
@@ -317,7 +317,7 @@ export function ReviewsSection() {
                       )
                     }
                     placeholder="https://..."
-                    className="flex-1 px-3 py-1.5 rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground font-mono text-[11px]"
+                    className="flex-1 px-3 py-1.5 rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground font-mono text-xs"
                   />
                   <button
                     type="button"
@@ -332,7 +332,7 @@ export function ReviewsSection() {
                           : null,
                       )
                     }
-                    className="px-2.5 py-1.5 rounded bg-slate-100 hover:bg-slate-100 text-muted-foreground hover:text-foreground text-[11px] border border-slate-200 shrink-0 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded bg-slate-100 hover:bg-slate-100 text-muted-foreground hover:text-foreground text-xs border border-slate-200 shrink-0 cursor-pointer"
                   >
                     샘플 이미지
                   </button>
