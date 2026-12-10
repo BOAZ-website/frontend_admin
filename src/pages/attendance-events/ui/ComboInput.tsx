@@ -53,7 +53,7 @@ export function ComboInput({
         role="combobox"
         placeholder={placeholder}
         aria-invalid={hasError}
-        className={`h-9 w-full rounded-sm border bg-white pl-3 pr-9 text-left text-xs font-semibold text-slate-800 shadow-2xs outline-none transition-colors placeholder:font-medium placeholder:text-slate-500 ${
+        className={`h-9 w-full rounded-sm border bg-white pl-3 pr-9 text-left text-xs font-semibold text-slate-800 shadow-2xs outline-none transition-colors placeholder:font-normal placeholder:text-slate-500 ${
           hasError ? 'border-red-600' : 'border-slate-200 hover:border-slate-300'
         }`}
       />

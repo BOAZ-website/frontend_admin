@@ -53,13 +53,13 @@ const NO_TRACKS: UserTrack[] = [];
 
 /** 내 계정 창의 메뉴 줄(비밀번호 변경, 로그아웃). 위에 구분선을 긋고 줄 전체를 누를 수 있다. */
 const MY_ACCOUNT_MENU_ROW =
-  'flex w-full cursor-pointer items-center gap-3 border-t border-slate-100 py-3 text-sm font-medium text-slate-700 transition-colors hover:text-slate-950';
+  'flex w-full cursor-pointer items-center gap-3 border-t border-slate-100 py-3 text-sm font-normal text-slate-700 transition-colors hover:text-slate-950';
 /** 내 계정 창의 비밀번호 입력칸. 테두리는 세 칸을 묶은 상자가 그린다. */
 const MY_PW_INPUT =
   'h-10 w-full bg-transparent py-0 pr-20 pl-3 text-sm text-slate-900 outline-none placeholder:text-slate-500';
 /** 내 계정 창의 소속 배지(팀, 부문). */
 const MY_ACCOUNT_BADGE =
-  'shrink-0 rounded-full border border-slate-200 px-2 text-xs leading-5 font-medium text-slate-500';
+  'shrink-0 rounded-full border border-slate-200 px-2 text-xs leading-5 font-normal text-slate-500';
 const NO_WEEKS: WeekInfo[] = [];
 
 /** 서류 평가 부문 메뉴의 화면 ID. 세 메뉴가 같은 평가 목록을 부문만 바꿔 보여 준다. */
@@ -591,31 +591,31 @@ export default function App() {
               <div className="flex items-center gap-2 text-xs">
                 {isRecruiting && (
                   <>
-                    <span className="font-medium text-slate-500">리크루팅</span>
+                    <span className="font-normal text-slate-500">리크루팅</span>
                     <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
                   </>
                 )}
                 {isEvaluation && (
                   <>
-                    <span className="font-medium text-slate-500">서류 평가</span>
+                    <span className="font-normal text-slate-500">서류 평가</span>
                     <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
                   </>
                 )}
                 {isContentPage && (
                   <>
-                    <span className="font-medium text-slate-500">콘텐츠 관리</span>
+                    <span className="font-normal text-slate-500">콘텐츠 관리</span>
                     <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
                   </>
                 )}
                 {isAttendancePage && (
                   <>
-                    <span className="font-medium text-slate-500">출결 관리</span>
+                    <span className="font-normal text-slate-500">출결 관리</span>
                     <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
                   </>
                 )}
                 {isSystemPage && (
                   <>
-                    <span className="font-medium text-slate-500">시스템 및 계정</span>
+                    <span className="font-normal text-slate-500">시스템 및 계정</span>
                     <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
                   </>
                 )}

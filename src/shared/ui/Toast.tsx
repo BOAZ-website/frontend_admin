@@ -44,7 +44,7 @@ export function Toast({ toast, onClose }: ToastProps) {
   return createPortal(
     <div
       role={toast.tone === 'error' ? 'alert' : 'status'}
-      className={`fixed bottom-6 left-1/2 z-70 -translate-x-1/2 rounded-md px-4 py-3 text-sm font-medium shadow-lg ${TONE_CLASS[toast.tone]}`}
+      className={`fixed bottom-6 left-1/2 z-70 -translate-x-1/2 rounded-md px-4 py-3 text-sm font-normal shadow-lg ${TONE_CLASS[toast.tone]}`}
     >
       {toast.tone === 'error' ? (
         <div className="flex items-center gap-3">

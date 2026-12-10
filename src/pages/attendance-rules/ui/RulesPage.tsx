@@ -246,7 +246,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
       {/* ─── 1. Top Header ─── */}
       <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 flex-wrap gap-3 shrink-0">
         <div className="flex items-center gap-3.5">
-          <h2 className="text-slate-950 font-black text-lg sm:text-xl tracking-tight">
+          <h2 className="text-slate-950 font-bold text-lg sm:text-xl tracking-tight">
             출결 점수 규칙
           </h2>
         </div>

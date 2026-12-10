@@ -19,7 +19,7 @@ function Row({ label, children }: RowProps) {
   return (
     <div className="flex gap-4">
       <dt className="w-16 shrink-0 text-xs leading-5 text-slate-500">{label}</dt>
-      <dd className="min-w-0 flex-1 text-xs leading-5 font-medium break-words text-slate-900">
+      <dd className="min-w-0 flex-1 text-xs leading-5 font-normal break-words text-slate-900">
         {children}
       </dd>
     </div>
@@ -163,7 +163,7 @@ export function AuditLogDetail({ entry, onClose, onOpenPermissions }: AuditLogDe
                   type="button"
                   onClick={() => onOpenPermissions(actorUserId)}
                   title="권한 보기"
-                  className="cursor-pointer text-xs font-medium text-slate-900 underline decoration-slate-300 underline-offset-2 hover:decoration-slate-900"
+                  className="cursor-pointer text-xs font-normal text-slate-900 underline decoration-slate-300 underline-offset-2 hover:decoration-slate-900"
                 >
                   {actorName}
                 </button>

@@ -82,47 +82,47 @@ const ATTEND_STATUS_STYLES: Record<AttendanceStatus, { active: string; inactive:
   present: {
     active: 'bg-[#def2e6] text-[#0f5132] font-bold border border-[#b6e3c9] shadow-2xs',
     inactive:
-      'text-slate-500 hover:text-[#0f5132] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#0f5132] hover:bg-white/60 border border-transparent font-normal',
   },
   late: {
     active: 'bg-[#fceed2] text-[#7c4a03] font-bold border border-[#f5d5a4] shadow-2xs',
     inactive:
-      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-normal',
   },
   earlyLeave: {
     active: 'bg-[#fef3c7] text-[#7c4a03] font-bold border border-[#fde68a] shadow-2xs',
     inactive:
-      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-normal',
   },
   absent: {
     active: 'bg-[#fce4e6] text-[#8a1c32] font-bold border border-[#f8b4bc] shadow-2xs',
     inactive:
-      'text-slate-500 hover:text-[#8a1c32] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#8a1c32] hover:bg-white/60 border border-transparent font-normal',
   },
   excusedAbsent: {
     active: 'bg-[#eff6ff] text-[#1e40af] font-bold border border-[#bfdbfe] shadow-2xs',
     inactive:
-      'text-slate-500 hover:text-[#1e40af] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#1e40af] hover:bg-white/60 border border-transparent font-normal',
   },
   remote: {
     active: 'bg-[#eef2ff] text-[#4338ca] font-bold border border-[#c7d2fe] shadow-2xs',
     inactive:
-      'text-slate-500 hover:text-[#4338ca] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#4338ca] hover:bg-white/60 border border-transparent font-normal',
   },
   unexcusedLate: {
     active: 'bg-[#fff7ed] text-[#c2410c] font-bold border border-[#fed7aa] shadow-2xs',
     inactive:
-      'text-slate-500 hover:text-[#c2410c] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#c2410c] hover:bg-white/60 border border-transparent font-normal',
   },
   unexcusedAbsent: {
     active: 'bg-[#fee2e2] text-[#991b1b] font-bold border border-[#fca5a5] shadow-2xs',
     inactive:
-      'text-slate-500 hover:text-[#991b1b] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#991b1b] hover:bg-white/60 border border-transparent font-normal',
   },
   unmarked: {
     active: 'bg-[#e9eef4] text-slate-800 font-bold border border-slate-300 shadow-2xs',
     inactive:
-      'text-slate-500 hover:text-slate-700 hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-slate-700 hover:bg-white/60 border border-transparent font-normal',
   },
 };
 
@@ -570,7 +570,7 @@ export function InputPage({
               {studyDisplayName(team)}
             </h4>
             {team.leaderName && (
-              <p className="text-xs text-slate-500 font-medium">스터디장: {team.leaderName}</p>
+              <p className="text-xs text-slate-500 font-normal">스터디장: {team.leaderName}</p>
             )}
           </div>
           <ChevronRight
@@ -945,7 +945,7 @@ export function InputPage({
       {/* ─── 1. Top Header & Global Actions (InternalCategoryAttendancePage 스타일 통일) ─── */}
       <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 flex-wrap gap-3 shrink-0">
         <div className="flex items-center gap-3.5">
-          <h2 className="text-slate-950 font-black text-lg sm:text-xl tracking-tight">
+          <h2 className="text-slate-950 font-bold text-lg sm:text-xl tracking-tight">
             {pageTitle || 'ADV Term 출결 입력'}
           </h2>
 
@@ -1134,7 +1134,7 @@ export function InputPage({
                                     {studyDisplayName(team)}
                                   </h4>
                                   {team.leaderName && (
-                                    <p className="text-xs text-slate-500 font-medium">
+                                    <p className="text-xs text-slate-500 font-normal">
                                       팀장: {team.leaderName}
                                     </p>
                                   )}
@@ -1272,7 +1272,7 @@ export function InputPage({
               <div className="flex items-center justify-between gap-4 pb-3 border-b border-slate-100 flex-wrap">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2.5 flex-wrap">
-                    <h3 className="text-xl sm:text-2xl font-black text-slate-950 tracking-tight leading-snug truncate">
+                    <h3 className="text-xl sm:text-2xl font-bold text-slate-950 tracking-tight leading-snug truncate">
                       {currentStudy ? studyDisplayName(currentStudy) : selectedTeamName}
                     </h3>
                     {isHost && (
@@ -1417,7 +1417,7 @@ export function InputPage({
                                 e.stopPropagation();
                                 fileInputRef.current?.click();
                               }}
-                              className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-slate-600 transition-colors hover:bg-white hover:text-slate-900"
+                              className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-normal text-slate-600 transition-colors hover:bg-white hover:text-slate-900"
                               title="사진 변경"
                             >
                               <Upload size={11} aria-hidden="true" />
@@ -1449,7 +1449,7 @@ export function InputPage({
                       <div className="flex flex-col items-center gap-2">
                         <Camera size={26} strokeWidth={1.4} className="text-slate-400" />
                         <p
-                          className={`text-xs sm:text-sm text-slate-600 font-medium transition-colors ${
+                          className={`text-xs sm:text-sm text-slate-600 font-normal transition-colors ${
                             canEditPhoto ? 'group-hover:text-slate-900 group-hover:underline' : ''
                           }`}
                         >
@@ -1913,7 +1913,7 @@ export function InputPage({
               </span>
               <button
                 onClick={() => setLightboxOpen(false)}
-                className="px-3 py-1 rounded bg-white/20 hover:bg-white/30 text-white font-medium cursor-pointer"
+                className="px-3 py-1 rounded bg-white/20 hover:bg-white/30 text-white font-normal cursor-pointer"
               >
                 닫기
               </button>
@@ -1925,7 +1925,7 @@ export function InputPage({
       {isPdfToastOpen && (
         <div
           role="status"
-          className="fixed right-6 top-20 z-70 flex max-w-sm items-center gap-2 rounded-md border border-slate-700 bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-xl"
+          className="fixed right-6 top-20 z-70 flex max-w-sm items-center gap-2 rounded-md border border-slate-700 bg-slate-900 px-4 py-3 text-sm font-normal text-white shadow-xl"
         >
           <Check size={15} strokeWidth={2.5} className="shrink-0 text-white" aria-hidden="true" />
           <span>PDF 첨부가 완료되었습니다.</span>

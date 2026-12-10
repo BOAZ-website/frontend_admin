@@ -24,7 +24,7 @@ export function InlineEditableCell({
   // Esc로 취소하면 이어지는 blur에서 저장하지 않는다.
   const isCancelledRef = useRef(false);
 
-  const textClass = isBold ? 'font-bold text-slate-900' : 'font-medium text-slate-700';
+  const textClass = isBold ? 'font-bold text-slate-900' : 'font-normal text-slate-700';
 
   function startEditing() {
     setDraft(value);

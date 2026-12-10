@@ -215,7 +215,7 @@ export function BaseAttendanceCreateModal({
                     value={teamName}
                     onChange={(event) => setTeamName(event.target.value)}
                     maxLength={50}
-                    className="w-full rounded-sm border border-slate-200 bg-white px-2.5 py-[9px] text-xs font-medium text-slate-900 outline-none transition-colors"
+                    className="w-full rounded-sm border border-slate-200 bg-white px-2.5 py-[9px] text-xs font-normal text-slate-900 outline-none transition-colors"
                   />
                 </label>
               )}
@@ -290,7 +290,7 @@ export function BaseAttendanceCreateModal({
                     value={keyword}
                     onChange={(event) => setKeyword(event.target.value)}
                     placeholder="이름 검색"
-                    className="min-w-0 flex-1 rounded-sm border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 outline-none transition-colors"
+                    className="min-w-0 flex-1 rounded-sm border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-normal text-slate-900 outline-none transition-colors"
                   />
                   <button
                     type="button"

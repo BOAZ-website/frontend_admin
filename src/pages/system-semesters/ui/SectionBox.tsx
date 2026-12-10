@@ -40,7 +40,7 @@ export function LabeledRow({ label, children, error, errorId }: LabeledRowProps)
   return (
     <div>
       <div className="flex items-center gap-4">
-        <span className="w-24 shrink-0 text-sm font-medium text-slate-600">{label}</span>
+        <span className="w-24 shrink-0 text-sm font-normal text-slate-600">{label}</span>
         <div className="flex min-w-0 flex-1 items-center gap-2">{children}</div>
       </div>
       {error && (

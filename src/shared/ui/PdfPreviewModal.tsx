@@ -53,7 +53,7 @@ export function PdfPreviewModal({ url, name, onClose }: PdfPreviewModalProps) {
               href={parsedUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex shrink-0 items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              className="flex shrink-0 items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-normal text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
             >
               <ExternalLink size={13} aria-hidden="true" />
               <span>새 탭에서 열기</span>
