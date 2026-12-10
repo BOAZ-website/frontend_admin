@@ -1,5 +1,19 @@
+import { TRACK_IMAGE_BY_CODE } from '@/entities/user/model/trackImage';
 import { useState } from 'react';
-import { Edit3, Plus, Search, Trash2, X } from 'lucide-react';
+import { Edit3, Trash2 } from 'lucide-react';
+
+import { CreateButton } from '@/shared/ui/CreateButton';
+import { Dialog } from '@/shared/ui/dialog/Dialog';
+import {
+  DIALOG_CANCEL_BTN,
+  DIALOG_INPUT,
+  DIALOG_LABEL,
+  DIALOG_PRIMARY_BTN,
+} from '@/shared/ui/dialog/dialogStyles';
+import { FilterDropdown } from '@/shared/ui/FilterDropdown';
+import { SearchInput } from '@/shared/ui/SearchInput';
+import { SelectDropdown } from '@/shared/ui/SelectDropdown';
+import { ICON_BTN } from '@/shared/ui/systemStyles';
 
 export type ReviewTrack = 'ANALYSIS' | 'VISUALIZATION' | 'ENGINEERING';
 
@@ -58,6 +72,18 @@ const TRACK_LABELS: Record<ReviewTrack, string> = {
   VISUALIZATION: '데이터 시각화',
   ENGINEERING: '데이터 엔지니어링',
 };
+
+const TRACK_FILTER_OPTIONS = [
+  { value: 'ALL', label: '전체 트랙' },
+  { value: 'ANALYSIS', label: '데이터 분석' },
+  { value: 'ENGINEERING', label: '데이터 엔지니어링' },
+  { value: 'VISUALIZATION', label: '데이터 시각화' },
+];
+const TRACK_SELECT_OPTIONS: { value: ReviewTrack; label: string }[] = [
+  { value: 'ANALYSIS', label: 'ANALYSIS (데이터 분석)' },
+  { value: 'ENGINEERING', label: 'ENGINEERING (데이터 엔지니어링)' },
+  { value: 'VISUALIZATION', label: 'VISUALIZATION (데이터 시각화)' },
+];
 
 export function ReviewsSection() {
   const [reviews, setReviews] = useState<ReviewItem[]>(INITIAL_REVIEWS);
@@ -126,54 +152,22 @@ export function ReviewsSection() {
       {/* ─── Top Filter Bar ─── */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5 flex-1 min-w-[320px]">
-          {/* Track Filter */}
-          <select
+          <FilterDropdown<string>
+            ariaLabel="트랙 필터"
+            title="전체 트랙"
             value={selectedTrack}
-            onChange={(e) => setSelectedTrack(e.target.value)}
-            className="px-3 py-1.5 text-xs rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground cursor-pointer"
-          >
-            <option value="ALL" className="bg-white">
-              전체 트랙
-            </option>
-            <option value="ANALYSIS" className="bg-white">
-              데이터 분석
-            </option>
-            <option value="ENGINEERING" className="bg-white">
-              데이터 엔지니어링
-            </option>
-            <option value="VISUALIZATION" className="bg-white">
-              데이터 시각화
-            </option>
-          </select>
+            options={TRACK_FILTER_OPTIONS}
+            onChange={setSelectedTrack}
+          />
 
-          {/* Search Box */}
-          <div className="relative flex-1 max-w-xs">
-            <input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="검색"
-              aria-label="작성자·후기 내용 검색"
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground placeholder:text-muted-foreground/60"
-            />
-            <Search
-              size={13}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
-          </div>
-
-          <span className="text-xs text-muted-foreground font-mono">
-            {filteredReviews.length}건
-          </span>
+          <SearchInput
+            ariaLabel="작성자·후기 내용 검색"
+            value={searchQuery}
+            onChange={setSearchQuery}
+          />
         </div>
 
-        {/* Add Button */}
-        <button
-          onClick={handleAddNew}
-          className="px-4 py-1.5 rounded-md text-xs font-bold text-white transition-all hover:opacity-90 active:scale-[0.98] cursor-pointer flex items-center gap-1.5"
-          style={{ background: '#ef4444' }}
-        >
-          <Plus size={13} /> 새 후기 등록
-        </button>
+        <CreateButton label="새 후기 등록" onClick={handleAddNew} />
       </div>
 
       {/* ─── Review Cards Grid ─── */}
@@ -181,57 +175,48 @@ export function ReviewsSection() {
         {filteredReviews.map((review) => (
           <div
             key={review.id}
-            className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col justify-between space-y-4 hover:border-slate-300 transition-all group"
+            className="rounded-md border border-slate-200 bg-white p-5 flex flex-col justify-between space-y-4 hover:border-slate-300 transition-all group"
           >
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <img
-                    src={review.imageUrl || SAMPLE_AVATARS[0]}
+                    src={TRACK_IMAGE_BY_CODE[review.track]}
                     alt=""
-                    className="w-9 h-9 rounded-full object-cover border border-slate-200"
+                    className="size-9 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-1.5"
                   />
                   <div>
-                    <p className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                    <p className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
                       <span>{review.name}</span>
-                      <span className="text-xs text-muted-foreground font-mono font-normal">
+                      <span className="text-xs text-slate-500 font-mono font-normal">
                         ({review.term}기)
                       </span>
                     </p>
-                    <span className="text-xs text-[#8ba5ff] font-normal">
+                    <span className="text-xs text-slate-500 font-normal">
                       {TRACK_LABELS[review.track]}
                     </span>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-1 opacity-60 group-hover:opacity-100 transition-opacity">
-                  <button
-                    onClick={() => handleEdit(review)}
-                    className="p-1 rounded hover:bg-slate-100 text-muted-foreground hover:text-foreground cursor-pointer"
-                    title="수정"
-                  >
+                  <button onClick={() => handleEdit(review)} className={ICON_BTN} title="수정">
                     <Edit3 size={13} />
                   </button>
-                  <button
-                    onClick={() => handleDelete(review.id)}
-                    className="p-1 rounded hover:bg-slate-100 text-muted-foreground hover:text-red-400 cursor-pointer"
-                    title="삭제"
-                  >
+                  <button onClick={() => handleDelete(review.id)} className={ICON_BTN} title="삭제">
                     <Trash2 size={13} />
                   </button>
                 </div>
               </div>
 
-              <div className="relative pl-3 border-l-2 border-red-500/50">
-                <p className="text-xs text-muted-foreground/90 leading-relaxed line-clamp-4">
+              <div className="relative pl-3 border-l-2 border-slate-200">
+                <p className="text-xs text-slate-600 leading-relaxed line-clamp-4">
                   &quot;{review.content}&quot;
                 </p>
               </div>
             </div>
 
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-muted-foreground/60 font-mono">
-              <span>POST /api/v1/admin/reviews</span>
-              <span>{review.createdAt}</span>
+            <div className="border-t border-slate-100 pt-2 text-right text-xs text-slate-500 font-mono">
+              {review.createdAt}
             </div>
           </div>
         ))}
@@ -239,35 +224,43 @@ export function ReviewsSection() {
 
       {/* ─── Modal: Edit / Add Review ─── */}
       {editingReview && (
-        <div className="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl overflow-hidden p-6 space-y-4 bg-white border border-slate-200 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-sm font-bold text-foreground">
-                {isNew ? '새 수료자 후기 등록' : '수료자 후기 수정'}
-              </h3>
+        <Dialog
+          title={isNew ? '새 수료자 후기 등록' : '수료자 후기 수정'}
+          onClose={() => setEditingReview(null)}
+          width="lg"
+          footer={
+            <>
               <button
+                type="button"
                 onClick={() => setEditingReview(null)}
-                className="text-muted-foreground hover:text-foreground cursor-pointer"
+                className={DIALOG_CANCEL_BTN}
               >
-                <X size={16} />
+                취소
               </button>
-            </div>
-
-            <div className="space-y-3.5 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-muted-foreground block mb-1">작성자 이름 (name) *</label>
+              <button type="button" onClick={handleSave} className={DIALOG_PRIMARY_BTN}>
+                저장
+              </button>
+            </>
+          }
+        >
+          <div className="space-y-3.5 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={DIALOG_LABEL}>
+                  작성자 이름 *
                   <input
                     value={editingReview.name}
                     onChange={(e) =>
                       setEditingReview((prev) => (prev ? { ...prev, name: e.target.value } : null))
                     }
                     placeholder="예: 홍길동"
-                    className="w-full px-3 py-2 rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground font-semibold"
+                    className={DIALOG_INPUT}
                   />
-                </div>
-                <div>
-                  <label className="text-muted-foreground block mb-1">수료 기수 (term) *</label>
+                </label>
+              </div>
+              <div>
+                <label className={DIALOG_LABEL}>
+                  수료 기수 *
                   <input
                     type="number"
                     value={editingReview.term}
@@ -276,38 +269,26 @@ export function ReviewsSection() {
                         prev ? { ...prev, term: Number(e.target.value) } : null,
                       )
                     }
-                    className="w-full px-3 py-2 rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground font-mono"
+                    className={`${DIALOG_INPUT} font-mono`}
                   />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-muted-foreground block mb-1">트랙 (track) *</label>
-                <select
-                  value={editingReview.track}
-                  onChange={(e) =>
-                    setEditingReview((prev) =>
-                      prev ? { ...prev, track: e.target.value as ReviewTrack } : null,
-                    )
-                  }
-                  className="w-full px-3 py-2 rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground cursor-pointer"
-                >
-                  <option value="ANALYSIS" className="bg-white">
-                    ANALYSIS (데이터 분석)
-                  </option>
-                  <option value="ENGINEERING" className="bg-white">
-                    ENGINEERING (데이터 엔지니어링)
-                  </option>
-                  <option value="VISUALIZATION" className="bg-white">
-                    VISUALIZATION (데이터 시각화)
-                  </option>
-                </select>
-              </div>
-
-              <div>
-                <label className="text-muted-foreground block mb-1">
-                  프로필 이미지 URL (imageUrl, 선택)
                 </label>
+              </div>
+            </div>
+
+            <div>
+              <span className={`${DIALOG_LABEL} mb-1`}>트랙 *</span>
+              <SelectDropdown<ReviewTrack>
+                ariaLabel="트랙"
+                value={editingReview.track}
+                options={TRACK_SELECT_OPTIONS}
+                onChange={(track) => setEditingReview((prev) => (prev ? { ...prev, track } : null))}
+                buttonClassName="h-9 w-full text-left"
+              />
+            </div>
+
+            <div>
+              <label className={DIALOG_LABEL}>
+                프로필 이미지 URL (imageUrl, 선택)
                 <div className="flex gap-2 items-center">
                   <input
                     value={editingReview.imageUrl ?? ''}
@@ -317,7 +298,7 @@ export function ReviewsSection() {
                       )
                     }
                     placeholder="https://..."
-                    className="flex-1 px-3 py-1.5 rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground font-mono text-xs"
+                    className={`${DIALOG_INPUT} flex-1 font-mono`}
                   />
                   <button
                     type="button"
@@ -332,15 +313,17 @@ export function ReviewsSection() {
                           : null,
                       )
                     }
-                    className="px-2.5 py-1.5 rounded bg-slate-100 hover:bg-slate-100 text-muted-foreground hover:text-foreground text-xs border border-slate-200 shrink-0 cursor-pointer"
+                    className={`${DIALOG_CANCEL_BTN} shrink-0`}
                   >
                     샘플 이미지
                   </button>
                 </div>
-              </div>
+              </label>
+            </div>
 
-              <div>
-                <label className="text-muted-foreground block mb-1">후기 내용 (content) *</label>
+            <div>
+              <label className={DIALOG_LABEL}>
+                후기 내용 *
                 <textarea
                   value={editingReview.content}
                   onChange={(e) =>
@@ -348,28 +331,12 @@ export function ReviewsSection() {
                   }
                   placeholder="활동 소감 및 성장 경험을 작성하세요."
                   rows={4}
-                  className="w-full px-3 py-2 rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground resize-none leading-relaxed"
+                  className="mt-1 block w-full resize-none rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed text-slate-900 outline-none transition-colors hover:border-slate-300 focus:border-slate-400"
                 />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
-              <button
-                onClick={() => setEditingReview(null)}
-                className="px-4 py-2 rounded-md text-xs font-normal text-muted-foreground hover:text-foreground bg-slate-100 hover:bg-slate-100 cursor-pointer"
-              >
-                취소
-              </button>
-              <button
-                onClick={handleSave}
-                className="px-5 py-2 rounded-md text-xs font-bold text-white cursor-pointer hover:opacity-90"
-                style={{ background: '#ef4444' }}
-              >
-                저장
-              </button>
+              </label>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

@@ -77,7 +77,8 @@ src/shared/ui/
 | 팝업 바탕 | `dialog/Dialog.tsx`·`dialog/dialogStyles.ts`(2026-11-23 추가), `modalStyles.ts`의 `MODAL_SURFACE`·`MODAL_PRIMARY_BTN`, `shared/lib/useDialogKeyboard.ts` | 1 / 10 / 1 / 9 | `dialog/` | 일부 완료. `Dialog` 추가, 내 계정 창과 로그인 창(로그인한 채 다시 여는 창)에 적용(#92). 나머지 팝업은 고칠 때 바꿈(04-code-style 기존 위반 목록). 확인·안내 창은 4절 |
 | 여러 개 고르기(체크박스 그룹) | `CheckListPopover.tsx` (Radix Popover + Checkbox) | 1 (반기 관리 휴강) | `checklist/` | 정함: 여러 개 고르는 목록은 이 조각만 씀 |
 | 말풍선 | `Tooltip.tsx` | 14 | `tooltip/` | 대기 |
-| 밑줄 탭 | `tabs/UnderlineTabs.tsx`(2026-12-09 추가) | 1 (출결 점수 집계) | 그대로 | 일부 완료. 출결 점수 집계의 집계 탭에 씀(#124). 서류 평가 탭은 서류 평가 앱과 같은 `SegmentedTabs`를 그대로 씀. 콘텐츠 아카이브 탭(`ArchivingSection.tsx`)은 아직 직접 만든 밑줄 탭이라 그 화면을 고칠 때 바꿈. 출결 화면의 방학·학기 전환은 알약 모양 토글로 둠(2026-12-09 결정) |
+| 밑줄 탭 | `tabs/UnderlineTabs.tsx`(2026-12-09 추가) | 1 (출결 점수 집계) | 그대로 | 일부 완료. 출결 점수 집계의 집계 탭에 씀(#124). 서류 평가 탭은 서류 평가 앱과 같은 `SegmentedTabs`를 그대로 씀. 콘텐츠 아카이브 탭(`ArchivingSection.tsx`)도 이 조각을 씀(#140). 출결 화면의 방학·학기 전환은 알약 모양 토글로 둠(2026-12-09 결정) |
+| 묶음 토글 | `tabs/SegmentedToggle.tsx`(2026-12-11 추가) | 2 (출결 방학·학기 전환, FAQ 분류) | 그대로 | 완료(#140). 출결 화면 안에 직접 그리던 토글을 꺼낸 것이라 모양은 같음 |
 | 분할 화면 | `SplitView.tsx` | 4 | `split-view/` | 대기 |
 | 읽기 실패 안내 | `DataLoadFailedNotice.tsx`, `widgets/page-loading/` | 1 | `status/` | 대기 |
 | 쓰는 곳 없음 | `Btn.tsx`, `SectionCard.tsx`, `CardHeader.tsx`, `Tag.tsx` | 0 | 지울지 결정 | 결정 필요 |
@@ -146,7 +147,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 
 | 창 | 파일 | 처리 |
 | --- | --- | --- |
-| FAQ 삭제 확인 `ConfirmModal`(2곳) | `src/pages/content-faq/ui/FaqSection.tsx` | 기본 창으로 바꿈 |
+| FAQ 삭제 확인 `ConfirmModal`(2곳) | `src/pages/content-faq/ui/FaqSection.tsx` | 기본 창으로 바꿈(2026-12-11 완료, #140) |
 | 정회원 승격 확인(체크 칸 2개) | `src/pages/recruiting-evaluation/ui/EvaluationManagePage.tsx` | 결정 필요: 체크 칸을 없애고 기본 창으로 바꿀지 |
 | 새 반기 명단 확인 | `src/pages/system-semesters/ui/RosterConfirmDialog.tsx` | 남김(창 안에서 명단을 고침, D4-2) |
 
@@ -430,6 +431,7 @@ npx tsx --test tests/*.test.ts
 
 ## 변경 기록
 
+- 2026-12-11: 콘텐츠 관리 화면(아카이빙, FAQ, 커리큘럼, 수료자 후기)의 탭·필터·표·버튼·팝업을 공용 조각으로 바꿈(#140). 2절 표에 묶음 토글(`tabs/SegmentedToggle.tsx`)을 적고, FAQ 확인 창을 기본 창으로 바꾼 것을 4절 표에 적음.
 - 2026-12-10: 서류 평가 탭 밖 표의 글자 크기·굵기·색·행 높이와 화면 제목 크기를 서류 평가 탭과 같게 맞춤(#138). 예외 E4를 표 상자·칸 여백·상태 색·이름 칸 색으로 좁히고 6-2·6-6·6-7절을 고침. 이름 칸과 분할 화면 왼쪽 목록 항목은 semibold `slate-900`, 머리글 바탕은 `slate-100` 하나, 열 너비 고정 표의 칸은 말줄임, 표 위 도구 줄 글자는 14px로 정함.
 - 2026-12-10: 6-2절 굵기 줄을 고침. 화면의 `font-medium`(500)을 `font-normal`(400)로, `font-black`(900)을 `font-bold`(700)로 바꾸고, `theme.css` 기본 요소(`h1`~`h4`, `label`, `button`)의 굵기를 400으로 바꿈(#136).
 - 2026-12-09: 6-5절에 테두리 없는 입력칸을 감싼 상자의 포커스 표시(`focus-within`) 예외를 적고, 6-3절 그대로 둔 색에 출결 버튼 묶음 2곳과 `DateTextInput` 오류 테두리, 선택하지 않은 출결 버튼 글자 대비(4.34:1)를 그대로 둔 이유를 더함(#131 리뷰).
