@@ -22,7 +22,7 @@ export function SystemAccountsPage() {
   if (isForbidden) {
     return (
       <div className="space-y-6">
-        <div className="flex min-h-11 items-center border-b border-slate-200/80 pb-2">
+        <div className="flex min-h-[48px] items-center border-b border-slate-200/80 pb-2">
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             {PAGE_LABELS['system-accounts']}
           </h1>
@@ -38,9 +38,9 @@ export function SystemAccountsPage() {
     return (
       <PageLoadingState
         header={
-          // 다 읽은 뒤의 제목 줄과 같은 높이로 자리를 잡는다(계정 추가 버튼 h-9 + 아래 여백).
+          // 다 읽은 뒤의 제목 줄과 같은 높이로 자리를 잡는다(계정 추가 버튼 40px + 아래 여백 + 테두리).
           // 운영진 계정·내 계정 정보 중 어느 제목인지는 읽어야 알 수 있어, 그 전에는 제목을 비워 둔다.
-          <div className="flex min-h-11 items-center border-b border-slate-200/80 pb-2" />
+          <div className="flex min-h-[48px] items-center border-b border-slate-200/80 pb-2" />
         }
         error={error}
         loadingMessage="계정 정보를 불러오는 중입니다."
