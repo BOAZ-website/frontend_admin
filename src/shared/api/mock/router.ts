@@ -38,6 +38,8 @@ export interface RouteAudit {
   ) => Record<string, unknown>;
   /** true면 이번 요청은 남기지 않는다(저장하지 않는 미리 계산 등). */
   isSkipped?: (request: MockRequest) => boolean;
+  /** 수정 요청에서 바뀌기 전·후 값을 비교할 테이블(대상 id로 한 행을 읽는다). */
+  compareTable?: string;
 }
 
 export interface MockRoute {
