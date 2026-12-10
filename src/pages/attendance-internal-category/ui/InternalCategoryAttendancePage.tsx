@@ -23,6 +23,7 @@ import {
 
 import { sessionKey } from '@/entities/attendance/model/lib';
 import type { AttendanceState } from '@/entities/attendance/model/types';
+import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
 import {
   ADV_DIRECT_SELECT_LAST_WEEK,
   defaultWeekNum,
@@ -140,6 +141,10 @@ export interface InternalAttendee {
 }
 
 const NO_WEEKS: readonly WeekInfo[] = [];
+const TERM_PERIOD_ITEMS = [
+  { id: 'VACATION', label: '방학' },
+  { id: 'SEMESTER', label: '학기' },
+] as const;
 const SUBMIT_TOAST_DURATION_MS = 3000;
 const NO_WEEK_DATES: Readonly<Record<number, string>> = {};
 
@@ -2477,34 +2482,19 @@ export function InternalCategoryAttendancePage({
         <div className="flex items-center gap-3.5">
           <h2 className="text-2xl font-bold tracking-tight text-slate-900">{config.title}</h2>
 
-          {/* 방학 / 학기 토글 버튼 (Segmented Control) */}
-          <div className="flex items-center p-0.5 rounded-md bg-slate-100/90 border border-slate-200/80 text-xs font-semibold select-none">
-            <button
-              type="button"
-              onClick={() => {
-                setTermPeriod('VACATION');
-                setSelectedWeekVacation(0);
-              }}
-              className={`px-3 py-1 rounded-sm transition-all cursor-pointer font-bold ${
-                termPeriod === 'VACATION'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              방학
-            </button>
-            <button
-              type="button"
-              onClick={handleSelectSemesterTab}
-              className={`px-3 py-1 rounded-sm transition-all cursor-pointer font-bold ${
-                termPeriod === 'SEMESTER'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              학기
-            </button>
-          </div>
+          <SegmentedToggle
+            label="기간"
+            items={TERM_PERIOD_ITEMS}
+            value={termPeriod}
+            onChange={(period) => {
+              if (period === 'SEMESTER') {
+                handleSelectSemesterTab();
+                return;
+              }
+              setTermPeriod('VACATION');
+              setSelectedWeekVacation(0);
+            }}
+          />
         </div>
 
         {/* 활동 기수 (맨 오른쪽): 기수를 고르면 그 기수의 출결만 보인다 */}
