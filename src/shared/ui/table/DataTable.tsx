@@ -35,8 +35,6 @@ export interface DataTableCellContext<Row> {
 export interface DataTableColumnMeta<Row> {
   /** 칸 내용 정렬. 머리 칸은 늘 가운데다. */
   align?: CellAlign;
-  /** 핵심 열 머리를 진하게 한다. */
-  isKey?: boolean;
   /** 긴 글자를 줄바꿈한다. */
   isWrapped?: boolean;
   /** 칸에 덧붙일 클래스(글자 색 등). 줄마다 다르면 함수로 준다. */
@@ -95,7 +93,6 @@ export function DataTable<Row>({
             // 머리 칸은 늘 가운데 정렬이다(칸 내용 정렬과 따로 둔다).
             <Th
               key={column.id}
-              isKey={column.meta?.isKey}
               style={column.size === undefined ? undefined : { width: column.size }}
             >
               {column.header}

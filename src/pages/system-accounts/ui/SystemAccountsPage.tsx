@@ -23,7 +23,7 @@ export function SystemAccountsPage() {
     return (
       <div className="space-y-6">
         <div className="flex min-h-11 items-center border-b border-slate-200/80 pb-2">
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             {PAGE_LABELS['system-accounts']}
           </h1>
         </div>
@@ -68,7 +68,7 @@ export function SystemAccountsPage() {
     <div className="space-y-6">
       {/* 1. 상단 제목 영역 */}
       <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-2 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-xl font-bold tracking-tight text-slate-900">{pageTitle}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{pageTitle}</h1>
 
         {page.canIssueAccounts && (
           <CreateButton

@@ -168,11 +168,7 @@ export function SplitListItem({ label, isSelected, onSelect, onDelete }: SplitLi
             : 'border-slate-200 bg-white hover:border-slate-300'
         }`}
       >
-        <span
-          className={`min-w-0 flex-1 truncate text-sm font-bold ${
-            isSelected ? 'text-slate-950' : 'text-slate-900 group-hover:text-slate-950'
-          }`}
-        >
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">
           {label}
         </span>
         {!onDelete && (

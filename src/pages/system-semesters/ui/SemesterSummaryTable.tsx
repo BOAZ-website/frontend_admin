@@ -21,13 +21,13 @@ interface SemesterSummaryTableProps {
 
 /** 표의 열. 휴강 열은 renderVoidCell을 줄 때만 붙인다. */
 const COLUMNS = [
-  { label: '활동', width: 'w-28', isKey: true },
-  { label: '기수', width: 'w-16', isKey: false },
-  { label: '활동 기간', width: 'w-32', isKey: false },
+  { label: '활동', width: 'w-28' },
+  { label: '기수', width: 'w-16' },
+  { label: '활동 기간', width: 'w-32' },
 ] as const;
-// 요약 표는 달력 옆에 두므로 공용 표 줄 높이(h-10)보다 낮게 한다.
-const ROW_HEIGHT = 'h-8!';
-const VOID_COLUMN = { label: '휴강', width: 'w-32', isKey: false } as const;
+// 요약 표 줄 높이는 서류 평가 표와 같은 48px.
+const ROW_HEIGHT = 'h-12!';
+const VOID_COLUMN = { label: '휴강', width: 'w-32' } as const;
 
 const PERIODS = [
   { key: 'vacation', type: 'VACATION', label: '방학' },
@@ -73,18 +73,14 @@ export function SemesterSummaryTable({ season, form, renderVoidCell }: SemesterS
               <TableHead>
                 <Tr className={ROW_HEIGHT}>
                   {columns.map((column) => (
-                    <Th key={column.label} isKey={column.isKey}>
-                      {column.label}
-                    </Th>
+                    <Th key={column.label}>{column.label}</Th>
                   ))}
                 </Tr>
               </TableHead>
               <TableBody>
                 {rows.length === 0 && (
                   <Tr className={ROW_HEIGHT}>
-                    <Td colSpan={columns.length} className="text-slate-500">
-                      정한 활동 없음
-                    </Td>
+                    <Td colSpan={columns.length}>정한 활동 없음</Td>
                   </Tr>
                 )}
                 {rows.map(({ activity, first, last }, index) => {
@@ -93,19 +89,19 @@ export function SemesterSummaryTable({ season, form, renderVoidCell }: SemesterS
                     <Tr key={activity} className={ROW_HEIGHT}>
                       <Th scope="row">{labelOf(activity)}</Th>
                       {/* 기수는 BASE·ADV에만 있다. 스터디는 여러 기수가 함께 한다. */}
-                      <Td className="tabular-nums text-slate-600">{term ? `${term}기` : '-'}</Td>
-                      <Td className="tabular-nums text-slate-900">
+                      <Td className="tabular-nums">{term ? `${term}기` : '-'}</Td>
+                      <Td className="tabular-nums">
                         {`${monthDayOf(first)} ~ ${monthDayOf(last)}`}
                       </Td>
                       {renderVoidCell &&
                         (isTrackActivity(activity) ? (
                           index === 0 && (
-                            <Td rowSpan={trackRowCount} align="left" className="py-1.5">
+                            <Td rowSpan={trackRowCount} align="left">
                               {renderVoidCell(type)}
                             </Td>
                           )
                         ) : (
-                          <Td className="text-slate-500">-</Td>
+                          <Td>-</Td>
                         ))}
                     </Tr>
                   );

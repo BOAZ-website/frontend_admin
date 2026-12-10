@@ -110,8 +110,6 @@ export function Tr({ children, className = '', isHoverable = false }: TrProps) {
 
 interface ThProps extends ThHTMLAttributes<HTMLTableCellElement> {
   align?: CellAlign;
-  /** 핵심 열(활동·이름 등) 표시. 서류 평가 표처럼 머리 글자색이 모두 같아 모양은 바뀌지 않는다(#138). */
-  isKey?: boolean;
 }
 
 /**
@@ -119,7 +117,6 @@ interface ThProps extends ThHTMLAttributes<HTMLTableCellElement> {
  */
 export function Th({
   align = 'center',
-  isKey: _isKey = false,
   scope = 'col',
   className = '',
   children,
@@ -132,7 +129,7 @@ export function Th({
   return (
     <th
       scope={scope}
-      className={`${look} ${ALIGN_CLASS[align]} text-sm whitespace-nowrap ${className}`}
+      className={`${look} ${ALIGN_CLASS[align]} text-sm truncate ${className}`}
       {...rest}
     >
       {children}
@@ -156,7 +153,7 @@ export function Td({
   return (
     <td
       className={`px-2 py-4 text-sm ${ALIGN_CLASS[align]} ${
-        isWrapped ? 'whitespace-normal' : 'whitespace-nowrap'
+        isWrapped ? 'whitespace-normal' : 'truncate'
       } ${className}`}
       {...rest}
     >

@@ -666,21 +666,21 @@ export function InputPage({
   const renderStatusText = (st: AttendanceStatus) => {
     switch (st) {
       case 'present':
-        return <span className="text-emerald-600 font-bold">출석</span>;
+        return <span className="text-emerald-600 font-semibold">출석</span>;
       case 'remote':
-        return <span className="text-indigo-600 font-bold">비대면</span>;
+        return <span className="text-indigo-600 font-semibold">비대면</span>;
       case 'late':
-        return <span className="text-amber-600 font-bold">지각</span>;
+        return <span className="text-amber-600 font-semibold">지각</span>;
       case 'earlyLeave':
-        return <span className="text-amber-700 font-bold">조퇴</span>;
+        return <span className="text-amber-700 font-semibold">조퇴</span>;
       case 'absent':
-        return <span className="text-rose-600 font-bold">결석</span>;
+        return <span className="text-rose-600 font-semibold">결석</span>;
       case 'excusedAbsent':
-        return <span className="text-blue-600 font-bold">인정결석</span>;
+        return <span className="text-blue-600 font-semibold">인정결석</span>;
       case 'unexcusedLate':
-        return <span className="text-orange-600 font-bold">무단지각</span>;
+        return <span className="text-orange-600 font-semibold">무단지각</span>;
       case 'unexcusedAbsent':
-        return <span className="text-red-700 font-bold">무단결석</span>;
+        return <span className="text-red-700 font-semibold">무단결석</span>;
       case 'unmarked':
       default:
         return <span className="text-slate-500 font-normal">미정</span>;
@@ -945,7 +945,7 @@ export function InputPage({
       {/* ─── 1. Top Header & Global Actions (InternalCategoryAttendancePage 스타일 통일) ─── */}
       <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 flex-wrap gap-3 shrink-0">
         <div className="flex items-center gap-3.5">
-          <h2 className="text-slate-950 font-bold text-lg sm:text-xl tracking-tight">
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900">
             {pageTitle || 'ADV Term 출결 입력'}
           </h2>
 
@@ -1559,17 +1559,17 @@ export function InputPage({
                 <div className="w-full rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
                   <div className="overflow-x-auto select-none relative">
                     <table
-                      className="w-full text-xs table-fixed border-collapse"
+                      className="w-full text-sm table-fixed border-collapse"
                       style={tableMinWidth > 0 ? { minWidth: `${tableMinWidth}px` } : undefined}
                     >
-                      <thead className="bg-slate-50/80 select-none">
-                        <tr className="border-b border-slate-200 divide-x divide-slate-200 text-slate-700 font-semibold text-xs whitespace-nowrap h-11">
+                      <thead className="bg-slate-100 select-none">
+                        <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-12">
                           {/* 이름 */}
                           <th
                             style={{ width: `${effectiveColWidths.name}px` }}
-                            className="relative text-center px-2 py-1 text-slate-900 font-bold bg-slate-100/90"
+                            className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
-                            <div className="h-9 flex items-center justify-center">이름</div>
+                            <div className="h-5 flex items-center justify-center">이름</div>
                             {canEdit && (
                               <div
                                 onMouseDown={(e) =>
@@ -1592,9 +1592,9 @@ export function InputPage({
                           {/* 기수 */}
                           <th
                             style={{ width: `${effectiveColWidths.year}px` }}
-                            className="relative text-center px-2 py-1 text-slate-700 font-bold bg-slate-100/90"
+                            className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
-                            <div className="h-9 flex items-center justify-center">기수</div>
+                            <div className="h-5 flex items-center justify-center">기수</div>
                             {canEdit && (
                               <div
                                 onMouseDown={(e) =>
@@ -1617,9 +1617,9 @@ export function InputPage({
                           {/* 부문 */}
                           <th
                             style={{ width: `${effectiveColWidths.track}px` }}
-                            className="relative text-center px-2 py-1 text-slate-700 font-bold bg-slate-100/90"
+                            className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
-                            <div className="h-9 flex items-center justify-center">부문</div>
+                            <div className="h-5 flex items-center justify-center">부문</div>
                             {canEdit && (
                               <div
                                 onMouseDown={(e) =>
@@ -1643,9 +1643,9 @@ export function InputPage({
                           {isMentoringTeam && (
                             <th
                               style={{ width: `${effectiveColWidths.type}px` }}
-                              className="relative text-center px-2 py-1 text-slate-700 font-bold bg-slate-100/90"
+                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
-                              <div className="h-9 flex items-center justify-center">유형</div>
+                              <div className="h-5 flex items-center justify-center">유형</div>
                               {canEdit && (
                                 <div
                                   onMouseDown={(e) =>
@@ -1672,9 +1672,9 @@ export function InputPage({
                               width: `${effectiveColWidths.status}px`,
                               minWidth: `${MIN_COL_WIDTHS.status}px`,
                             }}
-                            className="relative text-center px-2 py-1 text-slate-900 font-bold bg-slate-50/80"
+                            className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
-                            <div className="h-9 flex items-center justify-center">출결</div>
+                            <div className="h-5 flex items-center justify-center">출결</div>
                             {canEdit && (
                               <div
                                 onMouseDown={(e) =>
@@ -1700,9 +1700,9 @@ export function InputPage({
                               // 비고는 남는 폭을 채운다(너비를 정하지 않음).
                               minWidth: `${MIN_COL_WIDTHS.memo}px`,
                             }}
-                            className="relative text-center px-3 py-1 text-slate-700 font-semibold"
+                            className="relative text-center px-3 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
-                            <div className="h-9 flex items-center justify-center">비고</div>
+                            <div className="h-5 flex items-center justify-center">비고</div>
                             {isSubmitted && !isEditing && isInputWeek && (
                               <span className={EDIT_ICON_SLOT_CLASS}>
                                 <Tooltip label="출결 수정" align="end">
@@ -1782,32 +1782,32 @@ export function InputPage({
                           return (
                             <tr
                               key={rowKey}
-                              className="hover:bg-slate-50/70 transition-colors divide-x divide-slate-200 h-[42px]"
+                              className="hover:bg-slate-50/70 transition-colors divide-x divide-slate-200 h-12"
                             >
                               {isFirstRow && (
                                 <>
                                   <td
                                     rowSpan={rowSpan}
-                                    className="relative px-2 py-1.5 text-center font-bold text-slate-900 text-xs font-sans whitespace-nowrap"
+                                    className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans truncate"
                                   >
                                     {m.name}
                                   </td>
                                   <td
                                     rowSpan={rowSpan}
-                                    className="relative px-2 py-1.5 text-center text-slate-600 text-xs whitespace-nowrap"
+                                    className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm whitespace-nowrap"
                                   >
                                     {m.year ? `${m.year}기` : '—'}
                                   </td>
                                   <td
                                     rowSpan={rowSpan}
-                                    className="relative px-2 py-1.5 text-center text-slate-600 text-xs font-sans whitespace-nowrap"
+                                    className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans whitespace-nowrap"
                                   >
                                     {m.track || '분석'}
                                   </td>
                                 </>
                               )}
                               {isMentoringTeam && (
-                                <td className="relative px-2 py-1.5 text-center text-slate-700 text-xs font-sans font-semibold whitespace-nowrap">
+                                <td className="relative px-2 py-4 text-center text-[#4b4d52] text-sm font-sans font-normal whitespace-nowrap">
                                   {typeLabel}
                                 </td>
                               )}
@@ -1841,7 +1841,7 @@ export function InputPage({
                                     </div>
                                   </div>
                                 ) : (
-                                  <div className="flex items-center justify-center h-8 font-sans text-xs">
+                                  <div className="flex items-center justify-center h-8 font-sans text-sm">
                                     {renderStatusText(s)}
                                   </div>
                                 )}
@@ -1862,7 +1862,7 @@ export function InputPage({
                                       />
                                     </div>
                                   ) : (
-                                    <div className="h-8 flex items-center justify-center font-sans text-xs text-slate-600 truncate px-2">
+                                    <div className="h-8 flex items-center justify-center font-sans text-sm font-normal text-[#4b4d52] truncate px-2">
                                       {currentMemo || (
                                         <span className="text-slate-500 font-mono">—</span>
                                       )}
@@ -1877,7 +1877,7 @@ export function InputPage({
                         return (
                           <tbody
                             key={m.id}
-                            className="border-b border-slate-300 last:border-b-0 font-mono [&>tr+tr]:border-t [&>tr+tr]:border-slate-100"
+                            className="border-b border-slate-200 last:border-b-0 font-mono [&>tr+tr]:border-t [&>tr+tr]:border-slate-200"
                           >
                             {memberRowsJsx}
                           </tbody>

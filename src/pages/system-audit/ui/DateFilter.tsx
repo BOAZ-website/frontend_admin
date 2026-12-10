@@ -63,7 +63,7 @@ export function DateFilter({ value, onChange, ariaLabel }: DateFilterProps) {
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onClick={() => (isOpen ? setIsOpen(false) : handleOpen())}
-        className={`h-9 min-w-28 cursor-pointer rounded-sm border border-slate-200 bg-white pl-3 pr-9 text-left text-xs font-normal outline-none transition-colors hover:border-slate-300 ${
+        className={`h-9 min-w-28 cursor-pointer rounded-sm border border-slate-200 bg-white pl-3 pr-9 text-left text-sm font-normal outline-none transition-colors hover:border-slate-300 ${
           value ? 'tabular-nums text-slate-800' : 'text-slate-500'
         }`}
       >

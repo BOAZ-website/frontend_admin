@@ -46,7 +46,7 @@ export function HolderProfileTable({ holder, operatorCell }: HolderProfileTableP
     <div className={TABLE_BOX}>
       <div className="overflow-x-auto">
         <table
-          className="w-full min-w-[520px] table-fixed border-collapse text-xs"
+          className="w-full min-w-[620px] table-fixed border-collapse text-sm"
           aria-label="인적 사항"
         >
           <colgroup>
@@ -55,25 +55,22 @@ export function HolderProfileTable({ holder, operatorCell }: HolderProfileTableP
             ))}
           </colgroup>
           <thead className="select-none">
-            <tr className="h-11 divide-x divide-slate-200 border-b border-slate-200">
+            <tr className="h-12 divide-x divide-slate-200 border-b border-slate-200">
               {COLUMNS.map((column) => (
-                <th key={column.label} scope="col" className={`${TH_CLASS} text-xs`}>
+                <th key={column.label} scope="col" className={TH_CLASS}>
                   {column.label}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            <tr className="h-11 divide-x divide-slate-200">
+            <tr className="h-12 divide-x divide-slate-200">
               {plainCells.map((value, cellIndex) => (
-                <td
-                  key={COLUMNS[cellIndex].label}
-                  className={`${TD_CLASS} ${value === EMPTY ? 'text-slate-500' : 'text-slate-800'}`}
-                >
+                <td key={COLUMNS[cellIndex].label} className={`${TD_CLASS}`}>
                   {value}
                 </td>
               ))}
-              {operatorCell && <td className="px-2 py-1.5 text-xs">{operatorCell}</td>}
+              {operatorCell && <td className="px-2 py-4 text-sm text-[#4b4d52]">{operatorCell}</td>}
               <GroupCell names={advNames} />
               <GroupCell names={studyNames} />
             </tr>
@@ -90,15 +87,15 @@ export function HolderProfileTable({ holder, operatorCell }: HolderProfileTableP
  */
 function GroupCell({ names }: { names: readonly string[] }) {
   if (names.length === 0) {
-    return <td className={`${TD_CLASS} text-slate-500`}>{EMPTY}</td>;
+    return <td className={TD_CLASS}>{EMPTY}</td>;
   }
   return (
-    <td className="p-0 align-middle text-xs text-slate-800">
-      <ul className="divide-y divide-slate-100">
+    <td className="p-0 align-middle text-sm text-[#4b4d52]">
+      <ul className="divide-y divide-slate-200">
         {names.map((name, index) => (
           <li
             key={`${name}-${index}`}
-            className="flex h-11 items-center justify-center px-3 text-center"
+            className="flex h-12 items-center justify-center px-3 text-center"
           >
             {name}
           </li>

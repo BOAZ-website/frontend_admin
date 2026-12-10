@@ -740,36 +740,30 @@ export function ArchivingSection() {
       <div className="grid grid-cols-12 gap-5 items-start">
         <div className="col-span-12 rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="w-full min-w-[920px] text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/80">
-                  <th className="text-left px-5 py-3.5 font-semibold text-muted-foreground w-24">
-                    이미지
-                  </th>
-                  <th className="text-left px-4 py-3.5 font-semibold text-muted-foreground">
+                <tr className="divide-x divide-slate-200 border-b border-slate-200 bg-slate-100">
+                  <th className="text-left px-5 py-4 font-semibold text-[#4b4d52] w-24">이미지</th>
+                  <th className="text-left px-4 py-4 font-semibold text-[#4b4d52]">
                     {tabLabels[activeTab]} 정보
                   </th>
-                  <th className="text-center px-4 py-3.5 font-semibold text-muted-foreground w-24">
-                    기수
-                  </th>
-                  <th className="text-center px-4 py-3.5 font-semibold text-muted-foreground w-32">
-                    트랙
-                  </th>
-                  <th className="text-left px-4 py-3.5 font-semibold text-muted-foreground w-64">
+                  <th className="text-center px-4 py-4 font-semibold text-[#4b4d52] w-24">기수</th>
+                  <th className="text-center px-4 py-4 font-semibold text-[#4b4d52] w-32">트랙</th>
+                  <th className="text-left px-4 py-4 font-semibold text-[#4b4d52] w-64">
                     관련 링크
                   </th>
-                  <th className="text-center px-5 py-3.5 font-semibold text-muted-foreground w-28">
+                  <th className="text-center px-5 py-4 font-semibold text-[#4b4d52] w-28">
                     노출 상태
                   </th>
-                  <th className="w-24 min-w-24 px-4 py-3.5 text-center font-semibold text-muted-foreground">
+                  <th className="w-24 min-w-24 px-4 py-4 text-center font-semibold text-[#4b4d52]">
                     관리
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200">
                 {filteredItems.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="text-center py-12 text-xs text-muted-foreground">
+                    <td colSpan={7} className="text-center py-12 text-sm text-[#4b4d52]">
                       조건에 맞는 아카이빙 항목이 없습니다.
                     </td>
                   </tr>
@@ -781,11 +775,11 @@ export function ArchivingSection() {
                       <tr
                         key={item.id}
                         onClick={() => handleOpenDetail(item)}
-                        className="transition-colors cursor-pointer group relative hover:bg-blue-50/60"
+                        className="transition-colors cursor-pointer group relative divide-x divide-slate-200 hover:bg-blue-50/60"
                         style={{ borderLeft: '3px solid transparent' }}
                       >
                         {/* 16:9 Thumbnail */}
-                        <td className="px-5 py-3.5">
+                        <td className="px-5 py-4">
                           <div className="w-16 h-10 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center relative">
                             {item.imageUrl ? (
                               <img
@@ -800,61 +794,61 @@ export function ArchivingSection() {
                         </td>
 
                         {/* Title & Team/Author */}
-                        <td className="px-4 py-3.5">
-                          <p className="text-sm font-semibold text-slate-900 transition-colors line-clamp-1">
+                        <td className="px-4 py-4 text-sm text-[#4b4d52]">
+                          <p className="text-sm font-semibold text-[#4b4d52] transition-colors line-clamp-1">
                             {item.title}
                           </p>
-                          <p className="text-xs text-slate-500 mt-1 font-normal">
+                          <p className="text-sm text-[#4b4d52] mt-1 font-normal">
                             {item.teamName || '—'}
                           </p>
                         </td>
 
                         {/* Term */}
-                        <td className="px-4 py-3.5 text-center text-slate-700 font-semibold">
+                        <td className="px-4 py-4 text-center text-sm text-[#4b4d52] font-semibold">
                           {item.term}기
                         </td>
 
                         {/* Track */}
-                        <td className="px-4 py-3.5 text-center">
-                          <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-normal text-slate-600">
+                        <td className="px-4 py-4 text-center">
+                          <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-sm font-normal text-slate-600">
                             {TRACK_LABELS[item.track]}
                           </span>
                         </td>
 
                         {/* Links */}
-                        <td className="px-4 py-3.5">
+                        <td className="px-4 py-4 text-sm text-[#4b4d52]">
                           <div className="flex flex-wrap gap-1.5">
                             {linksList.length > 0 ? (
                               linksList.map((link) => (
                                 <span
                                   key={link}
-                                  className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-normal text-slate-600"
+                                  className="rounded-md border border-slate-200 bg-white px-2 py-1 text-sm font-normal text-slate-600"
                                 >
                                   {LINK_LABELS[link] ?? link}
                                 </span>
                               ))
                             ) : (
-                              <span className="text-xs text-slate-400">등록된 링크 없음</span>
+                              <span className="text-sm text-[#4b4d52]">등록된 링크 없음</span>
                             )}
                           </div>
                         </td>
 
                         {/* Visibility */}
-                        <td className="min-w-24 px-4 py-3.5 text-center">
+                        <td className="min-w-24 px-4 py-4 text-center">
                           <button
                             type="button"
                             onClick={(event) => {
                               event.stopPropagation();
                               handleToggleVisibility(item);
                             }}
-                            className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${item.visible ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+                            className={`inline-flex rounded-full px-2.5 py-1 text-sm font-semibold transition-colors cursor-pointer ${item.visible ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
                             aria-label={`${item.title} 노출 상태 변경`}
                           >
                             {item.visible ? '노출 중' : '숨김'}
                           </button>
                         </td>
 
-                        <td className="min-w-24 px-4 py-3.5 text-center">
+                        <td className="min-w-24 px-4 py-4 text-center">
                           <button
                             type="button"
                             onClick={(event) => {
