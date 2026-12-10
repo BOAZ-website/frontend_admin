@@ -21,13 +21,13 @@ import { DateFilter } from './DateFilter';
 
 const EMPTY_CELL = '-';
 /** 권한 유지 X. O(O_MARK)와 같은 모양에 글자색만 빨강이다. */
-const X_MARK = 'font-mono text-xs font-bold text-red-600';
+const X_MARK = 'font-mono text-sm font-bold text-red-600';
 /** 표에 보이는 열 수(전체 기록과 탭별 기록이 같다). */
 const COLUMN_COUNT = 7;
 
 /** 도구 줄의 입력칸(검색). 동아리원 관리의 검색칸과 같은 모양이다. */
 const TOOLBAR_FIELD =
-  'h-9 rounded-sm border border-slate-200 bg-white px-3 text-xs font-normal text-slate-800 outline-none transition-colors hover:border-slate-300';
+  'h-9 rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none transition-colors hover:border-slate-300';
 /** 쪽 번호 버튼. 지금 쪽은 진한 굵은 글자로만 구분한다. */
 const PAGE_NUMBER_BTN =
   'inline-flex h-8 min-w-8 cursor-pointer items-center justify-center px-2 text-xs tabular-nums transition-colors';
@@ -61,7 +61,7 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-2 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
           {PAGE_LABELS['system-audit']}
         </h1>
       </div>
@@ -161,37 +161,37 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
         <div className={TABLE_BOX}>
           <div className="overflow-x-auto">
             <table
-              className={`w-full table-fixed border-collapse text-xs transition-opacity min-w-[880px] ${isLoading && result ? 'opacity-60' : ''}`}
+              className={`w-full table-fixed border-collapse text-sm transition-opacity min-w-[1040px] ${isLoading && result ? 'opacity-60' : ''}`}
               aria-busy={isLoading}
             >
               <thead className="select-none">
-                <tr className="h-11 divide-x divide-slate-200 border-b border-slate-200">
+                <tr className="h-12 divide-x divide-slate-200 border-b border-slate-200">
                   {/* 짧은 값(일시·이름·구분 등)은 너비를 고정하고, 긴 글(액션·권한·대상·상세)은 남은 너비를 나눠 쓴다. */}
-                  <th className={`${TH_CLASS} w-36`}>일시</th>
-                  <th className={`${TH_CLASS} w-20 text-slate-900`}>이름</th>
-                  <th className={`${TH_CLASS} w-20`}>구분</th>
-                  <th className={`${TH_CLASS} w-18`}>권한 유지</th>
+                  <th className={`${TH_CLASS} w-44`}>일시</th>
+                  <th className={`${TH_CLASS} w-24`}>이름</th>
+                  <th className={`${TH_CLASS} w-24`}>구분</th>
+                  <th className={`${TH_CLASS} w-24`}>권한 유지</th>
                   <th className={TH_CLASS}>권한명</th>
                   <th className={TH_CLASS}>행동</th>
-                  <th className={`${TH_CLASS} w-26`}>상세</th>
+                  <th className={`${TH_CLASS} w-28`}>상세</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200">
                 {!result ? (
                   <tr>
-                    <td colSpan={COLUMN_COUNT} className="py-10 text-center text-slate-500">
+                    <td colSpan={COLUMN_COUNT} className="py-10 text-center text-sm text-[#4b4d52]">
                       {error ? EMPTY_CELL : '감사 로그를 불러오는 중입니다.'}
                     </td>
                   </tr>
                 ) : items.length === 0 ? (
                   <tr>
-                    <td colSpan={COLUMN_COUNT} className="py-10 text-center text-slate-500">
+                    <td colSpan={COLUMN_COUNT} className="py-10 text-center text-sm text-[#4b4d52]">
                       <p>조건에 맞는 기록이 없습니다.</p>
                       {view.isFiltered && (
                         <button
                           type="button"
                           onClick={() => view.handleChangeFilter(EMPTY_AUDIT_FILTER)}
-                          className="mt-2 cursor-pointer text-xs font-semibold text-slate-600 underline-offset-2 hover:text-slate-900 hover:underline"
+                          className="mt-2 cursor-pointer text-sm font-semibold text-[#4b4d52] underline-offset-2 hover:text-slate-900 hover:underline"
                         >
                           필터 초기화
                         </button>
@@ -204,11 +204,11 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
                     return (
                       <tr
                         key={entry.id}
-                        className={`h-11 divide-x divide-slate-200 transition-colors ${
+                        className={`h-12 divide-x divide-slate-200 transition-colors ${
                           isOpen ? 'bg-slate-50' : 'hover:bg-slate-50/70'
                         }`}
                       >
-                        <td className={`${TD_CLASS} tabular-nums text-slate-600`}>
+                        <td className={`${TD_CLASS} tabular-nums`}>
                           {twoDigitYearOf(entry.occurredAt)}
                         </td>
                         <td className={`${TD_CLASS} truncate`} title={entry.actorName ?? undefined}>
@@ -219,21 +219,17 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
                                 if (entry.actorUserId) onOpenMember(entry.actorUserId);
                               }}
                               title="동아리원 명단에서 이 사람 보기"
-                              className="max-w-full cursor-pointer truncate align-middle text-xs font-bold text-slate-900 underline-offset-2 hover:underline"
+                              className="max-w-full cursor-pointer truncate align-middle text-sm font-semibold underline-offset-2 hover:underline"
                             >
                               {entry.actorName}
                             </button>
                           ) : entry.actorName ? (
-                            <span className="font-bold text-slate-900">{entry.actorName}</span>
+                            <span className="font-semibold text-slate-900">{entry.actorName}</span>
                           ) : (
-                            <span className="text-slate-500">
-                              {entry.actorId === null ? EMPTY_CELL : '삭제된 회원'}
-                            </span>
+                            <span>{entry.actorId === null ? EMPTY_CELL : '삭제된 회원'}</span>
                           )}
                         </td>
-                        <td className={`${TD_CLASS} font-mono text-slate-700`}>
-                          {entry.actorRole ?? EMPTY_CELL}
-                        </td>
+                        <td className={`${TD_CLASS} font-mono`}>{entry.actorRole ?? EMPTY_CELL}</td>
                         <td
                           className={`${TD_CLASS} ${entry.actorHasPermission ? O_MARK : X_MARK}`}
                           title={
@@ -244,19 +240,12 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
                         >
                           {entry.actorHasPermission ? 'O' : 'X'}
                         </td>
-                        <td
-                          className={`${TD_CLASS} truncate ${
-                            entry.permission ? 'text-slate-700' : 'text-slate-500'
-                          }`}
-                          title={entry.permission?.label}
-                        >
+                        <td className={`${TD_CLASS} truncate`} title={entry.permission?.label}>
                           {entry.permission?.label ?? '매트릭스에 없음'}
                         </td>
                         {/* 실제로 한 행동. 삭제는 되돌릴 수 없어 빨간 글자로 둔다. */}
                         <td
-                          className={`${TD_CLASS} truncate ${
-                            entry.operation === 'DELETE' ? 'text-red-600' : 'text-slate-800'
-                          }`}
+                          className={`${TD_CLASS} truncate ${entry.operation === 'DELETE' ? 'text-red-600' : ''}`}
                           title={AUDIT_ACTIONS[entry.action].label}
                         >
                           {AUDIT_ACTIONS[entry.action].label}

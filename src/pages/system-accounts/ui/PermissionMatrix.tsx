@@ -32,7 +32,7 @@ export function PermissionMatrix({ catalog }: { catalog: PermissionCatalog }) {
     <div>
       <div className={TABLE_BOX}>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[880px] table-fixed border-collapse text-xs">
+          <table className="w-full min-w-[1040px] table-fixed border-collapse text-sm">
             {/* 너비는 비율로 나눈다. 권한 이름 열만 남는 폭을 다 차지하지 않도록, 남는 폭을 기본 권한 세트 열에 고르게 준다. */}
             <colgroup>
               <col style={{ width: `${AREA_COLUMN_PERCENT}%` }} />
@@ -42,9 +42,9 @@ export function PermissionMatrix({ catalog }: { catalog: PermissionCatalog }) {
               ))}
             </colgroup>
             <thead className="sticky top-0 z-10 bg-white select-none">
-              <tr className="h-11 divide-x divide-slate-200 border-b border-slate-200 text-xs">
-                <th className={`${TH_CLASS} text-slate-900`}>영역</th>
-                <th className={`${TH_CLASS} text-slate-900`}>권한</th>
+              <tr className="h-12 divide-x divide-slate-200 border-b border-slate-200">
+                <th className={TH_CLASS}>영역</th>
+                <th className={TH_CLASS}>권한</th>
                 {catalog.baseSets.map((column) => (
                   <th key={column.key} className={TH_CLASS}>
                     <Tooltip label={column.keyLabel}>
@@ -60,22 +60,22 @@ export function PermissionMatrix({ catalog }: { catalog: PermissionCatalog }) {
                   {group.permissions.map((permission, index) => (
                     <tr
                       key={permission.key}
-                      className={`h-11 divide-x divide-slate-200 transition-colors hover:bg-slate-50/70 ${
+                      className={`h-12 divide-x divide-slate-200 transition-colors hover:bg-slate-50/70 ${
                         index === 0
                           ? 'border-t border-slate-200 first:border-t-0'
-                          : 'border-t border-slate-100'
+                          : 'border-t border-slate-200'
                       }`}
                     >
                       {index === 0 && (
                         <th
                           scope="rowgroup"
                           rowSpan={group.permissions.length}
-                          className="bg-slate-50/80 px-2 text-center align-middle text-xs font-bold text-slate-900"
+                          className="bg-slate-50/80 px-2 py-4 text-center align-middle text-sm font-semibold text-[#4b4d52]"
                         >
                           {group.title}
                         </th>
                       )}
-                      <td className="px-3">
+                      <td className="px-3 py-4 text-sm text-[#4b4d52]">
                         <PermissionLabel permission={permission} />
                       </td>
                       {catalog.baseSets.map((column) => {
@@ -85,8 +85,8 @@ export function PermissionMatrix({ catalog }: { catalog: PermissionCatalog }) {
                         return (
                           <td
                             key={column.key}
-                            className={`text-center text-xs ${
-                              isIn ? 'font-semibold text-slate-700' : 'font-normal text-slate-500'
+                            className={`py-4 text-center text-sm ${
+                              isIn ? 'font-semibold text-[#4b4d52]' : 'font-normal text-[#4b4d52]'
                             }`}
                             aria-label={isIn ? '기본 권한' : isAuto ? '맡은 그룹에서 자동' : '없음'}
                           >
@@ -106,7 +106,7 @@ export function PermissionMatrix({ catalog }: { catalog: PermissionCatalog }) {
               ))}
               {catalog.groups.length === 0 && (
                 <tr>
-                  <td colSpan={columnCount} className="py-8 text-center text-slate-500">
+                  <td colSpan={columnCount} className="py-8 text-center text-sm text-[#4b4d52]">
                     권한 정보가 없습니다.
                   </td>
                 </tr>

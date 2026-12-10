@@ -156,13 +156,13 @@ export function ScoresPage() {
       case '출석':
         return <span className="text-emerald-600 font-normal">출석</span>;
       case '비대면':
-        return <span className="text-indigo-600 font-bold">비대면</span>;
+        return <span className="text-indigo-600 font-semibold">비대면</span>;
       case '지각':
-        return <span className="text-amber-600 font-bold">지각</span>;
+        return <span className="text-amber-600 font-semibold">지각</span>;
       case '조퇴':
-        return <span className="text-amber-600 font-bold">조퇴</span>;
+        return <span className="text-amber-600 font-semibold">조퇴</span>;
       case '결석':
-        return <span className="text-rose-600 font-bold">결석</span>;
+        return <span className="text-rose-600 font-semibold">결석</span>;
       case '인정결석':
         return <span className="text-blue-600 font-normal">인정결석</span>;
       case '미정':
@@ -353,9 +353,7 @@ export function ScoresPage() {
     <div className="space-y-4">
       {/* 0. 상단 페이지 제목 영역 */}
       <div className="flex items-center justify-between">
-        <h2 className="text-slate-950 font-bold text-lg sm:text-xl tracking-tight">
-          출결 점수 집계
-        </h2>
+        <h2 className="text-2xl font-bold tracking-tight text-slate-900">출결 점수 집계</h2>
       </div>
 
       {/* 1. 상단 4대 집계 탭. CSV 저장 버튼은 탭 줄 오른쪽 끝에 둔다. */}
@@ -462,25 +460,25 @@ export function ScoresPage() {
         <div className="overflow-x-auto">
           {/* TAB 1: BASE 방학·중간 집계 표 */}
           {activeTab === 'BASE_MID' && (
-            <table className="w-full border-collapse text-xs whitespace-nowrap min-w-[1550px]">
+            <table className="w-full border-collapse text-sm whitespace-nowrap min-w-[1550px]">
               <thead>
                 {/* 1행: 대분류 및 상단 컬럼명 */}
-                <tr className="bg-[#f8fafc] border-b border-slate-200 text-slate-700 text-xs">
+                <tr className="bg-slate-100 border-b border-slate-200 text-[#4b4d52] text-sm">
                   <th
                     rowSpan={2}
-                    className="min-w-[72px] py-3 px-3 text-center font-bold border-r border-slate-200/60 align-middle bg-[#f8fafc] whitespace-nowrap"
+                    className="min-w-[72px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
                   >
                     기수
                   </th>
                   <th
                     rowSpan={2}
-                    className="min-w-[105px] py-3 px-3 text-center font-bold border-r border-slate-200/60 align-middle bg-[#f8fafc] whitespace-nowrap"
+                    className="min-w-[105px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
                   >
                     부문
                   </th>
                   <th
                     rowSpan={2}
-                    className="min-w-[95px] py-3 px-3 text-center font-bold border-r border-slate-200/60 align-middle bg-[#f8fafc] whitespace-nowrap"
+                    className="min-w-[95px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
                   >
                     이름
                   </th>
@@ -488,100 +486,100 @@ export function ScoresPage() {
                   {/* 방학 세션 출결 점수 주차 묶음 헤더 */}
                   <th
                     colSpan={Math.max(weeks.length, 1)}
-                    className="py-2.5 px-2 text-center font-bold text-blue-900 bg-blue-50/70 border-r border-slate-200/60 border-b border-blue-200/80 tracking-tight"
+                    className="py-2 px-2 text-center font-semibold text-[#4b4d52] bg-slate-100 border-r border-slate-200 border-b border-slate-200"
                   >
                     방학 세션 출결 점수
                   </th>
 
-                  <th className="min-w-[76px] py-2 px-2 text-center font-bold border-r border-slate-200/60 bg-[#f8fafc]">
+                  <th className="min-w-[76px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
                     기본점수
                   </th>
-                  <th className="min-w-[84px] py-2 px-2 text-center font-bold text-amber-700 border-r border-slate-200/60 bg-[#f8fafc]">
+                  <th className="min-w-[84px] py-2 px-2 text-center font-semibold text-[#4b4d52] border-r border-slate-200 bg-slate-100">
                     지각
                   </th>
-                  <th className="min-w-[70px] py-2 px-2 text-center font-bold text-amber-700 border-r border-slate-200/60 bg-[#f8fafc]">
+                  <th className="min-w-[70px] py-2 px-2 text-center font-semibold text-[#4b4d52] border-r border-slate-200 bg-slate-100">
                     조퇴
                   </th>
-                  <th className="min-w-[84px] py-2 px-2 text-center font-bold text-rose-700 border-r border-slate-200/60 bg-[#f8fafc]">
+                  <th className="min-w-[84px] py-2 px-2 text-center font-semibold text-[#4b4d52] border-r border-slate-200 bg-slate-100">
                     결석
                   </th>
-                  <th className="min-w-[84px] py-2 px-2 text-center font-bold text-slate-900 border-r border-slate-200/60 bg-slate-100/60">
+                  <th className="min-w-[84px] py-2 px-2 text-center font-semibold text-[#4b4d52] border-r border-slate-200 bg-slate-100">
                     출석점수
                   </th>
 
-                  <th className="min-w-[80px] py-2 px-2 text-center font-bold border-r border-slate-200/60 bg-[#f8fafc]">
+                  <th className="min-w-[80px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
                     스터디 점수
                   </th>
-                  <th className="min-w-[84px] py-2 px-2 text-center font-bold border-r border-slate-200/60 bg-[#f8fafc]">
+                  <th className="min-w-[84px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
                     친바 참여점수
                   </th>
-                  <th className="min-w-[76px] py-2 px-2 text-center font-bold border-r border-slate-200/60 bg-[#f8fafc]">
+                  <th className="min-w-[76px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
                     홍보점수
                   </th>
-                  <th className="min-w-[88px] py-2 px-2 text-center font-bold border-r border-slate-200/60 bg-[#f8fafc]">
+                  <th className="min-w-[88px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
                     BASE 과제점수
                   </th>
-                  <th className="min-w-[76px] py-2 px-2 text-center font-bold border-r border-slate-200/60 bg-[#f8fafc]">
+                  <th className="min-w-[76px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
                     MT 참여
                   </th>
                   <th
                     rowSpan={2}
-                    className="min-w-[65px] py-3 px-2 text-center font-bold border-r border-slate-200/60 align-middle bg-[#f8fafc]"
+                    className="min-w-[65px] py-2 px-2 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100"
                   >
                     기타
                   </th>
                   <th
                     rowSpan={2}
-                    className="min-w-[88px] py-3 px-2 text-center font-bold bg-blue-100/60 text-blue-900 align-middle"
+                    className="min-w-[88px] py-2 px-2 text-center font-semibold bg-slate-100 text-[#4b4d52] align-middle"
                   >
                     중간점수
                   </th>
                 </tr>
 
                 {/* 2행: 주차(API가 내려준 주차) 및 각 컬럼 감점/안내 */}
-                <tr className="bg-[#f8fafc] border-b border-slate-200 text-xs">
+                <tr className="bg-slate-100 border-b border-slate-200 text-sm">
                   {weeks.map((w) => (
                     <th
                       key={w.weekNum}
-                      className="min-w-[70px] py-2.5 px-1 text-center border-r border-slate-200/60 bg-blue-50/20 font-bold text-slate-900 text-xs"
+                      className="min-w-[70px] py-2 px-1 text-center border-r border-slate-200 bg-slate-100 font-semibold text-[#4b4d52] text-sm"
                     >
                       {w.label}
                     </th>
                   ))}
 
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-slate-500 font-normal">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
                     10점
                   </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-amber-600 font-normal leading-tight">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight">
                     기본 -1
                     <br />
                     (3회 -4)
                   </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-amber-600 font-normal">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
                     기본 -1
                   </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-rose-600 font-normal leading-tight">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight">
                     기본 -3
                     <br />
                     무단 -4
                   </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-slate-600 font-normal bg-slate-100/50">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal bg-slate-100">
                     지각+조퇴+결석
                   </th>
 
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-slate-500 font-normal">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
                     결석 횟수 기준
                   </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-emerald-600 font-semibold">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
                     회당 +0.5
                   </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-slate-500 font-normal">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
                     컨퍼런스
                   </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-slate-500 font-normal">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
                     미제출 -0.5
                   </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-slate-500 font-normal">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
                     정규세션 동일
                   </th>
                 </tr>
@@ -590,63 +588,63 @@ export function ScoresPage() {
                 {filteredRecords.map((m) => (
                   <tr
                     key={m.id}
-                    className="hover:bg-slate-50/70 transition-colors border-b border-slate-100 text-xs"
+                    className="hover:bg-slate-50/70 transition-colors border-b border-slate-200 text-sm"
                   >
-                    <td className="py-3 px-3 text-center text-slate-600 font-normal border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
                       {m.term}기
                     </td>
-                    <td className="py-3 px-3 text-center text-slate-600 font-normal border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
                       {m.track}
                     </td>
-                    <td className="py-3 px-3 text-center font-bold text-slate-900 border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-4 px-3 text-center font-semibold text-slate-900 border-r border-slate-200 whitespace-nowrap">
                       {m.name}
                     </td>
 
                     {m.sessionWeeks.map((st, i) => (
                       <td
                         key={i}
-                        className="py-3 px-2 text-center border-r border-slate-100 font-sans"
+                        className="py-4 px-2 text-center border-r border-slate-200 font-sans"
                       >
                         {renderStatus(st)}
                       </td>
                     ))}
 
-                    <td className="py-3 px-2 text-center font-mono text-slate-700 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.baseDefaultScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono font-semibold text-amber-600 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono font-semibold text-amber-600 border-r border-slate-200">
                       {m.lateDeduction}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono font-semibold text-amber-600 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono font-semibold text-amber-600 border-r border-slate-200">
                       {m.earlyLeaveDeduction}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono font-semibold text-rose-600 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono font-semibold text-rose-600 border-r border-slate-200">
                       {m.absentDeduction}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono font-bold text-slate-900 bg-slate-50/50 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono font-semibold text-[#4b4d52] bg-slate-50/50 border-r border-slate-200">
                       {m.attendanceScore}
                     </td>
 
-                    <td className="py-3 px-2 text-center font-mono text-slate-700 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.baseStudyScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-emerald-600 font-bold border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-emerald-600 font-semibold border-r border-slate-200">
                       +{m.chinbaScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-700 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.promoScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-700 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.baseTaskScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-700 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.mtScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-500 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.etcScore}
                     </td>
 
-                    <td className="py-3 px-2 text-center font-mono font-bold text-blue-700 bg-blue-50/30">
+                    <td className="py-4 px-2 text-center font-mono font-semibold text-blue-700 bg-blue-50/30">
                       {m.baseMidScore}
                     </td>
                   </tr>
@@ -657,25 +655,25 @@ export function ScoresPage() {
 
           {/* TAB 2: ADV 방학·중간 집계 표 */}
           {activeTab === 'ADV_MID' && (
-            <table className="w-full border-collapse text-xs whitespace-nowrap min-w-[1550px]">
+            <table className="w-full border-collapse text-sm whitespace-nowrap min-w-[1550px]">
               <thead>
                 {/* 1행: 대분류 및 상단 컬럼명 */}
-                <tr className="bg-[#f8fafc] border-b border-slate-200 text-slate-700 text-xs">
+                <tr className="bg-slate-100 border-b border-slate-200 text-[#4b4d52] text-sm">
                   <th
                     rowSpan={2}
-                    className="min-w-[72px] py-3 px-3 text-center font-bold border-r border-slate-200/60 align-middle bg-[#f8fafc] whitespace-nowrap"
+                    className="min-w-[72px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
                   >
                     기수
                   </th>
                   <th
                     rowSpan={2}
-                    className="min-w-[105px] py-3 px-3 text-center font-bold border-r border-slate-200/60 align-middle bg-[#f8fafc] whitespace-nowrap"
+                    className="min-w-[105px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
                   >
                     부문
                   </th>
                   <th
                     rowSpan={2}
-                    className="min-w-[95px] py-3 px-3 text-center font-bold border-r border-slate-200/60 align-middle bg-[#f8fafc] whitespace-nowrap"
+                    className="min-w-[95px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
                   >
                     이름
                   </th>
@@ -683,100 +681,100 @@ export function ScoresPage() {
                   {/* 방학 세션 출결 주차 묶음 헤더 */}
                   <th
                     colSpan={Math.max(weeks.length, 1)}
-                    className="py-2.5 px-2 text-center font-bold text-purple-900 bg-purple-50/70 border-r border-slate-200/60 border-b border-purple-200/80 tracking-tight"
+                    className="py-2 px-2 text-center font-semibold text-[#4b4d52] bg-slate-100 border-r border-slate-200 border-b border-slate-200"
                   >
                     방학 세션 출결
                   </th>
 
-                  <th className="min-w-[88px] py-2 px-2 text-center font-bold border-r border-slate-200/60 bg-[#f8fafc]">
+                  <th className="min-w-[88px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
                     BASE 최종점수
                   </th>
-                  <th className="min-w-[84px] py-2 px-2 text-center font-bold text-amber-700 border-r border-slate-200/60 bg-[#f8fafc]">
+                  <th className="min-w-[84px] py-2 px-2 text-center font-semibold text-[#4b4d52] border-r border-slate-200 bg-slate-100">
                     지각
                   </th>
-                  <th className="min-w-[70px] py-2 px-2 text-center font-bold text-amber-700 border-r border-slate-200/60 bg-[#f8fafc]">
+                  <th className="min-w-[70px] py-2 px-2 text-center font-semibold text-[#4b4d52] border-r border-slate-200 bg-slate-100">
                     조퇴
                   </th>
-                  <th className="min-w-[84px] py-2 px-2 text-center font-bold text-rose-700 border-r border-slate-200/60 bg-[#f8fafc]">
+                  <th className="min-w-[84px] py-2 px-2 text-center font-semibold text-[#4b4d52] border-r border-slate-200 bg-slate-100">
                     결석
                   </th>
-                  <th className="min-w-[84px] py-2 px-2 text-center font-bold text-slate-900 border-r border-slate-200/60 bg-slate-100/60">
+                  <th className="min-w-[84px] py-2 px-2 text-center font-semibold text-[#4b4d52] border-r border-slate-200 bg-slate-100">
                     출석점수
                   </th>
 
-                  <th className="min-w-[84px] py-2 px-2 text-center font-bold border-r border-slate-200/60 bg-[#f8fafc]">
+                  <th className="min-w-[84px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
                     스터디 점수
                   </th>
-                  <th className="min-w-[84px] py-2 px-2 text-center font-bold border-r border-slate-200/60 bg-[#f8fafc]">
+                  <th className="min-w-[84px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
                     친바 참여점수
                   </th>
-                  <th className="min-w-[76px] py-2 px-2 text-center font-bold border-r border-slate-200/60 bg-[#f8fafc]">
+                  <th className="min-w-[76px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
                     홍보점수
                   </th>
-                  <th className="min-w-[84px] py-2 px-2 text-center font-bold border-r border-slate-200/60 bg-[#f8fafc]">
+                  <th className="min-w-[84px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
                     컨퍼런스 참여
                   </th>
-                  <th className="min-w-[76px] py-2 px-2 text-center font-bold border-r border-slate-200/60 bg-[#f8fafc]">
+                  <th className="min-w-[76px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
                     MT 참여
                   </th>
                   <th
                     rowSpan={2}
-                    className="min-w-[65px] py-3 px-2 text-center font-bold border-r border-slate-200/60 align-middle bg-[#f8fafc]"
+                    className="min-w-[65px] py-2 px-2 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100"
                   >
                     기타
                   </th>
                   <th
                     rowSpan={2}
-                    className="min-w-[88px] py-3 px-2 text-center font-bold bg-purple-100/60 text-purple-900 align-middle"
+                    className="min-w-[88px] py-2 px-2 text-center font-semibold bg-slate-100 text-[#4b4d52] align-middle"
                   >
                     중간점수
                   </th>
                 </tr>
 
                 {/* 2행: 주차(API가 내려준 주차) 및 각 컬럼 감점/안내 */}
-                <tr className="bg-[#f8fafc] border-b border-slate-200 text-xs">
+                <tr className="bg-slate-100 border-b border-slate-200 text-sm">
                   {weeks.map((w) => (
                     <th
                       key={w.weekNum}
-                      className="min-w-[70px] py-2.5 px-1 text-center border-r border-slate-200/60 bg-purple-50/20 font-bold text-slate-900 text-xs"
+                      className="min-w-[70px] py-2 px-1 text-center border-r border-slate-200 bg-slate-100 font-semibold text-[#4b4d52] text-sm"
                     >
                       {w.label}
                     </th>
                   ))}
 
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-slate-500 font-normal">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
                     -
                   </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-amber-600 font-normal leading-tight">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight">
                     기본 -1
                     <br />
                     (3회 -4)
                   </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-amber-600 font-normal">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
                     기본 -1
                   </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-rose-600 font-normal leading-tight">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight">
                     기본 -3
                     <br />
                     무단 -4
                   </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-slate-600 font-normal bg-slate-100/50">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal bg-slate-100">
                     SUM
                   </th>
 
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-slate-500 font-normal">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
                     결석 횟수 기준
                   </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-emerald-600 font-semibold">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
                     회당 +0.5
                   </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-slate-500 font-normal">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
                     컨퍼런스
                   </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-indigo-600 font-normal">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
                     출석당 1점
                   </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-slate-500 font-normal">
+                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
                     정규세션 동일
                   </th>
                 </tr>
@@ -785,63 +783,63 @@ export function ScoresPage() {
                 {filteredRecords.map((m) => (
                   <tr
                     key={m.id}
-                    className="hover:bg-slate-50/70 transition-colors border-b border-slate-100 text-xs"
+                    className="hover:bg-slate-50/70 transition-colors border-b border-slate-200 text-sm"
                   >
-                    <td className="py-3 px-3 text-center text-slate-600 font-normal border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
                       {m.term}기
                     </td>
-                    <td className="py-3 px-3 text-center text-slate-600 font-normal border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
                       {m.track}
                     </td>
-                    <td className="py-3 px-3 text-center font-bold text-slate-900 border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-4 px-3 text-center font-semibold text-slate-900 border-r border-slate-200 whitespace-nowrap">
                       {m.name}
                     </td>
 
                     {m.sessionWeeks.map((st, i) => (
                       <td
                         key={i}
-                        className="py-3 px-2 text-center border-r border-slate-100 font-sans"
+                        className="py-4 px-2 text-center border-r border-slate-200 font-sans"
                       >
                         {renderStatus(st)}
                       </td>
                     ))}
 
-                    <td className="py-3 px-2 text-center font-mono font-bold text-slate-800 bg-slate-50 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono font-semibold text-[#4b4d52] bg-slate-50 border-r border-slate-200">
                       {m.baseFinalRefScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono font-semibold text-amber-600 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono font-semibold text-amber-600 border-r border-slate-200">
                       {m.lateDeduction}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono font-semibold text-amber-600 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono font-semibold text-amber-600 border-r border-slate-200">
                       {m.earlyLeaveDeduction}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono font-semibold text-rose-600 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono font-semibold text-rose-600 border-r border-slate-200">
                       {m.absentDeduction}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono font-bold text-slate-900 bg-slate-50/50 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono font-semibold text-[#4b4d52] bg-slate-50/50 border-r border-slate-200">
                       {m.attendanceScore}
                     </td>
 
-                    <td className="py-3 px-2 text-center font-mono text-slate-700 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.advStudyScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-emerald-600 font-bold border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-emerald-600 font-semibold border-r border-slate-200">
                       +{m.chinbaScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-700 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.promoScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-indigo-600 font-bold border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-indigo-600 font-semibold border-r border-slate-200">
                       +{m.confScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-700 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.mtScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-500 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.etcScore}
                     </td>
 
-                    <td className="py-3 px-2 text-center font-mono font-bold text-purple-700 bg-purple-50/30">
+                    <td className="py-4 px-2 text-center font-mono font-semibold text-purple-700 bg-purple-50/30">
                       {m.advMidScore}
                     </td>
                   </tr>
@@ -852,59 +850,81 @@ export function ScoresPage() {
 
           {/* TAB 3: BASE 최종점수 집계 표 */}
           {activeTab === 'BASE_FINAL' && (
-            <table className="w-full border-collapse text-xs whitespace-nowrap min-w-[1400px]">
+            <table className="w-full border-collapse text-sm whitespace-nowrap min-w-[1400px]">
               <thead>
-                <tr className="bg-[#f8fafc] border-b border-slate-200 text-slate-700 text-xs">
-                  <th className="min-w-[72px] py-3.5 px-3 text-center font-bold border-r border-slate-200/60 whitespace-nowrap">
+                <tr className="bg-slate-100 border-b border-slate-200 text-[#4b4d52] text-sm">
+                  <th className="min-w-[72px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap">
                     기수
                   </th>
-                  <th className="min-w-[105px] py-3.5 px-3 text-center font-bold border-r border-slate-200/60 whitespace-nowrap">
+                  <th className="min-w-[105px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap">
                     부문
                   </th>
-                  <th className="min-w-[95px] py-3.5 px-3 text-center font-bold border-r border-slate-200/60 whitespace-nowrap">
+                  <th className="min-w-[95px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap">
                     이름
                   </th>
 
-                  <th className="min-w-[85px] py-2 px-2 text-center border-r border-slate-200/60 bg-blue-50/30">
-                    <div className="font-bold text-blue-900 text-xs leading-tight">중간점수</div>
+                  <th className="min-w-[85px] py-4 px-2 text-center border-r border-slate-200 bg-slate-100">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      중간점수
+                    </div>
                   </th>
-                  <th className="min-w-[80px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">학기세션</div>
+                  <th className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      학기세션
+                    </div>
                   </th>
-                  <th className="min-w-[80px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">과제점수</div>
+                  <th className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      과제점수
+                    </div>
                   </th>
-                  <th className="min-w-[80px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">학기스터디</div>
+                  <th className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      학기스터디
+                    </div>
                   </th>
-                  <th className="min-w-[70px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">운영진</div>
+                  <th className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">운영진</div>
                   </th>
-                  <th className="min-w-[70px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">공동세션</div>
+                  <th className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      공동세션
+                    </div>
                   </th>
-                  <th className="min-w-[70px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">기타점수</div>
+                  <th className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      기타점수
+                    </div>
                   </th>
-                  <th className="min-w-[80px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">신입모집</div>
+                  <th className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      신입모집
+                    </div>
                   </th>
 
-                  <th className="min-w-[75px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">병행</div>
+                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">병행</div>
                   </th>
-                  <th className="min-w-[75px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">병행점수</div>
+                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      병행점수
+                    </div>
                   </th>
-                  <th className="min-w-[75px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">병행출석</div>
+                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      병행출석
+                    </div>
                   </th>
-                  <th className="min-w-[75px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">병행포기</div>
+                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      병행포기
+                    </div>
                   </th>
 
-                  <th className="min-w-[90px] py-2 px-2 text-center bg-emerald-50/60 font-bold">
-                    <div className="font-bold text-emerald-900 text-xs leading-tight">최종점수</div>
+                  <th className="min-w-[90px] py-4 px-2 text-center bg-slate-100 font-semibold">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      최종점수
+                    </div>
                   </th>
                 </tr>
               </thead>
@@ -912,57 +932,57 @@ export function ScoresPage() {
                 {filteredRecords.map((m) => (
                   <tr
                     key={m.id}
-                    className="hover:bg-slate-50/70 transition-colors border-b border-slate-100 text-xs"
+                    className="hover:bg-slate-50/70 transition-colors border-b border-slate-200 text-sm"
                   >
-                    <td className="py-3 px-3 text-center text-slate-600 font-normal border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
                       {m.term}기
                     </td>
-                    <td className="py-3 px-3 text-center text-slate-600 font-normal border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
                       {m.track}
                     </td>
-                    <td className="py-3 px-3 text-center font-bold text-slate-900 border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-4 px-3 text-center font-semibold text-slate-900 border-r border-slate-200 whitespace-nowrap">
                       {m.name}
                     </td>
 
-                    <td className="py-3 px-2 text-center font-mono font-bold text-blue-700 bg-blue-50/20 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono font-semibold text-blue-700 bg-blue-50/20 border-r border-slate-200">
                       {m.baseMidScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-700 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.termSessionScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-700 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.finalTaskScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-700 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.termStudyScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-700 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.officerScore > 0 ? `+${m.officerScore}` : '0'}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-700 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.jointSessionScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-500 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.finalEtcScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-700 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.newRecruitPromoScore}
                     </td>
 
-                    <td className="py-3 px-2 text-center font-mono text-slate-500 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.parallelMidScore > 0 ? m.parallelMidScore : '-'}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-500 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.parallelScore > 0 ? m.parallelScore : '-'}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-500 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.parallelAttendance > 0 ? m.parallelAttendance : '-'}
                     </td>
-                    <td className="py-3 px-2 text-center font-bold text-slate-500 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-semibold text-[#4b4d52] border-r border-slate-200">
                       {m.parallelGiveup}
                     </td>
 
-                    <td className="py-3 px-2 text-center font-mono font-bold text-emerald-700 bg-emerald-50/40">
+                    <td className="py-4 px-2 text-center font-mono font-semibold text-emerald-700 bg-emerald-50/40">
                       {m.baseFinalScore}
                     </td>
                   </tr>
@@ -973,65 +993,83 @@ export function ScoresPage() {
 
           {/* TAB 4: ADV 최종점수 집계 표 */}
           {activeTab === 'ADV_FINAL' && (
-            <table className="w-full border-collapse text-xs whitespace-nowrap min-w-[1450px]">
+            <table className="w-full border-collapse text-sm whitespace-nowrap min-w-[1450px]">
               <thead>
-                <tr className="bg-[#f8fafc] border-b border-slate-200 text-slate-700 text-xs">
-                  <th className="min-w-[72px] py-3.5 px-3 text-center font-bold border-r border-slate-200/60 whitespace-nowrap">
+                <tr className="bg-slate-100 border-b border-slate-200 text-[#4b4d52] text-sm">
+                  <th className="min-w-[72px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap">
                     기수
                   </th>
-                  <th className="min-w-[105px] py-3.5 px-3 text-center font-bold border-r border-slate-200/60 whitespace-nowrap">
+                  <th className="min-w-[105px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap">
                     부문
                   </th>
-                  <th className="min-w-[95px] py-3.5 px-3 text-center font-bold border-r border-slate-200/60 whitespace-nowrap">
+                  <th className="min-w-[95px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap">
                     이름
                   </th>
 
-                  <th className="min-w-[85px] py-2 px-2 text-center border-r border-slate-200/60 bg-purple-50/30">
-                    <div className="font-bold text-purple-900 text-xs leading-tight">중간점수</div>
+                  <th className="min-w-[85px] py-4 px-2 text-center border-r border-slate-200 bg-slate-100">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      중간점수
+                    </div>
                   </th>
-                  <th className="min-w-[88px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">
+                  <th className="min-w-[88px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       학기세션 출석
                     </div>
                   </th>
-                  <th className="min-w-[80px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">학기스터디</div>
+                  <th className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      학기스터디
+                    </div>
                   </th>
-                  <th className="min-w-[70px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">운영진</div>
+                  <th className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">운영진</div>
                   </th>
-                  <th className="min-w-[70px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">공동세션</div>
+                  <th className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      공동세션
+                    </div>
                   </th>
-                  <th className="min-w-[70px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">기타점수</div>
+                  <th className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      기타점수
+                    </div>
                   </th>
 
-                  <th className="min-w-[88px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">
+                  <th className="min-w-[88px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       병행 중간점수
                     </div>
                   </th>
-                  <th className="min-w-[75px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">병행점수</div>
+                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      병행점수
+                    </div>
                   </th>
-                  <th className="min-w-[75px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">병행출석</div>
+                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      병행출석
+                    </div>
                   </th>
-                  <th className="min-w-[75px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">병행포기</div>
+                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      병행포기
+                    </div>
                   </th>
 
-                  <th className="min-w-[95px] py-2 px-2 text-center border-r border-slate-200/60">
-                    <div className="font-bold text-slate-800 text-xs leading-tight">
+                  <th className="min-w-[95px] py-4 px-2 text-center border-r border-slate-200">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       신입모집 홍보점수
                     </div>
                   </th>
-                  <th className="min-w-[90px] py-2 px-2 text-center border-r border-slate-200/60 bg-amber-50/50 font-bold">
-                    <div className="font-bold text-amber-900 text-xs leading-tight">최종점수</div>
+                  <th className="min-w-[90px] py-4 px-2 text-center border-r border-slate-200 bg-slate-100 font-semibold">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      최종점수
+                    </div>
                   </th>
-                  <th className="min-w-[90px] py-2 px-2 text-center bg-amber-100/40 font-bold">
-                    <div className="font-bold text-amber-900 text-xs leading-tight">상위 5명</div>
+                  <th className="min-w-[90px] py-4 px-2 text-center bg-slate-100 font-semibold">
+                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
+                      상위 5명
+                    </div>
                   </th>
                 </tr>
               </thead>
@@ -1039,66 +1077,66 @@ export function ScoresPage() {
                 {filteredRecords.map((m) => (
                   <tr
                     key={m.id}
-                    className={`hover:bg-slate-50/70 transition-colors border-b border-slate-100 text-xs ${
+                    className={`hover:bg-slate-50/70 transition-colors border-b border-slate-200 text-sm ${
                       m.isTop5 ? 'bg-amber-50/30' : ''
                     }`}
                   >
-                    <td className="py-3 px-3 text-center text-slate-600 font-normal border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
                       {m.term}기
                     </td>
-                    <td className="py-3 px-3 text-center text-slate-600 font-normal border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
                       {m.track}
                     </td>
-                    <td className="py-3 px-3 text-center font-bold text-slate-900 border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-4 px-3 text-center font-semibold text-slate-900 border-r border-slate-200 whitespace-nowrap">
                       {m.name}
                     </td>
 
-                    <td className="py-3 px-2 text-center font-mono font-bold text-purple-700 bg-purple-50/20 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono font-semibold text-purple-700 bg-purple-50/20 border-r border-slate-200">
                       {m.advMidScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-700 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.termSessionScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-700 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.termStudyScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-700 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.officerScore > 0 ? `+${m.officerScore}` : '0'}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-700 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.jointSessionScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-500 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.finalEtcScore}
                     </td>
 
-                    <td className="py-3 px-2 text-center font-mono text-slate-500 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.parallelMidScore > 0 ? m.parallelMidScore : '-'}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-500 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.parallelScore > 0 ? m.parallelScore : '-'}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-500 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.parallelAttendance > 0 ? m.parallelAttendance : '-'}
                     </td>
-                    <td className="py-3 px-2 text-center font-bold text-slate-500 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-semibold text-[#4b4d52] border-r border-slate-200">
                       {m.parallelGiveup}
                     </td>
 
-                    <td className="py-3 px-2 text-center font-mono text-slate-700 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
                       {m.newRecruitPromoScore}
                     </td>
-                    <td className="py-3 px-2 text-center font-mono font-bold text-amber-700 bg-amber-50/30 border-r border-slate-100">
+                    <td className="py-4 px-2 text-center font-mono font-semibold text-amber-700 bg-amber-50/30 border-r border-slate-200">
                       {m.advFinalScore}
                     </td>
-                    <td className="py-3 px-2 text-center">
+                    <td className="py-4 px-2 text-center">
                       {m.isTop5 ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300 shadow-2xs">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-sm font-semibold bg-amber-100 text-amber-800 border border-amber-300 shadow-2xs">
                           <Star size={11} className="fill-amber-500 text-amber-500" />
                           상위 5명
                         </span>
                       ) : (
-                        <span className="text-slate-500 font-mono">—</span>
+                        <span className="text-[#4b4d52] font-mono">—</span>
                       )}
                     </td>
                   </tr>

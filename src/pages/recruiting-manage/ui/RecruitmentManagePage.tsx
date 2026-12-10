@@ -388,7 +388,7 @@ export function RecruitmentManagePage({
               <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-red-50 text-red-600 border border-red-200">
                 {previewTerm} 신입 지원서
               </span>
-              <h1 className="text-xl font-bold text-slate-900">
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
                 BOAZ {previewTerm} 정규 부원 지원서 ({CATEGORY_META[previewTrack].label})
               </h1>
               <p className="text-xs text-slate-500">
@@ -479,16 +479,16 @@ export function RecruitmentManagePage({
 
                     {q.type === 'TABLE' ? (
                       <div className="space-y-2 overflow-x-auto">
-                        <table className="w-full text-xs border border-slate-200 rounded-lg overflow-hidden bg-white">
+                        <table className="w-full text-sm border border-slate-200 rounded-lg overflow-hidden bg-white">
                           <thead>
-                            <tr className="bg-slate-100 text-slate-700 font-semibold">
-                              <th className="text-left px-3 py-2.5 border-r border-slate-200 w-44 bg-slate-200/60">
+                            <tr className="bg-slate-100 text-[#4b4d52] font-semibold">
+                              <th className="text-left px-3 py-4 border-r border-slate-200 w-44">
                                 구분 / 항목
                               </th>
                               {q.metadata?.columns?.map((c, i) => (
                                 <th
                                   key={i}
-                                  className="text-left px-3 py-2.5 border-r border-slate-200 last:border-r-0"
+                                  className="text-left px-3 py-4 border-r border-slate-200 last:border-r-0"
                                 >
                                   {c}
                                 </th>
@@ -501,13 +501,13 @@ export function RecruitmentManagePage({
                               : ['항목 1']
                             ).map((rowLabel, rIdx) => (
                               <tr key={rIdx} className="hover:bg-slate-50/70">
-                                <td className="px-3 py-2 border-r border-slate-200 bg-slate-50 font-bold text-slate-800 text-xs font-sans">
+                                <td className="px-3 py-4 border-r border-slate-200 bg-slate-50 font-semibold text-[#4b4d52] text-sm font-sans">
                                   {rowLabel}
                                 </td>
                                 {q.metadata?.columns?.map((_, cIdx) => (
                                   <td
                                     key={cIdx}
-                                    className="px-3 py-2 border-r border-slate-200 last:border-r-0"
+                                    className="px-3 py-4 border-r border-slate-200 last:border-r-0"
                                   >
                                     <input
                                       placeholder="내용 입력..."

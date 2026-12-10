@@ -100,7 +100,7 @@ import { withoutKeys } from '@/shared/lib/object';
 // ─── 그룹 계정 관리 화면(HostsPage)과 같은 버튼·입력칸·표 스타일 ───
 /** 도구 줄의 선택 상자·검색칸. */
 const TOOLBAR_FIELD =
-  'h-9 rounded-sm border border-slate-200 bg-white text-xs font-semibold text-slate-800 shadow-2xs outline-none transition-colors hover:border-slate-300';
+  'h-9 rounded-sm border border-slate-200 bg-white text-sm font-semibold text-slate-800 shadow-2xs outline-none transition-colors hover:border-slate-300';
 /** 부문 필터처럼 여러 값 중 하나를 고르는 묶음 버튼. */
 const SEGMENT_WRAP =
   'flex items-center gap-1.5 p-1 rounded-sm bg-slate-100 border border-slate-200/80';
@@ -113,7 +113,7 @@ const MODAL_CLOSE_BTN =
   'p-1.5 rounded-sm text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer';
 /** 팝업 아래쪽 취소·확인 버튼. */
 const MODAL_CANCEL_BTN =
-  'h-9 rounded-sm px-4 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer';
+  'h-9 rounded-sm px-4 text-sm font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer';
 const MODAL_CONFIRM_BTN =
   'h-9 rounded-sm border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-50 cursor-pointer';
 /** 팝업 입력 항목의 이름과 입력칸. */
@@ -168,7 +168,7 @@ function LockedOrPlainCell({
   className: string;
   children: React.ReactNode;
 }) {
-  const base = `w-full h-8 px-2.5 border border-transparent flex items-center justify-center text-xs truncate ${className}`;
+  const base = `w-full h-8 px-2.5 border border-transparent flex items-center justify-center text-sm truncate ${className}`;
   if (!isLocked) {
     return <div className={base}>{children}</div>;
   }
@@ -289,7 +289,7 @@ function ColumnToggleButton({ label, isCollapsed, onToggle }: ColumnToggleButton
       onClick={onToggle}
       aria-expanded={!isCollapsed}
       title={isCollapsed ? `${label} 입력 열기` : `${label} 입력 닫기`}
-      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-bold transition-colors cursor-pointer hover:bg-slate-200/70"
+      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-sm font-semibold transition-colors cursor-pointer hover:bg-slate-200/70"
     >
       {isCollapsed ? (
         <ChevronRight size={13} aria-hidden="true" />
@@ -2183,7 +2183,7 @@ export function EventAttendanceManagePage({
         {/* Breadcrumb Hierarchy - Standardized matching all pages */}
         <div className="flex items-center gap-2.5">
           {subTab === 'events' ? (
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">행사 전체 목록</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">행사 전체 목록</h1>
           ) : (
             <>
               <Tooltip label="행사 전체 목록으로 돌아가기">
@@ -2541,7 +2541,7 @@ export function EventAttendanceManagePage({
               onScroll={handleTableScroll}
               className="overflow-x-auto overscroll-x-contain select-none relative"
             >
-              <table className="text-xs min-w-full w-max table-fixed border-collapse">
+              <table className="text-sm min-w-full w-max table-fixed border-collapse">
                 <colgroup>
                   <col style={{ width: `${colWidths.index || 48}px` }} />
                   {(() => {
@@ -2567,11 +2567,11 @@ export function EventAttendanceManagePage({
                   )}
                   <col style={{ width: '80px', minWidth: '80px', maxWidth: '80px' }} />
                 </colgroup>
-                <thead className="bg-slate-50/80 select-none">
-                  <tr className="border-b border-slate-200 divide-x divide-slate-200 bg-slate-100/90 text-slate-700 font-bold text-xs whitespace-nowrap h-11">
+                <thead className="bg-slate-100 select-none">
+                  <tr className="border-b border-slate-200 divide-x divide-slate-200 bg-slate-100 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-11">
                     <th
                       style={{ width: `${colWidths.index || 48}px`, minWidth: '48px' }}
-                      className="relative text-center px-2 py-2.5 text-slate-500 font-bold"
+                      className="relative text-center px-2 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
                     >
                       #
                       <div
@@ -2603,7 +2603,7 @@ export function EventAttendanceManagePage({
                               width: `${extraColWidth(cf)}px`,
                               minWidth: `${isCollapsed ? COLLAPSED_STATUS_WIDTH : 120}px`,
                             }}
-                            className="relative text-center px-2 py-2.5 text-slate-800 font-bold"
+                            className="relative text-center px-2 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
                           >
                             {isSelectColumn(cf) ? (
                               // 선택 컬럼은 눌러서 열고 닫는다. 닫으면 고른 값만 글자로 보여 준다.
@@ -2642,7 +2642,7 @@ export function EventAttendanceManagePage({
                             width: `${statusColumnWidth(column)}px`,
                             minWidth: `${isColumnCollapsed(column) ? COLLAPSED_STATUS_WIDTH : defaultStatusWidth}px`,
                           }}
-                          className="relative text-center px-2 py-2.5 text-slate-900 font-bold"
+                          className="relative text-center px-2 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
                         >
                           {/* 출결 열은 눌러서 열고 닫는다. 닫으면 고른 출결만 글자로 보여 준다. */}
                           <ColumnToggleButton
@@ -2676,7 +2676,7 @@ export function EventAttendanceManagePage({
                           {eventExtraCols.slice(0, statusColumnAt).map(renderExtraTh)}
                           <th
                             style={{ width: `${colWidths.name || 130}px`, minWidth: '110px' }}
-                            className="relative text-center px-2 py-2.5 text-slate-900 font-bold"
+                            className="relative text-center px-2 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
                           >
                             이름
                             <div
@@ -2705,7 +2705,7 @@ export function EventAttendanceManagePage({
                     {!isMemoHidden && (
                       <th
                         style={{ width: `${colWidths.memo || 240}px`, minWidth: '220px' }}
-                        className="relative text-center px-3 py-2.5 text-slate-700 font-bold"
+                        className="relative text-center px-3 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
                       >
                         비고
                       </th>
@@ -2730,14 +2730,14 @@ export function EventAttendanceManagePage({
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-200">
                   {filteredAttendees.length === 0 ? (
                     <tr>
                       <td
                         colSpan={
                           (isMemoHidden ? 3 : 4) + statusColumns.length + eventExtraCols.length
                         }
-                        className="py-16 text-center text-sm text-slate-500"
+                        className="py-16 text-center text-sm text-[#4b4d52]"
                       >
                         해당 조건의 참가자가 없습니다.
                       </td>
@@ -2763,18 +2763,18 @@ export function EventAttendanceManagePage({
                         return (
                           <td
                             key={cf.id}
-                            className="relative text-center px-2 py-1.5 h-[50px] text-slate-700"
+                            className="relative text-center px-2 py-1.5 h-[50px] text-sm text-[#4b4d52]"
                             onClick={(e) => e.stopPropagation()}
                           >
                             {isExtraColumnCollapsed(cf) ? (
                               // 닫힌 선택 컬럼: 고른 값만 글자로 보여 준다. 고르지 않았으면 -.
                               <div className="h-9 flex items-center justify-center">
                                 {val ? (
-                                  <span className="text-xs font-semibold text-slate-800">
+                                  <span className="text-sm font-semibold text-[#4b4d52]">
                                     {val}
                                   </span>
                                 ) : (
-                                  <span className="text-xs text-slate-500">-</span>
+                                  <span className="text-sm text-[#4b4d52]">-</span>
                                 )}
                               </div>
                             ) : isSelectColumn(cf) ? (
@@ -2837,9 +2837,9 @@ export function EventAttendanceManagePage({
                               <LockedOrPlainCell
                                 isLocked={isLockedCell && (isRowEditing || isInlineEditing)}
                                 onLockedClick={() => setNotice(MEMBER_LOCK_HINT)}
-                                className="text-slate-700 font-normal"
+                                className="text-[#4b4d52] font-normal"
                               >
-                                {val || <span className="text-slate-500">-</span>}
+                                {val || <span className="text-[#4b4d52]">-</span>}
                               </LockedOrPlainCell>
                             )}
                             <div
@@ -2881,11 +2881,11 @@ export function EventAttendanceManagePage({
                                     (option) => option.code === customStatusIn(att),
                                   );
                                   return picked ? (
-                                    <span className="text-xs font-semibold text-slate-800">
+                                    <span className="text-sm font-semibold text-[#4b4d52]">
                                       {picked.label}
                                     </span>
                                   ) : (
-                                    <span className="text-xs font-normal text-slate-500">미정</span>
+                                    <span className="text-sm font-normal text-[#4b4d52]">미정</span>
                                   );
                                 })()
                               ) : column.kind === 'custom' ? (
@@ -2940,10 +2940,10 @@ export function EventAttendanceManagePage({
                               ) : isCollapsed ? (
                                 // 닫힌 출결 열: 고른 출결만 글자로 보여 준다. 칸이 없으면(외부 참석자의 2차) -.
                                 current === undefined ? (
-                                  <span className="text-xs text-slate-500">-</span>
+                                  <span className="text-sm text-[#4b4d52]">-</span>
                                 ) : (
                                   <span
-                                    className={`text-xs font-semibold ${collapsedStatusTextClass(current)}`}
+                                    className={`text-sm font-semibold ${collapsedStatusTextClass(current)}`}
                                   >
                                     {statusLabelOf(eventFormat, current)}
                                   </span>
@@ -2986,7 +2986,7 @@ export function EventAttendanceManagePage({
                                   })}
                                 </div>
                               ) : (
-                                <span className="text-xs text-slate-500">-</span>
+                                <span className="text-sm text-[#4b4d52]">-</span>
                               )}
                             </div>
                             <div
@@ -3019,7 +3019,7 @@ export function EventAttendanceManagePage({
                             isRowEditing ? 'bg-slate-50/90' : 'hover:bg-slate-50/70'
                           }`}
                         >
-                          <td className="relative text-center px-3 py-2 h-[50px] text-slate-500 text-xs">
+                          <td className="relative text-center px-3 py-2 h-[50px] text-[#4b4d52] text-sm">
                             <div className="h-8 flex items-center justify-center">{idx + 1}</div>
                             <div
                               onMouseDown={(e) => handleResizeStart(e, 'index', 40)}
@@ -3044,7 +3044,7 @@ export function EventAttendanceManagePage({
                           {extraCols.slice(0, statusColumnAt).map(renderExtraCell)}
                           {/* 이름: 운영지원팀 명단처럼 출결 열 바로 앞에 둔다 */}
                           <td
-                            className="relative text-center px-2 py-1.5 h-[50px] text-slate-900"
+                            className="relative text-center px-2 py-1.5 h-[50px] text-sm text-[#4b4d52]"
                             onClick={(e) => e.stopPropagation()}
                           >
                             {isInlineEditing && !isMember ? (
@@ -3065,7 +3065,7 @@ export function EventAttendanceManagePage({
                               <LockedOrPlainCell
                                 isLocked={isMember && (isRowEditing || isInlineEditing)}
                                 onLockedClick={() => setNotice(MEMBER_LOCK_HINT)}
-                                className="font-bold text-slate-900"
+                                className="font-semibold text-slate-900"
                               >
                                 {att.name || '-'}
                               </LockedOrPlainCell>
@@ -3113,8 +3113,8 @@ export function EventAttendanceManagePage({
                                   className="w-full text-center h-8 px-2.5 text-xs rounded-sm outline-none bg-white border border-slate-300 text-slate-800 placeholder:text-slate-500 shadow-2xs"
                                 />
                               ) : (
-                                <div className="w-full h-8 px-2.5 border border-transparent flex items-center justify-center text-xs text-slate-600 truncate">
-                                  {att.memo ? att.memo : <span className="text-slate-500">-</span>}
+                                <div className="w-full h-8 px-2.5 border border-transparent flex items-center justify-center text-sm text-[#4b4d52] truncate">
+                                  {att.memo ? att.memo : <span className="text-[#4b4d52]">-</span>}
                                 </div>
                               )}
                             </td>
@@ -3787,15 +3787,15 @@ export function EventAttendanceManagePage({
                     <label className={FIELD_LABEL}>표 구성 미리보기</label>
                     {/* 컬럼 이름은 줄바꿈하지 않는다. 컬럼이 아주 많으면 미리보기 안에서 가로로 스크롤한다. */}
                     <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
-                      <table className="min-w-full w-max text-xs text-left whitespace-nowrap">
+                      <table className="min-w-full w-max text-sm text-left whitespace-nowrap">
                         <thead>
-                          <tr className="bg-slate-100/90 border-b border-slate-200 text-slate-700 text-xs font-bold">
-                            <th className="px-3 py-2 text-center w-10"></th>
+                          <tr className="bg-slate-100 border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] text-sm font-semibold">
+                            <th className="px-3 py-4 text-center w-10"></th>
                             {tableColumnsOf(editingEvent, false).map((column) =>
                               column.kind === 'field' ? (
                                 <th
                                   key={column.key}
-                                  className="px-3 py-2 whitespace-nowrap text-slate-800 font-bold"
+                                  className="px-3 py-4 whitespace-nowrap text-[#4b4d52] font-semibold"
                                 >
                                   <AutoWidthInput
                                     value={column.field.label}
@@ -3809,12 +3809,8 @@ export function EventAttendanceManagePage({
                               ) : (
                                 <th
                                   key={column.key}
-                                  className={`px-3 py-2 whitespace-nowrap ${
-                                    column.kind === 'memo'
-                                      ? 'font-normal text-slate-500'
-                                      : column.kind === 'status'
-                                        ? 'text-center font-bold text-slate-900'
-                                        : 'font-bold text-slate-900'
+                                  className={`px-3 py-4 whitespace-nowrap font-semibold text-[#4b4d52] ${
+                                    column.kind === 'status' ? 'text-center' : ''
                                   }`}
                                 >
                                   {column.label}
@@ -3824,17 +3820,17 @@ export function EventAttendanceManagePage({
                           </tr>
                         </thead>
                         <tbody>
-                          <tr className="text-slate-500">
-                            <td className="px-3 py-2 text-center text-xs">1</td>
+                          <tr className="divide-x divide-slate-200 text-[#4b4d52]">
+                            <td className="px-3 py-4 text-center text-sm">1</td>
                             {tableColumnsOf(editingEvent, false).map((column) => (
                               <td
                                 key={column.key}
-                                className={`px-3 py-2 ${
+                                className={`px-3 py-4 text-sm text-[#4b4d52] ${
                                   column.kind === 'name'
-                                    ? 'font-bold text-slate-800'
+                                    ? 'font-semibold'
                                     : column.kind === 'status'
-                                      ? 'text-center text-slate-500'
-                                      : 'text-slate-500'
+                                      ? 'text-center'
+                                      : ''
                                 }`}
                               >
                                 {column.kind === 'name' ? '홍길동' : '-'}

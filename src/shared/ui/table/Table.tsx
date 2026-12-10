@@ -60,7 +60,7 @@ export function Table({
           : 'overflow-hidden'
       } ${className}`}
     >
-      <table className={`w-full border-collapse text-xs ${tableClassName}`}>
+      <table className={`w-full border-collapse text-sm text-[#4b4d52] ${tableClassName}`}>
         {caption && <caption className="sr-only">{caption}</caption>}
         {children}
       </table>
@@ -85,7 +85,7 @@ export function TableHead({ children, isSticky = false }: TableHeadProps) {
 }
 
 export function TableBody({ children }: { children: ReactNode }) {
-  return <tbody className="divide-y divide-slate-100">{children}</tbody>;
+  return <tbody className="divide-y divide-slate-200">{children}</tbody>;
 }
 
 interface TrProps {
@@ -99,7 +99,7 @@ interface TrProps {
 export function Tr({ children, className = '', isHoverable = false }: TrProps) {
   return (
     <tr
-      className={`h-10 ${ROW_LINES} ${
+      className={`h-12 ${ROW_LINES} ${
         isHoverable ? 'transition-colors hover:bg-slate-50/70' : ''
       } ${className}`}
     >
@@ -110,8 +110,6 @@ export function Tr({ children, className = '', isHoverable = false }: TrProps) {
 
 interface ThProps extends ThHTMLAttributes<HTMLTableCellElement> {
   align?: CellAlign;
-  /** 핵심 열(활동·이름 등) 머리는 글자를 진하게 한다. 줄 머리(`scope="row"`)에는 쓰지 않는다. */
-  isKey?: boolean;
 }
 
 /**
@@ -119,7 +117,6 @@ interface ThProps extends ThHTMLAttributes<HTMLTableCellElement> {
  */
 export function Th({
   align = 'center',
-  isKey = false,
   scope = 'col',
   className = '',
   children,
@@ -127,12 +124,12 @@ export function Th({
 }: ThProps) {
   const look =
     scope === 'row'
-      ? 'px-2 py-2 font-semibold text-slate-900'
-      : `bg-slate-100/90 px-2 py-1 font-bold ${isKey ? 'text-slate-900' : 'text-slate-700'}`;
+      ? 'px-2 py-4 font-semibold text-[#4b4d52]'
+      : 'bg-slate-100 px-2 py-4 font-semibold text-[#4b4d52]';
   return (
     <th
       scope={scope}
-      className={`${look} ${ALIGN_CLASS[align]} text-xs whitespace-nowrap ${className}`}
+      className={`${look} ${ALIGN_CLASS[align]} text-sm truncate ${className}`}
       {...rest}
     >
       {children}
@@ -155,8 +152,8 @@ export function Td({
 }: TdProps) {
   return (
     <td
-      className={`px-2 py-2 text-xs ${ALIGN_CLASS[align]} ${
-        isWrapped ? 'whitespace-normal' : 'whitespace-nowrap'
+      className={`px-2 py-4 text-sm ${ALIGN_CLASS[align]} ${
+        isWrapped ? 'whitespace-normal' : 'truncate'
       } ${className}`}
       {...rest}
     >

@@ -294,7 +294,7 @@ export function FaqSection() {
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-base font-bold text-slate-900">FAQ 관리</h2>
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900">FAQ 관리</h2>
             <p className="mt-1 text-xs text-slate-500">
               사이트에 노출되는 질문과 답변, 순서를 관리합니다.
             </p>

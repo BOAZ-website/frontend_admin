@@ -248,7 +248,7 @@ export function HostsPage({
       {/* 1. 상단 타이틀 영역 */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200/80">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
             그룹 계정 관리
           </h1>
         </div>
@@ -526,7 +526,7 @@ export function HostsPage({
                       <button
                         type="button"
                         onClick={() => setShowIssueCard(false)}
-                        className="h-9 rounded-sm px-4 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                        className="h-9 rounded-sm px-4 text-sm font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
                       >
                         닫기
                       </button>
@@ -546,36 +546,41 @@ export function HostsPage({
             {/* 표: 팀 이름, (스터디 유형), 이름, 기수, 부문, 아이디, 비밀번호 재설정 */}
             <div className="w-full rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
               <div className="overflow-x-auto select-none relative">
-                <table className="w-full text-xs border-collapse">
-                  <thead className="bg-slate-50/80 select-none">
-                    <tr className="border-b border-slate-200 divide-x divide-slate-200 text-slate-700 font-semibold text-xs whitespace-nowrap h-11">
-                      <th className="text-center px-4 py-2 text-slate-700 font-bold bg-slate-100/90 min-w-[150px]">
+                <table className="w-full text-sm border-collapse">
+                  <thead className="bg-slate-100 select-none">
+                    <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap">
+                      <th className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 min-w-[150px]">
                         팀 이름
                       </th>
                       {activeCategory === 'STUDY' && (
-                        <th className="text-center px-4 py-2 text-slate-700 font-bold bg-slate-100/90 min-w-[110px]">
+                        <th className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 min-w-[110px]">
                           스터디 유형
                         </th>
                       )}
-                      <th className="text-center px-4 py-2 text-slate-900 font-bold bg-slate-100/90 w-[140px]">
+                      <th className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 w-[140px]">
                         이름
                       </th>
-                      <th className="text-center px-4 py-2 text-slate-700 font-bold bg-slate-100/90 w-[100px]">
+                      <th className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 w-[100px]">
                         기수
                       </th>
-                      <th className="text-center px-4 py-2 text-slate-700 font-bold bg-slate-100/90 w-[110px]">
+                      <th className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 w-[110px]">
                         부문
                       </th>
-                      <th className="text-center px-4 py-2 text-slate-900 font-bold bg-slate-50/80 min-w-[170px]">
+                      <th className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 min-w-[170px]">
                         아이디
                       </th>
-                      <th className="text-center px-2 py-2 min-w-[96px]">비밀번호 재설정</th>
+                      <th className="text-center px-2 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 min-w-[96px]">
+                        비밀번호 재설정
+                      </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 font-sans">
+                  <tbody className="divide-y divide-slate-200 font-sans">
                     {visibleRows.length === 0 ? (
                       <tr>
-                        <td colSpan={columnCount} className="py-8 text-center text-slate-500">
+                        <td
+                          colSpan={columnCount}
+                          className="py-8 text-center text-sm text-[#4b4d52]"
+                        >
                           진행 중인 {categoryLabel} 그룹이 없습니다.
                         </td>
                       </tr>
@@ -583,28 +588,28 @@ export function HostsPage({
                       visibleRows.map((row) => (
                         <tr
                           key={row.teamId}
-                          className="transition-colors divide-x divide-slate-200 h-[46px] hover:bg-slate-50/70"
+                          className="transition-colors divide-x divide-slate-200 h-12 hover:bg-slate-50/70"
                         >
-                          <td className="px-4 py-2 text-center text-slate-700 font-normal text-xs whitespace-nowrap">
+                          <td className="px-4 py-4 text-center text-[#4b4d52] font-normal text-sm whitespace-nowrap">
                             {row.teamTitle}
                           </td>
                           {activeCategory === 'STUDY' && (
-                            <td className="px-4 py-2 text-center text-slate-700 font-normal text-xs whitespace-nowrap">
+                            <td className="px-4 py-4 text-center text-[#4b4d52] font-normal text-sm whitespace-nowrap">
                               {studyKindLabel(row.studyKind)}
                             </td>
                           )}
-                          <td className="px-4 py-2 text-center whitespace-nowrap font-bold text-slate-900 text-xs">
+                          <td className="px-4 py-4 text-center whitespace-nowrap font-semibold text-slate-900 text-sm">
                             {row.name}
                           </td>
-                          <td className="px-4 py-2 text-center text-slate-700 font-normal text-xs whitespace-nowrap">
+                          <td className="px-4 py-4 text-center text-[#4b4d52] font-normal text-sm whitespace-nowrap">
                             {row.generation}
                           </td>
-                          <td className="px-4 py-2 text-center text-slate-700 font-normal text-xs whitespace-nowrap">
+                          <td className="px-4 py-4 text-center text-[#4b4d52] font-normal text-sm whitespace-nowrap">
                             {row.memberTrack}
                           </td>
                           {row.account ? (
                             <>
-                              <td className="px-4 py-2 text-center font-mono">
+                              <td className="px-4 py-4 text-center font-mono">
                                 <div className="flex items-center justify-center gap-1.5">
                                   <code className="px-2 py-0.5 rounded-sm bg-slate-100 text-slate-800 text-xs border border-slate-200/80">
                                     {row.account.username}
@@ -624,7 +629,7 @@ export function HostsPage({
                                   </button>
                                 </div>
                               </td>
-                              <td className="px-2 py-2 text-center whitespace-nowrap">
+                              <td className="px-2 py-4 text-center whitespace-nowrap">
                                 <PasswordResetButton
                                   name={row.name}
                                   blockReason={passwordResetBlockReasonOf(me, row.account)}
@@ -634,12 +639,12 @@ export function HostsPage({
                             </>
                           ) : (
                             <>
-                              <td className="px-4 py-2 text-center">
-                                <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">
+                              <td className="px-4 py-4 text-center">
+                                <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-sm font-semibold text-amber-700">
                                   발급 필요
                                 </span>
                               </td>
-                              <td className="px-2 py-2" />
+                              <td className="px-2 py-4" />
                             </>
                           )}
                         </tr>

@@ -256,24 +256,24 @@ export function NotificationsTab({
         )}
         {state.subscriptions && !isSubscriptionsStale && (
           <div className="overflow-hidden rounded-md border border-slate-200 bg-white">
-            <table className="w-full text-xs">
-              <thead className="bg-slate-50 text-left text-slate-500">
-                <tr>
-                  <th className="px-4 py-2 font-semibold">이메일</th>
-                  <th className="w-48 px-4 py-2 font-semibold">신청 일시</th>
-                  <th className="w-24 px-4 py-2 font-semibold">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-100 text-left text-[#4b4d52]">
+                <tr className="divide-x divide-slate-200">
+                  <th className="px-4 py-4 font-semibold">이메일</th>
+                  <th className="w-48 px-4 py-4 font-semibold">신청 일시</th>
+                  <th className="w-24 px-4 py-4 font-semibold">
                     <span className="sr-only">복사</span>
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200">
                 {shown.map((item) => (
-                  <tr key={item.id}>
-                    <td className="px-4 py-2 font-mono text-slate-800">{item.email}</td>
-                    <td className="px-4 py-2 text-slate-600">
+                  <tr key={item.id} className="divide-x divide-slate-200">
+                    <td className="px-4 py-4 font-mono text-[#4b4d52]">{item.email}</td>
+                    <td className="px-4 py-4 text-[#4b4d52]">
                       {item.created_at.replace('T', ' ')}
                     </td>
-                    <td className="px-4 py-2">
+                    <td className="px-4 py-4">
                       <Btn
                         size="xs"
                         variant="ghost"
@@ -288,7 +288,7 @@ export function NotificationsTab({
                 ))}
                 {shown.length === 0 && (
                   <tr>
-                    <td colSpan={3} className="px-4 py-8 text-center text-slate-500">
+                    <td colSpan={3} className="px-4 py-8 text-center text-[#4b4d52]">
                       {keyword ? '검색 결과가 없습니다.' : '사전 알림 신청자가 없습니다.'}
                     </td>
                   </tr>

@@ -25,7 +25,7 @@ import { NewSemesterPanel } from './NewSemesterPanel';
 type Selection = { kind: 'new' } | { kind: 'semester'; id: number } | null;
 
 const TITLE = (
-  <h1 className="text-xl font-bold tracking-tight text-slate-900">
+  <h1 className="text-2xl font-bold tracking-tight text-slate-900">
     {PAGE_LABELS['system-semesters']}
   </h1>
 );

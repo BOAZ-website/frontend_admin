@@ -93,7 +93,7 @@ const HEADER_ICON_BTN =
 // ─── 출결 화면(행사 출결·그룹 계정 관리)과 같은 입력칸·표·팝업 스타일 ───
 /** 도구 줄의 검색칸. */
 const TOOLBAR_FIELD =
-  'h-9 rounded-sm border border-slate-200 bg-white text-xs font-normal text-slate-800 outline-none transition-colors hover:border-slate-300 focus:border-slate-400';
+  'h-9 rounded-sm border border-slate-200 bg-white text-sm font-normal text-slate-800 outline-none transition-colors hover:border-slate-300 focus:border-slate-400';
 /** 팝업 안 드롭다운 버튼. 옆 입력칸(FIELD_INPUT)과 글자 크기·정렬·안쪽 여백을 맞추고 그림자를 뺀다. */
 const FIELD_SELECT =
   'h-10 w-full text-left pl-3! text-sm! font-normal! text-slate-900! shadow-none!';
@@ -525,7 +525,7 @@ export function MemberManagementPage() {
       )}
       {/* 1. 상단 제목 영역 */}
       <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-2 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-xl font-bold tracking-tight text-slate-900">동아리원 명단</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">동아리원 명단</h1>
         <div className="flex items-center gap-2">
           <Tooltip label="동아리원 추가" align="end">
             <button
@@ -659,10 +659,10 @@ export function MemberManagementPage() {
           className="overflow-hidden rounded-md border border-slate-200 bg-white"
         >
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1270px] border-collapse text-xs">
+            <table className="w-full min-w-[1270px] border-collapse text-sm">
               <thead>
-                <tr className="h-11 divide-x divide-slate-200 border-b border-slate-200 text-xs">
-                  <th className={`${TH_CLASS} w-[120px] text-slate-900`}>이름</th>
+                <tr className="h-12 divide-x divide-slate-200 border-b border-slate-200">
+                  <th className={`${TH_CLASS} w-[120px]`}>이름</th>
                   <th className={`${TH_CLASS} w-[80px]`}>기수</th>
                   {hasTrackColumn && <th className={`${TH_CLASS} w-[100px]`}>부문</th>}
                   <th className={`${TH_CLASS} w-[100px]`}>병행 부문</th>
@@ -678,17 +678,17 @@ export function MemberManagementPage() {
               </thead>
               <tbody
                 inert={isSheetSwitching}
-                className={`divide-y divide-slate-100 ${isSheetSwitching ? 'opacity-50' : ''}`}
+                className={`divide-y divide-slate-200 ${isSheetSwitching ? 'opacity-50' : ''}`}
               >
                 {tableStatus === 'error' || loadStatus !== 'ready' ? null : isLoadingRowShown ? (
                   <tr>
-                    <td colSpan={columnCount} className="py-10 text-center text-slate-500">
+                    <td colSpan={columnCount} className="py-10 text-center text-sm text-[#4b4d52]">
                       동아리원 정보를 불러오는 중입니다.
                     </td>
                   </tr>
                 ) : tableStatus === 'ready' && isPagedSheet && pageMembers?.length === 0 ? (
                   <tr>
-                    <td colSpan={columnCount} className="py-10 text-center text-slate-500">
+                    <td colSpan={columnCount} className="py-10 text-center text-sm text-[#4b4d52]">
                       {currentPage?.term == null
                         ? `${pagedSheetName} 동아리원이 없습니다.`
                         : `${currentPage.term}기 ${pagedSheetName} 동아리원이 없습니다.`}
@@ -696,12 +696,12 @@ export function MemberManagementPage() {
                   </tr>
                 ) : tableStatus === 'ready' && filteredMembers.length === 0 ? (
                   <tr>
-                    <td colSpan={columnCount} className="py-10 text-center text-slate-500">
+                    <td colSpan={columnCount} className="py-10 text-center text-sm text-[#4b4d52]">
                       <p>검색 조건에 일치하는 동아리원이 없습니다.</p>
                       <button
                         type="button"
                         onClick={() => setFilter(EMPTY_FILTER)}
-                        className="mt-2 cursor-pointer text-xs font-semibold text-slate-600 underline-offset-2 hover:text-slate-900 hover:underline"
+                        className="mt-2 cursor-pointer text-sm font-semibold text-[#4b4d52] underline-offset-2 hover:text-slate-900 hover:underline"
                       >
                         필터 초기화
                       </button>
@@ -712,38 +712,30 @@ export function MemberManagementPage() {
                     <tr
                       key={member.id}
                       id={`member-row-${member.id}`}
-                      className={`h-11 divide-x divide-slate-200 transition-colors ${
+                      className={`h-12 divide-x divide-slate-200 transition-colors ${
                         freshBadgeIds.has(member.id) ? 'bg-slate-100' : 'hover:bg-slate-50/70'
                       }`}
                     >
-                      <td className={`${TD_CLASS} font-bold text-slate-900`}>{member.name}</td>
-                      <td className={`${TD_CLASS} tabular-nums text-slate-700`}>{member.term}기</td>
-                      {hasTrackColumn && (
-                        <td className={`${TD_CLASS} text-slate-700`}>{member.track}</td>
-                      )}
-                      <td className={`${TD_CLASS} text-slate-700`}>
-                        {member.parallelTrack ?? EMPTY_CELL}
-                      </td>
+                      <td className={`${TD_CLASS} font-semibold text-slate-900`}>{member.name}</td>
+                      <td className={`${TD_CLASS} tabular-nums`}>{member.term}기</td>
+                      {hasTrackColumn && <td className={`${TD_CLASS}`}>{member.track}</td>}
+                      <td className={`${TD_CLASS}`}>{member.parallelTrack ?? EMPTY_CELL}</td>
                       {hasOperatorColumn && (
-                        <td className={`${TD_CLASS} text-slate-700`}>{operatorLabelOf(member)}</td>
+                        <td className={`${TD_CLASS}`}>{operatorLabelOf(member)}</td>
                       )}
                       {hasStatusColumn && (
                         <td className={`${TD_CLASS} ${STATUS_TEXT[member.status]}`}>
                           {CLUB_MEMBER_STATUS_LABELS[member.status]}
                         </td>
                       )}
-                      <td className={`${TD_CLASS} text-slate-600`}>{member.email || EMPTY_CELL}</td>
-                      <td className={`${TD_CLASS} tabular-nums text-slate-600`}>
-                        {member.phone || EMPTY_CELL}
-                      </td>
-                      <td className={`${TD_CLASS} tabular-nums text-slate-600`}>
+                      <td className={`${TD_CLASS}`}>{member.email || EMPTY_CELL}</td>
+                      <td className={`${TD_CLASS} tabular-nums`}>{member.phone || EMPTY_CELL}</td>
+                      <td className={`${TD_CLASS} tabular-nums`}>
                         {member.birthDate ?? EMPTY_CELL}
                       </td>
-                      <td className={`${TD_CLASS} text-slate-600`}>
-                        {member.university || EMPTY_CELL}
-                      </td>
-                      <td className={`${TD_CLASS} text-slate-600`}>{member.major || EMPTY_CELL}</td>
-                      <td className="px-2 py-2 text-center">
+                      <td className={`${TD_CLASS}`}>{member.university || EMPTY_CELL}</td>
+                      <td className={`${TD_CLASS}`}>{member.major || EMPTY_CELL}</td>
+                      <td className="px-2 py-4 text-center">
                         <div className="flex items-center justify-center gap-1">
                           <Tooltip label="정보 수정">
                             <button

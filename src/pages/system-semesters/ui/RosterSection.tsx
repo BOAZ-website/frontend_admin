@@ -48,7 +48,7 @@ const NO_PARALLEL = 'none';
 const TRACK_OPTIONS: readonly UserTrack[] = ['분석', '시각화', '엔지니어링'];
 
 const joinedMark = (isJoined: boolean) =>
-  isJoined ? <span className={O_MARK}>O</span> : <span className="text-slate-500">-</span>;
+  isJoined ? <span className={O_MARK}>O</span> : <span>-</span>;
 
 interface RosterSectionProps {
   /** 저장된 명단(새 반기 작성에서는 확인한 자동 명단). */
@@ -136,21 +136,20 @@ export function RosterSection({
       header: '#',
       size: 40,
       cell: ({ index }) => index + 1,
-      meta: { cellClassName: 'tabular-nums text-slate-500' },
+      meta: { cellClassName: 'tabular-nums' },
     },
     {
       id: 'term',
       header: '기수',
       size: 48,
       accessorFn: ({ entry }) => entry.term,
-      meta: { cellClassName: 'tabular-nums text-slate-700' },
+      meta: { cellClassName: 'tabular-nums' },
     },
     {
       id: 'track',
       header: '부문',
       size: 80,
       accessorFn: ({ entry }) => entry.track,
-      meta: { cellClassName: 'text-slate-700' },
     },
     {
       id: 'name',
@@ -159,7 +158,7 @@ export function RosterSection({
       accessorFn: ({ entry }) => entry.name,
       meta: {
         cellClassName: (row) =>
-          `font-semibold ${isExcludedRow(row) ? 'text-slate-500 line-through' : 'text-slate-900'}`,
+          `font-semibold ${isExcludedRow(row) ? 'text-slate-500 line-through' : 'text-[#4b4d52]'}`,
       },
     },
     {
@@ -174,14 +173,12 @@ export function RosterSection({
         ) : (
           KIND_LABEL[row.entry.kind]
         ),
-      meta: { cellClassName: 'text-slate-700' },
     },
     {
       id: 'status',
       header: '활동 상태',
       size: 80,
       accessorFn: ({ entry }) => CLUB_MEMBER_STATUS_LABELS[entry.memberStatus],
-      meta: { cellClassName: 'text-slate-700' },
     },
     {
       id: 'parallel',
@@ -209,7 +206,6 @@ export function RosterSection({
           />
         );
       },
-      meta: { cellClassName: 'text-slate-700' },
     },
     {
       id: 'menmen',
@@ -227,7 +223,7 @@ export function RosterSection({
       id: 'groups',
       header: '참여 그룹',
       accessorFn: ({ entry }) => entry.groups.map((group) => group.name).join(', '),
-      meta: { align: 'left', isWrapped: true, cellClassName: 'text-slate-700' },
+      meta: { align: 'left', isWrapped: true },
     },
     {
       id: 'note',
@@ -247,7 +243,7 @@ export function RosterSection({
         ) : (
           (row.entry.note ?? <span className="block text-center">-</span>)
         ),
-      meta: { align: 'left', isWrapped: true, cellClassName: 'text-slate-500' },
+      meta: { align: 'left', isWrapped: true },
     },
     ...(isReadOnly
       ? []
@@ -415,7 +411,7 @@ function RosterPicker({ inRosterIds, disabled, onAdd }: RosterPickerProps) {
           // relative: 숨긴 표 제목(sr-only)이 이 넘기는 상자 밖으로 나가 화면을 길게 만들지 않게 한다.
           className={`${TABLE_BOX} relative max-h-56 overflow-y-auto`}
         >
-          <table className="w-full table-fixed border-collapse text-xs">
+          <table className="w-full table-fixed border-collapse text-sm">
             <caption className="sr-only">명단에 더할 사람</caption>
             <colgroup>
               <col className="w-10" />
@@ -423,9 +419,9 @@ function RosterPicker({ inRosterIds, disabled, onAdd }: RosterPickerProps) {
               <col className="w-20" />
               <col className="w-28" />
             </colgroup>
-            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500">
-              <tr className="h-8 border-b border-slate-200">
-                <th scope="col" className="px-3">
+            <thead className="sticky top-0 z-10 bg-slate-100 text-sm font-semibold text-[#4b4d52]">
+              <tr className="h-12 divide-x divide-slate-200 border-b border-slate-200">
+                <th scope="col" className="px-3 py-4">
                   <input
                     type="checkbox"
                     checked={isAllChecked}
@@ -438,21 +434,21 @@ function RosterPicker({ inRosterIds, disabled, onAdd }: RosterPickerProps) {
                     className="size-4 cursor-pointer align-middle accent-slate-700 disabled:cursor-not-allowed"
                   />
                 </th>
-                <th scope="col" className="px-2 text-left font-semibold">
+                <th scope="col" className="px-2 py-4 text-left">
                   이름
                 </th>
-                <th scope="col" className="px-2 text-left font-semibold">
+                <th scope="col" className="px-2 py-4 text-left">
                   기수
                 </th>
-                <th scope="col" className="px-2 text-left font-semibold">
+                <th scope="col" className="px-2 py-4 text-left">
                   부문
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200">
               {candidates.length === 0 && (
-                <tr className="h-10">
-                  <td colSpan={4} className="px-3 text-center text-slate-500">
+                <tr className="h-12">
+                  <td colSpan={4} className="px-3 py-4 text-center text-sm text-[#4b4d52]">
                     더할 수 있는 사람이 없습니다.
                   </td>
                 </tr>
@@ -462,9 +458,9 @@ function RosterPicker({ inRosterIds, disabled, onAdd }: RosterPickerProps) {
                 <tr
                   key={c.id}
                   onClick={(event) => toggleRow(index, event.shiftKey)}
-                  className={`h-9 cursor-pointer select-none transition-colors ${checkedIds.has(c.id) ? 'bg-slate-100/70' : 'hover:bg-slate-50'}`}
+                  className={`h-12 cursor-pointer select-none divide-x divide-slate-200 transition-colors ${checkedIds.has(c.id) ? 'bg-slate-100/70' : 'hover:bg-slate-50'}`}
                 >
-                  <td className="px-3">
+                  <td className="px-3 py-4 text-sm text-[#4b4d52]">
                     <input
                       type="checkbox"
                       checked={checkedIds.has(c.id)}
@@ -478,9 +474,11 @@ function RosterPicker({ inRosterIds, disabled, onAdd }: RosterPickerProps) {
                       className="size-4 cursor-pointer align-middle accent-slate-700"
                     />
                   </td>
-                  <td className="truncate px-2 font-semibold text-slate-900">{c.name}</td>
-                  <td className="px-2 tabular-nums text-slate-600">{c.term}기</td>
-                  <td className="px-2 text-slate-600">{c.track}</td>
+                  <td className="truncate px-2 py-4 text-sm font-semibold text-slate-900">
+                    {c.name}
+                  </td>
+                  <td className="px-2 py-4 text-sm tabular-nums text-[#4b4d52]">{c.term}기</td>
+                  <td className="px-2 py-4 text-sm text-[#4b4d52]">{c.track}</td>
                 </tr>
               ))}
             </tbody>

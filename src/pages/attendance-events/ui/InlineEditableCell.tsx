@@ -24,7 +24,7 @@ export function InlineEditableCell({
   // Esc로 취소하면 이어지는 blur에서 저장하지 않는다.
   const isCancelledRef = useRef(false);
 
-  const textClass = isBold ? 'font-bold text-slate-900' : 'font-normal text-slate-700';
+  const textClass = isBold ? 'font-semibold text-slate-900' : 'font-normal text-[#4b4d52]';
 
   function startEditing() {
     setDraft(value);
@@ -59,7 +59,7 @@ export function InlineEditableCell({
             e.currentTarget.blur();
           }
         }}
-        className={`w-full h-8 px-2.5 text-center text-xs rounded-md outline-none bg-white border border-slate-300 shadow-2xs ${textClass}`}
+        className={`w-full h-8 px-2.5 text-center text-sm rounded-md outline-none bg-white border border-slate-300 shadow-2xs ${textClass}`}
       />
     );
   }
@@ -69,7 +69,7 @@ export function InlineEditableCell({
       type="button"
       onClick={startEditing}
       aria-label={`${ariaLabel} 입력`}
-      className={`w-full h-8 px-2.5 rounded-md border border-transparent text-xs truncate cursor-text transition-colors hover:border-slate-200 hover:bg-slate-50 ${textClass}`}
+      className={`w-full h-8 px-2.5 rounded-md border border-transparent text-sm truncate cursor-text transition-colors hover:border-slate-200 hover:bg-slate-50 ${textClass}`}
     >
       {value || <span className="text-slate-500">-</span>}
     </button>
