@@ -459,10 +459,7 @@ export function CurriculumSection() {
             <Plus size={13} /> 주차 추가
           </button>
           <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white p-1">
-            <label
-              htmlFor="target-step-count"
-              className="pl-2 text-[11px] font-medium text-slate-500"
-            >
+            <label htmlFor="target-step-count" className="pl-2 text-xs font-medium text-slate-500">
               총 주차 수
             </label>
             <select
@@ -481,7 +478,7 @@ export function CurriculumSection() {
               type="button"
               onClick={handleGenerateSteps}
               disabled={targetStepCount <= currentSteps.length}
-              className="rounded-md px-3 py-1.5 text-[11px] font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+              className="rounded-md px-3 py-1.5 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
               style={{ background: activeTheme.color }}
             >
               {targetStepCount}주차까지 생성
@@ -497,7 +494,7 @@ export function CurriculumSection() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
         <p>
           현재 {currentSteps.length}주차 구성
           {targetStepCount > currentSteps.length && (
@@ -545,7 +542,7 @@ export function CurriculumSection() {
             커리큘럼은 트랙별 주차 전체를 편집 후 [일괄 저장] 시 공식 홈페이지에 즉시 반영됩니다.
           </span>
         </div>
-        <span className="text-[11px] font-mono text-muted-foreground/70">
+        <span className="text-xs font-mono text-muted-foreground/70">
           총 {currentSteps.length}주차 구성
         </span>
       </div>
@@ -596,14 +593,14 @@ export function CurriculumSection() {
                 <span className="truncate text-xs text-slate-500">{step.title}</span>
                 {addedStep?.ids.includes(step.id) && (
                   <span
-                    className="rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
+                    className="rounded-full px-2 py-0.5 text-xs font-bold text-white"
                     style={{ background: activeTheme.color }}
                   >
                     새로 추가됨
                   </span>
                 )}
                 {formErrors[step.id] && (
-                  <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-600">
+                  <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-600">
                     입력 확인 필요
                   </span>
                 )}
@@ -613,7 +610,7 @@ export function CurriculumSection() {
                 <button
                   type="button"
                   onClick={() => handleInsertWeekAfter(step.stepNum)}
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-[10px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
                   title="이 주차 다음에 새 주차 삽입"
                 >
                   <Plus size={12} /> 아래에 주차 삽입
@@ -632,19 +629,19 @@ export function CurriculumSection() {
             {expandedIds.has(step.id) && (
               <div className="space-y-2.5 py-4 text-xs">
                 <div>
-                  <label className="text-[11px] text-muted-foreground block mb-1">주차 제목</label>
+                  <label className="text-xs text-muted-foreground block mb-1">주차 제목</label>
                   <input
                     value={step.title}
                     onChange={(e) => handleUpdateStep(step.id, 'title', e.target.value)}
                     className={`w-full px-3 py-2 rounded-md outline-none bg-slate-100 border text-foreground font-semibold text-xs ${formErrors[step.id]?.title ? 'border-red-400' : 'border-slate-200'}`}
                   />
                   {formErrors[step.id]?.title && (
-                    <p className="mt-1 text-[11px] text-red-600">{formErrors[step.id].title}</p>
+                    <p className="mt-1 text-xs text-red-600">{formErrors[step.id].title}</p>
                   )}
                 </div>
 
                 <div>
-                  <label className="text-[11px] text-muted-foreground block mb-1">
+                  <label className="text-xs text-muted-foreground block mb-1">
                     학습 내용 및 목표
                   </label>
                   <textarea
@@ -654,15 +651,13 @@ export function CurriculumSection() {
                     className={`w-full px-3 py-2 rounded-md outline-none bg-slate-100 border text-foreground resize-none leading-relaxed text-xs ${formErrors[step.id]?.description ? 'border-red-400' : 'border-slate-200'}`}
                   />
                   {formErrors[step.id]?.description && (
-                    <p className="mt-1 text-[11px] text-red-600">
-                      {formErrors[step.id].description}
-                    </p>
+                    <p className="mt-1 text-xs text-red-600">{formErrors[step.id].description}</p>
                   )}
                 </div>
 
                 {/* Topic Tags Input */}
                 <div>
-                  <label className="text-[11px] text-muted-foreground block mb-1">
+                  <label className="text-xs text-muted-foreground block mb-1">
                     다루는 기술 스택 / 토픽 키워드 (쉼표로 구분)
                   </label>
                   <input
@@ -681,13 +676,13 @@ export function CurriculumSection() {
                       handleUpdateStep(step.id, 'topics', parsed);
                     }}
                     placeholder="예: Python, Pandas, EDA"
-                    className="w-full px-3 py-1.5 rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground font-mono text-[11px]"
+                    className="w-full px-3 py-1.5 rounded-md outline-none bg-slate-100 border border-slate-200 text-foreground font-mono text-xs"
                   />
                   <div className="flex flex-wrap gap-1.5 mt-2">
                     {step.topics.map((t) => (
                       <span
                         key={t}
-                        className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] text-muted-foreground font-mono"
+                        className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-xs text-muted-foreground font-mono"
                       >
                         #{t}
                       </span>
@@ -729,7 +724,7 @@ export function CurriculumSection() {
                 ? `${addedStep.endStepNum}주차가 추가되었습니다.`
                 : `${addedStep.startStepNum}~${addedStep.endStepNum}주차가 한 번에 추가되었습니다.`}
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">{activeTheme.shortLabel} 커리큘럼</p>
+            <p className="mt-0.5 text-xs text-slate-500">{activeTheme.shortLabel} 커리큘럼</p>
           </div>
         </div>
       )}

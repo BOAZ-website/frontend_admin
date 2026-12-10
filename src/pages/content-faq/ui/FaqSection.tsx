@@ -369,7 +369,7 @@ export function FaqSection() {
         </div>
 
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="hidden grid-cols-[96px_52px_minmax(220px,1fr)_90px_100px_220px] gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3 text-[11px] font-bold text-slate-500 lg:grid">
+          <div className="hidden grid-cols-[96px_52px_minmax(220px,1fr)_90px_100px_220px] gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs font-bold text-slate-500 lg:grid">
             <span>카테고리</span>
             <span>순서</span>
             <span>질문</span>
@@ -390,7 +390,7 @@ export function FaqSection() {
                       className="grid cursor-pointer grid-cols-[1fr_auto] items-center gap-3 px-4 py-3.5 hover:bg-slate-50 lg:grid-cols-[96px_52px_minmax(220px,1fr)_90px_100px_220px]"
                     >
                       <span
-                        className={`hidden w-fit rounded-md border px-2 py-1 text-[11px] font-bold lg:inline-flex ${CATEGORY_STYLES[faq.category]}`}
+                        className={`hidden w-fit rounded-md border px-2 py-1 text-xs font-bold lg:inline-flex ${CATEGORY_STYLES[faq.category]}`}
                       >
                         {CATEGORY_LABELS[faq.category]}
                       </span>
@@ -400,11 +400,11 @@ export function FaqSection() {
                       <div className="min-w-0">
                         <div className="mb-1 flex gap-2 lg:hidden">
                           <span
-                            className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${CATEGORY_STYLES[faq.category]}`}
+                            className={`rounded border px-1.5 py-0.5 text-xs font-bold ${CATEGORY_STYLES[faq.category]}`}
                           >
                             {CATEGORY_LABELS[faq.category]}
                           </span>
-                          <span className="text-[11px] text-slate-400">순서 {faq.orderNum}</span>
+                          <span className="text-xs text-slate-400">순서 {faq.orderNum}</span>
                         </div>
                         <p
                           className={`truncate text-sm font-semibold ${faq.visible ? 'text-slate-900' : 'text-slate-500'}`}
@@ -413,7 +413,7 @@ export function FaqSection() {
                         </p>
                       </div>
                       <span
-                        className={`hidden w-fit items-center gap-1 rounded-full px-2 py-1 text-[11px] font-bold lg:flex ${faq.visible ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}
+                        className={`hidden w-fit items-center gap-1 rounded-full px-2 py-1 text-xs font-bold lg:flex ${faq.visible ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}
                       >
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${faq.visible ? 'bg-emerald-500' : 'bg-slate-400'}`}
@@ -475,12 +475,12 @@ export function FaqSection() {
                     {expanded && (
                       <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-4 lg:pl-[176px] lg:pr-8">
                         <div className="rounded-lg border border-slate-200 bg-white p-4">
-                          <p className="mb-2 text-[11px] font-bold text-slate-400">답변</p>
+                          <p className="mb-2 text-xs font-bold text-slate-400">답변</p>
                           <p className="whitespace-pre-wrap text-sm leading-6 text-slate-700">
                             {faq.answer}
                           </p>
                         </div>
-                        <div className="mt-2 flex justify-between text-[11px] text-slate-400 lg:hidden">
+                        <div className="mt-2 flex justify-between text-xs text-slate-400 lg:hidden">
                           <span>{faq.visible ? '사이트 노출 중' : '사이트 숨김'}</span>
                           <span>최종 수정 {faq.updatedAt}</span>
                         </div>
@@ -492,7 +492,7 @@ export function FaqSection() {
             </div>
           )}
         </div>
-        <p className="px-1 text-[11px] text-slate-400">
+        <p className="px-1 text-xs text-slate-400">
           순서는 같은 카테고리 안에서만 변경되며 실제 사이트 노출 순서에 반영됩니다.
         </p>
       </section>
@@ -546,7 +546,7 @@ export function FaqSection() {
 function Stat({ label, value, className }: { label: string; value: number; className: string }) {
   return (
     <div className={`rounded-lg px-3 py-2.5 ${className}`}>
-      <p className="text-[11px] opacity-75">{label}</p>
+      <p className="text-xs opacity-75">{label}</p>
       <p className="mt-0.5 text-base font-bold">{value}건</p>
     </div>
   );
@@ -688,7 +688,7 @@ function EditorModal({
               placeholder="예: 비전공자도 지원 가능한가요?"
               className="block w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-medium outline-none focus:border-red-300 focus:ring-2 focus:ring-red-50"
             />
-            <span className="block text-right text-[11px] font-normal text-slate-400">
+            <span className="block text-right text-xs font-normal text-slate-400">
               {faq.question.length}/120
             </span>
           </label>
@@ -702,7 +702,7 @@ function EditorModal({
               placeholder="이용자가 이해하기 쉬운 답변을 작성해 주세요."
               className="block w-full resize-none rounded-lg border border-slate-200 px-3 py-3 text-sm font-normal leading-6 outline-none focus:border-red-300 focus:ring-2 focus:ring-red-50"
             />
-            <span className="block text-right text-[11px] font-normal text-slate-400">
+            <span className="block text-right text-xs font-normal text-slate-400">
               {faq.answer.length}/1,200
             </span>
           </label>
@@ -712,7 +712,7 @@ function EditorModal({
           </div>
         </div>
         <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-6 py-4">
-          <span className="text-[11px] text-slate-400">
+          <span className="text-xs text-slate-400">
             ESC 또는 바깥 영역을 눌러 닫을 수 있습니다.
           </span>
           <div className="flex gap-2">
