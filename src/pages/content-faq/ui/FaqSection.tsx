@@ -355,7 +355,7 @@ export function FaqSection() {
               </button>
             )}
           </div>
-          <span className="text-xs font-medium text-slate-500">
+          <span className="text-xs font-normal text-slate-500">
             검색 결과 {filteredFaqs.length}건
           </span>
           {hasFilters && (
@@ -686,7 +686,7 @@ function EditorModal({
               maxLength={120}
               onChange={(event) => setFaq({ ...faq, question: event.target.value })}
               placeholder="예: 비전공자도 지원 가능한가요?"
-              className="block w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-medium outline-none focus:border-red-300 focus:ring-2 focus:ring-red-50"
+              className="block w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none focus:border-red-300 focus:ring-2 focus:ring-red-50"
             />
             <span className="block text-right text-xs font-normal text-slate-400">
               {faq.question.length}/120

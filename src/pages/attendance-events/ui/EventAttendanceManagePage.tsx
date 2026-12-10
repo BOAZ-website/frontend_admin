@@ -123,7 +123,7 @@ const FIELD_INPUT =
 /** 형식이 틀린 입력칸(빨간 테두리)과 그 아래 고치는 방법 안내. */
 const FIELD_INPUT_ERROR =
   'h-10 w-full rounded-sm border border-red-600 bg-white px-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-500';
-const FIELD_ERROR = 'mt-1 text-xs font-medium text-red-600';
+const FIELD_ERROR = 'mt-1 text-xs font-normal text-red-600';
 
 /** 출결 버튼 하나의 너비(px). 모든 출결 버튼은 값과 상관없이 같은 크기다. */
 const STATUS_BTN_WIDTH = 64;
@@ -235,7 +235,7 @@ function EventMeta({ event }: { event: AttendanceEvent }) {
 function collapsedStatusTextClass(status: AttendStatus): string {
   if (status === 'present') return 'text-emerald-600';
   if (status === 'absent') return 'text-rose-600';
-  if (status === 'unmarked') return 'text-slate-500 font-medium';
+  if (status === 'unmarked') return 'text-slate-500 font-normal';
   return 'text-slate-800';
 }
 
@@ -307,48 +307,48 @@ const MEMBER_LOCK_HINT = '회원 정보는 수정할 수 없습니다.';
 /** 출결이 아닌 선택 컬럼(뒤풀이 비용 O/X 등)의 버튼 상태. 출결 버튼과 크기는 같고 색만 중립이다. */
 const OPTION_BTN_ACTIVE = 'bg-white text-slate-900 font-bold border border-slate-300 shadow-2xs';
 const OPTION_BTN_INACTIVE =
-  'text-slate-500 hover:text-slate-700 hover:bg-white/60 border border-transparent font-medium';
+  'text-slate-500 hover:text-slate-700 hover:bg-white/60 border border-transparent font-normal';
 
 const ATTEND_STATUS_STYLES: Record<AttendStatus, { active: string; inactive: string }> = {
   present: {
     active: 'bg-[#def2e6] text-[#0f5132] font-bold border border-[#b6e3c9] shadow-2xs',
     inactive:
-      'text-slate-500 hover:text-[#0f5132] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#0f5132] hover:bg-white/60 border border-transparent font-normal',
   },
   late: {
     active: 'bg-[#fceed2] text-[#7c4a03] font-bold border border-[#f5d5a4] shadow-2xs',
     inactive:
-      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-normal',
   },
   earlyLeave: {
     active: 'bg-[#fef3c7] text-[#7c4a03] font-bold border border-[#fde68a] shadow-2xs',
     inactive:
-      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-normal',
   },
   absent: {
     active: 'bg-[#fce4e6] text-[#8a1c32] font-bold border border-[#f8b4bc] shadow-2xs',
     inactive:
-      'text-slate-500 hover:text-[#8a1c32] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#8a1c32] hover:bg-white/60 border border-transparent font-normal',
   },
   excusedAbsent: {
     active: 'bg-[#eff6ff] text-[#1e40af] font-bold border border-[#bfdbfe] shadow-2xs',
     inactive:
-      'text-slate-500 hover:text-[#1e40af] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#1e40af] hover:bg-white/60 border border-transparent font-normal',
   },
   unexcusedLate: {
     active: 'bg-[#fff7ed] text-[#c2410c] font-bold border border-[#fed7aa] shadow-2xs',
     inactive:
-      'text-slate-500 hover:text-[#c2410c] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#c2410c] hover:bg-white/60 border border-transparent font-normal',
   },
   unexcusedAbsent: {
     active: 'bg-[#fee2e2] text-[#991b1b] font-bold border border-[#fca5a5] shadow-2xs',
     inactive:
-      'text-slate-500 hover:text-[#991b1b] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#991b1b] hover:bg-white/60 border border-transparent font-normal',
   },
   unmarked: {
     active: 'bg-[#e9eef4] text-slate-800 font-bold border border-slate-300 shadow-2xs',
     inactive:
-      'text-slate-500 hover:text-slate-700 hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-slate-700 hover:bg-white/60 border border-transparent font-normal',
   },
 };
 
@@ -2316,7 +2316,7 @@ export function EventAttendanceManagePage({
       {subTab === 'live' && (
         <div className={`space-y-4 ${hasSheetTabs ? 'flex flex-1 flex-col' : ''}`}>
           {/* Clean Inline Stats Text */}
-          <div className="flex items-center gap-2.5 sm:gap-3.5 py-1 px-1 text-xs text-slate-500 flex-wrap border-b border-slate-100 pb-3 font-medium">
+          <div className="flex items-center gap-2.5 sm:gap-3.5 py-1 px-1 text-xs text-slate-500 flex-wrap border-b border-slate-100 pb-3 font-normal">
             <div className="flex items-center gap-1">
               <span>총 등록</span>
               <span className="font-bold text-slate-900 text-sm">{totalRosterCount}명</span>
@@ -2527,7 +2527,7 @@ export function EventAttendanceManagePage({
                   }}
                   placeholder="검색"
                   aria-label="참가자 검색"
-                  className={`w-44 pl-8 pr-3 font-medium placeholder:font-normal placeholder:text-slate-500 ${TOOLBAR_FIELD}`}
+                  className={`w-44 pl-8 pr-3 font-normal placeholder:font-normal placeholder:text-slate-500 ${TOOLBAR_FIELD}`}
                 />
               </div>
             </div>
@@ -2831,13 +2831,13 @@ export function EventAttendanceManagePage({
                                 value={val}
                                 onChange={(e) => updateExtraField(att.id, cf, e.target.value)}
                                 placeholder={`${cf.label}`}
-                                className="w-full text-center h-8 px-2.5 text-xs rounded-sm outline-none bg-white border border-slate-300 text-slate-800 placeholder:text-slate-500 shadow-2xs font-medium"
+                                className="w-full text-center h-8 px-2.5 text-xs rounded-sm outline-none bg-white border border-slate-300 text-slate-800 placeholder:text-slate-500 shadow-2xs font-normal"
                               />
                             ) : (
                               <LockedOrPlainCell
                                 isLocked={isLockedCell && (isRowEditing || isInlineEditing)}
                                 onLockedClick={() => setNotice(MEMBER_LOCK_HINT)}
-                                className="text-slate-700 font-medium"
+                                className="text-slate-700 font-normal"
                               >
                                 {val || <span className="text-slate-500">-</span>}
                               </LockedOrPlainCell>
@@ -2885,7 +2885,7 @@ export function EventAttendanceManagePage({
                                       {picked.label}
                                     </span>
                                   ) : (
-                                    <span className="text-xs font-medium text-slate-500">미정</span>
+                                    <span className="text-xs font-normal text-slate-500">미정</span>
                                   );
                                 })()
                               ) : column.kind === 'custom' ? (
@@ -3214,7 +3214,7 @@ export function EventAttendanceManagePage({
                     className={`-mt-px inline-flex h-14 items-center border-x px-5 text-sm whitespace-nowrap transition-colors cursor-pointer ${
                       isActive
                         ? 'border-slate-200 bg-white font-bold text-slate-900 shadow-[inset_0_-2px_0_0_var(--color-slate-900)]'
-                        : 'border-transparent font-medium text-slate-500 hover:bg-white/70 hover:text-slate-800'
+                        : 'border-transparent font-normal text-slate-500 hover:bg-white/70 hover:text-slate-800'
                     }`}
                   >
                     {sheet.label}
@@ -3811,7 +3811,7 @@ export function EventAttendanceManagePage({
                                   key={column.key}
                                   className={`px-3 py-2 whitespace-nowrap ${
                                     column.kind === 'memo'
-                                      ? 'font-medium text-slate-500'
+                                      ? 'font-normal text-slate-500'
                                       : column.kind === 'status'
                                         ? 'text-center font-bold text-slate-900'
                                         : 'font-bold text-slate-900'

@@ -81,7 +81,7 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
     <div>
       <div className="mb-1.5 flex items-center justify-between">
         <span className="text-sm font-semibold text-slate-700">
-          스터디원 <span className="font-medium text-slate-500">{value.members.length}명</span>
+          스터디원 <span className="font-normal text-slate-500">{value.members.length}명</span>
         </span>
         <span className="text-xs text-slate-500">
           스터디장: {leader ? <b className="text-slate-800">{leader.name}</b> : '미지정'}
@@ -114,7 +114,7 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
             placeholder="이름 검색"
-            className="min-w-0 flex-1 rounded-sm border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 outline-none transition-colors"
+            className="min-w-0 flex-1 rounded-sm border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-normal text-slate-900 outline-none transition-colors"
           />
           <button
             type="button"

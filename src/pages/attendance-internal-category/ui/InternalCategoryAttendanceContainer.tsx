@@ -38,7 +38,7 @@ export function InternalCategoryAttendanceContainer({
         className="flex flex-col flex-1 h-full min-h-0 space-y-3 w-full"
         header={
           <div className="flex min-h-7.5 items-center justify-between border-b border-slate-200/80 pb-3 flex-wrap gap-3 shrink-0">
-            <h2 className="text-slate-950 font-black text-lg sm:text-xl tracking-tight">
+            <h2 className="text-slate-950 font-bold text-lg sm:text-xl tracking-tight">
               {CATEGORY_TITLES[pageProps.category]}
             </h2>
           </div>

@@ -816,7 +816,7 @@ export function ArchivingSection() {
 
                         {/* Track */}
                         <td className="px-4 py-3.5 text-center">
-                          <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+                          <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-normal text-slate-600">
                             {TRACK_LABELS[item.track]}
                           </span>
                         </td>
@@ -828,7 +828,7 @@ export function ArchivingSection() {
                               linksList.map((link) => (
                                 <span
                                   key={link}
-                                  className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600"
+                                  className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-normal text-slate-600"
                                 >
                                   {LINK_LABELS[link] ?? link}
                                 </span>
@@ -900,7 +900,7 @@ export function ArchivingSection() {
               <button
                 onClick={() => setPage((current) => Math.max(1, current - 1))}
                 disabled={currentPage === 1}
-                className="px-2.5 py-1 rounded bg-white hover:bg-slate-100 text-foreground border border-slate-200 text-xs font-medium cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                className="px-2.5 py-1 rounded bg-white hover:bg-slate-100 text-foreground border border-slate-200 text-xs font-normal cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
               >
                 이전
               </button>
@@ -917,7 +917,7 @@ export function ArchivingSection() {
               <button
                 onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
                 disabled={currentPage === totalPages}
-                className="px-2.5 py-1 rounded bg-white hover:bg-slate-100 text-foreground border border-slate-200 text-xs font-medium cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                className="px-2.5 py-1 rounded bg-white hover:bg-slate-100 text-foreground border border-slate-200 text-xs font-normal cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
               >
                 다음
               </button>
@@ -978,7 +978,7 @@ export function ArchivingSection() {
                       alt={`${detailItem.title} 대표 이미지`}
                       className="h-56 w-full object-cover"
                     />
-                    <span className="absolute bottom-3 right-3 rounded-lg bg-slate-950/70 px-2.5 py-1.5 text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
+                    <span className="absolute bottom-3 right-3 rounded-lg bg-slate-950/70 px-2.5 py-1.5 text-xs font-normal text-white opacity-0 transition-opacity group-hover:opacity-100">
                       크게 보기
                     </span>
                   </button>
@@ -992,19 +992,19 @@ export function ArchivingSection() {
                   <h4 className="mb-3 text-xs font-bold text-slate-900">기본 정보</h4>
                   <dl className="grid grid-cols-2 overflow-hidden rounded-xl border border-slate-200 md:grid-cols-3">
                     <div className="border-b border-r border-slate-200 p-4 md:border-b-0">
-                      <dt className="text-xs font-medium text-slate-400">기수</dt>
+                      <dt className="text-xs font-normal text-slate-400">기수</dt>
                       <dd className="mt-1.5 text-sm font-semibold text-slate-800">
                         {detailItem.term}기
                       </dd>
                     </div>
                     <div className="border-b border-slate-200 p-4 md:border-b-0 md:border-r">
-                      <dt className="text-xs font-medium text-slate-400">트랙</dt>
+                      <dt className="text-xs font-normal text-slate-400">트랙</dt>
                       <dd className="mt-1.5 text-sm font-semibold text-slate-800">
                         {TRACK_LABELS[detailItem.track]}
                       </dd>
                     </div>
                     <div className="col-span-2 p-4 md:col-span-1">
-                      <dt className="text-xs font-medium text-slate-400">
+                      <dt className="text-xs font-normal text-slate-400">
                         {currentFieldLabels.date}
                       </dt>
                       <dd className="mt-1.5 text-sm font-semibold text-slate-800">
@@ -1013,7 +1013,7 @@ export function ArchivingSection() {
                     </div>
                     {detailItem.type === 'photo' && (
                       <div className="col-span-2 border-t border-slate-200 p-4 md:col-span-3">
-                        <dt className="text-xs font-medium text-slate-400">활동 반기</dt>
+                        <dt className="text-xs font-normal text-slate-400">활동 반기</dt>
                         <dd className="mt-1.5 text-sm font-semibold text-slate-800">
                           {detailItem.half || '—'}
                         </dd>
@@ -1052,7 +1052,7 @@ export function ArchivingSection() {
                 <button
                   type="button"
                   onClick={() => setDetailItem(null)}
-                  className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer"
+                  className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-xs font-normal text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer"
                 >
                   닫기
                 </button>
@@ -1164,7 +1164,7 @@ export function ArchivingSection() {
                       className={`w-full rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 hover:border-slate-400 hover:bg-slate-100 transition-all flex flex-col items-center justify-center gap-1.5 cursor-pointer ${isNew ? 'h-52' : 'h-36'}`}
                     >
                       <Upload size={18} className="text-muted-foreground" />
-                      <p className="text-xs font-medium text-foreground">클릭하여 이미지 업로드</p>
+                      <p className="text-xs font-normal text-foreground">클릭하여 이미지 업로드</p>
                       <p className="text-xs text-muted-foreground">
                         목록과 상세 화면의 대표 이미지로 사용됩니다.
                       </p>
@@ -1193,7 +1193,7 @@ export function ArchivingSection() {
                         setFormErrors((prev) => ({ ...prev, title: '' }))
                       )}
                       placeholder={`${currentFieldLabels.title}을 입력해 주세요`}
-                      className={`w-full px-3 py-2 rounded-md outline-none bg-slate-100 border text-foreground placeholder:text-muted-foreground/50 font-medium ${formErrors.title ? 'border-red-400' : 'border-slate-200'}`}
+                      className={`w-full px-3 py-2 rounded-md outline-none bg-slate-100 border text-foreground placeholder:text-muted-foreground/50 font-normal ${formErrors.title ? 'border-red-400' : 'border-slate-200'}`}
                     />
                     {formErrors.title && (
                       <p className="mt-1 text-xs text-red-600">{formErrors.title}</p>
@@ -1436,7 +1436,7 @@ export function ArchivingSection() {
                         }
                         className="rounded accent-blue-600 cursor-pointer w-4 h-4"
                       />
-                      <span className="text-xs text-foreground font-medium">사이트에 노출</span>
+                      <span className="text-xs text-foreground font-normal">사이트에 노출</span>
                     </label>
                   </div>
                 </div>
@@ -1447,7 +1447,7 @@ export function ArchivingSection() {
                 {!isNew && (
                   <button
                     onClick={handleDelete}
-                    className="mr-auto px-4 py-2.5 rounded-lg text-xs font-medium text-red-600 hover:bg-red-50 border border-red-200 transition-all cursor-pointer"
+                    className="mr-auto px-4 py-2.5 rounded-lg text-xs font-normal text-red-600 hover:bg-red-50 border border-red-200 transition-all cursor-pointer"
                   >
                     삭제
                   </button>
@@ -1455,7 +1455,7 @@ export function ArchivingSection() {
                 <button
                   type="button"
                   onClick={handleCloseEditor}
-                  className="px-5 py-2.5 rounded-lg text-xs font-medium text-slate-600 hover:text-foreground bg-white border border-slate-300 transition-all cursor-pointer"
+                  className="px-5 py-2.5 rounded-lg text-xs font-normal text-slate-600 hover:text-foreground bg-white border border-slate-300 transition-all cursor-pointer"
                 >
                   취소
                 </button>
@@ -1522,7 +1522,7 @@ export function ArchivingSection() {
             <div className="flex justify-end pt-2">
               <button
                 onClick={() => setShowPayloadModal(false)}
-                className="px-4 py-2 rounded-md text-xs font-medium bg-slate-100 hover:bg-white/20 text-white"
+                className="px-4 py-2 rounded-md text-xs font-normal bg-slate-100 hover:bg-white/20 text-white"
               >
                 닫기
               </button>
@@ -1550,7 +1550,7 @@ export function ArchivingSection() {
               <span>아카이빙 이미지 원본</span>
               <button
                 onClick={() => setLightboxUrl(null)}
-                className="px-3 py-1 rounded bg-white/20 hover:bg-white/30 text-white font-medium cursor-pointer"
+                className="px-3 py-1 rounded bg-white/20 hover:bg-white/30 text-white font-normal cursor-pointer"
               >
                 닫기
               </button>
@@ -1562,7 +1562,7 @@ export function ArchivingSection() {
       {toast && (
         <div
           role="status"
-          className="fixed right-6 top-20 z-70 flex max-w-sm items-center gap-4 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-xl"
+          className="fixed right-6 top-20 z-70 flex max-w-sm items-center gap-4 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm font-normal text-white shadow-xl"
         >
           <span>{toast}</span>
           {visibilityUndo && (

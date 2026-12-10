@@ -434,7 +434,7 @@ export function HostsPage({
                                   }`}
                                 >
                                   <span className="truncate">{row.teamTitle}</span>
-                                  <span className="shrink-0 text-xs font-medium text-slate-500">
+                                  <span className="shrink-0 text-xs font-normal text-slate-500">
                                     {activeCategory === 'STUDY'
                                       ? studyKindLabel(row.studyKind)
                                       : row.track}
@@ -585,21 +585,21 @@ export function HostsPage({
                           key={row.teamId}
                           className="transition-colors divide-x divide-slate-200 h-[46px] hover:bg-slate-50/70"
                         >
-                          <td className="px-4 py-2 text-center text-slate-700 font-medium text-xs whitespace-nowrap">
+                          <td className="px-4 py-2 text-center text-slate-700 font-normal text-xs whitespace-nowrap">
                             {row.teamTitle}
                           </td>
                           {activeCategory === 'STUDY' && (
-                            <td className="px-4 py-2 text-center text-slate-700 font-medium text-xs whitespace-nowrap">
+                            <td className="px-4 py-2 text-center text-slate-700 font-normal text-xs whitespace-nowrap">
                               {studyKindLabel(row.studyKind)}
                             </td>
                           )}
                           <td className="px-4 py-2 text-center whitespace-nowrap font-bold text-slate-900 text-xs">
                             {row.name}
                           </td>
-                          <td className="px-4 py-2 text-center text-slate-700 font-medium text-xs whitespace-nowrap">
+                          <td className="px-4 py-2 text-center text-slate-700 font-normal text-xs whitespace-nowrap">
                             {row.generation}
                           </td>
-                          <td className="px-4 py-2 text-center text-slate-700 font-medium text-xs whitespace-nowrap">
+                          <td className="px-4 py-2 text-center text-slate-700 font-normal text-xs whitespace-nowrap">
                             {row.memberTrack}
                           </td>
                           {row.account ? (

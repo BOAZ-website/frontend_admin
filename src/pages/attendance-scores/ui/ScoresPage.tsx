@@ -154,7 +154,7 @@ export function ScoresPage() {
   const renderStatus = (st: DisplayStatus) => {
     switch (st) {
       case '출석':
-        return <span className="text-emerald-600 font-medium">출석</span>;
+        return <span className="text-emerald-600 font-normal">출석</span>;
       case '비대면':
         return <span className="text-indigo-600 font-bold">비대면</span>;
       case '지각':
@@ -164,7 +164,7 @@ export function ScoresPage() {
       case '결석':
         return <span className="text-rose-600 font-bold">결석</span>;
       case '인정결석':
-        return <span className="text-blue-600 font-medium">인정결석</span>;
+        return <span className="text-blue-600 font-normal">인정결석</span>;
       case '미정':
       default:
         return <span className="text-slate-500 font-normal">미정</span>;
@@ -353,7 +353,7 @@ export function ScoresPage() {
     <div className="space-y-4">
       {/* 0. 상단 페이지 제목 영역 */}
       <div className="flex items-center justify-between">
-        <h2 className="text-slate-950 font-black text-lg sm:text-xl tracking-tight">
+        <h2 className="text-slate-950 font-bold text-lg sm:text-xl tracking-tight">
           출결 점수 집계
         </h2>
       </div>
@@ -400,7 +400,7 @@ export function ScoresPage() {
 
           {/* 기수 토글 필터 (API 연동: 26기, 27기 등) */}
           <div className="flex items-center gap-1.5 text-xs">
-            <span className="text-slate-500 font-medium">기수:</span>
+            <span className="text-slate-500 font-normal">기수:</span>
             <div className="inline-flex items-center p-0.5 rounded-md bg-slate-100 border border-slate-200">
               <button
                 onClick={() => {
@@ -437,7 +437,7 @@ export function ScoresPage() {
 
           {/* 부문 토글 필터 */}
           <div className="flex items-center gap-1.5 text-xs">
-            <span className="text-slate-500 font-medium">부문:</span>
+            <span className="text-slate-500 font-normal">부문:</span>
             <div className="inline-flex items-center p-0.5 rounded-md bg-slate-100 border border-slate-200">
               {(['ALL', '분석', '엔지니어링', '시각화'] as const).map((tr) => (
                 <button
@@ -565,7 +565,7 @@ export function ScoresPage() {
                     <br />
                     무단 -4
                   </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-slate-600 font-medium bg-slate-100/50">
+                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-slate-600 font-normal bg-slate-100/50">
                     지각+조퇴+결석
                   </th>
 
@@ -592,10 +592,10 @@ export function ScoresPage() {
                     key={m.id}
                     className="hover:bg-slate-50/70 transition-colors border-b border-slate-100 text-xs"
                   >
-                    <td className="py-3 px-3 text-center text-slate-600 font-medium border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-3 px-3 text-center text-slate-600 font-normal border-r border-slate-100 whitespace-nowrap">
                       {m.term}기
                     </td>
-                    <td className="py-3 px-3 text-center text-slate-600 font-medium border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-3 px-3 text-center text-slate-600 font-normal border-r border-slate-100 whitespace-nowrap">
                       {m.track}
                     </td>
                     <td className="py-3 px-3 text-center font-bold text-slate-900 border-r border-slate-100 whitespace-nowrap">
@@ -760,7 +760,7 @@ export function ScoresPage() {
                     <br />
                     무단 -4
                   </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-slate-600 font-medium bg-slate-100/50">
+                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-slate-600 font-normal bg-slate-100/50">
                     SUM
                   </th>
 
@@ -773,7 +773,7 @@ export function ScoresPage() {
                   <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-slate-500 font-normal">
                     컨퍼런스
                   </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-indigo-600 font-medium">
+                  <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-indigo-600 font-normal">
                     출석당 1점
                   </th>
                   <th className="py-2 px-1 text-center border-r border-slate-200/60 text-xs text-slate-500 font-normal">
@@ -787,10 +787,10 @@ export function ScoresPage() {
                     key={m.id}
                     className="hover:bg-slate-50/70 transition-colors border-b border-slate-100 text-xs"
                   >
-                    <td className="py-3 px-3 text-center text-slate-600 font-medium border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-3 px-3 text-center text-slate-600 font-normal border-r border-slate-100 whitespace-nowrap">
                       {m.term}기
                     </td>
-                    <td className="py-3 px-3 text-center text-slate-600 font-medium border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-3 px-3 text-center text-slate-600 font-normal border-r border-slate-100 whitespace-nowrap">
                       {m.track}
                     </td>
                     <td className="py-3 px-3 text-center font-bold text-slate-900 border-r border-slate-100 whitespace-nowrap">
@@ -914,10 +914,10 @@ export function ScoresPage() {
                     key={m.id}
                     className="hover:bg-slate-50/70 transition-colors border-b border-slate-100 text-xs"
                   >
-                    <td className="py-3 px-3 text-center text-slate-600 font-medium border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-3 px-3 text-center text-slate-600 font-normal border-r border-slate-100 whitespace-nowrap">
                       {m.term}기
                     </td>
-                    <td className="py-3 px-3 text-center text-slate-600 font-medium border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-3 px-3 text-center text-slate-600 font-normal border-r border-slate-100 whitespace-nowrap">
                       {m.track}
                     </td>
                     <td className="py-3 px-3 text-center font-bold text-slate-900 border-r border-slate-100 whitespace-nowrap">
@@ -1043,10 +1043,10 @@ export function ScoresPage() {
                       m.isTop5 ? 'bg-amber-50/30' : ''
                     }`}
                   >
-                    <td className="py-3 px-3 text-center text-slate-600 font-medium border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-3 px-3 text-center text-slate-600 font-normal border-r border-slate-100 whitespace-nowrap">
                       {m.term}기
                     </td>
-                    <td className="py-3 px-3 text-center text-slate-600 font-medium border-r border-slate-100 whitespace-nowrap">
+                    <td className="py-3 px-3 text-center text-slate-600 font-normal border-r border-slate-100 whitespace-nowrap">
                       {m.track}
                     </td>
                     <td className="py-3 px-3 text-center font-bold text-slate-900 border-r border-slate-100 whitespace-nowrap">
