@@ -6,7 +6,6 @@ import {
   ExternalLink,
   Pencil,
   RefreshCw,
-  Search,
   Trash2,
   Upload,
   ZoomIn,
@@ -16,6 +15,7 @@ import { useDialogKeyboard } from '@/shared/lib/useDialogKeyboard';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { DIALOG_CANCEL_BTN, DIALOG_PRIMARY_BTN } from '@/shared/ui/dialog/dialogStyles';
+import { SearchInput } from '@/shared/ui/SearchInput';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import {
@@ -574,11 +574,12 @@ export function ArchivingSection() {
         }))}
         value={activeTab}
         onChange={handleTabChange}
+        trailing={<CreateButton label={`새 ${tabLabels[activeTab]}`} onClick={handleNewItem} />}
       />
 
       {/* ─── Filter Bar ─── */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-1 flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {activeTab !== 'photo' && (
             <FilterDropdown<string>
               ariaLabel="트랙 필터"
@@ -634,24 +635,13 @@ export function ArchivingSection() {
             onChange={setSelectedVisibility}
           />
 
-          {/* Search Box: SearchInput은 너비가 w-44로 고정이라 긴 안내 문구가 잘려 모양만 맞춘다. */}
-          <div className="relative w-60 shrink-0">
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={searchPlaceholder[activeTab]}
-              className="h-9 w-full rounded-sm border border-slate-200 bg-white pl-8 pr-3 text-sm font-normal text-slate-800 shadow-2xs outline-none transition-colors placeholder:font-normal placeholder:text-slate-500 hover:border-slate-300 focus:border-slate-400"
-            />
-            <Search
-              size={13}
-              aria-hidden="true"
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
-            />
-          </div>
+          <SearchInput
+            ariaLabel={searchPlaceholder[activeTab]}
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder={searchPlaceholder[activeTab]}
+          />
         </div>
-
-        <CreateButton label={`새 ${tabLabels[activeTab]}`} onClick={handleNewItem} />
       </div>
 
       {/* ─── Full-width archive list ─── */}

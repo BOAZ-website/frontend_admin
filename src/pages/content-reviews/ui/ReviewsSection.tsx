@@ -150,8 +150,8 @@ export function ReviewsSection() {
   return (
     <div className="space-y-4">
       {/* ─── Top Filter Bar ─── */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2.5 flex-1 min-w-[320px]">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <FilterDropdown<string>
             ariaLabel="트랙 필터"
             title="전체 트랙"

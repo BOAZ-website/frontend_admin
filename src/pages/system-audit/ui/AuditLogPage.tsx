@@ -1,8 +1,9 @@
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { AUDIT_ACTIONS, AUDIT_CATEGORIES } from '@/entities/audit-log/model/types';
 import { PAGE_LABELS } from '@/shared/config/pageLabels';
 import { twoDigitYearOf } from '@/shared/lib/date';
+import { SearchInput } from '@/shared/ui/SearchInput';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SplitListItem, SplitView } from '@/shared/ui/SplitView';
 import {
@@ -25,9 +26,6 @@ const X_MARK = 'font-mono text-sm font-bold text-red-600';
 /** 표에 보이는 열 수(전체 기록과 탭별 기록이 같다). */
 const COLUMN_COUNT = 7;
 
-/** 도구 줄의 입력칸(검색). 동아리원 관리의 검색칸과 같은 모양이다. */
-const TOOLBAR_FIELD =
-  'h-9 rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none transition-colors hover:border-slate-300';
 /** 쪽 번호 버튼. 지금 쪽은 진한 굵은 글자로만 구분한다. */
 const PAGE_NUMBER_BTN =
   'inline-flex h-8 min-w-8 cursor-pointer items-center justify-center px-2 text-xs tabular-nums transition-colors';
@@ -129,20 +127,11 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
               </button>
             </p>
           )}
-          <div className="relative">
-            <Search
-              size={13}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              aria-hidden="true"
-            />
-            <input
-              value={filter.q}
-              onChange={(event) => view.handleChangeFilter({ q: event.target.value })}
-              placeholder="검색"
-              aria-label="수행자, 대상, 액션 검색"
-              className={`w-44 pl-8 placeholder:font-normal placeholder:text-slate-500 ${TOOLBAR_FIELD}`}
-            />
-          </div>
+          <SearchInput
+            ariaLabel="수행자, 대상, 액션 검색"
+            value={filter.q}
+            onChange={(q) => view.handleChangeFilter({ q })}
+          />
         </div>
 
         {error && (
