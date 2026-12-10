@@ -71,7 +71,8 @@ const idOf = (value: string | undefined, key: string): number => parsePositiveIn
 // ── 값 읽기: 형식이 틀리면 400 INVALID_INPUT_VALUE ──────────────────
 
 function positiveInt(value: unknown, key: string): number {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
+  // 안전한 정수만 받는다. 그보다 큰 값은 다음 순서 번호(+1)를 계산해도 같은 값이 되기 때문이다.
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
     throw invalidInput(`${key} 값은 양의 정수여야 합니다.`);
   }
   return value;
@@ -130,14 +131,14 @@ type Parse<T> = (value: unknown, key: string) => T;
 
 /**
  * 요청 본문에서 값을 읽는 함수 묶음. current는 수정할 때의 지금 값이다(등록이면 없다).
- *   · required: 보낸 값이 없으면 지금 값을 쓰고, 지금 값도 없으면(등록) 400이다.
+ *   · required: 키가 없으면 지금 값을 쓰고, 지금 값도 없으면(등록) 400이다. null은 값으로 보고 거절한다.
  *   · nullable: 키가 없으면 지금 값을 두고, null을 보내면 지운다.
  */
 function reader(input: Body) {
   const sent = (key: string) => input[key] !== undefined && input[key] !== null;
   return {
     required<T>(key: string, parse: Parse<T>, current: T | undefined): T {
-      if (sent(key)) return parse(input[key], key);
+      if (input[key] !== undefined) return parse(input[key], key);
       if (current === undefined) throw invalidInput(`${key} 값이 필요합니다.`);
       return current;
     },
@@ -222,6 +223,18 @@ const idList = (id: unknown): string[] => (id === undefined || id === null ? [] 
 const recruitmentOfQuestion = ({ db, params }: MockRequest): string[] =>
   idList(findQuestion(db, Number(params.questionId))?.recruitmentId);
 
+/** 본문의 recruitment_id를 감사 대상으로 읽는다. 본문이 객체가 아니면 빈 목록이다(본문 검증은 권한 검사 뒤 핸들러가 한다). */
+const recruitmentOfBody = ({ body }: MockRequest): string[] =>
+  typeof body === 'object' && body !== null && !Array.isArray(body)
+    ? idList((body as Body).recruitment_id)
+    : [];
+
+/** 경로의 공고 id를 핸들러가 읽는 숫자(0x2 → 2)와 같은 문자열로 바꾼다. 숫자가 아니면 빈 목록이다. */
+const recruitmentOfPath = ({ params }: MockRequest): string[] => {
+  const id = Number(params.id);
+  return Number.isInteger(id) && id > 0 ? [String(id)] : [];
+};
+
 const changedFields: RouteAudit['detail'] = ({ body }) => ({ fields: Object.keys(readBody(body)) });
 
 const recruitmentAudit = (
@@ -256,9 +269,7 @@ export const recruitmentRoutes: MockRoute[] = [
     pattern: `${BASE}/questions`,
     summary:
       '문항 여러 개 등록 { recruitment_id, questions[] }. 하나라도 거절되면 모두 등록되지 않는다. 없는 공고 404, 라벨·순서 번호 중복 409, 유형에 맞는 값 없음 400',
-    audit: recruitmentAudit('RECRUITMENT_UPDATE', ({ body }) =>
-      idList(readBody(body).recruitment_id),
-    ),
+    audit: recruitmentAudit('RECRUITMENT_UPDATE', recruitmentOfBody),
     handler: ({ db, body }): QuestionIdsResponse => {
       requireAny(db, 'RECRUITMENT_NOTICE_WRITE');
       const input = readBody(body);
@@ -350,7 +361,7 @@ export const recruitmentRoutes: MockRoute[] = [
     pattern: `${BASE}/:id`,
     summary:
       '모집 공고 수정. 보낸 값만 바뀌고 brochure_url은 null로 지운다. 없는 공고 404, 기수 중복 409',
-    audit: recruitmentAudit('RECRUITMENT_UPDATE', ({ params }) => idList(params.id), {
+    audit: recruitmentAudit('RECRUITMENT_UPDATE', recruitmentOfPath, {
       detail: changedFields,
       compareTable: 'recruitment',
     }),
@@ -367,7 +378,7 @@ export const recruitmentRoutes: MockRoute[] = [
     method: 'DELETE',
     pattern: `${BASE}/:id`,
     summary: '모집 공고 삭제. 없는 공고 404, 문항이나 지원자가 있는 공고 400',
-    audit: recruitmentAudit('RECRUITMENT_DELETE', ({ params }) => idList(params.id)),
+    audit: recruitmentAudit('RECRUITMENT_DELETE', recruitmentOfPath),
     handler: ({ db, params }): void => {
       requireAny(db, 'RECRUITMENT_NOTICE_WRITE');
       const id = idOf(params.id, 'id');

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Copy, RotateCcw, Save, Search, Trash2 } from 'lucide-react';
 
 import { useSubscriptions } from '@/entities/recruitment/model/useSubscriptions';
-import type { Recruitment } from '@/entities/recruitment/model/types';
+import type { RecruitmentsState } from '@/entities/recruitment/model/useRecruitments';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { Btn } from '@/shared/ui/Btn';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
@@ -34,7 +34,8 @@ const minuteOf = (dateTime: string) => dateTime.slice(0, 16).replace('T', ' ');
 
 function readSavedTemplate(): string {
   try {
-    return localStorage.getItem(TEMPLATE_STORAGE_KEY) || DEFAULT_TEMPLATE;
+    // 빈 양식도 저장한 값이다. 키가 없을 때만 기본 문구를 쓴다.
+    return localStorage.getItem(TEMPLATE_STORAGE_KEY) ?? DEFAULT_TEMPLATE;
   } catch {
     return DEFAULT_TEMPLATE;
   }
@@ -51,20 +52,30 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 interface NotificationsTabProps {
-  /** 기수가 큰 순서. 맨 앞 공고의 기수·접수 기간으로 양식을 채운다. */
-  recruitments: Recruitment[] | null;
+  /** 공고 목록과 읽기 상태. 기수가 큰 순서의 맨 앞 공고로 양식을 채운다. */
+  recruitmentsState: RecruitmentsState;
+  /** 저장하지 않은 편집 문구. 탭을 벗어나도 남도록 부모가 들고 있고, null이면 저장된 양식을 쓴다. */
+  draft: string | null;
+  onDraftChange: (draft: string | null) => void;
   onToast: (message: string) => void;
 }
 
 /** 사전 알림 명단(REC-ALM). 명단 확인·전체 삭제, 안내 문구 편집·복사. 발송은 운영진이 외부에서 한다. */
-export function NotificationsTab({ recruitments, onToast }: NotificationsTabProps) {
+export function NotificationsTab({
+  recruitmentsState,
+  draft,
+  onDraftChange,
+  onToast,
+}: NotificationsTabProps) {
   const state = useSubscriptions();
   const [savedTemplate, setSavedTemplate] = useState(readSavedTemplate);
-  const [template, setTemplate] = useState(savedTemplate);
+  const template = draft ?? savedTemplate;
   const [query, setQuery] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const latest = recruitments?.[0];
+  // 다시 읽는 중이거나 읽지 못했으면 이전 공고 값을 쓰지 않는다.
+  const isRecruitmentsStale = recruitmentsState.isLoading || recruitmentsState.error !== null;
+  const latest = isRecruitmentsStale ? undefined : recruitmentsState.recruitments?.[0];
   const message = latest
     ? fillMessageTemplate(template, {
         term: String(latest.term),
@@ -72,7 +83,11 @@ export function NotificationsTab({ recruitments, onToast }: NotificationsTabProp
         end_date: minuteOf(latest.end_date),
       })
     : template;
-  const subscriptions = state.subscriptions ?? [];
+  // 삭제 뒤 재조회가 끝나기 전이나 실패한 뒤에는 이전 명단을 보이거나 복사하지 않는다.
+  const isSubscriptionsStale = state.isLoading || state.error !== null;
+  const subscriptions = isSubscriptionsStale ? [] : (state.subscriptions ?? []);
+  // 공고 값을 못 채워 {변수}가 남은 문구는 그대로 보내면 안 되므로 복사하지 않는다.
+  const hasUnfilledVariable = /\{\w+\}/.test(message);
   const keyword = query.trim().toLowerCase();
   const shown = keyword
     ? subscriptions.filter((item) => item.email.toLowerCase().includes(keyword))
@@ -86,6 +101,7 @@ export function NotificationsTab({ recruitments, onToast }: NotificationsTabProp
       return;
     }
     setSavedTemplate(template);
+    onDraftChange(null);
     onToast('지금 양식을 기본 양식으로 저장했습니다.');
   };
 
@@ -128,7 +144,7 @@ export function NotificationsTab({ recruitments, onToast }: NotificationsTabProp
               <Btn size="xs" variant="outline" onClick={handleSaveTemplate}>
                 <Save size={12} /> 기본 양식으로 저장
               </Btn>
-              <Btn size="xs" variant="ghost" onClick={() => setTemplate(savedTemplate)}>
+              <Btn size="xs" variant="ghost" onClick={() => onDraftChange(null)}>
                 <RotateCcw size={12} /> 기본 양식 복원
               </Btn>
             </div>
@@ -139,7 +155,7 @@ export function NotificationsTab({ recruitments, onToast }: NotificationsTabProp
               <button
                 key={variable.tag}
                 type="button"
-                onClick={() => setTemplate(`${template}${variable.tag}`)}
+                onClick={() => onDraftChange(`${template}${variable.tag}`)}
                 className="cursor-pointer rounded-sm border border-slate-200 px-2 py-1 font-mono text-xs text-slate-700 hover:bg-slate-50"
               >
                 {variable.tag} {variable.description}
@@ -150,7 +166,7 @@ export function NotificationsTab({ recruitments, onToast }: NotificationsTabProp
             id="notify-template"
             rows={10}
             value={template}
-            onChange={(event) => setTemplate(event.target.value)}
+            onChange={(event) => onDraftChange(event.target.value)}
             className={`${FIELD_INPUT} h-auto py-2 text-xs leading-relaxed`}
           />
         </div>
@@ -160,6 +176,7 @@ export function NotificationsTab({ recruitments, onToast }: NotificationsTabProp
             <p className="text-sm font-bold text-slate-900">보낼 문구 미리보기</p>
             <Btn
               size="xs"
+              disabled={hasUnfilledVariable}
               onClick={async () => {
                 if (await copyText(message)) onToast('안내 문구를 복사했습니다.');
               }}
@@ -170,8 +187,16 @@ export function NotificationsTab({ recruitments, onToast }: NotificationsTabProp
           <p className="text-xs text-slate-500">
             {latest
               ? `제${latest.term}기 공고의 기수·접수 기간으로 채웠습니다.`
-              : '등록된 모집 공고가 없어 변수를 채우지 못했습니다.'}
+              : recruitmentsState.isLoading
+                ? '모집 공고를 불러오는 중입니다.'
+                : recruitmentsState.error
+                  ? '모집 공고를 불러오지 못해 변수를 채우지 못했습니다.'
+                  : '등록된 모집 공고가 없어 변수를 채우지 못했습니다.'}
+            {hasUnfilledVariable && ' {변수}가 남아 있는 문구는 복사할 수 없습니다.'}
           </p>
+          {recruitmentsState.error && !recruitmentsState.isLoading && (
+            <DataLoadFailedNotice onRetry={recruitmentsState.reload} />
+          )}
           <div className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded-md bg-slate-50 p-3 text-xs leading-relaxed text-slate-800">
             {message}
           </div>
@@ -223,13 +248,13 @@ export function NotificationsTab({ recruitments, onToast }: NotificationsTabProp
           </div>
         </div>
 
-        {state.error && <DataLoadFailedNotice onRetry={state.reload} />}
-        {state.subscriptions === null && !state.error && (
+        {state.error && !state.isLoading && <DataLoadFailedNotice onRetry={state.reload} />}
+        {state.isLoading && (
           <p role="status" className="text-xs text-slate-500">
             명단을 불러오는 중입니다.
           </p>
         )}
-        {state.subscriptions && (
+        {state.subscriptions && !isSubscriptionsStale && (
           <div className="overflow-hidden rounded-md border border-slate-200 bg-white">
             <table className="w-full text-xs">
               <thead className="bg-slate-50 text-left text-slate-500">

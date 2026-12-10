@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Edit3, Plus, Trash2 } from 'lucide-react';
 
 import type { QuestionCreateItem } from '@/entities/recruitment/model/dto';
 import type { QuestionsState } from '@/entities/recruitment/model/useQuestions';
+import type { RecruitmentsState } from '@/entities/recruitment/model/useRecruitments';
 import {
   QUESTION_TYPES,
   type Question,
@@ -164,6 +165,8 @@ function NameListEditor({
 }
 
 interface QuestionsTabProps {
+  /** 공고 목록의 읽기 상태. 공고가 없는 것과 읽지 못한 것을 가르는 데 쓴다. */
+  recruitmentsState: Pick<RecruitmentsState, 'isLoading' | 'error' | 'reload'>;
   recruitments: Recruitment[];
   recruitmentId: number | null;
   onSelectRecruitment: (recruitmentId: number) => void;
@@ -173,6 +176,7 @@ interface QuestionsTabProps {
 
 /** 지원서 문항 설정(REC-QST). 공고를 골라 분류별 문항을 추가·수정·삭제하고 순서를 바꾼다. */
 export function QuestionsTab({
+  recruitmentsState,
   recruitments,
   recruitmentId,
   onSelectRecruitment,
@@ -290,9 +294,18 @@ export function QuestionsTab({
         </div>
       </div>
 
-      {recruitmentId === null && (
-        <p className="text-xs text-slate-500">문항을 설정하려면 모집 공고를 먼저 등록해 주세요.</p>
-      )}
+      {recruitmentId === null &&
+        (recruitmentsState.isLoading ? (
+          <p role="status" className="text-xs text-slate-500">
+            모집 공고를 불러오는 중입니다.
+          </p>
+        ) : recruitmentsState.error ? (
+          <DataLoadFailedNotice onRetry={recruitmentsState.reload} />
+        ) : (
+          <p className="text-xs text-slate-500">
+            문항을 설정하려면 모집 공고를 먼저 등록해 주세요.
+          </p>
+        ))}
       {state.error && <DataLoadFailedNotice onRetry={state.reload} />}
       {recruitmentId !== null && state.questions === null && !state.error && (
         <p role="status" className="text-xs text-slate-500">

@@ -3,7 +3,7 @@ import { BellRing, CheckCircle2, Download, Eye, HelpCircle, Megaphone } from 'lu
 
 import { useQuestions } from '@/entities/recruitment/model/useQuestions';
 import { useRecruitments } from '@/entities/recruitment/model/useRecruitments';
-import type { QuestionCategory } from '@/entities/recruitment/model/types';
+import type { Question, QuestionCategory } from '@/entities/recruitment/model/types';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
 
 import { NotificationsTab } from './NotificationsTab';
@@ -156,6 +156,20 @@ export function RecruitmentManagePage({
   const [previewTrack, setPreviewTrack] = useState<TrackType>('ANALYSIS');
   const [csvTerm] = useState<number>(28);
   const [csvDecision] = useState<'ALL' | 'PASS' | 'FAIL' | 'PENDING'>('ALL');
+  // CSV 머리글은 문항 탭에서 고른 공고가 아니라 CSV 대상 기수(예시 지원자의 기수)의 문항으로 만든다.
+  const csvRecruitment = recruitments.find((r) => r.term === csvTerm) ?? null;
+  const csvQuestionsState = useQuestions(csvRecruitment?.recruitment_id ?? null);
+  // 조회가 끝나 성공했을 때만 문항을 준다. 공고 목록을 읽었는데 그 기수 공고가 없으면 문항 없이 고정 열만 쓴다.
+  const csvQuestions: Question[] | null =
+    csvQuestionsState.isLoading || csvQuestionsState.error
+      ? null
+      : csvRecruitment
+        ? csvQuestionsState.questions
+        : recruitmentsState.recruitments && !recruitmentsState.isLoading
+          ? []
+          : null;
+  // 알림 문구 초안. 저장하지 않은 편집은 다른 탭에 다녀와도 남는다(null이면 저장된 양식을 쓴다).
+  const [notifyDraft, setNotifyDraft] = useState<string | null>(null);
   const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -165,10 +179,11 @@ export function RecruitmentManagePage({
   }
 
   function handleDownloadTrackCsv(track: TrackType) {
-    const commonQuestions = questions
+    if (csvQuestions === null) return;
+    const commonQuestions = csvQuestions
       .filter((q) => q.category === 'COMMON')
       .sort((a, b) => a.order_num - b.order_num);
-    const trackQuestions = questions
+    const trackQuestions = csvQuestions
       .filter((q) => q.category === track)
       .sort((a, b) => a.order_num - b.order_num);
     const allHeaders = [
@@ -176,7 +191,9 @@ export function RecruitmentManagePage({
       ...commonQuestions.map((q) => q.label),
       ...trackQuestions.map((q) => q.label),
     ];
-    const headerRow = allHeaders.map((h) => `"${sanitizeCsvValue(h)}"`).join(',');
+    const headerRow = allHeaders
+      .map((h) => `"${sanitizeCsvValue(h).replace(/"/g, '""')}"`)
+      .join(',');
 
     const mockRows = [
       [
@@ -315,6 +332,8 @@ export function RecruitmentManagePage({
 
       {activeTab === 'questions' && (
         <QuestionsTab
+          key={selectedRecruitment?.recruitment_id ?? 'none'}
+          recruitmentsState={recruitmentsState}
           recruitments={recruitments}
           recruitmentId={selectedRecruitment?.recruitment_id ?? null}
           onSelectRecruitment={setPickedRecruitmentId}
@@ -543,6 +562,15 @@ export function RecruitmentManagePage({
             </div>
           )}
 
+          {(recruitmentsState.error || csvQuestionsState.error) && (
+            <DataLoadFailedNotice
+              onRetry={() => {
+                if (recruitmentsState.error) recruitmentsState.reload();
+                if (csvQuestionsState.error) csvQuestionsState.reload();
+              }}
+            />
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {(['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as TrackType[]).map((track) => {
               const meta = CATEGORY_META[track];
@@ -571,7 +599,8 @@ export function RecruitmentManagePage({
 
                   <button
                     onClick={() => handleDownloadTrackCsv(track)}
-                    className="w-full py-2.5 rounded-xl text-xs font-bold text-white shadow-xs flex items-center justify-center gap-2 cursor-pointer transition-all hover:opacity-95 active:scale-[0.98]"
+                    disabled={csvQuestions === null}
+                    className="w-full py-2.5 rounded-xl text-xs font-bold text-white shadow-xs flex items-center justify-center gap-2 cursor-pointer transition-all hover:opacity-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                     style={{ background: meta.color }}
                   >
                     <Download size={14} />
@@ -585,7 +614,12 @@ export function RecruitmentManagePage({
       )}
 
       {activeTab === 'notifications' && (
-        <NotificationsTab recruitments={recruitmentsState.recruitments} onToast={showToast} />
+        <NotificationsTab
+          recruitmentsState={recruitmentsState}
+          draft={notifyDraft}
+          onDraftChange={setNotifyDraft}
+          onToast={showToast}
+        />
       )}
     </div>
   );

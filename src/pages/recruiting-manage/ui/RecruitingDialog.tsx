@@ -20,7 +20,7 @@ interface RecruitingDialogProps {
 }
 
 /**
- * 리크루팅 관리 화면의 등록·수정 창 틀. 저장 중에는 닫히지 않고 저장 버튼도 막힌다(R7-8).
+ * 리크루팅 관리 화면의 등록·수정 창 틀. 저장 중에는 닫히지 않고 저장 버튼과 입력도 막힌다(R7-8).
  * Escape로 닫히고 Tab 이동은 창 안에서만 돌며, 닫히면 창을 연 버튼으로 포커스가 돌아간다(R12-11).
  */
 export function RecruitingDialog({
@@ -84,7 +84,12 @@ export function RecruitingDialog({
             <X size={16} />
           </button>
         </div>
-        <div className="space-y-4 overflow-y-auto px-6 py-4">{children}</div>
+        <div className="overflow-y-auto px-6 py-4">
+          {/* 저장 중에 받은 입력이 요청에 실리지 않은 채 성공 뒤 지워지지 않도록 입력을 잠근다. */}
+          <fieldset disabled={isSaving} className="m-0 min-w-0 space-y-4 border-0 p-0">
+            {children}
+          </fieldset>
+        </div>
         <div className="flex justify-end gap-2 border-t border-slate-200 px-6 py-4">
           <button
             type="button"

@@ -213,7 +213,7 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
                 <Btn
                   variant="outline"
                   onClick={() => setDraft(draftOf(recruitment))}
-                  disabled={deletingId !== null}
+                  disabled={deletingId !== null || state.isLoading || state.error !== null}
                 >
                   <Edit3 size={13} /> 수정
                 </Btn>

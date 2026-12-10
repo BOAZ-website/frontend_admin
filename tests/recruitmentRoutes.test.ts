@@ -378,6 +378,29 @@ test('사전 알림 명단은 최근 신청 순으로 이메일과 신청 시각
   assert.deepEqual(call<Subscription[]>('GET', `${BASE}/subscriptions`), []);
 });
 
+test('필수 필드에 null을 보내면 400이고, 안전하지 않은 큰 정수도 400이다', async () => {
+  const { call } = await setup();
+
+  expectApiError(
+    () => call('PATCH', `${BASE}/${TERM_27}`, { schedule: null }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+  expectApiError(
+    () => call('PATCH', `${BASE}/questions/${QUESTION_WITHOUT_ANSWER}`, { is_required: null }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+  expectApiError(
+    () =>
+      call('PATCH', `${BASE}/questions/${QUESTION_WITHOUT_ANSWER}`, {
+        order_num: 9007199254740992,
+      }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+});
+
 // ── 감사 기록 ───────────────────────────────────────────────────────
 
 test('리크루팅 쓰기는 대상 공고와 함께 감사 기록에 남고, 거절된 요청은 남지 않는다', async () => {
@@ -414,4 +437,25 @@ test('리크루팅 쓰기는 대상 공고와 함께 감사 기록에 남고, �
   const before = count();
   expectApiError(() => call('DELETE', `${BASE}/${TERM_28}`), 400, 'RECRUITMENT_HAS_REFERENCES');
   assert.equal(count(), before);
+});
+
+test('감사 대상 추출은 권한 검사를 앞지르지 않고, 0x2 같은 표기도 핸들러와 같은 공고 번호로 남긴다', async () => {
+  const SQL = await initSqlJs();
+  const db = createDatabase(SQL, schema, seed);
+  const router = createRouter(MOCK_ROUTES, { aroundWrite: recordWrite });
+  const call = <T>(method: Method, path: string, body?: unknown) =>
+    router.dispatch(db, method, path, body) as T;
+  const targetIds = () =>
+    queryAll<{ target_ids: string }>(
+      db,
+      'SELECT target_ids FROM audit_log ORDER BY id DESC LIMIT 1',
+    )[0].target_ids;
+
+  call('PUT', '/api/v1/mock/admin-session', { accountId: HOST_ID });
+  expectApiError(() => call('POST', `${BASE}/questions`, []), 403, 'FORBIDDEN');
+  expectApiError(() => call('POST', `${BASE}/questions`, {}), 403, 'FORBIDDEN');
+
+  call('PUT', '/api/v1/mock/admin-session', { accountId: MASTER_ID });
+  call('DELETE', `${BASE}/0x${TERM_27.toString(16)}`);
+  assert.equal(targetIds(), `["${TERM_27}"]`);
 });
