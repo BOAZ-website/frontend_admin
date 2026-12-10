@@ -1007,24 +1007,8 @@
   padding-left: calc(0.75 * var(--u) + 1px);
   font-size: calc(0.875 * var(--u));
 }
-.evaluation-scale .review-list-toolbar button[aria-haspopup='listbox'] {
-  height: auto;
-  min-height: calc(2.5 * var(--u));
-  padding-left: var(--u);
-  padding-right: calc(2.5 * var(--u));
-  font-size: calc(0.875 * var(--u));
-}
-/* 펼친 목록의 선택지도 버튼과 같은 글자 크기(14px)로 둔다. */
-.evaluation-scale .review-list-toolbar [role='option'] {
-  font-size: calc(0.875 * var(--u));
-}
+/* 크기는 공용 검색칸(SearchInput)이 정한다. 글자만 .evaluation-page의 입력칸 13px 규칙을 이기도록 14px로 둔다. */
 .evaluation-scale .review-list-toolbar input[type='search'] {
-  height: auto;
-  min-height: calc(2.5 * var(--u));
-  width: calc(15 * var(--u));
-  max-width: 100%;
-  padding-left: calc(2.25 * var(--u));
-  padding-right: calc(0.875 * var(--u));
   font-size: calc(0.875 * var(--u));
 }
 .review-search-group {

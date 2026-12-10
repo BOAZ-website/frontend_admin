@@ -20,8 +20,8 @@ export function EventAttendanceContainer(props: ContainerProps) {
       <PageLoadingState
         className="space-y-6 w-full"
         header={
-          // 다 읽은 뒤 '행사 전체 목록' 제목 줄과 같은 높이(제목 + 행사 추가 버튼 h-9 + 아래 여백).
-          <div className="flex min-h-11 items-center pb-2 border-b border-slate-200/80">
+          // 다 읽은 뒤 '행사 전체 목록' 제목 줄과 같은 높이(제목 + 행사 추가 버튼 40px + 아래 여백 + 테두리).
+          <div className="flex min-h-[48px] items-center pb-2 border-b border-slate-200/80">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">행사 전체 목록</h1>
           </div>
         }

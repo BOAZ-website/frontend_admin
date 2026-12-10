@@ -44,7 +44,7 @@ export function CohortSelect({ value, cohorts, labels, onChange }: CohortSelectP
         aria-expanded={isOpen}
         aria-label="반기 선택"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="h-9 min-w-24 cursor-pointer rounded-sm border border-slate-200 bg-white pl-3 pr-9 text-left text-xs font-semibold text-slate-800 shadow-2xs outline-none transition-colors hover:border-slate-300 focus:border-slate-400"
+        className="h-[40px] min-w-24 cursor-pointer rounded-sm border border-slate-200 bg-white pl-[16px] pr-[40px] text-left text-sm font-normal text-slate-800 shadow-2xs outline-none transition-colors hover:border-slate-300 focus:border-slate-400"
       >
         {cohortLabelOf(labels, value)}
       </button>

@@ -8,7 +8,7 @@ interface SearchInputProps {
   placeholder?: string;
 }
 
-/** 표 위 도구 줄의 검색칸. 행사 출결 화면의 검색칸과 같은 모양이고, FilterDropdown과 높이가 같다. */
+/** 표 위 도구 줄의 검색칸. 서류 평가 탭의 검색칸과 같은 크기(높이 40px, 너비 240px)이고 FilterDropdown과 높이가 같다. */
 export function SearchInput({
   ariaLabel,
   value,
@@ -28,7 +28,7 @@ export function SearchInput({
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 w-44 rounded-sm border border-slate-200 bg-white pl-8 pr-3 text-sm font-normal text-slate-800 shadow-2xs outline-none transition-colors placeholder:font-normal placeholder:text-slate-500 hover:border-slate-300 focus:border-slate-400"
+        className="h-[40px] w-[240px] max-w-full rounded-sm border border-slate-200 bg-white pl-[36px] pr-[14px] text-sm font-normal text-slate-800 shadow-2xs outline-none transition-colors placeholder:font-normal placeholder:text-slate-500 hover:border-slate-300 focus:border-slate-400"
       />
     </div>
   );

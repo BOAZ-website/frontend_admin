@@ -11,7 +11,6 @@ import {
   Download,
   Edit3,
   GripVertical,
-  Search,
   Settings,
   Trash2,
   X,
@@ -34,6 +33,7 @@ import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { Tooltip } from '@/shared/ui/Tooltip';
+import { SearchInput } from '@/shared/ui/SearchInput';
 import { FilterDropdown, type FilterDropdownOption } from '@/shared/ui/FilterDropdown';
 
 import {
@@ -98,9 +98,6 @@ import { NewEventRosterSection } from './NewEventRosterSection';
 import { withoutKeys } from '@/shared/lib/object';
 
 // ─── 그룹 계정 관리 화면(HostsPage)과 같은 버튼·입력칸·표 스타일 ───
-/** 도구 줄의 선택 상자·검색칸. */
-const TOOLBAR_FIELD =
-  'h-9 rounded-sm border border-slate-200 bg-white text-sm font-semibold text-slate-800 shadow-2xs outline-none transition-colors hover:border-slate-300';
 /** 부문 필터처럼 여러 값 중 하나를 고르는 묶음 버튼. */
 const SEGMENT_WRAP =
   'flex items-center gap-1.5 p-1 rounded-sm bg-slate-100 border border-slate-200/80';
@@ -2514,22 +2511,14 @@ export function EventAttendanceManagePage({
                 </Tooltip>
               )}
 
-              <div className="relative">
-                <Search
-                  size={13}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-                <input
-                  value={attendeeSearch}
-                  onChange={(e) => {
-                    setAttendeeSearch(e.target.value);
-                    setFocusedIndex(0);
-                  }}
-                  placeholder="검색"
-                  aria-label="참가자 검색"
-                  className={`w-44 pl-8 pr-3 font-normal placeholder:font-normal placeholder:text-slate-500 ${TOOLBAR_FIELD}`}
-                />
-              </div>
+              <SearchInput
+                ariaLabel="참가자 검색"
+                value={attendeeSearch}
+                onChange={(value) => {
+                  setAttendeeSearch(value);
+                  setFocusedIndex(0);
+                }}
+              />
             </div>
           </div>
 

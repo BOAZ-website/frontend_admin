@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 
+import { SearchInput } from '@/shared/ui/SearchInput';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { FormDialog } from '@/shared/ui/FormDialog';
 import { SplitListItem, SplitView } from '@/shared/ui/SplitView';
@@ -91,9 +92,6 @@ const HEADER_ICON_BTN =
   'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-sm text-slate-500 transition-colors hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 disabled:cursor-not-allowed disabled:opacity-40';
 
 // ─── 출결 화면(행사 출결·그룹 계정 관리)과 같은 입력칸·표·팝업 스타일 ───
-/** 도구 줄의 검색칸. */
-const TOOLBAR_FIELD =
-  'h-9 rounded-sm border border-slate-200 bg-white text-sm font-normal text-slate-800 outline-none transition-colors hover:border-slate-300 focus:border-slate-400';
 /** 팝업 안 드롭다운 버튼. 옆 입력칸(FIELD_INPUT)과 글자 크기·정렬·안쪽 여백을 맞추고 그림자를 뺀다. */
 const FIELD_SELECT =
   'h-10 w-full text-left pl-3! text-sm! font-normal! text-slate-900! shadow-none!';
@@ -633,22 +631,11 @@ export function MemberManagementPage() {
                   onChange={(status) => setFilter((current) => ({ ...current, status }))}
                 />
               )}
-              <div className="relative">
-                <Search
-                  size={13}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                  aria-hidden="true"
-                />
-                <input
-                  value={filter.query}
-                  onChange={(event) =>
-                    setFilter((current) => ({ ...current, query: event.target.value }))
-                  }
-                  placeholder="검색"
-                  aria-label="이름, 이메일, 연락처 검색"
-                  className={`w-44 pl-8 pr-3 placeholder:font-normal placeholder:text-slate-400 ${TOOLBAR_FIELD}`}
-                />
-              </div>
+              <SearchInput
+                ariaLabel="이름, 이메일, 연락처 검색"
+                value={filter.query}
+                onChange={(query) => setFilter((current) => ({ ...current, query }))}
+              />
             </div>
           </div>
         )}
