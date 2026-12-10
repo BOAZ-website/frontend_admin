@@ -23,7 +23,7 @@ export function logout(): Promise<void> {
 
 /**
  * [임시 API 전용·개발 모드] 저장해 둔 아이디로 세션을 되살린다. 새로고침하면 임시 DB가 새로 만들어져 세션이 사라지기 때문이다.
- * 실제 서버에서는 토큰으로 세션을 유지하므로 이 호출이 필요 없다. 배포 빌드에는 이 경로가 없어 404로 실패한다.
+ * 실제 서버에서는 토큰으로 세션을 유지하므로 이 호출이 필요 없다. 배포 빌드에는 임시 API가 없어 이 호출을 쓰지 않는다.
  */
 export function restoreSession(username: string): Promise<AuthSession> {
   return api.put('/api/v1/mock/admin-session', { username });

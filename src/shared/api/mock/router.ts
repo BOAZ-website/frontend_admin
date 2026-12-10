@@ -1,7 +1,7 @@
 /**
  * 임시 API 라우터. `GET /api/v1/...` 같은 요청을 받아 등록된 핸들러로 보내고,
  * 쓰기 요청(POST·PUT·PATCH·DELETE)은 한 트랜잭션으로 묶어 실패하면 DB를 되돌린다.
- * VITE_API_BASE_URL이 없을 때만 client.ts가 이 라우터를 쓰고, 있으면 같은 경로를 fetch로 서버에 보낸다.
+ * 개발 모드이고 서버 주소가 없을 때 MSW가 이 라우터를 사용한다. 운영 빌드에는 포함하지 않는다.
  */
 import type { Database } from 'sql.js';
 

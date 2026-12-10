@@ -1,8 +1,8 @@
 /**
  * 화면이 백엔드 API를 호출할 때 쓰는 클라이언트. 화면은 이 파일의 api·ApiError만 가져다 쓴다.
  *   · VITE_API_BASE_URL이 있으면 그 서버로 fetch 요청을 보낸다.
- *   · 없으면 브라우저 안의 임시 API(mock/, 임시 DB)가 같은 경로로 응답한다.
- * 백엔드 연동이 끝나면 mock/ 폴더와 아래 임시 API 분기만 지우면 되고, 화면 코드는 바꾸지 않는다.
+ *   · 개발 모드이고 주소가 없으면 MSW가 같은 출처의 요청을 임시 API로 넘긴다.
+ * 운영 빌드에는 임시 API를 포함하지 않는다.
  */
 import { ApiError, type HttpMethod } from './apiError';
 
@@ -62,16 +62,27 @@ async function requestServer<T>(baseUrl: string, { method, path, body }: ApiRequ
   if (!response.ok) throw await toApiError(response);
   if (response.status === 204) return undefined as T;
   const text = await response.text();
-  return (text ? JSON.parse(text) : undefined) as T;
+  try {
+    const result: unknown = text ? JSON.parse(text) : undefined;
+    // MSW 어댑터의 포장만 벗긴다. 기존 라우트의 응답 포장은 각 API 함수가 처리한다.
+    if (import.meta.env.DEV && !baseUrl) {
+      if (typeof result !== 'object' || result === null || !('data' in result)) {
+        throw new Error('임시 API 응답에 data가 없음');
+      }
+      return result.data as T;
+    }
+    return result as T;
+  } catch {
+    throw new ApiError(response.status, 'INVALID_RESPONSE', '서버 응답 형식이 올바르지 않습니다.');
+  }
 }
 
 export async function apiRequest<T = unknown>(request: ApiRequest): Promise<T> {
   const baseUrl = apiBaseUrl();
-  if (baseUrl) return requestServer<T>(baseUrl, request);
-
-  // 임시 API. 서버 주소가 있으면 이 모듈은 불러오지 않는다.
-  const { mockRequest } = await import('./mock/mockTransport');
-  return mockRequest<T>(request.method, request.path, request.body);
+  if (!baseUrl && !import.meta.env.DEV) {
+    throw new ApiError(0, 'NO_API_BASE_URL', '서버 주소가 없습니다.');
+  }
+  return requestServer<T>(baseUrl ?? '', request);
 }
 
 /** 경로에 쿼리 문자열을 붙인다. undefined·null·빈 문자열 값은 뺀다. */

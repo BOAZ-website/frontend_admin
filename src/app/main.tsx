@@ -82,8 +82,21 @@ class GlobalErrorBoundary extends Component<Props, State> {
   }
 }
 
-createRoot(document.getElementById('root')!).render(
-  <GlobalErrorBoundary>
-    <App />
-  </GlobalErrorBoundary>,
-);
+async function prepareApi() {
+  if (import.meta.env.DEV && !import.meta.env.VITE_API_BASE_URL) {
+    const { startMockApi } = await import('@/shared/api/mock/browser');
+    await startMockApi();
+  }
+}
+
+void prepareApi()
+  .catch((error: unknown) => {
+    console.error('임시 API를 시작하지 못했습니다:', error);
+  })
+  .finally(() =>
+    createRoot(document.getElementById('root')!).render(
+      <GlobalErrorBoundary>
+        <App />
+      </GlobalErrorBoundary>,
+    ),
+  );
