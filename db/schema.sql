@@ -496,6 +496,18 @@ CREATE TABLE faq (
   UNIQUE (category, order_num)
 );
 
+-- ─────────────────────────── 수료자 후기 ───────────────────────────
+-- 백엔드 Review 엔티티. 공개 조회는 기수 내림차순이다(같은 기수 안의 순서는 백엔드가 정하지 않아 id 순으로 둔다).
+-- 백엔드는 글자 수를 검사하지 않는다(이름 20자·내용 200자는 화면에서만 막는다).
+CREATE TABLE review (
+  id        INTEGER PRIMARY KEY,
+  name      TEXT    NOT NULL,
+  track     TEXT    NOT NULL CHECK (track IN ('ANALYSIS', 'VISUALIZATION', 'ENGINEERING')),
+  term      INTEGER NOT NULL CHECK (term >= 1),
+  content   TEXT    NOT NULL,
+  image_url TEXT                                        -- 프로필 사진 주소(선택). 관리자 화면은 쓰지 않는다
+);
+
 -- ─────────────────────────── 보안 감사 로그 ───────────────────────────
 -- 관리자의 쓰기 작업 하나가 한 줄이다(docs/spec/04-evaluation.md §4.5 공용 감사 테이블, SYS-LOG가 조회).
 -- 대상이 지워져도 기록은 남아야 하므로 외래 키를 걸지 않는다. detail에는 식별자와 바꾼 항목 이름만 담고,

@@ -15,6 +15,7 @@ import { recruitmentRoutes } from './routes/recruitmentRoutes';
 import { archiveRoutes } from './routes/archiveRoutes';
 import { curriculumRoutes } from './routes/curriculumRoutes';
 import { faqRoutes } from './routes/faqRoutes';
+import { reviewRoutes } from './routes/reviewRoutes';
 import { seasonRoutes } from './routes/seasonRoutes';
 import { scoreRoutes } from './routes/scoreRoutes';
 import { scoreRuleRoutes } from './routes/scoreRuleRoutes';
@@ -43,4 +44,5 @@ export const MOCK_ROUTES: readonly MockRoute[] = [
   ...archiveRoutes,
   ...curriculumRoutes,
   ...faqRoutes,
+  ...reviewRoutes,
 ];
