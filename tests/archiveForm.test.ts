@@ -9,6 +9,7 @@ import {
   formOf,
   imageFileError,
   isFormChanged,
+  trackEditOptions,
   typingErrors,
   updateRequestOf,
   validateForm,
@@ -166,4 +167,13 @@ test('half is read from the S3 image key, encoded or not', () => {
   assert.equal(halfOfImageUrl(key), '21-2');
   assert.equal(halfOfImageUrl(encodeURI(key)), '21-2');
   assert.equal(halfOfImageUrl('data:image/png;base64,AAAA'), '');
+});
+
+test('names the analysis option AI before a term is typed and 분석 for term 0 (before term 7)', () => {
+  const analysisLabel = (term: string) =>
+    trackEditOptions('project', term).find((option) => option.value === 'ANALYSIS')?.label;
+  assert.equal(analysisLabel(''), 'AI');
+  assert.equal(analysisLabel('0'), '분석');
+  assert.equal(analysisLabel('27'), '분석');
+  assert.equal(analysisLabel('28'), 'AI');
 });

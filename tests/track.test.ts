@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   getCurrentTrackLabel,
   getTrackFilterLabel,
+  getTrackEditLabel,
   getTrackFullLabel,
   getTrackLabel,
   toTrackCode,
@@ -19,6 +20,14 @@ test('calls the analysis track AI from term 28 and 분석 before it', () => {
   assert.equal(getTrackFullLabel('ANALYSIS', 27), '데이터 분석');
   assert.equal(getTrackFullLabel('ANALYSIS', 28), 'AI');
   assert.equal(getTrackFullLabel('ENGINEERING', 28), '데이터 엔지니어링');
+});
+
+test('names edit dropdown tracks by the typed term and uses AI before a term is typed', () => {
+  assert.equal(getTrackEditLabel('ANALYSIS', null), 'AI');
+  assert.equal(getTrackEditLabel('ANALYSIS', 27), '분석');
+  assert.equal(getTrackEditLabel('ANALYSIS', 0), '분석');
+  assert.equal(getTrackEditLabel('ANALYSIS', 28), 'AI');
+  assert.equal(getTrackEditLabel('ENGINEERING', null), '엔지니어링');
 });
 
 test('uses AI on current screens and on mixed-term filters', () => {
