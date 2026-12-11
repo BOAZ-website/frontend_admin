@@ -6,7 +6,7 @@
 import type { MemberListItem } from '@/entities/club-member/model/memberDto';
 import type { MemberStatusValue } from '@/entities/cohort/model/seasonDto';
 import { queryAll } from '@/shared/db/createDatabase';
-import { TRACKS, type Track } from '@/entities/track/model/track';
+import { isTrack, type Track } from '@/entities/track/model/track';
 
 import { ApiError, type MockRoute } from '../router';
 
@@ -46,8 +46,8 @@ function termOf(query: URLSearchParams): number | null {
 function trackOf(query: URLSearchParams): Track | null {
   const raw = query.get('track');
   if (raw === null) return null;
-  if (!TRACKS.includes(raw as Track)) throw badType(`track 값이 올바르지 않습니다: ${raw}`);
-  return raw as Track;
+  if (!isTrack(raw)) throw badType(`track 값이 올바르지 않습니다: ${raw}`);
+  return raw;
 }
 
 type MemberRow = {

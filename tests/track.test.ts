@@ -21,9 +21,9 @@ test('calls the analysis track AI from term 28 and 분석 before it', () => {
   assert.equal(getTrackFullLabel('ENGINEERING', 28), '데이터 엔지니어링');
 });
 
-test('uses AI on current screens and AI(분석) on mixed-term filters', () => {
+test('uses AI on current screens and on mixed-term filters', () => {
   assert.equal(getCurrentTrackLabel('ANALYSIS'), 'AI');
-  assert.equal(getTrackFilterLabel('ANALYSIS'), 'AI(분석)');
+  assert.equal(getTrackFilterLabel('ANALYSIS'), 'AI');
   assert.equal(getTrackFilterLabel('ENGINEERING'), '엔지니어링');
 });
 

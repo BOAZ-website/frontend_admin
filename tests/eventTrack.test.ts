@@ -50,3 +50,19 @@ test('skips 분야 answers that are not a track so the affiliation is used inste
   assert.equal(trackAnswerOf(attendee(27, { '관심 분야': '머신러닝' })), '');
   assert.equal(trackAnswerOf(attendee(27, { '관심 분야': '머신러닝', 트랙: '시각화' })), '시각화');
 });
+
+test('reads 부문·트랙 columns before 분야 columns whatever the column order', () => {
+  const visual = { '관심 분야': '웹 개발', 트랙: 'VISUALIZATION' };
+  assert.equal(trackAnswerOf(attendee(28, visual)), '시각화');
+  assert.equal(
+    trackAnswerOf(attendee(28, { 트랙: 'VISUALIZATION', '관심 분야': '웹 개발' })),
+    '시각화',
+  );
+});
+
+test('takes a 분야 answer only when the whole value is a track', () => {
+  assert.equal(trackAnswerOf(attendee(28, { '관심 분야': 'AI 반도체' })), '');
+  assert.equal(trackAnswerOf(attendee(28, { '관심 분야': '생성형 AI 개발' })), '');
+  assert.equal(trackAnswerOf(attendee(27, { 분야: '시각화' })), '시각화');
+  assert.equal(trackAnswerOf(attendee(28, { 분야: 'ANALYSIS' })), 'AI');
+});

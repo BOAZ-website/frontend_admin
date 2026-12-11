@@ -10,8 +10,8 @@ export type Track = (typeof TRACKS)[number];
 /** 분석(`ANALYSIS`) 부문을 "AI"로 부르기 시작한 기수. 저장값·API 값은 `ANALYSIS` 그대로다. */
 export const AI_TRACK_START_TERM = 28;
 
-/** 여러 기수의 자료를 함께 거르는 필터에서 분석 부문의 이름. */
-export const ANALYSIS_ALL_TERMS_LABEL = 'AI(분석)';
+/** 여러 기수의 자료를 함께 거르는 필터에서 분석 부문의 이름. 27기 이전 분석 회원도 함께 걸린다. */
+export const ANALYSIS_ALL_TERMS_LABEL = 'AI';
 
 /** 운영진 계정 부문이 `ALL`일 때의 이름. */
 export const ALL_TRACKS_LABEL = '전부문';
@@ -46,18 +46,19 @@ export const getTrackFullLabel = (track: Track, term: number | null | undefined)
 export const getCurrentTrackLabel = (track: Track): string =>
   getTrackLabel(track, AI_TRACK_START_TERM);
 
-/** 여러 기수를 함께 거르는 필터의 이름. 분석만 "AI(분석)"이다. */
+/** 여러 기수를 함께 거르는 필터의 이름. 분석은 기수와 상관없이 "AI"다. */
 export const getTrackFilterLabel = (track: Track): string =>
   track === 'ANALYSIS' ? ANALYSIS_ALL_TERMS_LABEL : TRACK_LABEL[track];
+
+/** 세 부문 코드 중 하나인지. */
+export const isTrack = (value: string): value is Track =>
+  (TRACKS as readonly string[]).includes(value);
 
 /**
  * 문자열로 온 부문 값을 세 부문 코드로 좁힌다. 세 부문이 아니면(ALL·빈 값·모르는 값) null.
  */
-export const toTrackCode = (value: string | null | undefined): Track | null => {
-  if (!value) return null;
-  if ((TRACKS as readonly string[]).includes(value)) return value as Track;
-  return null;
-};
+export const toTrackCode = (value: string | null | undefined): Track | null =>
+  value && isTrack(value) ? value : null;
 
 /** 회원·운영진 계정의 부문 값을 그 사람 기수의 이름으로. ALL은 "전부문", 모르는 값은 그대로, 빈 값은 null. */
 export const trackLabelOf = (

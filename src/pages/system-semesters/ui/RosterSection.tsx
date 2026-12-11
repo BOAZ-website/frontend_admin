@@ -20,7 +20,13 @@ import {
   type DataTableColumn,
   DataTable,
 } from '@/shared/ui/table/DataTable';
-import { getTrackLabel, TRACKS, trackLabelOf, type Track } from '@/entities/track/model/track';
+import {
+  getTrackLabel,
+  isTrack,
+  TRACKS,
+  trackLabelOf,
+  type Track,
+} from '@/entities/track/model/track';
 
 import { rosterCandidates, rosterEntryOf, withCheckedRange } from '../model/roster';
 import { SectionBox } from './SectionBox';
@@ -200,9 +206,7 @@ export function RosterSection({
               })),
             ]}
             buttonClassName="h-[30px] w-full text-center"
-            onChange={(next) =>
-              onChangeParallel?.(userId, next === NO_PARALLEL ? null : (next as Track))
-            }
+            onChange={(next) => onChangeParallel?.(userId, isTrack(next) ? next : null)}
           />
         );
       },

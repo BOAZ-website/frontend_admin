@@ -44,6 +44,7 @@ import {
   type Track,
   getTrackFilterLabel,
   getTrackLabel,
+  isTrack,
 } from '@/entities/track/model/track';
 
 import {
@@ -113,7 +114,7 @@ const labelOptions = <T extends string>(labels: Record<T, string>) =>
 /** 기수가 정해진 명단 이름. 부문 명단은 그 기수의 부문 이름(27기 '분석', 28기 'AI')이다. */
 const sheetLabelOf = (item: MemberSheetItem, term: number | null): string =>
   item.kind === 'track' && term !== null ? getTrackLabel(item.track, term) : item.label;
-/** 부문 필터 선택지. 여러 기수가 섞여 분석 부문은 'AI(분석)'으로 보인다. */
+/** 부문 필터 선택지. 여러 기수가 섞여 분석 부문은 기수와 상관없이 'AI'로 보인다. */
 const TRACK_FILTER_OPTIONS = TRACKS.map((track) => ({
   value: track,
   label: getTrackFilterLabel(track),
@@ -867,7 +868,7 @@ export function MemberManagementPage() {
                 options={parallelTrackOptions(form.track, form.term)}
                 onChange={(value) =>
                   updateForm({
-                    parallelTrack: value === NO_PARALLEL_TRACK ? null : (value as Track),
+                    parallelTrack: isTrack(value) ? value : null,
                   })
                 }
                 buttonClassName={FIELD_SELECT}

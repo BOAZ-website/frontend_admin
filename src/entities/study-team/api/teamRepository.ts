@@ -13,7 +13,7 @@ import { ApiError } from '@/shared/api/apiError';
 import { execute, inTransaction, queryAll } from '@/shared/db/createDatabase';
 import { resolveFileUrl, toFilePath } from '@/shared/lib/file';
 import { resolveImageUrl, toImagePath } from '@/shared/lib/imagePath';
-import { TRACKS } from '@/entities/track/model/track';
+import { toTrackCode } from '@/entities/track/model/track';
 
 import type { Member, StudyTeamInfo } from '../model/types';
 
@@ -36,7 +36,6 @@ export interface TeamDbState {
 }
 
 type GroupType = 'STUDY' | 'ADV' | 'BASE';
-const VALID_TRACKS: readonly string[] = TRACKS;
 
 interface TeamRow extends Record<string, unknown> {
   id: string;
@@ -408,10 +407,9 @@ function ensureMember(db: Database, member: Member): { memberId: string; userId:
     existing?.id ??
     `u_${term}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
-  // 부문은 백엔드 코드만 받는다. 모르는 값을 아무 부문으로 채우지 않고, 있는 회원은 회원의 부문을 쓴다.
-  const track = VALID_TRACKS.includes(member.track ?? '')
-    ? (member.track as string)
-    : existing?.track;
+  // 부문은 백엔드 코드만 받는다. 모르는 값을 아무 부문으로 채우지 않는다.
+  // 이미 있는 회원은 팀원 행이 아니라 회원 명단(users)이 부문의 기준이라, 요청 값이 코드가 아니어도 회원의 부문으로 이어 간다.
+  const track = toTrackCode(member.track) ?? existing?.track;
   if (!track) {
     throw new ApiError(
       400,

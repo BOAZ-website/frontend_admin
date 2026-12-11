@@ -16,7 +16,7 @@ export const parseTerm = (text: string): number | null => {
 
 /**
  * 이름·기수·부문 칸으로 목록을 거른다. 이름·부문은 글자 일부만 맞아도 되고, 기수는 같아야 한다. 빈 칸은 거르지 않는다.
- * 부문은 그 기수의 이름과 여러 기수용 이름(AI(분석))을 함께 봐서, 28기 분석 회원도 '분석'과 'AI' 둘 다로 찾힌다.
+ * 부문은 그 기수의 이름, 27기까지의 이름, 여러 기수용 이름을 함께 봐서, 분석 회원은 기수와 상관없이 '분석'과 'AI' 둘 다로 찾힌다.
  */
 export const matchesFilter = (
   member: ClubMember,
@@ -24,6 +24,8 @@ export const matchesFilter = (
 ): boolean =>
   member.name.includes(filter.name) &&
   (filter.term === null || member.term === filter.term) &&
-  [getTrackLabel(member.track, member.term), getTrackFilterLabel(member.track)].some((label) =>
-    label.toLowerCase().includes(filter.track.toLowerCase()),
-  );
+  [
+    getTrackLabel(member.track, member.term),
+    getTrackLabel(member.track, null),
+    getTrackFilterLabel(member.track),
+  ].some((label) => label.toLowerCase().includes(filter.track.toLowerCase()));

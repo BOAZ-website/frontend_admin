@@ -918,7 +918,7 @@ export function InternalCategoryAttendancePage({
   // Track Filter State
   const TRACK_FILTER_OPTIONS = [
     { id: 'ALL', label: '전체' },
-    // ADV 팀에는 여러 기수가 섞여 있어 기수와 상관없는 이름(AI(분석))을 쓴다.
+    // ADV 팀에는 여러 기수가 섞여 있어 기수와 상관없는 이름(분석은 AI)을 쓴다.
     ...TRACKS.map((track) => ({
       id: track,
       label: track === 'ENGINEERING' ? '엔지' : getTrackFilterLabel(track),
