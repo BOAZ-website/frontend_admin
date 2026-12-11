@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Camera } from 'lucide-react';
 
 import { createArchive, deleteArchive, updateArchive } from '@/entities/archive/api/archiveApi';
@@ -9,7 +9,15 @@ import { isoDateOf } from '@/shared/lib/date';
 import { DatePickerField } from '@/shared/ui/DatePickerField';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
-import { FIELD_INPUT, FIELD_LABEL } from '@/shared/ui/systemStyles';
+import { FormField } from '@/shared/ui/field/FormField';
+import {
+  EDIT_FIELD_LABEL,
+  EDIT_SELECT_BUTTON,
+  FIELD_INPUT,
+  PILL_BTN,
+  PILL_DANGER,
+  PILL_OUTLINE,
+} from '@/shared/ui/systemStyles';
 
 import {
   ARCHIVE_TYPES,
@@ -28,42 +36,8 @@ import {
   type ArchiveType,
 } from '../model/archiveForm';
 
-/** 바닥글 버튼 공통 모양. 생성 버튼(CreateButton)과 같은 알약·글자 굵기다. 저장은 생성 버튼과 같은 흰 바탕·slate-300 테두리, 취소는 글자만, 삭제는 빨간 글자다. */
-const PILL_BTN =
-  'inline-flex h-9 cursor-pointer items-center rounded-full px-3.5 text-xs font-normal transition-colors disabled:cursor-not-allowed disabled:opacity-40';
-
-/** 이 수정 창만 칸 이름을 입력칸 글자와 같은 14px로 둔다(공용 FIELD_LABEL은 12px). */
-const EDIT_LABEL = `${FIELD_LABEL} text-sm!`;
-/** 칸 아래 오류 문구. 문구가 없어도 한 줄 높이를 잡아 둬서, 오류가 뜰 때 아래 칸이 밀리지 않는다. */
-const FIELD_ERROR = 'mt-1 min-h-[1lh] text-xs text-red-600';
 const inputClass = (error: string | undefined) =>
   `${FIELD_INPUT} ${error ? 'border-red-600!' : ''}`;
-
-interface FieldProps {
-  label: string;
-  isRequired?: boolean;
-  /** 입력칸 id. 없으면(드롭다운 등) 칸 이름을 label 대신 span으로 둔다. */
-  inputId?: string;
-  error?: string;
-  errorId?: string;
-  children: ReactNode;
-}
-
-/** 칸 이름 + 입력칸 + 칸 아래 오류 한 줄. */
-function Field({ label, isRequired, inputId, error, errorId, children }: FieldProps) {
-  const Label = inputId ? 'label' : 'span';
-  return (
-    <div>
-      <Label htmlFor={inputId} className={EDIT_LABEL}>
-        {label} {isRequired && <span className="font-bold text-slate-400">*</span>}
-      </Label>
-      {children}
-      <p id={errorId} className={FIELD_ERROR}>
-        {error}
-      </p>
-    </div>
-  );
-}
 
 interface ArchiveEditorDialogProps {
   type: ArchiveType;
@@ -205,7 +179,7 @@ export function ArchiveEditorDialog({
                 type="button"
                 onClick={() => void handleDelete()}
                 disabled={isSaving}
-                className={`mr-auto ${PILL_BTN} text-red-600 hover:bg-red-50`}
+                className={`mr-auto ${PILL_DANGER}`}
               >
                 삭제
               </button>
@@ -222,7 +196,7 @@ export function ArchiveEditorDialog({
               type="button"
               onClick={() => void handleSave()}
               disabled={isSaving}
-              className={`${PILL_BTN} border border-slate-300 bg-white text-slate-900 hover:border-slate-400 hover:bg-slate-50`}
+              className={PILL_OUTLINE}
             >
               {isNew ? '등록' : '저장'}
             </button>
@@ -232,7 +206,7 @@ export function ArchiveEditorDialog({
         <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
           <div>
             {/* 오른쪽 칸 이름들과 같은 모양·같은 높이로 둔다. */}
-            <span className={EDIT_LABEL}>
+            <span className={EDIT_FIELD_LABEL}>
               대표 이미지 <span className="font-bold text-slate-400">*</span>
             </span>
             {form.imageUrl ? (
@@ -275,21 +249,28 @@ export function ArchiveEditorDialog({
           </div>
 
           <div className="space-y-1 text-xs">
-            <Field label={config.titleLabel} isRequired inputId={id('title')} error={errors.title}>
+            <FormField
+              label={config.titleLabel}
+              isRequired
+              inputId={id('title')}
+              error={errors.title}
+              errorId={id('title-error')}
+            >
               <input
                 id={id('title')}
                 value={form.title}
                 onChange={(event) => change('title', event.target.value)}
                 placeholder={`${config.titleLabel} 입력`}
                 aria-invalid={errors.title ? true : undefined}
+                aria-describedby={errors.title ? id('title-error') : undefined}
                 className={inputClass(errors.title)}
               />
-            </Field>
+            </FormField>
 
             {/* 칸을 순서대로 두 칸씩 채운다: 프로젝트는 팀명|기수, 부문|날짜, 나머지는 기수|부문, (활동사진만 반기)|날짜. */}
             <div className="grid grid-cols-2 gap-x-3 gap-y-1">
               {config.hasTeamName && (
-                <Field label="팀명" inputId={id('team')}>
+                <FormField label="팀명" inputId={id('team')}>
                   <input
                     id={id('team')}
                     value={form.teamName}
@@ -297,9 +278,15 @@ export function ArchiveEditorDialog({
                     placeholder="팀명 입력"
                     className={FIELD_INPUT}
                   />
-                </Field>
+                </FormField>
               )}
-              <Field label="기수" isRequired inputId={id('term')} error={errors.term}>
+              <FormField
+                label="기수"
+                isRequired
+                inputId={id('term')}
+                error={errors.term}
+                errorId={id('term-error')}
+              >
                 <input
                   id={id('term')}
                   // type="number"의 위아래 화살표를 없애려고 글자 입력칸을 쓴다.
@@ -309,26 +296,28 @@ export function ArchiveEditorDialog({
                   placeholder="기수 입력 (7기 이전은 0)"
                   onChange={(event) => change('term', event.target.value)}
                   aria-invalid={errors.term ? true : undefined}
+                  aria-describedby={errors.term ? id('term-error') : undefined}
                   className={inputClass(errors.term)}
                 />
-              </Field>
-              <Field label="부문" isRequired error={errors.track}>
+              </FormField>
+              <FormField label="부문" isRequired error={errors.track}>
                 <SelectDropdown<ArchiveForm['track']>
                   ariaLabel="부문"
                   placeholder="부문 선택"
                   value={form.track}
                   options={trackEditOptions(type, form.term)}
                   onChange={(track) => change('track', track)}
-                  buttonClassName={`h-10 w-full text-left text-sm! font-normal! ${form.track ? 'text-slate-900!' : 'text-slate-500!'} ${errors.track ? 'border-red-600!' : ''}`}
+                  buttonClassName={`${EDIT_SELECT_BUTTON} ${form.track ? 'text-slate-900!' : 'text-slate-500!'} ${errors.track ? 'border-red-600!' : ''}`}
                 />
-              </Field>
+              </FormField>
               {/* half는 등록에 필수다. 응답에는 없어서 수정 창 값은 이미지 주소의 반기 폴더(예: 26-2)에서 읽는다. */}
               {config.hasHalf && (
-                <Field
+                <FormField
                   label="활동 반기"
                   isRequired={isNew}
                   inputId={id('half')}
                   error={errors.half}
+                  errorId={id('half-error')}
                 >
                   <input
                     id={id('half')}
@@ -336,11 +325,17 @@ export function ArchiveEditorDialog({
                     onChange={(event) => change('half', event.target.value)}
                     placeholder="연도-반기 입력"
                     aria-invalid={errors.half ? true : undefined}
+                    aria-describedby={errors.half ? id('half-error') : undefined}
                     className={inputClass(errors.half)}
                   />
-                </Field>
+                </FormField>
               )}
-              <Field label="날짜" isRequired error={errors.contentDate} errorId={id('date-error')}>
+              <FormField
+                label="날짜"
+                isRequired
+                error={errors.contentDate}
+                errorId={id('date-error')}
+              >
                 <DatePickerField
                   ariaLabel="날짜"
                   value={form.contentDate}
@@ -348,19 +343,25 @@ export function ArchiveEditorDialog({
                   max={today}
                   errorId={errors.contentDate ? id('date-error') : undefined}
                 />
-              </Field>
+              </FormField>
             </div>
 
-            <Field label="링크" inputId={id('link')} error={errors.link}>
+            <FormField
+              label="링크"
+              inputId={id('link')}
+              error={errors.link}
+              errorId={id('link-error')}
+            >
               <input
                 id={id('link')}
                 value={form.link}
                 onChange={(event) => change('link', event.target.value)}
                 placeholder="https://로 시작하는 주소 입력"
                 aria-invalid={errors.link ? true : undefined}
+                aria-describedby={errors.link ? id('link-error') : undefined}
                 className={inputClass(errors.link)}
               />
-            </Field>
+            </FormField>
           </div>
         </div>
       </Dialog>

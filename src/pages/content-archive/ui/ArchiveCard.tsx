@@ -2,15 +2,9 @@ import { Pencil } from 'lucide-react';
 
 import type { ArchiveItem } from '@/entities/archive/model/types';
 import { resolveImageUrl } from '@/shared/lib/imagePath';
+import { EDIT_BADGE } from '@/shared/ui/systemStyles';
 
 import { archiveTrackLabelOf, termLabel } from '../model/archiveForm';
-
-/**
- * 수정 표시: iOS 사진 앱 위 버튼처럼 어두운 반투명 유리 원에 흰 연필.
- * 사진이 밝든 어둡든 흰 아이콘이 또렷하고, 평소엔 숨었다가 카드에 마우스를 올리면 나타난다.
- */
-const EDIT_BADGE =
-  'pointer-events-none absolute right-2 top-2 inline-flex size-[30px] items-center justify-center rounded-full bg-black/35 text-white shadow-[0_2px_8px_rgb(0_0_0/0.18)] ring-1 ring-inset ring-white/20 backdrop-blur-xl backdrop-saturate-150 opacity-0 scale-[0.92] transition duration-200 ease-out group-hover:opacity-100 group-hover:scale-100 group-focus-within:opacity-100 group-focus-within:scale-100 motion-reduce:scale-100';
 
 const CARD_TAG =
   'rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs font-normal text-slate-600';

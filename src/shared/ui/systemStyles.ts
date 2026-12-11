@@ -40,3 +40,21 @@ export const FIELD_TEXT_BTN =
 /** 실패 안내의 다시 시도 버튼(서류 평가 앱 RETRY_BTN, 글자는 E1에 따라 12px). */
 export const RETRY_BTN =
   'cursor-pointer rounded-sm border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50';
+/**
+ * 수정 표시: iOS 사진 앱 위 버튼처럼 어두운 반투명 유리 원에 흰 연필.
+ * 사진이 밝든 어둡든 흰 아이콘이 또렷하고, 평소엔 숨었다가 카드에 마우스를 올리면 나타난다.
+ */
+export const EDIT_BADGE =
+  'pointer-events-none absolute right-2 top-2 inline-flex size-[30px] items-center justify-center rounded-full bg-black/35 text-white shadow-[0_2px_8px_rgb(0_0_0/0.18)] ring-1 ring-inset ring-white/20 backdrop-blur-xl backdrop-saturate-150 opacity-0 scale-[0.92] transition duration-200 ease-out group-hover:opacity-100 group-hover:scale-100 group-focus-within:opacity-100 group-focus-within:scale-100 motion-reduce:scale-100';
+
+/** 콘텐츠 화면(아카이빙·FAQ·커리큘럼·수료자 후기)의 알약 버튼 바탕. 생성 버튼(CreateButton)과 같은 모양이다. 취소처럼 글자만 있는 버튼은 여기에 글자색을 붙여 쓴다. */
+export const PILL_BTN =
+  'inline-flex h-9 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-xs font-normal transition-colors disabled:cursor-not-allowed disabled:opacity-40';
+/** 저장·등록·편집처럼 흰 바탕에 테두리가 있는 알약 버튼. */
+export const PILL_OUTLINE = `${PILL_BTN} border border-slate-300 bg-white text-slate-900 hover:border-slate-400 hover:bg-slate-50`;
+/** 삭제처럼 빨간 글자 알약 버튼. */
+export const PILL_DANGER = `${PILL_BTN} text-red-600 hover:bg-red-50`;
+/** 편집 창 칸 이름. 입력칸 글자와 같은 14px이다(공용 FIELD_LABEL은 12px). */
+export const EDIT_FIELD_LABEL = `${FIELD_LABEL} text-sm!`;
+/** 편집 창 드롭다운(SelectDropdown) 버튼. 입력칸과 같은 높이·글자다. 글자색·오류 테두리는 쓰는 곳에서 붙인다. */
+export const EDIT_SELECT_BUTTON = 'h-10 w-full text-left text-sm! font-normal!';
