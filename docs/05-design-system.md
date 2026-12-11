@@ -74,7 +74,7 @@ src/shared/ui/
 | 버튼 | `CreateButton.tsx`, `systemStyles.ts`의 `MODAL_CONFIRM_BTN`·`MODAL_CANCEL_BTN`·`ICON_BTN`·`FIELD_TEXT_BTN` | 5 / 10 / 8 / 2 / 5 | `button/` | 대기 |
 | 입력칸 | `systemStyles.ts`의 `FIELD_INPUT`, `DateTextInput.tsx`, `DatePickerField.tsx` | 8 / 2 / 1 | `field/` | 대기 |
 | 드롭다운 | `SelectDropdown.tsx`, `FilterDropdown.tsx`(도구 줄 필터, 높이 40px) | 6 / 4 | `dropdown/` | 대기 |
-| 팝업 바탕 | `dialog/Dialog.tsx`·`dialog/dialogStyles.ts`(2026-11-23 추가), `modalStyles.ts`의 `MODAL_SURFACE`·`MODAL_PRIMARY_BTN`, `shared/lib/useDialogKeyboard.ts` | 1 / 10 / 1 / 9 | `dialog/` | 일부 완료. `Dialog` 추가, 내 계정 창과 로그인 창(로그인한 채 다시 여는 창)에 적용(#92). 나머지 팝업은 고칠 때 바꿈(04-code-style 기존 위반 목록). 확인·안내 창은 4절 |
+| 팝업 바탕 | `dialog/Dialog.tsx`·`dialog/dialogStyles.ts`(2026-11-23 추가), `modalStyles.ts`의 `MODAL_SURFACE`, `shared/lib/useDialogKeyboard.ts` | 1 / 10 / 1 / 9 | `dialog/` | 일부 완료. `Dialog` 추가, 내 계정 창에 적용(#92. 함께 적용한 로그인 창은 #172에서 삭제). 나머지 팝업은 고칠 때 바꿈(04-code-style 기존 위반 목록). 확인·안내 창은 4절 |
 | 여러 개 고르기(체크박스 그룹) | `CheckListPopover.tsx` (Radix Popover + Checkbox) | 1 (반기 관리 휴강) | `checklist/` | 정함: 여러 개 고르는 목록은 이 조각만 씀 |
 | 말풍선 | `Tooltip.tsx` | 14 | `tooltip/` | 대기 |
 | 밑줄 탭 | `tabs/UnderlineTabs.tsx`(2026-12-09 추가) | 1 (출결 점수 집계) | 그대로 | 일부 완료. 출결 점수 집계의 집계 탭에 씀(#124). 서류 평가 탭은 서류 평가 앱과 같은 `SegmentedTabs`를 그대로 씀. 콘텐츠 아카이브 탭(`ArchivingSection.tsx`)도 이 조각을 씀(#140). 리크루팅 공고 화면 위 탭 5개도 이 조각을 씀(#141). 출결 화면의 방학·학기 전환은 알약 모양 토글로 둠(2026-12-09 결정) |

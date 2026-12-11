@@ -34,7 +34,7 @@ CI 도입 시 발견한 기존 위반은 루트 `eslint-suppressions.json`에 �
 전체 미해결 항목은 `npx eslint . --no-suppressions`으로 확인합니다.
 기존 위반을 수정한 PR에서는 `npx eslint . --prune-suppressions`로 목록을 줄이고 변경분을 함께 제출하세요.
 일반 PR에서 `--suppress-all`로 목록을 늘려 CI 실패를 숨기지 않습니다.
-Prettier는 앱 코드, 설정, 협업 문서를 검사하며 원본 디자인 자료인 `src/imports/`와 생성물·로컬 문서는 제외합니다.
+Prettier는 앱 코드, 설정, 협업 문서를 검사하며 생성물·로컬 문서는 제외합니다.
 
 ## 브랜치와 커밋
 

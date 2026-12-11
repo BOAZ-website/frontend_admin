@@ -16,7 +16,6 @@ reviews:
     - '!coverage/**'
     - '!node_modules/**'
     - '!package-lock.json'
-    - '!src/imports/**'
   path_instructions:
     - path: 'src/**/*.{ts,tsx}'
       instructions: >-

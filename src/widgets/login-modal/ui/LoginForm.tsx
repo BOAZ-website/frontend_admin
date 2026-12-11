@@ -7,7 +7,7 @@ import { ClearFieldButton } from '@/shared/ui/field/ClearFieldButton';
 import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityButton';
 
 /*
- * 로그인 칸. 칸 이름·밑줄은 공통 팝업 입력칸(dialogStyles)과 같은 회색이고, 로그인 버튼만 로고에 맞춘 파란색(sky)이다.
+ * 로그인 칸. 칸 이름·밑줄은 slate-500 회색이고, 로그인 버튼만 로고에 맞춘 파란색(sky)이다.
  * 입력칸은 밑줄만 있고, 누르면 밑줄 색만 짙어지고 굵기(1px)는 그대로다. 오류가 있는 칸은 누르고 있어도 빨간 밑줄을 유지한다.
  */
 const LOGIN_LABEL = 'block text-sm font-normal text-slate-500';
