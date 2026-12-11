@@ -9,6 +9,7 @@ import type { WeekStatus } from '@/entities/attendance/model/week';
 import type { AttendanceMetaResponse } from '@/entities/attendance/model/dto';
 import type { SemesterDto } from '@/entities/cohort/model/dto';
 import { execute, queryAll } from '@/shared/db/createDatabase';
+import type { Track } from '@/entities/track/model/track';
 
 import {
   currentSemester,
@@ -37,7 +38,6 @@ import {
   requiredString,
   weekDatesOf,
 } from '../validate';
-import { type Track } from '@/entities/track/model/track';
 
 const WEEK_STATUSES: readonly WeekStatus[] = ['CLOSED', 'OPEN', 'UPCOMING'];
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

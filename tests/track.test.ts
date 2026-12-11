@@ -37,8 +37,12 @@ test('reads track codes and rejects Korean names', () => {
 
 test('labels a member track by the member term', () => {
   assert.equal(trackLabelOf('ANALYSIS', 28), 'AI');
-  assert.equal(trackLabelOf('분석', 27), '분석');
+  assert.equal(trackLabelOf('ANALYSIS', 27), '분석');
   assert.equal(trackLabelOf('ALL', 28), '전부문');
   assert.equal(trackLabelOf('NEW_TRACK', 28), 'NEW_TRACK');
   assert.equal(trackLabelOf(null, 28), null);
+});
+
+test('shows a value that is not a track code as it is, whatever the term', () => {
+  assert.equal(trackLabelOf('분석', 28), '분석');
 });

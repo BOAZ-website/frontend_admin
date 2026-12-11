@@ -44,5 +44,12 @@ test('28기 분석 회원은 부문 칸에 분석과 AI 어느 쪽을 적어도 
 
   assert.ok(matchesFilter(target, { name: '', term: null, track: '분석' }));
   assert.ok(matchesFilter(target, { name: '', term: null, track: 'AI' }));
+  assert.ok(matchesFilter(target, { name: '', term: null, track: 'ai' }));
   assert.ok(!matchesFilter(target, { name: '', term: null, track: '시각화' }));
+});
+
+test('27기 분석 회원도 같은 부문이라 AI로 찾힌다', () => {
+  const target = member('c', '이영희', 27, 'ACTIVE');
+
+  assert.ok(matchesFilter(target, { name: '', term: null, track: 'AI' }));
 });

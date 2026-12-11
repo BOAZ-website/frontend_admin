@@ -41,6 +41,13 @@ import {
 } from '@/entities/study-team/model/db';
 import type { Member, StudyTeamInfo } from '@/entities/study-team/model/types';
 import { isConcurrentBaseMember } from '@/entities/attendance/model/concurrent';
+import {
+  getTrackFilterLabel,
+  getTrackLabel,
+  TRACKS,
+  trackLabelOf,
+  type Track,
+} from '@/entities/track/model/track';
 
 import {
   shouldShowConcurrentColumn,
@@ -71,13 +78,6 @@ import { buildBaseTrackTeams } from '../model/baseAttendanceCreate';
 import { CATEGORY_TITLES } from '../model/categoryTitles';
 import { BaseAttendanceCreateModal } from './BaseAttendanceCreateModal';
 import { StudyMemberPicker } from './StudyMemberPicker';
-import {
-  getTrackFilterLabel,
-  getTrackLabel,
-  TRACKS,
-  trackLabelOf,
-  type Track,
-} from '@/entities/track/model/track';
 
 /** 표에 보이는 부문 이름. 그 사람 기수로 고른다(28기부터 분석은 AI). */
 const trackNameOf = (

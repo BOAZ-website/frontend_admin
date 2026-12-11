@@ -3,9 +3,10 @@
  * 출결 화면들은 아직 옛 반기 API(model/dto.ts의 SemesterDto)를 쓴다.
  */
 
+import type { Track } from '@/entities/track/model/track';
+
 import type { CommonWeekDto, SemesterActivity, SemesterHalf } from './dto';
 import type { SeasonStatusValue } from './seasonDto';
-import { type Track } from '@/entities/track/model/track';
 
 /** 진행 예정(DRAFT)·진행(ACTIVE)·종료(ARCHIVED). */
 export type SeasonStatus = SeasonStatusValue;

@@ -12,8 +12,13 @@ import {
 } from '@/entities/user/model/lib';
 import type { UserProfile } from '@/entities/user/model/types';
 import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
+import {
+  type Track,
+  trackLabelOf,
+  getTrackFilterLabel,
+  getTrackLabel,
+} from '@/entities/track/model/track';
 import { TermSelect } from './TermSelect';
-import { type Track, trackLabelOf, getTrackFilterLabel } from '@/entities/track/model/track';
 
 interface StudyMemberPickerProps {
   value: MemberSelection;
@@ -105,7 +110,7 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
                 onClick={() => setTracks((prev) => toggle(prev, track))}
                 className={`${TAG_BASE} ${tracks.includes(track) ? BRAND_SELECTED : TAG_OFF}`}
               >
-                {getTrackFilterLabel(track)}
+                {term === null ? getTrackFilterLabel(track) : getTrackLabel(track, term)}
               </button>
             ))}
           </div>

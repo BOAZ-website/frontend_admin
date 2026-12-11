@@ -20,10 +20,10 @@ import {
   type DataTableColumn,
   DataTable,
 } from '@/shared/ui/table/DataTable';
+import { getTrackLabel, TRACKS, trackLabelOf, type Track } from '@/entities/track/model/track';
 
 import { rosterCandidates, rosterEntryOf, withCheckedRange } from '../model/roster';
 import { SectionBox } from './SectionBox';
-import { getTrackLabel, TRACKS, trackLabelOf, type Track } from '@/entities/track/model/track';
 
 const KIND_LABEL: Record<RosterKind, string> = { BASE: 'BASE', ADV: 'ADV', EXTRA: '수료 기수' };
 

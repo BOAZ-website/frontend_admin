@@ -25,5 +25,5 @@ export const matchesFilter = (
   member.name.includes(filter.name) &&
   (filter.term === null || member.term === filter.term) &&
   [getTrackLabel(member.track, member.term), getTrackFilterLabel(member.track)].some((label) =>
-    label.includes(filter.track),
+    label.toLowerCase().includes(filter.track.toLowerCase()),
   );

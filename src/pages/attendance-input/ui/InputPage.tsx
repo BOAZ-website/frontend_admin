@@ -156,6 +156,7 @@ export function InputPage({
   currentWeekNum = null,
   currentPeriod = null,
   advLeaderEntryFromWeek = null,
+  currentCohort = null,
 }: {
   attendance: AttendanceState;
   setAttendance: React.Dispatch<React.SetStateAction<AttendanceState>>;
@@ -175,6 +176,8 @@ export function InputPage({
   currentPeriod?: '방학' | '학기' | null;
   /** ADV 팀장 입력 시작 주차(반기 설정). 그 앞 주차는 ADV 출결 관리 탭에서 입력한다. null이면 팀장 입력을 열지 않는다. */
   advLeaderEntryFromWeek?: number | null;
+  /** 현재 반기의 기수(반기 API). 팀이 없는 부문 묶음의 이름을 정할 때 쓴다. */
+  currentCohort?: number | null;
 }) {
   const [termPeriod, setTermPeriod] = useState<'방학' | '학기'>(currentPeriod ?? '방학');
 
@@ -546,8 +549,9 @@ export function InputPage({
   // 멘멘 스터디 부문 묶음. 이름은 그 팀 기수의 부문 이름이고, 엔지니어링은 칸이 좁아 '엔지'로 줄인다.
   const mentoringTrackGroups = TRACKS.map((track) => {
     const teams = studyTeamGroups[0].teams.filter((t) => t.track === track);
-    // 팀이 없는 묶음은 기수를 알 수 없어 지금 기수의 이름을 쓴다.
-    const label = teams[0] ? getTrackLabel(track, teams[0].cohort) : getCurrentTrackLabel(track);
+    // 팀이 없는 묶음은 현재 반기 기수의 이름을 쓴다.
+    const cohort = teams[0]?.cohort ?? currentCohort;
+    const label = cohort === null ? getCurrentTrackLabel(track) : getTrackLabel(track, cohort);
     return { label: track === 'ENGINEERING' ? '엔지' : label, teams };
   });
 

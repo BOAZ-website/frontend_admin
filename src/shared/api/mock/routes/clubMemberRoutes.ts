@@ -38,6 +38,7 @@ import { addToCurrentSemester } from '@/entities/user/api/usersRepository';
 import { ensureMemberProfile } from '@/entities/study-team/api/teamRepository';
 import { isoOfLocalDate } from '@/shared/lib/calendar';
 import { isValidIsoDate } from '@/shared/lib/date';
+import { TRACKS, type Track } from '@/entities/track/model/track';
 
 import { notFound } from '../queries';
 import { ApiError, type MockRoute } from '../router';
@@ -50,7 +51,6 @@ import {
   readBody,
   requiredString,
 } from '../validate';
-import { TRACKS, type Track } from '@/entities/track/model/track';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

@@ -18,6 +18,7 @@ import { useSeasonSchedule } from '@/entities/cohort/model/useSeasonSchedule';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { monthDayOf } from '@/shared/lib/date';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
+import type { Track } from '@/entities/track/model/track';
 
 import {
   commonWeeksOfForm,
@@ -35,7 +36,6 @@ import {
   shownFieldErrors,
   type ScheduleForm,
 } from './scheduleForm';
-import { type Track } from '@/entities/track/model/track';
 
 /** 휴강은 반기 전체에서 2주까지다(백엔드 ATT-09). */
 export const MAX_VOID_WEEKS = 2;

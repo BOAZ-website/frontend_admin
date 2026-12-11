@@ -17,6 +17,7 @@ type ContainerProps = Pick<
   | 'currentWeekNum'
   | 'currentPeriod'
   | 'advLeaderEntryFromWeek'
+  | 'currentCohort'
 > & {
   /** 제출·삭제한 뒤 아직 API로 옮기지 않은 다른 화면 데이터도 다시 읽게 한다. */
   onDataChanged?: () => void;

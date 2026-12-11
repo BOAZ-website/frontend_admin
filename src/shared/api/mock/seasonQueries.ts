@@ -23,9 +23,9 @@ import type {
 } from '@/entities/cohort/model/seasonDto';
 import { queryAll } from '@/shared/db/createDatabase';
 import { localDateTime } from '@/shared/lib/date';
+import type { Track } from '@/entities/track/model/track';
 
 import { ApiError } from './router';
-import { type Track } from '@/entities/track/model/track';
 
 export interface SeasonRow extends Record<string, unknown> {
   cohort: number;
@@ -339,7 +339,7 @@ export function enrollmentsOf(
     season_role: row.season_role,
     menmen_joined: row.menmen_joined === 1,
     chinba_joined: row.chinba_joined === 1,
-    parallel_track: row.parallel_track ? row.parallel_track : null,
+    parallel_track: row.parallel_track,
     is_parallel_completed:
       row.is_parallel_completed === null ? null : row.is_parallel_completed === 1,
     note: row.note,

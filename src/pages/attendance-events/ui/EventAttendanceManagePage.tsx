@@ -351,14 +351,27 @@ const ATTEND_STATUS_STYLES: Record<AttendStatus, { active: string; inactive: str
   },
 };
 
-/** 낱말로 적힌 AI. 'KAIST', 'email'처럼 낱말 속 ai는 부문으로 보지 않는다. */
+/** 부문 답변에 낱말로 적힌 AI. 'KAIST'처럼 낱말 속 ai는 부문으로 보지 않는다. */
 const AI_WORD = /(^|[^a-z])ai([^a-z]|$)/i;
 
-/** 소속 같은 글에 적힌 부문. 한글 부문 이름을 먼저 찾고, 없으면 낱말 AI를 본다. 없으면 빈 값. */
+/** 소속 글에서 기수 바로 뒤에 적힌 AI(예: '28기 AI'). 'LG AI연구원' 같은 회사 이름은 부문으로 보지 않는다. */
+const COHORT_AI = /\d+\s*기\s*ai([^a-z]|$)/i;
+
+/** 소속 같은 글에 적힌 부문. 한글 부문 이름을 먼저 찾고, 없으면 기수 뒤의 AI를 본다. 없으면 빈 값. */
 function trackWordIn(text: string): string {
   const named = ['분석', '엔지니어링', '시각화'].find((track) => text.includes(track));
   if (named) return named;
-  return AI_WORD.test(text) ? 'AI' : '';
+  return COHORT_AI.test(text) ? 'AI' : '';
+}
+
+/** 명단의 부문 답변. 회원 부문 답변을 먼저 보고, 없으면 부문·트랙·분야 열의 답변을 본다. */
+function trackAnswerOf(att: AttendeeRecord): string {
+  const answers = att.customAnswers ?? {};
+  return (
+    answers[MEMBER_TRACK_LABEL] ||
+    Object.entries(answers).find(([label, value]) => isTrackLabel(label) && value)?.[1] ||
+    ''
+  );
 }
 
 /**
@@ -929,10 +942,14 @@ export function EventAttendanceManagePage({
     }
 
     // 2. 트랙 및 구분 필터. 명단에 부문 답변이 있으면 그것만 보고, 없을 때만 소속·다른 답변 글에서 찾는다.
-    const trackText = (a.customAnswers?.[MEMBER_TRACK_LABEL] || rawText).toLowerCase();
+    const trackAnswer = trackAnswerOf(a);
+    const trackText = (trackAnswer || rawText).toLowerCase();
     if (activeCategoryFilter === 'ANALYSIS') {
-      // 28기부터 분석 부문은 AI라 낱말 AI도 분석으로 본다.
-      if (!trackText.includes('분석') && !AI_WORD.test(trackText)) {
+      // 28기부터 분석 부문은 AI다. 부문 답변의 낱말 AI나 소속 글의 '28기 AI'만 분석으로 본다.
+      const isAi = trackAnswer
+        ? AI_WORD.test(trackAnswer)
+        : trackWordIn(a.affiliation || '') === 'AI';
+      if (!trackText.includes('분석') && !isAi) {
         return false;
       }
     } else if (activeCategoryFilter === 'VISUALIZATION') {

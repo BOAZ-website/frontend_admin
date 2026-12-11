@@ -20,9 +20,9 @@ import {
   MODAL_CLOSE_BTN,
   MODAL_CONFIRM_BTN,
 } from '@/shared/ui/systemStyles';
+import { getTrackLabel } from '@/entities/track/model/track';
 
 import { candidatesOf, matchesFilter, parseTerm } from '../model/credentialCandidates';
-import { getTrackLabel } from '@/entities/track/model/track';
 
 /** 새 운영진의 로그인 아이디·초기 비밀번호. */
 export interface IssueCredentials {

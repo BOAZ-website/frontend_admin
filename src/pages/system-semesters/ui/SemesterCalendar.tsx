@@ -5,10 +5,10 @@ import type { SemesterActivity } from '@/entities/cohort/model/dto';
 import { trackImageOf } from '@/entities/user/model/trackImage';
 import { calendarDaysOf, isoOfLocalDate } from '@/shared/lib/calendar';
 import { Tooltip } from '@/shared/ui/Tooltip';
+import { getTrackFilterLabel, type Track } from '@/entities/track/model/track';
 
 import { type CalendarMark, calendarMarksOf, initialCalendarMonth } from '../model/calendarMarks';
 import { commonWeeksOfForm, type ScheduleForm } from '../model/scheduleForm';
-import { getTrackFilterLabel, type Track } from '@/entities/track/model/track';
 
 /** 요일 이름(Date.getDay() 순서, 0=일요일). */
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;

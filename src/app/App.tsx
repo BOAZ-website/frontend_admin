@@ -47,7 +47,7 @@ import type { ActivePage } from '@/shared/config/activePage';
 import { isActivePage, PAGE_LABELS } from '@/shared/config/pageLabels';
 import { IS_DEV_ACCOUNTS_ENABLED } from '@/shared/config/devAccounts';
 import { confirmLeave } from '@/shared/lib/leaveGuard';
-import { type Track } from '@/entities/track/model/track';
+import type { Track } from '@/entities/track/model/track';
 
 const NO_TEAMS: StudyTeamInfo[] = [];
 const NO_SEMESTERS: SemesterDto[] = [];
@@ -792,6 +792,7 @@ export default function App() {
               currentWeekNum={currentSemester?.currentWeekNum ?? null}
               currentPeriod={currentSemester?.currentPeriod ?? null}
               advLeaderEntryFromWeek={currentSemester?.advLeaderEntryFromWeek ?? null}
+              currentCohort={currentSemester?.cohort ?? null}
               onDataChanged={refreshTeamState}
             />
           )}

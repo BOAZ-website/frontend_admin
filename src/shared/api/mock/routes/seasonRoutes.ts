@@ -20,6 +20,7 @@ import type {
 } from '@/entities/cohort/model/seasonDto';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 import { isValidIsoDate, localDateTime } from '@/shared/lib/date';
+import { TRACKS, type Track } from '@/entities/track/model/track';
 
 import { cleanupHostAccounts } from '../hostCleanup';
 import { insertSemester } from '../queries';
@@ -45,7 +46,6 @@ import {
 } from '../seasonQueries';
 import { semesterRecordCounts, voidImpactOf } from '../semesterOps';
 import { type Body, readBody } from '../validate';
-import { TRACKS, type Track } from '@/entities/track/model/track';
 
 const BASE = '/api/v1/admin/attendance';
 const NAME_PATTERN = /^\d{2}-[12]$/;

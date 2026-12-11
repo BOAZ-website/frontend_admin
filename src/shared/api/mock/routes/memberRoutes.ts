@@ -6,9 +6,9 @@
 import type { MemberListItem } from '@/entities/club-member/model/memberDto';
 import type { MemberStatusValue } from '@/entities/cohort/model/seasonDto';
 import { queryAll } from '@/shared/db/createDatabase';
+import { TRACKS, type Track } from '@/entities/track/model/track';
 
 import { ApiError, type MockRoute } from '../router';
-import { TRACKS, type Track } from '@/entities/track/model/track';
 
 const STATUSES: readonly MemberStatusValue[] = [
   'ACTIVE',

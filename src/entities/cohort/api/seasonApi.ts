@@ -3,6 +3,7 @@
  * 명세 모양은 model/seasonDto.ts, 화면 모델은 model/season.ts다. 명단(ATT-18·19·21·22)은 아직 협의 중이라 바뀌면 이 파일만 고친다.
  */
 import { api, withQuery } from '@/shared/api/client';
+import type { Track } from '@/entities/track/model/track';
 
 import type { RosterEntryDto, SemesterActivity } from '../model/dto';
 import {
@@ -31,7 +32,6 @@ import type {
   SeasonWeek as SeasonWeekResponse,
   UpdateSeasonRequest,
 } from '../model/seasonDto';
-import { type Track } from '@/entities/track/model/track';
 
 const BASE = '/api/v1/admin/attendance';
 

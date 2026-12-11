@@ -1,5 +1,6 @@
 import type { SemesterActivity } from '@/entities/cohort/model/dto';
 import { isoOfLocalDate, localDateOfIso } from '@/shared/lib/calendar';
+import type { Track } from '@/entities/track/model/track';
 
 import {
   ACTIVITIES,
@@ -7,7 +8,6 @@ import {
   type ScheduleForm,
   weekDatesByActivity,
 } from './scheduleForm';
-import { type Track } from '@/entities/track/model/track';
 
 /** 달력 한 칸에 찍을 활동 표시 하나. */
 export interface CalendarMark {

@@ -3,10 +3,10 @@
  */
 import type { SemesterDto, SemesterWeekDto } from '@/entities/cohort/model/dto';
 import type { StudyKind, StudyPeriod, TeamGroup } from '@/entities/study-team/model/dto';
+import type { Track } from '@/entities/track/model/track';
 
 import type { AttendanceStatus } from './types';
 import type { WeekInfo } from './week';
-import { type Track } from '@/entities/track/model/track';
 
 /** 멘멘 스터디만 '멘멘' | '친바'. 그 외에는 ''. */
 export type SubType = '' | '멘멘' | '친바';

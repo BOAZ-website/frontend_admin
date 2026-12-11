@@ -39,6 +39,12 @@ import {
 import { useClubMembers } from '@/entities/club-member/model/useClubMembers';
 import { useClubMemberTermPage } from '@/entities/club-member/model/useClubMemberTermPage';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import {
+  TRACKS,
+  type Track,
+  getTrackFilterLabel,
+  getTrackLabel,
+} from '@/entities/track/model/track';
 
 import {
   type ClubMemberFilter,
@@ -49,12 +55,6 @@ import {
   type MemberSheetItem,
   termScopeOfSheet,
 } from '../model/memberManagement';
-import {
-  TRACKS,
-  type Track,
-  getTrackFilterLabel,
-  getTrackLabel,
-} from '@/entities/track/model/track';
 
 /** 수정 팝업의 입력값. 동아리원 행에서 id만 뺀 값이다. */
 const toForm = (member: ClubMember): ClubMemberForm => ({

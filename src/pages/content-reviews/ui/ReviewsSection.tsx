@@ -81,7 +81,7 @@ const TRACK_FILTER_OPTIONS = [
 const trackSelectOptions = (term: number): { value: ReviewTrack; label: string }[] =>
   REVIEW_TRACKS.map((track) => ({
     value: track,
-    label: `${track} (${getTrackFullLabel(track, term)})`,
+    label: getTrackFullLabel(track, term),
   }));
 
 export function ReviewsSection() {

@@ -1,7 +1,7 @@
 import { baseTeamId } from '@/entities/study-team/model/db';
+import { getTrackLabel, type Track } from '@/entities/track/model/track';
 
 import type { TeamMeta } from '../ui/InternalCategoryAttendancePage';
-import { getTrackLabel, type Track } from '@/entities/track/model/track';
 
 const BASE_TRACK_DESCRIPTIONS: Record<Track, string> = {
   ANALYSIS: '데이터 분석 & 머신러닝',

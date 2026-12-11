@@ -13,9 +13,9 @@ import { ApiError } from '@/shared/api/apiError';
 import { execute, inTransaction, queryAll } from '@/shared/db/createDatabase';
 import { resolveFileUrl, toFilePath } from '@/shared/lib/file';
 import { resolveImageUrl, toImagePath } from '@/shared/lib/imagePath';
+import { TRACKS } from '@/entities/track/model/track';
 
 import type { Member, StudyTeamInfo } from '../model/types';
-import { TRACKS } from '@/entities/track/model/track';
 
 export interface TeamDbState {
   users: UserProfile[];
