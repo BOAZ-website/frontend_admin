@@ -25,11 +25,10 @@ import { cohortLabelOf } from '@/entities/cohort/model/lib';
 import {
   isLinkedMember,
   MEMBER_IDENTITY_LABELS,
-  MEMBER_TRACK_LABEL,
   withMemberIdentity,
 } from '@/entities/event/model/memberIdentity';
 import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
-import { ANALYSIS_ALL_TERMS_LABEL, trackLabelOf } from '@/entities/track/model/track';
+import { ANALYSIS_ALL_TERMS_LABEL } from '@/entities/track/model/track';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
@@ -93,6 +92,13 @@ import {
   type TableColumn,
 } from '../model/tableColumns';
 import { NAME_REQUIRED_ERROR, quickAddFieldErrorOf } from '../model/quickAddValidation';
+import {
+  AI_WORD,
+  isTrackLabel,
+  trackAnswerOf,
+  trackFieldText,
+  trackWordIn,
+} from '../model/eventTrack';
 import { AutoWidthInput } from './AutoWidthInput';
 import { ComboInput, type ComboInputOption } from './ComboInput';
 import { InlineEditableCell } from './InlineEditableCell';
@@ -260,11 +266,6 @@ function isTermLabel(label: string): boolean {
   return label.includes('기수');
 }
 
-/** 부문 열인지(부문·트랙·분야). 참가자 추가 창에서 부문은 드롭다운으로 고른다. */
-function isTrackLabel(label: string): boolean {
-  return ['부문', '트랙', '분야'].some((word) => label.includes(word));
-}
-
 /** 참가자 추가 창의 부문 선택지. 첫 칸(빈 값)은 고르지 않은 상태다. */
 const TRACK_DROPDOWN_OPTIONS: readonly FilterDropdownOption<string>[] = [
   { value: '', label: '선택 안 함' },
@@ -351,41 +352,15 @@ const ATTEND_STATUS_STYLES: Record<AttendStatus, { active: string; inactive: str
   },
 };
 
-/** 부문 답변에 낱말로 적힌 AI. 'KAIST'처럼 낱말 속 ai는 부문으로 보지 않는다. */
-const AI_WORD = /(^|[^a-z])ai([^a-z]|$)/i;
-
-/** 소속 글에서 기수 바로 뒤에 적힌 AI(예: '28기 AI'). 'LG AI연구원' 같은 회사 이름은 부문으로 보지 않는다. */
-const COHORT_AI = /\d+\s*기\s*ai([^a-z]|$)/i;
-
-/** 소속 같은 글에 적힌 부문. 한글 부문 이름을 먼저 찾고, 없으면 기수 뒤의 AI를 본다. 없으면 빈 값. */
-function trackWordIn(text: string): string {
-  const named = ['분석', '엔지니어링', '시각화'].find((track) => text.includes(track));
-  if (named) return named;
-  return COHORT_AI.test(text) ? 'AI' : '';
-}
-
-/**
- * 명단의 부문 답변. 회원 부문 답변을 먼저 보고, 없으면 부문·트랙·분야 열의 답변을 본다.
- * CSV로 올린 부문 코드(ANALYSIS 등)는 그 참가자 기수의 이름으로 바꾼다.
- */
-function trackAnswerOf(att: AttendeeRecord): string {
-  const answers = att.customAnswers ?? {};
-  const answer =
-    answers[MEMBER_TRACK_LABEL] ||
-    Object.entries(answers).find(([label, value]) => isTrackLabel(label) && value)?.[1];
-  return trackLabelOf(answer, att.term) ?? '';
-}
-
 /**
  * 추가 컬럼 칸에 보여 줄 값. 명단에 적힌 값(customAnswers)을 먼저 쓰고,
  * 없으면 참가자 정보(소속·기수·부문·연락처·이메일·구분)에서 찾는다. 모르는 값은 지어내지 않고 빈칸으로 둔다.
  */
 function getAttendeeFieldValue(att: AttendeeRecord, label: string, id: string): string {
-  if (att.customAnswers?.[label] !== undefined && att.customAnswers[label] !== '') {
-    return att.customAnswers[label];
-  }
-  if (att.customAnswers?.[id] !== undefined && att.customAnswers[id] !== '') {
-    return att.customAnswers[id];
+  const answer = att.customAnswers?.[label] || att.customAnswers?.[id];
+  if (answer) {
+    // CSV에 부문 코드(ANALYSIS 등)로 적힌 답변은 그 기수의 부문 이름으로 보인다.
+    return isTrackLabel(label) ? trackFieldText(answer, att.term) : answer;
   }
 
   const clean = label.trim().toLowerCase();
@@ -2161,7 +2136,9 @@ export function EventAttendanceManagePage({
     const rows = evtAttendees.map((a, idx) => {
       const extraVals = extraHeaders.map(
         (h) =>
-          a.customAnswers?.[h] ||
+          (a.customAnswers?.[h] && isTrackLabel(h)
+            ? trackFieldText(a.customAnswers[h], a.term)
+            : a.customAnswers?.[h]) ||
           (h.includes('소속')
             ? a.affiliation
             : h.includes('구분')

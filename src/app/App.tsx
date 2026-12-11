@@ -792,7 +792,7 @@ export default function App() {
               currentWeekNum={currentSemester?.currentWeekNum ?? null}
               currentPeriod={currentSemester?.currentPeriod ?? null}
               advLeaderEntryFromWeek={currentSemester?.advLeaderEntryFromWeek ?? null}
-              currentCohort={currentSemester?.cohort ?? null}
+              currentCohort={currentCohort}
               onDataChanged={refreshTeamState}
             />
           )}
