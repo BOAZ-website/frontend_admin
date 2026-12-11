@@ -29,7 +29,7 @@ import {
   withMemberIdentity,
 } from '@/entities/event/model/memberIdentity';
 import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
-import { ANALYSIS_ALL_TERMS_LABEL } from '@/entities/track/model/track';
+import { ANALYSIS_ALL_TERMS_LABEL, trackLabelOf } from '@/entities/track/model/track';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
@@ -364,14 +364,16 @@ function trackWordIn(text: string): string {
   return COHORT_AI.test(text) ? 'AI' : '';
 }
 
-/** 명단의 부문 답변. 회원 부문 답변을 먼저 보고, 없으면 부문·트랙·분야 열의 답변을 본다. */
+/**
+ * 명단의 부문 답변. 회원 부문 답변을 먼저 보고, 없으면 부문·트랙·분야 열의 답변을 본다.
+ * CSV로 올린 부문 코드(ANALYSIS 등)는 그 참가자 기수의 이름으로 바꾼다.
+ */
 function trackAnswerOf(att: AttendeeRecord): string {
   const answers = att.customAnswers ?? {};
-  return (
+  const answer =
     answers[MEMBER_TRACK_LABEL] ||
-    Object.entries(answers).find(([label, value]) => isTrackLabel(label) && value)?.[1] ||
-    ''
-  );
+    Object.entries(answers).find(([label, value]) => isTrackLabel(label) && value)?.[1];
+  return trackLabelOf(answer, att.term) ?? '';
 }
 
 /**
