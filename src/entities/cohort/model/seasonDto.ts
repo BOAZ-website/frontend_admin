@@ -32,7 +32,7 @@ export interface SeasonListItem {
   is_editable: boolean;
 }
 
-export interface WeekRef {
+interface WeekRef {
   week_id: number;
   week_no: number;
 }
@@ -93,9 +93,6 @@ export interface SeasonDetail {
   }[];
   roster_summary: RosterSummaryItem[];
 }
-
-/** ATT-04 응답: ATT-02 모양에서 void_weeks가 없다. */
-export type SeasonUpdateResult = Omit<SeasonDetail, 'void_weeks'>;
 
 export interface PeriodInput {
   period_type: PeriodTypeValue;
@@ -183,16 +180,6 @@ export interface UpdateSeasonRequest {
   periods?: PeriodInput[];
 }
 
-/** ATT-05 응답. */
-export interface ActivateSeasonResult {
-  id: number;
-  name: string;
-  year: number;
-  half: HalfValue;
-  status: 'ACTIVE';
-  is_editable: false;
-}
-
 /** ATT-08 주차 한 줄. */
 export interface SeasonWeek {
   week_id: number;
@@ -274,16 +261,6 @@ export interface ArchiveReadiness {
   };
 }
 
-/** ATT-11 응답. */
-export interface ArchiveSeasonResult {
-  id: number;
-  name: string;
-  status: 'ARCHIVED';
-  snapshot_count: number;
-  scored_enrollment_count: number;
-  removed_host_account_count: number;
-}
-
 /** ATT-12 점수 규칙 버전 한 줄(협의 중). */
 export interface ScoreRuleSetItem {
   id: number;
@@ -323,24 +300,4 @@ export interface EnrollmentList {
   summary: RosterSummaryItem[];
   total_count: number;
   enrollments: Enrollment[];
-}
-
-/** ATT-19 요청. */
-export interface CreateEnrollmentRequest {
-  member_id: string;
-  season_role: SeasonRoleValue;
-  menmen_joined?: boolean;
-  chinba_joined?: boolean;
-  parallel_track?: Track | null;
-  note?: string | null;
-}
-
-/** ATT-21 요청. version 말고는 보낸 칸만 바꾼다. */
-export interface UpdateEnrollmentRequest {
-  version: number;
-  season_role?: SeasonRoleValue;
-  menmen_joined?: boolean;
-  chinba_joined?: boolean;
-  parallel_track?: Track | null;
-  note?: string | null;
 }

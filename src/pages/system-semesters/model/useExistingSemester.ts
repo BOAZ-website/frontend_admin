@@ -41,7 +41,7 @@ import {
 export const MAX_VOID_WEEKS = 2;
 
 /** 진행 예정 반기에서 기간·시작일 말고 더 고치는 값(ATT-04). */
-export interface SeasonBasics {
+interface SeasonBasics {
   name: string;
   half: SemesterHalf;
   scoreRuleSetId: number | null;

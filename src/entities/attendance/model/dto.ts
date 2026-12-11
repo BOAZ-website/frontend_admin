@@ -40,7 +40,7 @@ export interface AttendanceRecordDto {
   memo: string | null;
 }
 
-export interface AttachedFileDto {
+interface AttachedFileDto {
   url: string;
   name: string | null;
   size: string | null;

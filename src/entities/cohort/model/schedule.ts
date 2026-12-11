@@ -2,9 +2,9 @@
 import type { CommonWeek, DateRange, SemesterActivity } from './dto';
 
 /** 스터디(방학·학기 따로)의 주차 수. */
-export const ACTIVITY_WEEK_COUNT = 8;
+const ACTIVITY_WEEK_COUNT = 8;
 /** BASE·ADV의 주차 수: 방학·학기를 이어 1~16주차(기존 weeks 표와 같다). */
-export const TERM_WEEK_COUNT = 16;
+const TERM_WEEK_COUNT = 16;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_DAYS = 7;

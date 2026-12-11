@@ -25,7 +25,7 @@ export interface CalendarMark {
  * BASE·ADV 트랙 세션 요일(0=일요일). BASE와 ADV가 같다.
  * shortcut: 서버에 트랙 요일 값이 없어 화면 상수로 둔다, 반기마다 바뀌게 되면 반기 일정 API로 옮긴다.
  */
-export const TRACK_SESSION_DAYS: readonly { track: Track; weekday: number }[] = [
+const TRACK_SESSION_DAYS: readonly { track: Track; weekday: number }[] = [
   { track: 'VISUALIZATION', weekday: 1 },
   { track: 'ENGINEERING', weekday: 3 },
   { track: 'ANALYSIS', weekday: 4 },

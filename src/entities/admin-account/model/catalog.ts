@@ -20,7 +20,7 @@ export const permissionsIn = (catalog: PermissionCatalog): PermissionDef[] =>
   catalog.groups.flatMap((group) => group.permissions);
 
 /** 영역별 권한 단계. 수정·삭제 등 쓰기 권한이 하나라도 있으면 관리, 조회 권한만 있으면 조회다. */
-export type AccessLevel = 'manage' | 'read';
+type AccessLevel = 'manage' | 'read';
 
 export interface PermissionAreaSummary {
   /** 영역 이름(카탈로그 묶음 이름의 앞부분). 예: '계정', '리크루팅', '출결 관리' */

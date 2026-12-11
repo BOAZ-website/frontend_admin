@@ -107,12 +107,6 @@ export interface ClubMemberTermPage {
   members: ClubMember[];
 }
 
-export const ROLE_LABELS: Record<ClubMemberRole, string> = {
-  MEMBER: '일반 회원',
-  OPERATOR: '운영진',
-  PRESIDENT: '대표진',
-};
-
 /** 회원 목록(MEM-01)에서 고를 때 쓰는 회원 정보. 동아리원 관리의 한 행(ClubMember)도 이 모양을 갖는다. */
 export type MemberSummary = Pick<
   ClubMember,

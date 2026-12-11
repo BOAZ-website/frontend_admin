@@ -110,7 +110,7 @@ export const periodWeekNoOf = (weeks: readonly WeekRow[], week: WeekRow): number
   1;
 
 /** 활동 1주차부터 센 번호. 1주차 앞이거나 스터디가 그 기간이 아니면 null. */
-export function activityWeekNosOf(first: FirstWeeks, week: WeekRow): ActivityWeekNos {
+function activityWeekNosOf(first: FirstWeeks, week: WeekRow): ActivityWeekNos {
   const from = (firstNo: number, periodType?: PeriodTypeValue) =>
     week.week_no >= firstNo && (!periodType || week.period_type === periodType)
       ? week.week_no - firstNo + 1
@@ -142,7 +142,7 @@ export function advLeaderEntryWeekOf(
 const ROLE_ORDER_SQL = "CASE e.season_role WHEN 'BASE' THEN 0 WHEN 'ADV' THEN 1 ELSE 2 END";
 
 /** 기수·구분별 인원(등록 취소 제외). 기수 내림차순 → BASE·ADV·COMPLETED 순. */
-export const rosterSummaryOf = (db: Database, seasonId: number): RosterSummaryItem[] =>
+const rosterSummaryOf = (db: Database, seasonId: number): RosterSummaryItem[] =>
   queryAll<{ term: number; season_role: SeasonRoleValue; count: number }>(
     db,
     `SELECT u.term, e.season_role, COUNT(*) AS count

@@ -1,4 +1,4 @@
-export interface SegmentedToggleItem<T extends string> {
+interface SegmentedToggleItem<T extends string> {
   id: T;
   label: string;
 }

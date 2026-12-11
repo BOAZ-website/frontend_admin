@@ -22,7 +22,7 @@ const ATTENDED_STATUSES: readonly AttendanceStatus[] = [
   'remote',
 ];
 
-export const STUDY_SCORE_DEFAULTS = {
+const STUDY_SCORE_DEFAULTS = {
   studyPerfectBonus: 3,
   studyPassBonus: 1,
   studyPassMaxAbsences: 2,
@@ -33,7 +33,7 @@ export const STUDY_SCORE_DEFAULTS = {
 
 type StudyScoreKey = keyof typeof STUDY_SCORE_DEFAULTS;
 
-export function studyRuleValue(rule: Pick<ScoreRule, StudyScoreKey>, key: StudyScoreKey): number {
+function studyRuleValue(rule: Pick<ScoreRule, StudyScoreKey>, key: StudyScoreKey): number {
   return rule[key] ?? STUDY_SCORE_DEFAULTS[key];
 }
 

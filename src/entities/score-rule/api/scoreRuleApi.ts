@@ -17,10 +17,6 @@ export function fetchAppliedScoreRule(semester?: string): Promise<ScoreRule> {
   return api.get(withQuery('/api/v1/score-rules/applied', { semester }));
 }
 
-export function fetchScoreRule(ruleId: string): Promise<ScoreRule> {
-  return api.get(rulePath(ruleId));
-}
-
 export function createScoreRule(
   request: ScoreRuleUpsertRequest & { term: number; name: string; startDate: string },
 ): Promise<ScoreRule> {
@@ -32,13 +28,4 @@ export function updateScoreRule(
   request: ScoreRuleUpsertRequest,
 ): Promise<ScoreRule> {
   return api.patch(rulePath(ruleId), request);
-}
-
-/** 이 규칙을 적용 중으로 바꾼다. 기존 적용 중 규칙은 비활성으로 바뀐다. */
-export function activateScoreRule(ruleId: string): Promise<ScoreRule> {
-  return api.post(`${rulePath(ruleId)}/activate`);
-}
-
-export function deleteScoreRule(ruleId: string): Promise<{ deleted: string }> {
-  return api.delete(rulePath(ruleId));
 }

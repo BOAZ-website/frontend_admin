@@ -14,8 +14,6 @@ export const TH_CLASS =
 export const TD_CLASS = 'px-2 py-4 text-center text-sm text-[#4b4d52] truncate';
 /** 운영진·그룹 계정 표의 아이디 칸. 칩 없이 다른 칸과 같은 서체·크기(Pretendard 14px)로 둔다. */
 export const ID_CHIP = 'text-sm text-[#4b4d52]';
-/** 아이디 표시. 칩 없이 고정폭 글자로 둔다. */
-export const USERNAME_CHIP = 'font-mono text-xs text-slate-700';
 export const ROW_CLASS = 'h-12 divide-x divide-slate-200 transition-colors hover:bg-slate-50/70';
 /** 표 행의 아이콘 버튼. 평소에는 연한 회색, 마우스를 올리면 진해지고 연한 배경이 깔린다. */
 export const ICON_BTN =

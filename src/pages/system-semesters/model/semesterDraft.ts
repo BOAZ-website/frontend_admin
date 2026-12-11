@@ -15,7 +15,7 @@ export interface SemesterDraft {
 }
 
 /** 임시 저장 키. 서버가 아니라 이 브라우저(localStorage)에만 둔다. */
-export const SEMESTER_DRAFT_KEY = 'boaz_semester_draft';
+const SEMESTER_DRAFT_KEY = 'boaz_semester_draft';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

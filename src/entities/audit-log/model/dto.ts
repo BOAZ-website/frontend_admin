@@ -43,7 +43,7 @@ export interface AuditActorOption {
 }
 
 /** 감사 로그 필터의 분류 하나와 그 분류의 권한 선택지. */
-export interface AuditFilterCategory {
+interface AuditFilterCategory {
   key: AuditCategory;
   label: string;
   /**

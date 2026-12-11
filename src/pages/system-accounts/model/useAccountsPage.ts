@@ -43,7 +43,7 @@ interface Delivery {
 }
 
 /** 읽은 데이터에서 계산한 화면 값과, 데이터가 있어야 쓰는 처리 함수. */
-export interface AccountsPageDerived {
+interface AccountsPageDerived {
   actions: AccountActions;
   pageTitle: string;
   /** 권한 창에 보일 사람. 창이 닫혀 있으면 null. */

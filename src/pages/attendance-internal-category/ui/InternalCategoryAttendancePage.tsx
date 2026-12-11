@@ -299,7 +299,7 @@ const ATTEND_STATUS_STYLES: Record<AttendStatus, { active: string; inactive: str
 };
 
 // CSV 추출 및 미리보기용 출결 상태 코드 매핑 (출석:1, 지각:2, 조퇴:3, 결석:4, 인정결석:5, 비대면:6, 무단지각:0, 무단결석:X)
-export const EXPORT_ATTEND_STATUS_CODE: Record<AttendStatus, string> = {
+const EXPORT_ATTEND_STATUS_CODE: Record<AttendStatus, string> = {
   present: '1',
   late: '2',
   earlyLeave: '3',
@@ -311,7 +311,7 @@ export const EXPORT_ATTEND_STATUS_CODE: Record<AttendStatus, string> = {
   unmarked: '-',
 };
 
-export const EXPORT_ATTEND_STATUS_STYLE: Record<AttendStatus, string> = {
+const EXPORT_ATTEND_STATUS_STYLE: Record<AttendStatus, string> = {
   present: 'text-[#4b4d52] font-normal',
   late: 'text-[#4b4d52] font-normal',
   earlyLeave: 'text-[#4b4d52] font-normal',
@@ -342,7 +342,7 @@ export interface ExportColumnConfig {
   enabled: boolean;
 }
 
-export interface ModalColItem {
+interface ModalColItem {
   id: string;
   label: string;
   subLabel?: string;

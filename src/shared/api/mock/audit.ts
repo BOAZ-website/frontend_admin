@@ -36,7 +36,7 @@ const SENSITIVE_KEYS: ReadonlySet<string> = new Set([
 ]);
 /** 이 글자가 이름에 들어간 키는 목록에 없어도 가린다(initialPassword, access_token 등). */
 const SENSITIVE_KEY_PARTS: readonly string[] = ['password', 'token', 'secret'];
-export const HIDDEN_VALUE = '(비공개)';
+const HIDDEN_VALUE = '(비공개)';
 
 const normalizeKey = (key: string) => key.toLowerCase().replace(/[_-]/g, '');
 

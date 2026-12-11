@@ -12,7 +12,7 @@ const IMAGE_EXTENSION = /\.(jpe?g|png|gif|webp)$/i;
  * http·https 주소만 돌려준다. requestBody는 요청 본문 그대로라 어떤 값이든 들어올 수 있으므로,
  * javascript: 같은 주소가 <img src>나 링크에 들어가지 않게 나머지는 null로 둔다(이름만 보인다).
  */
-export function safeHttpUrl(value: string, base: string): URL | null {
+function safeHttpUrl(value: string, base: string): URL | null {
   try {
     const url = new URL(value, base);
     return url.protocol === 'http:' || url.protocol === 'https:' ? url : null;

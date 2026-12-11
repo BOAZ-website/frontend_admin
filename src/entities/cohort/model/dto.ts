@@ -11,7 +11,7 @@ import type { Track } from '@/entities/track/model/track';
 export type SemesterAttendanceKind = 'BASE' | 'ADV' | 'STUDY' | 'EVENT';
 
 /** 반기 상태: 진행 예정(적용만 함, 활성화 전)·진행(현재 반기)·종료. */
-export type SemesterStatus = 'PREPARING' | 'ACTIVE' | 'ENDED';
+type SemesterStatus = 'PREPARING' | 'ACTIVE' | 'ENDED';
 
 /** 상반기(H1)·하반기(H2). 반기 이름 'YY-N'의 N과 맞아야 한다(1=H1, 2=H2, 백엔드 ATT-03·04). */
 export type SemesterHalf = 'H1' | 'H2';
@@ -50,24 +50,6 @@ export interface SemesterWeekDto {
   status: WeekStatus;
   /** YYYY-MM-DD. 정하지 않았으면 null. */
   date: string | null;
-}
-
-export interface CreateSemesterRequest {
-  cohort: number;
-  semester: string;
-  startDate: string;
-  endDate: string;
-  advTerm?: number | null;
-  memberTerms?: number[];
-}
-
-export interface UpdateSemesterRequest {
-  startDate?: string;
-  endDate?: string;
-  /** true로 보내면 이 반기가 현재 반기가 되고, 이전 현재 반기는 지난 반기가 된다. */
-  isCurrent?: true;
-  advTerm?: number | null;
-  memberTerms?: number[];
 }
 
 // ───────────────────────────── 반기 관리(새 반기 시작·일정) ─────────────────────────────
@@ -144,7 +126,7 @@ export interface RosterEntryDto {
 }
 
 /** 명단의 한 사람이 속한 그룹(백엔드 ATT-18 enrollments[].groups). */
-export interface RosterGroupDto {
+interface RosterGroupDto {
   groupId: string;
   name: string;
   groupType: 'ADV' | 'STUDY';

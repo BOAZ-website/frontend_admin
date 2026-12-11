@@ -21,7 +21,7 @@ import {
 import type { SemesterDraft } from './semesterDraft';
 
 /** 새 반기 작성에서 오류를 붙여 보이는 칸: 반기 이름 + 상반기·하반기 + 점수 규칙 + 일정 칸. */
-export type NewSemesterField = 'name' | 'half' | 'scoreRule' | ScheduleField;
+type NewSemesterField = 'name' | 'half' | 'scoreRule' | ScheduleField;
 const FIELD_ORDER: readonly NewSemesterField[] = ['name', 'half', 'scoreRule', ...SCHEDULE_FIELDS];
 
 /** 새 BASE 기수로 고를 수 있는 개수: 등록된 가장 큰 기수 다음부터. */

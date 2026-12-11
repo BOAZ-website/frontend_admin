@@ -17,7 +17,7 @@ export const SERVICE_OPERATIONS_TEAM = '서비스운영팀';
 export const OPERATIONS_SUPPORT_TEAM = '운영지원팀';
 
 /** 목록 맨 위에 이 순서로 고정하는 팀. 나머지는 가나다순이다. */
-export const PINNED_TEAMS: readonly string[] = [PRESIDENT_TEAM, NEXT_PRESIDENT_TEAM];
+const PINNED_TEAMS: readonly string[] = [PRESIDENT_TEAM, NEXT_PRESIDENT_TEAM];
 
 /** 팀장을 두지 않는 팀. */
 export const TEAMS_WITHOUT_LEAD: readonly string[] = [PRESIDENT_TEAM, NEXT_PRESIDENT_TEAM];

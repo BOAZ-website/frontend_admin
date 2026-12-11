@@ -25,7 +25,7 @@ interface LoginFormProps {
 }
 
 /**
- * 아이디·비밀번호 입력과 로그인 버튼. 로그인 화면(LoginScreen)과 로그인 창(LoginModal)이 함께 쓴다.
+ * 아이디·비밀번호 입력과 로그인 버튼. 로그인 화면(LoginScreen)에서 쓴다.
  * 아이디·비밀번호를 로그인 API(POST /api/v1/auth/login)로 보내고, 성공하면 세션을 넘긴다.
  * 운영진 계정과 HOST 계정 판정은 서버가 한다. 실패하면 서버가 돌려준 사유를 보인다.
  */

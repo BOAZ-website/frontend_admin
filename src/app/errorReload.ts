@@ -7,7 +7,7 @@
  */
 
 /** 최근 오류 새로고침 시각 목록(JSON 배열, 밀리초)을 담는 세션 저장소 키. */
-export const ERROR_RELOAD_KEY = 'boaz_error_reloads';
+const ERROR_RELOAD_KEY = 'boaz_error_reloads';
 export const ERROR_RELOAD_WINDOW_MS = 60_000;
 export const ERROR_RELOAD_LIMIT = 2;
 

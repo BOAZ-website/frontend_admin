@@ -6,7 +6,7 @@ import { isScrolledOut } from '@/shared/lib/isScrolledOut';
 
 import { useListboxKeyboard } from './useListboxKeyboard';
 
-export interface SelectDropdownOption<T extends string> {
+interface SelectDropdownOption<T extends string> {
   value: T;
   label: string;
 }

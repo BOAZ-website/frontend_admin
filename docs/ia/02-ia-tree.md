@@ -17,7 +17,7 @@
 >
 > **여전히 유효한 것**: §0 설계 원칙 · §1의 ①④⑤⑦ 골격 · §4 공통 레이어 · §5 공식 웹사이트 대비. 당위와 사실의 차이는 [`screens/07-ia-gap.md`](../screens/07-ia-gap.md)가 잰다.
 > 현재 화면 기준은 [`screens/`](../screens/00-common.md), 차이는 [`screens/07-ia-gap.md`](../screens/07-ia-gap.md).
-> 원 파일명·위치: `src/imports/pasted_text/admin-ia.md`
+> 원 파일명·위치: `src/imports/pasted_text/admin-ia.md`(#172에서 삭제)
 
 > 대상: `admin.bigdataboaz.com` (관리자 전용 React 앱)
 > 공식 웹사이트(`www`) IA와 **별개 구조**다. 공식 사이트는 "유입 → 전환"이 목적이라 워크스루 기반 탐색형 IA지만,

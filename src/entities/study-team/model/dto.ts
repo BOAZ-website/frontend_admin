@@ -84,7 +84,7 @@ export interface BaseTrackCreateResponse extends TeamDetailResponse {
 }
 
 /** 주차 번호(1~16) → YYYY-MM-DD. 팀이 진행하는 반기의 주차 날짜로 저장된다. */
-export type WeekDates = Record<number, string>;
+type WeekDates = Record<number, string>;
 
 export interface CreateStudyRequest {
   name: string;

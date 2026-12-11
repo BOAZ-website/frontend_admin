@@ -18,7 +18,7 @@ const question = (
 ): QuestionMock => ({ question_id, label, category, type, content, order_num });
 
 /** 모집 공고의 문항. 공통 문항은 order_num 0~2, 부문 문항은 10부터다. */
-export const QUESTIONS_MOCK: readonly QuestionMock[] = [
+const QUESTIONS_MOCK: readonly QuestionMock[] = [
   question(1, '공통0', 'COMMON', 'TEXT', 0, '면접 가능 일정을 선택해 주세요.'),
   question(2, '공통1', 'COMMON', 'TEXT', 1, '자기소개와 BOAZ에 지원한 동기를 서술해주세요.'),
   question(
@@ -66,7 +66,7 @@ export const QUESTIONS_MOCK: readonly QuestionMock[] = [
 ];
 
 /** 지원자별 답변(question_id → answer). 없는 문항은 답하지 않은 것이다. 빈 객체면 답변 목록이 빈 배열이다. */
-export const ANSWERS_MOCK: Record<number, Record<number, ApplicantAnswerDto['answer']>> = {
+const ANSWERS_MOCK: Record<number, Record<number, ApplicantAnswerDto['answer']>> = {
   // 이도현(엔지니어링): 모든 문항, 긴 답변과 문단 나눔.
   101: {
     1: '7월 4일(토) 13:00~15:00, 11:00~13:00 / 7월 5일(일) 13:00~15:00',

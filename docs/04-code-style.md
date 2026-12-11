@@ -94,7 +94,6 @@
 | ESLint / Prettier | 9 / 3 | `eslint.config.js`, `eslint-suppressions.json`, `.prettierrc.json` |
 - 경로 별칭 `@/`는 `vite.config.ts`, `tsconfig.json`, `tsconfig.app.json` 세 곳에 따로 정의되어 있음. 별칭을 바꾸면 세 파일을 모두 고침
 - Prettier 설정: 작은따옴표, 세미콜론 사용, 끝 쉼표 `all`, 들여쓰기 2칸, 줄 길이 100자, 줄 끝 LF
-- `stylelint`, `lefthook`은 설치만 되어 있고 설정 파일이 없어 쓰지 않음
 
 ---
 
@@ -130,7 +129,7 @@ import type { AuditLogQuery } from '../model/dto';
 ```
 
 - 근거: R1-1은 파일 맨 위만 보고 이 파일이 어느 층에 기대는지 알 수 있게 함. R1-2는 import 문을 쓴 그대로 남기는 설정(`verbatimModuleSyntax`) 때문에 지키지 않으면 타입 체크가 실패함. R1-4는 2026-10-31 기준 테스트 34개가 모두 이렇게 씀
-- 다시 볼 때: ESLint의 import 순서 정렬 규칙(`simple-import-sort`)을 켜면 R1-1 검사를 `ESLint`로 바꿈(플러그인은 설치만 되어 있음)
+- 다시 볼 때: ESLint의 import 순서 정렬 규칙(`simple-import-sort`)을 켜면 R1-1 검사를 `ESLint`로 바꿈
 
 ## 2. 층 사이 import 방향
 
@@ -777,7 +776,7 @@ R0-3에 따라 예외로 두는 위반임. R0-4 범위 안에서 해당 파일�
 | R8-5 | 반기 관리 밖 탭의 감사 규칙이 `shared/api/mock/audit.ts`의 `AUDIT_RULES`·`IGNORED_WRITES`에 모여 있음 (2026-11-20 기준) | 그 탭의 라우트를 고칠 때 규칙을 라우트의 `audit`으로 옮기고 `audit.ts`에서 지움 |
 | R6-11 | `eslint-disable` 2곳(`app/App.tsx`, `EventAttendanceManagePage`) | 의존성을 고쳐 지움 |
 | R6-11 | `InternalCategoryAttendancePage`의 `exhaustive-deps` 5건(`eslint-suppressions.json`) | 의존성을 고치고 억제 파일의 건수를 줄임 |
-| R7-1 | `ui/` 파일 8개: `InternalCategoryAttendancePage`, `BaseAttendanceCreateModal`, `StudyMemberPicker`, `RulesPage`, `ScoresPage`, `MemberManagementPage`, `SystemAccountsPage`, `LoginModal` (회의록 기준) | API 호출을 `model/`의 Hook으로 옮김 |
+| R7-1 | `ui/` 파일 8개(회의록 기준, 지금 7개): `InternalCategoryAttendancePage`, `BaseAttendanceCreateModal`, `StudyMemberPicker`, `RulesPage`, `ScoresPage`, `MemberManagementPage`, `SystemAccountsPage` (`LoginModal`은 #172에서 삭제) | API 호출을 `model/`의 Hook으로 옮김 |
 | R9-1 | `any` 22건: `InternalCategoryAttendancePage` 12, `RecruitmentManagePage` 6, `EvaluationManagePage` 3, `CurriculumSection` 1 (`eslint-suppressions.json` 기준) | 구체 타입으로 바꾸고 억제 파일의 건수를 줄임 |
 | R10-6 | 빈 `catch` 13곳 (회의록 기준) | 무시해도 되는 곳은 주석을 달고, 아니면 `alertApiError`로 바꿈 |
 | R12-1 | `rounded-xl` 이상과 모서리 임의 값 67곳(9개 파일, 2026-12-02 기준): `RecruitmentManagePage.tsx` 39, `ArchivingSection.tsx` 10, `FaqSection.tsx` 6, `CurriculumSection.tsx` 5, `Sidebar.tsx` 2, `ReviewsSection.tsx` 2, `CheckListPopover.tsx`·`SemesterCalendar.tsx`·`InternalCategoryAttendancePage.tsx` 각 1 | 12-1절 표의 클래스로 바꿈. 사이드바·공통 조각은 #114, 출결·반기 관리는 #116. 콘텐츠 화면은 #140, 리크루팅 공고 화면(`RecruitmentManagePage.tsx`)은 #141에서 바꿈 |

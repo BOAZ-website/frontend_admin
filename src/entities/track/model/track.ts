@@ -8,13 +8,13 @@ export const TRACKS = ['ANALYSIS', 'VISUALIZATION', 'ENGINEERING'] as const;
 export type Track = (typeof TRACKS)[number];
 
 /** 분석(`ANALYSIS`) 부문을 "AI"로 부르기 시작한 기수. 저장값·API 값은 `ANALYSIS` 그대로다. */
-export const AI_TRACK_START_TERM = 28;
+const AI_TRACK_START_TERM = 28;
 
 /** 여러 기수의 자료를 함께 거르는 필터에서 분석 부문의 이름. 27기 이전 분석 회원도 함께 걸린다. */
-export const ANALYSIS_ALL_TERMS_LABEL = 'AI';
+const ANALYSIS_ALL_TERMS_LABEL = 'AI';
 
 /** 운영진 계정 부문이 `ALL`일 때의 이름. */
-export const ALL_TRACKS_LABEL = '전부문';
+const ALL_TRACKS_LABEL = '전부문';
 
 const AI_TRACK_LABEL = 'AI';
 
