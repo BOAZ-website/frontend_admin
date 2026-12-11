@@ -186,7 +186,7 @@ export function ReviewsSection() {
       alert('이름, 기수, 부문, 후기 내용을 모두 입력해 주세요.');
       return;
     }
-    const saved: ReviewItem = { ...editingReview, track };
+    const saved: ReviewItem = { ...editingReview, name: editingReview.name.trim(), track };
     if (isNew) {
       setReviews((prev) => [saved, ...prev]);
     } else {
