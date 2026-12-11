@@ -12,7 +12,7 @@ import { ApiError } from '@/shared/api/client';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
-import { FIELD_INPUT } from '@/shared/ui/systemStyles';
+import { FIELD_INPUT, PILL_BTN, PILL_DANGER, PILL_OUTLINE } from '@/shared/ui/systemStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { UnderlineTabs } from '@/shared/ui/tabs/UnderlineTabs';
 import { Toast, type ToastMessage } from '@/shared/ui/Toast';
@@ -35,11 +35,6 @@ const TRACK_TABS = (['ANALYSIS', 'VISUALIZATION', 'ENGINEERING'] as const).map((
 const BASE_SESSION_MAX_STEP = 7;
 /** 학기세션 마지막 주차. 공식 사이트 예시 자료와 같은 19주차까지 칸을 미리 그린다. */
 const TOTAL_WEEKS = 19;
-
-/** 제목 줄 버튼. 생성 버튼(CreateButton)과 같은 알약 모양이다. */
-const PILL_BTN =
-  'inline-flex h-9 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-xs font-normal transition-colors disabled:cursor-not-allowed disabled:opacity-40';
-const PILL_OUTLINE = `${PILL_BTN} border border-slate-300 bg-white text-slate-900 hover:border-slate-400 hover:bg-slate-50`;
 
 /** 주차 더하기·빼기 버튼(점선 상자). 높이는 쓰는 곳에서 정한다. */
 const WEEK_BTN =
@@ -236,7 +231,7 @@ export function CurriculumSection() {
                   onClick={removeAll}
                   disabled={!shown || isSaving}
                   aria-label={`${trackLabel} 커리큘럼 삭제`}
-                  className={`${PILL_BTN} text-red-600 hover:bg-red-50`}
+                  className={PILL_DANGER}
                 >
                   삭제
                 </button>

@@ -13,7 +13,7 @@ import {
 import type { ArchiveCategory, ArchiveItem, ArchiveTrack } from '@/entities/archive/model/types';
 import {
   getTrackFilterLabel,
-  getTrackFullLabel,
+  getTrackEditLabel,
   getTrackLabel,
 } from '@/entities/track/model/track';
 import { resolveImageUrl } from '@/shared/lib/imagePath';
@@ -99,7 +99,7 @@ export const trackEditOptions = (
   const termNumber = isDigits(term.trim()) ? Number(term.trim()) : null;
   const options = (['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as const).map((track) => ({
     value: track as ArchiveTrack,
-    label: getTrackFullLabel(track, termNumber),
+    label: getTrackEditLabel(track, termNumber),
   }));
   return ARCHIVE_TYPES[type].allowsAllTrack
     ? [{ value: 'ALL', label: '전부문' }, ...options]

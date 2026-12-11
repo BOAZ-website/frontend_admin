@@ -42,6 +42,13 @@ export const getTrackLabel = (track: Track, term: number | null | undefined): st
 export const getTrackFullLabel = (track: Track, term: number | null | undefined): string =>
   track === 'ANALYSIS' && isAiTerm(term) ? AI_TRACK_LABEL : TRACK_FULL_LABEL[track];
 
+/**
+ * 편집 창 부문 목록의 이름. 입력한 기수를 따라 바뀌고, 기수를 아직 넣지 않았으면(null) 지금 이름(AI)이다.
+ * 0(7기 이전)은 입력한 기수라 "분석"이다. 아카이빙·수료자 후기 편집 창이 함께 쓴다.
+ */
+export const getTrackEditLabel = (track: Track, term: number | null): string =>
+  getTrackLabel(track, term ?? AI_TRACK_START_TERM);
+
 /** 기수를 고르지 않는 지금 화면(현재 커리큘럼, 서류 평가 메뉴)의 이름. */
 export const getCurrentTrackLabel = (track: Track): string =>
   getTrackLabel(track, AI_TRACK_START_TERM);

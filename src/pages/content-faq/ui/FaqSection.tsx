@@ -13,7 +13,7 @@ import { TrashIcon } from '@/shared/ui/TrashIcon';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { SearchInput } from '@/shared/ui/SearchInput';
-import { FIELD_INPUT } from '@/shared/ui/systemStyles';
+import { FIELD_INPUT, PILL_BTN, PILL_OUTLINE } from '@/shared/ui/systemStyles';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 
 import { createFaq, deleteFaq, fetchAllFaqs, updateFaq } from '@/entities/faq/api/faqApi';
@@ -66,10 +66,8 @@ const CATEGORY_OPTIONS = (['ALL', ...CATEGORIES] as CategoryFilter[]).map((categ
 const QUESTION_MAX = 120;
 const ANSWER_MAX = 1200;
 
-/** 제목 줄 버튼. 커리큘럼 화면과 같은 알약 모양이다. */
-const PILL_BTN =
-  'inline-flex h-9 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-xs font-normal transition active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40';
-const PILL_OUTLINE = `${PILL_BTN} border border-slate-300 bg-white text-slate-900 hover:border-slate-400 hover:bg-slate-50`;
+/** 이 화면 버튼만 누를 때 살짝 작아진다. */
+const PRESS = 'transition! active:scale-[0.98] motion-reduce:active:scale-100';
 /** 여러 줄 입력칸. FIELD_INPUT과 같은 테두리이고, 글 길이만큼 높이가 늘어난다. field-sizing은 rows를 무시해 3줄 높이를 min-h로 둔다. */
 const FIELD_TEXTAREA =
   'block w-full resize-none field-sizing-content min-h-[calc(5.75rem+2px)] rounded-sm border border-slate-200 bg-white px-3 py-2.5 text-sm leading-6 text-slate-900 outline-none transition-colors placeholder:text-slate-500 hover:border-slate-300';
@@ -464,11 +462,16 @@ export function FaqSection() {
                 type="button"
                 onClick={cancel}
                 disabled={isSaving}
-                className={`${PILL_BTN} text-slate-500 hover:bg-slate-100 hover:text-slate-900`}
+                className={`${PILL_BTN} ${PRESS} text-slate-500 hover:bg-slate-100 hover:text-slate-900`}
               >
                 취소
               </button>
-              <button type="button" onClick={save} disabled={isSaving} className={PILL_OUTLINE}>
+              <button
+                type="button"
+                onClick={save}
+                disabled={isSaving}
+                className={`${PILL_OUTLINE} ${PRESS}`}
+              >
                 {isSaving ? '저장 중…' : '저장'}
               </button>
             </>
@@ -477,7 +480,7 @@ export function FaqSection() {
               type="button"
               onClick={() => setDraft(faqs)}
               disabled={!isReady}
-              className={PILL_OUTLINE}
+              className={`${PILL_OUTLINE} ${PRESS}`}
             >
               편집
             </button>
