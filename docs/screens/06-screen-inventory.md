@@ -20,7 +20,7 @@
 | 1-3 | 콘텐츠 관리 | 아카이빙 | 활동사진 | `content-archive-photo` | 아카이빙 관리(활동사진) | [01](01-content.md) |
 | 2 | 콘텐츠 관리 | 소개 및 안내 | 수료자 후기 | `content-reviews` | 수료자 후기 관리 | [01](01-content.md) |
 | 3 | 콘텐츠 관리 | 소개 및 안내 | 커리큘럼 | `content-curriculum` | 커리큘럼 관리 | [01](01-content.md) |
-| 4 | 콘텐츠 관리 | 소개 및 안내 | FAQ | `content-faq` | FAQ 관리 | [01](01-content.md) |
+| 4 | 콘텐츠 관리 | 소개 및 안내 | FAQ | `content-faq` | FAQ | [01](01-content.md) |
 | 5 | 리크루팅 공고 | 공고 및 문항 | 모집 공고 | `recruiting-posts` | 모집 공고 관리 | [02](02-recruiting.md) |
 | 6 | 리크루팅 공고 | 공고 및 문항 | 지원서 문항 | `recruiting-questions` | 지원서 문항 설정 | [02](02-recruiting.md) |
 | 7 | 리크루팅 공고 | 공고 및 문항 | (메뉴 없음, 주소로만 열림) | `recruiting-preview` | 지원자 화면 미리보기 | [02](02-recruiting.md) |
