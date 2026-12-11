@@ -72,6 +72,18 @@ test('개발용 테스트 계정 시드(seed-dev.sql)를 더해도 외래키를 
   const db = await freshDb();
   db.run(read('seed-dev.sql'));
   assert.equal(queryAll(db, 'PRAGMA foreign_key_check').length, 0);
+  // 개발용 27-1 반기(28기)가 진행 반기이고, BASE 분석 묶음에 28기와 27기 회원이 함께 있다.
+  assert.deepEqual(queryAll(db, 'SELECT cohort FROM cohorts WHERE is_current = 1'), [
+    { cohort: 28 },
+  ]);
+  assert.deepEqual(
+    queryAll<{ term: number }>(
+      db,
+      `SELECT DISTINCT u.term FROM team_members tm JOIN users u ON u.id = tm.user_id
+        WHERE tm.team_id = 'base_28_analysis' ORDER BY u.term`,
+    ).map((r) => r.term),
+    [27, 28],
+  );
 });
 
 test('부문은 tracks 테이블의 백엔드 코드만 쓸 수 있고, FE 부문 상수와 같은 순서다', async () => {
