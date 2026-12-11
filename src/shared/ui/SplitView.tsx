@@ -1,12 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import {
-  ChevronRight,
-  ChevronsRight,
-  GripVertical,
-  Maximize2,
-  Minimize2,
-  Trash2,
-} from 'lucide-react';
+import { ChevronRight, ChevronsRight, GripVertical, Maximize2, Minimize2 } from 'lucide-react';
+import { TrashIcon } from './TrashIcon';
 
 import { useSplitRatio } from '@/shared/lib/useSplitRatio';
 
@@ -191,7 +185,7 @@ export function SplitListItem({ label, isSelected, onSelect, onDelete }: SplitLi
           title={`${label} 삭제`}
           className="absolute right-3 top-1/2 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
         >
-          <Trash2 size={15} />
+          <TrashIcon size={15} />
         </button>
       )}
     </div>

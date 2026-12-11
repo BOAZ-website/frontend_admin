@@ -10,11 +10,11 @@ import {
   Maximize2,
   Minimize2,
   Pencil,
-  Trash2,
   Upload,
   Users,
   Send,
 } from 'lucide-react';
+import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { sessionKey } from '@/entities/attendance/model/lib';
 import { defaultWeekNum, weekStatusOf, type WeekInfo } from '@/entities/attendance/model/week';
@@ -1442,7 +1442,7 @@ export function InputPage({
                               title="사진 삭제"
                               aria-label="사진 삭제"
                             >
-                              <Trash2 size={12} aria-hidden="true" />
+                              <TrashIcon size={12} aria-hidden="true" />
                             </button>
                           </div>
                         )}
@@ -1520,7 +1520,7 @@ export function InputPage({
                             title="파일 삭제"
                             aria-label="파일 삭제"
                           >
-                            <Trash2 size={14} aria-hidden="true" />
+                            <TrashIcon size={14} aria-hidden="true" />
                           </button>
                         )}
                       </div>

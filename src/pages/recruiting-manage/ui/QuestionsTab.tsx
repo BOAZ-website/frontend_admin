@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Edit3, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Edit3, Plus } from 'lucide-react';
+import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import type { QuestionCreateItem } from '@/entities/recruitment/model/dto';
 import type { QuestionsState } from '@/entities/recruitment/model/useQuestions';
@@ -157,7 +158,7 @@ function NameListEditor({
             aria-label={`${label} ${index + 1} 삭제`}
             className={ICON_BTN}
           >
-            <Trash2 size={13} />
+            <TrashIcon size={13} />
           </button>
         </div>
       ))}
@@ -387,7 +388,7 @@ export function QuestionsTab({
                 aria-label={`${question.label} 삭제`}
                 className={`${ICON_BTN} hover:text-red-600 disabled:opacity-40`}
               >
-                <Trash2 size={13} />
+                <TrashIcon size={13} />
               </button>
             </div>
           </div>

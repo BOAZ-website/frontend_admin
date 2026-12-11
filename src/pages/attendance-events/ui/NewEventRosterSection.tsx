@@ -1,5 +1,6 @@
 import { useRef } from 'react';
-import { Check, Folder, Trash2 } from 'lucide-react';
+import { Check, Folder } from 'lucide-react';
+import { TrashIcon } from '@/shared/ui/TrashIcon';
 import { Tooltip } from '@/shared/ui/Tooltip';
 
 import {
@@ -140,7 +141,7 @@ function RosterUploadSlot({ slot, upload, onSelectFile, onClear }: RosterUploadS
               className="shrink-0 cursor-pointer rounded p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
               aria-label={`${slot.label} 파일 삭제`}
             >
-              <Trash2 size={14} aria-hidden="true" />
+              <TrashIcon size={14} aria-hidden="true" />
             </button>
           </Tooltip>
         </div>

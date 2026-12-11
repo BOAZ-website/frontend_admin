@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
-import { KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
+import { KeyRound, ShieldCheck } from 'lucide-react';
+import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { TEAMS_WITHOUT_LEAD } from '@/entities/admin-account/model/teams';
 import type { AdminAccount } from '@/entities/admin-account/model/types';
@@ -196,7 +197,7 @@ export function OperatorRosterTable({
                               isDanger
                               align="end"
                             >
-                              <Trash2 size={14} aria-hidden="true" />
+                              <TrashIcon size={14} aria-hidden="true" />
                             </IconAction>
                           </div>
                         </td>
