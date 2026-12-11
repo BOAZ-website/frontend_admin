@@ -41,9 +41,9 @@ const PILL_BTN =
   'inline-flex h-9 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-xs font-normal transition-colors disabled:cursor-not-allowed disabled:opacity-40';
 const PILL_OUTLINE = `${PILL_BTN} border border-slate-300 bg-white text-slate-900 hover:border-slate-400 hover:bg-slate-50`;
 
-/** 세션 끝의 주차 더하기·빼기 버튼(점선 상자). */
+/** 주차 더하기·빼기 버튼(점선 상자). 높이는 쓰는 곳에서 정한다. */
 const WEEK_BTN =
-  'flex h-12 cursor-pointer items-center justify-center rounded-md border border-dashed border-slate-300 text-slate-400 transition-colors hover:border-slate-400 hover:bg-white hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40';
+  'flex cursor-pointer items-center justify-center rounded-md border border-dashed border-slate-300 text-slate-400 transition-colors hover:border-slate-400 hover:bg-white hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40';
 
 /** 화면이 들고 있는 커리큘럼이 서버와 달라졌을 수 있어 다시 읽어야 하는 오류. */
 const STALE_ERROR_CODES = new Set(['TIMEOUT', 'CURRICULUM_NOT_FOUND', 'DUPLICATE_TRACK']);
@@ -138,18 +138,10 @@ export function CurriculumSection() {
     focusWeek(step);
   }
 
-  /** 방학세션 마지막 주차를 빼고 학기세션 주차 번호를 하나씩 당긴다. */
-  function removeBaseWeek() {
-    setDraft((current) => titlesWithoutWeek(current ?? {}, baseLastWeek));
-    setBaseLastWeek(baseLastWeek - 1);
-  }
-
-  /** 학기세션 마지막 주차를 뺀다. */
-  function removeSemesterWeek() {
-    setDraft((current) => {
-      const titles = current ?? {};
-      return titlesWithoutWeek(titles, Math.max(...Object.keys(titles).map(Number)));
-    });
+  /** step 주차를 빼고 뒤 주차 번호를 하나씩 당긴다. 방학세션 주차를 빼면 방학세션도 한 주 줄어든다. */
+  function removeWeek(step: number) {
+    setDraft((current) => titlesWithoutWeek(current ?? {}, step));
+    if (step <= baseLastWeek) setBaseLastWeek(baseLastWeek - 1);
   }
 
   function closeEditor() {
@@ -296,42 +288,56 @@ export function CurriculumSection() {
             </h3>
             <ol aria-busy={curriculum.isLoading} className="space-y-2">
               {group.weeks.map((step) => {
+                const removeLabel = `${group.short} ${step}주차 삭제`;
                 const title = serverTitles[step] ?? '';
                 return (
-                  <li
-                    key={step}
-                    className="flex items-center gap-3 rounded-md border border-slate-200 bg-white px-4 py-3"
-                  >
-                    <span className="w-12 shrink-0 text-sm font-semibold text-slate-900">
-                      {step}주차
-                    </span>
-                    {isEditing ? (
-                      <input
-                        value={draft[step] ?? ''}
-                        onChange={(event) =>
-                          setDraft((current) => ({ ...current, [step]: event.target.value }))
-                        }
-                        disabled={isSaving}
-                        placeholder="주제 입력"
-                        id={`curriculum-step-${step}`}
-                        aria-label={`${step}주차 내용`}
-                        className={`${FIELD_INPUT} min-w-0 flex-1`}
-                      />
-                    ) : (
-                      <p
-                        // 입력칸과 같은 높이·테두리 자리·여백을 둬서 수정을 눌러도 줄 높이와 글자 위치가 그대로다.
-                        className={`flex min-h-10 min-w-0 flex-1 items-center rounded-sm border border-transparent px-3 text-sm break-words ${title ? 'text-slate-900' : 'text-slate-400'}`}
-                      >
-                        {title || <span className="text-xs">–</span>}
-                      </p>
+                  <li key={step} className="flex gap-2">
+                    <div className="flex min-w-0 flex-1 items-center gap-3 rounded-md border border-slate-200 bg-white px-4 py-3">
+                      <span className="w-12 shrink-0 text-sm font-semibold text-slate-900">
+                        {step}주차
+                      </span>
+                      {isEditing ? (
+                        <input
+                          value={draft[step] ?? ''}
+                          onChange={(event) =>
+                            setDraft((current) => ({ ...current, [step]: event.target.value }))
+                          }
+                          disabled={isSaving}
+                          placeholder="주제 입력"
+                          id={`curriculum-step-${step}`}
+                          aria-label={`${step}주차 내용`}
+                          className={`${FIELD_INPUT} min-w-0 flex-1`}
+                        />
+                      ) : (
+                        <p
+                          // 입력칸과 같은 높이·테두리 자리·여백을 둬서 수정을 눌러도 줄 높이와 글자 위치가 그대로다.
+                          className={`flex min-h-10 min-w-0 flex-1 items-center rounded-sm border border-transparent px-3 text-sm break-words ${title ? 'text-slate-900' : 'text-slate-400'}`}
+                        >
+                          {title || <span className="text-xs">–</span>}
+                        </p>
+                      )}
+                    </div>
+                    {isEditing && (
+                      // 행 높이(58px)에 가까운 폭(w-16, 56px)으로 거의 정사각형을 만든다. 높이는 행에 맞춰 늘어난다.
+                      <Tooltip label={removeLabel} align="end">
+                        <button
+                          type="button"
+                          onClick={() => removeWeek(step)}
+                          disabled={isSaving}
+                          aria-label={removeLabel}
+                          className={`h-full w-16 ${WEEK_BTN}`}
+                        >
+                          <Minus size={16} aria-hidden="true" />
+                        </button>
+                      </Tooltip>
                     )}
                   </li>
                 );
               })}
             </ol>
             {isEditing && (
-              // 말풍선이 버튼을 감싸므로 grid로 칸을 나눠 + 버튼이 남은 폭을 채우게 한다.
-              <div className="grid grid-cols-[1fr_auto] gap-2">
+              // 말풍선이 버튼을 inline-flex로 감싸므로 grid 칸에 넣어 + 버튼이 줄 폭(− 칸 끝까지)을 채우게 한다.
+              <div className="grid">
                 {/* 버튼이 화면 맨 아래에 있어 말풍선을 위로 띄운다. 아래로 띄우면 화면 끝에서 잘린다. */}
                 <Tooltip
                   side="top"
@@ -342,29 +348,9 @@ export function CurriculumSection() {
                     onClick={group.isBase ? addBaseWeek : addSemesterWeek}
                     disabled={isSaving}
                     aria-label={`${group.label} 주차 추가`}
-                    className={`w-full ${WEEK_BTN}`}
+                    className={`h-12 w-full ${WEEK_BTN}`}
                   >
                     <Plus size={16} aria-hidden="true" />
-                  </button>
-                </Tooltip>
-                <Tooltip
-                  label={
-                    group.weeks.length === 0
-                      ? '뺄 주차가 없습니다'
-                      : `${group.short} ${group.weeks[group.weeks.length - 1]}주차 삭제`
-                  }
-                  align="end"
-                  side="top"
-                  isBlocked={group.weeks.length === 0}
-                >
-                  <button
-                    type="button"
-                    onClick={group.isBase ? removeBaseWeek : removeSemesterWeek}
-                    disabled={isSaving || group.weeks.length === 0}
-                    aria-label={`${group.label} 마지막 주차 빼기`}
-                    className={`w-12 ${WEEK_BTN}`}
-                  >
-                    <Minus size={16} aria-hidden="true" />
                   </button>
                 </Tooltip>
               </div>
