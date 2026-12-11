@@ -1,24 +1,32 @@
 import { useState } from 'react';
-import { Edit3 } from 'lucide-react';
-import { TrashIcon } from '@/shared/ui/TrashIcon';
+import { Pencil } from 'lucide-react';
 
-import { getTrackFilterLabel, getTrackFullLabel, type Track } from '@/entities/track/model/track';
-import { TRACK_IMAGE } from '@/entities/user/model/trackImage';
+import {
+  getTrackEditLabel,
+  getTrackFilterLabel,
+  getTrackLabel,
+  type Track,
+} from '@/entities/track/model/track';
 
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
-import {
-  DIALOG_CANCEL_BTN,
-  DIALOG_INPUT,
-  DIALOG_LABEL,
-  DIALOG_PRIMARY_BTN,
-} from '@/shared/ui/dialog/dialogStyles';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
-import { ICON_BTN } from '@/shared/ui/systemStyles';
+import { FormField } from '@/shared/ui/field/FormField';
+import {
+  EDIT_BADGE,
+  EDIT_SELECT_BUTTON,
+  FIELD_INPUT,
+  PILL_BTN,
+  PILL_DANGER,
+  PILL_OUTLINE,
+} from '@/shared/ui/systemStyles';
 
 export type ReviewTrack = Track;
+
+/** 편집 창 값. 새 후기는 부문을 고르기 전이라 빈 값('')일 수 있다. */
+type ReviewDraft = Omit<ReviewItem, 'track'> & { track: ReviewTrack | '' };
 
 export interface ReviewItem {
   id: string;
@@ -26,16 +34,10 @@ export interface ReviewItem {
   track: ReviewTrack;
   term: number;
   content: string;
-  imageUrl?: string;
-  createdAt: string;
 }
 
-const SAMPLE_AVATARS = [
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=400&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=400&auto=format&fit=crop&q=80',
-];
+/** 공식 사이트 후기 카드처럼 성만 보이고 나머지 글자는 *로 가린다. 예: 김민지 → 김** */
+const maskName = (name: string) => name.slice(0, 1) + '*'.repeat(Math.max(name.length - 1, 0));
 
 const INITIAL_REVIEWS: ReviewItem[] = [
   {
@@ -45,8 +47,6 @@ const INITIAL_REVIEWS: ReviewItem[] = [
     term: 20,
     content:
       'BOAZ 활동을 통해 단순한 데이터 분석을 넘어 비즈니스 임팩트를 내는 머신러닝 파이프라인을 구축해 볼 수 있었습니다. 현업 멘토님들의 피드백과 동료들과의 밤샘 프로젝트가 큰 성장의 밑거름이 되었습니다.',
-    imageUrl: SAMPLE_AVATARS[0],
-    createdAt: '2026-02-15',
   },
   {
     id: 'rev2',
@@ -55,8 +55,6 @@ const INITIAL_REVIEWS: ReviewItem[] = [
     term: 20,
     content:
       '대용량 스트리밍 데이터를 다루는 Kafka & Spark 파이프라인을 직접 구축하고 Kubernetes 상에 배포하는 실무 경험을 쌓았습니다. 데이터 엔지니어로서의 기초를 단단히 다질 수 있었던 최고의 동아리입니다.',
-    imageUrl: SAMPLE_AVATARS[1],
-    createdAt: '2026-02-18',
   },
   {
     id: 'rev3',
@@ -65,8 +63,53 @@ const INITIAL_REVIEWS: ReviewItem[] = [
     term: 19,
     content:
       'D3.js와 인터랙티브 웹 시각화 프로젝트를 진행하며 데이터 저널리즘과 정보 디자인에 대한 깊은 인사이트를 얻었습니다. 컨퍼런스에서 많은 사람들에게 시각화 결과물을 선보인 경험은 잊지 못할 것입니다.',
-    imageUrl: SAMPLE_AVATARS[2],
-    createdAt: '2025-08-20',
+  },
+  {
+    id: 'rev4',
+    name: '정하은',
+    track: 'ANALYSIS',
+    term: 28,
+    content:
+      'AI 부문에서 LLM 기반 추천 서비스를 만들었습니다. 프롬프트 설계부터 평가 지표까지 팀원들과 직접 정해 보면서, 모델 성능보다 문제 정의가 더 중요하다는 걸 배웠습니다.',
+  },
+  {
+    id: 'rev5',
+    name: '최도윤',
+    track: 'ENGINEERING',
+    term: 27,
+    content:
+      '처음으로 Airflow로 배치 파이프라인을 운영해 봤습니다. 장애가 났을 때 로그를 따라가며 원인을 찾던 경험이 지금 회사 생활에 가장 도움이 되고 있어요.',
+  },
+  {
+    id: 'rev6',
+    name: '한서연',
+    track: 'VISUALIZATION',
+    term: 27,
+    content: '대시보드 하나를 만들더라도 보는 사람이 무엇을 결정해야 하는지부터 생각하게 됐습니다.',
+  },
+  {
+    id: 'rev7',
+    name: '윤지호',
+    track: 'ANALYSIS',
+    term: 26,
+    content:
+      '통계 스터디와 캐글 대회를 병행하며 바쁜 한 학기를 보냈습니다. 매주 발표 준비가 쉽지 않았지만, 덕분에 분석 결과를 설명하는 힘이 많이 늘었습니다. 서로 코드를 리뷰해 주는 문화도 좋았습니다.',
+  },
+  {
+    id: 'rev8',
+    name: '오유나',
+    track: 'VISUALIZATION',
+    term: 25,
+    content:
+      'Tableau와 Figma를 함께 쓰며 공공데이터 시각화 프로젝트를 진행했습니다. 컨퍼런스에서 받은 질문들이 다음 프로젝트의 출발점이 됐어요.',
+  },
+  {
+    id: 'rev9',
+    name: '강태민',
+    track: 'ENGINEERING',
+    term: 28,
+    content:
+      'Kafka와 Spark Streaming으로 실시간 지하철 혼잡도 파이프라인을 만들었습니다. 인프라 비용까지 고민하며 설계해 본 경험은 다른 곳에서 얻기 어려웠을 것 같습니다.',
   },
 ];
 
@@ -79,10 +122,11 @@ const TRACK_FILTER_OPTIONS = [
 ];
 
 /** 수정 창의 트랙 선택지. 입력한 수료 기수로 이름을 고른다. */
+/** 편집 창 부문 목록. 후기 기수는 1 이상이라 0은 아직 입력하지 않은 값이다. */
 const trackSelectOptions = (term: number): { value: ReviewTrack; label: string }[] =>
   REVIEW_TRACKS.map((track) => ({
     value: track,
-    label: getTrackFullLabel(track, term),
+    label: getTrackEditLabel(track, term || null),
   }));
 
 export function ReviewsSection() {
@@ -90,7 +134,7 @@ export function ReviewsSection() {
   const [selectedTrack, setSelectedTrack] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const [editingReview, setEditingReview] = useState<ReviewItem | null>(null);
+  const [editingReview, setEditingReview] = useState<ReviewDraft | null>(null);
   const [isNew, setIsNew] = useState(false);
 
   const filteredReviews = reviews.filter((r) => {
@@ -109,11 +153,10 @@ export function ReviewsSection() {
     setEditingReview({
       id: 'rev_' + Date.now(),
       name: '',
-      track: 'ANALYSIS',
-      term: 21,
+      // 기수·부문은 비워 두고 시작한다. 기수가 비어 있으면 부문 목록은 지금 이름(AI)으로 보인다.
+      track: '',
+      term: 0,
       content: '',
-      imageUrl: SAMPLE_AVATARS[Math.floor(Math.random() * SAMPLE_AVATARS.length)],
-      createdAt: new Date().toISOString().slice(0, 10),
     });
   }
 
@@ -126,14 +169,22 @@ export function ReviewsSection() {
     if (!editingReview) {
       return;
     }
-    if (!editingReview.name.trim() || !editingReview.content.trim()) {
-      alert('작성자 이름과 후기 내용을 모두 입력해 주세요.');
+    const { track } = editingReview;
+    if (
+      !editingReview.name.trim() ||
+      !Number.isSafeInteger(editingReview.term) ||
+      editingReview.term < 1 ||
+      !track ||
+      !editingReview.content.trim()
+    ) {
+      alert('이름, 기수, 부문, 후기 내용을 모두 입력해 주세요.');
       return;
     }
+    const saved: ReviewItem = { ...editingReview, track };
     if (isNew) {
-      setReviews((prev) => [editingReview, ...prev]);
+      setReviews((prev) => [saved, ...prev]);
     } else {
-      setReviews((prev) => prev.map((r) => (r.id === editingReview.id ? editingReview : r)));
+      setReviews((prev) => prev.map((r) => (r.id === saved.id ? saved : r)));
     }
     setEditingReview(null);
   }
@@ -150,6 +201,11 @@ export function ReviewsSection() {
   return (
     <div className="space-y-4">
       {/* ─── Top Filter Bar ─── */}
+      <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 pb-2">
+        <h2 className="text-2xl font-bold tracking-tight text-slate-900">수료자 후기</h2>
+        <CreateButton label="후기 등록" onClick={handleAddNew} />
+      </div>
+
       <div className="flex flex-wrap items-center justify-end gap-3">
         <div className="flex flex-wrap items-center justify-end gap-2">
           <FilterDropdown<string>
@@ -166,59 +222,40 @@ export function ReviewsSection() {
             onChange={setSearchQuery}
           />
         </div>
-
-        <CreateButton label="새 후기 등록" onClick={handleAddNew} />
       </div>
 
       {/* ─── Review Cards Grid ─── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid auto-rows-fr grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {filteredReviews.map((review) => (
-          <div
+          <button
+            type="button"
             key={review.id}
-            className="rounded-md border border-slate-200 bg-white p-5 flex flex-col justify-between space-y-4 hover:border-slate-300 transition-all group"
+            onClick={() => handleEdit(review)}
+            aria-label={`${review.name} ${review.term}기 ${getTrackLabel(review.track, review.term)} 후기 수정`}
+            aria-describedby={`review-content-${review.id}`}
+            className="group relative flex cursor-pointer flex-col rounded-md border border-slate-200 bg-white p-4 text-left transition-all hover:border-slate-300"
           >
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <img
-                    src={TRACK_IMAGE[review.track]}
-                    alt=""
-                    className="size-9 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-1.5"
-                  />
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
-                      <span>{review.name}</span>
-                      <span className="text-xs text-slate-500 font-mono font-normal">
-                        ({review.term}기)
-                      </span>
-                    </p>
-                    <span className="text-xs text-slate-500 font-normal">
-                      {getTrackFullLabel(review.track, review.term)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1 opacity-60 group-hover:opacity-100 transition-opacity">
-                  <button onClick={() => handleEdit(review)} className={ICON_BTN} title="수정">
-                    <Edit3 size={13} />
-                  </button>
-                  <button onClick={() => handleDelete(review.id)} className={ICON_BTN} title="삭제">
-                    <TrashIcon size={13} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="relative pl-3 border-l-2 border-slate-200">
-                <p className="text-xs text-slate-600 leading-relaxed line-clamp-4">
-                  &quot;{review.content}&quot;
-                </p>
-              </div>
-            </div>
-
-            <div className="border-t border-slate-100 pt-2 text-right text-xs text-slate-500 font-mono">
-              {review.createdAt}
-            </div>
-          </div>
+            <span aria-hidden="true" className={EDIT_BADGE}>
+              <Pencil size={14} strokeWidth={2} />
+            </span>
+            {/* 버튼 안에는 글자 요소만 둘 수 있어 div·p 대신 block span을 쓴다. */}
+            <span className="block space-y-2">
+              <span className="flex items-baseline gap-2">
+                <span className="text-base font-semibold text-slate-900">
+                  {maskName(review.name)}
+                </span>
+                <span className="text-sm font-semibold text-slate-500">
+                  {review.term}기 {getTrackLabel(review.track, review.term)}
+                </span>
+              </span>
+              <span
+                id={`review-content-${review.id}`}
+                className="block whitespace-pre-line text-sm leading-relaxed text-slate-600"
+              >
+                {review.content}
+              </span>
+            </span>
+          </button>
         ))}
       </div>
 
@@ -227,114 +264,86 @@ export function ReviewsSection() {
         <Dialog
           title={isNew ? '새 수료자 후기 등록' : '수료자 후기 수정'}
           onClose={() => setEditingReview(null)}
+          closeLabel="편집 창 닫기"
           width="lg"
           footer={
             <>
+              {!isNew && (
+                <button
+                  type="button"
+                  onClick={() => handleDelete(editingReview.id)}
+                  className={`mr-auto ${PILL_DANGER}`}
+                >
+                  삭제
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setEditingReview(null)}
-                className={DIALOG_CANCEL_BTN}
+                className={`${PILL_BTN} text-slate-600 hover:bg-slate-100 hover:text-slate-900`}
               >
                 취소
               </button>
-              <button type="button" onClick={handleSave} className={DIALOG_PRIMARY_BTN}>
-                저장
+              <button type="button" onClick={handleSave} className={PILL_OUTLINE}>
+                {isNew ? '등록' : '저장'}
               </button>
             </>
           }
         >
-          <div className="space-y-3.5 text-xs">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className={DIALOG_LABEL}>
-                  작성자 이름 *
-                  <input
-                    value={editingReview.name}
-                    onChange={(e) =>
-                      setEditingReview((prev) => (prev ? { ...prev, name: e.target.value } : null))
-                    }
-                    placeholder="예: 홍길동"
-                    className={DIALOG_INPUT}
-                  />
-                </label>
-              </div>
-              <div>
-                <label className={DIALOG_LABEL}>
-                  수료 기수 *
-                  <input
-                    type="number"
-                    value={editingReview.term}
-                    onChange={(e) =>
-                      setEditingReview((prev) =>
-                        prev ? { ...prev, term: Number(e.target.value) } : null,
-                      )
-                    }
-                    className={`${DIALOG_INPUT} font-mono`}
-                  />
-                </label>
-              </div>
+          <div className="space-y-1 text-xs">
+            <div className="grid grid-cols-2 gap-x-3">
+              <FormField label="이름" isRequired inputId="review-name">
+                <input
+                  id="review-name"
+                  value={editingReview.name}
+                  onChange={(e) =>
+                    setEditingReview((prev) => (prev ? { ...prev, name: e.target.value } : null))
+                  }
+                  placeholder="이름 입력"
+                  className={FIELD_INPUT}
+                />
+              </FormField>
+              <FormField label="기수" isRequired inputId="review-term">
+                <input
+                  id="review-term"
+                  // type="number"의 위아래 화살표를 없애려고 글자 입력칸을 쓴다(아카이빙과 같음).
+                  type="text"
+                  inputMode="numeric"
+                  value={editingReview.term || ''}
+                  onChange={(e) =>
+                    setEditingReview((prev) =>
+                      prev ? { ...prev, term: Number(e.target.value.replace(/\D/g, '')) } : null,
+                    )
+                  }
+                  placeholder="기수 입력"
+                  className={FIELD_INPUT}
+                />
+              </FormField>
             </div>
 
-            <div>
-              <span className={`${DIALOG_LABEL} mb-1`}>트랙 *</span>
-              <SelectDropdown<ReviewTrack>
-                ariaLabel="트랙"
+            <FormField label="부문" isRequired>
+              <SelectDropdown<ReviewTrack | ''>
+                ariaLabel="부문"
+                placeholder="부문 선택"
                 value={editingReview.track}
                 options={trackSelectOptions(editingReview.term)}
                 onChange={(track) => setEditingReview((prev) => (prev ? { ...prev, track } : null))}
-                buttonClassName="h-9 w-full text-left"
+                buttonClassName={`${EDIT_SELECT_BUTTON} ${editingReview.track ? 'text-slate-900!' : 'text-slate-500!'}`}
               />
-            </div>
+            </FormField>
 
-            <div>
-              <label className={DIALOG_LABEL}>
-                프로필 이미지 URL (imageUrl, 선택)
-                <div className="flex gap-2 items-center">
-                  <input
-                    value={editingReview.imageUrl ?? ''}
-                    onChange={(e) =>
-                      setEditingReview((prev) =>
-                        prev ? { ...prev, imageUrl: e.target.value } : null,
-                      )
-                    }
-                    placeholder="https://..."
-                    className={`${DIALOG_INPUT} flex-1 font-mono`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setEditingReview((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              imageUrl:
-                                SAMPLE_AVATARS[Math.floor(Math.random() * SAMPLE_AVATARS.length)],
-                            }
-                          : null,
-                      )
-                    }
-                    className={`${DIALOG_CANCEL_BTN} shrink-0`}
-                  >
-                    샘플 이미지
-                  </button>
-                </div>
-              </label>
-            </div>
-
-            <div>
-              <label className={DIALOG_LABEL}>
-                후기 내용 *
-                <textarea
-                  value={editingReview.content}
-                  onChange={(e) =>
-                    setEditingReview((prev) => (prev ? { ...prev, content: e.target.value } : null))
-                  }
-                  placeholder="활동 소감 및 성장 경험을 작성하세요."
-                  rows={4}
-                  className="mt-1 block w-full resize-none rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed text-slate-900 outline-none transition-colors hover:border-slate-300 focus:border-slate-400"
-                />
-              </label>
-            </div>
+            <FormField label="후기 내용" isRequired inputId="review-content">
+              <textarea
+                id="review-content"
+                value={editingReview.content}
+                onChange={(e) =>
+                  setEditingReview((prev) => (prev ? { ...prev, content: e.target.value } : null))
+                }
+                placeholder="후기 입력"
+                rows={5}
+                className="block w-full resize-none rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed text-slate-900 outline-none transition-colors placeholder:text-slate-500 hover:border-slate-300"
+              />
+            </FormField>
           </div>
         </Dialog>
       )}
