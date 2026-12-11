@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil } from 'lucide-react';
+import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { Pagination } from '@/shared/ui/Pagination';
 import { SearchInput } from '@/shared/ui/SearchInput';
@@ -761,7 +762,7 @@ export function MemberManagementPage() {
                               aria-label={`${member.name} 삭제`}
                               className={WITHDRAW_ICON_BTN}
                             >
-                              <Trash2 size={14} aria-hidden="true" />
+                              <TrashIcon size={14} aria-hidden="true" />
                             </button>
                           </Tooltip>
                         </div>

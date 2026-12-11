@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Copy, RotateCcw, Save, Trash2 } from 'lucide-react';
+import { Copy, RotateCcw, Save } from 'lucide-react';
+import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { useSubscriptions } from '@/entities/recruitment/model/useSubscriptions';
 import type { RecruitmentsState } from '@/entities/recruitment/model/useRecruitments';
@@ -232,7 +233,7 @@ export function NotificationsTab({
               disabled={subscriptions.length === 0 || isDeleting}
               onClick={() => void handleDeleteAll()}
             >
-              <Trash2 size={13} /> 명단 전체 삭제
+              <TrashIcon size={13} /> 명단 전체 삭제
             </Btn>
           </div>
         </div>

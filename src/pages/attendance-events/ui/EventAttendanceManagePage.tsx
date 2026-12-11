@@ -12,9 +12,9 @@ import {
   Edit3,
   GripVertical,
   Settings,
-  Trash2,
   X,
 } from 'lucide-react';
+import { TrashIcon } from '@/shared/ui/TrashIcon';
 import type {
   AttendanceEvent,
   AttendeeRecord,
@@ -3172,7 +3172,7 @@ export function EventAttendanceManagePage({
                                   }}
                                   className="w-7 h-7 rounded-sm text-slate-400 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
                                 >
-                                  <Trash2 size={13} />
+                                  <TrashIcon size={13} />
                                 </button>
                               </Tooltip>
                             </div>
@@ -3296,7 +3296,7 @@ export function EventAttendanceManagePage({
                         onClick={() => handleDeleteEvent(evt.id, evt.title)}
                         className="p-2 rounded-sm text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
                       >
-                        <Trash2 size={16} />
+                        <TrashIcon size={16} />
                       </button>
                     </Tooltip>
                   </div>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Edit3, Trash2 } from 'lucide-react';
+import { Edit3 } from 'lucide-react';
+import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { getTrackFilterLabel, getTrackFullLabel, type Track } from '@/entities/track/model/track';
 import { TRACK_IMAGE } from '@/entities/user/model/trackImage';
@@ -202,7 +203,7 @@ export function ReviewsSection() {
                     <Edit3 size={13} />
                   </button>
                   <button onClick={() => handleDelete(review.id)} className={ICON_BTN} title="삭제">
-                    <Trash2 size={13} />
+                    <TrashIcon size={13} />
                   </button>
                 </div>
               </div>

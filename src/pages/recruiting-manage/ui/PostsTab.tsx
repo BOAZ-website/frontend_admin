@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { BookOpen, Calendar, Clock, Edit3, Eye, Trash2 } from 'lucide-react';
+import { BookOpen, Calendar, Clock, Edit3, Eye } from 'lucide-react';
+import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import type { RecruitmentsState } from '@/entities/recruitment/model/useRecruitments';
 import type { Recruitment } from '@/entities/recruitment/model/types';
@@ -232,7 +233,7 @@ export function PostsTab({ state, onToast, onPreview }: PostsTabProps) {
                   aria-label={`제${recruitment.term}기 모집 공고 삭제`}
                   className={`${ICON_BTN} hover:text-red-600 disabled:opacity-40`}
                 >
-                  <Trash2 size={14} />
+                  <TrashIcon size={14} />
                 </button>
               </div>
             </div>

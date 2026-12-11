@@ -16,10 +16,10 @@ import {
   Rocket,
   RotateCcw,
   Settings,
-  Trash2,
   X,
   Send,
 } from 'lucide-react';
+import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { sessionKey } from '@/entities/attendance/model/lib';
 import type { AttendanceState } from '@/entities/attendance/model/types';
@@ -2421,7 +2421,7 @@ export function InternalCategoryAttendancePage({
             className="rounded-sm p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
             aria-label={`${team.name} 팀 삭제`}
           >
-            <Trash2 size={14} />
+            <TrashIcon size={14} />
           </button>
         </Tooltip>
       )}
@@ -4978,7 +4978,7 @@ export function InternalCategoryAttendancePage({
                                       className="p-1 text-slate-400 hover:text-slate-800 rounded hover:bg-slate-100 transition-colors cursor-pointer"
                                       title="명단에서 삭제"
                                     >
-                                      <Trash2 size={12} />
+                                      <TrashIcon size={12} />
                                     </button>
                                   )}
                                 </td>
@@ -5428,7 +5428,7 @@ export function InternalCategoryAttendancePage({
                               aria-label={`${member.name} 삭제`}
                               className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
                             >
-                              <Trash2 size={13} />
+                              <TrashIcon size={13} />
                             </button>
                           </div>
                         </li>

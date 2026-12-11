@@ -484,6 +484,18 @@ CREATE TABLE curriculum (
   curriculum_steps TEXT    NOT NULL                    -- [{ "step": 1, "title": "...", "desc": "..." }]
 );
 
+-- ─────────────────────────── FAQ ───────────────────────────
+-- 백엔드 Faq 엔티티. 카테고리 안에서 order_num이 겹치면 안 된다(UNIQUE(category, order_num), 겹치면 409 DUPLICATE_ORDER_NUM).
+-- 번호는 1부터 빈틈없이 매기지 않아도 된다. 공개 조회는 order_num 순으로 돌려준다.
+CREATE TABLE faq (
+  id        INTEGER PRIMARY KEY,
+  category  TEXT    NOT NULL CHECK (category IN ('RECRUITMENT', 'ACTIVITY', 'ETC')),
+  question  TEXT    NOT NULL,
+  answer    TEXT    NOT NULL,
+  order_num INTEGER NOT NULL CHECK (order_num >= 1),
+  UNIQUE (category, order_num)
+);
+
 -- ─────────────────────────── 보안 감사 로그 ───────────────────────────
 -- 관리자의 쓰기 작업 하나가 한 줄이다(docs/spec/04-evaluation.md §4.5 공용 감사 테이블, SYS-LOG가 조회).
 -- 대상이 지워져도 기록은 남아야 하므로 외래 키를 걸지 않는다. detail에는 식별자와 바꾼 항목 이름만 담고,
