@@ -27,7 +27,7 @@ import {
   PILL_OUTLINE,
 } from '@/shared/ui/systemStyles';
 
-import { CONTENT_MAX, nextContent, reviewText } from '../model/reviewForm';
+import { CONTENT_MAX, reviewText } from '../model/reviewForm';
 import { useReviews } from '../model/useReviews';
 
 export type ReviewTrack = Track;
@@ -92,7 +92,8 @@ export function ReviewsSection() {
 
   function handleEdit({ id, name, track, term, content }: Review) {
     setIsNew(false);
-    setEditingReview({ id, name, track, term, content });
+    // 200자를 넘게 저장된 글은 앞 200자만 보여 주고, 저장하면 그 뒤는 지워진다.
+    setEditingReview({ id, name, track, term, content: content.slice(0, CONTENT_MAX) });
   }
 
   async function handleSave() {
@@ -108,10 +109,6 @@ export function ReviewsSection() {
       !editingReview.content.trim()
     ) {
       alert('이름, 기수, 부문, 후기 내용을 모두 입력해 주세요.');
-      return;
-    }
-    if (editingReview.content.length > CONTENT_MAX) {
-      alert(`후기 내용을 ${CONTENT_MAX}자 이하로 줄여 주세요.`);
       return;
     }
     const request = {
@@ -321,7 +318,7 @@ export function ReviewsSection() {
               inputId="review-content"
               error={
                 contentLength >= CONTENT_MAX
-                  ? `후기 내용은 ${CONTENT_MAX}자까지 입력할 수 있습니다.${contentLength > CONTENT_MAX ? ` (지금 ${contentLength}자)` : ''}`
+                  ? `후기 내용은 ${CONTENT_MAX}자까지 입력할 수 있습니다.`
                   : undefined
               }
               errorId="review-content-error"
@@ -331,15 +328,14 @@ export function ReviewsSection() {
                 value={editingReview.content}
                 onChange={(e) =>
                   setEditingReview((prev) =>
-                    prev ? { ...prev, content: nextContent(prev.content, e.target.value) } : null,
+                    prev ? { ...prev, content: e.target.value.slice(0, CONTENT_MAX) } : null,
                   )
                 }
                 maxLength={CONTENT_MAX}
                 aria-describedby={contentLength >= CONTENT_MAX ? 'review-content-error' : undefined}
                 placeholder="후기 입력"
                 rows={5}
-                // 200자를 넘게 저장된 글은 줄여야 저장할 수 있어 빨간 테두리로 알린다. 포커스 테두리(!important)보다 앞서도록 !를 붙인다.
-                className={`block w-full resize-none rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed text-slate-900 outline-none transition-colors placeholder:text-slate-500 hover:border-slate-300 ${contentLength > CONTENT_MAX ? 'border-red-600!' : ''}`}
+                className="block w-full resize-none rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed text-slate-900 outline-none transition-colors placeholder:text-slate-500 hover:border-slate-300"
               />
             </FormField>
           </div>

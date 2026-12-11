@@ -5,11 +5,7 @@ import test from 'node:test';
 import initSqlJs from 'sql.js';
 
 import type { Review } from '../src/entities/review/model/types';
-import {
-  CONTENT_MAX,
-  findSameReview,
-  nextContent,
-} from '../src/pages/content-reviews/model/reviewForm';
+import { findSameReview } from '../src/pages/content-reviews/model/reviewForm';
 import { ApiError } from '../src/shared/api/apiError';
 import { recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
@@ -115,14 +111,6 @@ test('PATCH changes only sent fields and PATCH/DELETE return 404 for unknown id'
   assert.ok(!get().some((review) => review.id === 1));
   expectApiError(() => call('PATCH', `${ADMIN}/1`, { name: '이름' }), 404, 'REVIEW_NOT_FOUND');
   expectApiError(() => call('DELETE', `${ADMIN}/1`), 404, 'REVIEW_NOT_FOUND');
-});
-
-test('nextContent cuts new input at the limit but never cuts an already longer review', () => {
-  const full = 'a'.repeat(CONTENT_MAX);
-  assert.equal(nextContent('', `${full}bb`), full);
-  const long = 'b'.repeat(CONTENT_MAX + 30);
-  assert.equal(nextContent(long, long.slice(1)), long.slice(1));
-  assert.equal(nextContent(long, `${long}c`), long);
 });
 
 test('findSameReview matches trimmed name and term only', async () => {
