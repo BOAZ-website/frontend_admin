@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -16,11 +16,23 @@ import { SearchInput } from '@/shared/ui/SearchInput';
 import { FIELD_INPUT } from '@/shared/ui/systemStyles';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 
-import { changesOf, dropIndexOf, moveToIndex } from '../model/faqOrder';
+import { createFaq, deleteFaq, fetchAllFaqs, updateFaq } from '@/entities/faq/api/faqApi';
+import { FAQ_CATEGORIES, type Faq, type FaqCategory } from '@/entities/faq/model/types';
+import { alertApiError } from '@/shared/lib/alertApiError';
+import { useLoaded } from '@/shared/lib/useLoaded';
+import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
 
-export type FaqCategory = 'RECRUITMENT' | 'ACTIVITY' | 'ETC';
+import {
+  changesOf,
+  dropIndexOf,
+  moveToIndex,
+  saveStepsOf,
+  type FaqSaveStep,
+} from '../model/faqOrder';
+
 type CategoryFilter = 'ALL' | FaqCategory;
 
+/** 화면에서 다루는 FAQ. id는 서버 id를 글자로 바꾼 것이고, 아직 저장하지 않은 새 FAQ는 `new_`로 시작한다. */
 export interface FaqItem {
   id: string;
   category: FaqCategory;
@@ -29,50 +41,18 @@ export interface FaqItem {
   orderNum: number;
 }
 
-const INITIAL_FAQ_DATA: FaqItem[] = [
-  {
-    id: 'f1',
-    category: 'RECRUITMENT',
-    question: '비전공자도 지원 가능한가요?',
-    answer:
-      '네, 전공과 무관하게 데이터에 대한 열정과 기초적인 학습 의지가 있다면 누구나 지원 가능합니다. 각 트랙별 기초 지식(Python, 기초 통계 등)에 대한 이해도가 있다면 서류 및 면접에서 좋은 평가를 받을 수 있습니다.',
-    orderNum: 1,
-  },
-  {
-    id: 'f2',
-    category: 'RECRUITMENT',
-    question: '서류 평가 기준과 면접 진행 방식이 궁금합니다.',
-    answer:
-      '서류 평가는 지원 동기, 문제 해결 경험, 트랙 적합성을 종합적으로 검토합니다. 면접은 지원서 기반의 개별 인터뷰로 진행되며 실무적인 지식뿐만 아니라 협업 태도와 성장 잠재력을 중점적으로 평가합니다.',
-    orderNum: 2,
-  },
-  {
-    id: 'f3',
-    category: 'ACTIVITY',
-    question: '정규 세션 일정 및 활동 시간은 어떻게 되나요?',
-    answer:
-      '정규 세션은 매주 토요일 오후 2시부터 6시까지 진행됩니다. 방학 중에는 온/오프라인 병행 스터디가 추가로 진행될 수 있습니다.',
-    orderNum: 1,
-  },
-  {
-    id: 'f4',
-    category: 'ACTIVITY',
-    question: '출석 인정 기준과 점수 제도는 어떻게 운영되나요?',
-    answer:
-      '출석 시 +1점, 지각 시 +0.5점, 결석 시 0점이 부여됩니다. 스터디장이 매주 출결을 입력하고 운영지원팀에서 승인하며, 총 활동 점수가 수료 기준에 반영됩니다.',
-    orderNum: 2,
-  },
-  {
-    id: 'f5',
-    category: 'ETC',
-    question: '활동 증명서 및 수료증 발급 기준은 무엇인가요?',
-    answer:
-      '정규 활동 기간(2학기) 동안 출석률 80% 이상 및 최종 프로젝트 컨퍼런스 발표를 완료한 부원에게 정식 수료증이 발급됩니다.',
-    orderNum: 1,
-  },
-];
+const itemOf = (faq: Faq): FaqItem => ({
+  id: String(faq.id),
+  category: faq.category,
+  question: faq.question,
+  answer: faq.answer,
+  orderNum: faq.order_num,
+});
 
-const CATEGORIES: FaqCategory[] = ['RECRUITMENT', 'ACTIVITY', 'ETC'];
+/** useLoaded에 넘기는 읽기 함수는 모듈 최상위에 둔다. */
+const loadFaqs = async () => (await fetchAllFaqs()).map(itemOf);
+
+const CATEGORIES = FAQ_CATEGORIES;
 const CATEGORY_LABELS: Record<FaqCategory, string> = {
   RECRUITMENT: '지원',
   ACTIVITY: '활동',
@@ -88,17 +68,18 @@ const ANSWER_MAX = 1200;
 
 /** 제목 줄 버튼. 커리큘럼 화면과 같은 알약 모양이다. */
 const PILL_BTN =
-  'inline-flex h-9 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-xs font-normal transition-colors disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-9 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-xs font-normal transition active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40';
 const PILL_OUTLINE = `${PILL_BTN} border border-slate-300 bg-white text-slate-900 hover:border-slate-400 hover:bg-slate-50`;
+/** 여러 줄 입력칸. FIELD_INPUT과 같은 테두리이고, 글 길이만큼 높이가 늘어난다. field-sizing은 rows를 무시해 3줄 높이를 min-h로 둔다. */
+const FIELD_TEXTAREA =
+  'block w-full resize-none field-sizing-content min-h-[calc(5.75rem+2px)] rounded-sm border border-slate-200 bg-white px-3 py-2.5 text-sm leading-6 text-slate-900 outline-none transition-colors placeholder:text-slate-500 hover:border-slate-300';
+
 /** 표에서 같은 카테고리의 FAQ를 묶는 왼쪽 칸(보기·편집 공통). */
 const CATEGORY_CELL =
   'px-4 pt-3 text-sm font-normal text-[#4b4d52] lg:flex lg:items-center lg:justify-center lg:border-r lg:border-slate-200 lg:px-2 lg:py-3.5';
-/** 여러 줄 입력칸. FIELD_INPUT과 같은 테두리에 높이만 늘린다. */
-const FIELD_TEXTAREA =
-  'block w-full resize-y rounded-sm border border-slate-200 bg-white px-3 py-2.5 text-sm leading-6 text-slate-900 outline-none transition-colors placeholder:text-slate-500 hover:border-slate-300';
 
 /** 카테고리 안 순서대로 정렬한 항목. */
-function itemsOf(items: FaqItem[], category: FaqCategory) {
+function itemsOf(items: readonly FaqItem[], category: FaqCategory) {
   return items.filter((item) => item.category === category).sort((a, b) => a.orderNum - b.orderNum);
 }
 
@@ -127,15 +108,26 @@ function resultOf(saved: FaqItem[], draft: FaqItem[]) {
  * 편집 중에는 순서 이동·삭제·카테고리별 추가를 하고 "저장"을 누를 때 한 번에 반영한다(커리큘럼 화면과 같은 흐름).
  */
 export function FaqSection() {
-  const [faqs, setFaqs] = useState(INITIAL_FAQ_DATA);
+  const loaded = useLoaded('faqs', loadFaqs);
+  /** 저장 뒤 서버에서 다시 읽은 목록. 있으면 처음 읽은 목록 대신 이것을 쓴다. */
+  const [saved, setSaved] = useState<FaqItem[] | null>(null);
+  const faqs = useMemo(() => saved ?? loaded.data ?? [], [saved, loaded.data]);
+  // 읽는 중이거나 읽지 못했으면 서버 목록을 모르므로 편집을 열지 않는다.
+  const isReady = saved !== null || (!loaded.isLoading && !loaded.error);
+  const [isSaving, setIsSaving] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   /** 펼친 FAQ. 공식 사이트처럼 여러 개를 함께 펼칠 수 있다. */
-  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(() => new Set(['f1']));
+  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(() => new Set());
   /** 편집 중인 목록. null이면 보기 상태다. */
   const [draft, setDraft] = useState<FaqItem[] | null>(null);
   // id는 같은 문구를 다시 띄울 때도 표시 시간을 새로 세게 한다.
-  const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
+  // undo가 있으면 "되돌리기" 단추를 보이고, 누르면 그 FAQ를 편집 목록에 되돌린다.
+  const [toast, setToast] = useState<{ id: number; message: string; undo?: FaqItem } | null>(null);
+  /** 저장을 눌렀는데 빈 칸이 있었으면 true. 빈 칸마다 빨간 테두리와 안내 문구를 보인다. */
+  const [showErrors, setShowErrors] = useState(false);
+  /** 방금 추가한 FAQ. 그 줄만 나타나는 움직임을 준다. */
+  const [addedId, setAddedId] = useState<string | null>(null);
   /** 손잡이로 끄는 중인 FAQ. dy는 위아래로 움직인 거리, toIndex는 놓으면 들어갈 자리(끄는 줄을 뺀 목록 기준). */
   const [drag, setDrag] = useState<{ id: string; dy: number; toIndex: number } | null>(null);
   /** 끌기 시작할 때 잰 값: 시작 높이, 나머지 줄들의 가운데 높이, 카테고리 안에 머무는 이동 범위. */
@@ -175,7 +167,8 @@ export function FaqSection() {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 2500);
+    // 되돌리기 단추가 있는 알림은 누를 시간을 주려고 더 오래 둔다.
+    const timer = window.setTimeout(() => setToast(null), toast.undo ? 5000 : 2500);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
@@ -221,6 +214,7 @@ export function FaqSection() {
   /** 카테고리 끝의 추가 칸을 누르면 새 FAQ를 만들고, 그 FAQ의 질문 칸으로 포커스를 옮긴다. */
   function addItem(category: FaqCategory) {
     const id = `new_${Date.now()}`;
+    setAddedId(id);
     setDraft((current) => {
       const items = current ?? [];
       const last = Math.max(0, ...itemsOf(items, category).map((item) => item.orderNum));
@@ -230,9 +224,54 @@ export function FaqSection() {
     window.setTimeout(() => document.getElementById(`faq-question-${id}`)?.focus(), 0);
   }
 
+  /** 줄을 0.2초 동안 접은 뒤 편집 목록에서 빼고, 포커스를 옆 줄(없으면 추가 칸)로 옮긴다. */
   function removeItem(id: string, label: string) {
-    setToast({ id: Date.now(), message: `${label} FAQ를 삭제했습니다. 저장하면 반영됩니다.` });
-    setDraft((current) => current?.filter((item) => item.id !== id) ?? null);
+    const removed = draft?.find((item) => item.id === id);
+    if (!draft || !removed) return;
+    const siblings = itemsOf(draft, removed.category);
+    const at = siblings.findIndex((item) => item.id === id);
+    const neighbor = siblings[at + 1] ?? siblings[at - 1];
+    const finish = () => {
+      setDraft((current) => current?.filter((item) => item.id !== id) ?? null);
+      setToast({
+        id: Date.now(),
+        message: `${label} FAQ를 삭제했습니다. 저장하면 반영됩니다.`,
+        undo: removed,
+      });
+      window.setTimeout(
+        () =>
+          document
+            .getElementById(
+              neighbor ? `faq-question-${neighbor.id}` : `faq-add-${removed.category}`,
+            )
+            ?.focus(),
+        0,
+      );
+    };
+    const row = rowOf(id);
+    if (!row || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      finish();
+      return;
+    }
+    row.style.overflow = 'hidden';
+    row.animate(
+      [
+        { height: `${row.getBoundingClientRect().height}px`, opacity: 1 },
+        { height: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0 },
+      ],
+      { duration: 200, easing: 'ease-out', fill: 'forwards' },
+    );
+    // 탭이 가려져 있으면 움직임이 끝나지 않아 onfinish가 오지 않으므로 시간으로 지운다.
+    window.setTimeout(finish, 200);
+  }
+
+  /** 삭제 알림의 "되돌리기": 지운 FAQ를 원래 순서 번호 그대로 편집 목록에 되돌린다. */
+  function undoRemove(item: FaqItem) {
+    setDraft((current) =>
+      current && !current.some((other) => other.id === item.id) ? [...current, item] : current,
+    );
+    setToast(null);
+    window.setTimeout(() => document.getElementById(`faq-question-${item.id}`)?.focus(), 0);
   }
 
   /** 같은 카테고리 안에서 id 항목을 나머지 목록의 toIndex 자리로 옮긴다(끌기·키보드 공통). */
@@ -339,32 +378,78 @@ export function FaqSection() {
   function cancel() {
     if (isDirty && !window.confirm('고친 내용이 사라집니다. 취소할까요?')) return;
     setDraft(null);
+    setShowErrors(false);
+    setToast(null);
   }
 
   function save() {
     if (!draft) return;
     const next = resultOf(faqs, draft);
-    const blank = next.find((item) => !item.question || !item.answer);
+    // 백엔드는 공백만 있는 글을 @NotBlank로 거절하므로 공백만 있어도 빈 칸으로 본다.
+    const blank = next.find((item) => !item.question.trim() || !item.answer.trim());
     if (blank) {
-      const position = blank.orderNum;
-      window.alert(
-        `${CATEGORY_LABELS[blank.category]} ${position}번 FAQ의 질문과 답변을 모두 입력해 주세요.`,
-      );
+      // 빈 칸마다 빨간 테두리와 안내 문구를 보이고, 첫 빈 칸으로 포커스를 옮긴다.
+      setShowErrors(true);
       // 빈 항목이 필터로 가려진 카테고리에 있을 수 있어 전체를 보여 준 뒤 포커스한다.
       setSelectedCategory('ALL');
-      requestAnimationFrame(() => document.getElementById(`faq-question-${blank.id}`)?.focus());
+      const field = blank.question.trim() ? 'answer' : 'question';
+      window.setTimeout(() => document.getElementById(`faq-${field}-${blank.id}`)?.focus(), 0);
       return;
     }
+    setShowErrors(false);
     const { created, updated, deleted } = changesOf(faqs, next);
     if (created.length + updated.length + deleted.length === 0) {
       setDraft(null);
       return;
     }
     if (!window.confirm('FAQ를 저장할까요?')) return;
-    // shortcut: 임시 API가 없어 화면 상태만 바꾼다. #159에서 FAQ마다 등록·수정·삭제 요청으로 바꾼다.
-    setFaqs(next);
-    setDraft(null);
-    setToast({ id: Date.now(), message: 'FAQ가 저장되었습니다.' });
+    void send(next);
+  }
+
+  /**
+   * 바뀐 FAQ마다 등록·수정·삭제 요청을 차례로 보낸 뒤 서버에서 다시 읽는다(백엔드에 한꺼번에 저장하는 API가 없다).
+   * 중간에 실패하면 앞 요청은 이미 반영됐으므로, 서버 목록을 다시 읽고 편집은 그대로 둔다.
+   * 이미 등록된 새 FAQ는 서버 id로 바꿔 두어 다시 저장할 때 두 번 등록하지 않는다.
+   */
+  async function send(next: FaqItem[]) {
+    setIsSaving(true);
+    const createdIds = new Map<string, string>();
+    try {
+      for (const step of saveStepsOf(faqs, next)) await sendStep(step, createdIds);
+      setSaved(await loadFaqs());
+      setDraft(null);
+      setToast({ id: Date.now(), message: 'FAQ가 저장되었습니다.' });
+    } catch (error) {
+      alertApiError(error);
+      setDraft(
+        (current) =>
+          current?.map((item) => {
+            const id = createdIds.get(item.id);
+            return id ? { ...item, id } : item;
+          }) ?? null,
+      );
+      // 다시 읽기도 실패하면 다음 저장이 409·404로 거절되고 그때 다시 읽는다.
+      setSaved(await loadFaqs().catch(() => saved));
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function sendStep(step: FaqSaveStep<FaqItem>, createdIds: Map<string, string>) {
+    if (step.kind === 'delete') return deleteFaq(Number(step.id));
+    if (step.kind === 'create') {
+      const { category, question, answer, orderNum } = step.item;
+      const faq = await createFaq({ category, question, answer, order_num: orderNum });
+      createdIds.set(step.item.id, String(faq.id));
+      return;
+    }
+    const { orderNum, category, ...text } = step.changes;
+    await updateFaq(Number(step.id), {
+      ...text,
+      // 바뀐 카테고리는 편집 목록에서 온 값이라 FaqCategory다.
+      ...(category !== undefined && { category: category as FaqCategory }),
+      ...(orderNum !== undefined && { order_num: orderNum }),
+    });
   }
 
   return (
@@ -378,16 +463,22 @@ export function FaqSection() {
               <button
                 type="button"
                 onClick={cancel}
+                disabled={isSaving}
                 className={`${PILL_BTN} text-slate-500 hover:bg-slate-100 hover:text-slate-900`}
               >
                 취소
               </button>
-              <button type="button" onClick={save} className={PILL_OUTLINE}>
-                저장
+              <button type="button" onClick={save} disabled={isSaving} className={PILL_OUTLINE}>
+                {isSaving ? '저장 중…' : '저장'}
               </button>
             </>
           ) : (
-            <button type="button" onClick={() => setDraft(faqs)} className={PILL_OUTLINE}>
+            <button
+              type="button"
+              onClick={() => setDraft(faqs)}
+              disabled={!isReady}
+              className={PILL_OUTLINE}
+            >
               편집
             </button>
           )}
@@ -413,6 +504,14 @@ export function FaqSection() {
           )}
         </div>
 
+        {!saved && loaded.error && (
+          <DataLoadFailedNotice
+            onRetry={() => {
+              setSaved(null);
+              loaded.reload();
+            }}
+          />
+        )}
         {draft ? (
           // 편집 중에도 보기 표와 같은 틀(카테고리 칸 + Q./A. 줄)을 쓴다.
           <div className="overflow-hidden rounded-md border border-slate-200 bg-white">
@@ -468,6 +567,12 @@ export function FaqSection() {
                         {items.map((faq, index) => {
                           const label = `${CATEGORY_LABELS[category]} ${index + 1}번`;
                           const isDragged = drag?.id === faq.id;
+                          // 질문·답변을 모두 비운 새 FAQ는 저장 때 빠지므로 빈 칸 오류로 보지 않는다.
+                          const isKept =
+                            faqs.some((saved) => saved.id === faq.id) ||
+                            Boolean(faq.question.trim() || faq.answer.trim());
+                          const isQuestionMissing = showErrors && isKept && !faq.question.trim();
+                          const isAnswerMissing = showErrors && isKept && !faq.answer.trim();
                           return (
                             <li
                               key={faq.id}
@@ -480,6 +585,10 @@ export function FaqSection() {
                                   : undefined
                               }
                               className={`relative grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-start gap-x-5 gap-y-2 bg-white py-3 pl-4 pr-4 lg:pl-3 ${
+                                faq.id === addedId
+                                  ? 'animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none'
+                                  : ''
+                              } ${
                                 isDragged
                                   ? 'z-10 scale-[1.01] rounded-xl shadow-[0_8px_24px_rgba(15,23,42,0.12)] ring-1 ring-slate-200'
                                   : drag
@@ -487,42 +596,68 @@ export function FaqSection() {
                                     : ''
                               }`}
                             >
-                              <button
-                                id={`faq-grip-${faq.id}`}
-                                type="button"
-                                onPointerDown={(event) => startDrag(event, faq, index)}
-                                onPointerMove={moveDrag}
-                                onPointerUp={() => endDrag(true)}
-                                onPointerCancel={() => endDrag(false)}
-                                onLostPointerCapture={() => setDrag(null)}
-                                onKeyDown={(event) => {
-                                  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-                                  event.preventDefault();
-                                  moveByKey(faq, event.key === 'ArrowUp' ? -1 : 1);
-                                }}
-                                aria-label={`${label} 순서 바꾸기`}
-                                title="끌어서 순서 바꾸기 (위·아래 화살표 키로도 옮김)"
-                                className={`row-span-2 flex h-10 touch-none items-center rounded-sm text-slate-400 transition-colors hover:text-slate-600 ${isDragged ? 'cursor-grabbing' : 'cursor-grab'}`}
-                              >
-                                <GripVertical size={16} aria-hidden="true" />
-                              </button>
+                              {/* 누르는 폭을 32px로 넓히되, 늘어난 만큼 양옆을 당겨 다른 칸 자리는 그대로 둔다. */}
+                              <div className="row-span-2 -mx-2">
+                                <Tooltip label="드래그해서 옮기기">
+                                  <button
+                                    id={`faq-grip-${faq.id}`}
+                                    type="button"
+                                    onPointerDown={(event) => startDrag(event, faq, index)}
+                                    onPointerMove={moveDrag}
+                                    onPointerUp={() => endDrag(true)}
+                                    onPointerCancel={() => endDrag(false)}
+                                    onLostPointerCapture={() => setDrag(null)}
+                                    onKeyDown={(event) => {
+                                      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')
+                                        return;
+                                      event.preventDefault();
+                                      moveByKey(faq, event.key === 'ArrowUp' ? -1 : 1);
+                                    }}
+                                    aria-label={`${label} 순서 바꾸기. 위·아래 화살표 키로도 옮길 수 있습니다`}
+                                    className={`flex h-10 w-8 touch-none items-center justify-center rounded-sm text-slate-400 transition-colors hover:text-slate-600 ${isDragged ? 'cursor-grabbing' : 'cursor-grab'}`}
+                                  >
+                                    <GripVertical size={16} aria-hidden="true" />
+                                  </button>
+                                </Tooltip>
+                              </div>
                               <span
                                 aria-hidden
                                 className="flex h-10 items-center text-sm font-semibold text-slate-900"
                               >
                                 Q.
                               </span>
-                              <input
-                                id={`faq-question-${faq.id}`}
-                                value={faq.question}
-                                maxLength={QUESTION_MAX}
-                                onChange={(event) =>
-                                  patchItem(faq.id, { question: event.target.value })
-                                }
-                                placeholder="질문 입력"
-                                aria-label={`${label} 질문`}
-                                className={FIELD_INPUT}
-                              />
+                              <div>
+                                <input
+                                  id={`faq-question-${faq.id}`}
+                                  value={faq.question}
+                                  maxLength={QUESTION_MAX}
+                                  onChange={(event) =>
+                                    // 한글 조합 중에는 브라우저가 maxLength를 지키지 않아 직접 자른다.
+                                    patchItem(faq.id, {
+                                      question: event.target.value.slice(0, QUESTION_MAX),
+                                    })
+                                  }
+                                  placeholder="질문 입력"
+                                  aria-label={`${label} 질문`}
+                                  aria-describedby={`faq-question-${isQuestionMissing ? 'error' : 'count'}-${faq.id}`}
+                                  aria-invalid={
+                                    isQuestionMissing ||
+                                    faq.question.length >= QUESTION_MAX ||
+                                    undefined
+                                  }
+                                  className={`${FIELD_INPUT} ${isQuestionMissing || faq.question.length >= QUESTION_MAX ? FULL_BORDER : ''}`}
+                                />
+                                {isQuestionMissing && (
+                                  <FieldError id={`faq-question-error-${faq.id}`}>
+                                    질문을 입력해 주세요.
+                                  </FieldError>
+                                )}
+                                <CharCount
+                                  id={`faq-question-count-${faq.id}`}
+                                  length={faq.question.length}
+                                  max={QUESTION_MAX}
+                                />
+                              </div>
                               <div className="row-span-2 flex items-center pt-1">
                                 <RowMenu label={label} onDelete={() => removeItem(faq.id, label)} />
                               </div>
@@ -532,17 +667,12 @@ export function FaqSection() {
                               >
                                 A.
                               </span>
-                              <textarea
+                              <AnswerField
                                 id={`faq-answer-${faq.id}`}
                                 value={faq.answer}
-                                maxLength={ANSWER_MAX}
-                                rows={3}
-                                onChange={(event) =>
-                                  patchItem(faq.id, { answer: event.target.value })
-                                }
-                                placeholder="답변 입력"
-                                aria-label={`${label} 답변`}
-                                className={FIELD_TEXTAREA}
+                                label={label}
+                                isMissing={isAnswerMissing}
+                                onChange={(answer) => patchItem(faq.id, { answer })}
                               />
                             </li>
                           );
@@ -553,8 +683,9 @@ export function FaqSection() {
                         <button
                           type="button"
                           onClick={() => addItem(category)}
+                          id={`faq-add-${category}`}
                           aria-label={`${CATEGORY_LABELS[category]} FAQ 추가`}
-                          className="flex h-7 w-full cursor-pointer items-center justify-center rounded-sm bg-slate-100 text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-600"
+                          className="flex h-7 w-full cursor-pointer items-center justify-center rounded-sm bg-slate-100 text-slate-400 transition hover:bg-slate-200 hover:text-slate-600 active:scale-[0.98] motion-reduce:active:scale-100"
                         >
                           <Plus size={14} strokeWidth={1.5} aria-hidden="true" />
                         </button>
@@ -658,6 +789,15 @@ export function FaqSection() {
             <Check size={12} />
           </span>
           {toast.message}
+          {toast.undo && (
+            <button
+              type="button"
+              onClick={() => toast.undo && undoRemove(toast.undo)}
+              className="cursor-pointer rounded-sm px-2 py-1 text-xs font-semibold text-white underline underline-offset-2 hover:bg-white/10"
+            >
+              되돌리기
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -684,6 +824,11 @@ function RowMenu({ label, onDelete }: { label: string; onDelete: () => void }) {
     <div
       ref={rootRef}
       className="relative"
+      // Tab으로 메뉴를 지나쳐 포커스가 다른 곳으로 가면 닫는다. 옮겨 간 곳을 모르는 경우(창 전환 등)는 그대로 둔다.
+      onBlur={(event) => {
+        const next = event.relatedTarget;
+        if (isOpen && next instanceof Node && !event.currentTarget.contains(next)) setIsOpen(false);
+      }}
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || !isOpen) return;
         event.stopPropagation();
@@ -733,13 +878,81 @@ function RowMenu({ label, onDelete }: { label: string; onDelete: () => void }) {
               setIsOpen(false);
               onDelete();
             }}
-            className="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-red-600 transition-colors hover:bg-red-50 focus:bg-red-50 focus:outline-none"
+            className="flex w-full cursor-pointer items-center gap-2 rounded-[calc(var(--radius-sm)-1px)] px-4 py-2.5 text-left text-sm text-red-600 transition-colors hover:bg-red-50 focus:bg-red-50 focus:outline-none"
           >
             <TrashIcon size={14} aria-hidden="true" />
             삭제
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** 최대 글자 수에 닿았을 때만 입력칸 밖 아래 오른쪽에 빨간 글자 수(지금/최대)를 보인다. 백엔드는 길이 제한이 없어 화면에서만 막는다. */
+function CharCount({ id, length, max }: { id: string; length: number; max: number }) {
+  if (length < max) return null;
+  return (
+    <p id={id} className="mt-1.5 text-right text-xs tabular-nums text-red-600">
+      {length}/{max}
+    </p>
+  );
+}
+
+/** 입력칸 바로 아래의 빨간 오류 문구. */
+function FieldError({ id, children }: { id: string; children: React.ReactNode }) {
+  return (
+    <p id={id} className="mt-1.5 text-xs text-red-600">
+      {children}
+    </p>
+  );
+}
+
+/** 최대 글자 수에 닿았거나 비어 있어 저장할 수 없는 입력칸의 빨간 테두리. 포커스 중 전역 테두리 색(!important)보다 앞서도록 !를 붙인다. */
+const FULL_BORDER = 'border-red-600!';
+
+/** 답변 칸. 최대 글자 수에 닿으면 글자 수를 칸 밖 아래 오른쪽에 보여, 스크롤·크기 조절과 상관없이 글과 겹치지 않는다. */
+function AnswerField({
+  id,
+  value,
+  label,
+  isMissing,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  label: string;
+  /** 저장을 눌렀는데 이 칸이 비어 있었으면 true. */
+  isMissing: boolean;
+  onChange: (value: string) => void;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const isFull = value.length >= ANSWER_MAX;
+  // shortcut: field-sizing을 모르는 브라우저(Firefox)는 글이 바뀔 때만 높이를 다시 잰다. 창 너비가 바뀌면 다음 입력 때 맞춰진다.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || CSS.supports('field-sizing', 'content')) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [value]);
+  return (
+    <div>
+      <textarea
+        ref={ref}
+        id={id}
+        value={value}
+        maxLength={ANSWER_MAX}
+        rows={3}
+        // 한글 조합 중에는 브라우저가 maxLength를 지키지 않아 직접 자른다.
+        onChange={(event) => onChange(event.target.value.slice(0, ANSWER_MAX))}
+        placeholder="답변 입력"
+        aria-label={`${label} 답변`}
+        aria-describedby={`${id}-${isMissing ? 'error' : 'count'}`}
+        aria-invalid={isMissing || isFull || undefined}
+        className={`${FIELD_TEXTAREA} ${isMissing || isFull ? FULL_BORDER : ''}`}
+      />
+      {isMissing && <FieldError id={`${id}-error`}>답변을 입력해 주세요.</FieldError>}
+      <CharCount id={`${id}-count`} length={value.length} max={ANSWER_MAX} />
     </div>
   );
 }

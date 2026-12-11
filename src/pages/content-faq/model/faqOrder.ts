@@ -77,3 +77,81 @@ export function changesOf<T extends FaqLike>(saved: readonly T[], next: readonly
     deleted: saved.filter((item) => !nextIds.has(item.id)),
   };
 }
+
+/** 수정 요청에 담을 항목. 바뀐 것만 넣는다. */
+export type FaqChanges = Partial<Pick<FaqLike, 'category' | 'question' | 'answer' | 'orderNum'>>;
+
+/** 저장 때 보낼 요청 하나. 백엔드에는 FAQ 하나씩 등록·수정·삭제하는 API만 있다. */
+export type FaqSaveStep<T extends FaqLike> =
+  | { kind: 'delete'; id: string }
+  | {
+      kind: 'update';
+      id: string;
+      changes: FaqChanges;
+    }
+  | { kind: 'create'; item: T };
+
+/**
+ * saved(서버에 있는 그대로)를 next(저장할 결과)로 바꾸는 요청 순서. 앞에서부터 하나씩 보낸다.
+ * 서버는 카테고리 안에서 순서 번호가 겹치면 거절하므로(409 DUPLICATE_ORDER_NUM),
+ * 삭제로 자리를 먼저 비우고, 옮길 자리가 빈 FAQ부터 옮긴다. 서로 자리를 바꾸는 경우처럼 빈 자리가 없으면
+ * 하나를 쓰지 않는 큰 번호로 잠시 비켜 둔다. 새 FAQ는 다른 FAQ가 모두 자리를 잡은 뒤 등록한다.
+ */
+export function saveStepsOf<T extends FaqLike>(
+  saved: readonly T[],
+  next: readonly T[],
+): FaqSaveStep<T>[] {
+  const slotOf = (category: string, orderNum: number) => `${category}#${orderNum}`;
+  const nextIds = new Set(next.map((item) => item.id));
+  const savedById = new Map(saved.map((item) => [item.id, item]));
+  /** 자리(카테고리#번호) → 지금 그 자리를 쓰는 FAQ. */
+  const taken = new Map(saved.map((item) => [slotOf(item.category, item.orderNum), item.id]));
+  const steps: FaqSaveStep<T>[] = [];
+
+  for (const item of saved) {
+    if (nextIds.has(item.id)) continue;
+    steps.push({ kind: 'delete', id: item.id });
+    taken.delete(slotOf(item.category, item.orderNum));
+  }
+
+  const moving: { item: T; changes: FaqChanges; at: string }[] = [];
+  for (const item of next) {
+    const before = savedById.get(item.id);
+    if (!before) continue;
+    const changes: FaqChanges = {
+      ...(before.question !== item.question && { question: item.question }),
+      ...(before.answer !== item.answer && { answer: item.answer }),
+      ...(before.category !== item.category && { category: item.category }),
+    };
+    if (before.category === item.category && before.orderNum === item.orderNum) {
+      if (Object.keys(changes).length > 0) steps.push({ kind: 'update', id: item.id, changes });
+    } else {
+      moving.push({ item, changes, at: slotOf(before.category, before.orderNum) });
+    }
+  }
+
+  let spare = Math.max(0, ...saved.map((item) => item.orderNum), ...next.map((i) => i.orderNum));
+  while (moving.length > 0) {
+    const ready = moving.findIndex(({ item }) => !taken.has(slotOf(item.category, item.orderNum)));
+    if (ready >= 0) {
+      const [{ item, changes, at }] = moving.splice(ready, 1);
+      taken.delete(at);
+      taken.set(slotOf(item.category, item.orderNum), item.id);
+      steps.push({ kind: 'update', id: item.id, changes: { ...changes, orderNum: item.orderNum } });
+      continue;
+    }
+    // 남은 FAQ가 모두 서로의 자리를 기다리면 첫 FAQ를 지금 카테고리의 빈 큰 번호로 비켜 둔다.
+    const parked = moving[0];
+    const category = savedById.get(parked.item.id)!.category;
+    spare += 1;
+    taken.delete(parked.at);
+    parked.at = slotOf(category, spare);
+    taken.set(parked.at, parked.item.id);
+    steps.push({ kind: 'update', id: parked.item.id, changes: { orderNum: spare } });
+  }
+
+  for (const item of next) {
+    if (!savedById.has(item.id)) steps.push({ kind: 'create', item });
+  }
+  return steps;
+}
