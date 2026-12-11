@@ -52,7 +52,7 @@ export function resolveUsers(
 }
 
 export function assertTrack(db: Database, track: string): void {
-  if (queryAll(db, 'SELECT 1 FROM tracks WHERE name = ?', [track]).length === 0) {
+  if (queryAll(db, 'SELECT 1 FROM tracks WHERE code = ?', [track]).length === 0) {
     throw new ApiError(400, 'INVALID_TRACK', `없는 부문입니다: ${track}`);
   }
 }

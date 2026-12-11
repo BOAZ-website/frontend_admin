@@ -12,15 +12,19 @@ import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { PageLoadingBody } from '@/widgets/page-loading/ui/PageLoadingState';
+import {
+  getTrackFilterLabel,
+  TRACKS,
+  trackLabelOf,
+  type Track,
+} from '@/entities/track/model/track';
 
 export type HostCategory = 'ADV' | 'STUDY';
 
-type TrackFilter = 'ALL' | '분석' | '시각화' | '엔지니어링';
+type TrackFilter = 'ALL' | Track;
 const TRACK_FILTERS: readonly { value: TrackFilter; label: string }[] = [
   { value: 'ALL', label: '전체' },
-  { value: '분석', label: '분석' },
-  { value: '시각화', label: '시각화' },
-  { value: '엔지니어링', label: '엔지니어링' },
+  ...TRACKS.map((track) => ({ value: track, label: getTrackFilterLabel(track) })),
 ];
 
 /** 아이디 형식: 4~20자, 영문 소문자·숫자·밑줄(서버의 발급 검증과 같은 규칙). */
@@ -32,6 +36,8 @@ interface LeaderRow {
   teamId: string;
   teamTitle: string;
   track: string;
+  /** 화면에 보이는 팀 부문 이름(그 팀 기수의 이름). */
+  trackLabel: string;
   studyKind: StudyTeamInfo['studyKind'];
   name: string;
   generation: string;
@@ -141,10 +147,11 @@ export function HostsPage({
         teamId: leader.teamId,
         teamTitle: team ? studyDisplayName(team) : leader.teamId,
         track: team?.track || team?.category || '-',
+        trackLabel: trackLabelOf(team?.track, team?.cohort) ?? '-',
         studyKind: team?.studyKind,
         name: person?.name ?? team?.leaderName ?? '-',
         generation: person ? `${person.term}기` : '-',
-        memberTrack: person?.track ?? '-',
+        memberTrack: (person && trackLabelOf(person.track, person.term)) ?? '-',
         account: leader.account,
       };
     };
@@ -437,7 +444,7 @@ export function HostsPage({
                                   <span className="shrink-0 text-xs font-normal text-slate-500">
                                     {activeCategory === 'STUDY'
                                       ? studyKindLabel(row.studyKind)
-                                      : row.track}
+                                      : row.trackLabel}
                                   </span>
                                 </button>
                               ))}

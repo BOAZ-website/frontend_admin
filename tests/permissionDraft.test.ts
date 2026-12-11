@@ -48,7 +48,7 @@ const accountOf = (overrides: Record<string, boolean>, patch: Partial<AdminAccou
     username: 'boaz_plan_lead',
     name: '한예린',
     role: 'TEAM',
-    track: '분석',
+    track: 'ANALYSIS',
     term: 28,
     teamName: '기획팀',
     isTeamLead: false,

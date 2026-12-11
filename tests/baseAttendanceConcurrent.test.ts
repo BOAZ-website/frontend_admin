@@ -9,8 +9,8 @@ import {
 } from '../src/pages/attendance-internal-category/model/baseAttendanceConcurrent';
 
 test('BASE 전체 출결표는 트랙 필터와 관계없이 부문 컬럼을 표시한다', () => {
-  assert.equal(shouldShowMatrixTrack('SESSION', '분석'), true);
-  assert.equal(shouldShowMatrixTrack('ADV', '분석'), false);
+  assert.equal(shouldShowMatrixTrack('SESSION', 'ANALYSIS'), true);
+  assert.equal(shouldShowMatrixTrack('ADV', 'ANALYSIS'), false);
   assert.equal(shouldShowMatrixTrack('ADV', 'ALL'), true);
 });
 

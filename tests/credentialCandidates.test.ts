@@ -9,7 +9,7 @@ import {
 } from '../src/pages/system-accounts/model/credentialCandidates';
 
 const member = (id: string, name: string, term: number, status: ClubMember['status']) =>
-  ({ id, name, term, track: '분석', status }) as ClubMember;
+  ({ id, name, term, track: 'ANALYSIS', status }) as ClubMember;
 
 test('발급 후보는 활동 중인 동아리원만, 기수 큰 순·이름 순이다', () => {
   const list = candidatesOf([

@@ -9,6 +9,7 @@ import type { AttendanceState, AttendanceStatus } from '@/entities/attendance/mo
 import type { UserProfile } from '@/entities/user/model/types';
 
 import type { Member, StudyTeamInfo } from './types';
+import { trackLabelOf } from '@/entities/track/model/track';
 
 export const MENTORING_TYPE_LABELS = ['멘멘', '친바'] as const;
 export type MentoringTypeLabel = (typeof MENTORING_TYPE_LABELS)[number];
@@ -128,10 +129,11 @@ export function studyDisplayName(team: StudyTeamInfo): string {
   return team.studyName || team.teamName;
 }
 
+/** BASE 팀 id 접미사. 시드·기존 출결이 이 id를 쓰므로 코드가 바뀌어도 접미사는 그대로 둔다. */
 const BASE_TRACK_KEYS: Record<string, string> = {
-  분석: 'analysis',
-  시각화: 'vis',
-  엔지니어링: 'eng',
+  ANALYSIS: 'analysis',
+  VISUALIZATION: 'vis',
+  ENGINEERING: 'eng',
 };
 
 /** BASE 트랙 팀 id. 기수와 트랙으로 정해진다(예: base_27_analysis). */
@@ -175,10 +177,12 @@ export function createBaseAttendanceRecords(
 ): CreateBaseAttendanceResult {
   const id = baseTeamId(input.cohort, input.track);
   const existing = baseTeams.find((team) => team.id === id);
+  // 새 BASE 팀 이름은 그 기수의 부문 이름이다(27기 "분석", 28기 "AI").
+  const baseName = trackLabelOf(input.track, input.cohort) ?? input.track;
   const team: StudyTeamInfo = existing ?? {
     id,
-    teamName: input.track,
-    studyName: input.track,
+    teamName: baseName,
+    studyName: baseName,
     leaderName: '',
     category: input.track,
     schedule: '미정',
@@ -264,15 +268,17 @@ export function createAdvTeamRecords(
   const trackKey = BASE_TRACK_KEYS[input.track] ?? input.track;
   const existingIds = new Set(advTeams.map((team) => team.id));
   const existingNames = new Set(sameTrack.map((team) => team.teamName));
+  // 자동 팀명은 그 기수의 부문 이름을 쓴다(예: 26기 "분석 1팀", 28기 "AI 1팀").
+  const trackName = trackLabelOf(input.track, input.cohort) ?? input.track;
   let number = sameTrack.length + 1;
   while (
     existingIds.has(`adv_${input.cohort}_${trackKey}_${number}`) ||
-    existingNames.has(`${input.track} ${number}팀`)
+    existingNames.has(`${trackName} ${number}팀`)
   ) {
     number += 1;
   }
   const id = `adv_${input.cohort}_${trackKey}_${number}`;
-  const name = input.teamName?.trim() || `${input.track} ${number}팀`;
+  const name = input.teamName?.trim() || `${trackName} ${number}팀`;
 
   const team: StudyTeamInfo = {
     id,

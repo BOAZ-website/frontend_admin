@@ -2,6 +2,8 @@
  * 동아리 회원(users에 있는 내부 참가자)의 이름·기수·부문은 회원 DB가 기준이다.
  * 행사 출결 화면과 저장 API에서는 바꿀 수 없고, 항상 회원 DB 값으로 보여 주고 저장한다.
  */
+import { trackLabelOf } from '@/entities/track/model/track';
+
 import type { AttendeeRecord } from './types';
 
 /** 행사 명단 열 중 회원 DB에서 가져오는 열. */
@@ -33,7 +35,9 @@ export function withMemberIdentity(
     customAnswers: {
       ...answers,
       [MEMBER_TERM_LABEL]: `${member.term}기`,
-      ...(member.track ? { [MEMBER_TRACK_LABEL]: member.track } : {}),
+      ...(member.track
+        ? { [MEMBER_TRACK_LABEL]: trackLabelOf(member.track, member.term) ?? member.track }
+        : {}),
     },
   };
 }

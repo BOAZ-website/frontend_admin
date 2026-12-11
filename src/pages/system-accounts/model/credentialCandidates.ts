@@ -1,4 +1,5 @@
 import type { ClubMember } from '@/entities/club-member/model/types';
+import { trackLabelOf } from '@/entities/track/model/track';
 
 /** 목록에 보일 사람: 활동기수 동아리원. 기수 큰 순·이름 순이고, 이미 운영진인 사람도 그 자리에 섞어 둔다. */
 export const candidatesOf = (members: readonly ClubMember[]): ClubMember[] =>
@@ -20,4 +21,4 @@ export const matchesFilter = (
 ): boolean =>
   member.name.includes(filter.name) &&
   (filter.term === null || member.term === filter.term) &&
-  member.track.includes(filter.track);
+  (trackLabelOf(member.track, member.term) ?? '').includes(filter.track);

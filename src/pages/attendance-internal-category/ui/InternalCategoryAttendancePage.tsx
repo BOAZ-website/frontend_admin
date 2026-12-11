@@ -59,7 +59,7 @@ import {
   findLeader,
   type MemberSelection,
 } from '@/entities/user/model/lib';
-import type { UserProfile, UserTrack } from '@/entities/user/model/types';
+import type { UserProfile } from '@/entities/user/model/types';
 import { submitWeekAttendance } from '@/entities/attendance/api/submitWeekApi';
 import { fetchAttendanceScores } from '@/entities/attendance/api/attendanceApi';
 import type { MemberScoreDto } from '@/entities/attendance/model/dto';
@@ -71,6 +71,17 @@ import { buildBaseTrackTeams } from '../model/baseAttendanceCreate';
 import { CATEGORY_TITLES } from '../model/categoryTitles';
 import { BaseAttendanceCreateModal } from './BaseAttendanceCreateModal';
 import { StudyMemberPicker } from './StudyMemberPicker';
+import { getTrackLabel, TRACKS, trackLabelOf, type Track } from '@/entities/track/model/track';
+
+/** 표에 보이는 부문 이름. 그 사람 기수로 고른다(28기부터 분석은 AI). */
+const trackNameOf = (
+  track: string | null | undefined,
+  term: number | string | null | undefined,
+): string => trackLabelOf(track, term == null || term === '' ? null : Number(term)) ?? '';
+
+/** 좁은 묶음·필터 칸의 부문 이름. 엔지니어링만 '엔지'로 줄인다. */
+const shortTrackName = (track: Track, cohort: number): string =>
+  track === 'ENGINEERING' ? '엔지' : getTrackLabel(track, cohort);
 
 export type InternalCategory = 'SESSION' | 'STUDY' | 'ADV';
 
@@ -115,7 +126,7 @@ export interface TeamMeta {
   leader: string;
   description: string;
   memberCount: number;
-  track?: '분석' | '시각화' | '엔지니어링' | string;
+  track?: string;
   studyKind?: 'MENTORING' | 'GENERAL';
   termPeriod?: 'VACATION' | 'SEMESTER';
   /** 활동 기수. 없으면 기본(현재) 기수의 목 데이터로 본다. */
@@ -364,7 +375,7 @@ export interface InternalCategoryAttendancePageProps {
   /** 기수 → 반기 표기(반기 API 응답). */
   cohortLabels: Readonly<Record<number, string>>;
   /** 부문 목록(반기 API 응답). */
-  tracks: readonly UserTrack[];
+  tracks: readonly Track[];
   /** 서버가 만든 팀 id 또는 사용자에게 보여줄 실패 사유를 돌려준다. */
   onCreateStudy?: (input: CreateStudyInput) => Promise<CreateTeamResult>;
   onStudyAttendanceChange?: (change: AttendanceChange) => void;
@@ -672,27 +683,10 @@ export function InternalCategoryAttendancePage({
       ),
     },
   ];
-  const mentoringStudyTrackGroups = [
-    {
-      label: '분석',
-      teams: availableTeams.filter(
-        (team) => team.studyKind === 'MENTORING' && team.track === '분석',
-      ),
-    },
-    {
-      label: '시각화',
-      teams: availableTeams.filter(
-        (team) => team.studyKind === 'MENTORING' && team.track === '시각화',
-      ),
-    },
-    {
-      label: '엔지',
-      teams: availableTeams.filter(
-        (team) =>
-          team.studyKind === 'MENTORING' && (team.track === '엔지니어링' || team.track === '엔지'),
-      ),
-    },
-  ];
+  const mentoringStudyTrackGroups = TRACKS.map((track) => ({
+    label: shortTrackName(track, viewCohort),
+    teams: availableTeams.filter((team) => team.studyKind === 'MENTORING' && team.track === track),
+  }));
 
   // Controls in Peek
   const [attendeeSearch] = useState('');
@@ -808,7 +802,7 @@ export function InternalCategoryAttendancePage({
   // ADV 팀 개설: 현재 반기에 등록된 명단으로 팀을 만든다.
   const handleCreateAdvTeam = async (
     cohort: number,
-    track: UserTrack,
+    track: Track,
     picked: UserProfile[],
     dates: Record<number, string>,
     leaderId: string | null,
@@ -830,7 +824,7 @@ export function InternalCategoryAttendancePage({
       return;
     }
     setShowCreateAdvModal(false);
-    notifyCreated(cohort, teamName ?? `${track} ADV 팀`);
+    notifyCreated(cohort, teamName ?? `${getTrackLabel(track, cohort)} ADV 팀`);
   };
 
   // 기수를 바꾸면 그 기수의 출결 화면으로 이동한다(선택 팀은 초기화).
@@ -844,7 +838,7 @@ export function InternalCategoryAttendancePage({
 
   const handleCreateBaseAttendance = async (
     cohort: number,
-    track: UserTrack,
+    track: Track,
     picked: UserProfile[],
     dates: Record<number, string>,
   ) => {
@@ -861,13 +855,13 @@ export function InternalCategoryAttendancePage({
       return;
     }
     setShowCreateAttendanceModal(false);
-    notifyCreated(cohort, `${track} BASE 출결`);
+    notifyCreated(cohort, `${getTrackLabel(track, cohort)} BASE 출결`);
   };
   const [newStudyName, setNewStudyName] = useState('');
   const [newStudySelection, setNewStudySelection] =
     useState<MemberSelection>(EMPTY_MEMBER_SELECTION);
   const [newStudyKind, setNewStudyKind] = useState<'MENTORING' | 'GENERAL'>('GENERAL');
-  const [newStudyTrack, setNewStudyTrack] = useState<'분석' | '시각화' | '엔지니어링'>('분석');
+  const [newStudyTrack, setNewStudyTrack] = useState<Track>('ANALYSIS');
   const [newStudyWeekDates, setNewStudyWeekDates] = useState<Record<number, string>>({});
   const canSelectStudyTrack = termPeriod === 'VACATION' && newStudyKind === 'MENTORING';
 
@@ -875,7 +869,7 @@ export function InternalCategoryAttendancePage({
     setNewStudyName('');
     setNewStudySelection(EMPTY_MEMBER_SELECTION);
     setNewStudyKind('GENERAL');
-    setNewStudyTrack('분석');
+    setNewStudyTrack('ANALYSIS');
     setNewStudyWeekDates({});
     setShowCreateStudyModal(true);
   };
@@ -918,9 +912,7 @@ export function InternalCategoryAttendancePage({
   // Track Filter State
   const TRACK_FILTER_OPTIONS = [
     { id: 'ALL', label: '전체' },
-    { id: '분석', label: '분석' },
-    { id: '시각화', label: '시각화' },
-    { id: '엔지니어링', label: '엔지' },
+    ...TRACKS.map((track) => ({ id: track, label: shortTrackName(track, viewCohort) })),
   ];
   const [selectedTrackFilter, setSelectedTrackFilter] = useState<string>('ALL');
   const [termFilter] = useState<string>('ALL'); // "ALL" | "28" | "27" | "26"
@@ -1338,12 +1330,7 @@ export function InternalCategoryAttendancePage({
   const filteredAttendees = useMemo(() => {
     let list = currentTeamAttendees.filter((a) => {
       if (effectiveTrackFilter !== 'ALL') {
-        const matchesTrack = (t: string) => {
-          if (effectiveTrackFilter === '엔지니어링' || effectiveTrackFilter === '엔지') {
-            return t === '엔지니어링' || t === '엔지' || t.includes('엔지');
-          }
-          return t === effectiveTrackFilter;
-        };
+        const matchesTrack = (t: string) => t === effectiveTrackFilter;
         if (!matchesTrack(a.track || '')) {
           return false;
         }
@@ -1360,7 +1347,7 @@ export function InternalCategoryAttendancePage({
         const q = attendeeSearch.toLowerCase();
         const matchName = (a.name || '').toLowerCase().includes(q);
         const matchMemo = (a.memo || '').toLowerCase().includes(q);
-        const matchTrack = (a.track || '').toLowerCase().includes(q);
+        const matchTrack = trackNameOf(a.track, a.term).toLowerCase().includes(q);
         const matchTeam = (a.teamName || '').toLowerCase().includes(q);
         if (!matchName && !matchMemo && !matchTrack && !matchTeam) {
           return false;
@@ -1700,12 +1687,7 @@ export function InternalCategoryAttendancePage({
   const filteredMatrixRows = useMemo(() => {
     let rows = matrixRows.filter((row) => {
       if (category !== 'STUDY' && effectiveTrackFilter !== 'ALL') {
-        const matchesTrack = (t: string) => {
-          if (effectiveTrackFilter === '엔지니어링' || effectiveTrackFilter === '엔지') {
-            return t === '엔지니어링' || t === '엔지' || t.includes('엔지');
-          }
-          return t === effectiveTrackFilter;
-        };
+        const matchesTrack = (t: string) => t === effectiveTrackFilter;
         if (!matchesTrack(row.track || '')) {
           return false;
         }
@@ -1719,7 +1701,7 @@ export function InternalCategoryAttendancePage({
         const q = attendeeSearch.toLowerCase();
         const match =
           (row.name || '').toLowerCase().includes(q) ||
-          (row.track || '').toLowerCase().includes(q) ||
+          trackNameOf(row.track, row.term).toLowerCase().includes(q) ||
           (row.teamName || '').toLowerCase().includes(q) ||
           `${row.term || ''}`.includes(q);
         if (!match) {
@@ -1994,10 +1976,10 @@ export function InternalCategoryAttendancePage({
             label: '부문',
             renderCell: (row) => (
               <span className="text-[#4b4d52] text-sm px-3 whitespace-nowrap">
-                {row?.track ?? ''}
+                {trackNameOf(row?.track, row?.term)}
               </span>
             ),
-            exportValue: (row) => row?.track ?? '',
+            exportValue: (row) => trackNameOf(row?.track, row?.term),
           },
           {
             id: 'name',
@@ -2095,10 +2077,10 @@ export function InternalCategoryAttendancePage({
           label: '부문',
           renderCell: (row) => (
             <span className="text-[#4b4d52] text-sm px-2.5 whitespace-nowrap">
-              {row?.track ?? ''}
+              {trackNameOf(row?.track, row?.term)}
             </span>
           ),
-          exportValue: (row) => row?.track ?? '',
+          exportValue: (row) => trackNameOf(row?.track, row?.term),
         },
         ...displayedMatrixWeeks.map((w) => {
           const rawDate = (savedWeekDateMapping[w.weekNum] || '')?.trim();
@@ -2216,10 +2198,10 @@ export function InternalCategoryAttendancePage({
           label: '부문',
           renderCell: (row) => (
             <span className="px-3 text-sm font-normal whitespace-nowrap text-[#4b4d52]">
-              {row?.track ?? '-'}
+              {trackNameOf(row?.track, row?.term) || '-'}
             </span>
           ),
-          exportValue: (row) => row?.track ?? '-',
+          exportValue: (row) => trackNameOf(row?.track, row?.term) || '-',
         },
         {
           id: 'name',
@@ -2672,13 +2654,13 @@ export function InternalCategoryAttendancePage({
             {/* Team Cards List */}
             {category === 'ADV' ? (
               <div className="space-y-4">
-                {(['분석', '시각화', '엔지니어링'] as const).map((trackName) => {
-                  const trackTeams = config.teams.filter((t) => t.track === trackName);
+                {TRACKS.map((track) => {
+                  const trackTeams = config.teams.filter((t) => t.track === track);
 
                   return (
-                    <div key={trackName} className="space-y-2">
+                    <div key={track} className="space-y-2">
                       <div className="px-1 text-xs font-bold text-slate-500 select-none">
-                        {trackName} 트랙
+                        {getTrackLabel(track, trackTeams[0]?.cohort ?? viewCohort)} 트랙
                       </div>
 
                       {trackTeams.length === 0 ? (
@@ -3355,7 +3337,7 @@ export function InternalCategoryAttendancePage({
                               </td>
                               <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans">
                                 <div className="h-5 flex items-center justify-center">
-                                  {row.track}
+                                  {trackNameOf(row.track, row.term)}
                                 </div>
                               </td>
                               <td className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans truncate">
@@ -4295,7 +4277,7 @@ export function InternalCategoryAttendancePage({
                               {shouldShowConcurrentColumn(category) && (
                                 <td className="relative px-1.5 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans">
                                   <div className="h-5 flex items-center justify-center font-normal">
-                                    {row.track}
+                                    {trackNameOf(row.track, row.term)}
                                   </div>
                                 </td>
                               )}
@@ -4306,7 +4288,7 @@ export function InternalCategoryAttendancePage({
                                 shouldShowMatrixTrack(category, effectiveTrackFilter) && (
                                   <td className="relative px-1.5 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans">
                                     <div className="h-5 flex items-center justify-center font-normal">
-                                      {row.track}
+                                      {trackNameOf(row.track, row.term)}
                                     </div>
                                   </td>
                                 )}
@@ -4831,7 +4813,7 @@ export function InternalCategoryAttendancePage({
                                 isAllSelected &&
                                 effectiveTrackFilter === 'ALL' && (
                                   <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans whitespace-nowrap">
-                                    {att.track || '-'}
+                                    {trackNameOf(att.track, att.term) || '-'}
                                   </td>
                                 )}
                               {isAllSelected && category !== 'SESSION' && (
@@ -4849,7 +4831,7 @@ export function InternalCategoryAttendancePage({
                                 !isAllSelected &&
                                 effectiveTrackFilter === 'ALL' && (
                                   <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans whitespace-nowrap">
-                                    {att.track || '-'}
+                                    {trackNameOf(att.track, att.term) || '-'}
                                   </td>
                                 )}
 
@@ -5144,7 +5126,7 @@ export function InternalCategoryAttendancePage({
                       aria-label="멘멘스터디 배치 부문"
                       className="grid grid-cols-3 overflow-hidden rounded-sm bg-slate-100"
                     >
-                      {(['분석', '시각화', '엔지니어링'] as const).map((track) => (
+                      {TRACKS.map((track) => (
                         <button
                           key={track}
                           type="button"
@@ -5157,7 +5139,7 @@ export function InternalCategoryAttendancePage({
                               : 'cursor-pointer text-slate-700 hover:bg-slate-200'
                           }`}
                         >
-                          {track}
+                          {getTrackLabel(track, viewCohort)}
                         </button>
                       ))}
                     </div>
@@ -5320,7 +5302,7 @@ export function InternalCategoryAttendancePage({
                     }
                     if (
                       !window.confirm(
-                        `${user.name}님(${user.term}기 ${user.track})을 팀원으로 추가할까요?`,
+                        `${user.name}님(${user.term}기 ${trackNameOf(user.track, user.term)})을 팀원으로 추가할까요?`,
                       )
                     ) {
                       return;
@@ -5384,7 +5366,7 @@ export function InternalCategoryAttendancePage({
                             <span
                               className={`shrink-0 text-xs ${isLeader ? 'text-slate-600' : 'text-slate-500'}`}
                             >
-                              {member.year}기 {member.track ?? ''}
+                              {member.year}기 {trackNameOf(member.track, member.year)}
                             </span>
                             {isLeader && <span className="sr-only">팀장</span>}
                           </div>

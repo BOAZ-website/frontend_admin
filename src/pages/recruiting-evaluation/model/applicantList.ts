@@ -125,7 +125,7 @@ export function visibleTracksOf(
 ): TrackType[] {
   if (!account) return [];
   if (can(account, 'EVALUATION_ALL_TRACK_WRITE')) return [...TRACK_ORDER];
-  // 백엔드는 영어 코드(ANALYSIS 등), 임시 API는 한글 이름('분석')을 보내므로 코드로 바꿔 비교한다.
+  // 계정의 track은 ALL도 올 수 있는 문자열이라 세 부문 코드로 좁혀 비교한다.
   return TRACK_ORDER.filter((track) => track === toTrackCode(account.track));
 }
 

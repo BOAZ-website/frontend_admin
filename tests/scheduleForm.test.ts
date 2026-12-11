@@ -198,7 +198,7 @@ test('휴강 주차를 넣으면 번호순으로 들어가고 같은 주차를 �
 });
 
 const member = (id: string, term: number, status: ClubMember['status'], name = id): ClubMember =>
-  ({ id, name, term, track: '분석', status }) as ClubMember;
+  ({ id, name, term, track: 'ANALYSIS', status }) as ClubMember;
 
 test('명단에 더할 후보: 탈동·이미 명단에 있는 사람은 빼고, 기수와 이름으로 거르며 큰 기수부터 이름순이다', () => {
   const members = [
@@ -250,14 +250,14 @@ test('달력은 주차 시작일부터 7일 안에서 BASE·ADV는 트랙 세션
 
   // BASE 1주차(7/7~7/13): 수 엔지니어링, 목 분석, 월 시각화. ADV 1주차(7/8~7/14)도 같은 날이다.
   assert.deepEqual(marks['2026-07-08'], [
-    { activity: 'BASE', weekNum: 1, isInvalid: false, track: '엔지니어링' },
-    { activity: 'ADV', weekNum: 1, isInvalid: false, track: '엔지니어링' },
+    { activity: 'BASE', weekNum: 1, isInvalid: false, track: 'ENGINEERING' },
+    { activity: 'ADV', weekNum: 1, isInvalid: false, track: 'ENGINEERING' },
   ]);
-  assert.equal(marks['2026-07-09'][0].track, '분석');
+  assert.equal(marks['2026-07-09'][0].track, 'ANALYSIS');
   // 스터디 1주차(7/7~7/13)는 트랙 없이 월요일(7/13)에만 찍히고, 같은 날 BASE·ADV 시각화 뒤에 둔다.
   assert.deepEqual(marks['2026-07-13'], [
-    { activity: 'BASE', weekNum: 1, isInvalid: false, track: '시각화' },
-    { activity: 'ADV', weekNum: 1, isInvalid: false, track: '시각화' },
+    { activity: 'BASE', weekNum: 1, isInvalid: false, track: 'VISUALIZATION' },
+    { activity: 'ADV', weekNum: 1, isInvalid: false, track: 'VISUALIZATION' },
     { activity: 'STUDY_VACATION', weekNum: 1, isInvalid: false },
   ]);
   assert.equal(marks['2026-07-07'], undefined);
@@ -265,20 +265,20 @@ test('달력은 주차 시작일부터 7일 안에서 BASE·ADV는 트랙 세션
   // 다만 BASE 2주차(7/14~7/20)의 월요일 세션 7/20은 휴강 주 안이라 휴강으로 보인다.
   // 그 주에 무엇을 쉬는지 보이도록 쉬는 세션 자리를 주차 없이(weekNum 0) 흐리게 찍는다.
   assert.deepEqual(marks['2026-07-22'], [
-    { activity: 'BASE', weekNum: 0, isInvalid: true, track: '엔지니어링', isBreak: true },
-    { activity: 'ADV', weekNum: 0, isInvalid: true, track: '엔지니어링', isBreak: true },
+    { activity: 'BASE', weekNum: 0, isInvalid: true, track: 'ENGINEERING', isBreak: true },
+    { activity: 'ADV', weekNum: 0, isInvalid: true, track: 'ENGINEERING', isBreak: true },
   ]);
   assert.deepEqual(marks['2026-07-29'][0], {
     activity: 'BASE',
     weekNum: 3,
     isInvalid: false,
-    track: '엔지니어링',
+    track: 'ENGINEERING',
   });
   assert.deepEqual(marks['2026-07-20'][0], {
     activity: 'BASE',
     weekNum: 2,
     isInvalid: true,
-    track: '시각화',
+    track: 'VISUALIZATION',
   });
   // 스터디 휴강은 스터디장이 출결 입력 탭에서 따로 정하므로, 같은 주의 스터디 세션(7/20)은 휴강으로 표시하지 않는다.
   assert.deepEqual(

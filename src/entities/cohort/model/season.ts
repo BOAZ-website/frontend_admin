@@ -2,26 +2,13 @@
  * 반기 관리 화면이 쓰는 반기 모델. 반기 관리 API(model/seasonDto.ts, snake_case)를 api/seasonApi.ts가 이 모양으로 바꾼다.
  * 출결 화면들은 아직 옛 반기 API(model/dto.ts의 SemesterDto)를 쓴다.
  */
-import type { UserTrack } from '@/entities/user/model/types';
 
 import type { CommonWeekDto, SemesterActivity, SemesterHalf } from './dto';
-import type { SeasonStatusValue, TrackValue } from './seasonDto';
+import type { SeasonStatusValue } from './seasonDto';
+import { type Track } from '@/entities/track/model/track';
 
 /** 진행 예정(DRAFT)·진행(ACTIVE)·종료(ARCHIVED). */
 export type SeasonStatus = SeasonStatusValue;
-
-/** 백엔드 부문 값과 화면 부문 이름. */
-export const TRACK_OF_VALUE: Record<TrackValue, UserTrack> = {
-  ANALYSIS: '분석',
-  VISUALIZATION: '시각화',
-  ENGINEERING: '엔지니어링',
-};
-
-export const VALUE_OF_TRACK: Record<UserTrack, TrackValue> = {
-  분석: 'ANALYSIS',
-  시각화: 'VISUALIZATION',
-  엔지니어링: 'ENGINEERING',
-};
 
 /** 반기 목록의 한 반기(ATT-01). */
 export interface Season {
@@ -87,7 +74,7 @@ export interface SeasonPreviewResult {
     memberId: string;
     name: string;
     term: number;
-    track: UserTrack;
+    track: Track;
     kind: 'BASE' | 'ADV';
   }[];
 }

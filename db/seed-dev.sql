@@ -2,7 +2,7 @@
 
 --1. 회원 정보 생성(test_user는 이름, boaz_dev_all은 id)
 INSERT INTO users (id, name, term, track, club_role)
-VALUES ('u_dev_full_access', 'test_user', '27','엔지니어링', 'OPERATOR');
+VALUES ('u_dev_full_access', 'test_user', '27','ENGINEERING', 'OPERATOR');
 
 --2. 관리자 계정 생성
 INSERT INTO admin (id, user_id, username, password, role, team_name, created_by, created_at, updated_at)

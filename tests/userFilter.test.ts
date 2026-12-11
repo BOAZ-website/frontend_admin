@@ -12,9 +12,9 @@ import {
 import type { UserProfile } from '../src/entities/user/model/types';
 
 const users: UserProfile[] = [
-  { id: '1', name: '남민서', term: 26, track: '분석' },
-  { id: '2', name: '문지훈', term: 27, track: '시각화' },
-  { id: '3', name: '고준서', term: 27, track: '분석' },
+  { id: '1', name: '남민서', term: 26, track: 'ANALYSIS' },
+  { id: '2', name: '문지훈', term: 27, track: 'VISUALIZATION' },
+  { id: '3', name: '고준서', term: 27, track: 'ANALYSIS' },
 ];
 
 test('필터가 모두 비어 있으면 전체를 기수·부문·이름 순으로 반환한다', () => {
@@ -26,7 +26,7 @@ test('필터가 모두 비어 있으면 전체를 기수·부문·이름 순으�
 });
 
 test('기수와 부문을 함께 지정하면 교집합만 반환한다', () => {
-  const result = filterUsers(users, { terms: [27], tracks: ['분석'], keyword: '' });
+  const result = filterUsers(users, { terms: [27], tracks: ['ANALYSIS'], keyword: '' });
   assert.deepEqual(
     result.map((u) => u.id),
     ['3'],

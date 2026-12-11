@@ -9,7 +9,7 @@ import {
 
 test('picks the track color from a backend code or a Korean label', () => {
   assert.equal(trackButtonClassOf('ANALYSIS'), TRACK_BUTTON_CLASS.ANALYSIS);
-  assert.equal(trackButtonClassOf('시각화'), TRACK_BUTTON_CLASS.VISUALIZATION);
+  assert.equal(trackButtonClassOf('VISUALIZATION'), TRACK_BUTTON_CLASS.VISUALIZATION);
   assert.equal(trackButtonClassOf('ENGINEERING'), TRACK_BUTTON_CLASS.ENGINEERING);
 });
 

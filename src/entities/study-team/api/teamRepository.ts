@@ -5,7 +5,6 @@
 import type { Database } from 'sql.js';
 
 import { sessionKey } from '@/entities/attendance/model/lib';
-import { CLUB_MEMBER_TRACKS } from '@/entities/club-member/model/types';
 import type { CohortWeekDates } from '@/entities/cohort/api/cohortRepository';
 import type { AttendanceState, SessionRecord } from '@/entities/attendance/model/types';
 import type { WeekInfo } from '@/entities/attendance/model/week';
@@ -15,6 +14,7 @@ import { resolveFileUrl, toFilePath } from '@/shared/lib/file';
 import { resolveImageUrl, toImagePath } from '@/shared/lib/imagePath';
 
 import type { Member, StudyTeamInfo } from '../model/types';
+import { TRACKS } from '@/entities/track/model/track';
 
 export interface TeamDbState {
   users: UserProfile[];
@@ -35,7 +35,7 @@ export interface TeamDbState {
 }
 
 type GroupType = 'STUDY' | 'ADV' | 'BASE';
-const VALID_TRACKS: readonly string[] = CLUB_MEMBER_TRACKS;
+const VALID_TRACKS: readonly string[] = TRACKS;
 
 interface TeamRow extends Record<string, unknown> {
   id: string;
@@ -395,16 +395,26 @@ function ensureMember(db: Database, member: Member): { memberId: string; userId:
       member.id,
     ])[0]?.user_id;
   const existing = knownUserId
-    ? queryAll<{ id: string }>(db, 'SELECT id FROM users WHERE id = ?', [knownUserId])[0]
-    : queryAll<{ id: string }>(db, 'SELECT id FROM users WHERE name = ? AND term = ?', [
-        member.name,
-        term,
-      ])[0];
+    ? queryAll<{ id: string; track: string }>(db, 'SELECT id, track FROM users WHERE id = ?', [
+        knownUserId,
+      ])[0]
+    : queryAll<{ id: string; track: string }>(
+        db,
+        'SELECT id, track FROM users WHERE name = ? AND term = ?',
+        [member.name, term],
+      )[0];
   const userId =
     existing?.id ??
     `u_${term}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
-  const track = VALID_TRACKS.includes(member.track ?? '') ? (member.track as string) : '분석';
+  // 부문은 백엔드 코드만 받는다. 모르는 값을 아무 부문으로 채우지 않고, 있는 회원은 회원의 부문을 쓴다.
+  const track = VALID_TRACKS.includes(member.track ?? '')
+    ? (member.track as string)
+    : existing?.track;
+  if (!track)
+    throw new Error(
+      `팀원의 부문이 백엔드 부문 코드가 아닙니다: ${member.name}(${member.track ?? '없음'})`,
+    );
   if (!existing)
     execute(db, 'INSERT INTO users (id, name, term, track) VALUES (?, ?, ?, ?)', [
       userId,

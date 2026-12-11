@@ -50,20 +50,13 @@ export const getCurrentTrackLabel = (track: Track): string =>
 export const getTrackFilterLabel = (track: Track): string =>
   track === 'ANALYSIS' ? ANALYSIS_ALL_TERMS_LABEL : TRACK_LABEL[track];
 
-const TRACK_BY_KOREAN: Record<string, Track> = {
-  분석: 'ANALYSIS',
-  시각화: 'VISUALIZATION',
-  엔지니어링: 'ENGINEERING',
-};
-
 /**
- * 부문 코드나 한글 이름을 코드로 바꾼다. 세 부문이 아니면(ALL·빈 값 등) null.
- * shortcut: 임시 DB가 한글 이름('분석')을 저장해 한글도 받는다. #155에서 임시 DB를 코드로 바꾸면 한글 분기를 지운다.
+ * 문자열로 온 부문 값을 세 부문 코드로 좁힌다. 세 부문이 아니면(ALL·빈 값·모르는 값) null.
  */
 export const toTrackCode = (value: string | null | undefined): Track | null => {
   if (!value) return null;
   if ((TRACKS as readonly string[]).includes(value)) return value as Track;
-  return Object.hasOwn(TRACK_BY_KOREAN, value) ? TRACK_BY_KOREAN[value] : null;
+  return null;
 };
 
 /** 회원·운영진 계정의 부문 값을 그 사람 기수의 이름으로. ALL은 "전부문", 모르는 값은 그대로, 빈 값은 null. */

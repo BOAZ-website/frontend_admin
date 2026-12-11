@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import type { AccountHolder } from '@/entities/admin-account/model/types';
 import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
+import { trackLabelOf } from '@/entities/track/model/track';
 
 /** 값이 없을 때 표시. */
 const EMPTY = '-';
@@ -38,7 +39,7 @@ export function HolderProfileTable({ holder, operatorCell }: HolderProfileTableP
   const studyNames = groupNamesOf('STUDY');
   const plainCells = [
     holder.term ? `${holder.term}기` : EMPTY,
-    holder.track || EMPTY,
+    trackLabelOf(holder.track, holder.term) ?? EMPTY,
     ...(operatorCell ? [] : [holder.adminAccount?.teamName ?? EMPTY]),
   ];
 

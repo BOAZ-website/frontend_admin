@@ -407,10 +407,10 @@ test('팀장이 다른 팀으로 옮기면 is_team_lead가 0이 된다', async (
 test('부문 정렬은 tracks.sort_order를 따른다(순서를 뒤집으면 엔지니어링 → 시각화 → 분석)', async () => {
   const { db, call } = await setup();
   // 시드 순서(분석 1, 시각화 2, 엔지니어링 3)를 뒤집는다. sort_order는 UNIQUE라 겹치지 않는 값으로 바꾼다.
-  execute(db, "UPDATE tracks SET sort_order = 6 WHERE name = '분석'");
-  execute(db, "UPDATE tracks SET sort_order = 5 WHERE name = '시각화'");
-  execute(db, "UPDATE tracks SET sort_order = 4 WHERE name = '엔지니어링'");
-  const REVERSED = ['엔지니어링', '시각화', '분석'];
+  execute(db, "UPDATE tracks SET sort_order = 6 WHERE code = 'ANALYSIS'");
+  execute(db, "UPDATE tracks SET sort_order = 5 WHERE code = 'VISUALIZATION'");
+  execute(db, "UPDATE tracks SET sort_order = 4 WHERE code = 'ENGINEERING'");
+  const REVERSED = ['ENGINEERING', 'VISUALIZATION', 'ANALYSIS'];
   const isTrackOrdered = (members: readonly ClubMember[]) =>
     members.every(
       (member, i) =>
@@ -421,13 +421,13 @@ test('부문 정렬은 tracks.sort_order를 따른다(순서를 뒤집으면 엔
     'GET',
     '/api/v1/club-members/by-term?status=ACTIVE&term=27',
   );
-  assert.equal(page.members[0].track, '엔지니어링');
+  assert.equal(page.members[0].track, 'ENGINEERING');
   assert.ok(isTrackOrdered(page.members));
 
   const activeInAll = call<ClubMember[]>('GET', '/api/v1/club-members').filter(
     (member) => member.status === 'ACTIVE',
   );
-  assert.equal(activeInAll[0].track, '엔지니어링');
+  assert.equal(activeInAll[0].track, 'ENGINEERING');
   assert.ok(isTrackOrdered(activeInAll));
 });
 

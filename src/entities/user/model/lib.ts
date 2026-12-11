@@ -1,8 +1,9 @@
-import type { UserProfile, UserTrack } from './types';
+import type { UserProfile } from './types';
+import { type Track } from '@/entities/track/model/track';
 
 export interface UserFilter {
   terms: readonly number[];
-  tracks: readonly UserTrack[];
+  tracks: readonly Track[];
   keyword: string;
 }
 

@@ -1,12 +1,12 @@
 import { baseTeamId } from '@/entities/study-team/model/db';
-import type { UserTrack } from '@/entities/user/model/types';
 
 import type { TeamMeta } from '../ui/InternalCategoryAttendancePage';
+import { getTrackLabel, type Track } from '@/entities/track/model/track';
 
-const BASE_TRACK_DESCRIPTIONS: Record<UserTrack, string> = {
-  분석: '데이터 분석 & 머신러닝',
-  시각화: '데이터 시각화 & 대시보드',
-  엔지니어링: '데이터 엔지니어링 & MLOps',
+const BASE_TRACK_DESCRIPTIONS: Record<Track, string> = {
+  ANALYSIS: '데이터 분석 & 머신러닝',
+  VISUALIZATION: '데이터 시각화 & 대시보드',
+  ENGINEERING: '데이터 엔지니어링 & MLOps',
 };
 
 /**
@@ -16,13 +16,13 @@ const BASE_TRACK_DESCRIPTIONS: Record<UserTrack, string> = {
 export function buildBaseTrackTeams(
   teams: readonly TeamMeta[],
   cohort: number,
-  tracks: readonly UserTrack[],
+  tracks: readonly Track[],
 ): TeamMeta[] {
   return tracks.map(
     (track) =>
       teams.find((team) => team.track === track && team.id === baseTeamId(cohort, track)) ?? {
         id: baseTeamId(cohort, track),
-        name: track,
+        name: getTrackLabel(track, cohort),
         leader: '',
         description: BASE_TRACK_DESCRIPTIONS[track],
         memberCount: 0,

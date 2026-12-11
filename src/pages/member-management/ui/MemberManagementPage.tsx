@@ -29,14 +29,12 @@ import {
 } from '@/entities/club-member/model/withdrawBlock';
 import type { ClubMemberForm } from '@/entities/club-member/model/dto';
 import {
-  CLUB_MEMBER_TRACKS,
   CLUB_MEMBER_STATUS_LABELS,
   isIdentityLockedStatus,
   isLeftClubStatus,
   type ClubMember,
   type ClubMemberStatus,
   type ClubMemberTermPage,
-  type ClubMemberTrack,
 } from '@/entities/club-member/model/types';
 import { useClubMembers } from '@/entities/club-member/model/useClubMembers';
 import { useClubMemberTermPage } from '@/entities/club-member/model/useClubMemberTermPage';
@@ -48,8 +46,15 @@ import {
   isMemberSheet,
   MEMBER_SHEETS,
   type MemberSheet,
+  type MemberSheetItem,
   termScopeOfSheet,
 } from '../model/memberManagement';
+import {
+  TRACKS,
+  type Track,
+  getTrackFilterLabel,
+  getTrackLabel,
+} from '@/entities/track/model/track';
 
 /** 수정 팝업의 입력값. 동아리원 행에서 id만 뺀 값이다. */
 const toForm = (member: ClubMember): ClubMemberForm => ({
@@ -105,13 +110,23 @@ const STATUS_TEXT: Record<ClubMemberStatus, string> = {
 const labelOptions = <T extends string>(labels: Record<T, string>) =>
   (Object.entries(labels) as [T, string][]).map(([value, label]) => ({ value, label }));
 
-const TRACK_OPTIONS = CLUB_MEMBER_TRACKS.map((track) => ({ value: track, label: track }));
+/** 기수가 정해진 명단 이름. 부문 명단은 그 기수의 부문 이름(27기 '분석', 28기 'AI')이다. */
+const sheetLabelOf = (item: MemberSheetItem, term: number | null): string =>
+  item.kind === 'track' && term !== null ? getTrackLabel(item.track, term) : item.label;
+/** 부문 필터 선택지. 여러 기수가 섞여 분석 부문은 'AI(분석)'으로 보인다. */
+const TRACK_FILTER_OPTIONS = TRACKS.map((track) => ({
+  value: track,
+  label: getTrackFilterLabel(track),
+}));
+/** 수정 창의 부문 선택지. 입력한 기수의 부문 이름을 쓴다. */
+const trackOptionsOf = (term: number) =>
+  TRACKS.map((track) => ({ value: track, label: getTrackLabel(track, term) }));
 /** 병행 부문 선택지에서 '없음'을 뜻하는 값. */
 const NO_PARALLEL_TRACK = 'NONE';
 /** 병행 부문 선택지: 없음 + 자기 부문을 뺀 부문. */
-const parallelTrackOptions = (track: ClubMemberTrack) => [
+const parallelTrackOptions = (track: Track, term: number) => [
   { value: NO_PARALLEL_TRACK, label: '없음' },
-  ...TRACK_OPTIONS.filter((option) => option.value !== track),
+  ...trackOptionsOf(term).filter((option) => option.value !== track),
 ];
 const STATUS_OPTIONS = labelOptions(CLUB_MEMBER_STATUS_LABELS);
 /**
@@ -311,7 +326,7 @@ export function MemberManagementPage() {
       university: '',
       major: '',
       term: (isPagedSheet ? currentPage?.term : null) ?? terms[0] ?? 1,
-      track: sheetItem?.track ?? CLUB_MEMBER_TRACKS[0],
+      track: sheetItem?.track ?? TRACKS[0],
       parallelTrack: null,
       birthDate: null,
       status: sheet === 'completed' ? 'COMPLETED' : 'ACTIVE',
@@ -406,7 +421,7 @@ export function MemberManagementPage() {
   const handleDeleteMember = async (member: ClubMember) => {
     if (
       !window.confirm(
-        `${member.name}님(${member.term}기 ${member.track})을 명단에서 지울까요?
+        `${member.name}님(${member.term}기 ${getTrackLabel(member.track, member.term)})을 명단에서 지울까요?
 잘못 등록한 회원을 지울 때만 씁니다. 활동한 회원은 정보 수정에서 활동 상태를 탈동으로 바꿔 주세요.`,
       )
     ) {
@@ -470,7 +485,7 @@ export function MemberManagementPage() {
   /** 다 읽었을 때의 패널 제목. 기수 페이지가 있는 명단은 읽어 온 기수를 앞에 붙인다(예: '25기 수료기수 목록'). */
   const settledTitle =
     sheetItem && isPagedSheet && currentPage && currentPage.term !== null
-      ? `${currentPage.term}기 ${sheetItem.label}`
+      ? `${currentPage.term}기 ${sheetLabelOf(sheetItem, currentPage.term)}`
       : (sheetItem?.label ?? '');
   /**
    * 마지막으로 다 읽었을 때의 제목과 기수 페이지. 명단을 바꿔 읽는 동안 제목이 '수료기수 목록' →
@@ -496,8 +511,10 @@ export function MemberManagementPage() {
   const pageTerms = pagerPage?.terms ?? [];
   /** 기수 필터에서 고른 것으로 보일 기수. 다른 기수를 읽는 중에는 고른 기수를 먼저 보여 준다. */
   const displayedTerm = pageTerm ?? pagerPage?.term ?? null;
-  /** 빈 기수 페이지 안내에 쓰는 명단 이름('활동기수', '수료기수', '분석' 등 부문 이름). */
-  const pagedSheetName = sheetItem?.label.replace(' 목록', '') ?? '';
+  /** 빈 기수 페이지 안내에 쓰는 명단 이름('활동기수', '수료기수', '분석' 등 그 기수의 부문 이름). */
+  const pagedSheetName = sheetItem
+    ? sheetLabelOf(sheetItem, displayedTerm).replace(' 목록', '')
+    : '';
 
   return (
     <div className="space-y-6">
@@ -606,11 +623,11 @@ export function MemberManagementPage() {
                 />
               )}
               {hasTrackColumn && (
-                <FilterDropdown<ClubMemberTrack | 'ALL'>
+                <FilterDropdown<Track | 'ALL'>
                   ariaLabel="부문 필터"
                   title="부문"
                   value={filter.track}
-                  options={[{ value: 'ALL', label: '전체' }, ...TRACK_OPTIONS]}
+                  options={[{ value: 'ALL', label: '전체' }, ...TRACK_FILTER_OPTIONS]}
                   onChange={(track) => setFilter((current) => ({ ...current, track }))}
                 />
               )}
@@ -697,8 +714,16 @@ export function MemberManagementPage() {
                     >
                       <td className={`${TD_CLASS} font-semibold text-slate-900`}>{member.name}</td>
                       <td className={`${TD_CLASS} tabular-nums`}>{member.term}기</td>
-                      {hasTrackColumn && <td className={`${TD_CLASS}`}>{member.track}</td>}
-                      <td className={`${TD_CLASS}`}>{member.parallelTrack ?? EMPTY_CELL}</td>
+                      {hasTrackColumn && (
+                        <td className={`${TD_CLASS}`}>
+                          {getTrackLabel(member.track, member.term)}
+                        </td>
+                      )}
+                      <td className={`${TD_CLASS}`}>
+                        {member.parallelTrack
+                          ? getTrackLabel(member.parallelTrack, member.term)
+                          : EMPTY_CELL}
+                      </td>
                       {hasOperatorColumn && (
                         <td className={`${TD_CLASS}`}>{operatorLabelOf(member)}</td>
                       )}
@@ -775,7 +800,7 @@ export function MemberManagementPage() {
                   [
                     ['member-name-view', '이름', form.name],
                     ['member-term-view', '기수', `${form.term}기`],
-                    ['member-track-view', '부문', form.track],
+                    ['member-track-view', '부문', getTrackLabel(form.track, form.term)],
                   ] as const
                 ).map(([id, label, value]) => (
                   <div key={id} className="min-w-0">
@@ -818,10 +843,10 @@ export function MemberManagementPage() {
                 </div>
                 <div>
                   <span className={FIELD_LABEL}>부문</span>
-                  <SelectDropdown<ClubMemberTrack>
+                  <SelectDropdown<Track>
                     ariaLabel="부문"
                     value={form.track}
-                    options={TRACK_OPTIONS}
+                    options={trackOptionsOf(form.term)}
                     // 병행 부문이 새 부문과 같아지면 지운다(서버도 같은 값을 400으로 막는다).
                     onChange={(track) =>
                       updateForm({
@@ -839,10 +864,10 @@ export function MemberManagementPage() {
               <SelectDropdown
                 ariaLabel="병행 부문"
                 value={form.parallelTrack ?? NO_PARALLEL_TRACK}
-                options={parallelTrackOptions(form.track)}
+                options={parallelTrackOptions(form.track, form.term)}
                 onChange={(value) =>
                   updateForm({
-                    parallelTrack: value === NO_PARALLEL_TRACK ? null : (value as ClubMemberTrack),
+                    parallelTrack: value === NO_PARALLEL_TRACK ? null : (value as Track),
                   })
                 }
                 buttonClassName={FIELD_SELECT}

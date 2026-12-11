@@ -324,7 +324,7 @@ test('ATT-18·19·21·22: 명단 추가·병행 수정·취소는 행마다 하�
   const completed = 'u_test_completed';
   execute(
     db,
-    "INSERT INTO users (id, name, term, track, club_status) VALUES (?, '김수료', 24, '분석', 'COMPLETED')",
+    "INSERT INTO users (id, name, term, track, club_status) VALUES (?, '김수료', 24, 'ANALYSIS', 'COMPLETED')",
     [completed],
   );
   const target = roster.find((row) => row.season_role === 'BASE' && row.groups.length === 0);

@@ -127,12 +127,15 @@ test('부문 지표는 다른 부문 평가 권한이 있으면 세 부문, 없�
   });
   const all = ['ANALYSIS', 'VISUALIZATION', 'ENGINEERING'];
   assert.deepEqual(
-    visibleTracksOf(account('차기대표진', '시각화', ['EVALUATION_ALL_TRACK_WRITE'])),
+    visibleTracksOf(account('차기대표진', 'VISUALIZATION', ['EVALUATION_ALL_TRACK_WRITE'])),
     all,
   );
-  assert.deepEqual(visibleTracksOf(account('기획팀', '분석', ['EVALUATION_ALL_TRACK_WRITE'])), all);
-  assert.deepEqual(visibleTracksOf(account('대표진', '분석')), ['ANALYSIS']);
-  assert.deepEqual(visibleTracksOf(account('기획팀', '엔지니어링')), ['ENGINEERING']);
+  assert.deepEqual(
+    visibleTracksOf(account('기획팀', 'ANALYSIS', ['EVALUATION_ALL_TRACK_WRITE'])),
+    all,
+  );
+  assert.deepEqual(visibleTracksOf(account('대표진', 'ANALYSIS')), ['ANALYSIS']);
+  assert.deepEqual(visibleTracksOf(account('기획팀', 'ENGINEERING')), ['ENGINEERING']);
   assert.deepEqual(visibleTracksOf(account('기획팀', '')), []);
   assert.deepEqual(visibleTracksOf(null), []);
 });
@@ -140,7 +143,7 @@ test('부문 지표는 다른 부문 평가 권한이 있으면 세 부문, 없�
 test('계정 부문은 백엔드의 영어 코드와 임시 API의 한글 이름을 모두 받는다', () => {
   const account = (track: string) => ({ teamName: '기획팀', track, effectivePermissions: [] });
   assert.deepEqual(visibleTracksOf(account('VISUALIZATION')), ['VISUALIZATION']);
-  assert.deepEqual(visibleTracksOf(account('시각화')), ['VISUALIZATION']);
+  assert.deepEqual(visibleTracksOf(account('VISUALIZATION')), ['VISUALIZATION']);
 });
 
 test('인적사항은 기본으로 제출일을 빼고, withSubmittedAt이면 끝에 붙인다', () => {

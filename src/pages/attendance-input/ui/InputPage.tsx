@@ -41,6 +41,7 @@ import { PdfPreviewModal } from '@/shared/ui/PdfPreviewModal';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
+import { getTrackLabel, TRACKS, trackLabelOf } from '@/entities/track/model/track';
 
 // ─── Page: 출결 입력 (HOST 스터디장 전용 페이지) ───────────────────────────────
 
@@ -537,14 +538,12 @@ export function InputPage({
       teams: displayedTeams.filter((t) => termPeriod === '학기' || t.studyKind !== 'MENTORING'),
     },
   ];
-  const mentoringTrackGroups = [
-    { label: '분석', tracks: ['분석'] },
-    { label: '시각화', tracks: ['시각화'] },
-    { label: '엔지', tracks: ['엔지니어링', '엔지'] },
-  ].map(({ label, tracks }) => ({
-    label,
-    teams: studyTeamGroups[0].teams.filter((t) => tracks.includes(t.track ?? '')),
-  }));
+  // 멘멘 스터디 부문 묶음. 이름은 그 팀 기수의 부문 이름이고, 엔지니어링은 칸이 좁아 '엔지'로 줄인다.
+  const mentoringTrackGroups = TRACKS.map((track) => {
+    const teams = studyTeamGroups[0].teams.filter((t) => t.track === track);
+    const label = getTrackLabel(track, teams[0]?.cohort);
+    return { label: track === 'ENGINEERING' ? '엔지' : label, teams };
+  });
 
   const renderStudyTeamCard = (team: StudyTeamInfo) => {
     const isSelected = selectedTeam === team.id;
@@ -1097,15 +1096,15 @@ export function InputPage({
               </div>
             ) : isAdv ? (
               <div className="space-y-4">
-                {(['분석', '시각화', '엔지니어링'] as const).map((trackName) => {
-                  const trackTeams = displayedTeams.filter((t) => t.category === trackName);
+                {TRACKS.map((track) => {
+                  const trackTeams = displayedTeams.filter((t) => t.track === track);
                   if (trackTeams.length === 0) return null;
 
                   return (
-                    <div key={trackName} className="space-y-2">
+                    <div key={track} className="space-y-2">
                       <div className="px-1 pt-1">
                         <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                          {trackName}
+                          {getTrackLabel(track, trackTeams[0].cohort)}
                         </span>
                       </div>
 
@@ -1802,7 +1801,7 @@ export function InputPage({
                                     rowSpan={rowSpan}
                                     className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans whitespace-nowrap"
                                   >
-                                    {m.track || '분석'}
+                                    {trackLabelOf(m.track, Number(m.year)) ?? '-'}
                                   </td>
                                 </>
                               )}

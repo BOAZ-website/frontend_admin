@@ -10,15 +10,16 @@ import {
   toggleMember,
   type MemberSelection,
 } from '@/entities/user/model/lib';
-import type { UserProfile, UserTrack } from '@/entities/user/model/types';
+import type { UserProfile } from '@/entities/user/model/types';
 import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
 import { TermSelect } from './TermSelect';
+import { type Track, trackLabelOf, getTrackFilterLabel } from '@/entities/track/model/track';
 
 interface StudyMemberPickerProps {
   value: MemberSelection;
   onChange: (next: MemberSelection) => void;
   /** 거를 때 쓰는 부문 목록(반기 API 응답). */
-  trackOptions: readonly UserTrack[];
+  trackOptions: readonly Track[];
 }
 
 const TAG_BASE =
@@ -39,7 +40,7 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [term, setTerm] = useState<number | null>(null);
-  const [tracks, setTracks] = useState<UserTrack[]>([]);
+  const [tracks, setTracks] = useState<Track[]>([]);
   const [keyword, setKeyword] = useState('');
 
   useEffect(() => {
@@ -104,7 +105,7 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
                 onClick={() => setTracks((prev) => toggle(prev, track))}
                 className={`${TAG_BASE} ${tracks.includes(track) ? BRAND_SELECTED : TAG_OFF}`}
               >
-                {track}
+                {getTrackFilterLabel(track)}
               </button>
             ))}
           </div>
@@ -194,7 +195,7 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
                   {user.term}기
                 </span>
                 <span role="cell" className="text-slate-500">
-                  {user.track}
+                  {trackLabelOf(user.track, user.term)}
                 </span>
                 <span role="cell" className="flex justify-center">
                   <button

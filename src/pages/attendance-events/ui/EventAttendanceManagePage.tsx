@@ -267,7 +267,7 @@ function isTrackLabel(label: string): boolean {
 /** 참가자 추가 창의 부문 선택지. 첫 칸(빈 값)은 고르지 않은 상태다. */
 const TRACK_DROPDOWN_OPTIONS: readonly FilterDropdownOption<string>[] = [
   { value: '', label: '선택 안 함' },
-  ...['분석', '시각화', '엔지니어링'].map((track) => ({ value: track, label: track })),
+  ...['AI', '분석', '시각화', '엔지니어링'].map((track) => ({ value: track, label: track })),
 ];
 
 /** 닫아 둔 열(출결 열·선택 컬럼)의 너비(px). 고른 값을 글자로만 보여 준다. */
@@ -376,7 +376,9 @@ function getAttendeeFieldValue(att: AttendeeRecord, label: string, id: string): 
 
   // 부문 / 트랙 / 분야: 소속에 적힌 부문만 쓴다
   if (clean.includes('부문') || clean.includes('트랙') || clean.includes('분야')) {
-    return ['분석', '엔지니어링', '시각화'].find((track) => att.affiliation.includes(track)) ?? '';
+    return (
+      ['분석', 'AI', '엔지니어링', '시각화'].find((track) => att.affiliation.includes(track)) ?? ''
+    );
   }
 
   // 전화번호 / 연락처 / 핸드폰 / 휴대폰
@@ -919,7 +921,8 @@ export function EventAttendanceManagePage({
 
     // 2. 트랙 및 구분 필터
     if (activeCategoryFilter === 'ANALYSIS') {
-      if (!rawText.includes('분석')) {
+      // 28기부터 분석 부문은 AI라 'AI'도 분석으로 본다. 'email' 같은 낱말 속 ai는 빼고 낱말로만 찾는다.
+      if (!rawText.includes('분석') && !/(^|[^a-z])ai([^a-z]|$)/.test(rawText)) {
         return false;
       }
     } else if (activeCategoryFilter === 'VISUALIZATION') {

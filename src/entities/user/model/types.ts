@@ -1,6 +1,7 @@
+import type { Track } from '@/entities/track/model/track';
+
 export type UserRole = 'TEAM' | 'HOST' | 'CONTENT_ADMIN' | 'SUPER';
 
-export type UserTrack = '분석' | '시각화' | '엔지니어링';
 export type OAuthProvider = 'KAKAO' | 'GOOGLE' | 'NAVER';
 export type MemberType = 'OUTSIDER' | 'MEMBER';
 export type MilitaryStatus = 'COMPLETED_OR_EXEMPT' | 'NOT_COMPLETED';
@@ -14,7 +15,7 @@ export interface UserProfile {
   member_type?: MemberType;
   name: string;
   term: number;
-  track: UserTrack;
+  track: Track;
   affiliation?: string;
   email?: string;
   phone?: string;

@@ -22,6 +22,7 @@ import {
 } from '@/shared/ui/systemStyles';
 
 import { candidatesOf, matchesFilter, parseTerm } from '../model/credentialCandidates';
+import { getTrackLabel } from '@/entities/track/model/track';
 
 /** 새 운영진의 로그인 아이디·초기 비밀번호. */
 export interface IssueCredentials {
@@ -467,7 +468,7 @@ export function CredentialIssueModal({
                                 {member.term}기
                               </span>
                               <span className={`${CANDIDATE_CELL} ${cellText}`}>
-                                {member.track}
+                                {getTrackLabel(member.track, member.term)}
                               </span>
                               <span className={`${CANDIDATE_CELL} truncate ${cellText}`}>
                                 {member.operatorTeam ?? NOT_OPERATOR_CELL}
