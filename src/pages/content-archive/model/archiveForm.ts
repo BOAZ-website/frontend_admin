@@ -82,7 +82,7 @@ export const ARCHIVE_TYPES: Record<ArchiveType, ArchiveTypeConfig> = {
 export const archiveTrackLabelOf = (track: ArchiveTrack, term: number): string =>
   track === 'ALL' ? '전체' : getTrackLabel(track, term);
 
-/** 목록 필터. 여러 기수 자료를 함께 거르므로 분석은 "AI(분석)"이다. */
+/** 목록 필터. 여러 기수 자료를 함께 거르므로 분석은 기수와 상관없이 "AI"다. */
 export const TRACK_FILTER_OPTIONS: readonly { value: ArchiveTrack; label: string }[] = [
   { value: 'ALL', label: '전체 부문' },
   ...(['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as const).map((track) => ({

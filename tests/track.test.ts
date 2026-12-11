@@ -21,15 +21,15 @@ test('calls the analysis track AI from term 28 and 분석 before it', () => {
   assert.equal(getTrackFullLabel('ENGINEERING', 28), '데이터 엔지니어링');
 });
 
-test('uses AI on current screens and AI(분석) on mixed-term filters', () => {
+test('uses AI on current screens and on mixed-term filters', () => {
   assert.equal(getCurrentTrackLabel('ANALYSIS'), 'AI');
-  assert.equal(getTrackFilterLabel('ANALYSIS'), 'AI(분석)');
+  assert.equal(getTrackFilterLabel('ANALYSIS'), 'AI');
   assert.equal(getTrackFilterLabel('ENGINEERING'), '엔지니어링');
 });
 
-test('reads track codes and Korean names as codes', () => {
+test('reads track codes and rejects Korean names', () => {
   assert.equal(toTrackCode('ANALYSIS'), 'ANALYSIS');
-  assert.equal(toTrackCode('시각화'), 'VISUALIZATION');
+  assert.equal(toTrackCode('시각화'), null);
   assert.equal(toTrackCode('ALL'), null);
   assert.equal(toTrackCode('constructor'), null);
   assert.equal(toTrackCode(''), null);
@@ -37,8 +37,12 @@ test('reads track codes and Korean names as codes', () => {
 
 test('labels a member track by the member term', () => {
   assert.equal(trackLabelOf('ANALYSIS', 28), 'AI');
-  assert.equal(trackLabelOf('분석', 27), '분석');
+  assert.equal(trackLabelOf('ANALYSIS', 27), '분석');
   assert.equal(trackLabelOf('ALL', 28), '전부문');
   assert.equal(trackLabelOf('NEW_TRACK', 28), 'NEW_TRACK');
   assert.equal(trackLabelOf(null, 28), null);
+});
+
+test('shows a value that is not a track code as it is, whatever the term', () => {
+  assert.equal(trackLabelOf('분석', 28), '분석');
 });

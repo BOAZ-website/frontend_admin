@@ -28,7 +28,7 @@ import {
   withMemberIdentity,
 } from '@/entities/event/model/memberIdentity';
 import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
-import { ANALYSIS_ALL_TERMS_LABEL } from '@/entities/track/model/track';
+import { getTrackFilterLabel } from '@/entities/track/model/track';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
@@ -92,6 +92,13 @@ import {
   type TableColumn,
 } from '../model/tableColumns';
 import { NAME_REQUIRED_ERROR, quickAddFieldErrorOf } from '../model/quickAddValidation';
+import {
+  AI_WORD,
+  isTrackLabel,
+  trackAnswerOf,
+  trackFieldText,
+  trackWordIn,
+} from '../model/eventTrack';
 import { AutoWidthInput } from './AutoWidthInput';
 import { ComboInput, type ComboInputOption } from './ComboInput';
 import { InlineEditableCell } from './InlineEditableCell';
@@ -259,15 +266,10 @@ function isTermLabel(label: string): boolean {
   return label.includes('기수');
 }
 
-/** 부문 열인지(부문·트랙·분야). 참가자 추가 창에서 부문은 드롭다운으로 고른다. */
-function isTrackLabel(label: string): boolean {
-  return ['부문', '트랙', '분야'].some((word) => label.includes(word));
-}
-
 /** 참가자 추가 창의 부문 선택지. 첫 칸(빈 값)은 고르지 않은 상태다. */
 const TRACK_DROPDOWN_OPTIONS: readonly FilterDropdownOption<string>[] = [
   { value: '', label: '선택 안 함' },
-  ...['분석', '시각화', '엔지니어링'].map((track) => ({ value: track, label: track })),
+  ...['AI', '분석', '시각화', '엔지니어링'].map((track) => ({ value: track, label: track })),
 ];
 
 /** 닫아 둔 열(출결 열·선택 컬럼)의 너비(px). 고른 값을 글자로만 보여 준다. */
@@ -355,11 +357,10 @@ const ATTEND_STATUS_STYLES: Record<AttendStatus, { active: string; inactive: str
  * 없으면 참가자 정보(소속·기수·부문·연락처·이메일·구분)에서 찾는다. 모르는 값은 지어내지 않고 빈칸으로 둔다.
  */
 function getAttendeeFieldValue(att: AttendeeRecord, label: string, id: string): string {
-  if (att.customAnswers?.[label] !== undefined && att.customAnswers[label] !== '') {
-    return att.customAnswers[label];
-  }
-  if (att.customAnswers?.[id] !== undefined && att.customAnswers[id] !== '') {
-    return att.customAnswers[id];
+  const answer = att.customAnswers?.[label] || att.customAnswers?.[id];
+  if (answer) {
+    // CSV에 부문 코드(ANALYSIS 등)로 적힌 답변은 그 기수의 부문 이름으로 보인다.
+    return isTrackLabel(label) ? trackFieldText(answer, att.term) : answer;
   }
 
   const clean = label.trim().toLowerCase();
@@ -376,7 +377,7 @@ function getAttendeeFieldValue(att: AttendeeRecord, label: string, id: string): 
 
   // 부문 / 트랙 / 분야: 소속에 적힌 부문만 쓴다
   if (clean.includes('부문') || clean.includes('트랙') || clean.includes('분야')) {
-    return ['분석', '엔지니어링', '시각화'].find((track) => att.affiliation.includes(track)) ?? '';
+    return trackWordIn(att.affiliation);
   }
 
   // 전화번호 / 연락처 / 핸드폰 / 휴대폰
@@ -917,17 +918,23 @@ export function EventAttendanceManagePage({
       }
     }
 
-    // 2. 트랙 및 구분 필터
+    // 2. 트랙 및 구분 필터. 명단에 부문 답변이 있으면 그것만 보고, 없을 때만 소속·다른 답변 글에서 찾는다.
+    const trackAnswer = trackAnswerOf(a);
+    const trackText = (trackAnswer || rawText).toLowerCase();
     if (activeCategoryFilter === 'ANALYSIS') {
-      if (!rawText.includes('분석')) {
+      // 28기부터 분석 부문은 AI다. 부문 답변의 낱말 AI나 소속 글의 '28기 AI'만 분석으로 본다.
+      const isAi = trackAnswer
+        ? AI_WORD.test(trackAnswer)
+        : trackWordIn(a.affiliation || '') === 'AI';
+      if (!trackText.includes('분석') && !isAi) {
         return false;
       }
     } else if (activeCategoryFilter === 'VISUALIZATION') {
-      if (!rawText.includes('시각화') && !rawText.includes('시각')) {
+      if (!trackText.includes('시각화') && !trackText.includes('시각')) {
         return false;
       }
     } else if (activeCategoryFilter === 'ENGINEERING') {
-      if (!rawText.includes('엔지') && !rawText.includes('개발')) {
+      if (!trackText.includes('엔지') && !trackText.includes('개발')) {
         return false;
       }
     } else if (activeCategoryFilter === 'EXTERNAL') {
@@ -2129,7 +2136,9 @@ export function EventAttendanceManagePage({
     const rows = evtAttendees.map((a, idx) => {
       const extraVals = extraHeaders.map(
         (h) =>
-          a.customAnswers?.[h] ||
+          (a.customAnswers?.[h] && isTrackLabel(h)
+            ? trackFieldText(a.customAnswers[h], a.term)
+            : a.customAnswers?.[h]) ||
           (h.includes('소속')
             ? a.affiliation
             : h.includes('구분')
@@ -2443,9 +2452,10 @@ export function EventAttendanceManagePage({
                   ).map((cat) => {
                     const labelMap: Record<string, string> = {
                       ALL: '전체',
-                      // 여러 기수 참가자를 함께 거르므로 분석은 "AI(분석)"이다.
-                      ANALYSIS: ANALYSIS_ALL_TERMS_LABEL,
-                      VISUALIZATION: '시각화',
+                      // 여러 기수 참가자를 함께 거르므로 분석은 기수와 상관없이 "AI"다.
+                      ANALYSIS: getTrackFilterLabel('ANALYSIS'),
+                      VISUALIZATION: getTrackFilterLabel('VISUALIZATION'),
+                      // 버튼 칸이 좁아 엔지니어링은 줄여 쓴다(출결 화면 필터와 같은 약칭).
                       ENGINEERING: '엔지',
                       EXTERNAL: '외부',
                     };

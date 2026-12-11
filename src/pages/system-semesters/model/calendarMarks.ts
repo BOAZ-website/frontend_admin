@@ -1,6 +1,6 @@
 import type { SemesterActivity } from '@/entities/cohort/model/dto';
-import type { UserTrack } from '@/entities/user/model/types';
 import { isoOfLocalDate, localDateOfIso } from '@/shared/lib/calendar';
+import type { Track } from '@/entities/track/model/track';
 
 import {
   ACTIVITIES,
@@ -16,7 +16,7 @@ export interface CalendarMark {
   /** 세션 날짜가 휴강 공통 주차 안이다. */
   isInvalid: boolean;
   /** BASE·ADV의 트랙 세션이다. 스터디는 없다. */
-  track?: UserTrack;
+  track?: Track;
   /** 휴강 주라 열리지 않는 BASE·ADV 세션 자리다. 그 주에 무엇을 쉬는지 흐리게 보이려고 둔다. 주차가 없어 weekNum은 0이다. */
   isBreak?: true;
 }
@@ -25,21 +25,21 @@ export interface CalendarMark {
  * BASE·ADV 트랙 세션 요일(0=일요일). BASE와 ADV가 같다.
  * shortcut: 서버에 트랙 요일 값이 없어 화면 상수로 둔다, 반기마다 바뀌게 되면 반기 일정 API로 옮긴다.
  */
-export const TRACK_SESSION_DAYS: readonly { track: UserTrack; weekday: number }[] = [
-  { track: '시각화', weekday: 1 },
-  { track: '엔지니어링', weekday: 3 },
-  { track: '분석', weekday: 4 },
+export const TRACK_SESSION_DAYS: readonly { track: Track; weekday: number }[] = [
+  { track: 'VISUALIZATION', weekday: 1 },
+  { track: 'ENGINEERING', weekday: 3 },
+  { track: 'ANALYSIS', weekday: 4 },
 ];
 /** 스터디는 주차마다 월요일 하루만 찍는다. */
-const STUDY_SESSION_DAYS: readonly { track?: UserTrack; weekday: number }[] = [{ weekday: 1 }];
+const STUDY_SESSION_DAYS: readonly { track?: Track; weekday: number }[] = [{ weekday: 1 }];
 const TRACK_ACTIVITIES: ReadonlySet<SemesterActivity> = new Set(['BASE', 'ADV']);
 const DAYS_PER_WEEK = 7;
 
 /** 주차 시작일부터 7일 안에서 세션 요일에 해당하는 날짜(트랙 세션이면 트랙도). */
 const sessionsOfWeek = (
   weekStart: string,
-  sessionDays: readonly { track?: UserTrack; weekday: number }[],
-): { date: string; track?: UserTrack }[] => {
+  sessionDays: readonly { track?: Track; weekday: number }[],
+): { date: string; track?: Track }[] => {
   const start = localDateOfIso(weekStart);
   return Array.from({ length: DAYS_PER_WEEK }, (_, offset) => {
     const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset);

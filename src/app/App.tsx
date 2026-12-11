@@ -42,15 +42,16 @@ import type { SemesterDto } from '@/entities/cohort/model/dto';
 import type { WeekInfo } from '@/entities/attendance/model/week';
 import { useScoreRules } from '@/entities/score-rule/model/useScoreRules';
 import type { StudyTeamInfo } from '@/entities/study-team/model/types';
-import type { UserRole, UserTrack } from '@/entities/user/model/types';
+import type { UserRole } from '@/entities/user/model/types';
 import type { ActivePage } from '@/shared/config/activePage';
 import { isActivePage, PAGE_LABELS } from '@/shared/config/pageLabels';
 import { IS_DEV_ACCOUNTS_ENABLED } from '@/shared/config/devAccounts';
 import { confirmLeave } from '@/shared/lib/leaveGuard';
+import type { Track } from '@/entities/track/model/track';
 
 const NO_TEAMS: StudyTeamInfo[] = [];
 const NO_SEMESTERS: SemesterDto[] = [];
-const NO_TRACKS: UserTrack[] = [];
+const NO_TRACKS: Track[] = [];
 
 /** 내 계정 창의 메뉴 줄(비밀번호 변경, 로그아웃). 위에 구분선을 긋고 줄 전체를 누를 수 있다. */
 const MY_ACCOUNT_MENU_ROW =
@@ -791,6 +792,7 @@ export default function App() {
               currentWeekNum={currentSemester?.currentWeekNum ?? null}
               currentPeriod={currentSemester?.currentPeriod ?? null}
               advLeaderEntryFromWeek={currentSemester?.advLeaderEntryFromWeek ?? null}
+              currentCohort={currentCohort}
               onDataChanged={refreshTeamState}
             />
           )}

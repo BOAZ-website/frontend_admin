@@ -5,7 +5,7 @@ import { execute, queryAll } from '@/shared/db/createDatabase';
 import { type ClubMember, type ClubMemberTermScope, LEFT_CLUB_STATUSES } from '../model/types';
 
 /** 부문 순서(분석 → 시각화 → 엔지니어링)는 tracks.sort_order를 따른다. 표에 없는 부문은 맨 뒤다. */
-const TRACK_ORDER = 'COALESCE((SELECT t.sort_order FROM tracks t WHERE t.name = users.track), 999)';
+const TRACK_ORDER = 'COALESCE((SELECT t.sort_order FROM tracks t WHERE t.code = users.track), 999)';
 
 /** 현재 반기 팀 중 이 회원이 팀장인 팀의 이름을 ', '로 이은 값. 없으면 NULL. */
 const CURRENT_LEADER_TEAMS = `(SELECT group_concat(t.team_name, ', ') FROM teams t

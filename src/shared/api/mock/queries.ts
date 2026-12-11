@@ -299,7 +299,7 @@ const TEAM_SELECT = `SELECT t.id, t.group_type, t.cohort, t.track, t.team_name, 
                        JOIN team_semesters ts ON ts.team_id = t.id
                        LEFT JOIN cohorts c ON c.cohort = ts.semester_cohort
                        LEFT JOIN users u ON u.id = t.leader_id
-                       LEFT JOIN tracks tr ON tr.name = t.track`;
+                       LEFT JOIN tracks tr ON tr.code = t.track`;
 
 const toTeamDto = (row: TeamRow): TeamDto => ({
   id: row.id,

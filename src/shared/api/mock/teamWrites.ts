@@ -15,6 +15,7 @@ import {
 } from '@/entities/study-team/api/teamRepository';
 import { memberKeysOf } from '@/entities/study-team/model/db';
 import type { Member, StudyTeamInfo } from '@/entities/study-team/model/types';
+import type { Track } from '@/entities/track/model/track';
 import { listSelectableSemesterUsers } from '@/entities/user/api/usersRepository';
 import type { UserProfile } from '@/entities/user/model/types';
 import { execute, queryAll } from '@/shared/db/createDatabase';
@@ -51,8 +52,8 @@ export function resolveUsers(
   return userIds.map((id) => byId.get(id) as UserProfile);
 }
 
-export function assertTrack(db: Database, track: string): void {
-  if (queryAll(db, 'SELECT 1 FROM tracks WHERE name = ?', [track]).length === 0) {
+export function assertTrack(db: Database, track: string): asserts track is Track {
+  if (queryAll(db, 'SELECT 1 FROM tracks WHERE code = ?', [track]).length === 0) {
     throw new ApiError(400, 'INVALID_TRACK', `없는 부문입니다: ${track}`);
   }
 }

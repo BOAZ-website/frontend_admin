@@ -248,7 +248,7 @@ test('팀에는 해당 반기 명단에 등록된 회원만 추가할 수 있다
       router.dispatch(db, 'POST', '/api/v1/study-teams', {
         semester: '27-1',
         name: '새 반기 스터디',
-        track: '분석',
+        track: 'ANALYSIS',
         studyKind: 'GENERAL',
         period: '방학',
         memberIds: ['u_28_02'],

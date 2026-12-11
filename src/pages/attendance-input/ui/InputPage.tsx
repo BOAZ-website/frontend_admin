@@ -41,6 +41,12 @@ import { PdfPreviewModal } from '@/shared/ui/PdfPreviewModal';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
+import {
+  getCurrentTrackLabel,
+  getTrackLabel,
+  TRACKS,
+  trackLabelOf,
+} from '@/entities/track/model/track';
 
 // ─── Page: 출결 입력 (HOST 스터디장 전용 페이지) ───────────────────────────────
 
@@ -150,6 +156,7 @@ export function InputPage({
   currentWeekNum = null,
   currentPeriod = null,
   advLeaderEntryFromWeek = null,
+  currentCohort = null,
 }: {
   attendance: AttendanceState;
   setAttendance: React.Dispatch<React.SetStateAction<AttendanceState>>;
@@ -169,6 +176,8 @@ export function InputPage({
   currentPeriod?: '방학' | '학기' | null;
   /** ADV 팀장 입력 시작 주차(반기 설정). 그 앞 주차는 ADV 출결 관리 탭에서 입력한다. null이면 팀장 입력을 열지 않는다. */
   advLeaderEntryFromWeek?: number | null;
+  /** 현재 반기의 기수(반기 API). 팀이 없는 부문 묶음의 이름을 정할 때 쓴다. */
+  currentCohort?: number | null;
 }) {
   const [termPeriod, setTermPeriod] = useState<'방학' | '학기'>(currentPeriod ?? '방학');
 
@@ -537,14 +546,14 @@ export function InputPage({
       teams: displayedTeams.filter((t) => termPeriod === '학기' || t.studyKind !== 'MENTORING'),
     },
   ];
-  const mentoringTrackGroups = [
-    { label: '분석', tracks: ['분석'] },
-    { label: '시각화', tracks: ['시각화'] },
-    { label: '엔지', tracks: ['엔지니어링', '엔지'] },
-  ].map(({ label, tracks }) => ({
-    label,
-    teams: studyTeamGroups[0].teams.filter((t) => tracks.includes(t.track ?? '')),
-  }));
+  // 멘멘 스터디 부문 묶음. 이름은 그 팀 기수의 부문 이름이고, 엔지니어링은 칸이 좁아 '엔지'로 줄인다.
+  const mentoringTrackGroups = TRACKS.map((track) => {
+    const teams = studyTeamGroups[0].teams.filter((t) => t.track === track);
+    // 팀이 없는 묶음은 현재 반기 기수의 이름을 쓴다.
+    const cohort = teams[0]?.cohort ?? currentCohort;
+    const label = cohort === null ? getCurrentTrackLabel(track) : getTrackLabel(track, cohort);
+    return { label: track === 'ENGINEERING' ? '엔지' : label, teams };
+  });
 
   const renderStudyTeamCard = (team: StudyTeamInfo) => {
     const isSelected = selectedTeam === team.id;
@@ -1097,15 +1106,15 @@ export function InputPage({
               </div>
             ) : isAdv ? (
               <div className="space-y-4">
-                {(['분석', '시각화', '엔지니어링'] as const).map((trackName) => {
-                  const trackTeams = displayedTeams.filter((t) => t.category === trackName);
+                {TRACKS.map((track) => {
+                  const trackTeams = displayedTeams.filter((t) => t.track === track);
                   if (trackTeams.length === 0) return null;
 
                   return (
-                    <div key={trackName} className="space-y-2">
+                    <div key={track} className="space-y-2">
                       <div className="px-1 pt-1">
                         <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                          {trackName}
+                          {getTrackLabel(track, trackTeams[0].cohort)}
                         </span>
                       </div>
 
@@ -1802,7 +1811,7 @@ export function InputPage({
                                     rowSpan={rowSpan}
                                     className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans whitespace-nowrap"
                                   >
-                                    {m.track || '분석'}
+                                    {trackLabelOf(m.track, Number(m.year)) ?? '-'}
                                   </td>
                                 </>
                               )}

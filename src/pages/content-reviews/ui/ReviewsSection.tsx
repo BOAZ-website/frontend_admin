@@ -71,7 +71,7 @@ const INITIAL_REVIEWS: ReviewItem[] = [
 
 const REVIEW_TRACKS = ['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as const;
 
-/** 여러 기수의 후기를 함께 거르므로 분석은 "AI(분석)"이다. */
+/** 여러 기수의 후기를 함께 거르므로 분석은 기수와 상관없이 "AI"다. */
 const TRACK_FILTER_OPTIONS = [
   { value: 'ALL', label: '전체 트랙' },
   ...REVIEW_TRACKS.map((track) => ({ value: track, label: getTrackFilterLabel(track) })),
@@ -81,7 +81,7 @@ const TRACK_FILTER_OPTIONS = [
 const trackSelectOptions = (term: number): { value: ReviewTrack; label: string }[] =>
   REVIEW_TRACKS.map((track) => ({
     value: track,
-    label: `${track} (${getTrackFullLabel(track, term)})`,
+    label: getTrackFullLabel(track, term),
   }));
 
 export function ReviewsSection() {

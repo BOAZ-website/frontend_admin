@@ -8,8 +8,8 @@ import type { Database } from 'sql.js';
 import type { WeekStatus } from '@/entities/attendance/model/week';
 import type { AttendanceMetaResponse } from '@/entities/attendance/model/dto';
 import type { SemesterDto } from '@/entities/cohort/model/dto';
-import type { UserTrack } from '@/entities/user/model/types';
 import { execute, queryAll } from '@/shared/db/createDatabase';
+import type { Track } from '@/entities/track/model/track';
 
 import {
   currentSemester,
@@ -91,11 +91,10 @@ export const commonRoutes: MockRoute[] = [
         nextSemester: nextSemester(db),
         canCreateNextSemester: canCreateNextSemester(db),
         semester,
-        // tracks 테이블의 CHECK와 외래 키가 회원 부문 값만 허용한다.
-        tracks: queryAll<{ name: UserTrack }>(
-          db,
-          'SELECT name FROM tracks ORDER BY sort_order',
-        ).map((row) => row.name),
+        // tracks 테이블의 외래 키가 백엔드 부문 코드만 허용한다.
+        tracks: queryAll<{ code: Track }>(db, 'SELECT code FROM tracks ORDER BY sort_order').map(
+          (row) => row.code,
+        ),
         periods: [...STUDY_PERIODS],
         weeks,
         defaultWeekNum: defaultWeekNumOf(weeks),

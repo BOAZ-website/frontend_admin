@@ -1,6 +1,5 @@
-import type { UserTrack } from '@/entities/user/model/types';
+import type { Track } from '@/entities/track/model/track';
 
-export type ClubMemberTrack = UserTrack;
 /**
  * 동아리원 활동 상태 코드와 화면 이름. 값은 백엔드 member.status와 같다(2026-11-05 협의).
  * 상태를 더하거나 이름을 바꿀 때는 이 표 한 곳만 고친다.
@@ -27,9 +26,9 @@ export interface ClubMember {
   major: string;
   /** 기수 (예: 28) */
   term: number;
-  track: ClubMemberTrack;
+  track: Track;
   /** 병행 부문: 자기 부문(track) 말고 함께 활동하는 부문. 없으면 null. track과 같을 수 없다. */
-  parallelTrack: ClubMemberTrack | null;
+  parallelTrack: Track | null;
   /** 생년월일(YYYY-MM-DD). 기록이 없으면 null. */
   birthDate: string | null;
   status: ClubMemberStatus;
@@ -51,7 +50,6 @@ export interface ClubMember {
   hostUsernames: string | null;
 }
 
-export const CLUB_MEMBER_TRACKS: readonly ClubMemberTrack[] = ['분석', '시각화', '엔지니어링'];
 /** 활동 상태 코드 전체(화면 선택지 순서). */
 export const CLUB_MEMBER_STATUSES: readonly ClubMemberStatus[] = [
   'ACTIVE',
@@ -86,7 +84,7 @@ export const CLUB_MEMBER_PAGED_STATUSES: readonly ClubMemberPagedStatus[] = ['AC
  */
 export interface ClubMemberTermScope {
   status?: ClubMemberPagedStatus;
-  track?: ClubMemberTrack;
+  track?: Track;
 }
 
 /**
@@ -97,7 +95,7 @@ export interface ClubMemberTermPage {
   /** 보낸 활동 상태. 안 보냈으면 null(활동·수료 둘 다). */
   status: ClubMemberPagedStatus | null;
   /** 보낸 부문. 안 보냈으면 null(모든 부문). */
-  track: ClubMemberTrack | null;
+  track: Track | null;
   /** 이 페이지의 기수. 조건에 맞는 사람이 아무도 없고 term도 안 보냈으면 null. */
   term: number | null;
   /** 조건에 맞는 사람이 있는 기수 전체, 큰 기수부터(페이지 목록). */

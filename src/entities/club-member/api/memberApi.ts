@@ -1,5 +1,4 @@
 /** 백엔드 회원 API(MEM-01) 호출. 응답 포장({ status, data })을 벗기고 화면 모양으로 바꾼다. */
-import { TRACK_OF_VALUE } from '@/entities/cohort/model/season';
 import type { ApiEnvelope, MemberStatusValue } from '@/entities/cohort/model/seasonDto';
 import { api, withQuery } from '@/shared/api/client';
 
@@ -17,8 +16,8 @@ export async function fetchMembers(
     id: item.member_id,
     name: item.display_name,
     term: item.term,
-    track: TRACK_OF_VALUE[item.track],
-    parallelTrack: item.parallel_track && TRACK_OF_VALUE[item.parallel_track],
+    track: item.track,
+    parallelTrack: item.parallel_track,
     // 화면의 활동 상태에는 제명이 없어 탈동으로 보인다(ATT-18 명단과 같다).
     status: item.status === 'EXPELLED' ? 'WITHDRAWN' : item.status,
   }));

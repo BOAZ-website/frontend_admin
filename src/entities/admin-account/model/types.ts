@@ -49,7 +49,7 @@ export interface AdminAccount {
   /** 회원 이름(users.name). */
   name: string;
   role: AccountRole;
-  /** 회원 부문(users.track). 예: '분석' */
+  /** 회원 부문(users.track). 백엔드 코드다. 예: 'ANALYSIS'. 화면 이름은 trackLabelOf로 고른다. */
   track: string;
   /** 회원 기수(users.term). */
   term: number;

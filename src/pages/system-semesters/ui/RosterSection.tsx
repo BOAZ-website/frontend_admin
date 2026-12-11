@@ -7,7 +7,6 @@ import type { MemberSummary } from '@/entities/club-member/model/types';
 import { CLUB_MEMBER_STATUS_LABELS } from '@/entities/club-member/model/types';
 import type { RosterEntryDto, RosterKind } from '@/entities/cohort/model/dto';
 import { useLoaded } from '@/shared/lib/useLoaded';
-import type { UserTrack } from '@/entities/user/model/types';
 import {
   FIELD_INPUT,
   FIELD_TEXT_BTN,
@@ -21,6 +20,13 @@ import {
   type DataTableColumn,
   DataTable,
 } from '@/shared/ui/table/DataTable';
+import {
+  getTrackLabel,
+  isTrack,
+  TRACKS,
+  trackLabelOf,
+  type Track,
+} from '@/entities/track/model/track';
 
 import { rosterCandidates, rosterEntryOf, withCheckedRange } from '../model/roster';
 import { SectionBox } from './SectionBox';
@@ -34,10 +40,11 @@ interface RosterRow {
 }
 
 /** 병행 부문과 병행 수료 여부. 병행하지 않으면 '-'. */
-const parallelText = ({ parallelTrack, isParallelCompleted }: RosterEntryDto) => {
-  if (!parallelTrack) return '-';
-  if (isParallelCompleted === null) return parallelTrack;
-  return `${parallelTrack} · ${isParallelCompleted ? '수료' : '미수료'}`;
+const parallelText = ({ parallelTrack, isParallelCompleted, term }: RosterEntryDto) => {
+  const label = trackLabelOf(parallelTrack, term);
+  if (!label) return '-';
+  if (isParallelCompleted === null) return label;
+  return `${label} · ${isParallelCompleted ? '수료' : '미수료'}`;
 };
 
 /** 비고 길이 한도(백엔드 ATT-19·21). */
@@ -45,7 +52,6 @@ const MAX_NOTE_LENGTH = 500;
 
 /** 병행 부문 선택지. 비우면 병행하지 않는다. 회원 자신의 부문은 고를 수 없다. */
 const NO_PARALLEL = 'none';
-const TRACK_OPTIONS: readonly UserTrack[] = ['분석', '시각화', '엔지니어링'];
 
 const joinedMark = (isJoined: boolean) =>
   isJoined ? <span className={O_MARK}>O</span> : <span>-</span>;
@@ -68,8 +74,8 @@ interface RosterSectionProps {
   onAdd?: (entries: RosterEntryDto[]) => void;
   onRemoveAdded?: (userId: string) => void;
   /** 고른(저장 전) 병행 부문. 주면 고치는 동안 병행 칸을 드롭다운으로 그린다. */
-  parallelDrafts?: ReadonlyMap<string, UserTrack | null>;
-  onChangeParallel?: (userId: string, track: UserTrack | null) => void;
+  parallelDrafts?: ReadonlyMap<string, Track | null>;
+  onChangeParallel?: (userId: string, track: Track | null) => void;
   /** 더한(저장 전) 사람의 멘멘·친바 참여와 비고를 바꾼다. 저장할 때 등록 요청(ATT-19)에 함께 보낸다. */
   onChangeAdded?: (
     userId: string,
@@ -149,7 +155,7 @@ export function RosterSection({
       id: 'track',
       header: '부문',
       size: 80,
-      accessorFn: ({ entry }) => entry.track,
+      accessorFn: ({ entry }) => trackLabelOf(entry.track, entry.term),
     },
     {
       id: 'name',
@@ -186,7 +192,7 @@ export function RosterSection({
       size: 96,
       cell: ({ row }) => {
         if (!canEditParallel(row)) return parallelText(row.entry);
-        const { userId, track, parallelTrack } = row.entry;
+        const { userId, track, parallelTrack, term } = row.entry;
         const value = parallelDrafts?.has(userId) ? parallelDrafts.get(userId) : parallelTrack;
         return (
           <SelectDropdown
@@ -194,15 +200,13 @@ export function RosterSection({
             value={value ?? NO_PARALLEL}
             options={[
               { value: NO_PARALLEL, label: '-' },
-              ...TRACK_OPTIONS.filter((option) => option !== track).map((option) => ({
+              ...TRACKS.filter((option) => option !== track).map((option) => ({
                 value: option,
-                label: option,
+                label: getTrackLabel(option, term),
               })),
             ]}
             buttonClassName="h-[30px] w-full text-center"
-            onChange={(next) =>
-              onChangeParallel?.(userId, next === NO_PARALLEL ? null : (next as UserTrack))
-            }
+            onChange={(next) => onChangeParallel?.(userId, isTrack(next) ? next : null)}
           />
         );
       },
@@ -478,7 +482,9 @@ function RosterPicker({ inRosterIds, disabled, onAdd }: RosterPickerProps) {
                     {c.name}
                   </td>
                   <td className="px-2 py-4 text-sm tabular-nums text-[#4b4d52]">{c.term}기</td>
-                  <td className="px-2 py-4 text-sm text-[#4b4d52]">{c.track}</td>
+                  <td className="px-2 py-4 text-sm text-[#4b4d52]">
+                    {getTrackLabel(c.track, c.term)}
+                  </td>
                 </tr>
               ))}
             </tbody>

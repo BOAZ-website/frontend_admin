@@ -3,7 +3,7 @@
  */
 import type { SemesterDto, SemesterWeekDto } from '@/entities/cohort/model/dto';
 import type { StudyKind, StudyPeriod, TeamGroup } from '@/entities/study-team/model/dto';
-import type { UserTrack } from '@/entities/user/model/types';
+import type { Track } from '@/entities/track/model/track';
 
 import type { AttendanceStatus } from './types';
 import type { WeekInfo } from './week';
@@ -24,7 +24,7 @@ export interface AttendanceMetaResponse {
   canCreateNextSemester: boolean;
   /** 요청한 반기(생략하면 현재 반기). 아래 weeks·defaultWeekNum이 이 반기 기준이다. */
   semester: SemesterDto;
-  tracks: UserTrack[];
+  tracks: Track[];
   periods: ('방학' | '학기')[];
   weeks: SemesterWeekDto[];
   /** 화면이 처음 보여줄 주차(진행 중 → 마지막 종료 주차). */

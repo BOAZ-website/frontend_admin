@@ -2,10 +2,10 @@ import { Fragment, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import type { SemesterActivity } from '@/entities/cohort/model/dto';
-import type { UserTrack } from '@/entities/user/model/types';
 import { trackImageOf } from '@/entities/user/model/trackImage';
 import { calendarDaysOf, isoOfLocalDate } from '@/shared/lib/calendar';
 import { Tooltip } from '@/shared/ui/Tooltip';
+import { getTrackFilterLabel, type Track } from '@/entities/track/model/track';
 
 import { type CalendarMark, calendarMarksOf, initialCalendarMonth } from '../model/calendarMarks';
 import { commonWeeksOfForm, type ScheduleForm } from '../model/scheduleForm';
@@ -51,12 +51,13 @@ const shiftMonth = (month: string, delta: number): string => {
   return isoOfLocalDate(new Date(year, monthIndex - 1 + delta, 1)).slice(0, 7);
 };
 
+// 한 반기에 여러 기수(BASE 새 기수, ADV 이전 기수)가 섞여 기수와 상관없는 부문 이름(getTrackFilterLabel)을 쓴다.
 const describe = (date: string, marks: readonly CalendarMark[]) =>
   `${date} ${marks
     .map((m) =>
       m.isInvalid
-        ? `${ACTIVITY_LABEL[m.activity]}${m.track ? ` ${m.track}` : ''} 휴강`
-        : `${ACTIVITY_LABEL[m.activity]} ${m.weekNum}주차${m.track ? ` ${m.track}` : ''}`,
+        ? `${ACTIVITY_LABEL[m.activity]}${m.track ? ` ${getTrackFilterLabel(m.track)}` : ''} 휴강`
+        : `${ACTIVITY_LABEL[m.activity]} ${m.weekNum}주차${m.track ? ` ${getTrackFilterLabel(m.track)}` : ''}`,
     )
     .join(', ')}`;
 
@@ -86,7 +87,7 @@ function SessionIcon({
   isInvalid,
 }: {
   activity: SemesterActivity;
-  track: UserTrack;
+  track: Track;
   isInvalid: boolean;
 }) {
   return (
@@ -251,7 +252,7 @@ export function SemesterCalendar({ form, focusMonth }: SemesterCalendarProps) {
                         track && (
                           <Tooltip
                             key={activity}
-                            label={`${ACTIVITY_LABEL[activity]} ${track}`}
+                            label={`${ACTIVITY_LABEL[activity]} ${getTrackFilterLabel(track)}`}
                             side="top"
                           >
                             <SessionIcon activity={activity} track={track} isInvalid={isInvalid} />

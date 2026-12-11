@@ -1,5 +1,6 @@
 import type { AccountHolder, LeaderGroup } from '@/entities/admin-account/model/types';
 import { ID_CHIP, TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
+import { trackLabelOf } from '@/entities/track/model/track';
 
 /** 값이 없을 때 표시. */
 const EMPTY = '-';
@@ -111,7 +112,7 @@ function HolderRows({
                 {holder.term ? `${holder.term}기` : EMPTY}
               </td>
               <td rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER}`}>
-                {holder.track || EMPTY}
+                {trackLabelOf(holder.track, holder.term) ?? EMPTY}
               </td>
               <td rowSpan={rowCount} className={`${MULTI_CELL} ${CELL_BORDER}`}>
                 {holder.hostLogins.length > 0 ? (

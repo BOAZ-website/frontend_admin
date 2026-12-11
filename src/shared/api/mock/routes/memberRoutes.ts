@@ -4,10 +4,9 @@
  * 동아리원 관리 탭이 쓰는 /api/v1/club-members는 clubMemberRoutes.ts에 그대로 있다.
  */
 import type { MemberListItem } from '@/entities/club-member/model/memberDto';
-import { VALUE_OF_TRACK } from '@/entities/cohort/model/season';
-import type { MemberStatusValue, TrackValue } from '@/entities/cohort/model/seasonDto';
-import type { UserTrack } from '@/entities/user/model/types';
+import type { MemberStatusValue } from '@/entities/cohort/model/seasonDto';
 import { queryAll } from '@/shared/db/createDatabase';
+import { isTrack, type Track } from '@/entities/track/model/track';
 
 import { ApiError, type MockRoute } from '../router';
 
@@ -18,9 +17,8 @@ const STATUSES: readonly MemberStatusValue[] = [
   'WITHDRAWN',
   'EXPELLED',
 ];
-const TRACKS = Object.values(VALUE_OF_TRACK);
 // 명세 정렬: 부문 enum 선언 순서(ANALYSIS, VISUALIZATION, ENGINEERING) → 이름.
-const TRACK_RANK: Record<TrackValue, number> = { ANALYSIS: 0, VISUALIZATION: 1, ENGINEERING: 2 };
+const TRACK_RANK: Record<Track, number> = { ANALYSIS: 0, VISUALIZATION: 1, ENGINEERING: 2 };
 
 const badType = (message: string) => new ApiError(400, 'INVALID_PARAMETER_TYPE', message);
 
@@ -45,20 +43,20 @@ function termOf(query: URLSearchParams): number | null {
   return term;
 }
 
-function trackOf(query: URLSearchParams): TrackValue | null {
+function trackOf(query: URLSearchParams): Track | null {
   const raw = query.get('track');
   if (raw === null) return null;
-  if (!TRACKS.includes(raw as TrackValue)) throw badType(`track 값이 올바르지 않습니다: ${raw}`);
-  return raw as TrackValue;
+  if (!isTrack(raw)) throw badType(`track 값이 올바르지 않습니다: ${raw}`);
+  return raw;
 }
 
 type MemberRow = {
   id: string;
   name: string;
   term: number;
-  track: UserTrack;
+  track: Track;
   status: MemberStatusValue;
-  parallel_track: UserTrack | null;
+  parallel_track: Track | null;
   phone: string;
   email: string;
   birth_date: string | null;
@@ -104,9 +102,9 @@ export const memberRoutes: MockRoute[] = [
           name_suffix: null,
           display_name: row.name,
           term: row.term,
-          track: VALUE_OF_TRACK[row.track],
+          track: row.track,
           status: row.status,
-          parallel_track: row.parallel_track && VALUE_OF_TRACK[row.parallel_track],
+          parallel_track: row.parallel_track,
           phone: emptyToNull(row.phone),
           email: emptyToNull(row.email),
           birth_date: row.birth_date,

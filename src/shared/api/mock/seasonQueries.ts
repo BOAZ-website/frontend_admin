@@ -5,7 +5,6 @@
 import type { Database } from 'sql.js';
 
 import { PARALLEL_DONE_SQL } from '@/entities/cohort/api/semesterRepository';
-import { VALUE_OF_TRACK } from '@/entities/cohort/model/season';
 import type {
   ActivityWeekNos,
   AdvLeaderEntryWeek,
@@ -22,9 +21,9 @@ import type {
   SeasonStatusValue,
   SeasonWeek,
 } from '@/entities/cohort/model/seasonDto';
-import type { UserTrack } from '@/entities/user/model/types';
 import { queryAll } from '@/shared/db/createDatabase';
 import { localDateTime } from '@/shared/lib/date';
+import type { Track } from '@/entities/track/model/track';
 
 import { ApiError } from './router';
 
@@ -254,12 +253,12 @@ interface EnrollmentRow extends Record<string, unknown> {
   member_id: string;
   name: string;
   term: number;
-  track: UserTrack;
+  track: Track;
   member_status: MemberStatusValue;
   season_role: SeasonRoleValue;
   menmen_joined: number;
   chinba_joined: number;
-  parallel_track: UserTrack | null;
+  parallel_track: Track | null;
   is_parallel_completed: number | null;
   note: string | null;
   deleted_at: string | null;
@@ -269,7 +268,7 @@ interface EnrollmentRow extends Record<string, unknown> {
 export interface EnrollmentFilter {
   terms?: number[];
   roles?: SeasonRoleValue[];
-  tracks?: UserTrack[];
+  tracks?: Track[];
   keyword?: string;
   includeCancelled?: boolean;
   enrollmentId?: number;
@@ -335,12 +334,12 @@ export function enrollmentsOf(
     name: row.name,
     name_suffix: null,
     term: row.term,
-    track: VALUE_OF_TRACK[row.track],
+    track: row.track,
     member_status: row.member_status,
     season_role: row.season_role,
     menmen_joined: row.menmen_joined === 1,
     chinba_joined: row.chinba_joined === 1,
-    parallel_track: row.parallel_track ? VALUE_OF_TRACK[row.parallel_track] : null,
+    parallel_track: row.parallel_track,
     is_parallel_completed:
       row.is_parallel_completed === null ? null : row.is_parallel_completed === 1,
     note: row.note,

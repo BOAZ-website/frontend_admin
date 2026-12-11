@@ -18,7 +18,7 @@ export const TRACK_BUTTON_CLASS: Record<Track, string> = {
 /** 부문이 없거나(HOST 등) 세 부문이 아니면 쓰는 기본 버튼 색. */
 export const DEFAULT_BUTTON_CLASS = 'bg-slate-200 text-slate-800 hover:bg-slate-300';
 
-/** 부문 코드(ENGINEERING 등)나 이름으로 버튼 색 클래스를 찾는다. */
+/** 부문 코드(ENGINEERING 등)로 버튼 색 클래스를 찾는다. */
 export const trackButtonClassOf = (track: string | null | undefined): string => {
   const code = toTrackCode(track);
   return code ? TRACK_BUTTON_CLASS[code] : DEFAULT_BUTTON_CLASS;

@@ -9,7 +9,6 @@ import type { Database } from 'sql.js';
 import { updateSemesterSchedule } from '@/entities/cohort/api/semesterRepository';
 import type { DateRange, SemesterActivity } from '@/entities/cohort/model/dto';
 import { commonWeeksOf } from '@/entities/cohort/model/schedule';
-import { TRACK_OF_VALUE, VALUE_OF_TRACK } from '@/entities/cohort/model/season';
 import type {
   ArchiveReadiness,
   HalfValue,
@@ -18,11 +17,10 @@ import type {
   SeasonPreview,
   SeasonRoleValue,
   SeasonStatusValue,
-  TrackValue,
 } from '@/entities/cohort/model/seasonDto';
-import type { UserTrack } from '@/entities/user/model/types';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 import { isValidIsoDate, localDateTime } from '@/shared/lib/date';
+import { TRACKS, type Track } from '@/entities/track/model/track';
 
 import { cleanupHostAccounts } from '../hostCleanup';
 import { insertSemester } from '../queries';
@@ -55,7 +53,6 @@ const MAX_VOID_WEEKS = 2;
 const MAX_NOTE_LENGTH = 500;
 const HALVES: readonly HalfValue[] = ['H1', 'H2'];
 const ROLES: readonly SeasonRoleValue[] = ['BASE', 'ADV', 'COMPLETED'];
-const TRACKS = Object.keys(TRACK_OF_VALUE) as TrackValue[];
 const START_KEYS = [
   'base_start_on',
   'adv_start_on',
@@ -251,7 +248,7 @@ function scoreRuleSetIdOf(db: Database, value: unknown): number {
 
 /** BASE·ADV 기수의 활동 중 회원(자동 명단). */
 const autoRosterOf = (db: Database, baseTerm: number, advTerm: number) =>
-  queryAll<{ id: string; name: string; term: number; track: UserTrack }>(
+  queryAll<{ id: string; name: string; term: number; track: Track }>(
     db,
     `SELECT id, name, term, track FROM users
       WHERE club_status = 'ACTIVE' AND deleted_at IS NULL AND term IN (?, ?)
@@ -318,7 +315,7 @@ function previewOf(db: Database, input: SeasonInput): SeasonPreview {
       name: member.name,
       name_suffix: null,
       term: member.term,
-      track: VALUE_OF_TRACK[member.track],
+      track: member.track,
       season_role: roleOfTerm(member.term, input.baseTerm),
     })),
   };
@@ -488,9 +485,9 @@ function assertSeasonNotArchived(db: Database, seasonId: number): SeasonRow {
   return row;
 }
 
-function trackOf(value: unknown, label: string): UserTrack | null {
+function trackOf(value: unknown, label: string): Track | null {
   if (value === null) return null;
-  return TRACK_OF_VALUE[oneOfValue(value, TRACKS, label)];
+  return oneOfValue(value, TRACKS, label);
 }
 
 function noteOf(value: unknown): string | null {
@@ -1038,7 +1035,7 @@ export const seasonRoutes: MockRoute[] = [
         enrollmentListOf(db, row.cohort, {
           terms,
           roles: enumQuery(query, 'season_role', ROLES),
-          tracks: enumQuery(query, 'track', TRACKS).map((track) => TRACK_OF_VALUE[track]),
+          tracks: enumQuery(query, 'track', TRACKS),
           keyword: query.get('keyword')?.trim() || undefined,
           includeCancelled: booleanQuery(query, 'include_cancelled'),
         }),
@@ -1065,7 +1062,7 @@ export const seasonRoutes: MockRoute[] = [
       if (typeof input.member_id !== 'string' || input.member_id === '') {
         throw invalid('member_id 값이 필요합니다.');
       }
-      const member = queryAll<{ id: string; track: UserTrack; club_status: string }>(
+      const member = queryAll<{ id: string; track: Track; club_status: string }>(
         db,
         'SELECT id, track, club_status FROM users WHERE id = ? AND deleted_at IS NULL',
         [input.member_id],
@@ -1147,18 +1144,16 @@ export const seasonRoutes: MockRoute[] = [
         'season_role' in input
           ? oneOfValue(input.season_role, ROLES, 'season_role')
           : enrollment.season_role;
-      const memberTrack = queryAll<{ track: UserTrack }>(
-        db,
-        'SELECT track FROM users WHERE id = ?',
-        [enrollment.member_id],
-      )[0]?.track;
+      const memberTrack = queryAll<{ track: Track }>(db, 'SELECT track FROM users WHERE id = ?', [
+        enrollment.member_id,
+      ])[0]?.track;
       const current = enrollmentsOf(db, enrollment.activity_season_id, {
         enrollmentId: enrollment.id,
       })[0];
       const parallel =
         'parallel_track' in input
           ? trackOf(input.parallel_track, 'parallel_track')
-          : current.parallel_track && TRACK_OF_VALUE[current.parallel_track];
+          : current.parallel_track;
       if (parallel && role === 'COMPLETED')
         throw invalid('수료 기수는 병행 부문을 정할 수 없습니다.');
       if (parallel && parallel === memberTrack)

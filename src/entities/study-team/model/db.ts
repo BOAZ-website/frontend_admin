@@ -7,6 +7,7 @@
 import { ALL_8_WEEKS, sessionKey } from '@/entities/attendance/model/lib';
 import type { AttendanceState, AttendanceStatus } from '@/entities/attendance/model/types';
 import type { UserProfile } from '@/entities/user/model/types';
+import { type Track, trackLabelOf } from '@/entities/track/model/track';
 
 import type { Member, StudyTeamInfo } from './types';
 
@@ -128,21 +129,22 @@ export function studyDisplayName(team: StudyTeamInfo): string {
   return team.studyName || team.teamName;
 }
 
-const BASE_TRACK_KEYS: Record<string, string> = {
-  분석: 'analysis',
-  시각화: 'vis',
-  엔지니어링: 'eng',
+/** BASE 팀 id 접미사. 시드·기존 출결이 이 id를 쓰므로 코드가 바뀌어도 접미사는 그대로 둔다. */
+const BASE_TRACK_KEYS: Record<Track, string> = {
+  ANALYSIS: 'analysis',
+  VISUALIZATION: 'vis',
+  ENGINEERING: 'eng',
 };
 
 /** BASE 트랙 팀 id. 기수와 트랙으로 정해진다(예: base_27_analysis). */
-export function baseTeamId(cohort: number, track: string): string {
-  return `base_${cohort}_${BASE_TRACK_KEYS[track] ?? track}`;
+export function baseTeamId(cohort: number, track: Track): string {
+  return `base_${cohort}_${BASE_TRACK_KEYS[track]}`;
 }
 
 export interface CreateBaseAttendanceInput {
   cohort: number;
-  /** 출결을 만들 BASE 트랙(분석·시각화·엔지니어링). */
-  track: string;
+  /** 출결을 만들 BASE 부문 코드. */
+  track: Track;
   members: readonly UserProfile[];
   /** 이 기수의 주차 날짜 매핑(주차 번호 → YYYY-MM-DD). 입력한 주차만 담는다. */
   weekDates?: Readonly<Record<number, string>>;
@@ -175,10 +177,12 @@ export function createBaseAttendanceRecords(
 ): CreateBaseAttendanceResult {
   const id = baseTeamId(input.cohort, input.track);
   const existing = baseTeams.find((team) => team.id === id);
+  // 새 BASE 팀 이름은 그 기수의 부문 이름이다(27기 "분석", 28기 "AI").
+  const baseName = trackLabelOf(input.track, input.cohort) ?? input.track;
   const team: StudyTeamInfo = existing ?? {
     id,
-    teamName: input.track,
-    studyName: input.track,
+    teamName: baseName,
+    studyName: baseName,
     leaderName: '',
     category: input.track,
     schedule: '미정',
@@ -230,7 +234,7 @@ export function createBaseAttendanceRecords(
 
 export interface CreateAdvTeamInput {
   cohort: number;
-  track: string;
+  track: Track;
   members: readonly UserProfile[];
   /** 이 기수의 주차 날짜 매핑(주차 번호 → YYYY-MM-DD). 입력한 주차만 담는다. */
   weekDates?: Readonly<Record<number, string>>;
@@ -261,18 +265,20 @@ export function createAdvTeamRecords(
   const sameTrack = advTeams.filter(
     (team) => team.cohort === input.cohort && team.track === input.track,
   );
-  const trackKey = BASE_TRACK_KEYS[input.track] ?? input.track;
+  const trackKey = BASE_TRACK_KEYS[input.track];
   const existingIds = new Set(advTeams.map((team) => team.id));
   const existingNames = new Set(sameTrack.map((team) => team.teamName));
+  // 자동 팀명은 그 기수의 부문 이름을 쓴다(예: 26기 "분석 1팀", 28기 "AI 1팀").
+  const trackName = trackLabelOf(input.track, input.cohort) ?? input.track;
   let number = sameTrack.length + 1;
   while (
     existingIds.has(`adv_${input.cohort}_${trackKey}_${number}`) ||
-    existingNames.has(`${input.track} ${number}팀`)
+    existingNames.has(`${trackName} ${number}팀`)
   ) {
     number += 1;
   }
   const id = `adv_${input.cohort}_${trackKey}_${number}`;
-  const name = input.teamName?.trim() || `${input.track} ${number}팀`;
+  const name = input.teamName?.trim() || `${trackName} ${number}팀`;
 
   const team: StudyTeamInfo = {
     id,

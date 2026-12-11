@@ -4,8 +4,8 @@ import test from 'node:test';
 import { matchMember, memberCheckOf } from '../src/pages/attendance-events/model/memberLookup';
 
 const candidates = [
-  { id: 'u_28_01', name: '김서하', term: 28, track: '분석' as const },
-  { id: 'u_26_99', name: '김서하', term: 26, track: '시각화' as const },
+  { id: 'u_28_01', name: '김서하', term: 28, track: 'ANALYSIS' as const },
+  { id: 'u_26_99', name: '김서하', term: 26, track: 'VISUALIZATION' as const },
 ];
 
 test('이름과 기수가 모두 같은 회원만 연결한다', () => {
@@ -13,7 +13,7 @@ test('이름과 기수가 모두 같은 회원만 연결한다', () => {
     userId: 'u_28_01',
     name: '김서하',
     term: 28,
-    track: '분석',
+    track: 'ANALYSIS',
   });
   // 동명이인이어도 기수로 가린다.
   assert.equal(matchMember({ name: '김서하', term: 26 }, candidates)?.userId, 'u_26_99');
@@ -26,7 +26,7 @@ test('기수를 모르거나 맞는 회원이 없으면 연결하지 않는다',
 });
 
 test('회원 DB에 없는 사람은 현재 활동 기수인지로 나눈다', () => {
-  const member = { userId: 'u_28_01', name: '김서하', term: 28, track: '분석' };
+  const member = { userId: 'u_28_01', name: '김서하', term: 28, track: 'ANALYSIS' };
   const activeTerms = [26, 27];
   assert.equal(memberCheckOf({ term: 28, isExternal: false }, member, activeTerms), 'member');
   // 현재 활동 기수인데 없으면 오타일 수 있다.
@@ -47,6 +47,6 @@ test('회원 DB에 없는 사람은 현재 활동 기수인지로 나눈다', ()
 });
 
 test('이름이 같아도 기수가 다른 이전 기수는 회원으로 연결하지 않는다', () => {
-  const dbMembers = [{ id: 'u_28_11', name: '박지훈', term: 28, track: '분석' as const }];
+  const dbMembers = [{ id: 'u_28_11', name: '박지훈', term: 28, track: 'ANALYSIS' as const }];
   assert.equal(matchMember({ name: '박지훈', term: 23 }, dbMembers), undefined);
 });

@@ -35,7 +35,7 @@ test('동아리원 목록은 임시 DB users 테이블 전체를 활동 상태 �
 
   assert.equal(members.length, userCount);
   const STATUS_ORDER = ['ACTIVE', 'COMPLETED', 'WITHDRAWN'];
-  const TRACK_ORDER = ['분석', '시각화', '엔지니어링'];
+  const TRACK_ORDER = ['ANALYSIS', 'VISUALIZATION', 'ENGINEERING'];
   assert.ok(
     members.every((member, i) => {
       if (i === 0) return true;
@@ -62,7 +62,7 @@ test('동아리원을 추가하면 일반 회원으로 들어가고 활동 명�
     university: '',
     major: '',
     term: 20,
-    track: '시각화',
+    track: 'VISUALIZATION',
     status: 'COMPLETED',
   });
 
@@ -74,7 +74,7 @@ test('동아리원을 추가하면 일반 회원으로 들어가고 활동 명�
     queryAll<{ n: number }>(
       db,
       'SELECT COUNT(*) AS n FROM members WHERE user_id = ? AND term = 20 AND track = ?',
-      [created.id, '시각화'],
+      [created.id, 'VISUALIZATION'],
     )[0].n,
     1,
   );
@@ -82,7 +82,13 @@ test('동아리원을 추가하면 일반 회원으로 들어가고 활동 명�
 
 test('추가할 때 필수 값이 없거나 같은 기수에 같은 이름이 있으면 거절한다', async () => {
   const { call } = await setup();
-  const base = { name: '홍길동', email: 'g@example.com', phone: '010', term: 20, track: '분석' };
+  const base = {
+    name: '홍길동',
+    email: 'g@example.com',
+    phone: '010',
+    term: 20,
+    track: 'ANALYSIS',
+  };
   const post = (body: unknown) => () => call('POST', '/api/v1/club-members', body);
 
   expectApiError(post({ ...base, name: '' }), 400);
@@ -118,12 +124,12 @@ test('기수·부문을 바꾸면 그 기수·부문의 활동 명단(members) �
   const { db, call } = await setup();
   // 활동 중인 회원은 기수·부문을 고칠 수 없어, 먼저 수료로 바꾼다.
   call('PATCH', '/api/v1/club-members/u_28_01', { status: 'COMPLETED' });
-  call('PATCH', '/api/v1/club-members/u_28_01', { term: 29, track: '시각화' });
+  call('PATCH', '/api/v1/club-members/u_28_01', { term: 29, track: 'VISUALIZATION' });
 
   assert.equal(
     queryAll(db, 'SELECT 1 FROM members WHERE user_id = ? AND term = 29 AND track = ?', [
       'u_28_01',
-      '시각화',
+      'VISUALIZATION',
     ]).length,
     1,
   );
@@ -193,7 +199,7 @@ test('탈동은 정보 수정에서 활동 상태를 탈동으로 바꿔 처리�
         email: 'new@example.com',
         phone: '010-0000-0000',
         term: 27,
-        track: '분석',
+        track: 'ANALYSIS',
         status: 'WITHDRAWN',
       }),
     400,
@@ -445,7 +451,7 @@ test('운영진은 탈동 처리할 수 없다(409 MEMBER_IS_OPERATOR)', async (
 
 // ── GET /api/v1/club-members/by-term (한 페이지 = 한 기수) ──────────────────
 
-const TRACK_ORDER = ['분석', '시각화', '엔지니어링'];
+const TRACK_ORDER = ['ANALYSIS', 'VISUALIZATION', 'ENGINEERING'];
 
 function isTrackThenNameOrder(members: readonly ClubMember[]): boolean {
   return members.every((member, i) => {
@@ -543,7 +549,7 @@ test('기수별 명단: 동아리원을 추가하면 그 기수 페이지에 나
     university: '',
     major: '',
     term: 20,
-    track: '시각화',
+    track: 'VISUALIZATION',
     status: 'COMPLETED',
   });
 
@@ -584,32 +590,32 @@ function isStatusTrackNameOrder(members: readonly ClubMember[]): boolean {
 
 const trackQuery = (track: string) => `track=${encodeURIComponent(track)}`;
 
-test('기수별 명단(track): status 없이 track=분석만 보내면 분석 부문의 활동·수료자만 활동 → 수료 → 이름 순으로 준다', async () => {
+test('기수별 명단(track): status 없이 track=ANALYSIS만 보내면 분석 부문의 활동·수료자만 활동 → 수료 → 이름 순으로 준다', async () => {
   const { db, call } = await setup();
   // 시드의 27기 분석은 모두 활동이라, 한 명을 수료로 바꿔 같은 기수에 활동·수료가 섞이게 한다.
   const activeAnalysts = queryAll<{ id: string }>(
     db,
-    "SELECT id FROM users WHERE track = '분석' AND term = 27 AND club_status = 'ACTIVE' ORDER BY name DESC",
+    "SELECT id FROM users WHERE track = 'ANALYSIS' AND term = 27 AND club_status = 'ACTIVE' ORDER BY name DESC",
   );
   const toAlumni = activeAnalysts[0].id;
   call('PATCH', `/api/v1/club-members/${toAlumni}`, { status: 'COMPLETED' });
   const withdrawnIds = queryAll<{ id: string }>(
     db,
-    "SELECT id FROM users WHERE track = '분석' AND term = 27 AND club_status = 'WITHDRAWN'",
+    "SELECT id FROM users WHERE track = 'ANALYSIS' AND term = 27 AND club_status = 'WITHDRAWN'",
   ).map((row) => row.id);
   const expectedIds = queryAll<{ id: string }>(
     db,
-    "SELECT id FROM users WHERE track = '분석' AND term = 27 AND club_status IN ('ACTIVE', 'COMPLETED')",
+    "SELECT id FROM users WHERE track = 'ANALYSIS' AND term = 27 AND club_status IN ('ACTIVE', 'COMPLETED')",
   ).map((row) => row.id);
 
-  const page = call<ClubMemberTermPage>('GET', `${BY_TERM}?${trackQuery('분석')}&term=27`);
+  const page = call<ClubMemberTermPage>('GET', `${BY_TERM}?${trackQuery('ANALYSIS')}&term=27`);
 
   assert.equal(page.status, null);
-  assert.equal(page.track, '분석');
+  assert.equal(page.track, 'ANALYSIS');
   assert.equal(page.term, 27);
   assert.ok(withdrawnIds.length > 0, '시드에 27기 분석 탈동자가 있어야 한다');
   assert.ok(!page.members.some((m) => withdrawnIds.includes(m.id)));
-  assert.ok(page.members.every((m) => m.track === '분석' && m.term === 27));
+  assert.ok(page.members.every((m) => m.track === 'ANALYSIS' && m.term === 27));
   assert.ok(page.members.every((m) => m.status === 'ACTIVE' || m.status === 'COMPLETED'));
   assert.deepEqual(page.members.map((m) => m.id).sort(), [...expectedIds].sort());
   assert.ok(isStatusTrackNameOrder(page.members));
@@ -628,7 +634,7 @@ test('기수별 명단(track): track만 보내면 terms는 그 부문 활동·�
     email: 'w20@example.com',
     name: '탈동분석',
     term: 20,
-    track: '분석',
+    track: 'ANALYSIS',
   }).id;
   call('PATCH', `/api/v1/club-members/${withdrawnId}`, { status: 'WITHDRAWN' });
   call('POST', '/api/v1/club-members', {
@@ -636,15 +642,15 @@ test('기수별 명단(track): track만 보내면 terms는 그 부문 활동·�
     email: 'a19@example.com',
     name: '수료시각화',
     term: 19,
-    track: '시각화',
+    track: 'VISUALIZATION',
     status: 'COMPLETED',
   });
   const expectedTerms = queryAll<{ term: number }>(
     db,
-    "SELECT DISTINCT term FROM users WHERE track = '분석' AND club_status IN ('ACTIVE', 'COMPLETED') ORDER BY term DESC",
+    "SELECT DISTINCT term FROM users WHERE track = 'ANALYSIS' AND club_status IN ('ACTIVE', 'COMPLETED') ORDER BY term DESC",
   ).map((row) => row.term);
 
-  const page = call<ClubMemberTermPage>('GET', `${BY_TERM}?${trackQuery('분석')}`);
+  const page = call<ClubMemberTermPage>('GET', `${BY_TERM}?${trackQuery('ANALYSIS')}`);
 
   assert.deepEqual(page.terms, expectedTerms);
   assert.ok(!page.terms.includes(20));
@@ -652,9 +658,9 @@ test('기수별 명단(track): track만 보내면 terms는 그 부문 활동·�
   assert.ok(page.terms.includes(25), '분석 25기 수료자가 있으므로 25기가 들어간다');
   assert.equal(page.term, expectedTerms[0]);
   assert.ok(page.members.length > 0);
-  assert.ok(page.members.every((m) => m.term === expectedTerms[0] && m.track === '분석'));
+  assert.ok(page.members.every((m) => m.term === expectedTerms[0] && m.track === 'ANALYSIS'));
 
-  const visual = call<ClubMemberTermPage>('GET', `${BY_TERM}?${trackQuery('시각화')}`);
+  const visual = call<ClubMemberTermPage>('GET', `${BY_TERM}?${trackQuery('VISUALIZATION')}`);
   assert.ok(visual.terms.includes(19));
 });
 
@@ -662,36 +668,36 @@ test('기수별 명단(track): status와 track을 함께 보내면 두 조건을
   const { db, call } = await setup();
   const expectedIds = queryAll<{ id: string }>(
     db,
-    "SELECT id FROM users WHERE track = '시각화' AND term = 26 AND club_status = 'ACTIVE'",
+    "SELECT id FROM users WHERE track = 'VISUALIZATION' AND term = 26 AND club_status = 'ACTIVE'",
   ).map((row) => row.id);
   const expectedTerms = queryAll<{ term: number }>(
     db,
-    "SELECT DISTINCT term FROM users WHERE track = '시각화' AND club_status = 'ACTIVE' ORDER BY term DESC",
+    "SELECT DISTINCT term FROM users WHERE track = 'VISUALIZATION' AND club_status = 'ACTIVE' ORDER BY term DESC",
   ).map((row) => row.term);
 
   const page = call<ClubMemberTermPage>(
     'GET',
-    `${BY_TERM}?status=ACTIVE&${trackQuery('시각화')}&term=26`,
+    `${BY_TERM}?status=ACTIVE&${trackQuery('VISUALIZATION')}&term=26`,
   );
 
   assert.equal(page.status, 'ACTIVE');
-  assert.equal(page.track, '시각화');
+  assert.equal(page.track, 'VISUALIZATION');
   assert.equal(page.term, 26);
   assert.deepEqual(page.terms, expectedTerms);
   assert.ok(expectedIds.length > 0);
   assert.deepEqual(page.members.map((m) => m.id).sort(), [...expectedIds].sort());
-  assert.ok(page.members.every((m) => m.status === 'ACTIVE' && m.track === '시각화'));
+  assert.ok(page.members.every((m) => m.status === 'ACTIVE' && m.track === 'VISUALIZATION'));
   assert.ok(isStatusTrackNameOrder(page.members));
 
   // 수료 + 엔지니어링: term이 없으면 그 조건의 가장 큰 기수(25기)다.
   const alumni = call<ClubMemberTermPage>(
     'GET',
-    `${BY_TERM}?status=COMPLETED&${trackQuery('엔지니어링')}`,
+    `${BY_TERM}?status=COMPLETED&${trackQuery('ENGINEERING')}`,
   );
   assert.equal(alumni.term, 25);
   assert.deepEqual(alumni.terms, [25, 24]);
   assert.ok(alumni.members.length > 0);
-  assert.ok(alumni.members.every((m) => m.status === 'COMPLETED' && m.track === '엔지니어링'));
+  assert.ok(alumni.members.every((m) => m.status === 'COMPLETED' && m.track === 'ENGINEERING'));
 });
 
 test('기수별 명단(track): status만 보내면 응답의 track은 null이다', async () => {
@@ -709,10 +715,10 @@ test('기수별 명단(track): status·track이 둘 다 없거나 track이 세 �
   expectApiError(get(''), 400);
   expectApiError(get('?term=27'), 400);
   expectApiError(get(`?${trackQuery('기획')}`), 400);
-  expectApiError(get('?track=ANALYSIS'), 400);
+  expectApiError(get(`?track=${encodeURIComponent('분석')}`), 400);
   expectApiError(get(`?status=ACTIVE&${trackQuery('기획')}`), 400);
-  expectApiError(get(`?status=WITHDRAWN&${trackQuery('분석')}`), 400);
-  expectApiError(get(`?${trackQuery('분석')}&term=0`), 400);
+  expectApiError(get(`?status=WITHDRAWN&${trackQuery('ANALYSIS')}`), 400);
+  expectApiError(get(`?${trackQuery('ANALYSIS')}&term=0`), 400);
 });
 
 test('활동 상태를 미수료(NOT_COMPLETED)로 바꿀 수 있고, 기수별 명단에는 나오지 않는다', async () => {
@@ -737,7 +743,7 @@ test('활동 중인 회원의 이름·기수·부문은 고칠 수 없고(400 AC
   const before = call<ClubMember[]>('GET', '/api/v1/club-members').find((m) => m.id === 'u_28_01')!;
   assert.equal(before.status, 'ACTIVE');
 
-  for (const body of [{ name: '홍길동' }, { term: 26 }, { track: '시각화' }]) {
+  for (const body of [{ name: '홍길동' }, { term: 26 }, { track: 'VISUALIZATION' }]) {
     expectApiErrorCode(
       () => call('PATCH', '/api/v1/club-members/u_28_01', body),
       400,
@@ -755,7 +761,7 @@ function addMistakenMember(call: Awaited<ReturnType<typeof setup>>['call']): Clu
     email: 'wrong@example.com',
     phone: '010-0000-0000',
     term: 27,
-    track: '분석',
+    track: 'ANALYSIS',
   });
 }
 
@@ -818,7 +824,8 @@ test('수료·탈동에서 활동으로 되돌리면서 이름·기수·부문�
   call('PATCH', '/api/v1/club-members/u_28_01', { status: 'COMPLETED' });
 
   expectApiErrorCode(
-    () => call('PATCH', '/api/v1/club-members/u_28_01', { status: 'ACTIVE', track: '시각화' }),
+    () =>
+      call('PATCH', '/api/v1/club-members/u_28_01', { status: 'ACTIVE', track: 'VISUALIZATION' }),
     400,
     'ACTIVE_MEMBER_IDENTITY_LOCKED',
   );
@@ -831,18 +838,18 @@ test('생년월일·병행 부문은 추가·수정으로 저장되고, null이�
     email: 'gildong@example.com',
     phone: '010-0000-0000',
     term: 20,
-    track: '시각화',
+    track: 'VISUALIZATION',
     status: 'COMPLETED',
     birthDate: '2000-01-31',
-    parallelTrack: '분석',
+    parallelTrack: 'ANALYSIS',
   });
   assert.equal(created.birthDate, '2000-01-31');
-  assert.equal(created.parallelTrack, '분석');
+  assert.equal(created.parallelTrack, 'ANALYSIS');
 
   const path = `/api/v1/club-members/${created.id}`;
   const kept = call<ClubMember>('PATCH', path, { major: '통계학' });
   assert.equal(kept.birthDate, '2000-01-31');
-  assert.equal(kept.parallelTrack, '분석');
+  assert.equal(kept.parallelTrack, 'ANALYSIS');
 
   const cleared = call<ClubMember>('PATCH', path, { birthDate: null, parallelTrack: null });
   assert.equal(cleared.birthDate, null);

@@ -4,6 +4,8 @@
  * ATT-01~05, 08~11, 82, 83은 확정, ATT-12, 18, 19, 21, 22는 협의 중인 명세다(2026-11-20).
  */
 
+import type { Track } from '@/entities/track/model/track';
+
 /** 성공 응답. 실패는 { status, data: null, error_code, message }다. */
 export interface ApiEnvelope<T> {
   status: number;
@@ -14,7 +16,6 @@ export type SeasonStatusValue = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
 export type HalfValue = 'H1' | 'H2';
 export type PeriodTypeValue = 'VACATION' | 'SEMESTER';
 export type SeasonRoleValue = 'BASE' | 'ADV' | 'COMPLETED';
-export type TrackValue = 'ANALYSIS' | 'VISUALIZATION' | 'ENGINEERING';
 export type MemberStatusValue = 'ACTIVE' | 'COMPLETED' | 'NOT_COMPLETED' | 'WITHDRAWN' | 'EXPELLED';
 
 /** ATT-01 목록의 한 줄. */
@@ -164,7 +165,7 @@ export interface SeasonPreview {
     name: string;
     name_suffix: string | null;
     term: number;
-    track: TrackValue;
+    track: Track;
     season_role: 'BASE' | 'ADV';
   }[];
 }
@@ -299,12 +300,12 @@ export interface Enrollment {
   name: string;
   name_suffix: string | null;
   term: number;
-  track: TrackValue;
+  track: Track;
   member_status: MemberStatusValue;
   season_role: SeasonRoleValue;
   menmen_joined: boolean;
   chinba_joined: boolean;
-  parallel_track: TrackValue | null;
+  parallel_track: Track | null;
   is_parallel_completed: boolean | null;
   note: string | null;
   groups: {
@@ -330,7 +331,7 @@ export interface CreateEnrollmentRequest {
   season_role: SeasonRoleValue;
   menmen_joined?: boolean;
   chinba_joined?: boolean;
-  parallel_track?: TrackValue | null;
+  parallel_track?: Track | null;
   note?: string | null;
 }
 
@@ -340,6 +341,6 @@ export interface UpdateEnrollmentRequest {
   season_role?: SeasonRoleValue;
   menmen_joined?: boolean;
   chinba_joined?: boolean;
-  parallel_track?: TrackValue | null;
+  parallel_track?: Track | null;
   note?: string | null;
 }

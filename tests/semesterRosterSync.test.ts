@@ -33,7 +33,7 @@ test('동아리원 관리에서 추가한 활동 회원이 회원 선택 목록�
   const created = call<{ id: string }>('POST', '/api/v1/club-members', {
     name: '신입회원',
     term: 28,
-    track: '분석',
+    track: 'ANALYSIS',
     email: 'new@example.com',
     phone: '010-0000-0000',
   });
@@ -110,7 +110,7 @@ const freeVisMembers = (db: Awaited<ReturnType<typeof setup>>['db']) =>
     `SELECT u.id FROM users u
        JOIN member_enrollment sm ON sm.member_id = u.id AND sm.deleted_at IS NULL
         AND sm.activity_season_id = (SELECT cohort FROM cohorts WHERE is_current = 1)
-      WHERE u.club_status = 'ACTIVE' AND u.track = '시각화'
+      WHERE u.club_status = 'ACTIVE' AND u.track = 'VISUALIZATION'
         AND u.id NOT IN (SELECT user_id FROM team_members WHERE team_id = 'base_27_vis')
       LIMIT 2`,
   ).map((row) => row.id);
@@ -118,7 +118,7 @@ const freeVisMembers = (db: Awaited<ReturnType<typeof setup>>['db']) =>
 test('팀원 명단(팀 상세)에도 고친 이름이 나온다', async () => {
   const { db, call } = await setup();
   const [memberId] = freeVisMembers(db);
-  call('POST', '/api/v1/base-tracks', { track: '시각화', memberIds: [memberId] });
+  call('POST', '/api/v1/base-tracks', { track: 'VISUALIZATION', memberIds: [memberId] });
   renameInDb(db, memberId, '개명한이름');
 
   const detail = call<{ members: { userId: string; name: string }[] }>(
@@ -131,12 +131,12 @@ test('팀원 명단(팀 상세)에도 고친 이름이 나온다', async () => {
 test('개명한 팀원이 있는 BASE 트랙에 회원을 더해도 새 회원이 생기지 않고 개명한 팀원은 남는다', async () => {
   const { db, call } = await setup();
   const [renamedId, addedId] = freeVisMembers(db);
-  call('POST', '/api/v1/base-tracks', { track: '시각화', memberIds: [renamedId] });
+  call('POST', '/api/v1/base-tracks', { track: 'VISUALIZATION', memberIds: [renamedId] });
   renameInDb(db, renamedId, '개명한이름');
   const userCount = () => queryAll<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM users')[0].n;
   const before = userCount();
 
-  call('POST', '/api/v1/base-tracks', { track: '시각화', memberIds: [addedId] });
+  call('POST', '/api/v1/base-tracks', { track: 'VISUALIZATION', memberIds: [addedId] });
 
   assert.equal(userCount(), before);
   const trackUserIds = queryAll<{ user_id: string }>(

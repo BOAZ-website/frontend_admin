@@ -8,6 +8,7 @@ import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { type UnderlineTabItem, UnderlineTabs } from '@/shared/ui/tabs/UnderlineTabs';
 import { withoutKeys } from '@/shared/lib/object';
+import { getTrackFilterLabel, trackLabelOf, type Track } from '@/entities/track/model/track';
 
 /** CSV 저장을 아직 할 수 없는 이유. 저장 버튼에 마우스를 올리면 보인다. */
 const CSV_BLOCKED_REASON = '활동 점수가 아직 연결되지 않아 저장할 수 없습니다';
@@ -61,7 +62,7 @@ export function ScoresPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [termsList, setTermsList] = useState<string[]>([]);
   const [termFilter, setTermFilter] = useState<string>('ALL');
-  const [trackFilter, setTrackFilter] = useState<'ALL' | '분석' | '엔지니어링' | '시각화'>('ALL');
+  const [trackFilter, setTrackFilter] = useState<'ALL' | Track>('ALL');
   const [isLoadingTerms, setIsLoadingTerms] = useState(false);
 
   // API를 통한 현재 출결 점수 관리 기수 목록 조회
@@ -197,7 +198,7 @@ export function ScoresPage() {
       ];
       rows = filteredRecords.map((m) => [
         `${m.term}기`,
-        m.track,
+        trackLabelOf(m.track, m.term) ?? '',
         m.name,
         ...m.sessionWeeks,
         m.baseDefaultScore,
@@ -234,7 +235,7 @@ export function ScoresPage() {
       ];
       rows = filteredRecords.map((m) => [
         `${m.term}기`,
-        m.track,
+        trackLabelOf(m.track, m.term) ?? '',
         m.name,
         ...m.sessionWeeks,
         m.baseFinalRefScore,
@@ -271,7 +272,7 @@ export function ScoresPage() {
       ];
       rows = filteredRecords.map((m) => [
         `${m.term}기`,
-        m.track,
+        trackLabelOf(m.track, m.term) ?? '',
         m.name,
         m.baseMidScore,
         m.termSessionScore,
@@ -308,7 +309,7 @@ export function ScoresPage() {
       ];
       rows = filteredRecords.map((m) => [
         `${m.term}기`,
-        m.track,
+        trackLabelOf(m.track, m.term) ?? '',
         m.name,
         m.advMidScore,
         m.termSessionScore,
@@ -437,7 +438,7 @@ export function ScoresPage() {
           <div className="flex items-center gap-1.5 text-xs">
             <span className="text-slate-500 font-normal">부문:</span>
             <div className="inline-flex items-center p-0.5 rounded-md bg-slate-100 border border-slate-200">
-              {(['ALL', '분석', '엔지니어링', '시각화'] as const).map((tr) => (
+              {(['ALL', 'ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as const).map((tr) => (
                 <button
                   key={tr}
                   onClick={() => setTrackFilter(tr)}
@@ -447,7 +448,7 @@ export function ScoresPage() {
                       : 'border-transparent text-slate-500 hover:text-slate-900'
                   }`}
                 >
-                  {tr === 'ALL' ? '전체' : tr}
+                  {tr === 'ALL' ? '전체' : getTrackFilterLabel(tr)}
                 </button>
               ))}
             </div>
@@ -594,7 +595,7 @@ export function ScoresPage() {
                       {m.term}기
                     </td>
                     <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
-                      {m.track}
+                      {trackLabelOf(m.track, m.term)}
                     </td>
                     <td className="py-4 px-3 text-center font-semibold text-slate-900 border-r border-slate-200 whitespace-nowrap">
                       {m.name}
@@ -789,7 +790,7 @@ export function ScoresPage() {
                       {m.term}기
                     </td>
                     <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
-                      {m.track}
+                      {trackLabelOf(m.track, m.term)}
                     </td>
                     <td className="py-4 px-3 text-center font-semibold text-slate-900 border-r border-slate-200 whitespace-nowrap">
                       {m.name}
@@ -938,7 +939,7 @@ export function ScoresPage() {
                       {m.term}기
                     </td>
                     <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
-                      {m.track}
+                      {trackLabelOf(m.track, m.term)}
                     </td>
                     <td className="py-4 px-3 text-center font-semibold text-slate-900 border-r border-slate-200 whitespace-nowrap">
                       {m.name}
@@ -1085,7 +1086,7 @@ export function ScoresPage() {
                       {m.term}기
                     </td>
                     <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
-                      {m.track}
+                      {trackLabelOf(m.track, m.term)}
                     </td>
                     <td className="py-4 px-3 text-center font-semibold text-slate-900 border-r border-slate-200 whitespace-nowrap">
                       {m.name}
