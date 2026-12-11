@@ -37,6 +37,12 @@ export interface ReviewItem {
 }
 
 /** 공식 사이트 후기 카드처럼 성만 보이고 나머지 글자는 *로 가린다. 예: 김민지 → 김** */
+// shortcut: 백엔드에 글자 수 검사(@Size)가 없어 화면에서만 막는다. 백엔드·공식 사이트와 값을 정하면 맞춘다.
+const NAME_MAX = 20;
+// 공식 사이트 후기 카드는 높이가 208px로 고정이고 넘친 글을 자르지 않는다.
+// 가장 넓은 화면(본문 폭 약 398px)에서 띄어쓰기가 있는 보통 문장이 카드 안 6줄(약 211자)에 들어가는 길이.
+const CONTENT_MAX = 200;
+
 const maskName = (name: string) => name.slice(0, 1) + '*'.repeat(Math.max(name.length - 1, 0));
 
 const INITIAL_REVIEWS: ReviewItem[] = [
@@ -198,6 +204,8 @@ export function ReviewsSection() {
     }
   }
 
+  const isContentFull = (editingReview?.content.length ?? 0) >= CONTENT_MAX;
+
   return (
     <div className="space-y-4">
       {/* ─── Top Filter Bar ─── */}
@@ -297,8 +305,12 @@ export function ReviewsSection() {
                   id="review-name"
                   value={editingReview.name}
                   onChange={(e) =>
-                    setEditingReview((prev) => (prev ? { ...prev, name: e.target.value } : null))
+                    setEditingReview((prev) =>
+                      // 한글 조합 중에는 브라우저가 maxLength를 지키지 않아 직접 자른다(FAQ와 같음).
+                      prev ? { ...prev, name: e.target.value.slice(0, NAME_MAX) } : null,
+                    )
                   }
+                  maxLength={NAME_MAX}
                   placeholder="이름 입력"
                   className={FIELD_INPUT}
                 />
@@ -332,13 +344,25 @@ export function ReviewsSection() {
               />
             </FormField>
 
-            <FormField label="후기 내용" isRequired inputId="review-content">
+            <FormField
+              label="후기 내용"
+              isRequired
+              inputId="review-content"
+              error={
+                isContentFull ? `후기 내용은 ${CONTENT_MAX}자까지 입력할 수 있습니다.` : undefined
+              }
+              errorId="review-content-error"
+            >
               <textarea
                 id="review-content"
                 value={editingReview.content}
                 onChange={(e) =>
-                  setEditingReview((prev) => (prev ? { ...prev, content: e.target.value } : null))
+                  setEditingReview((prev) =>
+                    prev ? { ...prev, content: e.target.value.slice(0, CONTENT_MAX) } : null,
+                  )
                 }
+                maxLength={CONTENT_MAX}
+                aria-describedby={isContentFull ? 'review-content-error' : undefined}
                 placeholder="후기 입력"
                 rows={5}
                 className="block w-full resize-none rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed text-slate-900 outline-none transition-colors placeholder:text-slate-500 hover:border-slate-300"
