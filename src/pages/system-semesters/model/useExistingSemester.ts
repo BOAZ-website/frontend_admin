@@ -360,18 +360,11 @@ export function useExistingSemester({
           }
           for (const member of draftAdded) {
             const kind = member.kind === 'EXTRA' ? 'COMPLETED' : member.kind;
-            // 명단 줄의 부문 값은 동아리원 명단의 부문 이름(분석·시각화·엔지니어링)이다.
-            await createEnrollment(
-              season.id,
-              member.userId,
-              kind,
-              member.parallelTrack as Track | null,
-              {
-                menmenJoined: member.menmenJoined,
-                chinbaJoined: member.chinbaJoined,
-                note: member.note?.trim() || null,
-              },
-            );
+            await createEnrollment(season.id, member.userId, kind, member.parallelTrack, {
+              menmenJoined: member.menmenJoined,
+              chinbaJoined: member.chinbaJoined,
+              note: member.note?.trim() || null,
+            });
             setDraftAdded((added) => added.filter((m) => m.userId !== member.userId));
           }
           for (const [userId, track] of parallelDrafts) {

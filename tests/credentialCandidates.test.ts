@@ -38,3 +38,11 @@ test('이름·부문은 일부만 맞아도 되고 기수는 같아야 한다', 
   assert.ok(matchesFilter(target, { name: '길', term: null, track: '분' }));
   assert.ok(!matchesFilter(target, { name: '', term: 26, track: '' }));
 });
+
+test('28기 분석 회원은 부문 칸에 분석과 AI 어느 쪽을 적어도 찾힌다', () => {
+  const target = member('b', '김철수', 28, 'ACTIVE');
+
+  assert.ok(matchesFilter(target, { name: '', term: null, track: '분석' }));
+  assert.ok(matchesFilter(target, { name: '', term: null, track: 'AI' }));
+  assert.ok(!matchesFilter(target, { name: '', term: null, track: '시각화' }));
+});

@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, X } from 'lucide-react';
 
+import {
+  getTrackFilterLabel,
+  getTrackLabel,
+  type Track,
+  trackLabelOf,
+} from '@/entities/track/model/track';
 import { fetchUsers } from '@/entities/user/api/usersApi';
 import { filterUsers } from '@/entities/user/model/lib';
 import type { UserProfile } from '@/entities/user/model/types';
@@ -8,7 +14,6 @@ import { DateTextInput } from '@/shared/ui/DateTextInput';
 import { BRAND_SELECTED, MODAL_SURFACE } from '@/shared/ui/modalStyles';
 
 import { TermSelect } from './TermSelect';
-import { type Track, trackLabelOf } from '@/entities/track/model/track';
 
 interface BaseAttendanceCreateModalProps {
   onClose: () => void;
@@ -240,7 +245,7 @@ export function BaseAttendanceCreateModal({
                           : 'text-slate-700 hover:bg-slate-200'
                       }`}
                     >
-                      {name}
+                      {getTrackLabel(name, cohort)}
                     </button>
                   ))}
                 </div>
@@ -280,7 +285,7 @@ export function BaseAttendanceCreateModal({
                         onClick={() => toggleFilterTrack(name)}
                         className={`${TAG_BASE} ${filterTracks.includes(name) ? BRAND_SELECTED : TAG_OFF}`}
                       >
-                        {name}
+                        {term === null ? getTrackFilterLabel(name) : getTrackLabel(name, term)}
                       </button>
                     ))}
                   </div>

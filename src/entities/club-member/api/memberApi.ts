@@ -17,7 +17,7 @@ export async function fetchMembers(
     name: item.display_name,
     term: item.term,
     track: item.track,
-    parallelTrack: item.parallel_track && item.parallel_track,
+    parallelTrack: item.parallel_track,
     // 화면의 활동 상태에는 제명이 없어 탈동으로 보인다(ATT-18 명단과 같다).
     status: item.status === 'EXPELLED' ? 'WITHDRAWN' : item.status,
   }));

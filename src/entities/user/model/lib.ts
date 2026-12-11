@@ -1,5 +1,5 @@
 import type { UserProfile } from './types';
-import { type Track } from '@/entities/track/model/track';
+import { type Track, TRACKS } from '@/entities/track/model/track';
 
 export interface UserFilter {
   terms: readonly number[];
@@ -17,7 +17,8 @@ export function filterUsers(users: readonly UserProfile[], filter: UserFilter): 
     .sort(
       (a, b) =>
         a.term - b.term ||
-        a.track.localeCompare(b.track, 'ko') ||
+        // 부문은 코드 글자순이 아니라 tracks 순서(분석 → 시각화 → 엔지니어링)로 둔다.
+        TRACKS.indexOf(a.track) - TRACKS.indexOf(b.track) ||
         a.name.localeCompare(b.name, 'ko'),
     );
 }

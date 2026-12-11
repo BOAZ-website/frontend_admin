@@ -28,6 +28,7 @@ export function withMemberIdentity(
   member: MemberIdentity,
 ): AttendeeRecord {
   const answers = attendee.customAnswers ?? {};
+  const trackLabel = trackLabelOf(member.track, member.term);
   return {
     ...attendee,
     name: member.name,
@@ -35,9 +36,7 @@ export function withMemberIdentity(
     customAnswers: {
       ...answers,
       [MEMBER_TERM_LABEL]: `${member.term}기`,
-      ...(member.track
-        ? { [MEMBER_TRACK_LABEL]: trackLabelOf(member.track, member.term) ?? member.track }
-        : {}),
+      ...(trackLabel ? { [MEMBER_TRACK_LABEL]: trackLabel } : {}),
     },
   };
 }

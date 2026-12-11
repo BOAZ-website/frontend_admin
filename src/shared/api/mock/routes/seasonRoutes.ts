@@ -1153,7 +1153,7 @@ export const seasonRoutes: MockRoute[] = [
       const parallel =
         'parallel_track' in input
           ? trackOf(input.parallel_track, 'parallel_track')
-          : current.parallel_track && current.parallel_track;
+          : current.parallel_track;
       if (parallel && role === 'COMPLETED')
         throw invalid('수료 기수는 병행 부문을 정할 수 없습니다.');
       if (parallel && parallel === memberTrack)

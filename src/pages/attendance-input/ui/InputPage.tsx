@@ -41,7 +41,12 @@ import { PdfPreviewModal } from '@/shared/ui/PdfPreviewModal';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
-import { getTrackLabel, TRACKS, trackLabelOf } from '@/entities/track/model/track';
+import {
+  getCurrentTrackLabel,
+  getTrackLabel,
+  TRACKS,
+  trackLabelOf,
+} from '@/entities/track/model/track';
 
 // ─── Page: 출결 입력 (HOST 스터디장 전용 페이지) ───────────────────────────────
 
@@ -541,7 +546,8 @@ export function InputPage({
   // 멘멘 스터디 부문 묶음. 이름은 그 팀 기수의 부문 이름이고, 엔지니어링은 칸이 좁아 '엔지'로 줄인다.
   const mentoringTrackGroups = TRACKS.map((track) => {
     const teams = studyTeamGroups[0].teams.filter((t) => t.track === track);
-    const label = getTrackLabel(track, teams[0]?.cohort);
+    // 팀이 없는 묶음은 기수를 알 수 없어 지금 기수의 이름을 쓴다.
+    const label = teams[0] ? getTrackLabel(track, teams[0].cohort) : getCurrentTrackLabel(track);
     return { label: track === 'ENGINEERING' ? '엔지' : label, teams };
   });
 

@@ -10,7 +10,7 @@ export const TRACK_IMAGE: Record<Track, string> = {
   ENGINEERING: trackEngineering,
 };
 
-/** 부문 코드(ENGINEERING 등)나 이름으로 캐릭터 이미지를 찾는다. 세 부문이 아니면(전부문·빈 값 등) null. */
+/** 부문 코드(ENGINEERING 등)로 캐릭터 이미지를 찾는다. 세 부문이 아니면(전부문·빈 값 등) null. */
 export const trackImageOf = (track: string | null | undefined): string | null => {
   const code = toTrackCode(track);
   return code ? TRACK_IMAGE[code] : null;

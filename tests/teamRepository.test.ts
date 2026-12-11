@@ -15,6 +15,7 @@ import { applyAttendanceChange, createStudyRecords } from '../src/entities/study
 import { listUsers } from '../src/entities/user/api/usersRepository';
 import { currentSemester, listSemesters, semesterWeeks } from '../src/shared/api/mock/queries';
 import { TRACKS } from '../src/entities/track/model/track';
+import { ApiError } from '../src/shared/api/apiError';
 import { createDatabase, inTransaction, queryAll } from '../src/shared/db/createDatabase';
 
 // 유저 DB + 행사 DB(앱과 같은 순서로 함께 올린다)
@@ -52,6 +53,19 @@ test('시드가 스키마의 제약(외래키·CHECK)을 모두 통과해 로드
   const db = await freshDb();
   assert.equal(queryAll(db, 'PRAGMA foreign_key_check').length, 0);
   assert.ok(listUsers(db).length >= 30);
+});
+
+test('새 팀원의 부문이 백엔드 코드가 아니면 분석으로 채우지 않고 400으로 막는다', async () => {
+  const db = await freshDb();
+  const before = loadTeamState(db);
+  const [teamId, members] = Object.entries(before.members)[0];
+  const stranger = { id: 'm_new_x', name: '처음보는사람', year: '28', track: '기획' };
+  assert.throws(
+    () =>
+      persistMembers(db, before.members, { ...before.members, [teamId]: [...members, stranger] }),
+    (error: unknown) => error instanceof ApiError && error.status === 400,
+  );
+  assert.equal(queryAll(db, "SELECT 1 FROM users WHERE name = '처음보는사람'").length, 0);
 });
 
 test('개발용 테스트 계정 시드(seed-dev.sql)를 더해도 외래키를 모두 통과한다', async () => {

@@ -27,7 +27,7 @@ test('uses AI on current screens and AI(분석) on mixed-term filters', () => {
   assert.equal(getTrackFilterLabel('ENGINEERING'), '엔지니어링');
 });
 
-test('reads track codes and Korean names as codes', () => {
+test('reads track codes and rejects Korean names', () => {
   assert.equal(toTrackCode('ANALYSIS'), 'ANALYSIS');
   assert.equal(toTrackCode('시각화'), null);
   assert.equal(toTrackCode('ALL'), null);

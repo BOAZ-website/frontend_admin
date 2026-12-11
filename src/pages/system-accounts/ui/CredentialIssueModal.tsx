@@ -232,7 +232,7 @@ export function CredentialIssueModal({
     setPickedId(member.id);
     setNameInput(member.name);
     setTermInput(`${member.term}기`);
-    setTrackInput(member.track);
+    setTrackInput(getTrackLabel(member.track, member.term));
     if (member.id !== selected?.id) resetPasswordChoice();
     if (!askMove(member, teamName)) setTeamName(NO_TEAM);
   };
@@ -414,7 +414,7 @@ export function CredentialIssueModal({
                     id="issue-track"
                     value={trackInput}
                     onChange={(event) => changeInput('track', event.target.value)}
-                    placeholder={selected ? selected.track : '입력'}
+                    placeholder={selected ? getTrackLabel(selected.track, selected.term) : '입력'}
                     autoComplete="off"
                     className={`${FIELD_INPUT} ${selected ? 'placeholder:text-slate-900' : ''}`}
                   />
@@ -453,7 +453,7 @@ export function CredentialIssueModal({
                             <button
                               type="button"
                               aria-pressed={isSelected}
-                              aria-label={`${member.name} ${member.term}기 ${member.track}${
+                              aria-label={`${member.name} ${member.term}기 ${getTrackLabel(member.track, member.term)}${
                                 member.operatorTeam ? ` ${member.operatorTeam} 운영진` : ''
                               }`}
                               onClick={() => pickMember(member)}

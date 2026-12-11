@@ -25,6 +25,7 @@ import { cohortLabelOf } from '@/entities/cohort/model/lib';
 import {
   isLinkedMember,
   MEMBER_IDENTITY_LABELS,
+  MEMBER_TRACK_LABEL,
   withMemberIdentity,
 } from '@/entities/event/model/memberIdentity';
 import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
@@ -350,6 +351,16 @@ const ATTEND_STATUS_STYLES: Record<AttendStatus, { active: string; inactive: str
   },
 };
 
+/** 낱말로 적힌 AI. 'KAIST', 'email'처럼 낱말 속 ai는 부문으로 보지 않는다. */
+const AI_WORD = /(^|[^a-z])ai([^a-z]|$)/i;
+
+/** 소속 같은 글에 적힌 부문. 한글 부문 이름을 먼저 찾고, 없으면 낱말 AI를 본다. 없으면 빈 값. */
+function trackWordIn(text: string): string {
+  const named = ['분석', '엔지니어링', '시각화'].find((track) => text.includes(track));
+  if (named) return named;
+  return AI_WORD.test(text) ? 'AI' : '';
+}
+
 /**
  * 추가 컬럼 칸에 보여 줄 값. 명단에 적힌 값(customAnswers)을 먼저 쓰고,
  * 없으면 참가자 정보(소속·기수·부문·연락처·이메일·구분)에서 찾는다. 모르는 값은 지어내지 않고 빈칸으로 둔다.
@@ -376,9 +387,7 @@ function getAttendeeFieldValue(att: AttendeeRecord, label: string, id: string): 
 
   // 부문 / 트랙 / 분야: 소속에 적힌 부문만 쓴다
   if (clean.includes('부문') || clean.includes('트랙') || clean.includes('분야')) {
-    return (
-      ['분석', 'AI', '엔지니어링', '시각화'].find((track) => att.affiliation.includes(track)) ?? ''
-    );
+    return trackWordIn(att.affiliation);
   }
 
   // 전화번호 / 연락처 / 핸드폰 / 휴대폰
@@ -919,18 +928,19 @@ export function EventAttendanceManagePage({
       }
     }
 
-    // 2. 트랙 및 구분 필터
+    // 2. 트랙 및 구분 필터. 명단에 부문 답변이 있으면 그것만 보고, 없을 때만 소속·다른 답변 글에서 찾는다.
+    const trackText = (a.customAnswers?.[MEMBER_TRACK_LABEL] || rawText).toLowerCase();
     if (activeCategoryFilter === 'ANALYSIS') {
-      // 28기부터 분석 부문은 AI라 'AI'도 분석으로 본다. 'email' 같은 낱말 속 ai는 빼고 낱말로만 찾는다.
-      if (!rawText.includes('분석') && !/(^|[^a-z])ai([^a-z]|$)/.test(rawText)) {
+      // 28기부터 분석 부문은 AI라 낱말 AI도 분석으로 본다.
+      if (!trackText.includes('분석') && !AI_WORD.test(trackText)) {
         return false;
       }
     } else if (activeCategoryFilter === 'VISUALIZATION') {
-      if (!rawText.includes('시각화') && !rawText.includes('시각')) {
+      if (!trackText.includes('시각화') && !trackText.includes('시각')) {
         return false;
       }
     } else if (activeCategoryFilter === 'ENGINEERING') {
-      if (!rawText.includes('엔지') && !rawText.includes('개발')) {
+      if (!trackText.includes('엔지') && !trackText.includes('개발')) {
         return false;
       }
     } else if (activeCategoryFilter === 'EXTERNAL') {

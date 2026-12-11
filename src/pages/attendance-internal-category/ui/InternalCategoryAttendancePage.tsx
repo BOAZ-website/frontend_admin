@@ -71,7 +71,13 @@ import { buildBaseTrackTeams } from '../model/baseAttendanceCreate';
 import { CATEGORY_TITLES } from '../model/categoryTitles';
 import { BaseAttendanceCreateModal } from './BaseAttendanceCreateModal';
 import { StudyMemberPicker } from './StudyMemberPicker';
-import { getTrackLabel, TRACKS, trackLabelOf, type Track } from '@/entities/track/model/track';
+import {
+  getTrackFilterLabel,
+  getTrackLabel,
+  TRACKS,
+  trackLabelOf,
+  type Track,
+} from '@/entities/track/model/track';
 
 /** 표에 보이는 부문 이름. 그 사람 기수로 고른다(28기부터 분석은 AI). */
 const trackNameOf = (
@@ -912,7 +918,11 @@ export function InternalCategoryAttendancePage({
   // Track Filter State
   const TRACK_FILTER_OPTIONS = [
     { id: 'ALL', label: '전체' },
-    ...TRACKS.map((track) => ({ id: track, label: shortTrackName(track, viewCohort) })),
+    // ADV 팀에는 여러 기수가 섞여 있어 기수와 상관없는 이름(AI(분석))을 쓴다.
+    ...TRACKS.map((track) => ({
+      id: track,
+      label: track === 'ENGINEERING' ? '엔지' : getTrackFilterLabel(track),
+    })),
   ];
   const [selectedTrackFilter, setSelectedTrackFilter] = useState<string>('ALL');
   const [termFilter] = useState<string>('ALL'); // "ALL" | "28" | "27" | "26"

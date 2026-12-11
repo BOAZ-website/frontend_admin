@@ -78,3 +78,15 @@ test('결과 전체 선택은 이미 선택된 회원을 중복 추가하지 않
   assert.equal(next.members.length, 3);
   assert.equal(findLeader(toggleLeader(next, b))?.id, '2');
 });
+
+test('같은 기수 안에서 부문은 분석 → 시각화 → 엔지니어링 순이다(코드 글자순이 아님)', () => {
+  const sameTerm: UserProfile[] = [
+    { id: 'e', name: '가', term: 27, track: 'ENGINEERING' },
+    { id: 'v', name: '가', term: 27, track: 'VISUALIZATION' },
+    { id: 'a', name: '가', term: 27, track: 'ANALYSIS' },
+  ];
+  assert.deepEqual(
+    filterUsers(sameTerm, { terms: [], tracks: [], keyword: '' }).map((user) => user.id),
+    ['a', 'v', 'e'],
+  );
+});

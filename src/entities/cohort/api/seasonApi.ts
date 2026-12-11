@@ -243,7 +243,7 @@ const toRosterEntry = (item: Enrollment): RosterEntryDto => ({
   name: item.name,
   term: item.term,
   track: item.track,
-  parallelTrack: item.parallel_track && item.parallel_track,
+  parallelTrack: item.parallel_track,
   kind: item.season_role === 'COMPLETED' ? 'EXTRA' : item.season_role,
   memberStatus: item.member_status === 'EXPELLED' ? 'WITHDRAWN' : item.member_status,
   menmenJoined: item.menmen_joined,
@@ -282,7 +282,7 @@ export async function createEnrollment(
     note: options.note,
     // 수료 기수는 병행 부문을 정할 수 없다(ATT-19).
     ...(seasonRole !== 'COMPLETED' && {
-      parallel_track: parallelTrack && parallelTrack,
+      parallel_track: parallelTrack,
     }),
   });
 }
@@ -295,7 +295,7 @@ export async function updateEnrollmentParallel(
 ): Promise<void> {
   await api.patch(`${BASE}/enrollments/${enrollmentId}`, {
     version,
-    parallel_track: parallelTrack && parallelTrack,
+    parallel_track: parallelTrack,
   });
 }
 

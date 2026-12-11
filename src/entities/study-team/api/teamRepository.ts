@@ -9,6 +9,7 @@ import type { CohortWeekDates } from '@/entities/cohort/api/cohortRepository';
 import type { AttendanceState, SessionRecord } from '@/entities/attendance/model/types';
 import type { WeekInfo } from '@/entities/attendance/model/week';
 import type { UserProfile } from '@/entities/user/model/types';
+import { ApiError } from '@/shared/api/apiError';
 import { execute, inTransaction, queryAll } from '@/shared/db/createDatabase';
 import { resolveFileUrl, toFilePath } from '@/shared/lib/file';
 import { resolveImageUrl, toImagePath } from '@/shared/lib/imagePath';
@@ -411,10 +412,13 @@ function ensureMember(db: Database, member: Member): { memberId: string; userId:
   const track = VALID_TRACKS.includes(member.track ?? '')
     ? (member.track as string)
     : existing?.track;
-  if (!track)
-    throw new Error(
+  if (!track) {
+    throw new ApiError(
+      400,
+      'INVALID_TRACK',
       `팀원의 부문이 백엔드 부문 코드가 아닙니다: ${member.name}(${member.track ?? '없음'})`,
     );
+  }
   if (!existing)
     execute(db, 'INSERT INTO users (id, name, term, track) VALUES (?, ?, ?, ?)', [
       userId,

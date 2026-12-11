@@ -104,7 +104,7 @@ export const memberRoutes: MockRoute[] = [
           term: row.term,
           track: row.track,
           status: row.status,
-          parallel_track: row.parallel_track && row.parallel_track,
+          parallel_track: row.parallel_track,
           phone: emptyToNull(row.phone),
           email: emptyToNull(row.email),
           birth_date: row.birth_date,
