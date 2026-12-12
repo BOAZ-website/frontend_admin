@@ -94,9 +94,9 @@ describe('fetch 클라이언트', () => {
   test('서버 오류 응답은 코드·상태·문구를 담은 오류로 거절한다', async () => {
     const api = await loadApi(true);
     globalThis.fetch = async () =>
-      Response.json({ error_code: 'FORBIDDEN', message: '거절' }, { status: 403 });
+      Response.json({ error_code: 'ACCESS_DENIED', message: '거절' }, { status: 403 });
     await assert.rejects(api.get('/api/v1/test'), {
-      code: 'FORBIDDEN',
+      code: 'ACCESS_DENIED',
       status: 403,
       message: '거절',
     });
