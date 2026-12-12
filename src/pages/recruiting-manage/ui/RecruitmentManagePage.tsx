@@ -8,7 +8,6 @@ import { getTrackFullLabel, getTrackLabel } from '@/entities/track/model/track';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
 import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
 import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
-import { UnderlineTabs } from '@/shared/ui/tabs/UnderlineTabs';
 import { Toast, type ToastMessage } from '@/shared/ui/Toast';
 
 import { NotificationsTab } from './NotificationsTab';
@@ -18,22 +17,6 @@ import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 
 type TrackType = Exclude<QuestionCategory, 'COMMON'>;
 type RecruitingTab = 'posts' | 'questions' | 'preview' | 'csv' | 'notifications';
-
-const TAB_PAGE: Record<RecruitingTab, string> = {
-  posts: 'recruiting-posts',
-  questions: 'recruiting-questions',
-  preview: 'recruiting-preview',
-  csv: 'recruiting-csv',
-  notifications: 'recruiting-leads',
-};
-
-const TABS = [
-  { id: 'posts', label: '모집 공고 관리' },
-  { id: 'questions', label: '지원서 문항 설정' },
-  { id: 'preview', label: '지원자 화면 미리보기' },
-  { id: 'csv', label: '지원서 CSV 추출' },
-  { id: 'notifications', label: '사전 알림 명단' },
-] as const satisfies readonly { id: RecruitingTab; label: string }[];
 
 const TRACKS = ['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as const satisfies readonly TrackType[];
 
@@ -120,14 +103,12 @@ function sanitizeCsvValue(val: any): string {
 
 /**
  * 리크루팅 관리 화면. 탭은 사이드바 화면(activePage)과 1:1이라 App이 initialTab으로 정하고,
- * 탭을 누르면 onTabChange로 화면을 바꾼다. 모집 공고와 고른 공고의 문항은 여러 탭이 함께 쓴다.
+ * 화면 바꾸기는 사이드바가 맡는다. 모집 공고와 고른 공고의 문항은 여러 탭이 함께 쓴다.
  */
 export function RecruitmentManagePage({
   initialTab = 'posts',
-  onTabChange,
 }: {
   initialTab?: RecruitingTab | 'leads';
-  onTabChange?: (tab: string) => void;
 }) {
   const activeTab: RecruitingTab = initialTab === 'leads' ? 'notifications' : initialTab;
   const recruitmentsState = useRecruitments();
@@ -280,13 +261,6 @@ export function RecruitmentManagePage({
   return (
     <div className="space-y-6 w-full">
       <Toast toast={toast} onClose={() => setToast(null)} />
-
-      <UnderlineTabs<RecruitingTab>
-        label="리크루팅 공고 화면"
-        items={TABS}
-        value={activeTab}
-        onChange={(tab) => onTabChange?.(TAB_PAGE[tab])}
-      />
 
       {activeTab === 'posts' && <PostsTab state={recruitmentsState} onToast={showToast} />}
 
