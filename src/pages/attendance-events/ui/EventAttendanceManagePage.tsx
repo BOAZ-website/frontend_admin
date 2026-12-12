@@ -30,7 +30,13 @@ import {
 import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
 import { getTrackFilterLabel } from '@/entities/track/model/track';
 import { alertApiError } from '@/shared/lib/alertApiError';
-import { formatPhone, isPhoneLabel, normalizeAnswer, phoneMatches } from '@/shared/lib/inputFormat';
+import {
+  formatPhone,
+  isPhoneLabel,
+  normalizeAnswer,
+  phoneMatches,
+  stripHyphens,
+} from '@/shared/lib/inputFormat';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { CreateButton } from '@/shared/ui/CreateButton';
@@ -1059,7 +1065,7 @@ export function EventAttendanceManagePage({
       quickAdd.customAnswers[cf.id] ??
       (cf.label.includes('소속')
         ? quickAdd.affiliation
-        : cf.label.includes('전화') || cf.label.includes('연락처')
+        : isPhoneLabel(cf.label)
           ? quickAdd.phone
           : cf.label.includes('메일')
             ? quickAdd.email
@@ -1072,7 +1078,7 @@ export function EventAttendanceManagePage({
     setQuickAdd((prev) => ({
       ...prev,
       affiliation: cf.label.includes('소속') ? val : prev.affiliation,
-      phone: cf.label.includes('전화') || cf.label.includes('연락처') ? val : prev.phone,
+      phone: isPhoneLabel(cf.label) ? stripHyphens(val) : prev.phone,
       email: cf.label.includes('메일') ? val : prev.email,
       customAnswers: { ...prev.customAnswers, [cf.label]: val, [cf.id]: val },
     }));
@@ -1357,7 +1363,7 @@ export function EventAttendanceManagePage({
         t.includes('성명') ||
         t.toLowerCase().includes('name') ||
         t.includes('소속') ||
-        t.includes('전화') ||
+        isPhoneLabel(t) ||
         t.includes('팀') ||
         t.includes('구분') ||
         t.includes('메일'),
@@ -1751,11 +1757,19 @@ export function EventAttendanceManagePage({
 
     // 외부 참석자 양식은 이름·출석·비고만 받으므로 추가 컬럼 값은 저장하지 않는다.
     const answers = isQuickAddExternal ? {} : { ...quickAdd.customAnswers };
+    // 연락처 칸은 하이픈을 지우고 저장한다(칸 이름 키와 id 키 모두).
+    for (const cf of quickAddFields.filter((field) => isPhoneLabel(field.label))) {
+      for (const key of [cf.label, cf.id]) {
+        if (answers[key] !== undefined) {
+          answers[key] = stripHyphens(answers[key]);
+        }
+      }
+    }
     if (quickAdd.affiliation && !answers['소속']) {
       answers['소속'] = quickAdd.affiliation.trim();
     }
     if (quickAdd.phone && !answers['연락처']) {
-      answers['연락처'] = quickAdd.phone.trim();
+      answers['연락처'] = stripHyphens(quickAdd.phone.trim());
     }
     if (quickAdd.email && !answers['이메일']) {
       answers['이메일'] = quickAdd.email.trim();
@@ -1779,7 +1793,7 @@ export function EventAttendanceManagePage({
         ? '외부 게스트'
         : answers['소속'] || quickAdd.affiliation.trim() || 'BOAZ 28기',
       email: isQuickAddExternal ? '' : answers['이메일'] || quickAdd.email.trim(),
-      phone: isQuickAddExternal ? '' : answers['연락처'] || quickAdd.phone.trim(),
+      phone: isQuickAddExternal ? '' : answers['연락처'] || stripHyphens(quickAdd.phone.trim()),
       status: quickAdd.status,
       // 컨퍼런스 내부 참가자는 2차 출결도 받는다(외부 참석자는 1차·2차를 나누지 않는다).
       ...(selectedEvent.attendanceFormat === 'CONFERENCE' && !isQuickAddExternal
@@ -2150,8 +2164,8 @@ export function EventAttendanceManagePage({
               ? a.isExternal
                 ? '외부인'
                 : '부원'
-              : h.includes('전화') || h.includes('연락처')
-                ? a.phone
+              : isPhoneLabel(h)
+                ? formatPhone(a.phone)
                 : h.includes('메일')
                   ? a.email
                   : '') ||
@@ -3437,7 +3451,9 @@ export function EventAttendanceManagePage({
                           <input
                             value={currentVal}
                             onChange={(e) => changeValue(e.target.value)}
-                            placeholder={`${cf.label} 입력`}
+                            placeholder={
+                              isPhoneLabel(cf.label) ? '01012345678' : `${cf.label} 입력`
+                            }
                             aria-invalid={Boolean(fieldError)}
                             className={fieldError ? FIELD_INPUT_ERROR : FIELD_INPUT}
                           />

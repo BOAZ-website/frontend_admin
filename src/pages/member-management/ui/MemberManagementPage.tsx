@@ -857,7 +857,7 @@ export function MemberManagementPage() {
                   </label>
                   <input
                     id="member-name"
-                    className={FIELD_INPUT}
+                    className={`${FIELD_INPUT} ${formErrors.name ? 'border-red-600!' : ''}`}
                     value={form.name}
                     onChange={(event) => {
                       updateForm({ name: event.target.value });
@@ -876,7 +876,7 @@ export function MemberManagementPage() {
                     id="member-term"
                     min={1}
                     type="number"
-                    className={FIELD_INPUT}
+                    className={`${FIELD_INPUT} ${formErrors.term ? 'border-red-600!' : ''}`}
                     value={form.term}
                     onChange={(event) => {
                       updateForm({ term: Number(event.target.value) });
@@ -947,7 +947,7 @@ export function MemberManagementPage() {
               <input
                 id="member-email"
                 type="email"
-                className={FIELD_INPUT}
+                className={`${FIELD_INPUT} ${formErrors.email ? 'border-red-600!' : ''}`}
                 value={form.email}
                 onChange={(event) => {
                   updateForm({ email: event.target.value });
@@ -966,7 +966,7 @@ export function MemberManagementPage() {
                 id="member-phone"
                 inputMode="numeric"
                 placeholder="01012345678"
-                className={FIELD_INPUT}
+                className={`${FIELD_INPUT} ${formErrors.phone ? 'border-red-600!' : ''}`}
                 value={form.phone}
                 onChange={(event) => {
                   updateForm({ phone: event.target.value });

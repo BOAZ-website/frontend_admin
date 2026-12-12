@@ -103,11 +103,33 @@ test('phoneMatches: 하이픈이 있든 없든 찾고, 빈 검색어는 찾지 �
   assert.equal(phoneMatches('01012345678', ' '), false);
 });
 
-test('isPhoneLabel: 전화번호를 뜻하는 열 이름만 참이고 "연락 방법" 같은 열은 아니다', () => {
-  for (const label of ['연락처', '전화번호', ' 연락처 ', '연락처(필수)', '휴대폰 번호', 'Phone']) {
+test('isPhoneLabel: 전화번호를 뜻하는 말로 끝나는 열 이름만 참이고 "연락 방법" 같은 열은 아니다', () => {
+  for (const label of [
+    '연락처',
+    '전화번호',
+    ' 연락처 ',
+    '연락처(필수)',
+    '휴대폰 번호',
+    'Phone',
+    '비상연락처',
+    '보호자 연락처',
+    '참석자 전화번호',
+    '전화번호1',
+    '연락처 2',
+    '휴대전화(본인)',
+    'Mobile',
+  ]) {
     assert.equal(isPhoneLabel(label), true, label);
   }
-  for (const label of ['연락 방법', '연락 가능 시간', '사전 연락', '이메일', '']) {
+  for (const label of [
+    '연락 방법',
+    '연락 가능 시간',
+    '사전 연락',
+    '연락처 수신 동의',
+    '전화 수신 여부',
+    '이메일',
+    '',
+  ]) {
     assert.equal(isPhoneLabel(label), false, label);
   }
 });
