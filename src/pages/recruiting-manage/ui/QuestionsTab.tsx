@@ -1,5 +1,6 @@
 import {
   Fragment,
+  useEffect,
   useRef,
   type CSSProperties,
   useState,
@@ -264,6 +265,9 @@ const DRAG_THRESHOLD = 4;
  * 칸 전체가 입력칸이고, 마우스를 올리거나 포커스가 있을 때 오른쪽에 ×가 떠서 그 줄·칸을 지운다.
  * handle 자리에는 열·행 손잡이를 둔다. 고른 열·행(isSelected)은 바탕을 한 단계 진하게 칠한다.
  */
+/** 수정 창의 표 구성 오류 문구 id. 표의 열·행 입력칸이 오류일 때 이 문구를 가리킨다. */
+const TABLE_ERROR_ID = 'question-table-error';
+
 function TableNameInput({
   id,
   name,
@@ -272,6 +276,7 @@ function TableNameInput({
   isHead = false,
   isSelected = false,
   hasError,
+  errorId,
   handle,
   style,
   className = '',
@@ -285,6 +290,8 @@ function TableNameInput({
   isHead?: boolean;
   isSelected?: boolean;
   hasError: boolean;
+  /** 표 구성 오류 문구의 id. 오류일 때 입력칸과 잇는다. */
+  errorId: string;
   handle: ReactNode;
   /** 손잡이로 끄는 동안의 위치(transform)와 움직임(transition). */
   style?: CSSProperties;
@@ -317,6 +324,8 @@ function TableNameInput({
         // Enter를 누르면 입력을 끝낸다(한글 조합 중이면 조합이 끝난 뒤).
         {...finishOnEnter}
         aria-label={label}
+        aria-invalid={hasError}
+        aria-describedby={hasError ? errorId : undefined}
         placeholder={placeholder}
         // 좌우 여백은 좁게(8.75px) 둔다. 칸 최소 너비(TABLE_COLUMN_MIN, 112px)에서는 "선택지 입력"(약 64px) 양옆에
         // 손잡이·× 자리가 남아, 마우스를 올려도 글자와 겹치지 않는다. ×·손잡이 자리를 비워 두면 칸이 좁을 때 "선택지 입력"이 잘린다.
@@ -448,6 +457,9 @@ function TableEditor({
   latest.current = { columns, rows, onChangeColumns, onChangeRows };
 
   const [selected, setSelected] = useState<{ kind: TableAxis; index: number } | null>(null);
+  /** 끄는 중이면 그 끌기의 정리 함수. 끄는 중에 창이 닫히면 리스너만 풀고 순서는 바꾸지 않는다. */
+  const stopDragRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopDragRef.current?.(), []);
   /** 손잡이로 끄는 중인 열·행. from은 처음 자리, toIndex는 놓으면 들어갈 자리, delta는 움직인 거리, step은 한 칸 크기(칸 + 선). */
   const [moveDrag, setMoveDrag] = useState<{
     kind: TableAxis;
@@ -513,7 +525,8 @@ function TableEditor({
     event: ReactPointerEvent<HTMLButtonElement>,
   ) => {
     const box = scrollRef.current;
-    if (event.button !== 0 || !box) return;
+    // 이미 끄는 중이면(두 손가락 등) 새 끌기를 시작하지 않는다. 정리 함수(stopDragRef)는 하나만 들고 있다.
+    if (event.button !== 0 || !box || stopDragRef.current) return;
     const isColumn = kind === 'column';
     const boxRect = box.getBoundingClientRect();
     /** 화면 좌표를 표 상자 안쪽 좌표(스크롤 포함)로 바꾼다. */
@@ -562,11 +575,20 @@ function TableEditor({
       toIndex = dropIndexOf(rest, index, top, top + origin.height);
       setMoveDrag({ kind, from: index, toIndex, delta, step: origin.height + gap });
     };
-    const handleUp = () => {
+    /** 리스너와 페이지 잠금을 푼다. 놓지 않고 끝난 경우(취소·창 닫힘)는 이것만 하고 순서는 그대로 둔다. */
+    const stop = () => {
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
-      window.removeEventListener('pointercancel', handleUp);
+      window.removeEventListener('pointercancel', handleCancel);
       unlock?.();
+      stopDragRef.current = null;
+    };
+    const handleCancel = () => {
+      stop();
+      setMoveDrag(null);
+    };
+    const handleUp = () => {
+      stop();
       if (moved && toIndex !== index) {
         const names = isColumn ? latest.current.columns : latest.current.rows;
         const next = move(names, index, toIndex);
@@ -586,7 +608,8 @@ function TableEditor({
     };
     window.addEventListener('pointermove', handleMove);
     window.addEventListener('pointerup', handleUp);
-    window.addEventListener('pointercancel', handleUp);
+    window.addEventListener('pointercancel', handleCancel);
+    stopDragRef.current = stop;
   };
 
   /**
@@ -618,6 +641,8 @@ function TableEditor({
     index: number,
     event: ReactKeyboardEvent<HTMLButtonElement>,
   ) => {
+    // 손잡이를 누른 채 키를 누르면 무시한다. 놓을 때 누른 순간의 자리(index)로 옮기므로 그 사이에 칸이 바뀌면 안 된다.
+    if (stopDragRef.current) return;
     const names = namesOf(kind);
     const backKey = kind === 'column' ? 'ArrowLeft' : 'ArrowUp';
     const forwardKey = kind === 'column' ? 'ArrowRight' : 'ArrowDown';
@@ -701,6 +726,7 @@ function TableEditor({
                 isHead
                 isSelected={isSelected('column', index)}
                 hasError={Boolean(columnsError)}
+                errorId={TABLE_ERROR_ID}
                 handle={handleFor('column', index, `선택지 ${index + 1}`)}
                 style={shiftOf('column', index)}
                 className={shiftClass('column', index)}
@@ -718,6 +744,7 @@ function TableEditor({
                 placeholder="항목 입력"
                 isSelected={isSelected('row', rowIndex)}
                 hasError={Boolean(rowsError)}
+                errorId={TABLE_ERROR_ID}
                 handle={handleFor('row', rowIndex, `항목 ${rowIndex + 1}`)}
                 style={shiftOf('row', rowIndex)}
                 className={shiftClass('row', rowIndex)}
@@ -960,7 +987,10 @@ export function QuestionsTab({
   /** 손잡이로 끌어 놓거나 화살표 키를 누르면 같은 분류 안에서 순서를 바꾸고 저장한다. */
   const handleReorder = async (dragId: string, toIndex: number) => {
     const question = questions.find((q) => String(q.question_id) === dragId);
-    if (!question || busyRef.current) return;
+    // 저장 뒤 목록을 다시 읽는 중이거나 읽기에 실패했으면, 화면 순서가 서버와 다를 수 있어 옮기지 않는다.
+    // 저장이 끝난 직후 다시 읽기가 화면에 반영되기 전(isLoading이 아직 false인 렌더)은 옮긴 순서가 남아 있는 것으로 안다.
+    const isAwaitingReload = pendingOrder !== null && pendingOrder.basedOn === state.questions;
+    if (!question || busyRef.current || isAwaitingReload || state.isLoading || state.error) return;
     const changes = reorderQuestionChanges(questions, question.question_id, toIndex);
     if (changes.length === 0) return;
     const rest = orderedOf(question.category).filter((q) => q !== question);
@@ -973,6 +1003,8 @@ export function QuestionsTab({
     try {
       await state.update(changes);
     } catch (error) {
+      // 일부만 저장됐을 수 있으므로 옮긴 순서를 지우고, 다시 읽은(또는 마지막으로 확인한) 서버 순서를 보인다.
+      setPendingOrder(null);
       alertApiError(error);
     } finally {
       busyRef.current = false;
@@ -1286,7 +1318,12 @@ export function QuestionsTab({
             )}
           </div>
           {draft.type === 'TABLE' && (
-            <FormField label="표 구성" isRequired error={errors.rows ?? errors.columns}>
+            <FormField
+              label="표 구성"
+              isRequired
+              error={errors.rows ?? errors.columns}
+              errorId={TABLE_ERROR_ID}
+            >
               <TableEditor
                 rows={draft.rows}
                 columns={draft.columns}

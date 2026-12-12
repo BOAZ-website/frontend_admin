@@ -301,22 +301,6 @@ export function reorderQuestionChanges(
   return changes;
 }
 
-/** 같은 분류 안에서 문항을 한 칸 위·아래로 옮기는 수정 요청 3개. reorderQuestionChanges의 한 칸 이동이다. */
-export function moveQuestionChanges(
-  questions: readonly Question[],
-  questionId: number,
-  direction: 'UP' | 'DOWN',
-): QuestionChange[] {
-  const target = questions.find((q) => q.question_id === questionId);
-  if (!target) return [];
-  const siblings = questions
-    .filter((q) => q.category === target.category)
-    .sort((a, b) => a.order_num - b.order_num);
-  const toIndex = siblings.indexOf(target) + (direction === 'UP' ? -1 : 1);
-  if (toIndex < 0 || toIndex >= siblings.length) return [];
-  return reorderQuestionChanges(questions, questionId, toIndex);
-}
-
 /** 양식의 {이름} 자리를 값으로 바꾼다. 값을 주지 않은 변수는 그대로 둔다. */
 export function fillMessageTemplate(
   template: string,

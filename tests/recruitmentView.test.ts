@@ -5,7 +5,6 @@ import type { Question } from '../src/entities/recruitment/model/types';
 import {
   changedPeriod,
   fillMessageTemplate,
-  moveQuestionChanges,
   reorderQuestionChanges,
   nextOrderNum,
   periodUpdateOf,
@@ -71,23 +70,23 @@ test('새 문항의 순서 번호는 같은 분류에서 가장 큰 번호 다�
   assert.equal(nextOrderNum(questions, 'VISUALIZATION'), 1);
 });
 
-test('문항을 옮기면 빈 번호를 거쳐 이웃 문항과 순서 번호를 바꾼다', () => {
-  assert.deepEqual(moveQuestionChanges(questions, 2, 'DOWN'), [
+test('문항을 한 칸 옮기면 빈 번호를 거쳐 이웃 문항과 순서 번호를 바꾼다', () => {
+  assert.deepEqual(reorderQuestionChanges(questions, 2, 2), [
     { questionId: 2, request: { order_num: 6 } },
     { questionId: 3, request: { order_num: 2 } },
     { questionId: 2, request: { order_num: 5 } },
   ]);
-  assert.deepEqual(moveQuestionChanges(questions, 2, 'UP'), [
+  assert.deepEqual(reorderQuestionChanges(questions, 2, 0), [
     { questionId: 2, request: { order_num: 6 } },
     { questionId: 1, request: { order_num: 2 } },
     { questionId: 2, request: { order_num: 1 } },
   ]);
 });
 
-test('분류의 맨 앞·맨 뒤 문항은 더 옮길 수 없고, 다른 분류 문항과는 바꾸지 않는다', () => {
-  assert.deepEqual(moveQuestionChanges(questions, 1, 'UP'), []);
-  assert.deepEqual(moveQuestionChanges(questions, 3, 'DOWN'), []);
-  assert.deepEqual(moveQuestionChanges(questions, 4, 'UP'), []);
+test('제자리로 옮기면 요청이 없고, 다른 분류 문항과는 바꾸지 않는다', () => {
+  assert.deepEqual(reorderQuestionChanges(questions, 1, 0), []);
+  assert.deepEqual(reorderQuestionChanges(questions, 3, 2), []);
+  assert.deepEqual(reorderQuestionChanges(questions, 4, 0), []);
 });
 
 test('문항을 여러 칸 옮기면 맨 끝 번호로 뺀 뒤 사이 문항을 한 칸씩 옮기고 빈 자리에 넣는다', () => {
