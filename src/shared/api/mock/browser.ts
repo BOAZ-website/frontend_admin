@@ -5,6 +5,7 @@ import { getDatabase } from '@/shared/db/database';
 
 import { ApiError, type HttpMethod } from '../apiError';
 import { mockRequest } from './mockTransport';
+import { readRequestBody } from './requestBody';
 
 const methods: readonly string[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
@@ -15,13 +16,7 @@ export const worker = setupWorker(
         throw new ApiError(405, 'METHOD_NOT_ALLOWED', '지원하지 않는 요청 방식입니다.');
       }
       const url = new URL(request.url);
-      const text = await request.text();
-      let body: unknown;
-      try {
-        body = text ? JSON.parse(text) : undefined;
-      } catch {
-        throw new ApiError(400, 'INVALID_REQUEST', '요청 형식이 올바르지 않습니다.');
-      }
+      const body = await readRequestBody(request);
       const data = await mockRequest(request.method as HttpMethod, url.pathname + url.search, body);
       if (data === undefined) return new HttpResponse(null, { status: 204 });
       return HttpResponse.json(data);
