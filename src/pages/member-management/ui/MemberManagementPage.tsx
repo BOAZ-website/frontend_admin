@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pencil } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { Pagination } from '@/shared/ui/Pagination';
@@ -282,6 +283,13 @@ export function MemberManagementPage() {
         : filterClubMembers(members, { ...filter, sheet: sheet ?? undefined }),
     [filter, isPagedSheet, members, pageMembers, sheet],
   );
+
+  // 기수 페이지 명단은 기수를 따로 거르지 않으므로(term: 'ALL') 기수 선택은 조건으로 세지 않는다.
+  const isMemberFiltered =
+    filter.query.trim() !== '' ||
+    filter.track !== 'ALL' ||
+    filter.status !== 'ALL' ||
+    (!isPagedSheet && filter.term !== 'ALL');
 
   // 다른 화면에서 지정해 들어온 사람의 행이 그려지면(기수 페이지를 읽은 뒤) 그 행으로 옮겨 잠깐 표시한다.
   useEffect(() => {
@@ -686,23 +694,29 @@ export function MemberManagementPage() {
                   </tr>
                 ) : tableStatus === 'ready' && isPagedSheet && pageMembers?.length === 0 ? (
                   <tr>
-                    <td colSpan={columnCount} className="py-10 text-center text-sm text-[#4b4d52]">
-                      {currentPage?.term == null
-                        ? `${pagedSheetName} 동아리원이 없습니다.`
-                        : `${currentPage.term}기 ${pagedSheetName} 동아리원이 없습니다.`}
+                    <td colSpan={columnCount}>
+                      <EmptyState
+                        variant="table"
+                        title={
+                          currentPage?.term == null
+                            ? `등록된 ${pagedSheetName} 동아리원이 없습니다.`
+                            : `등록된 ${currentPage.term}기 ${pagedSheetName} 동아리원이 없습니다.`
+                        }
+                      />
                     </td>
                   </tr>
                 ) : tableStatus === 'ready' && filteredMembers.length === 0 ? (
                   <tr>
-                    <td colSpan={columnCount} className="py-10 text-center text-sm text-[#4b4d52]">
-                      <p>검색 조건에 일치하는 동아리원이 없습니다.</p>
-                      <button
-                        type="button"
-                        onClick={() => setFilter(EMPTY_FILTER)}
-                        className="mt-2 cursor-pointer text-sm font-semibold text-[#4b4d52] underline-offset-2 hover:text-slate-900 hover:underline"
-                      >
-                        필터 초기화
-                      </button>
+                    <td colSpan={columnCount}>
+                      {isMemberFiltered ? (
+                        <EmptyState
+                          variant="filtered"
+                          title="조건에 맞는 동아리원이 없습니다."
+                          onReset={() => setFilter(EMPTY_FILTER)}
+                        />
+                      ) : (
+                        <EmptyState variant="table" title="등록된 동아리원이 없습니다." />
+                      )}
                     </td>
                   </tr>
                 ) : (

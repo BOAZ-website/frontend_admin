@@ -1,6 +1,7 @@
 import { AUDIT_ACTIONS, AUDIT_CATEGORIES } from '@/entities/audit-log/model/types';
 import { PAGE_LABELS } from '@/shared/config/pageLabels';
 import { twoDigitYearOf } from '@/shared/lib/date';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { Pagination } from '@/shared/ui/Pagination';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
@@ -166,16 +167,15 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
                   </tr>
                 ) : items.length === 0 ? (
                   <tr>
-                    <td colSpan={COLUMN_COUNT} className="py-10 text-center text-sm text-[#4b4d52]">
-                      <p>조건에 맞는 기록이 없습니다.</p>
-                      {view.isFiltered && (
-                        <button
-                          type="button"
-                          onClick={() => view.handleChangeFilter(EMPTY_AUDIT_FILTER)}
-                          className="mt-2 cursor-pointer text-sm font-semibold text-[#4b4d52] underline-offset-2 hover:text-slate-900 hover:underline"
-                        >
-                          필터 초기화
-                        </button>
+                    <td colSpan={COLUMN_COUNT}>
+                      {view.isFiltered ? (
+                        <EmptyState
+                          variant="filtered"
+                          title="조건에 맞는 기록이 없습니다."
+                          onReset={() => view.handleChangeFilter(EMPTY_AUDIT_FILTER)}
+                        />
+                      ) : (
+                        <EmptyState variant="table" title="등록된 기록이 없습니다." />
                       )}
                     </td>
                   </tr>

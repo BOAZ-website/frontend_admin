@@ -1,4 +1,5 @@
 import type { AccountHolder, LeaderGroup } from '@/entities/admin-account/model/types';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { ID_CHIP, TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
 import { trackLabelOf } from '@/entities/track/model/track';
 
@@ -57,8 +58,8 @@ export function GroupLeaderTable({ holders, onOpen }: GroupLeaderTableProps) {
           {holders.length === 0 ? (
             <tbody>
               <tr>
-                <td colSpan={COLUMNS.length} className="py-10 text-center text-sm text-[#4b4d52]">
-                  그룹을 맡은 사람이 없습니다.
+                <td colSpan={COLUMNS.length}>
+                  <EmptyState variant="table" title="그룹을 맡은 사람이 없습니다." />
                 </td>
               </tr>
             </tbody>

@@ -1,13 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import {
-  Check,
-  ChevronDown,
-  ChevronUp,
-  GripVertical,
-  MoreHorizontal,
-  Plus,
-  Search,
-} from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, GripVertical, MoreHorizontal, Plus } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
@@ -703,7 +696,16 @@ export function FaqSection() {
           <div className="overflow-hidden rounded-md border border-slate-200 bg-white">
             {tableHeader}
             {filteredFaqs.length === 0 ? (
-              <EmptyState reset={resetFilters} showReset={hasFilters} />
+              hasFilters ? (
+                <EmptyState
+                  variant="filtered"
+                  title="조건에 맞는 FAQ가 없습니다."
+                  description="검색어나 필터 조건을 변경해 보세요."
+                  onReset={resetFilters}
+                />
+              ) : (
+                <EmptyState variant="table" title="등록된 FAQ가 없습니다." />
+              )
             ) : (
               <div className="divide-y divide-slate-200">
                 {/* 같은 카테고리는 카테고리 칸 하나로 합치고, 그 오른쪽에서 FAQ마다 행을 나눈다. */}
@@ -984,23 +986,5 @@ function IconButton({
     >
       {children}
     </button>
-  );
-}
-
-function EmptyState({ reset, showReset }: { reset: () => void; showReset: boolean }) {
-  return (
-    <div className="flex flex-col items-center py-14 text-center">
-      <Search size={28} className="text-slate-300" />
-      <p className="mt-3 text-sm font-semibold text-slate-700">조건에 맞는 FAQ가 없습니다.</p>
-      <p className="mt-1 text-xs text-slate-500">검색어나 필터 조건을 변경해 보세요.</p>
-      {showReset && (
-        <button
-          onClick={reset}
-          className="mt-4 rounded-sm border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-        >
-          검색 조건 초기화
-        </button>
-      )}
-    </div>
   );
 }

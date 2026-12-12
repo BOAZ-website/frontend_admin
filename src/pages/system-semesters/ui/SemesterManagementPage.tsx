@@ -4,6 +4,7 @@ import type { Season } from '@/entities/cohort/model/season';
 import { useSeasons } from '@/entities/cohort/model/useSeasons';
 import { PAGE_LABELS } from '@/shared/config/pageLabels';
 import { confirmLeave } from '@/shared/lib/leaveGuard';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { SplitListItem, SplitView } from '@/shared/ui/SplitView';
 import { PageLoadingState } from '@/widgets/page-loading/ui/PageLoadingState';
@@ -176,7 +177,7 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
           <div key={group.status} className="space-y-2">
             <p className={GROUP_TITLE}>{group.label}</p>
             {items.length === 0 ? (
-              <p className="px-1 text-xs text-slate-500">{group.empty}</p>
+              <EmptyState variant="group" title={group.empty} />
             ) : (
               items.map((s) => (
                 <SplitListItem

@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 
 import { isInBaseOf } from '@/entities/admin-account/model/catalog';
 import type { PermissionCatalog } from '@/entities/admin-account/model/types';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { O_MARK, TABLE_BOX, TH_CLASS } from '@/shared/ui/systemStyles';
 
@@ -106,8 +107,8 @@ export function PermissionMatrix({ catalog }: { catalog: PermissionCatalog }) {
               ))}
               {catalog.groups.length === 0 && (
                 <tr>
-                  <td colSpan={columnCount} className="py-8 text-center text-sm text-[#4b4d52]">
-                    권한 정보가 없습니다.
+                  <td colSpan={columnCount}>
+                    <EmptyState variant="table" title="등록된 권한 정보가 없습니다." />
                   </td>
                 </tr>
               )}

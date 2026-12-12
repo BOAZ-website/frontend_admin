@@ -8,6 +8,7 @@ import { passwordResetBlockReasonOf } from '@/entities/admin-account/model/passw
 import { useHostsPageData } from '@/pages/attendance-hosts/model/useHostsPageData';
 import { buildAccountDelivery } from '@/features/account-delivery/model/accountDeliveryMessages';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { CreateButton } from '@/shared/ui/CreateButton';
@@ -584,11 +585,11 @@ export function HostsPage({
                   <tbody className="divide-y divide-slate-200 font-sans">
                     {visibleRows.length === 0 ? (
                       <tr>
-                        <td
-                          colSpan={columnCount}
-                          className="py-8 text-center text-sm text-[#4b4d52]"
-                        >
-                          진행 중인 {categoryLabel} 그룹이 없습니다.
+                        <td colSpan={columnCount}>
+                          <EmptyState
+                            variant="table"
+                            title={`진행 중인 ${categoryLabel} 그룹이 없습니다.`}
+                          />
                         </td>
                       </tr>
                     ) : (

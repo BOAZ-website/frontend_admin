@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { CommonWeekDto, SemesterActivity } from '@/entities/cohort/model/dto';
 import type { Season } from '@/entities/cohort/model/season';
 import { monthDayOf } from '@/shared/lib/date';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { Table, TableBody, TableHead, Td, Th, Tr } from '@/shared/ui/table/Table';
 
 import { activityRowsOf, calendarMarksOf } from '../model/calendarMarks';
@@ -80,7 +81,9 @@ export function SemesterSummaryTable({ season, form, renderVoidCell }: SemesterS
               <TableBody>
                 {rows.length === 0 && (
                   <Tr className={ROW_HEIGHT}>
-                    <Td colSpan={columns.length}>정한 활동 없음</Td>
+                    <Td colSpan={columns.length} isWrapped>
+                      <EmptyState variant="table" title="정한 활동이 없습니다." />
+                    </Td>
                   </Tr>
                 )}
                 {rows.map(({ activity, first, last }, index) => {
