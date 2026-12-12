@@ -65,10 +65,20 @@ test('전화번호: 01로 시작하는 숫자 10~11자리만, 하이픈은 거�
   }
 });
 
-test('기수: 1 이상의 정수', () => {
+test('기수: 1 이상의 안전한 정수', () => {
   assert.equal(validateCohort('1'), null);
   assert.equal(validateCohort('28'), null);
-  for (const value of ['', '0', '-1', '1.5', '2a', ' 2']) {
+  assert.equal(validateCohort('9007199254740991'), null);
+  for (const value of [
+    '',
+    '0',
+    '-1',
+    '1.5',
+    '2a',
+    ' 2',
+    '99999999999999999999',
+    '9007199254740993',
+  ]) {
     assert.equal(validateCohort(value), COHORT_ERROR, value);
   }
 });

@@ -32,9 +32,11 @@ export function validatePhone(value: string): string | null {
   return PHONE_PATTERN.test(value) ? null : PHONE_ERROR;
 }
 
-/** 1 이상의 정수. */
+/** 1 이상의 안전한 정수(`Number.isSafeInteger`). 20자리 같은 값은 숫자로 바꾸면 부정확해져 막는다. */
 export function validateCohort(value: string): string | null {
-  return COHORT_PATTERN.test(value) && Number(value) >= 1 ? null : COHORT_ERROR;
+  return COHORT_PATTERN.test(value) && Number.isSafeInteger(Number(value)) && Number(value) >= 1
+    ? null
+    : COHORT_ERROR;
 }
 
 export function stripHyphens(value: string): string {
