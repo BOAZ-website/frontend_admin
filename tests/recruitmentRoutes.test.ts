@@ -20,13 +20,14 @@ const seed = `${read('seed.sql')}\n${read('event-seed.sql')}`;
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-// 시드: 공고 1번(28기, 문항 6개·지원자 있음), 2번(27기, 문항·지원자 없음).
+// 시드: 공고 1번(28기, 문항 6개·지원자 있음), 2번(27기, 문항·지원자 없음), 3번(29기, 지금 모집 중, 문항 6개·지원자 없음).
 // 문항 1~3·5·6번은 답변이 있고 4번(분석2)은 답변이 없다.
 const BASE = '/api/v1/admin/recruitment';
 const MASTER_ID = 1;
 const HOST_ID = 101;
 const TERM_28 = 1;
 const TERM_27 = 2;
+const TERM_29 = 3;
 const QUESTION_WITH_ANSWER = 1;
 const QUESTION_WITHOUT_ANSWER = 4;
 
@@ -52,7 +53,7 @@ function expectApiError(work: () => unknown, status: number, code: string) {
 }
 
 const newRecruitment = {
-  term: 29,
+  term: 30,
   start_date: '2027-01-04T00:00:00',
   end_date: '2027-01-27T23:59:59',
   schedule: [{ step: '서류 모집', start: '2027-01-04', end: '2027-01-27', sequence: 1 }],
@@ -77,12 +78,14 @@ test('공고 목록은 기수가 큰 순서이고, 접수 기간이 지난 공�
 
   assert.deepEqual(
     list.map((item) => item.term),
-    [28, 27],
+    [29, 28, 27],
   );
-  assert.equal(list[0].recruitment_id, TERM_28);
-  assert.equal(list[0].is_active, false);
-  assert.equal(list[0].start_date, '2026-08-01T00:00:00');
-  assert.equal(Array.isArray(list[0].schedule), true);
+  assert.equal(list[0].recruitment_id, TERM_29);
+  assert.equal(list[0].is_active, true);
+  const term28 = list.find((item) => item.recruitment_id === TERM_28);
+  assert.equal(term28?.is_active, false);
+  assert.equal(term28?.start_date, '2026-08-01T00:00:00');
+  assert.equal(Array.isArray(term28?.schedule), true);
 });
 
 test('공고를 등록하면 새 ID를 돌려주고 목록에 보인다. 홍보 책자 주소가 없으면 키가 빠진다', async () => {
@@ -91,7 +94,7 @@ test('공고를 등록하면 새 ID를 돌려주고 목록에 보인다. 홍보 
   const created = call<{ recruitment_id: number }>('POST', BASE, newRecruitment);
 
   const found = recruitments().find((item) => item.recruitment_id === created.recruitment_id);
-  assert.equal(found?.term, 29);
+  assert.equal(found?.term, 30);
   assert.deepEqual(found?.schedule, newRecruitment.schedule);
   assert.equal(found && 'brochure_url' in found, false);
 });
@@ -154,7 +157,7 @@ test('달력에 없는 날짜나 범위를 벗어난 시각은 400 INVALID_INPUT
   );
   call('POST', BASE, {
     ...newRecruitment,
-    term: 30,
+    term: 31,
     start_date: '2028-02-29T00:00:00',
     end_date: '2028-03-10T23:59:59',
   });
@@ -218,7 +221,7 @@ test('문항이나 지원자가 있는 공고는 삭제가 400 RECRUITMENT_HAS_R
 
   assert.deepEqual(
     recruitments().map((item) => item.term),
-    [28],
+    [29, 28],
   );
 });
 
