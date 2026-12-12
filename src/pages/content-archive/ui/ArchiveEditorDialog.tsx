@@ -39,6 +39,7 @@ import {
 
 /** 저장할 때 틀린 칸이 여럿이면 위에서 아래 순서로 첫 칸에 포커스를 둔다. [오류 키, 칸 id의 끝 이름] */
 const FOCUS_ORDER = [
+  ['image', 'image'],
   ['title', 'title'],
   ['term', 'term'],
   ['track', 'track'],
@@ -125,9 +126,9 @@ export function ArchiveEditorDialog({
       initialContentDate: initialForm.contentDate,
     });
     setSubmitErrors(found);
-    const firstInvalid = FOCUS_ORDER.find(([key]) => found[key]);
-    if (firstInvalid) {
-      document.getElementById(id(firstInvalid[1]))?.focus();
+    if (Object.values(found).some(Boolean)) {
+      const firstInvalid = FOCUS_ORDER.find(([key]) => found[key]);
+      if (firstInvalid) document.getElementById(id(firstInvalid[1]))?.focus();
       return;
     }
     setIsSaving(true);
@@ -228,11 +229,11 @@ export function ArchiveEditorDialog({
               // 백엔드에 이미지만 지우는 요청이 없어 삭제는 두지 않고, 누르면 새 파일을 고른다.
               <button
                 type="button"
+                id={id('image')}
                 onClick={() => fileInputRef.current?.click()}
                 aria-label="대표 이미지 변경"
-                aria-invalid={errors.image ? true : undefined}
                 aria-describedby={errors.image ? id('image-error') : undefined}
-                className="group relative block w-full cursor-pointer overflow-hidden rounded-md border border-slate-200 bg-slate-100"
+                className={`group relative block w-full cursor-pointer overflow-hidden rounded-md border bg-slate-100 ${errors.image ? 'border-red-600' : 'border-slate-200'}`}
               >
                 <img
                   src={form.imageUrl}
@@ -247,10 +248,10 @@ export function ArchiveEditorDialog({
             ) : (
               <button
                 type="button"
+                id={id('image')}
                 onClick={() => fileInputRef.current?.click()}
-                aria-invalid={errors.image ? true : undefined}
                 aria-describedby={errors.image ? id('image-error') : undefined}
-                className="group flex aspect-video w-full cursor-pointer flex-col items-center justify-center gap-2.5 rounded-md border border-slate-200 bg-slate-100 text-sm text-slate-600 transition-colors hover:border-slate-300"
+                className={`group flex aspect-video w-full cursor-pointer flex-col items-center justify-center gap-2.5 rounded-md border bg-slate-100 text-sm text-slate-600 transition-colors ${errors.image ? 'border-red-600' : 'border-slate-200 hover:border-slate-300'}`}
               >
                 {/* 출결 입력 화면의 사진 등록 영역과 같은 모양. */}
                 <Camera size={26} strokeWidth={1.4} aria-hidden="true" className="text-slate-400" />

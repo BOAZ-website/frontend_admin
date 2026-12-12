@@ -94,11 +94,15 @@ export function PostsTab({ state, onToast, onPreview }: PostsTabProps) {
     setDraft(next);
   };
 
-  /** 한 칸을 고치면 그 칸의 오류만 지운다. */
+  /** 한 칸을 고치면 그 칸의 오류만 지운다. 시작일을 고치면 마감일의 앞뒤 순서 오류도 지운다. */
   const edit = (field: PostField, patch: Partial<PostDraft>) => {
     if (!draft) return;
     setDraft({ ...draft, ...patch });
-    setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setErrors((prev) => ({
+      ...prev,
+      [field]: undefined,
+      ...(field === 'startDate' ? { endDate: undefined } : {}),
+    }));
   };
 
   const openNew = () => {
@@ -316,7 +320,7 @@ export function PostsTab({ state, onToast, onPreview }: PostsTabProps) {
               onChange={(event) => edit('term', { term: event.target.value })}
               aria-invalid={Boolean(errors.term)}
               aria-describedby="post-term-error"
-              className={FIELD_INPUT}
+              className={`${FIELD_INPUT} ${errors.term ? 'border-red-600!' : ''}`}
             />
             <FieldError id="post-term-error" error={errors.term} />
           </div>
@@ -332,7 +336,7 @@ export function PostsTab({ state, onToast, onPreview }: PostsTabProps) {
                 onChange={(event) => edit('startDate', { startDate: event.target.value })}
                 aria-invalid={Boolean(errors.startDate)}
                 aria-describedby="post-start-error"
-                className={FIELD_INPUT}
+                className={`${FIELD_INPUT} ${errors.startDate ? 'border-red-600!' : ''}`}
               />
               <FieldError id="post-start-error" error={errors.startDate} />
             </div>
@@ -347,7 +351,7 @@ export function PostsTab({ state, onToast, onPreview }: PostsTabProps) {
                 onChange={(event) => edit('endDate', { endDate: event.target.value })}
                 aria-invalid={Boolean(errors.endDate)}
                 aria-describedby="post-end-error"
-                className={FIELD_INPUT}
+                className={`${FIELD_INPUT} ${errors.endDate ? 'border-red-600!' : ''}`}
               />
               <FieldError id="post-end-error" error={errors.endDate} />
             </div>

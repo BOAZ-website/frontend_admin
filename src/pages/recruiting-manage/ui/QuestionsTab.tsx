@@ -88,12 +88,12 @@ const newDraft = (category: QuestionCategory): QuestionDraft => ({
 type QuestionField = 'label' | 'content' | 'limitLength' | 'columns';
 type QuestionErrors = Partial<Record<QuestionField, string>>;
 
-/** 오류가 났을 때 포커스를 옮길 칸. 위에서 아래 순서다. 열 편집기는 안쪽 첫 입력(또는 추가 버튼)으로 간다. */
-const QUESTION_FIELD_SELECTORS: Record<QuestionField, string> = {
-  label: '#question-label',
-  content: '#question-content',
-  limitLength: '#question-limit',
-  columns: '#question-columns input, #question-columns button',
+/** 오류가 났을 때 포커스를 옮길 칸. 위에서 아래 순서다. 앞쪽 선택자부터 찾는다: 열 편집기는 첫 입력, 입력이 하나도 없으면 추가 버튼. */
+const QUESTION_FIELD_SELECTORS: Record<QuestionField, string[]> = {
+  label: ['#question-label'],
+  content: ['#question-content'],
+  limitLength: ['#question-limit'],
+  columns: ['#question-columns input', '#question-columns button'],
 };
 
 /** 입력값을 칸마다 검사한다. 틀린 칸이 없으면 빈 객체. 라벨·순서 번호 중복은 서버가 막는다. */
@@ -156,7 +156,13 @@ function NameListEditor({
         <span className="text-xs font-semibold text-slate-500">
           {label} ({names.length}개)
         </span>
-        <Btn size="xs" variant="outline" onClick={() => onChange([...names, ''])}>
+        <Btn
+          size="xs"
+          variant="outline"
+          onClick={() => onChange([...names, ''])}
+          // 입력칸이 하나도 없을 때는 이 버튼이 오류 문구를 대신 읽어 준다.
+          aria-describedby={id && error && names.length === 0 ? `${id}-error` : undefined}
+        >
           <Plus size={12} /> {label} 추가
         </Btn>
       </div>
@@ -170,7 +176,7 @@ function NameListEditor({
             aria-label={`${label} ${index + 1}`}
             aria-invalid={Boolean(error)}
             aria-describedby={id ? `${id}-error` : undefined}
-            className={FIELD_INPUT}
+            className={`${FIELD_INPUT} ${error ? 'border-red-600!' : ''}`}
           />
           <button
             type="button"
@@ -239,7 +245,13 @@ export function QuestionsTab({
       (field) => found[field],
     );
     if (firstInvalid) {
-      document.querySelector<HTMLElement>(QUESTION_FIELD_SELECTORS[firstInvalid])?.focus();
+      for (const selector of QUESTION_FIELD_SELECTORS[firstInvalid]) {
+        const target = document.querySelector<HTMLElement>(selector);
+        if (target) {
+          target.focus();
+          break;
+        }
+      }
       return;
     }
     const orderNum =
@@ -493,7 +505,7 @@ export function QuestionsTab({
                 onChange={(event) => edit('label', { label: event.target.value })}
                 aria-invalid={Boolean(errors.label)}
                 aria-describedby="question-label-error"
-                className={FIELD_INPUT}
+                className={`${FIELD_INPUT} ${errors.label ? 'border-red-600!' : ''}`}
               />
               <FieldError id="question-label-error" error={errors.label} />
             </div>
@@ -509,7 +521,7 @@ export function QuestionsTab({
               onChange={(event) => edit('content', { content: event.target.value })}
               aria-invalid={Boolean(errors.content)}
               aria-describedby="question-content-error"
-              className={`${FIELD_INPUT} h-auto py-2`}
+              className={`${FIELD_INPUT} h-auto py-2 ${errors.content ? 'border-red-600!' : ''}`}
             />
             <FieldError id="question-content-error" error={errors.content} />
           </div>
@@ -534,7 +546,11 @@ export function QuestionsTab({
                 value={draft.type}
                 onChange={(event) => {
                   const type = QUESTION_TYPES.find((t) => t === event.target.value);
-                  if (type) setDraft({ ...draft, type });
+                  if (type) {
+                    setDraft({ ...draft, type });
+                    // 바뀐 유형에 없는 칸의 오류가 남지 않게 한다.
+                    setErrors((prev) => ({ ...prev, limitLength: undefined, columns: undefined }));
+                  }
                 }}
                 className={FIELD_INPUT}
               >
@@ -558,7 +574,7 @@ export function QuestionsTab({
                   onChange={(event) => edit('limitLength', { limitLength: event.target.value })}
                   aria-invalid={Boolean(errors.limitLength)}
                   aria-describedby="question-limit-error"
-                  className={FIELD_INPUT}
+                  className={`${FIELD_INPUT} ${errors.limitLength ? 'border-red-600!' : ''}`}
                 />
                 <FieldError id="question-limit-error" error={errors.limitLength} />
               </div>

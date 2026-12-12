@@ -14,7 +14,7 @@ const FORMAT_RULES: readonly {
 }[] = [
   { matches: (label) => label.includes('기수'), errorOf: validateCohort },
   {
-    matches: (label) => ['전화', '연락', '핸드폰', '휴대폰'].some((word) => label.includes(word)),
+    matches: (label) => ['전화', '연락처', '핸드폰', '휴대폰'].some((word) => label.includes(word)),
     errorOf: validatePhone,
   },
   {

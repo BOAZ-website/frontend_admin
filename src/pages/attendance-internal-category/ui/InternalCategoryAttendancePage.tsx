@@ -5125,7 +5125,7 @@ export function InternalCategoryAttendancePage({
                     autoFocus
                     aria-invalid={Boolean(newStudyNameError)}
                     aria-describedby="new-study-name-error"
-                    className="w-full rounded-sm border border-slate-200 bg-slate-50 px-3 py-2 font-normal text-slate-900 outline-none transition-colors focus:bg-white"
+                    className={`w-full rounded-sm border bg-slate-50 px-3 py-2 font-normal text-slate-900 outline-none transition-colors focus:bg-white ${newStudyNameError ? 'border-red-600' : 'border-slate-200'}`}
                   />
                   <FieldError id="new-study-name-error" error={newStudyNameError} />
                 </div>

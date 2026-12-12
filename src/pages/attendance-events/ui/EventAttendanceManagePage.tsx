@@ -587,8 +587,8 @@ export function EventAttendanceManagePage({
   const [showQuickAddDrawer, setShowQuickAddDrawer] = useState(false);
   // 추가를 한 번 눌렀는지. 이름을 비워 둔 안내는 그 뒤부터 보여 준다(형식 오류는 입력하는 대로 보여 준다).
   const [hasTriedQuickAdd, setHasTriedQuickAdd] = useState(false);
-  /** 행사명을 비우고 저장하려던 행사의 id. 그 행사의 행사명이 여전히 비어 있는 동안만 오류를 보인다. */
-  const [titleErrorEventId, setTitleErrorEventId] = useState<string | null>(null);
+  /** 행사명을 비우고 저장하려 했는지. 행사명을 고치거나 창을 닫으면 지운다. */
+  const [titleError, setTitleError] = useState(false);
   const [quickAdd, setQuickAdd] = useState({
     isExternal: false,
     name: '',
@@ -2002,15 +2002,17 @@ export function EventAttendanceManagePage({
     setEditingEvent({ ...e });
   }
 
-  const isTitleInvalid =
-    editingEvent !== null && titleErrorEventId === editingEvent.id && !editingEvent.title.trim();
+  function closeEventDialog() {
+    setTitleError(false);
+    setEditingEvent(null);
+  }
 
   function handleSaveEvent() {
     if (!editingEvent) {
       return;
     }
     if (eventModalType !== 'COLUMNS_ONLY' && !editingEvent.title.trim()) {
-      setTitleErrorEventId(editingEvent.id);
+      setTitleError(true);
       document.getElementById('event-title')?.focus();
       return;
     }
@@ -2067,7 +2069,7 @@ export function EventAttendanceManagePage({
         });
       }
     }
-    setEditingEvent(null);
+    closeEventDialog();
   }
 
   function handleDeleteEvent(evtId: string, title: string) {
@@ -3588,7 +3590,7 @@ export function EventAttendanceManagePage({
               </h3>
               <button
                 type="button"
-                onClick={() => setEditingEvent(null)}
+                onClick={closeEventDialog}
                 className={MODAL_CLOSE_BTN}
                 aria-label="창 닫기"
               >
@@ -3607,16 +3609,17 @@ export function EventAttendanceManagePage({
                     <input
                       id="event-title"
                       value={editingEvent.title}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        setTitleError(false);
                         setEditingEvent((prev) =>
                           prev ? { ...prev, title: e.target.value } : null,
-                        )
-                      }
-                      aria-invalid={isTitleInvalid}
-                      aria-describedby="event-title-error"
-                      className={isTitleInvalid ? FIELD_INPUT_ERROR : FIELD_INPUT}
+                        );
+                      }}
+                      aria-invalid={titleError}
+                      aria-describedby={titleError ? 'event-title-error' : undefined}
+                      className={titleError ? FIELD_INPUT_ERROR : FIELD_INPUT}
                     />
-                    {isTitleInvalid && (
+                    {titleError && (
                       <FieldError id="event-title-error" error="행사명을 입력해 주세요." />
                     )}
                   </div>
@@ -3884,11 +3887,7 @@ export function EventAttendanceManagePage({
             </div>
 
             <div className="flex justify-end gap-2 pt-3.5 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setEditingEvent(null)}
-                className={MODAL_CANCEL_BTN}
-              >
+              <button type="button" onClick={closeEventDialog} className={MODAL_CANCEL_BTN}>
                 취소
               </button>
               <button type="button" onClick={handleSaveEvent} className={MODAL_CONFIRM_BTN}>

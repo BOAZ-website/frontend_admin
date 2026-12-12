@@ -303,7 +303,7 @@ export function ReviewsSection() {
                   aria-describedby="review-name-error"
                   maxLength={NAME_MAX}
                   placeholder="이름 입력"
-                  className={FIELD_INPUT}
+                  className={`${FIELD_INPUT} ${errors.name ? 'border-red-600!' : ''}`}
                 />
               </FormField>
               <FormField
@@ -328,7 +328,7 @@ export function ReviewsSection() {
                   aria-invalid={Boolean(errors.term)}
                   aria-describedby="review-term-error"
                   placeholder="기수 입력"
-                  className={FIELD_INPUT}
+                  className={`${FIELD_INPUT} ${errors.term ? 'border-red-600!' : ''}`}
                 />
               </FormField>
             </div>
@@ -346,7 +346,7 @@ export function ReviewsSection() {
                   setEditingReview((prev) => (prev ? { ...prev, track } : null));
                   clearError('track');
                 }}
-                buttonClassName={`${EDIT_SELECT_BUTTON} ${editingReview.track ? 'text-slate-900!' : 'text-slate-500!'}`}
+                buttonClassName={`${EDIT_SELECT_BUTTON} ${editingReview.track ? 'text-slate-900!' : 'text-slate-500!'} ${errors.track ? 'border-red-600!' : ''}`}
               />
             </FormField>
 
@@ -376,7 +376,7 @@ export function ReviewsSection() {
                 aria-describedby="review-content-error"
                 placeholder="후기 입력"
                 rows={5}
-                className="block w-full resize-none rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed text-slate-900 outline-none transition-colors placeholder:text-slate-500 hover:border-slate-300"
+                className={`block w-full resize-none rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed text-slate-900 outline-none transition-colors placeholder:text-slate-500 hover:border-slate-300 ${errors.content ? 'border-red-600!' : ''}`}
               />
             </FormField>
           </div>
