@@ -691,7 +691,6 @@ export default function App() {
                         ? 'leads'
                         : 'posts'
               }
-              onTabChange={(pageId) => setActivePage(pageId as ActivePage)}
             />
           )}
 

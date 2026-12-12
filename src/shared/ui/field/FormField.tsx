@@ -2,8 +2,11 @@ import type { ReactNode } from 'react';
 
 import { EDIT_FIELD_LABEL } from '@/shared/ui/systemStyles';
 
-/** 칸 아래 오류 문구. 문구가 없어도 한 줄 높이를 잡아 둬서, 오류가 뜰 때 아래 칸이 밀리지 않는다. */
-const FIELD_ERROR = 'mt-1 min-h-[1lh] text-xs text-red-600';
+/**
+ * 칸 아래 오류 문구. 오류가 있을 때만 그린다. 빈 줄을 늘 잡아 두면 칸마다 한 줄씩 창이 길어져,
+ * 칸이 많은 창(지원서 문항)은 화면보다 길어진다. 대신 오류가 뜰 때 아래 칸이 한 줄 밀린다.
+ */
+const FIELD_ERROR = 'mt-1 text-xs text-red-600';
 
 interface FormFieldProps {
   label: string;
@@ -31,9 +34,11 @@ export function FormField({
         {label} {isRequired && <span className="font-bold text-slate-400">*</span>}
       </Label>
       {children}
-      <p id={errorId} className={FIELD_ERROR}>
-        {error}
-      </p>
+      {error && (
+        <p id={errorId} className={FIELD_ERROR}>
+          {error}
+        </p>
+      )}
     </div>
   );
 }

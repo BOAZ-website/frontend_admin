@@ -3,7 +3,7 @@
  */
 import type { QuestionChange } from '@/entities/recruitment/model/useQuestions';
 import type { Question, QuestionCategory, Recruitment } from '@/entities/recruitment/model/types';
-import { getTrackFullLabel } from '@/entities/track/model/track';
+import { getTrackFullLabel, getTrackLabel } from '@/entities/track/model/track';
 
 /** 문항 분류 이름. 공고 기수로 부문 이름을 고른다(28기부터 분석은 AI). */
 export const categoryLabelOf = (category: QuestionCategory, term: number | null): string =>
@@ -16,18 +16,6 @@ export const CATEGORY_ORDER: readonly QuestionCategory[] = [
   'ENGINEERING',
   'VISUALIZATION',
 ];
-
-/** 모집 예정 · 모집 진행 중 · 모집 마감. API에 값이 없어 접수 기간으로 계산한다. */
-export type RecruitmentStatus = 'UPCOMING' | 'ACTIVE' | 'CLOSED';
-
-/** now는 한국 시각 'YYYY-MM-DDTHH:mm:ss'(shared/lib/date.ts의 kstDateTime). 같은 형식끼리라 문자열로 비교한다. */
-export function recruitmentStatusOf(
-  recruitment: Pick<Recruitment, 'start_date' | 'end_date'>,
-  now: string,
-): RecruitmentStatus {
-  if (now < recruitment.start_date) return 'UPCOMING';
-  return now <= recruitment.end_date ? 'ACTIVE' : 'CLOSED';
-}
 
 /** 날짜 입력값('YYYY-MM-DD')을 접수 시작(0시) 또는 마감(23시 59분 59초) 일시로 바꾼다. */
 export function toDateTime(date: string, edge: 'start' | 'end'): string {
@@ -53,26 +41,36 @@ export function changedPeriod(
   };
 }
 
-/** 전형 일정 한 단계. 서버는 이 모양을 검사하지 않으므로 화면이 정한 키 이름이다. */
+/**
+ * 전형 일정 한 단계. 서버는 이 모양을 검사하지 않으므로, 공식 사이트(frontend entities/recruitment ScheduleStep)와
+ * 백엔드 예시 데이터(data.sql)가 쓰는 모양에 맞춘다. 날짜는 'YYYY-MM-DD', 하루짜리 단계는 end가 없어도 된다.
+ */
 export interface ScheduleStep {
   step: string;
-  startDate: string;
-  endDate: string;
+  start: string;
+  end?: string;
+  sequence: number;
 }
 
-const isScheduleStep = (value: unknown): value is ScheduleStep =>
-  typeof value === 'object' &&
-  value !== null &&
-  ['step', 'startDate', 'endDate'].every((key) => typeof Reflect.get(value, key) === 'string');
+const isScheduleStep = (value: unknown): value is ScheduleStep => {
+  if (typeof value !== 'object' || value === null) return false;
+  const end: unknown = Reflect.get(value, 'end');
+  return (
+    typeof Reflect.get(value, 'step') === 'string' &&
+    typeof Reflect.get(value, 'start') === 'string' &&
+    (end === undefined || typeof end === 'string') &&
+    typeof Reflect.get(value, 'sequence') === 'number'
+  );
+};
 
 /**
  * 공고 등록 때 접수 기간으로 만드는 전형 단계 이름. 접수 기간 수정 때 이 이름으로 단계를 찾는다.
  * 전형 일정 편집(POST-06)에서 단계 이름 변경이나 삭제를 허용하면 식별 방식을 다시 정한다.
  */
-export const DOCUMENT_STEP = '서류 접수';
+export const DOCUMENT_STEP = '서류 모집';
 
 /**
- * 접수 기간을 바꿀 때 전형 일정의 '서류 접수' 단계 날짜도 맞춘다. 서버가 schedule 배열을 통째로 교체하므로
+ * 접수 기간을 바꿀 때 전형 일정의 '서류 모집' 단계 날짜도 맞춘다. 서버가 schedule 배열을 통째로 교체하므로
  * 다른 단계와 화면이 모르는 항목은 그대로 두고, 없는 단계는 만들지 않는다. 원본은 바꾸지 않는다.
  */
 export function syncDocumentStep(
@@ -81,7 +79,9 @@ export function syncDocumentStep(
   endDate: string,
 ): unknown[] {
   return schedule.map((item) =>
-    isScheduleStep(item) && item.step === DOCUMENT_STEP ? { ...item, startDate, endDate } : item,
+    isScheduleStep(item) && item.step === DOCUMENT_STEP
+      ? { ...item, start: startDate, end: endDate }
+      : item,
   );
 }
 
@@ -106,9 +106,177 @@ export function periodUpdateOf(
   };
 }
 
-/** 서버가 준 전형 일정 중 화면에 그릴 수 있는 항목만 고른다. */
+/**
+ * 등록·수정 창에서 날짜를 받는 전형 단계. 공식 사이트 모집 일정 순서다. 서류 모집은 접수 기간으로 정하고,
+ * 나머지는 시작일을 비우면 일정에서 뺀다.
+ * shortcut: 단계 이름이 고정이다. REC-API-2에서 단계를 운영진이 정하기로 하면 단계 추가·삭제 입력으로 바꾼다.
+ */
+export const RECRUIT_STEPS = ['서류 합격 발표', '면접', '최종 합격 발표'] as const;
+/** 합격 뒤 활동 일정. 백엔드는 모집 단계와 같은 schedule 배열에 이어서 저장한다. */
+export const EVENT_STEPS = ['OT', '컨퍼런스'] as const;
+export const EXTRA_STEPS = [...RECRUIT_STEPS, ...EVENT_STEPS] as const;
+export type ExtraStep = (typeof EXTRA_STEPS)[number];
+/** 날짜 하나만 받는 단계. 지금까지 이틀 이상 열린 적이 없다. 나머지(면접)는 기간으로 받는다. */
+const SINGLE_DAY_STEPS: readonly ExtraStep[] = [
+  '서류 합격 발표',
+  '최종 합격 발표',
+  'OT',
+  '컨퍼런스',
+];
+export const isSingleDayStep = (name: ExtraStep): boolean => SINGLE_DAY_STEPS.includes(name);
+
+/** 단계 하나의 입력값. 'YYYY-MM-DD' 또는 빈 문자열. 끝일이 비면 하루짜리 단계다. */
+export interface StepDates {
+  start: string;
+  end: string;
+}
+
+const isExtraStep = (step: string): step is ExtraStep => EXTRA_STEPS.some((name) => name === step);
+
+/** 저장된 일정에서 창에 채울 단계별 날짜. 없는 단계는 빈 칸이다. */
+export function stepDatesOf(schedule: readonly unknown[]): Record<ExtraStep, StepDates> {
+  const dates = Object.fromEntries(EXTRA_STEPS.map((name) => [name, { start: '', end: '' }]));
+  for (const step of scheduleStepsOf(schedule)) {
+    if (!isExtraStep(step.step)) continue;
+    dates[step.step] = {
+      start: step.start,
+      // 하루짜리 단계는 종료일 칸이 없으므로 저장된 종료일을 버린다(다음 저장에서 end가 빠진다).
+      end: step.end && step.end !== step.start && !isSingleDayStep(step.step) ? step.end : '',
+    };
+  }
+  return dates as Record<ExtraStep, StepDates>;
+}
+
+/** 기간(시작일 ~ 종료일) 입력 오류. target은 빨간 테두리를 그릴 칸이다. */
+export interface RangeError {
+  message: string;
+  target: 'start' | 'end' | 'both';
+}
+
+const DATE_EMPTY_ERROR = '날짜를 입력해 주세요.';
+
+/** 기간의 두 칸. */
+export type RangePart = 'start' | 'end';
+
+/**
+ * 기간 한 칸의 오류. 없으면 null. 문구는 target 칸 바로 아래(칸 너비 10rem)에 보이므로 짧게 쓴다.
+ * 필수가 아닌 기간은 두 날짜를 모두 비울 수 있고, 종료일만 비우면 하루짜리로 저장한다.
+ * 종료일이 시작일보다 앞서면 마지막으로 고친 칸(lastEdited)에 오류를 단다. 모르면 종료일에 단다.
+ */
+export function rangeError(
+  start: string,
+  end: string,
+  isRequired: boolean,
+  lastEdited: RangePart = 'end',
+): RangeError | null {
+  if (isRequired) {
+    if (!start && !end) return { message: DATE_EMPTY_ERROR, target: 'both' };
+    if (!end) return { message: DATE_EMPTY_ERROR, target: 'end' };
+  }
+  if (!start && (isRequired || end)) return { message: DATE_EMPTY_ERROR, target: 'start' };
+  if (end && end < start) {
+    return lastEdited === 'start'
+      ? { message: '종료일 이전이어야 합니다.', target: 'start' }
+      : { message: '시작일 이후여야 합니다.', target: 'end' };
+  }
+  return null;
+}
+
+/** 단계별 날짜 입력 오류. 오류 없는 단계는 키가 없다. lastEdited는 단계마다 마지막으로 고친 칸이다. */
+export function stepDatesErrors(
+  dates: Record<ExtraStep, StepDates>,
+  lastEdited: Partial<Record<ExtraStep, RangePart>> = {},
+): Partial<Record<ExtraStep, RangeError>> {
+  const errors: Partial<Record<ExtraStep, RangeError>> = {};
+  for (const name of EXTRA_STEPS) {
+    const error = rangeError(dates[name].start, dates[name].end, false, lastEdited[name]);
+    if (error) errors[name] = error;
+  }
+  return errors;
+}
+
+/**
+ * 글자가 날짜로 맞지 않는 칸(document는 서류 모집 기간). 날짜 칸은 잘못 친 글자를 ''로 넘기므로
+ * 화면이 따로 들고 있다가 저장을 막는다. 막지 않으면 그 단계가 빈 값으로 저장돼 일정에서 빠진다.
+ */
+export type InvalidDates = Partial<
+  Record<'document' | ExtraStep, Partial<Record<RangePart, true>>>
+>;
+
+const INVALID_DATE_ERROR = '올바른 날짜가 아닙니다.';
+
+/** 잘못 친 날짜 칸의 오류. 시작일·종료일이 모두 틀리면 두 칸 모두(both)에 단다. */
+export function invalidDateErrors(
+  invalidDates: InvalidDates,
+): Partial<Record<'document' | ExtraStep, RangeError>> {
+  const errors: Partial<Record<'document' | ExtraStep, RangeError>> = {};
+  for (const [field, parts] of Object.entries(invalidDates) as [
+    keyof InvalidDates,
+    InvalidDates['document'],
+  ][]) {
+    if (!parts?.start && !parts?.end) continue;
+    const target = parts.start && parts.end ? 'both' : parts.start ? 'start' : 'end';
+    errors[field] = { message: INVALID_DATE_ERROR, target };
+  }
+  return errors;
+}
+
+/**
+ * 저장할 전형 일정. 서버가 schedule을 통째로 교체하므로, 창이 모르는 단계와 모양이 다른 항목은
+ * 기존 일정에서 그대로 뒤에 붙인다(창이 아는 단계 다음 순서 번호로).
+ */
+export function buildSchedule(
+  original: readonly unknown[],
+  startDate: string,
+  endDate: string,
+  dates: Record<ExtraStep, StepDates>,
+): unknown[] {
+  const known: ScheduleStep[] = [
+    { step: DOCUMENT_STEP, start: startDate, end: endDate, sequence: 1 },
+    ...EXTRA_STEPS.filter((name) => dates[name].start).map((name) => {
+      const { start, end } = dates[name];
+      return { step: name, start, ...(end && end !== start ? { end } : {}), sequence: 0 };
+    }),
+  ].map((step, index) => ({ ...step, sequence: index + 1 }));
+  const others = original.filter(
+    (item) => !(isScheduleStep(item) && (item.step === DOCUMENT_STEP || isExtraStep(item.step))),
+  );
+  return [
+    ...known,
+    ...others.map((item, index) =>
+      isScheduleStep(item) ? { ...item, sequence: known.length + index + 1 } : item,
+    ),
+  ];
+}
+
+/** 서버가 준 전형 일정 중 화면에 그릴 수 있는 항목만 골라 sequence 순서로 둔다(공식 사이트와 같은 순서). */
 export function scheduleStepsOf(schedule: readonly unknown[]): ScheduleStep[] {
-  return schedule.filter(isScheduleStep);
+  return schedule.filter(isScheduleStep).sort((a, b) => a.sequence - b.sequence);
+}
+
+/** 모집 공고 카드 상태: 모집 예정, 모집 중, 모집 완료. */
+export type RecruitmentStatus = 'UPCOMING' | 'ACTIVE' | 'DONE';
+
+/**
+ * 모집 공고 카드 상태. 모집 중은 서류 모집 시작부터 모집 일정(서류 모집~최종 합격 발표)의 마지막 날까지다.
+ * 행사 일정(OT·컨퍼런스)은 넣지 않는다. 접수 시작 일시와 모집 일정 마지막 날(접수 마감일보다 앞서지 않음)로 나눈다.
+ * 모집 일정이 없으면 접수 마감일까지로 본다. 백엔드 is_active는 목록을 읽은 때의 값이라 쓰지 않는다
+ * (화면을 열어 둔 채 마감이 지나도 모집 중으로 남는다).
+ * 마지막 날(보통 최종 합격 발표 날) 당일을 모집 중으로 둘지 모집 완료로 둘지는 아직 정하지 않았다.
+ * 운영진 회의에서 정할 때까지 당일은 모집 중으로 두고, 다음 날부터 모집 완료로 본다.
+ * now는 KST 'YYYY-MM-DDTHH:mm:ss'.
+ */
+export function recruitmentStatusOf(
+  recruitment: Pick<Recruitment, 'start_date' | 'end_date' | 'schedule'>,
+  now: string,
+): RecruitmentStatus {
+  if (recruitment.start_date > now) return 'UPCOMING';
+  const recruitSteps = new Set<string>([DOCUMENT_STEP, ...RECRUIT_STEPS]);
+  const lastDay = scheduleStepsOf(recruitment.schedule)
+    .filter((step) => recruitSteps.has(step.step))
+    .map((step) => step.end ?? step.start)
+    .reduce((last, day) => (day > last ? day : last), recruitment.end_date.slice(0, 10));
+  return now.slice(0, 10) <= lastDay ? 'ACTIVE' : 'DONE';
 }
 
 /** 같은 분류에서 가장 큰 순서 번호 다음 번호. 중간에 빈 번호가 있어도 겹치지 않는다. */
@@ -152,4 +320,29 @@ export function fillMessageTemplate(
   return template.replace(/\{(\w+)\}/g, (match, key: string) =>
     Object.hasOwn(values, key) ? values[key] : match,
   );
+}
+
+/**
+ * 지원 시작 전에 채워야 하는데 빠진 항목 이름(운영진 준비 목록: 전체 일정, 홍보 책자, 부문별 지원서 문항).
+ * 서버는 비어 있어도 저장을 받으므로 막지 않고 알리기만 한다. questions가 null이면(못 읽음) 문항은 따지지 않는다.
+ */
+export function missingBeforeOpenOf(
+  recruitment: Pick<Recruitment, 'term' | 'schedule' | 'brochure_url'>,
+  questions: readonly Question[] | null,
+): string[] {
+  const saved = new Set(scheduleStepsOf(recruitment.schedule).map((step) => step.step));
+  const missingCategories = CATEGORY_ORDER.filter(
+    (category) => !questions?.some((question) => question.category === category),
+  );
+  return [
+    ...[DOCUMENT_STEP, ...EXTRA_STEPS]
+      .filter((name) => !saved.has(name))
+      .map((name) => `${name} 일정`),
+    ...(recruitment.brochure_url ? [] : ['홍보 책자']),
+    ...(questions === null || missingCategories.length === 0
+      ? []
+      : [
+          `지원서 문항(${missingCategories.map((category) => (category === 'COMMON' ? '공통' : getTrackLabel(category, recruitment.term))).join('·')})`,
+        ]),
+  ];
 }
