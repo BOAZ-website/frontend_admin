@@ -448,18 +448,18 @@ const handleSave = async () => {
 
 임시 API는 MSW(Mock Service Worker)를 거쳐 응답함.
 
-- `client.ts`는 허용된 요청을 `fetch`로 보냄. 개발 모드에서 서버 주소(`VITE_API_BASE_URL`)가 없으면 같은 출처(`/api/v1/...`)로 보내며, 운영 모드에서 주소가 없으면 요청 전에 `NO_API_BASE_URL` 오류를 반환함
+- `client.ts`는 허용된 요청을 `fetch`로 보냄. 개발 모드에서 서버 주소(`VITE_API_BASE_URL`)가 없으면 같은 출처(`/api/v1/...`)로 보내며, 운영 모드에서 주소가 없으면 요청 전에 `NETWORK_ERROR` 오류("서버 주소가 설정되지 않아…")를 반환함
 - 개발 모드(`npm run dev`)이고 서버 주소가 없을 때만 `src/app/main.tsx`가 MSW를 켬. MSW 핸들러(`shared/api/mock/browser.ts`)는 `/api/v1/*` 요청을 받아 `mockTransport.ts`의 `mockRequest`로 넘김. 기존 감사 기록 경로를 유지함
 - 운영 빌드(`npm run build`)에는 MSW, 임시 API, 임시 DB가 들어가지 않음. 서버 주소 없이 만든 빌드는 데이터를 불러오지 못함
 - 도입 목적: 이 저장소의 개발 요청도 `fetch`로 통일하고, 운영 빌드에서 임시 API와 초기 데이터를 제외함. 별도 저장소의 세팅은 이 작업 범위에 포함하지 않음
-- 초기 DB 생성 뒤 워커를 시작하고 화면을 그림. 초기화 실패 또는 10초 대기 시간 초과는 콘솔에 남기고 화면 렌더링을 계속함. 시간 초과가 초기화 작업 자체를 취소하지는 않음
+- 초기 DB 생성 뒤 워커를 시작하고 화면을 그림. 초기화 실패 또는 10초 대기 시간 초과는 콘솔에 남기고, App 대신 "임시 API를 시작하지 못했습니다." 안내 화면(다시 시도 버튼)을 보여 줌(워커 없이 App을 그리면 세션 복원 요청이 개발 서버로 가서 저장한 로그인 정보가 지워짐). 시간 초과가 초기화 작업 자체를 취소하지는 않음
 - MSW 핸들러는 `mockRequest` 결과를 추가 포장 없이 JSON으로 반환하며, `undefined`는 204로 반환함. `client.ts`는 실제 서버와 같은 응답 처리 경로를 사용함. 기존 라우트가 반환하는 포장은 각 API 함수에서 처리하며, 실제 API 응답 형식 통일은 PLT-CLIENT 범위임
 
 | 실행 조건 | 요청 처리 |
 | --- | --- |
 | 개발 모드 + 서버 주소 없음 | MSW → 기존 임시 API |
 | 서버 주소 있음 | 해당 서버로 요청 |
-| 운영 빌드 + 서버 주소 없음 | `NO_API_BASE_URL` 오류. 로그인할 수 없음 |
+| 운영 빌드 + 서버 주소 없음 | `NETWORK_ERROR` 오류. 로그인할 수 없음 |
 
 MSW는 `/mockServiceWorker.js`를 개발 서버에서만 제공함. 이전 워커를 해제하려면 개발자 도구 Application → Service Workers에서 해당 출처의 `mockServiceWorker.js`를 Unregister한 뒤 새로고침함. 서버 주소를 지정하거나 같은 포트로 다른 프로젝트를 실행할 때도 적용함.
 
