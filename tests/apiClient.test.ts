@@ -21,7 +21,7 @@ test('fetch 클라이언트는 JSON·204·오류를 처리하고 운영 모드�
         globalThis.fetch = () => {
           throw new Error('fetch를 호출하면 안 됨');
         };
-        await assert.rejects(api.get('/api/v1/test'), { code: 'NO_API_BASE_URL' });
+        await assert.rejects(api.get('/api/v1/test'), { code: 'NETWORK_ERROR' });
         continue;
       }
       globalThis.fetch = async (input, init) => {
@@ -50,7 +50,7 @@ test('fetch 클라이언트는 JSON·204·오류를 처리하고 운영 모드�
         message: '거절',
       });
       globalThis.fetch = async () => new Response('<html>fallback</html>');
-      await assert.rejects(api.get('/api/v1/test'), { code: 'INVALID_RESPONSE' });
+      await assert.rejects(api.get('/api/v1/test'), { code: 'HTTP_ERROR' });
       globalThis.fetch = async () => {
         throw new Error('연결 실패');
       };
