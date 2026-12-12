@@ -74,12 +74,13 @@ import {
   withStatusIn,
   type StatusColumn,
 } from '../model/statusColumns';
+import { lookupMembers, memberCheckOf } from '../model/memberLookup';
 import {
-  lookupMembers,
-  memberCheckOf,
-  type MemberCheck,
-  type MemberMatch,
-} from '../model/memberLookup';
+  parseRosterText,
+  readRosterHeader,
+  type ParsedRosterItem,
+  type RosterRowError,
+} from '../model/rosterImport';
 import { useSemesterMemberTerms } from '../model/termFilter';
 import {
   baseColumnOfName,
@@ -405,27 +406,6 @@ function getAttendeeFieldValue(att: AttendeeRecord, label: string, id: string): 
   return '';
 }
 
-interface ParsedRosterItem {
-  isExternal: boolean;
-  name: string;
-  affiliation: string;
-  email: string;
-  phone: string;
-  term?: number;
-  memo?: string;
-  /** 일반 행사형 파일의 행사 열에서 읽은 출결. */
-  sessionStatuses?: Record<string, AttendStatus>;
-  /** 신입 특칙형·컨퍼런스 파일의 출결 열에서 읽은 출결(컨퍼런스는 1차). */
-  status?: AttendStatus;
-  /** 컨퍼런스 파일의 2차 출석 확인에서 읽은 출결. */
-  secondStatus?: AttendStatus;
-  /** 올릴 때 회원 DB에서 찾은 회원(이름·기수가 같은 사람). 있으면 이름·기수·부문을 고칠 수 없다. */
-  member?: MemberMatch;
-  /** 올릴 때 회원 DB 확인 결과(현재 기수인데 없는 사람을 알리는 데 쓴다). */
-  memberCheck?: MemberCheck;
-  customAnswers: Record<string, string>;
-}
-
 export interface EventAttendanceManagePageProps {
   cohorts: readonly number[];
   currentCohort: number;
@@ -610,6 +590,10 @@ export function EventAttendanceManagePage({
   const [newEventFormat, setNewEventFormat] = useState<EventAttendanceFormat>(DEFAULT_EVENT_FORMAT);
   const [newEventUploads, setNewEventUploads] = useState<
     Partial<Record<RosterSlotId, { fileName: string; roster: ParsedRosterItem[] }>>
+  >({});
+  // 전화번호 형식이 틀려 가져오지 않은 행(칸별). 새 파일을 고르거나 파일을 비우면 지운다.
+  const [newEventRowErrors, setNewEventRowErrors] = useState<
+    Partial<Record<RosterSlotId, RosterRowError[]>>
   >({});
 
   // Modal: Event Form Create / Edit (BASIC_INFO: 기본정보, COLUMNS_ONLY: 출석컬럼, CREATE_FULL: 새 행사 전체)
@@ -1354,27 +1338,6 @@ export function EventAttendanceManagePage({
     setFocusedIndex((prev) => Math.min(prev + 1, filteredAttendees.length - 1));
   }
 
-  /** 텍스트의 줄과 첫 줄(머리글 후보), 그리고 첫 줄이 머리글인지를 읽는다. */
-  function readRosterHeader(text: string) {
-    const lines = text.trim().split(/\r?\n/);
-    const rawHeaderTokens = (
-      lines[0].includes('\t') ? lines[0].split('\t') : lines[0].split(',')
-    ).map((t) => t.trim().replace(/^"|"$/g, ''));
-
-    const hasHeader = rawHeaderTokens.some(
-      (t) =>
-        t.includes('이름') ||
-        t.includes('성명') ||
-        t.toLowerCase().includes('name') ||
-        t.includes('소속') ||
-        isPhoneLabel(t) ||
-        t.includes('팀') ||
-        t.includes('구분') ||
-        t.includes('메일'),
-    );
-    return { lines, rawHeaderTokens, hasHeader };
-  }
-
   /**
    * 올린 CSV의 머리글을 표 컬럼으로 바꾼다. 이름·번호·출결·비고처럼 표에 이미 있는 열은 뺀다.
    * 머리글이 없는 파일이면 추가 컬럼이 없다.
@@ -1424,136 +1387,6 @@ export function EventAttendanceManagePage({
       target: 'ALL',
     }));
     return { fields, statusColumnIndex };
-  }
-
-  /** CSV/붙여넣기 텍스트를 그 행사 기준의 참가자 목록으로 바꾼다. */
-  function parseRosterText(text: string, event: AttendanceEvent): ParsedRosterItem[] {
-    if (!text.trim()) {
-      return [];
-    }
-
-    const { lines, rawHeaderTokens, hasHeader } = readRosterHeader(text);
-    if (lines.length === 0) {
-      return [];
-    }
-
-    const headerMap: Record<number, string> = {};
-    if (hasHeader) {
-      rawHeaderTokens.forEach((t, i) => {
-        headerMap[i] = t;
-      });
-    }
-
-    const dataLines = hasHeader ? lines.slice(1) : lines;
-    const parsed: ParsedRosterItem[] = [];
-
-    for (const rawLine of dataLines) {
-      if (!rawLine.trim()) {
-        continue;
-      }
-      const tokens = (rawLine.includes('\t') ? rawLine.split('\t') : rawLine.split(',')).map((t) =>
-        t.trim().replace(/^"|"$/g, ''),
-      );
-
-      if (tokens.length === 0 || !tokens[0]) {
-        continue;
-      }
-
-      let name = '';
-      // 소속을 모르면 비워 둔다(지어낸 값을 넣지 않는다).
-      let affiliation = '';
-      let email = '';
-      let phone = '';
-      let isExt = false;
-      let term: number | undefined;
-      const memoParts: string[] = [];
-      const customAnswers: Record<string, string> = {};
-
-      const eventCols = event.customFields || [];
-
-      tokens.forEach((val, idx) => {
-        if (!val) {
-          return;
-        }
-        const colHeader = headerMap[idx] || (eventCols[idx] ? eventCols[idx].label : `col_${idx}`);
-
-        if (MEMO_LABELS.includes(colHeader)) {
-          memoParts.push(val);
-          return;
-        }
-        customAnswers[colHeader] = val;
-
-        const matchedField = eventCols.find(
-          (f) =>
-            f.label.toLowerCase() === colHeader.toLowerCase() ||
-            colHeader.includes(f.label) ||
-            f.label.includes(colHeader),
-        );
-        if (matchedField) {
-          customAnswers[matchedField.id] = val;
-          customAnswers[matchedField.label] = val;
-        }
-
-        if (
-          colHeader === '이름' ||
-          colHeader.includes('이름') ||
-          colHeader.includes('성명') ||
-          colHeader.toLowerCase().includes('name')
-        ) {
-          name = val;
-        } else if (colHeader === '기수' || colHeader.includes('기수')) {
-          // '27기', '27' 모두 받는다.
-          const parsedTerm = Number.parseInt(val.replace(/[^0-9]/g, ''), 10);
-          term = Number.isNaN(parsedTerm) ? undefined : parsedTerm;
-        } else if (
-          colHeader.includes('소속') ||
-          colHeader.includes('대학') ||
-          colHeader.includes('회사') ||
-          colHeader.includes('트랙')
-        ) {
-          affiliation = val;
-        } else if (colHeader.includes('메일') || colHeader.toLowerCase().includes('email')) {
-          email = val;
-        } else if (isPhoneLabel(colHeader)) {
-          // 외부 명단은 하이픈이 든 번호가 많다. 저장은 숫자만 하므로 전화번호 열만 하이픈을 지워서 받는다.
-          phone = normalizeAnswer(colHeader, val);
-          customAnswers[colHeader] = phone;
-          if (matchedField) {
-            customAnswers[matchedField.id] = phone;
-            customAnswers[matchedField.label] = phone;
-          }
-        } else if (colHeader.includes('구분') || colHeader.includes('타입')) {
-          isExt = val.includes('외') || val.toLowerCase().includes('ext');
-        }
-      });
-
-      if (!name && tokens[0]) {
-        name = tokens[0];
-      }
-
-      if (name) {
-        if (!isExt && event.allowExternal) {
-          isExt =
-            affiliation.includes('외') ||
-            affiliation.includes('카카오') ||
-            affiliation.includes('네이버') ||
-            affiliation.includes('기업') ||
-            !affiliation.includes('기');
-        }
-        parsed.push({
-          name,
-          affiliation,
-          email,
-          phone,
-          isExternal: isExt,
-          term,
-          ...(memoParts.length > 0 ? { memo: memoParts.join(' / ') } : {}),
-          customAnswers,
-        });
-      }
-    }
-
-    return parsed;
   }
 
   function toAttendeeRecords(
@@ -1674,15 +1507,20 @@ export function EventAttendanceManagePage({
     const reader = new FileReader();
     reader.onload = async (evt) => {
       const text = String(evt.target?.result ?? '');
-      const parsedRoster = parseRosterText(text, editingEvent).map((item) => ({
-        ...item,
-        isExternal: slot.isExternal,
-      }));
+      const { rows, errors } = parseRosterText(text, editingEvent);
+      const parsedRoster = rows.map((item) => ({ ...item, isExternal: slot.isExternal }));
       if (parsedRoster.length === 0) {
-        alert('CSV에서 읽을 수 있는 명단이 없습니다. 이름 열이 있는지 확인해 주세요.');
+        // 오류 행 때문에 비었으면 이유를 칸 아래에 보여 주므로 안내 창은 띄우지 않는다.
+        if (errors.length === 0) {
+          alert('CSV에서 읽을 수 있는 명단이 없습니다. 이름 열이 있는지 확인해 주세요.');
+        }
         clearNewEventCsv(slot);
+        setNewEventRowErrors((prev) => (errors.length > 0 ? { ...prev, [slot.id]: errors } : prev));
         return;
       }
+      setNewEventRowErrors((prev) =>
+        errors.length > 0 ? { ...prev, [slot.id]: errors } : withoutKeys(prev, slot.id),
+      );
       // 올린 파일의 머리글대로 이 행사의 출석 표 컬럼을 구성한다.
       const statusHeaders = STATUS_HEADERS_BY_FORMAT[newEventFormat];
       const columns = rosterColumnsFromText(text, statusHeaders);
@@ -1720,6 +1558,7 @@ export function EventAttendanceManagePage({
 
   function clearNewEventCsv(slot: RosterSlot) {
     setNewEventUploads((prev) => withoutKeys(prev, slot.id));
+    setNewEventRowErrors((prev) => withoutKeys(prev, slot.id));
     if (isColumnSourceSlot(slot)) {
       clearNewEventColumns();
     }
@@ -1728,6 +1567,7 @@ export function EventAttendanceManagePage({
   /** 올린 파일을 모두 비운다(새 행사 등록에서는 컬럼을 직접 추가하지 않으므로 파일에서 만든 컬럼도 비운다). */
   function clearAllNewEventCsv() {
     setNewEventUploads({});
+    setNewEventRowErrors({});
     clearNewEventColumns();
   }
 
@@ -3649,6 +3489,7 @@ export function EventAttendanceManagePage({
                   format={newEventFormat}
                   onChangeFormat={handleChangeNewEventFormat}
                   uploads={newEventUploads}
+                  rowErrors={newEventRowErrors}
                   onSelectFile={handleNewEventCsvUpload}
                   onClearFile={clearNewEventCsv}
                 />
