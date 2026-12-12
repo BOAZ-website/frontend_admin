@@ -259,17 +259,17 @@ export type RecruitmentStatus = 'UPCOMING' | 'ACTIVE' | 'DONE';
 
 /**
  * 모집 공고 카드 상태. 모집 중은 서류 모집 시작부터 모집 일정(서류 모집~최종 합격 발표)의 마지막 날까지다.
- * 행사 일정(OT·컨퍼런스)은 넣지 않는다. 백엔드 is_active는 접수 기간만 보므로, 참이면 모집 중으로 두고
- * 나머지는 접수 시작 일시와 모집 일정 마지막 날로 나눈다. 모집 일정이 없으면 접수 마감일까지로 본다.
+ * 행사 일정(OT·컨퍼런스)은 넣지 않는다. 접수 시작 일시와 모집 일정 마지막 날(접수 마감일보다 앞서지 않음)로 나눈다.
+ * 모집 일정이 없으면 접수 마감일까지로 본다. 백엔드 is_active는 목록을 읽은 때의 값이라 쓰지 않는다
+ * (화면을 열어 둔 채 마감이 지나도 모집 중으로 남는다).
  * 마지막 날(보통 최종 합격 발표 날) 당일을 모집 중으로 둘지 모집 완료로 둘지는 아직 정하지 않았다.
  * 운영진 회의에서 정할 때까지 당일은 모집 중으로 두고, 다음 날부터 모집 완료로 본다.
  * now는 KST 'YYYY-MM-DDTHH:mm:ss'.
  */
 export function recruitmentStatusOf(
-  recruitment: Pick<Recruitment, 'start_date' | 'end_date' | 'schedule' | 'is_active'>,
+  recruitment: Pick<Recruitment, 'start_date' | 'end_date' | 'schedule'>,
   now: string,
 ): RecruitmentStatus {
-  if (recruitment.is_active) return 'ACTIVE';
   if (recruitment.start_date > now) return 'UPCOMING';
   const recruitSteps = new Set<string>([DOCUMENT_STEP, ...RECRUIT_STEPS]);
   const lastDay = scheduleStepsOf(recruitment.schedule)

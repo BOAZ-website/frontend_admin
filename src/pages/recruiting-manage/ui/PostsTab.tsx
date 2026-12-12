@@ -350,7 +350,8 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
             )}
 
             {steps.length > 0 && (
-              <div className="mt-5 overflow-x-auto border-t border-slate-100 pt-5">
+              // 카드 전체를 덮는 수정 버튼(z-10)보다 위에 둔다. 버튼 밑에 있으면 카드가 좁을 때 가로 스크롤을 할 수 없다.
+              <div className="relative z-20 mt-5 overflow-x-auto border-t border-slate-100 pt-5">
                 {/* 공식 사이트 모집 일정처럼 날짜 · 점 · 단계 이름 상자를 세로로 두고 점을 선으로 잇는다.
                     저장된 단계를 sequence 순서대로 모두 그린다(scheduleStepsOf). */}
                 <ol

@@ -321,7 +321,6 @@ test('공고 상태는 서류 모집 시작 전이 예정, 모집 일정 마지�
   const recruitment = {
     start_date: '2026-08-01T00:00:00',
     end_date: '2026-08-25T23:59:59',
-    is_active: false,
     schedule: [
       { step: '서류 모집', start: '2026-08-01', end: '2026-08-25', sequence: 1 },
       { step: '면접', start: '2026-08-30', end: '2026-09-02', sequence: 2 },
@@ -331,11 +330,8 @@ test('공고 상태는 서류 모집 시작 전이 예정, 모집 일정 마지�
     ],
   };
   assert.equal(recruitmentStatusOf(recruitment, '2026-07-31T23:59:59'), 'UPCOMING');
-  // 백엔드 is_active가 참이면 그대로 모집 중이다.
-  assert.equal(
-    recruitmentStatusOf({ ...recruitment, is_active: true }, '2026-08-10T12:00:00'),
-    'ACTIVE',
-  );
+  // 접수 기간 중이면 모집 중이다. 목록을 읽은 때의 is_active가 아니라 넘긴 now로 정한다.
+  assert.equal(recruitmentStatusOf(recruitment, '2026-08-10T12:00:00'), 'ACTIVE');
   // 접수가 끝나도 최종 합격 발표 날까지는 모집 중이다.
   // 발표 당일을 모집 중으로 둘지는 회의에서 정하기로 했다. 정해지면 아래 당일 검사를 함께 고친다.
   assert.equal(recruitmentStatusOf(recruitment, '2026-08-31T09:00:00'), 'ACTIVE');
