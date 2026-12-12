@@ -38,6 +38,7 @@ import { addToCurrentSemester } from '@/entities/user/api/usersRepository';
 import { ensureMemberProfile } from '@/entities/study-team/api/teamRepository';
 import { isoOfLocalDate } from '@/shared/lib/calendar';
 import { isValidIsoDate } from '@/shared/lib/date';
+import { validateEmail, validatePhone } from '@/shared/lib/inputFormat';
 import { TRACKS, type Track } from '@/entities/track/model/track';
 
 import { notFound } from '../queries';
@@ -51,8 +52,6 @@ import {
   readBody,
   requiredString,
 } from '../validate';
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const badRequest = (message: string) => new ApiError(400, 'INVALID_INPUT_VALUE', message);
 
@@ -192,10 +191,13 @@ function newMemberOf(body: Body): ClubMember {
 /** 저장 전에 화면의 필수 항목과 같은 기준으로 확인한다. */
 function validateMember(db: Database, member: ClubMember): void {
   if (!member.name) throw badRequest('name 값이 필요합니다.');
-  if (!member.email || !EMAIL_PATTERN.test(member.email)) {
-    throw badRequest('email 값은 이메일 형식이어야 합니다.');
-  }
+  // 오류 코드는 백엔드 ErrorCode와 같다. 전화번호는 하이픈 없는 숫자만 저장한다(INVALID_PHONE_FORMAT).
+  if (!member.email) throw badRequest('email 값이 필요합니다.');
+  const emailError = validateEmail(member.email);
+  if (emailError) throw new ApiError(400, 'INVALID_EMAIL_FORMAT', emailError);
   if (!member.phone) throw badRequest('phone 값이 필요합니다.');
+  const phoneError = validatePhone(member.phone);
+  if (phoneError) throw new ApiError(400, 'INVALID_PHONE_FORMAT', phoneError);
   if (member.parallelTrack === member.track) {
     throw badRequest('병행 부문은 부문과 달라야 합니다.');
   }

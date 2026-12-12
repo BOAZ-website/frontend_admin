@@ -30,6 +30,7 @@ import {
 import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
 import { getTrackFilterLabel } from '@/entities/track/model/track';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import { formatPhone, isPhoneLabel, normalizeAnswer, phoneMatches } from '@/shared/lib/inputFormat';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { CreateButton } from '@/shared/ui/CreateButton';
@@ -381,7 +382,7 @@ function getAttendeeFieldValue(att: AttendeeRecord, label: string, id: string): 
   }
 
   // 전화번호 / 연락처 / 핸드폰 / 휴대폰
-  if (['전화', '연락', '핸드폰', '휴대폰', 'phone'].some((word) => clean.includes(word))) {
+  if (isPhoneLabel(label)) {
     return att.phone;
   }
 
@@ -961,7 +962,7 @@ export function EventAttendanceManagePage({
         a.name.toLowerCase().includes(q) ||
         (a.affiliation && a.affiliation.toLowerCase().includes(q)) ||
         (a.email && a.email.toLowerCase().includes(q)) ||
-        (a.phone && a.phone.includes(q)) ||
+        (a.phone && phoneMatches(a.phone, attendeeSearch)) ||
         rawText.includes(q)
       );
     }
@@ -1157,11 +1158,13 @@ export function EventAttendanceManagePage({
   }
 
   /** 추가 컬럼 값을 바꾼다. 소속·연락처·이메일·구분 컬럼은 참가자 정보에도 함께 적는다. */
-  function updateExtraField(attendeeId: string, cf: CustomFormField, newVal: string) {
+  function updateExtraField(attendeeId: string, cf: CustomFormField, rawVal: string) {
+    // 전화번호 열만 하이픈 없는 숫자로 저장하고, "연락 방법" 같은 다른 응답은 그대로 둔다.
+    const newVal = normalizeAnswer(cf.label, rawVal);
     applyAttendeeEdit(attendeeId, (a) => ({
       ...a,
       affiliation: cf.label.includes('소속') ? newVal : a.affiliation,
-      phone: cf.label.includes('전화') || cf.label.includes('연락처') ? newVal : a.phone,
+      phone: isPhoneLabel(cf.label) ? newVal : a.phone,
       email: cf.label.includes('메일') ? newVal : a.email,
       isExternal: cf.label.includes('구분') ? newVal.includes('외') : a.isExternal,
       customAnswers: { ...(a.customAnswers || {}), [cf.id]: newVal, [cf.label]: newVal },
@@ -1501,12 +1504,14 @@ export function EventAttendanceManagePage({
           affiliation = val;
         } else if (colHeader.includes('메일') || colHeader.toLowerCase().includes('email')) {
           email = val;
-        } else if (
-          colHeader.includes('전화') ||
-          colHeader.includes('연락처') ||
-          colHeader.toLowerCase().includes('phone')
-        ) {
-          phone = val;
+        } else if (isPhoneLabel(colHeader)) {
+          // 외부 명단은 하이픈이 든 번호가 많다. 저장은 숫자만 하므로 전화번호 열만 하이픈을 지워서 받는다.
+          phone = normalizeAnswer(colHeader, val);
+          customAnswers[colHeader] = phone;
+          if (matchedField) {
+            customAnswers[matchedField.id] = phone;
+            customAnswers[matchedField.label] = phone;
+          }
         } else if (colHeader.includes('구분') || colHeader.includes('타입')) {
           isExt = val.includes('외') || val.toLowerCase().includes('ext');
         }
@@ -2840,7 +2845,9 @@ export function EventAttendanceManagePage({
                                 onLockedClick={() => setNotice(MEMBER_LOCK_HINT)}
                                 className="text-[#4b4d52] font-normal"
                               >
-                                {val || <span className="text-[#4b4d52]">-</span>}
+                                {(val && (isPhoneLabel(cf.label) ? formatPhone(val) : val)) || (
+                                  <span className="text-[#4b4d52]">-</span>
+                                )}
                               </LockedOrPlainCell>
                             )}
                             <div

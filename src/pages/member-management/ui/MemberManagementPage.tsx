@@ -41,6 +41,13 @@ import { useClubMembers } from '@/entities/club-member/model/useClubMembers';
 import { useClubMemberTermPage } from '@/entities/club-member/model/useClubMemberTermPage';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import {
+  formatPhone,
+  validateCohort,
+  validateEmail,
+  validatePhone,
+} from '@/shared/lib/inputFormat';
+import { FieldError } from '@/shared/ui/field/FieldError';
+import {
   TRACKS,
   type Track,
   getTrackFilterLabel,
@@ -57,6 +64,11 @@ import {
   type MemberSheetItem,
   termScopeOfSheet,
 } from '../model/memberManagement';
+
+/** 저장할 때 검사하는 칸. 위에서 아래 순서이고, 틀린 첫 칸으로 포커스를 옮긴다(칸 id는 member-<이름>). */
+const MEMBER_FORM_FIELDS = ['name', 'term', 'email', 'phone'] as const;
+type MemberFormField = (typeof MEMBER_FORM_FIELDS)[number];
+type FormErrors = Partial<Record<MemberFormField, string>>;
 
 /** 수정 팝업의 입력값. 동아리원 행에서 id만 뺀 값이다. */
 const toForm = (member: ClubMember): ClubMemberForm => ({
@@ -229,6 +241,7 @@ export function MemberManagementPage() {
   }, [sheet]);
   const [editingMember, setEditingMember] = useState<ClubMember | null>(null);
   const [form, setForm] = useState<ClubMemberForm | null>(null);
+  const [formErrors, setFormErrors] = useState<FormErrors>({});
   const [isSaving, setIsSaving] = useState(false);
   /**
    * 이 화면에서 저장(추가·수정·탈동 처리)을 한 번이라도 했는지. 저장 뒤 목록을 다시 읽다가 실패하면
@@ -306,10 +319,6 @@ export function MemberManagementPage() {
 
   // 활동 중인 회원의 이름·기수·부문은 서버도 막는다(400 ACTIVE_MEMBER_IDENTITY_LOCKED). 고쳐야 하면 운영진에게 요청한다.
   const isIdentityLocked = editingMember ? isIdentityLockedStatus(editingMember.status) : false;
-  const canSave =
-    !isSaving &&
-    form !== null &&
-    Boolean(form.name.trim() && form.email.trim() && form.phone.trim() && form.term > 0);
 
   /** 추가 팝업인지(수정할 사람이 없는 채로 열렸다). */
   const isCreating = form !== null && editingMember === null;
@@ -321,6 +330,7 @@ export function MemberManagementPage() {
    */
   const openCreate = () => {
     setEditingMember(null);
+    setFormErrors({});
     setForm({
       name: '',
       email: '',
@@ -338,6 +348,7 @@ export function MemberManagementPage() {
 
   const openEdit = (member: ClubMember) => {
     setEditingMember(member);
+    setFormErrors({});
     setForm(toForm(member));
   };
 
@@ -350,9 +361,30 @@ export function MemberManagementPage() {
   const updateForm = (patch: Partial<ClubMemberForm>) =>
     setForm((current) => (current ? { ...current, ...patch } : current));
 
+  /** 한 칸을 고치면 그 칸의 오류만 지운다. */
+  const clearFormError = (field: MemberFormField) =>
+    setFormErrors((current) => ({ ...current, [field]: undefined }));
+
   const saveMember = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!canSave || !form) return;
+    if (isSaving || !form) return;
+    // 이름·기수는 활동 중인 회원이면 칸이 보기만이라 검사하지 않는다. 전화번호는 하이픈 없는 숫자만 받는다.
+    const found: FormErrors = {};
+    if (!isIdentityLocked) {
+      if (!form.name.trim()) found.name = '이름을 입력해 주세요.';
+      const termError = validateCohort(String(form.term));
+      if (termError) found.term = termError;
+    }
+    const email = form.email.trim();
+    const phone = form.phone.trim();
+    found.email = email ? (validateEmail(email) ?? undefined) : '이메일을 입력해 주세요.';
+    found.phone = phone ? (validatePhone(phone) ?? undefined) : '연락처를 입력해 주세요.';
+    setFormErrors(found);
+    const firstInvalid = MEMBER_FORM_FIELDS.find((field) => found[field]);
+    if (firstInvalid) {
+      document.getElementById(`member-${firstInvalid}`)?.focus();
+      return;
+    }
     // 탈동으로 바꾸는데 로그인 계정(운영진·HOST)이 있거나 현재 반기 팀장이면 이유와 먼저 할 일을 알리고 멈춘다(서버도 409).
     if (editingMember && editingMember.status !== 'WITHDRAWN' && form.status === 'WITHDRAWN') {
       const blockMessage = withdrawBlockMessageOf(
@@ -735,7 +767,9 @@ export function MemberManagementPage() {
                         </td>
                       )}
                       <td className={`${TD_CLASS}`}>{member.email || EMPTY_CELL}</td>
-                      <td className={`${TD_CLASS} tabular-nums`}>{member.phone || EMPTY_CELL}</td>
+                      <td className={`${TD_CLASS} tabular-nums`}>
+                        {member.phone ? formatPhone(member.phone) : EMPTY_CELL}
+                      </td>
                       <td className={`${TD_CLASS} tabular-nums`}>
                         {member.birthDate ?? EMPTY_CELL}
                       </td>
@@ -792,7 +826,7 @@ export function MemberManagementPage() {
           title={isCreating ? '동아리원 추가' : '동아리원 정보 수정'}
           onClose={closeModal}
           onSubmit={saveMember}
-          submitDisabled={!canSave}
+          submitDisabled={isSaving}
         >
           <div className="grid gap-x-4 gap-y-5 text-xs sm:grid-cols-2">
             {/* 활동기수 회원의 이름·기수·부문은 보기만 한다(서버도 고치면 400 ACTIVE_MEMBER_IDENTITY_LOCKED). */}
@@ -823,11 +857,16 @@ export function MemberManagementPage() {
                   </label>
                   <input
                     id="member-name"
-                    required
                     className={FIELD_INPUT}
                     value={form.name}
-                    onChange={(event) => updateForm({ name: event.target.value })}
+                    onChange={(event) => {
+                      updateForm({ name: event.target.value });
+                      clearFormError('name');
+                    }}
+                    aria-invalid={Boolean(formErrors.name)}
+                    aria-describedby="member-name-error"
                   />
+                  <FieldError id="member-name-error" error={formErrors.name} />
                 </div>
                 <div>
                   <label htmlFor="member-term" className={FIELD_LABEL}>
@@ -835,13 +874,18 @@ export function MemberManagementPage() {
                   </label>
                   <input
                     id="member-term"
-                    required
                     min={1}
                     type="number"
                     className={FIELD_INPUT}
                     value={form.term}
-                    onChange={(event) => updateForm({ term: Number(event.target.value) })}
+                    onChange={(event) => {
+                      updateForm({ term: Number(event.target.value) });
+                      clearFormError('term');
+                    }}
+                    aria-invalid={Boolean(formErrors.term)}
+                    aria-describedby="member-term-error"
                   />
+                  <FieldError id="member-term-error" error={formErrors.term} />
                 </div>
                 <div>
                   <span className={FIELD_LABEL}>부문</span>
@@ -902,12 +946,17 @@ export function MemberManagementPage() {
               </label>
               <input
                 id="member-email"
-                required
                 type="email"
                 className={FIELD_INPUT}
                 value={form.email}
-                onChange={(event) => updateForm({ email: event.target.value })}
+                onChange={(event) => {
+                  updateForm({ email: event.target.value });
+                  clearFormError('email');
+                }}
+                aria-invalid={Boolean(formErrors.email)}
+                aria-describedby="member-email-error"
               />
+              <FieldError id="member-email-error" error={formErrors.email} />
             </div>
             <div>
               <label htmlFor="member-phone" className={FIELD_LABEL}>
@@ -915,11 +964,18 @@ export function MemberManagementPage() {
               </label>
               <input
                 id="member-phone"
-                required
+                inputMode="numeric"
+                placeholder="01012345678"
                 className={FIELD_INPUT}
                 value={form.phone}
-                onChange={(event) => updateForm({ phone: event.target.value })}
+                onChange={(event) => {
+                  updateForm({ phone: event.target.value });
+                  clearFormError('phone');
+                }}
+                aria-invalid={Boolean(formErrors.phone)}
+                aria-describedby="member-phone-error"
               />
+              <FieldError id="member-phone-error" error={formErrors.phone} />
             </div>
             <div>
               <label htmlFor="member-birth-date" className={FIELD_LABEL}>

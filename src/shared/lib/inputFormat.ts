@@ -61,3 +61,24 @@ export function phoneMatches(phone: string, query: string): boolean {
   const needle = stripHyphens(query.trim());
   return needle !== '' && stripHyphens(phone).includes(needle);
 }
+
+const PHONE_LABEL =
+  /^(연락처|전화|전화번호|휴대폰|휴대폰번호|휴대전화|휴대전화번호|핸드폰|핸드폰번호|phone|phonenumber|tel)$/;
+
+/**
+ * 행사 명단의 열 이름이 전화번호 열인지. "연락 방법"처럼 연락이 들어간 다른 열은 전화번호가 아니므로,
+ * 이름이 전화번호를 뜻하는 말과 정확히 같을 때만 참이다(공백·소괄호 안 설명·대소문자는 무시).
+ */
+export function isPhoneLabel(label: string): boolean {
+  return PHONE_LABEL.test(
+    label
+      .toLowerCase()
+      .replace(/\([^)]*\)/g, '')
+      .replace(/\s+/g, ''),
+  );
+}
+
+/** 행사 명단 한 칸의 저장값. 전화번호 열만 하이픈을 지우고, 다른 응답은 그대로 둔다. */
+export function normalizeAnswer(label: string, value: string): string {
+  return isPhoneLabel(label) ? stripHyphens(value) : value;
+}

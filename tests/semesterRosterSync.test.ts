@@ -35,7 +35,7 @@ test('동아리원 관리에서 추가한 활동 회원이 회원 선택 목록�
     term: 28,
     track: 'ANALYSIS',
     email: 'new@example.com',
-    phone: '010-0000-0000',
+    phone: '01000000000',
   });
 
   assert.ok(pickable().some((user) => user.id === created.id));

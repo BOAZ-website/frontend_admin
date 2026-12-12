@@ -141,3 +141,13 @@ test('미수료는 탈동 명단에 함께 나오고, 부문 명단에는 나오
   assert.ok(isInSheet(member, 'withdrawn'));
   assert.ok(!isInSheet(member, 'analysis'));
 });
+
+test('검색어에 전화번호를 하이픈을 넣어도 빼도 쓸 수 있다(저장은 숫자만)', () => {
+  const stored = MEMBERS.map((member) => ({ ...member, phone: member.phone.replace(/-/g, '') }));
+  const byQuery = (query: string) =>
+    filterClubMembers(stored, { ...ALL_FILTER, query }).map((member) => member.id);
+
+  assert.deepEqual(byQuery('010-1111-1111'), ['member-1']);
+  assert.deepEqual(byQuery('01011111111'), ['member-1']);
+  assert.deepEqual(byQuery('1111-1111'), ['member-1']);
+});

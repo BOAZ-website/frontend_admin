@@ -30,7 +30,7 @@ test('동아리원 생년월일(birthDate)은 감사 기록에서 (비공개)로
   call('POST', '/api/v1/club-members', {
     name: '홍길동',
     email: 'gildong@example.com',
-    phone: '010-0000-0000',
+    phone: '01000000000',
     term: 20,
     track: 'VISUALIZATION',
     status: 'COMPLETED',

@@ -6,6 +6,8 @@ import {
   EMAIL_ERROR,
   EMAIL_MAX_LENGTH,
   formatPhone,
+  isPhoneLabel,
+  normalizeAnswer,
   PASSWORD_ERROR,
   PHONE_ERROR,
   phoneMatches,
@@ -99,4 +101,24 @@ test('phoneMatches: 하이픈이 있든 없든 찾고, 빈 검색어는 찾지 �
   assert.equal(phoneMatches('010-1234-5678', '1234-5678'), true);
   assert.equal(phoneMatches('01012345678', '9999'), false);
   assert.equal(phoneMatches('01012345678', ' '), false);
+});
+
+test('isPhoneLabel: 전화번호를 뜻하는 열 이름만 참이고 "연락 방법" 같은 열은 아니다', () => {
+  for (const label of ['연락처', '전화번호', ' 연락처 ', '연락처(필수)', '휴대폰 번호', 'Phone']) {
+    assert.equal(isPhoneLabel(label), true, label);
+  }
+  for (const label of ['연락 방법', '연락 가능 시간', '사전 연락', '이메일', '']) {
+    assert.equal(isPhoneLabel(label), false, label);
+  }
+});
+
+test('normalizeAnswer: 열 순서와 관계없이 전화번호 열만 하이픈을 지우고 "연락 방법" 답은 그대로 둔다', () => {
+  const rows = [
+    { headers: ['연락처', '연락 방법'], values: ['010-0000-0001', '카카오톡-오픈채팅'] },
+    { headers: ['연락 방법', '연락처'], values: ['카카오톡-오픈채팅', '010-0000-0001'] },
+  ];
+  for (const { headers, values } of rows) {
+    const stored = Object.fromEntries(headers.map((h, i) => [h, normalizeAnswer(h, values[i])]));
+    assert.deepEqual(stored, { 연락처: '01000000001', '연락 방법': '카카오톡-오픈채팅' });
+  }
 });
