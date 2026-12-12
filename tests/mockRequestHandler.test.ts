@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { readRequestBody } from '../src/shared/api/mock/requestBody';
+import { ApiError } from '../src/shared/api/apiError';
+import { handleMockRequest, readRequestBody } from '../src/shared/api/mock/requestHandler';
 
 const url = 'http://localhost/api/v1/admin/archiving';
 
@@ -35,4 +36,52 @@ test('JSON이 아닌 본문은 400 INVALID_REQUEST로 거절한다', async () =>
     status: 400,
     code: 'INVALID_REQUEST',
   });
+});
+
+test('정상 결과는 JSON 응답으로 돌려주고 요청 경로·본문을 넘긴다', async () => {
+  let called: unknown[] = [];
+  const response = await handleMockRequest(
+    new Request(`${url}?page=1`, { method: 'POST', body: JSON.stringify({ a: 1 }) }),
+    async (method, path, body) => {
+      called = [method, path, body];
+      return { ok: true };
+    },
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true });
+  assert.deepEqual(called, ['POST', '/api/v1/admin/archiving?page=1', { a: 1 }]);
+});
+
+test('결과가 undefined면 204 응답을 돌려준다', async () => {
+  const response = await handleMockRequest(
+    new Request(url, { method: 'DELETE' }),
+    async () => undefined,
+  );
+  assert.equal(response.status, 204);
+  assert.equal(await response.text(), '');
+});
+
+test('지원하지 않는 메서드는 405 METHOD_NOT_ALLOWED로 응답한다', async () => {
+  const response = await handleMockRequest(new Request(url, { method: 'OPTIONS' }), async () => {
+    throw new Error('호출하면 안 됨');
+  });
+  assert.equal(response.status, 405);
+  assert.equal((await response.json()).error_code, 'METHOD_NOT_ALLOWED');
+});
+
+test('ApiError는 상태 코드와 { error_code, message }로 응답한다', async () => {
+  const response = await handleMockRequest(new Request(url), async () => {
+    throw new ApiError(403, 'FORBIDDEN', '거절');
+  });
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error_code: 'FORBIDDEN', message: '거절' });
+});
+
+test('알 수 없는 오류는 500 INTERNAL_ERROR로 응답한다', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const response = await handleMockRequest(new Request(url), async () => {
+    throw new Error('예상 못한 오류');
+  });
+  assert.equal(response.status, 500);
+  assert.equal((await response.json()).error_code, 'INTERNAL_ERROR');
 });

@@ -1,39 +1,13 @@
-import { http, HttpResponse } from 'msw';
+import { http } from 'msw';
 import { setupWorker } from 'msw/browser';
 
 import { getDatabase } from '@/shared/db/database';
 
-import { ApiError, type HttpMethod } from '../apiError';
 import { mockRequest } from './mockTransport';
-import { readRequestBody } from './requestBody';
-
-const methods: readonly string[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+import { handleMockRequest } from './requestHandler';
 
 export const worker = setupWorker(
-  http.all('/api/v1/*', async ({ request }) => {
-    try {
-      if (!methods.includes(request.method)) {
-        throw new ApiError(405, 'METHOD_NOT_ALLOWED', '지원하지 않는 요청 방식입니다.');
-      }
-      const url = new URL(request.url);
-      const body = await readRequestBody(request);
-      const data = await mockRequest(request.method as HttpMethod, url.pathname + url.search, body);
-      if (data === undefined) return new HttpResponse(null, { status: 204 });
-      return HttpResponse.json(data);
-    } catch (error) {
-      if (error instanceof ApiError) {
-        return HttpResponse.json(
-          { error_code: error.code, message: error.message },
-          { status: error.status },
-        );
-      }
-      console.error('임시 API 요청 처리 실패:', error);
-      return HttpResponse.json(
-        { error_code: 'INTERNAL_ERROR', message: '임시 API 요청을 처리하지 못했습니다.' },
-        { status: 500 },
-      );
-    }
-  }),
+  http.all('/api/v1/*', ({ request }) => handleMockRequest(request, mockRequest)),
 );
 
 export async function startMockApi() {
