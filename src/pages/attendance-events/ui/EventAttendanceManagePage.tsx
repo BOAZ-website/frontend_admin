@@ -30,6 +30,13 @@ import {
 import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
 import { getTrackFilterLabel } from '@/entities/track/model/track';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import {
+  formatPhone,
+  isPhoneLabel,
+  normalizeAnswer,
+  phoneMatches,
+  stripHyphens,
+} from '@/shared/lib/inputFormat';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { CreateButton } from '@/shared/ui/CreateButton';
@@ -67,12 +74,13 @@ import {
   withStatusIn,
   type StatusColumn,
 } from '../model/statusColumns';
+import { lookupMembers, memberCheckOf } from '../model/memberLookup';
 import {
-  lookupMembers,
-  memberCheckOf,
-  type MemberCheck,
-  type MemberMatch,
-} from '../model/memberLookup';
+  parseRosterText,
+  readRosterHeader,
+  type ParsedRosterItem,
+  type RosterRowError,
+} from '../model/rosterImport';
 import { useSemesterMemberTerms } from '../model/termFilter';
 import {
   baseColumnOfName,
@@ -381,7 +389,7 @@ function getAttendeeFieldValue(att: AttendeeRecord, label: string, id: string): 
   }
 
   // 전화번호 / 연락처 / 핸드폰 / 휴대폰
-  if (['전화', '연락', '핸드폰', '휴대폰', 'phone'].some((word) => clean.includes(word))) {
+  if (isPhoneLabel(label)) {
     return att.phone;
   }
 
@@ -396,27 +404,6 @@ function getAttendeeFieldValue(att: AttendeeRecord, label: string, id: string): 
   }
 
   return '';
-}
-
-interface ParsedRosterItem {
-  isExternal: boolean;
-  name: string;
-  affiliation: string;
-  email: string;
-  phone: string;
-  term?: number;
-  memo?: string;
-  /** 일반 행사형 파일의 행사 열에서 읽은 출결. */
-  sessionStatuses?: Record<string, AttendStatus>;
-  /** 신입 특칙형·컨퍼런스 파일의 출결 열에서 읽은 출결(컨퍼런스는 1차). */
-  status?: AttendStatus;
-  /** 컨퍼런스 파일의 2차 출석 확인에서 읽은 출결. */
-  secondStatus?: AttendStatus;
-  /** 올릴 때 회원 DB에서 찾은 회원(이름·기수가 같은 사람). 있으면 이름·기수·부문을 고칠 수 없다. */
-  member?: MemberMatch;
-  /** 올릴 때 회원 DB 확인 결과(현재 기수인데 없는 사람을 알리는 데 쓴다). */
-  memberCheck?: MemberCheck;
-  customAnswers: Record<string, string>;
 }
 
 export interface EventAttendanceManagePageProps {
@@ -603,6 +590,12 @@ export function EventAttendanceManagePage({
   const [newEventFormat, setNewEventFormat] = useState<EventAttendanceFormat>(DEFAULT_EVENT_FORMAT);
   const [newEventUploads, setNewEventUploads] = useState<
     Partial<Record<RosterSlotId, { fileName: string; roster: ParsedRosterItem[] }>>
+  >({});
+  // 칸마다 마지막 업로드 요청 번호. 회원 조회를 기다리는 동안 파일을 바꾸거나 지우면 앞선 요청이 늦게 끝나도 무시한다.
+  const newEventUploadRequestsRef = useRef<Record<string, number>>({});
+  // 전화번호 형식이 틀려 가져오지 않은 행(칸별). 새 파일을 고르거나 파일을 비우면 지운다.
+  const [newEventRowErrors, setNewEventRowErrors] = useState<
+    Partial<Record<RosterSlotId, RosterRowError[]>>
   >({});
 
   // Modal: Event Form Create / Edit (BASIC_INFO: 기본정보, COLUMNS_ONLY: 출석컬럼, CREATE_FULL: 새 행사 전체)
@@ -961,7 +954,11 @@ export function EventAttendanceManagePage({
         a.name.toLowerCase().includes(q) ||
         (a.affiliation && a.affiliation.toLowerCase().includes(q)) ||
         (a.email && a.email.toLowerCase().includes(q)) ||
-        (a.phone && a.phone.includes(q)) ||
+        (a.phone && phoneMatches(a.phone, attendeeSearch)) ||
+        // 대표 번호 말고 다른 전화번호 열(비상연락처 등)도 하이픈 유무와 관계없이 찾는다.
+        Object.entries(a.customAnswers || {}).some(
+          ([label, value]) => isPhoneLabel(label) && phoneMatches(value, attendeeSearch),
+        ) ||
         rawText.includes(q)
       );
     }
@@ -1058,7 +1055,7 @@ export function EventAttendanceManagePage({
       quickAdd.customAnswers[cf.id] ??
       (cf.label.includes('소속')
         ? quickAdd.affiliation
-        : cf.label.includes('전화') || cf.label.includes('연락처')
+        : isPhoneLabel(cf.label)
           ? quickAdd.phone
           : cf.label.includes('메일')
             ? quickAdd.email
@@ -1071,7 +1068,7 @@ export function EventAttendanceManagePage({
     setQuickAdd((prev) => ({
       ...prev,
       affiliation: cf.label.includes('소속') ? val : prev.affiliation,
-      phone: cf.label.includes('전화') || cf.label.includes('연락처') ? val : prev.phone,
+      phone: isPhoneLabel(cf.label) ? stripHyphens(val) : prev.phone,
       email: cf.label.includes('메일') ? val : prev.email,
       customAnswers: { ...prev.customAnswers, [cf.label]: val, [cf.id]: val },
     }));
@@ -1157,11 +1154,13 @@ export function EventAttendanceManagePage({
   }
 
   /** 추가 컬럼 값을 바꾼다. 소속·연락처·이메일·구분 컬럼은 참가자 정보에도 함께 적는다. */
-  function updateExtraField(attendeeId: string, cf: CustomFormField, newVal: string) {
+  function updateExtraField(attendeeId: string, cf: CustomFormField, rawVal: string) {
+    // 전화번호 열만 하이픈 없는 숫자로 저장하고, "연락 방법" 같은 다른 응답은 그대로 둔다.
+    const newVal = normalizeAnswer(cf.label, rawVal);
     applyAttendeeEdit(attendeeId, (a) => ({
       ...a,
       affiliation: cf.label.includes('소속') ? newVal : a.affiliation,
-      phone: cf.label.includes('전화') || cf.label.includes('연락처') ? newVal : a.phone,
+      phone: isPhoneLabel(cf.label) ? newVal : a.phone,
       email: cf.label.includes('메일') ? newVal : a.email,
       isExternal: cf.label.includes('구분') ? newVal.includes('외') : a.isExternal,
       customAnswers: { ...(a.customAnswers || {}), [cf.id]: newVal, [cf.label]: newVal },
@@ -1341,27 +1340,6 @@ export function EventAttendanceManagePage({
     setFocusedIndex((prev) => Math.min(prev + 1, filteredAttendees.length - 1));
   }
 
-  /** 텍스트의 줄과 첫 줄(머리글 후보), 그리고 첫 줄이 머리글인지를 읽는다. */
-  function readRosterHeader(text: string) {
-    const lines = text.trim().split(/\r?\n/);
-    const rawHeaderTokens = (
-      lines[0].includes('\t') ? lines[0].split('\t') : lines[0].split(',')
-    ).map((t) => t.trim().replace(/^"|"$/g, ''));
-
-    const hasHeader = rawHeaderTokens.some(
-      (t) =>
-        t.includes('이름') ||
-        t.includes('성명') ||
-        t.toLowerCase().includes('name') ||
-        t.includes('소속') ||
-        t.includes('전화') ||
-        t.includes('팀') ||
-        t.includes('구분') ||
-        t.includes('메일'),
-    );
-    return { lines, rawHeaderTokens, hasHeader };
-  }
-
   /**
    * 올린 CSV의 머리글을 표 컬럼으로 바꾼다. 이름·번호·출결·비고처럼 표에 이미 있는 열은 뺀다.
    * 머리글이 없는 파일이면 추가 컬럼이 없다.
@@ -1411,134 +1389,6 @@ export function EventAttendanceManagePage({
       target: 'ALL',
     }));
     return { fields, statusColumnIndex };
-  }
-
-  /** CSV/붙여넣기 텍스트를 그 행사 기준의 참가자 목록으로 바꾼다. */
-  function parseRosterText(text: string, event: AttendanceEvent): ParsedRosterItem[] {
-    if (!text.trim()) {
-      return [];
-    }
-
-    const { lines, rawHeaderTokens, hasHeader } = readRosterHeader(text);
-    if (lines.length === 0) {
-      return [];
-    }
-
-    const headerMap: Record<number, string> = {};
-    if (hasHeader) {
-      rawHeaderTokens.forEach((t, i) => {
-        headerMap[i] = t;
-      });
-    }
-
-    const dataLines = hasHeader ? lines.slice(1) : lines;
-    const parsed: ParsedRosterItem[] = [];
-
-    for (const rawLine of dataLines) {
-      if (!rawLine.trim()) {
-        continue;
-      }
-      const tokens = (rawLine.includes('\t') ? rawLine.split('\t') : rawLine.split(',')).map((t) =>
-        t.trim().replace(/^"|"$/g, ''),
-      );
-
-      if (tokens.length === 0 || !tokens[0]) {
-        continue;
-      }
-
-      let name = '';
-      // 소속을 모르면 비워 둔다(지어낸 값을 넣지 않는다).
-      let affiliation = '';
-      let email = '';
-      let phone = '';
-      let isExt = false;
-      let term: number | undefined;
-      const memoParts: string[] = [];
-      const customAnswers: Record<string, string> = {};
-
-      const eventCols = event.customFields || [];
-
-      tokens.forEach((val, idx) => {
-        if (!val) {
-          return;
-        }
-        const colHeader = headerMap[idx] || (eventCols[idx] ? eventCols[idx].label : `col_${idx}`);
-
-        if (MEMO_LABELS.includes(colHeader)) {
-          memoParts.push(val);
-          return;
-        }
-        customAnswers[colHeader] = val;
-
-        const matchedField = eventCols.find(
-          (f) =>
-            f.label.toLowerCase() === colHeader.toLowerCase() ||
-            colHeader.includes(f.label) ||
-            f.label.includes(colHeader),
-        );
-        if (matchedField) {
-          customAnswers[matchedField.id] = val;
-          customAnswers[matchedField.label] = val;
-        }
-
-        if (
-          colHeader === '이름' ||
-          colHeader.includes('이름') ||
-          colHeader.includes('성명') ||
-          colHeader.toLowerCase().includes('name')
-        ) {
-          name = val;
-        } else if (colHeader === '기수' || colHeader.includes('기수')) {
-          // '27기', '27' 모두 받는다.
-          const parsedTerm = Number.parseInt(val.replace(/[^0-9]/g, ''), 10);
-          term = Number.isNaN(parsedTerm) ? undefined : parsedTerm;
-        } else if (
-          colHeader.includes('소속') ||
-          colHeader.includes('대학') ||
-          colHeader.includes('회사') ||
-          colHeader.includes('트랙')
-        ) {
-          affiliation = val;
-        } else if (colHeader.includes('메일') || colHeader.toLowerCase().includes('email')) {
-          email = val;
-        } else if (
-          colHeader.includes('전화') ||
-          colHeader.includes('연락처') ||
-          colHeader.toLowerCase().includes('phone')
-        ) {
-          phone = val;
-        } else if (colHeader.includes('구분') || colHeader.includes('타입')) {
-          isExt = val.includes('외') || val.toLowerCase().includes('ext');
-        }
-      });
-
-      if (!name && tokens[0]) {
-        name = tokens[0];
-      }
-
-      if (name) {
-        if (!isExt && event.allowExternal) {
-          isExt =
-            affiliation.includes('외') ||
-            affiliation.includes('카카오') ||
-            affiliation.includes('네이버') ||
-            affiliation.includes('기업') ||
-            !affiliation.includes('기');
-        }
-        parsed.push({
-          name,
-          affiliation,
-          email,
-          phone,
-          isExternal: isExt,
-          term,
-          ...(memoParts.length > 0 ? { memo: memoParts.join(' / ') } : {}),
-          customAnswers,
-        });
-      }
-    }
-
-    return parsed;
   }
 
   function toAttendeeRecords(
@@ -1656,16 +1506,24 @@ export function EventAttendanceManagePage({
     if (!editingEvent) {
       return;
     }
+    // 같은 칸에서 파일을 다시 고르면 앞선 요청의 결과는 버린다(회원 조회가 끝나는 순서가 바뀌어도 마지막 파일만 반영한다).
+    const requestId = bumpNewEventUploadRequest(slot.id);
+    const isStale = () => newEventUploadRequestsRef.current[slot.id] !== requestId;
     const reader = new FileReader();
     reader.onload = async (evt) => {
+      if (isStale()) {
+        return;
+      }
       const text = String(evt.target?.result ?? '');
-      const parsedRoster = parseRosterText(text, editingEvent).map((item) => ({
-        ...item,
-        isExternal: slot.isExternal,
-      }));
+      const { rows, errors } = parseRosterText(text, editingEvent);
+      const parsedRoster = rows.map((item) => ({ ...item, isExternal: slot.isExternal }));
       if (parsedRoster.length === 0) {
-        alert('CSV에서 읽을 수 있는 명단이 없습니다. 이름 열이 있는지 확인해 주세요.');
+        // 오류 행 때문에 비었으면 이유를 칸 아래에 보여 주므로 안내 창은 띄우지 않는다.
+        if (errors.length === 0) {
+          alert('CSV에서 읽을 수 있는 명단이 없습니다. 이름 열이 있는지 확인해 주세요.');
+        }
         clearNewEventCsv(slot);
+        setNewEventRowErrors((prev) => (errors.length > 0 ? { ...prev, [slot.id]: errors } : prev));
         return;
       }
       // 올린 파일의 머리글대로 이 행사의 출석 표 컬럼을 구성한다.
@@ -1684,6 +1542,13 @@ export function EventAttendanceManagePage({
           };
       // 회원 DB에 있는 사람(이름·기수가 같은 회원)은 올릴 때 연결해 둔다.
       const roster = await linkRosterMembers(fileRoster);
+      if (isStale()) {
+        return;
+      }
+      // 오류 행도 명단·파일 이름·컬럼과 함께 한 번에 반영해 서로 다른 파일의 결과가 섞이지 않게 한다.
+      setNewEventRowErrors((prev) =>
+        errors.length > 0 ? { ...prev, [slot.id]: errors } : withoutKeys(prev, slot.id),
+      );
       setNewEventUploads((prev) => ({ ...prev, [slot.id]: { fileName: file.name, roster } }));
       if (isColumnSourceSlot(slot)) {
         // 행사 열이 있으면 출결 열은 맨 끝(이름 뒤)이다.
@@ -1703,8 +1568,17 @@ export function EventAttendanceManagePage({
     reader.readAsText(file, 'UTF-8');
   }
 
+  /** 이 칸의 업로드 요청 번호를 올리고 새 번호를 돌려준다. 번호가 바뀐 앞선 요청은 결과를 반영하지 않는다. */
+  function bumpNewEventUploadRequest(slotId: string) {
+    const next = (newEventUploadRequestsRef.current[slotId] ?? 0) + 1;
+    newEventUploadRequestsRef.current[slotId] = next;
+    return next;
+  }
+
   function clearNewEventCsv(slot: RosterSlot) {
+    bumpNewEventUploadRequest(slot.id);
     setNewEventUploads((prev) => withoutKeys(prev, slot.id));
+    setNewEventRowErrors((prev) => withoutKeys(prev, slot.id));
     if (isColumnSourceSlot(slot)) {
       clearNewEventColumns();
     }
@@ -1712,7 +1586,9 @@ export function EventAttendanceManagePage({
 
   /** 올린 파일을 모두 비운다(새 행사 등록에서는 컬럼을 직접 추가하지 않으므로 파일에서 만든 컬럼도 비운다). */
   function clearAllNewEventCsv() {
+    Object.keys(newEventUploadRequestsRef.current).forEach(bumpNewEventUploadRequest);
     setNewEventUploads({});
+    setNewEventRowErrors({});
     clearNewEventColumns();
   }
 
@@ -1746,11 +1622,19 @@ export function EventAttendanceManagePage({
 
     // 외부 참석자 양식은 이름·출석·비고만 받으므로 추가 컬럼 값은 저장하지 않는다.
     const answers = isQuickAddExternal ? {} : { ...quickAdd.customAnswers };
+    // 연락처 칸은 하이픈을 지우고 저장한다(칸 이름 키와 id 키 모두).
+    for (const cf of quickAddFields.filter((field) => isPhoneLabel(field.label))) {
+      for (const key of [cf.label, cf.id]) {
+        if (answers[key] !== undefined) {
+          answers[key] = stripHyphens(answers[key]);
+        }
+      }
+    }
     if (quickAdd.affiliation && !answers['소속']) {
       answers['소속'] = quickAdd.affiliation.trim();
     }
     if (quickAdd.phone && !answers['연락처']) {
-      answers['연락처'] = quickAdd.phone.trim();
+      answers['연락처'] = stripHyphens(quickAdd.phone.trim());
     }
     if (quickAdd.email && !answers['이메일']) {
       answers['이메일'] = quickAdd.email.trim();
@@ -1774,7 +1658,7 @@ export function EventAttendanceManagePage({
         ? '외부 게스트'
         : answers['소속'] || quickAdd.affiliation.trim() || 'BOAZ 28기',
       email: isQuickAddExternal ? '' : answers['이메일'] || quickAdd.email.trim(),
-      phone: isQuickAddExternal ? '' : answers['연락처'] || quickAdd.phone.trim(),
+      phone: isQuickAddExternal ? '' : answers['연락처'] || stripHyphens(quickAdd.phone.trim()),
       status: quickAdd.status,
       // 컨퍼런스 내부 참가자는 2차 출결도 받는다(외부 참석자는 1차·2차를 나누지 않는다).
       ...(selectedEvent.attendanceFormat === 'CONFERENCE' && !isQuickAddExternal
@@ -2145,8 +2029,8 @@ export function EventAttendanceManagePage({
               ? a.isExternal
                 ? '외부인'
                 : '부원'
-              : h.includes('전화') || h.includes('연락처')
-                ? a.phone
+              : isPhoneLabel(h)
+                ? formatPhone(a.phone)
                 : h.includes('메일')
                   ? a.email
                   : '') ||
@@ -2840,7 +2724,9 @@ export function EventAttendanceManagePage({
                                 onLockedClick={() => setNotice(MEMBER_LOCK_HINT)}
                                 className="text-[#4b4d52] font-normal"
                               >
-                                {val || <span className="text-[#4b4d52]">-</span>}
+                                {(val && (isPhoneLabel(cf.label) ? formatPhone(val) : val)) || (
+                                  <span className="text-[#4b4d52]">-</span>
+                                )}
                               </LockedOrPlainCell>
                             )}
                             <div
@@ -3430,7 +3316,9 @@ export function EventAttendanceManagePage({
                           <input
                             value={currentVal}
                             onChange={(e) => changeValue(e.target.value)}
-                            placeholder={`${cf.label} 입력`}
+                            placeholder={
+                              isPhoneLabel(cf.label) ? '01012345678' : `${cf.label} 입력`
+                            }
                             aria-invalid={Boolean(fieldError)}
                             className={fieldError ? FIELD_INPUT_ERROR : FIELD_INPUT}
                           />
@@ -3622,6 +3510,7 @@ export function EventAttendanceManagePage({
                   format={newEventFormat}
                   onChangeFormat={handleChangeNewEventFormat}
                   uploads={newEventUploads}
+                  rowErrors={newEventRowErrors}
                   onSelectFile={handleNewEventCsvUpload}
                   onClearFile={clearNewEventCsv}
                 />

@@ -1,4 +1,4 @@
-import { ApiError } from '@/shared/api/apiError';
+import { isApiError } from '@/shared/api/apiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { RETRY_BTN } from '@/shared/ui/systemStyles';
 
@@ -22,7 +22,7 @@ export function ApplicantAnswersSection({
   deniedAction,
 }: ApplicantAnswersSectionProps) {
   const answers = useLoaded(String(applicantId), fetchAnswers);
-  const errorCode = answers.error instanceof ApiError ? answers.error.code : null;
+  const errorCode = isApiError(answers.error) ? answers.error.code : null;
 
   if (answers.error) {
     const action =

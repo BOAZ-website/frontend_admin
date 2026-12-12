@@ -78,7 +78,7 @@ test('모든 쓰기 API는 감사 액션이 정해져 있다(경로의 audit 또
 
 test('쓰기가 성공하면 수행자·액션·대상·API가 남고, 개인정보 값은 가리고 그 밖의 값은 전·후를 남긴다', async () => {
   const { call, latest, rowOf } = await setup();
-  call('PATCH', '/api/v1/club-members/u_28_01', { phone: '010-9999-0000', major: '통계학과' });
+  call('PATCH', '/api/v1/club-members/u_28_01', { phone: '01099990000', major: '통계학과' });
   const entry = latest();
 
   assert.equal(entry.action, 'MEMBER_UPDATE');
@@ -88,7 +88,7 @@ test('쓰기가 성공하면 수행자·액션·대상·API가 남고, 개인정
   assert.deepEqual(rowOf(entry.id).targetIds, ['u_28_01']);
   assert.deepEqual(entry.api, { method: 'PATCH', path: '/api/v1/club-members/u_28_01' });
   // 연락처는 값을 남기지 않고, 전공은 보낸 값과 바뀌기 전·후를 남긴다.
-  assert.ok(!JSON.stringify(entry.detail).includes('010-9999-0000'));
+  assert.ok(!JSON.stringify(entry.detail).includes('01099990000'));
   assert.deepEqual(entry.requestBody, { phone: '(비공개)', major: '통계학과' });
   const changes = rowOf(entry.id).detail?.changes as Record<string, unknown[]>;
   assert.deepEqual(changes.phone, ['(비공개)', '(비공개)']);
@@ -454,7 +454,7 @@ test('키 이름이 snake_case이거나 password·token이 들어가면 목록�
     new_password: 'Plain!2027',
     initial_password: 'Plain!2028',
     access_token: 'tok-123',
-    phone_number: '010-0000-0000',
+    phone_number: '01000000000',
     PHONE: '010-1111-1111',
   });
   const entry = latest();
@@ -463,7 +463,7 @@ test('키 이름이 snake_case이거나 password·token이 들어가면 목록�
     new_password: '(비공개)',
     initial_password: '(비공개)',
     access_token: '(비공개)',
-    phone_number: '010-0000-0000',
+    phone_number: '01000000000',
     PHONE: '(비공개)',
   });
 });
@@ -473,7 +473,7 @@ test('POST 기록의 requestBody는 보낸 값 그대로이고, 이름·연락�
   const body = {
     name: '홍길동',
     email: 'gildong@example.com',
-    phone: '010-1234-5678',
+    phone: '01012345678',
     university: '한국대학교',
     major: '통계학과',
     term: 20,

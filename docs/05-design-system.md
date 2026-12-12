@@ -72,7 +72,7 @@ src/shared/ui/
 | 표 | `table/Table.tsx`, `table/DataTable.tsx` | 2 (반기 관리) | 그대로 | 일부 완료. 남은 8개 파일은 3절 |
 | 표 클래스 | `systemStyles.ts`의 `TABLE_BOX`·`TH_CLASS`·`TD_CLASS` | 8 | `table/`로 흡수 후 삭제 | 대기 |
 | 버튼 | `CreateButton.tsx`, `systemStyles.ts`의 `MODAL_CONFIRM_BTN`·`MODAL_CANCEL_BTN`·`ICON_BTN`·`FIELD_TEXT_BTN` | 5 / 10 / 8 / 2 / 5 | `button/` | 대기 |
-| 입력칸 | `systemStyles.ts`의 `FIELD_INPUT`, `DateTextInput.tsx`, `DatePickerField.tsx` | 8 / 2 / 1 | `field/` | 대기 |
+| 입력칸 | `systemStyles.ts`의 `FIELD_INPUT`, `DateTextInput.tsx`, `DatePickerField.tsx` | 8 / 2 / 1 | `field/` | 일부 완료. 칸 아래 오류 문구 `field/FieldError.tsx`를 추가하고 `FormField`가 씀. `ComboInput`·`DateTextInput`·`DatePickerField`·`SelectDropdown`이 `aria-invalid`·`aria-describedby`를 입력 요소에 붙임(#94). 입력칸 자체는 아직 옮기지 않음 |
 | 드롭다운 | `SelectDropdown.tsx`, `FilterDropdown.tsx`(도구 줄 필터, 높이 40px) | 6 / 4 | `dropdown/` | 대기 |
 | 팝업 바탕 | `dialog/Dialog.tsx`·`dialog/dialogStyles.ts`(2026-11-23 추가), `modalStyles.ts`의 `MODAL_SURFACE`·`MODAL_PRIMARY_BTN`, `shared/lib/useDialogKeyboard.ts` | 1 / 10 / 1 / 9 | `dialog/` | 일부 완료. `Dialog` 추가, 내 계정 창과 로그인 창(로그인한 채 다시 여는 창)에 적용(#92). 나머지 팝업은 고칠 때 바꿈(04-code-style 기존 위반 목록). 확인·안내 창은 4절 |
 | 여러 개 고르기(체크박스 그룹) | `CheckListPopover.tsx` (Radix Popover + Checkbox) | 1 (반기 관리 휴강) | `checklist/` | 정함: 여러 개 고르는 목록은 이 조각만 씀 |
@@ -304,6 +304,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 탭 | 밑줄 탭: `text-sm`(14px) semibold, 탭 사이 `gap-8`, 아래 테두리 `slate-200`, 선택된 탭 아래 `slate-500` 막대(기본 탭은 `h-0.5`, 기본 글자 14px에서 1.75px). 지원자 상세의 탭 줄은 탭 사이 12px, 막대 2px, 막대 끝이 각짐. Tab으로 오면 글자 둘레에 위아래 6px, 양옆 10px를 띄운 `slate-400` 1px 선·모서리 6px 상자를 그림(관리자 콘솔 `UnderlineTabs`도 같음) | `src/pages/recruiting-evaluation/ui/SegmentedTabs.tsx:32`, `:43`, `:47`, `review-design.css:972`–`:974`, `:1480`–`:1484`, `:1512`–`:1515` | 알약 모양 탭(회색 상자 안의 흰 버튼) |
 | 글자 버튼 | 테두리·바탕 없음, 글자 버튼 색(6-3절) semibold | `review-design.css:1349`–`:1354` | 테두리 버튼 |
 | 글자 입력칸(`input` 글자형, `textarea`, `select`) | 서류 평가 탭은 6-3절 서류 평가 탭 입력칸 값, `rounded-sm`, 글자 13px 대신 `text-xs`(12px, E1). 그 밖의 화면은 흰 바탕과 `slate-200` 테두리. 오류가 난 입력칸은 테두리 `red-600`와 입력칸 아래 문구, `aria-invalid`로 알림 | `review-design.css:50`–`:56`, `:726` | 안내 글자 `slate-400`, 테두리 `slate-200` |
+| 가져오기 오류 행 목록 | 명단 CSV에서 가져오지 않은 행을 파일 칸 바로 아래에 보여 줌. 첫 줄은 "N개 행은 가져오지 않았습니다…" `text-xs` semibold, 그 아래에 "N행: 이유"를 한 줄씩 `text-xs`로 적고, 글자색은 칸 아래 오류 문구와 같은 `red-600`. 목록은 `role="alert"`라 화면 낭독기가 바로 읽고, 96px(`max-h-24`) 높이를 넘으면 목록만 스크롤됨. 행 번호는 올린 파일의 줄 번호(머리글·빈 줄 포함). 새 파일을 고르거나 파일을 지우면 사라짐(#201) | `src/pages/attendance-events/ui/NewEventRosterSection.tsx`, `FieldError.tsx`의 `FIELD_ERROR` 색과 같음 | 없음(새 조각) |
 | 알림(Toast) | 화면 아래 가운데, `rounded-md`, `text-sm`. 성공은 어두운 바탕(6-3절) 흰 글자, 3초 뒤 사라짐. 실패는 흰 바탕·`slate-200` 테두리·`red-600` 글자이고 닫기 버튼을 누를 때까지 남음 | `src/shared/ui/Toast.tsx:17`–`:22`, `:47` | 실패는 `rose-700` 바탕 |
 | 말풍선 | 어두운 바탕(6-3절) 흰 글자, `text-xs`(12px, E1. 서류 평가 앱 11px), 4px. 공용 말풍선(`Tooltip.tsx`)은 화면 왼쪽·오른쪽 끝에서 8px 안쪽에 들어오게 가로 위치를 옮기고, 화면 폭에서 16px를 뺀 폭보다 긴 글자는 줄바꿈함(#127). 서류 평가 탭 지원자 이름 말풍선은 서류 평가 앱과 같은 CSS 말풍선(`review-design.css`의 `data-tip`)이라 Esc로 닫히지 않음(6-7절, #110) | `review-design.css:1397`–`:1409` | `Tooltip.tsx` |
 | 드롭다운 목록 | 떠 있는 그림자 `0 12px 32px -14px rgba(15, 23, 42, 0.28)`, 선택지는 모서리 없음. 고른 항목은 `slate-100` 바탕과 아래 1px `slate-100` 선, 키보드·마우스로 가리킨 항목은 `slate-200` 바탕 | `review-design.css:134`–`:152` | 화면마다 다름 |
@@ -432,6 +433,7 @@ npx tsx --test tests/*.test.ts
 
 ## 변경 기록
 
+- 2026-12-12: 6-5절에 명단 가져오기 오류 행 목록(행 번호와 이유, `red-600`, `role="alert"`) 모양을 적음(#201).
 - 2026-12-11: 리크루팅 공고 화면(모집 공고 관리, 지원서 문항 설정, 지원자 화면 미리보기, 지원서 CSV 추출, 사전 알림 명단)의 탭·토글·검색칸·표·팝업·알림을 공용 조각으로 바꾸고, `rounded-xl` 이상 모서리·떠 있지 않은 카드의 그림자·`blue-*`·`red-*` 강조색·직접 적은 hex를 6-3·6-4절 값으로 맞춤(#141). 2절 표에 `Btn.tsx`를 쓰는 곳 3개로 고쳐 적음.
 - 2026-12-11: 도구 줄의 필터 드롭다운(`FilterDropdown.tsx`)과 검색칸(`SearchInput.tsx`)을 서류 평가 탭과 같은 크기로 맞춤(#144). 드롭다운 버튼은 높이 40px·왼쪽 여백 16px·오른쪽 여백 40px, 검색칸은 높이 40px·너비 240px·왼쪽 여백 36px. 이 값을 공용 조각의 기본값으로 두고 서류 평가 탭이 덮어쓰던 `review-design.css` 규칙을 지움. 같은 줄의 추가 버튼(`CreateButton.tsx`)·기수 선택·날짜 필터도 높이 40px. 동아리원 명단·감사 로그·행사 출결·아카이빙이 화면 안에 직접 적던 검색칸을 `SearchInput`으로 바꿈. 필터와 검색칸은 도구 줄 오른쪽에 두고, 아카이빙의 추가 버튼은 탭 줄 오른쪽에 둠.
 - 2026-12-11: 콘텐츠 관리 화면(아카이빙, FAQ, 커리큘럼, 수료자 후기)의 탭·필터·표·버튼·팝업을 공용 조각으로 바꿈(#140). 2절 표에 묶음 토글(`tabs/SegmentedToggle.tsx`)을 적고, FAQ 확인 창을 기본 창으로 바꾼 것을 4절 표에 적음.

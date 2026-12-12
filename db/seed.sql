@@ -155,17 +155,17 @@ INSERT INTO users (id, name, term, track) VALUES
   ('u_27_26', '전혜린', 27, 'ANALYSIS');
 
 -- 행사 예시에서 쓰는 내부 회원 연락처도 users를 단일 원본으로 삼는다.
-UPDATE users SET affiliation = '연세대학교', email = 'seoha.k@yonsei.ac.kr', phone = '010-5519-8821' WHERE id = 'u_28_01';
-UPDATE users SET affiliation = '한양대학교', email = 'chaewon.j@hanyang.ac.kr', phone = '010-9920-1182' WHERE id = 'u_28_02';
-UPDATE users SET affiliation = '서강대학교', email = 'seunghyun.o@sogang.ac.kr', phone = '010-3378-4912' WHERE id = 'u_28_03';
-UPDATE users SET affiliation = '서울대학교', email = 'taeyang.k@snu.ac.kr', phone = '010-1829-4720' WHERE id = 'u_28_04';
-UPDATE users SET affiliation = '서울대학교', email = 'dohyun.l@snu.ac.kr', phone = '010-3819-2910' WHERE id = 'u_28_05';
-UPDATE users SET affiliation = '연세대학교', email = 'sujin.l@yonsei.ac.kr', phone = '010-8831-2940' WHERE id = 'u_28_06';
-UPDATE users SET affiliation = '연세대학교', email = 'minhyuk.c@yonsei.ac.kr', phone = '010-5512-7019' WHERE id = 'u_28_08';
-UPDATE users SET affiliation = '이화여자대학교', email = 'yerin.h@ewha.ac.kr', phone = '010-6629-3810' WHERE id = 'u_28_09';
-UPDATE users SET affiliation = '성균관대학교', email = 'jaehyuk.y@skku.edu', phone = '010-4490-1822' WHERE id = 'u_28_10';
-UPDATE users SET affiliation = '서울대학교', email = 'minjun.l@snu.ac.kr', phone = '010-3811-9021' WHERE id = 'u_28_13';
-UPDATE users SET affiliation = '네이버', email = 'sunghoon.p@naver.com', phone = '010-9182-4122' WHERE id = 'u_28_22';
+UPDATE users SET affiliation = '연세대학교', email = 'seoha.k@yonsei.ac.kr', phone = '01055198821' WHERE id = 'u_28_01';
+UPDATE users SET affiliation = '한양대학교', email = 'chaewon.j@hanyang.ac.kr', phone = '01099201182' WHERE id = 'u_28_02';
+UPDATE users SET affiliation = '서강대학교', email = 'seunghyun.o@sogang.ac.kr', phone = '01033784912' WHERE id = 'u_28_03';
+UPDATE users SET affiliation = '서울대학교', email = 'taeyang.k@snu.ac.kr', phone = '01018294720' WHERE id = 'u_28_04';
+UPDATE users SET affiliation = '서울대학교', email = 'dohyun.l@snu.ac.kr', phone = '01038192910' WHERE id = 'u_28_05';
+UPDATE users SET affiliation = '연세대학교', email = 'sujin.l@yonsei.ac.kr', phone = '01088312940' WHERE id = 'u_28_06';
+UPDATE users SET affiliation = '연세대학교', email = 'minhyuk.c@yonsei.ac.kr', phone = '01055127019' WHERE id = 'u_28_08';
+UPDATE users SET affiliation = '이화여자대학교', email = 'yerin.h@ewha.ac.kr', phone = '01066293810' WHERE id = 'u_28_09';
+UPDATE users SET affiliation = '성균관대학교', email = 'jaehyuk.y@skku.edu', phone = '01044901822' WHERE id = 'u_28_10';
+UPDATE users SET affiliation = '서울대학교', email = 'minjun.l@snu.ac.kr', phone = '01038119021' WHERE id = 'u_28_13';
+UPDATE users SET affiliation = '네이버', email = 'sunghoon.p@naver.com', phone = '01091824122' WHERE id = 'u_28_22';
 
 -- ── weeks ──────────────────────────────────────────────
 -- 주차별 활성 상태(CLOSED 종료 / OPEN 진행 중 / UPCOMING 진행 예정). 이 값을 바꾸면 화면의 주차 활성 여부가 바뀐다.
@@ -1640,9 +1640,9 @@ INSERT INTO users (id, name, term, track) VALUES
   ('u_24_03', '류시아', 24, 'ENGINEERING'),
   ('u_24_04', '마준혁', 24, 'ANALYSIS'),
   ('u_24_05', '변소율', 24, 'ENGINEERING');
--- 연락처가 없는 예시 회원에는 형식만 맞춘 임시 이메일·전화번호를 채운다.
+-- 연락처가 없는 예시 회원에는 형식만 맞춘 임시 이메일·전화번호(하이픈 없는 숫자 11자리)를 채운다.
 UPDATE users SET email = 'boaz.' || substr(id, 3) || '@example.com' WHERE email = '';
-UPDATE users SET phone = printf('010-0%03d-%04d', term, rowid) WHERE phone = '';
+UPDATE users SET phone = printf('0100%03d%04d', term, rowid) WHERE phone = '';
 -- 대학교는 소속(affiliation)에 학교 이름이 적힌 회원만 옮겨 채우고, 그 회원들에게 예시 전공을 넣는다.
 UPDATE users SET university = affiliation WHERE affiliation LIKE '%대학교';
 UPDATE users SET major = CASE id

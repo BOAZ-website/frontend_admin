@@ -3,6 +3,8 @@
  * 비어 있는 칸은 이름을 빼고 검사하지 않는다(이름만 필수).
  */
 
+import { isPhoneLabel } from '@/shared/lib/inputFormat';
+
 export const NAME_REQUIRED_ERROR = '이름을 입력해 주세요.';
 
 /** 열 이름으로 고른 형식 규칙. 해당하는 규칙이 없는 열은 아무 값이나 받는다. */
@@ -17,9 +19,9 @@ const FORMAT_RULES: readonly {
     error: '기수는 숫자만 입력해 주세요. 예: 28',
   },
   {
-    matches: (label) => ['전화', '연락', '핸드폰', '휴대폰'].some((word) => label.includes(word)),
+    matches: isPhoneLabel,
     isValid: (value) => /^01[016789]-?\d{3,4}-?\d{4}$/.test(value),
-    error: '연락처는 010-1234-5678 형식으로 입력해 주세요.',
+    error: '연락처는 01012345678 형식으로 입력해 주세요.',
   },
   {
     matches: (label) => label.includes('메일') || label.toLowerCase().includes('email'),

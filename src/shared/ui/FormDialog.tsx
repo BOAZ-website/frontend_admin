@@ -42,6 +42,8 @@ export function FormDialog({
     >
       <form
         onSubmit={onSubmit}
+        // 브라우저 기본 말풍선 대신 호출부가 칸 아래 문구로 알린다.
+        noValidate
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { ApiError } from '@/shared/api/client';
+import { isApiError } from '@/shared/api/apiError';
 
 import { fetchAppliedScoreRule, fetchScoreRules } from '../api/scoreRuleApi';
 import type { ScoreRule } from './types';
@@ -28,7 +28,7 @@ export function useScoreRules(): ScoreRulesState {
     let isCancelled = false;
     // 현재 반기 규칙이 아직 없는 것(SCORE_RULE_NOT_FOUND)은 정상 상태라 null로 두고, 다른 오류는 그대로 알린다.
     const applied = fetchAppliedScoreRule().catch((error: unknown) => {
-      if (error instanceof ApiError && error.code === 'SCORE_RULE_NOT_FOUND') return null;
+      if (isApiError(error, { code: 'SCORE_RULE_NOT_FOUND' })) return null;
       throw error;
     });
     Promise.all([fetchScoreRules(), applied])
