@@ -2,7 +2,7 @@
 
 | 기준 커밋 | 최종 갱신 | 운영 주체 | 표기 규칙 |
 | --- | --- | --- | --- |
-| `da42df2` | 2026-12-10 | 프론트엔드 담당 | 이 문서의 "표기" 절 |
+| `da42df2` | 2026-12-12 | 프론트엔드 담당 | 이 문서의 "표기" 절 |
 
 ## 이 문서의 목적
 
@@ -526,15 +526,42 @@ type AttendanceStatus = 'present' | 'late' | 'absent';
 
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
-| R10-1 | **반드시** API 실패는 `ApiError`(`shared/api/apiError.ts`)로 판단함. 오류 코드로 분기할 때는 `error instanceof ApiError && error.code === '...'`로 씀 | 리뷰 |
-| R10-2 | **반드시** 사용자에게 알릴 때는 `alertApiError`(`shared/lib/alertApiError.ts`)를 씀. **금지**: 화면마다 API 오류 문구를 따로 쓰는 것. API 오류가 아닌 상황 안내(예: 7절 R7-7 예시의 "저장했습니다. 목록을 새로 불러오지 못했으니…")는 화면에서 씀 | 리뷰 |
-| R10-3 | 에러 코드별 한국어 문구는 공통 메시지 표 한 곳에서 관리함(WBS 티켓 PLT-ERRMSG). 프론트는 서버 에러 코드를 새로 만들지 않고 문구만 붙임. 프론트가 만드는 코드는 `NETWORK_ERROR`, `HTTP_ERROR`, `TIMEOUT` 세 개뿐임. `TIMEOUT`은 쓰기 요청이 제한 시간을 넘긴 경우로, 서버가 이미 저장했을 수 있어 다시 누르기 전에 저장 여부를 확인하게 함 | 리뷰 |
+| R10-1 | **반드시** API 실패는 `ApiError`(`shared/api/apiError.ts`)로 판단함. 오류인지·특정 상태나 오류 코드인지 판별할 때는 `isApiError(error, { status, code })`(`shared/api/apiError.ts`)로 씀. 예: `isApiError(error, { code: '...' })`. **금지**: `shared/api` 밖에서 `error instanceof ApiError`를 직접 쓰는 것 | 리뷰 |
+| R10-2 | **반드시** 사용자에게 알릴 때는 `alertApiError`(`shared/lib/alertApiError.ts`)를 씀. **금지**: 화면마다 API 오류 문구를 따로 쓰는 것. 알림창은 모두 브라우저 기본 창(`window.alert`·`window.confirm`)이며 R12-16과 같은 창임. 둘의 차이는 문구를 만드는 쪽뿐임: API 오류 문구는 `alertApiError`(내부에서 `formatApiError`)가 만들고, API 오류가 아닌 상황 안내(예: 7절 R7-7 예시의 "저장했습니다. 목록을 새로 불러오지 못했으니…")는 화면이 `window.alert`로 직접 씀 | 리뷰 |
+| R10-3 | 에러 코드별 한국어 문구는 공통 메시지 표 한 곳에서 관리함(WBS 티켓 PLT-ERRMSG). 프론트는 서버 에러 코드를 새로 만들지 않고 문구만 붙임. 프론트가 만드는 코드는 `NETWORK_ERROR`, `HTTP_ERROR`, `TIMEOUT` 세 개뿐임. `TIMEOUT`은 쓰기 요청이 제한 시간을 넘긴 경우로(상태 0), 서버가 이미 저장했을 수 있어 다시 누르기 전에 저장 여부를 확인하게 함. 임시 API(`shared/api/mock/`)는 서버 역할이라 코드를 직접 만들되, 공통 오류 코드는 백엔드 `ErrorCode`와 같은 이름을 씀(`ACCESS_DENIED`, `TOKEN_NOT_FOUND`, `INVALID_INPUT_VALUE`, `INTERNAL_SERVER_ERROR`). **금지**: `FORBIDDEN`·`UNAUTHORIZED`·`BAD_REQUEST`·`INTERNAL` 같은 따로 만든 이름 | 리뷰 |
 | R10-4 | **반드시** 저장에 실패하면 실패를 알리고 사용자가 입력한 내용은 지우지 않음 | 리뷰 |
-| R10-5 | **반드시** 데이터를 읽지 못하면 빈 목록처럼 보이게 두지 않고, 읽지 못했다는 안내와 다시 시도할 방법을 보여 줌 | 리뷰 |
-| R10-6 | **금지**: 중요한 실패를 빈 `catch`로 숨기는 것. 빈 `catch`에는 실패를 무시해도 되는 이유를 한 줄 주석으로 적음 | 리뷰 |
+| R10-5 | **반드시** 데이터를 읽지 못하면 빈 목록처럼 보이게 두지 않고, 읽지 못했다는 안내와 다시 시도할 방법을 보여 줌. 불러오기 실패 안내는 `shared/ui/status/`(#191에서 추가)의 공통 조각을 쓰고(화면에서 새로 만들지 않음), 오류 코드·상태는 `formatApiError`로 보임. 권한이 없어서(403) 못 읽은 경우는 다시 시도 버튼 없이 권한 안내와 오류 코드·상태만 보임 | 리뷰 |
+| R10-6 | **금지**: 중요한 실패를 빈 `catch`로 숨기는 것. 빈 `catch`에는 실패를 무시해도 되는 이유를 한 줄 주석으로 적음. localStorage 접근 실패는 `shared/lib/storage.ts`(#193에서 추가) 한 곳에서만 무시함(R10-14) | 리뷰 |
 | R10-7 | **금지**: `console.log`를 커밋하는 것 | 리뷰 |
 | R10-8 | `console.error`는 예상하지 못한 오류를 진단할 때만 씀. 오류 종류와 메시지만 남김 | 리뷰 |
 | R10-9 | **금지**: 로그·오류 메시지에 비밀번호, 토큰, 회원 정보, 평가 내용을 넣는 것 | 리뷰 |
+| R10-10 | **반드시** 오류는 아래 "오류 표시 다섯 가지"만 씀. 새 표시 방식을 화면에서 만들지 않음 | 리뷰 |
+| R10-11 | **반드시** API 오류를 사용자에게 보일 때는 `formatApiError`(`shared/lib/formatApiError.ts`)로 만든 문구를 씀. 형식은 서버 문구 + 빈 줄 + `오류: <오류 코드> (<HTTP 상태>)` | 리뷰 |
+| R10-12 | **금지**: API 실패를 토스트로 알리는 것. API 실패는 알림창으로 오류 코드·상태를 확실히 보여 주는 것으로 통일함. 토스트 컴포넌트 자체는 유지함 | 리뷰 |
+| R10-13 | **반드시** 오류 경계는 오류 이름(`TypeError` 등)만 보이고 오류 메시지는 보이지 않음(R10-9: 회원 정보 등이 섞일 수 있음) | 리뷰 |
+| R10-14 | **반드시** `localStorage`는 `shared/lib/storage.ts`(#193에서 추가)를 거쳐서만 읽고 씀. 직접 호출하지 않음. 예외: `src/app/errorReload.ts`는 저장소를 못 쓰면 동작이 바뀌어 실패를 알아야 하므로 직접 씀. | 리뷰 |
+
+### 오류 표시 다섯 가지
+
+| # | 종류 | 언제 | 어떻게 |
+| --- | --- | --- | --- |
+| ① | 알림창 | 누른 동작(저장·삭제·제출)이 실패하거나 진행할 수 없음. API 실패, 동작 전 조건 안내, 고른 파일이 조건에 안 맞음 | `window.alert`. API 오류는 `alertApiError` |
+| ② | 불러오기 실패 안내 | 화면·구역 데이터를 못 읽음 | 화면 안 안내 + 다시 시도 버튼 + 오류 코드·상태. 403은 권한 안내 + 오류 코드·상태, 다시 시도 버튼 없음 |
+| ③ | 입력 칸 오류 문구 | 칸에 넣은 값의 필수·형식·범위 검사 실패 | 틀린 칸 아래 빨간 문구 + `aria-invalid`. 예외: 로그인·내 계정 비밀번호 변경의 API 오류는 창 안 문구로 띄우고 `formatApiError` 결과를 줄바꿈이 보이게 표시 |
+| ④ | 오류 경계 | 예상하지 못한 화면 오류 | 공통 안내 + 오류 이름만(R10-13) |
+| ⑤ | 무시 | 실패해도 화면을 쓸 수 있음(localStorage 기억 실패, 로그아웃 요청 실패 등) | 표시하지 않음. 이유를 한 줄 주석으로 적은 빈 오류 처리만 허용(R10-6) |
+
+- 판단 기준: 사용자가 누른 동작의 실패면 ①, 화면에 보여 줄 데이터를 못 읽었으면 ②, 입력한 값이 틀렸으면 ③, 렌더링 중 예상 못 한 오류면 ④, 실패해도 사용자가 할 일이 없으면 ⑤
+- 형식 검사는 화면이 먼저 ③으로 막고, 서버의 400(`INVALID_INPUT_VALUE` 등)은 화면이 놓친 경우의 안전장치로 보고 ①로 띄움
+
+### 오류 문구 형식 (`formatApiError`)
+
+| 받은 오류 | 보여 줄 문구 |
+| --- | --- |
+| `ApiError` (`HTTP_ERROR` 포함) | 서버 문구 + 빈 줄 + `오류: <오류 코드> (<HTTP 상태>)`. 예: `오류: SEMESTER_LOCKED (409)`, `오류: HTTP_ERROR (500)` |
+| `NETWORK_ERROR`, `TIMEOUT` (상태 0) | 서버 문구 + 빈 줄 + `오류: NETWORK_ERROR` 또는 `오류: TIMEOUT`. 상태 0은 실제 HTTP 상태가 아니므로 적지 않음. `TIMEOUT`의 문구는 저장 여부를 확인하라는 안내를 유지함(R10-3) |
+| `ApiError`가 아닌 `Error` | 공통 문구 "요청을 처리하지 못했습니다." + 빈 줄 + `오류: <오류 이름>` |
+| 그 밖의 값 | 공통 문구만 |
 
 ```tsx
 try {
@@ -544,8 +571,9 @@ try {
 }
 
 function readDraft(): ScoreRuleDraft | null {
+  const raw = readStorage(SCORE_RULES_KEY); // storage.ts(#193에서 추가)
   try {
-    return parseDraft(JSON.parse(localStorage.getItem(SCORE_RULES_KEY) ?? 'null'));
+    return parseDraft(JSON.parse(raw ?? 'null'));
   } catch {
     // 저장값이 깨졌으면 초안 없이 시작해도 됨
     return null;
@@ -762,6 +790,8 @@ npx tsx --test tests/*.test.ts   # CI가 돌리지 않으므로 로컬에서 실
 - [ ]  저장 실패 때 입력이 남고, 저장 성공과 목록 실패를 구분함(R10-4, R7-7)
 - [ ]  쓰기 API를 추가했으면 그 라우트에 `audit`이 있음(R8-5)
 - [ ]  `any`·`as` 단언·빈 `catch`·`console.log`를 새로 넣지 않음(R9-1, R9-3, R10-6, R10-7)
+- [ ]  오류 표시는 다섯 가지만 쓰고 API 오류 문구는 `formatApiError`로 만듦. API 실패를 토스트로 알리지 않음(R10-10~R10-12)
+- [ ]  오류 판별은 `isApiError`로 함(R10-1)
 - [ ]  새 클래스에 `rounded-xl` 이상, 임의 간격, 반 단위 간격이 없음(R12)
 - [ ]  팝업이면 키보드로 닫고 이동할 수 있음(R12-11)
 - [ ]  백엔드 명세에 있는 API면 필드 이름이 명세와 같음(R7-10)

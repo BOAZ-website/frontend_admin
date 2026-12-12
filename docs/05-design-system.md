@@ -80,7 +80,7 @@ src/shared/ui/
 | 밑줄 탭 | `tabs/UnderlineTabs.tsx`(2026-12-09 추가) | 1 (출결 점수 집계) | 그대로 | 일부 완료. 출결 점수 집계의 집계 탭에 씀(#124). 서류 평가 탭은 서류 평가 앱과 같은 `SegmentedTabs`를 그대로 씀. 콘텐츠 아카이브 탭(`ArchivingSection.tsx`)도 이 조각을 씀(#140). 리크루팅 공고 화면 위 탭 5개도 이 조각을 씀(#141). 출결 화면의 방학·학기 전환은 알약 모양 토글로 둠(2026-12-09 결정) |
 | 묶음 토글 | `tabs/SegmentedToggle.tsx`(2026-12-11 추가) | 4 (출결 방학·학기 전환, FAQ 분류, 리크루팅 공고 문항 분류·미리보기 트랙) | 그대로 | 완료(#140, #141). 출결 화면 안에 직접 그리던 토글을 꺼낸 것이라 모양은 같음 |
 | 분할 화면 | `SplitView.tsx` | 4 | `split-view/` | 대기 |
-| 읽기 실패 안내 | `DataLoadFailedNotice.tsx`, `widgets/page-loading/` | 1 | `status/` | 대기 |
+| 읽기 실패 안내 | `status/LoadFailureNotice.tsx`, `status/PageLoadingState.tsx`(`PageLoadingState`·`PageLoadingBody`) | 15 | 그대로 | 완료(#191). 오류 코드·상태는 `formatApiError`, 403은 권한 안내만 보이고 다시 시도 버튼을 숨김. 다시 시도는 데이터 훅의 `reload`에 연결 |
 | 쓰는 곳 없음 | `SectionCard.tsx`, `CardHeader.tsx`, `Tag.tsx` | 0 | 지울지 결정 | 결정 필요 |
 | 글자 버튼 묶음 | `Btn.tsx` | 3 (리크루팅 공고) | `button/` | 대기. #141에서 모서리를 `rounded-sm`으로, 그림자를 없애고 위험 버튼을 흰 바탕 `red-600` 글자로 맞춤 |
 
@@ -432,6 +432,7 @@ npx tsx --test tests/*.test.ts
 
 ## 변경 기록
 
+- 2026-12-12: 읽기 실패 안내를 `src/shared/ui/status/`로 합침. `LoadFailureNotice`(오류색, 오류 코드·상태, 403이면 권한 안내)를 만들고 `PageLoadingState`·`PageLoadingBody`를 옮겼으며, `DataLoadFailedNotice`와 `widgets/page-loading`을 지움(#191).
 - 2026-12-11: 리크루팅 공고 화면(모집 공고 관리, 지원서 문항 설정, 지원자 화면 미리보기, 지원서 CSV 추출, 사전 알림 명단)의 탭·토글·검색칸·표·팝업·알림을 공용 조각으로 바꾸고, `rounded-xl` 이상 모서리·떠 있지 않은 카드의 그림자·`blue-*`·`red-*` 강조색·직접 적은 hex를 6-3·6-4절 값으로 맞춤(#141). 2절 표에 `Btn.tsx`를 쓰는 곳 3개로 고쳐 적음.
 - 2026-12-11: 도구 줄의 필터 드롭다운(`FilterDropdown.tsx`)과 검색칸(`SearchInput.tsx`)을 서류 평가 탭과 같은 크기로 맞춤(#144). 드롭다운 버튼은 높이 40px·왼쪽 여백 16px·오른쪽 여백 40px, 검색칸은 높이 40px·너비 240px·왼쪽 여백 36px. 이 값을 공용 조각의 기본값으로 두고 서류 평가 탭이 덮어쓰던 `review-design.css` 규칙을 지움. 같은 줄의 추가 버튼(`CreateButton.tsx`)·기수 선택·날짜 필터도 높이 40px. 동아리원 명단·감사 로그·행사 출결·아카이빙이 화면 안에 직접 적던 검색칸을 `SearchInput`으로 바꿈. 필터와 검색칸은 도구 줄 오른쪽에 두고, 아카이빙의 추가 버튼은 탭 줄 오른쪽에 둠.
 - 2026-12-11: 콘텐츠 관리 화면(아카이빙, FAQ, 커리큘럼, 수료자 후기)의 탭·필터·표·버튼·팝업을 공용 조각으로 바꿈(#140). 2절 표에 묶음 토글(`tabs/SegmentedToggle.tsx`)을 적고, FAQ 확인 창을 기본 창으로 바꾼 것을 4절 표에 적음.

@@ -39,5 +39,12 @@ export function useAttendanceMeta(semester?: string): AttendanceMetaState {
     };
   }, [semester, reloadKey]);
 
-  return { ...state, reload: () => setReloadKey((key) => key + 1) };
+  return {
+    ...state,
+    reload: () => {
+      // 실패 뒤 다시 읽는 동안에는 오류를 지워 읽는 중으로 보이게 한다. 읽은 값은 그대로 둔다.
+      setState((prev) => ({ ...prev, error: null }));
+      setReloadKey((key) => key + 1);
+    },
+  };
 }

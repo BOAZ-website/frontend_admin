@@ -233,8 +233,8 @@ test('공고 관리 권한이 없는 계정은 403이다', async () => {
   const { call, actAs } = await setup();
   actAs(HOST_ID);
 
-  expectApiError(() => call('GET', BASE), 403, 'FORBIDDEN');
-  expectApiError(() => call('POST', BASE, newRecruitment), 403, 'FORBIDDEN');
+  expectApiError(() => call('GET', BASE), 403, 'ACCESS_DENIED');
+  expectApiError(() => call('POST', BASE, newRecruitment), 403, 'ACCESS_DENIED');
 });
 
 // ── 지원서 문항 ─────────────────────────────────────────────────────
@@ -452,8 +452,8 @@ test('감사 대상 추출은 권한 검사를 앞지르지 않고, 0x2 같은 �
     )[0].target_ids;
 
   call('PUT', '/api/v1/mock/admin-session', { accountId: HOST_ID });
-  expectApiError(() => call('POST', `${BASE}/questions`, []), 403, 'FORBIDDEN');
-  expectApiError(() => call('POST', `${BASE}/questions`, {}), 403, 'FORBIDDEN');
+  expectApiError(() => call('POST', `${BASE}/questions`, []), 403, 'ACCESS_DENIED');
+  expectApiError(() => call('POST', `${BASE}/questions`, {}), 403, 'ACCESS_DENIED');
 
   call('PUT', '/api/v1/mock/admin-session', { accountId: MASTER_ID });
   call('DELETE', `${BASE}/0x${TERM_27.toString(16)}`);

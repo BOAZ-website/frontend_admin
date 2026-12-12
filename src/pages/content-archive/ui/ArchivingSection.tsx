@@ -10,7 +10,7 @@ import type {
 } from '@/entities/archive/model/types';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { CreateButton } from '@/shared/ui/CreateButton';
-import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { Pagination } from '@/shared/ui/Pagination';
@@ -80,7 +80,8 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
   ];
   // 새 목록이 올 때까지 이전 목록을 둔다(시스템 화면 표와 같다).
   if (archives.data && archives.data !== shown) setShown(archives.data);
-  const result = archives.data ?? shown;
+  // 읽기에 실패했으면 이전 목록을 두지 않고 실패 안내만 보인다.
+  const result = archives.error ? null : (archives.data ?? shown);
   const totalPages = Math.max(1, result?.total_pages ?? 1);
 
   // 마지막 쪽의 마지막 항목을 지워 쪽이 줄었으면 마지막 쪽으로 옮긴다.
@@ -165,7 +166,13 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
           </button>
         </p>
       )}
-      {archives.error && <DataLoadFailedNotice onRetry={archives.reload} />}
+      {archives.error && (
+        <LoadFailureNotice
+          error={archives.error}
+          onRetry={archives.reload}
+          title="자료를 불러오지 못했습니다."
+        />
+      )}
 
       {result?.posts.length === 0 ? (
         <p className={`${TABLE_BOX} py-12 text-center text-sm text-[#4b4d52]`}>

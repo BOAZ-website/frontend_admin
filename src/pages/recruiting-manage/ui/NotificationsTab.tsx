@@ -6,7 +6,7 @@ import { useSubscriptions } from '@/entities/recruitment/model/useSubscriptions'
 import type { RecruitmentsState } from '@/entities/recruitment/model/useRecruitments';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { Btn } from '@/shared/ui/Btn';
-import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { FIELD_INPUT, ROW_CLASS, TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
 
@@ -197,7 +197,11 @@ export function NotificationsTab({
             {hasUnfilledVariable && ' {변수}가 남아 있는 문구는 복사할 수 없습니다.'}
           </p>
           {recruitmentsState.error && !recruitmentsState.isLoading && (
-            <DataLoadFailedNotice onRetry={recruitmentsState.reload} />
+            <LoadFailureNotice
+              error={recruitmentsState.error}
+              onRetry={recruitmentsState.reload}
+              title="모집 공고를 불러오지 못했습니다."
+            />
           )}
           <div className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded-md bg-slate-50 p-3 text-xs leading-relaxed text-slate-800">
             {message}
@@ -238,7 +242,13 @@ export function NotificationsTab({
           </div>
         </div>
 
-        {state.error && !state.isLoading && <DataLoadFailedNotice onRetry={state.reload} />}
+        {state.error && !state.isLoading && !recruitmentsState.error && (
+          <LoadFailureNotice
+            error={state.error}
+            onRetry={state.reload}
+            title="알림 구독 목록을 불러오지 못했습니다."
+          />
+        )}
         {state.isLoading && (
           <p role="status" className="text-xs text-slate-500">
             명단을 불러오는 중입니다.

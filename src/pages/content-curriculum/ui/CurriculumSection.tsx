@@ -8,10 +8,10 @@ import {
 } from '@/entities/curriculum/api/curriculumApi';
 import type { Curriculum, CurriculumTrack } from '@/entities/curriculum/model/types';
 import { getCurrentTrackLabel } from '@/entities/track/model/track';
-import { ApiError } from '@/shared/api/client';
+import { isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
-import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { FIELD_INPUT, PILL_BTN, PILL_DANGER, PILL_OUTLINE } from '@/shared/ui/systemStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { UnderlineTabs } from '@/shared/ui/tabs/UnderlineTabs';
@@ -70,8 +70,9 @@ export function CurriculumSection() {
   const [isSaving, setIsSaving] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
-  const shown =
-    (curriculum.isLoading || curriculum.error) && saved?.track === track
+  const shown = curriculum.error
+    ? null
+    : curriculum.isLoading && saved?.track === track
       ? saved.value
       : (curriculum.data ?? null);
   const serverSteps = shown?.curriculum_steps ?? [];
@@ -168,7 +169,7 @@ export function CurriculumSection() {
       setToast({ id: Date.now(), message, tone: 'success' });
     } catch (error) {
       alertApiError(error);
-      if (error instanceof ApiError && STALE_ERROR_CODES.has(error.code)) {
+      if (isApiError(error) && STALE_ERROR_CODES.has(error.code)) {
         setSaved(null);
         closeEditor();
         curriculum.reload();
@@ -271,7 +272,13 @@ export function CurriculumSection() {
         onChange={changeTrack}
       />
 
-      {curriculum.error && <DataLoadFailedNotice onRetry={curriculum.reload} />}
+      {curriculum.error && (
+        <LoadFailureNotice
+          error={curriculum.error}
+          onRetry={curriculum.reload}
+          title="커리큘럼을 불러오지 못했습니다."
+        />
+      )}
 
       {/* 공식 사이트처럼 방학세션은 왼쪽, 학기세션은 오른쪽에 둔다. 좁은 화면에서는 위아래로 쌓는다. */}
       <div className="grid items-start gap-6 lg:grid-cols-2">

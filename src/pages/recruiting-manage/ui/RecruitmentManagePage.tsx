@@ -5,7 +5,7 @@ import { useQuestions } from '@/entities/recruitment/model/useQuestions';
 import { useRecruitments } from '@/entities/recruitment/model/useRecruitments';
 import type { Question, QuestionCategory } from '@/entities/recruitment/model/types';
 import { getTrackFullLabel, getTrackLabel } from '@/entities/track/model/track';
-import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
 import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
 import { UnderlineTabs } from '@/shared/ui/tabs/UnderlineTabs';
@@ -314,7 +314,9 @@ export function RecruitmentManagePage({
       {activeTab === 'preview' && (
         <div className="space-y-4 max-w-4xl mx-auto">
           {previewStatus === 'failed' && (
-            <DataLoadFailedNotice
+            <LoadFailureNotice
+              error={recruitmentsState.error ?? questionsState.error}
+              title="미리보기를 불러오지 못했습니다."
               onRetry={() => {
                 recruitmentsState.reload();
                 questionsState.reload();
@@ -512,7 +514,9 @@ export function RecruitmentManagePage({
           )}
 
           {(recruitmentsState.error || csvQuestionsState.error) && (
-            <DataLoadFailedNotice
+            <LoadFailureNotice
+              error={recruitmentsState.error ?? csvQuestionsState.error}
+              title="CSV 내려받기에 필요한 정보를 불러오지 못했습니다."
               onRetry={() => {
                 if (recruitmentsState.error) recruitmentsState.reload();
                 if (csvQuestionsState.error) csvQuestionsState.reload();

@@ -1,23 +1,25 @@
 import type { ReactNode } from 'react';
 
+import { LoadFailureNotice } from './LoadFailureNotice';
+
 interface PageLoadingStateProps {
   /** 페이지 제목 줄. 다 읽은 뒤의 제목 줄과 같은 자리·높이로 그려서, 읽고 나서 제목이 움직이지 않게 한다. */
   header: ReactNode;
   /** 읽기에 실패했으면 그 오류. 없으면 읽는 중이다. */
-  error?: Error | null;
+  error?: unknown;
+  /** 오류 안내의 다시 시도. 해당 데이터 훅의 다시 읽기를 넘긴다. */
+  onRetry: () => void;
   /** 읽는 중 안내 문구. 예: '출결 정보를 불러오는 중입니다.' */
   loadingMessage: string;
-  /** 오류 안내 문구 앞부분. 뒤에 오류 내용을 괄호로 붙인다. 예: '출결 정보를 불러오지 못했습니다.' */
+  /** 오류 안내 제목. 예: '출결 정보를 불러오지 못했습니다.' */
   errorMessage: string;
   /** 페이지 바깥 틀의 클래스. 다 읽은 뒤 페이지의 바깥 틀과 같은 간격을 쓴다. */
   className?: string;
-  /** 안내 줄 옆에 둘 버튼 등(예: 다시 시도). */
-  action?: ReactNode;
 }
 
 type PageLoadingBodyProps = Pick<
   PageLoadingStateProps,
-  'error' | 'loadingMessage' | 'errorMessage' | 'action'
+  'error' | 'onRetry' | 'loadingMessage' | 'errorMessage'
 >;
 
 /**
@@ -26,24 +28,23 @@ type PageLoadingBodyProps = Pick<
  */
 export function PageLoadingBody({
   error = null,
+  onRetry,
   loadingMessage,
   errorMessage,
-  action,
 }: PageLoadingBodyProps) {
   return (
     // 헤더(3.5rem)·본문 위아래 여백·제목 줄을 뺀 화면 높이를 비워 둔다.
     <div className="min-h-[calc(100dvh-12rem)]">
-      <p
-        role="status"
-        className={`rounded-md border px-4 py-3 text-xs ${
-          error
-            ? 'border-[#f8b4bc] bg-[#fce4e6] text-[#8a1c32]'
-            : 'border-slate-200 bg-white text-slate-500'
-        }`}
-      >
-        {error ? `${errorMessage} (${error.message || '알 수 없는 오류'})` : loadingMessage}
-        {action}
-      </p>
+      {error ? (
+        <LoadFailureNotice error={error} onRetry={onRetry} title={errorMessage} />
+      ) : (
+        <p
+          role="status"
+          className="rounded-md border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500"
+        >
+          {loadingMessage}
+        </p>
+      )}
     </div>
   );
 }

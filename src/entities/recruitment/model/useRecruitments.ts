@@ -28,7 +28,8 @@ const loadAll = (): Promise<Recruitment[]> => fetchRecruitments();
 export function useRecruitments(): RecruitmentsState {
   const { data, isLoading, error, reload } = useLoaded('all', loadAll);
   return {
-    recruitments: data,
+    // 읽기에 실패했으면 이전 목록을 두지 않는다(실패 안내와 목록을 함께 보이지 않음).
+    recruitments: error ? null : data,
     isLoading,
     error,
     reload,

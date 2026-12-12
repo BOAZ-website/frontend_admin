@@ -20,8 +20,8 @@ import { AuditLogPage } from '@/pages/system-audit/ui/AuditLogPage';
 import { SystemAccountsPage } from '@/pages/system-accounts/ui/SystemAccountsPage';
 import { SemesterManagementPage } from '@/pages/system-semesters/ui/SemesterManagementPage';
 import { LoginScreen } from '@/widgets/login-modal/ui/LoginScreen';
-import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
-import { ApiError } from '@/shared/api/apiError';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
+import { isApiError } from '@/shared/api/apiError';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { ClearFieldButton } from '@/shared/ui/field/ClearFieldButton';
 import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityButton';
@@ -199,7 +199,12 @@ export default function App() {
   }, []);
   // 각 출결 탭은 열릴 때 자기 데이터를 API로 읽는다. App은 로그인한 HOST의 담당 팀을 찾는 데 쓰는
   // 현재 반기의 스터디·ADV 팀만 API로 읽고, 다른 탭에서 저장하면 다시 읽는다.
-  const { teams: currentTeams, error: teamDbError, reload: refreshTeamState } = useCurrentTeams();
+  const {
+    teams: currentTeams,
+    error: teamDbError,
+    isInitialLoading: isTeamsInitialLoading,
+    reload: refreshTeamState,
+  } = useCurrentTeams();
   // 반기(현재·다음 반기, 반기 표기, ADV 기수)와 주차 진행 상태는 화면이 계산하지 않고 반기 API에서 받는다.
   const {
     meta: attendanceMeta,
@@ -259,11 +264,35 @@ export default function App() {
       })) ?? NO_WEEKS,
     [attendanceMeta],
   );
-  /** 반기 정보를 아직 못 받았을 때 출결 관리 화면 대신 보여줄 안내. */
+  /** 반기 조회에 의존하는 출결 화면 자리. 실패, 불러오는 중, 성공(null) 가운데 하나만 그린다. */
   const semesterNotice = attendanceMetaError ? (
-    <DataLoadFailedNotice onRetry={() => window.location.reload()} />
-  ) : (
-    <p className="py-8 text-center text-xs text-slate-400">반기 정보를 불러오는 중입니다.</p>
+    <LoadFailureNotice
+      error={attendanceMetaError}
+      onRetry={reloadAttendanceMeta}
+      title="반기 정보를 불러오지 못했습니다."
+    />
+  ) : !attendanceMeta ? (
+    <p role="status" className="py-8 text-center text-xs text-slate-400">
+      반기 정보를 불러오는 중입니다.
+    </p>
+  ) : null;
+  /** 팀 조회(담당 팀 찾기)에도 의존하는 출결 입력 화면 자리. 반기 안내가 없을 때만 팀 안내를 낸다. */
+  const inputDependencyNotice =
+    semesterNotice ??
+    (teamDbError ? (
+      <LoadFailureNotice
+        error={teamDbError}
+        onRetry={refreshTeamState}
+        title="팀 정보를 불러오지 못했습니다."
+      />
+    ) : !currentTeams ? (
+      <p role="status" className="py-8 text-center text-xs text-slate-400">
+        팀 정보를 불러오는 중입니다.
+      </p>
+    ) : null);
+  /** 반기 정보는 읽었지만 이 화면이 쓰는 진행 반기가 없을 때 안내. */
+  const noSemesterNotice = (
+    <p className="py-8 text-center text-xs text-slate-400">진행 중인 반기가 없습니다.</p>
   );
   // 개발 모드의 로그인 세션은 임시 API(DB의 admin)가 원본이다. 운영진 계정과 HOST 계정이 같은 표에 있다. 세션이 없으면 로그인 창만 보여 준다.
   // 브라우저에는 아이디와 로그인 여부만 남긴다. 비밀번호는 저장하지 않는다.
@@ -530,9 +559,7 @@ export default function App() {
       setIsSavingMyPw(false);
       if (sessionRef.current !== requestSession) return;
       setMyPwInvalidIds(
-        error instanceof ApiError && error.code === 'INVALID_CURRENT_PASSWORD'
-          ? ['my-current-pw']
-          : [],
+        isApiError(error, { code: 'INVALID_CURRENT_PASSWORD' }) ? ['my-current-pw'] : [],
       );
       setMyPwError(error instanceof Error ? error.message : '비밀번호를 바꾸지 못했습니다.');
       return;
@@ -560,7 +587,7 @@ export default function App() {
           : null;
   const isSystemPage = Boolean(activePage?.startsWith('system'));
 
-  if (isRestoringSession || (!currentTeams && !teamDbError)) {
+  if (isRestoringSession || isTeamsInitialLoading) {
     return (
       <div className="flex h-screen items-center justify-center text-sm text-slate-500">
         데이터를 불러오는 중...
@@ -677,9 +704,6 @@ export default function App() {
           className="flex-1 overflow-y-auto overscroll-y-none px-8 py-7"
           style={{ scrollbarWidth: 'none' }}
         >
-          {teamDbError && isAttendancePage && (
-            <DataLoadFailedNotice onRetry={() => window.location.reload()} />
-          )}
           {/* 1. Recruiting Management */}
           {isRecruiting && (
             <RecruitmentManagePage
@@ -722,80 +746,85 @@ export default function App() {
 
           {/* 4. Attendance Management */}
           {activePage === 'att-session' &&
-            (currentCohort === null ? (
-              semesterNotice
-            ) : (
-              <InternalCategoryAttendanceContainer
-                category="SESSION"
-                semesters={semesters}
-                weeks={weeks}
-                cohorts={semesterCohorts}
-                currentCohort={currentCohort}
-                cohortLabels={cohortLabels}
-                tracks={tracks}
-                onDataChanged={refreshTeamState}
-              />
-            ))}
+            (semesterNotice ??
+              (currentCohort === null ? (
+                noSemesterNotice
+              ) : (
+                <InternalCategoryAttendanceContainer
+                  category="SESSION"
+                  semesters={semesters}
+                  weeks={weeks}
+                  cohorts={semesterCohorts}
+                  currentCohort={currentCohort}
+                  cohortLabels={cohortLabels}
+                  tracks={tracks}
+                  onDataChanged={refreshTeamState}
+                />
+              )))}
           {activePage === 'att-adv' &&
-            (advCurrentCohort === null ? (
-              semesterNotice
-            ) : (
-              <InternalCategoryAttendanceContainer
-                category="ADV"
-                semesters={semesters}
-                weeks={weeks}
-                cohorts={advCohorts}
-                currentCohort={advCurrentCohort}
-                cohortLabels={advCohortLabels}
-                tracks={tracks}
-                onDataChanged={refreshTeamState}
-              />
-            ))}
+            (semesterNotice ??
+              (advCurrentCohort === null ? (
+                noSemesterNotice
+              ) : (
+                <InternalCategoryAttendanceContainer
+                  category="ADV"
+                  semesters={semesters}
+                  weeks={weeks}
+                  cohorts={advCohorts}
+                  currentCohort={advCurrentCohort}
+                  cohortLabels={advCohortLabels}
+                  tracks={tracks}
+                  onDataChanged={refreshTeamState}
+                />
+              )))}
           {activePage === 'att-study' &&
-            (currentCohort === null ? (
-              semesterNotice
-            ) : (
-              <InternalCategoryAttendanceContainer
-                category="STUDY"
-                semesters={semesters}
-                weeks={weeks}
-                cohorts={semesterCohorts}
-                currentCohort={currentCohort}
-                cohortLabels={cohortLabels}
-                tracks={tracks}
-                onDataChanged={refreshTeamState}
-              />
-            ))}
+            (semesterNotice ??
+              (currentCohort === null ? (
+                noSemesterNotice
+              ) : (
+                <InternalCategoryAttendanceContainer
+                  category="STUDY"
+                  semesters={semesters}
+                  weeks={weeks}
+                  cohorts={semesterCohorts}
+                  currentCohort={currentCohort}
+                  cohortLabels={cohortLabels}
+                  tracks={tracks}
+                  onDataChanged={refreshTeamState}
+                />
+              )))}
           {activePage === 'att-events' &&
-            (currentCohort === null ? (
-              semesterNotice
-            ) : (
-              <EventAttendanceContainer
-                cohorts={semesterCohorts}
-                currentCohort={currentCohort}
-                cohortLabels={cohortLabels}
-                listRequest={listRequest}
-              />
-            ))}
+            (semesterNotice ??
+              (currentCohort === null ? (
+                noSemesterNotice
+              ) : (
+                <EventAttendanceContainer
+                  cohorts={semesterCohorts}
+                  currentCohort={currentCohort}
+                  cohortLabels={cohortLabels}
+                  listRequest={listRequest}
+                />
+              )))}
           {activePage === 'att-scores' && <ScoresPage />}
           {(activePage === 'att-input' ||
             activePage === 'att-input-adv' ||
-            activePage === 'att-input-study') && (
-            <InputPageContainer
-              key={activePage}
-              pageTitle={
-                activePage === 'att-input-study' ? '스터디 출결 입력' : 'ADV Term 출결 입력'
-              }
-              currentHostTeam={resolveHostTeamFor(activePage !== 'att-input-study')}
-              currentRole={currentRole}
-              weeks={weeks}
-              currentWeekNum={currentSemester?.currentWeekNum ?? null}
-              currentPeriod={currentSemester?.currentPeriod ?? null}
-              advLeaderEntryFromWeek={currentSemester?.advLeaderEntryFromWeek ?? null}
-              currentCohort={currentCohort}
-              onDataChanged={refreshTeamState}
-            />
-          )}
+            activePage === 'att-input-study') &&
+            (inputDependencyNotice ?? (
+              <InputPageContainer
+                key={activePage}
+                pageTitle={
+                  activePage === 'att-input-study' ? '스터디 출결 입력' : 'ADV Term 출결 입력'
+                }
+                currentHostTeam={resolveHostTeamFor(activePage !== 'att-input-study')}
+                currentRole={currentRole}
+                weeks={weeks}
+                currentWeekNum={currentSemester?.currentWeekNum ?? null}
+                currentPeriod={currentSemester?.currentPeriod ?? null}
+                advLeaderEntryFromWeek={currentSemester?.advLeaderEntryFromWeek ?? null}
+                currentCohort={currentCohort}
+                onDataChanged={refreshTeamState}
+              />
+            ))}
           {activePage === 'att-hosts' && <HostsPage onDataChanged={refreshTeamState} />}
           {activePage === 'att-rules' && (
             <RulesPage rules={scoreRules} onRulesChanged={reloadScoreRules} />
