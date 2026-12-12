@@ -591,6 +591,8 @@ export function EventAttendanceManagePage({
   const [newEventUploads, setNewEventUploads] = useState<
     Partial<Record<RosterSlotId, { fileName: string; roster: ParsedRosterItem[] }>>
   >({});
+  // 칸마다 마지막 업로드 요청 번호. 회원 조회를 기다리는 동안 파일을 바꾸거나 지우면 앞선 요청이 늦게 끝나도 무시한다.
+  const newEventUploadRequestsRef = useRef<Record<string, number>>({});
   // 전화번호 형식이 틀려 가져오지 않은 행(칸별). 새 파일을 고르거나 파일을 비우면 지운다.
   const [newEventRowErrors, setNewEventRowErrors] = useState<
     Partial<Record<RosterSlotId, RosterRowError[]>>
@@ -1504,8 +1506,14 @@ export function EventAttendanceManagePage({
     if (!editingEvent) {
       return;
     }
+    // 같은 칸에서 파일을 다시 고르면 앞선 요청의 결과는 버린다(회원 조회가 끝나는 순서가 바뀌어도 마지막 파일만 반영한다).
+    const requestId = bumpNewEventUploadRequest(slot.id);
+    const isStale = () => newEventUploadRequestsRef.current[slot.id] !== requestId;
     const reader = new FileReader();
     reader.onload = async (evt) => {
+      if (isStale()) {
+        return;
+      }
       const text = String(evt.target?.result ?? '');
       const { rows, errors } = parseRosterText(text, editingEvent);
       const parsedRoster = rows.map((item) => ({ ...item, isExternal: slot.isExternal }));
@@ -1518,9 +1526,6 @@ export function EventAttendanceManagePage({
         setNewEventRowErrors((prev) => (errors.length > 0 ? { ...prev, [slot.id]: errors } : prev));
         return;
       }
-      setNewEventRowErrors((prev) =>
-        errors.length > 0 ? { ...prev, [slot.id]: errors } : withoutKeys(prev, slot.id),
-      );
       // 올린 파일의 머리글대로 이 행사의 출석 표 컬럼을 구성한다.
       const statusHeaders = STATUS_HEADERS_BY_FORMAT[newEventFormat];
       const columns = rosterColumnsFromText(text, statusHeaders);
@@ -1537,6 +1542,13 @@ export function EventAttendanceManagePage({
           };
       // 회원 DB에 있는 사람(이름·기수가 같은 회원)은 올릴 때 연결해 둔다.
       const roster = await linkRosterMembers(fileRoster);
+      if (isStale()) {
+        return;
+      }
+      // 오류 행도 명단·파일 이름·컬럼과 함께 한 번에 반영해 서로 다른 파일의 결과가 섞이지 않게 한다.
+      setNewEventRowErrors((prev) =>
+        errors.length > 0 ? { ...prev, [slot.id]: errors } : withoutKeys(prev, slot.id),
+      );
       setNewEventUploads((prev) => ({ ...prev, [slot.id]: { fileName: file.name, roster } }));
       if (isColumnSourceSlot(slot)) {
         // 행사 열이 있으면 출결 열은 맨 끝(이름 뒤)이다.
@@ -1556,7 +1568,15 @@ export function EventAttendanceManagePage({
     reader.readAsText(file, 'UTF-8');
   }
 
+  /** 이 칸의 업로드 요청 번호를 올리고 새 번호를 돌려준다. 번호가 바뀐 앞선 요청은 결과를 반영하지 않는다. */
+  function bumpNewEventUploadRequest(slotId: string) {
+    const next = (newEventUploadRequestsRef.current[slotId] ?? 0) + 1;
+    newEventUploadRequestsRef.current[slotId] = next;
+    return next;
+  }
+
   function clearNewEventCsv(slot: RosterSlot) {
+    bumpNewEventUploadRequest(slot.id);
     setNewEventUploads((prev) => withoutKeys(prev, slot.id));
     setNewEventRowErrors((prev) => withoutKeys(prev, slot.id));
     if (isColumnSourceSlot(slot)) {
@@ -1566,6 +1586,7 @@ export function EventAttendanceManagePage({
 
   /** 올린 파일을 모두 비운다(새 행사 등록에서는 컬럼을 직접 추가하지 않으므로 파일에서 만든 컬럼도 비운다). */
   function clearAllNewEventCsv() {
+    Object.keys(newEventUploadRequestsRef.current).forEach(bumpNewEventUploadRequest);
     setNewEventUploads({});
     setNewEventRowErrors({});
     clearNewEventColumns();
