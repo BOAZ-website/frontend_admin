@@ -1,5 +1,10 @@
 import type { AccountHolder, LeaderGroup } from '@/entities/admin-account/model/types';
-import { ID_CHIP, TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
+import { ID_CHIP } from '@/shared/ui/systemStyles';
+import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
+import { ResizableTh } from '@/shared/ui/table/ResizableTh';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
+import { ACCOUNT_TABLE_RESERVED_PX } from './accountTableLayout';
 import { trackLabelOf } from '@/entities/track/model/track';
 
 /** 값이 없을 때 표시. */
@@ -36,21 +41,38 @@ interface GroupLeaderTableProps {
  * HOST 계정의 비밀번호 재설정·삭제·발급은 출결의 그룹 계정 관리에서 한다.
  */
 export function GroupLeaderTable({ holders, onOpen }: GroupLeaderTableProps) {
+  const resize = useColumnResize({
+    columnIds: COLUMNS.map((column) => column.key),
+    storageKey: 'boaz_table_columns:group-leaders',
+  });
   return (
     <div className={TABLE_BOX}>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] table-fixed border-collapse text-sm">
+      {/* 표를 화면 높이에 맞추고 머리 줄은 위에 고정한다. */}
+      <ScrollTableBox reservedPx={ACCOUNT_TABLE_RESERVED_PX.plain}>
+        <table
+          className="w-full min-w-[760px] table-fixed border-collapse text-sm"
+          style={resize.tableStyle}
+        >
           <colgroup>
             {COLUMNS.map((column) => (
-              <col key={column.key} style={{ width: `${(column.share / TOTAL_SHARE) * 100}%` }} />
+              <col
+                key={column.key}
+                style={{
+                  width: resize.widthOf(column.key) ?? `${(column.share / TOTAL_SHARE) * 100}%`,
+                }}
+              />
             ))}
           </colgroup>
           <thead className="select-none">
             <tr className="h-11 divide-x divide-slate-200 border-b border-slate-200">
               {COLUMNS.map((column) => (
-                <th key={column.key} className={TH_CLASS}>
-                  {column.label}
-                </th>
+                <ResizableTh
+                  key={column.key}
+                  resize={resize}
+                  columnId={column.key}
+                  label={column.label}
+                  className={TH_CLASS}
+                />
               ))}
             </tr>
           </thead>
@@ -66,7 +88,7 @@ export function GroupLeaderTable({ holders, onOpen }: GroupLeaderTableProps) {
             holders.map((holder) => <HolderRows key={holder.key} holder={holder} onOpen={onOpen} />)
           )}
         </table>
-      </div>
+      </ScrollTableBox>
     </div>
   );
 }

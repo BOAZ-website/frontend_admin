@@ -1,5 +1,9 @@
 import type { ReactNode, TdHTMLAttributes, ThHTMLAttributes } from 'react';
 
+import { FadeOverflowText } from '../FadeOverflowText';
+import { ScrollTableBox } from './ScrollTableBox';
+import type { ScrollTableBoxOptions } from './ScrollTableBox';
+
 /**
  * 관리자 화면 표의 기본 조각. 표가 "어떻게 생겼는지"(테두리·머리 칸·세로줄·모서리·글자)만 정하고,
  * 어떤 열·행이 있는지는 쓰는 화면이 정한다. 행·열 수, 칸 합치기(rowSpan·colSpan)는 자유롭다.
@@ -30,27 +34,54 @@ interface TableProps {
   children: ReactNode;
   /** 화면 낭독기용 표 이름. 보이지 않는다. */
   caption?: string;
-  /**
-   * 표 상자에 덧붙일 클래스. 높이를 정해 세로로 넘기려면 `max-h-96 overflow-y-auto`,
-   * 좁을 때 가로로 넘기려면 `overflow-x-auto`처럼 넣는다.
-   */
+  /** 표 상자(테두리)에 덧붙일 클래스. 넘기기는 여기에 overflow를 쓰지 않고 scroll로 정한다. */
   className?: string;
+  /**
+   * 주면 표를 ScrollTableBox 안에 넣어 가로·세로로 넘긴다(머리 줄 고정, 막대는 표 위에 겹침).
+   * 예: `scroll={{ className: 'max-h-96' }}`, 화면 높이에 맞추려면 `scroll={{ reservedPx: 336 }}`.
+   */
+  scroll?: ScrollTableBoxOptions;
   /** 표에 덧붙일 클래스. 가로로 넘길 최소 너비(`min-w-[920px]`)나 열 너비 고정(`table-fixed`)을 넣는다. */
   tableClassName?: string;
   /**
    * 칸 안의 목록(드롭다운 등)이 표 밖으로 펼쳐져야 하면 true. 상자가 내용을 자르지 않고,
-   * 머리 칸 양 끝을 둥글게 해 모서리를 맞춘다. 가로·세로 넘기기와 함께 쓰지 않는다.
+   * 머리 칸 양 끝을 둥글게 해 모서리를 맞춘다. scroll과 함께 쓰지 않는다.
    */
   isOverflowVisible?: boolean;
+  /**
+   * 사용자가 끌어서 정한 열 너비의 합(px). 주면 열 너비를 고정(table-layout: fixed)하고 표에 data-resized를 붙인다.
+   * 칸 안 글자는 `in-data-resized:` 로 이때의 모양을 따로 정할 수 있다(예: 최대 너비를 풀기).
+   */
+  resizedWidth?: number;
+  /** 표의 최소 너비(px). 열마다 정한 기본 너비가 상자보다 넓으면 열을 줄이지 않고 가로로 넘기게 한다. */
+  minWidth?: number;
 }
 
 export function Table({
   children,
   caption,
   className = '',
+  scroll,
   tableClassName = '',
   isOverflowVisible = false,
+  resizedWidth,
+  minWidth,
 }: TableProps) {
+  const table = (
+    <table
+      data-resized={resizedWidth === undefined ? undefined : ''}
+      style={
+        resizedWidth === undefined
+          ? { minWidth }
+          : // 끈 너비의 합이 상자보다 좁아도 표가 상자 끝까지 차게 한다(useColumnResize의 tableStyle과 같다).
+            { tableLayout: 'fixed', width: resizedWidth, minWidth: '100%' }
+      }
+      className={`w-full border-collapse text-sm text-[#4b4d52] ${tableClassName}`}
+    >
+      {caption && <caption className="sr-only">{caption}</caption>}
+      {children}
+    </table>
+  );
   return (
     <div
       // relative: 숨긴 표 제목(sr-only, absolute)이 이 상자 안에 머물게 한다. 없으면 넘기는 상자 밖에 놓여 화면 전체가 길어진다.
@@ -60,28 +91,14 @@ export function Table({
           : 'overflow-hidden'
       } ${className}`}
     >
-      <table className={`w-full border-collapse text-sm text-[#4b4d52] ${tableClassName}`}>
-        {caption && <caption className="sr-only">{caption}</caption>}
-        {children}
-      </table>
+      {scroll ? <ScrollTableBox {...scroll}>{table}</ScrollTableBox> : table}
     </div>
   );
 }
 
-interface TableHeadProps {
-  children: ReactNode;
-  /** 세로로 넘기는 표에서 머리 줄을 위에 붙여 둔다. */
-  isSticky?: boolean;
-}
-
-export function TableHead({ children, isSticky = false }: TableHeadProps) {
-  return (
-    <thead
-      className={`select-none [&>tr]:border-b [&>tr]:border-slate-200 ${isSticky ? 'sticky top-0 z-10 bg-white' : ''}`}
-    >
-      {children}
-    </thead>
-  );
+/** 표 머리 줄. Table에 scroll을 주면 ScrollTableBox가 위에 고정한다. */
+export function TableHead({ children }: { children: ReactNode }) {
+  return <thead className="select-none [&>tr]:border-b [&>tr]:border-slate-200">{children}</thead>;
 }
 
 export function TableBody({ children }: { children: ReactNode }) {
@@ -132,7 +149,8 @@ export function Th({
       className={`${look} ${ALIGN_CLASS[align]} text-sm truncate ${className}`}
       {...rest}
     >
-      {children}
+      {/* 글자 머리는 넘치면 말줄임표 대신 끝을 흐리게 지우고, 마우스를 올리면 전체 글자를 보인다. */}
+      {typeof children === 'string' ? <FadeOverflowText text={children} /> : children}
     </th>
   );
 }

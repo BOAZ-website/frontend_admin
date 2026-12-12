@@ -6,7 +6,7 @@ import { useRecruitments } from '@/entities/recruitment/model/useRecruitments';
 import type { Question, QuestionCategory } from '@/entities/recruitment/model/types';
 import { getTrackFullLabel, getTrackLabel } from '@/entities/track/model/track';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
-import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
+import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
 import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
 import { UnderlineTabs } from '@/shared/ui/tabs/UnderlineTabs';
 import { Toast, type ToastMessage } from '@/shared/ui/Toast';
@@ -14,6 +14,7 @@ import { Toast, type ToastMessage } from '@/shared/ui/Toast';
 import { NotificationsTab } from './NotificationsTab';
 import { PostsTab } from './PostsTab';
 import { QuestionsTab } from './QuestionsTab';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 
 type TrackType = Exclude<QuestionCategory, 'COMMON'>;
 type RecruitingTab = 'posts' | 'questions' | 'preview' | 'csv' | 'notifications';
@@ -427,40 +428,42 @@ export function RecruitmentManagePage({
                     </p>
 
                     {q.type === 'TABLE' ? (
-                      <div className={`${TABLE_BOX} overflow-x-auto`}>
-                        <table className="w-full">
-                          <thead>
-                            <tr className="divide-x divide-slate-200">
-                              <th className={`w-44 ${TH_CLASS}`}>구분 / 항목</th>
-                              {q.metadata?.columns?.map((c, i) => (
-                                <th key={i} className={TH_CLASS}>
-                                  {c}
-                                </th>
-                              ))}
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-200">
-                            {(q.metadata?.rows && q.metadata.rows.length > 0
-                              ? q.metadata.rows
-                              : ['항목 1']
-                            ).map((rowLabel, rIdx) => (
-                              <tr key={rIdx} className="divide-x divide-slate-200">
-                                <td className={`${TD_CLASS} font-semibold text-slate-900`}>
-                                  {rowLabel}
-                                </td>
-                                {q.metadata?.columns?.map((_, cIdx) => (
-                                  <td key={cIdx} className={TD_CLASS}>
-                                    <input
-                                      placeholder="내용 입력..."
-                                      aria-label={`${rowLabel} ${q.metadata?.columns?.[cIdx] ?? ''}`}
-                                      className="w-full rounded-sm border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 outline-none transition-colors"
-                                    />
-                                  </td>
+                      <div className={TABLE_BOX}>
+                        <ScrollTableBox>
+                          <table className="w-full">
+                            <thead>
+                              <tr className="divide-x divide-slate-200">
+                                <th className={`w-44 ${TH_CLASS}`}>구분 / 항목</th>
+                                {q.metadata?.columns?.map((c, i) => (
+                                  <th key={i} className={TH_CLASS}>
+                                    {c}
+                                  </th>
                                 ))}
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                            </thead>
+                            <tbody className="divide-y divide-slate-200">
+                              {(q.metadata?.rows && q.metadata.rows.length > 0
+                                ? q.metadata.rows
+                                : ['항목 1']
+                              ).map((rowLabel, rIdx) => (
+                                <tr key={rIdx} className="divide-x divide-slate-200">
+                                  <td className={`${TD_CLASS} font-semibold text-slate-900`}>
+                                    {rowLabel}
+                                  </td>
+                                  {q.metadata?.columns?.map((_, cIdx) => (
+                                    <td key={cIdx} className={TD_CLASS}>
+                                      <input
+                                        placeholder="내용 입력..."
+                                        aria-label={`${rowLabel} ${q.metadata?.columns?.[cIdx] ?? ''}`}
+                                        className="w-full rounded-sm border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 outline-none transition-colors"
+                                      />
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </ScrollTableBox>
                       </div>
                     ) : (
                       <textarea

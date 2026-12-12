@@ -4,3 +4,42 @@
 @source '../../**/*.{js,ts,jsx,tsx}';
 
 @import 'tw-animate-css';
+
+/* focus-visible: 클래스도 Tab 키로 옮긴 뒤에만 켠다(main.tsx의 data-keyboard-focus). 브라우저 :focus-visible은 마우스로 누른 뒤 Esc 같은 키에도 켜진다. */
+@custom-variant focus-visible (:root[data-keyboard-focus] &:focus-visible);
+
+/*
+ * 브라우저 막대는 모든 상자에서 숨긴다. 막대가 자리(11px)를 차지해 표·패널 오른쪽과 아래에 빈 줄이 생기기 때문이다.
+ * 대신 shared/ui/scrollbar/FloatingScrollbars(앱 전체에 하나)가 막대를 내용 위에 겹쳐 그린다. 막대 색·두께는 scrollbarStyles.ts가 정한다.
+ * 화면 코드에서 막대를 숨기거나 꾸미지 않는다(scrollbar-width, ::-webkit-scrollbar, scrollbar-gutter). tests/scrollbarGuard.test.ts가 막는다.
+ */
+@layer base {
+  * {
+    scrollbar-width: none;
+  }
+  ::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/*
+ * 열 너비 손잡이(ColumnResizeHandle)가 든 머리 칸은 넘친 내용을 자르지 않는다. 손잡이 막대가 열 경계선 위에 걸쳐
+ * 보이려면 칸 밖으로 조금 나가야 하는데, truncate의 overflow: hidden이 그 부분을 잘라 막대가 선 옆에 붙어 보였다.
+ * 글자 머리는 FadeOverflowText가 스스로 자르므로 칸이 자르지 않아도 된다. 층(layer) 밖 규칙이라 유틸리티 클래스보다 앞선다.
+ */
+th:has(> [data-column-resize-handle]) {
+  overflow: visible;
+}
+
+/*
+ * 「불러오는 중」 문구는 300ms가 지나도 응답이 없을 때만 보인다. 빨리 끝나는 읽기(반기 바꾸기 등)에서 문구가 잠깐 나왔다 사라져 깜빡이는 것을 막는다.
+ * 0초짜리 애니메이션을 300ms 늦게 시작하고 fill-mode both로 그 전까지 시작 상태(visibility: hidden)를 둔다. 자리는 그대로 차지한다.
+ */
+@keyframes appear-late {
+  from {
+    visibility: hidden;
+  }
+}
+@utility appear-late {
+  animation: appear-late 0s 300ms both;
+}

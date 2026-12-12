@@ -12,12 +12,15 @@ import {
   FIELD_LABEL,
   FIELD_READONLY,
   LIST_SECTION_TITLE,
-  TD_CLASS,
-  TH_CLASS,
 } from '@/shared/ui/systemStyles';
+import { TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { CreateButton } from '@/shared/ui/CreateButton';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { Tooltip } from '@/shared/ui/Tooltip';
+import { ResizableTh } from '@/shared/ui/table/ResizableTh';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 
 import {
   createClubMember,
@@ -81,6 +84,8 @@ const EMPTY_FILTER: ClubMemberFilter = {
 };
 /** 방금 운영진 팀이 바뀐 줄을 표시해 두는 시간. */
 const FRESH_BADGE_MS = 2500;
+/** 표 위·아래 영역 높이(px, ScrollTableBox): 1440×900에서 잰 제목·필터 줄(표 위쪽 274px)과 패널 아래 여백. */
+const MEMBER_TABLE_RESERVED_PX = 336;
 /** 탈동 명단 한 쪽에 보이는 사람 수. 탈동 명단은 기수 페이지가 없어 전체 목록을 화면에서 쪽으로 나눈다. */
 const WITHDRAWN_PAGE_SIZE = 7;
 /**
@@ -484,6 +489,25 @@ export function MemberManagementPage() {
     Number(hasTrackColumn) +
     Number(hasOperatorColumn) +
     Number(hasStatusColumn);
+  // 명단마다 빠지는 열이 있어, 지금 보이는 열만 남긴다. width는 끌기 전 기본 너비다.
+  const tableColumns = [
+    { id: 'name', label: '이름', width: 'w-[120px]' },
+    { id: 'term', label: '기수', width: 'w-[80px]' },
+    ...(hasTrackColumn ? [{ id: 'track', label: '부문', width: 'w-[100px]' }] : []),
+    { id: 'parallelTrack', label: '병행 부문', width: 'w-[100px]' },
+    ...(hasOperatorColumn ? [{ id: 'operator', label: '운영진', width: 'w-[120px]' }] : []),
+    ...(hasStatusColumn ? [{ id: 'status', label: '활동 상태', width: 'w-[90px]' }] : []),
+    { id: 'email', label: '이메일', width: '' },
+    { id: 'phone', label: '연락처', width: 'w-[130px]' },
+    { id: 'birthDate', label: '생년월일', width: 'w-[100px]' },
+    { id: 'university', label: '대학교', width: 'w-[130px]' },
+    { id: 'major', label: '전공', width: 'w-[130px]' },
+    { id: 'actions', label: '관리', width: 'w-[88px]' },
+  ];
+  const resize = useColumnResize({
+    columnIds: tableColumns.map((column) => column.id),
+    storageKey: 'boaz_table_columns:club-members',
+  });
   /** 다 읽었을 때의 패널 제목. 기수 페이지가 있는 명단은 읽어 온 기수를 앞에 붙인다(예: '25기 수료기수 목록'). */
   const settledTitle =
     sheetItem && isPagedSheet && currentPage && currentPage.term !== null
@@ -656,22 +680,23 @@ export function MemberManagementPage() {
           aria-busy={isTermSwitching || isSheetSwitching}
           className="overflow-hidden rounded-md border border-slate-200 bg-white"
         >
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1270px] border-collapse text-sm">
+          {/* 표를 화면 높이에 맞추고 머리 줄은 위에 고정한다. */}
+          <ScrollTableBox reservedPx={MEMBER_TABLE_RESERVED_PX}>
+            <table
+              className="w-full min-w-[1270px] border-collapse text-sm"
+              style={resize.tableStyle}
+            >
               <thead>
                 <tr className="h-12 divide-x divide-slate-200 border-b border-slate-200">
-                  <th className={`${TH_CLASS} w-[120px]`}>이름</th>
-                  <th className={`${TH_CLASS} w-[80px]`}>기수</th>
-                  {hasTrackColumn && <th className={`${TH_CLASS} w-[100px]`}>부문</th>}
-                  <th className={`${TH_CLASS} w-[100px]`}>병행 부문</th>
-                  {hasOperatorColumn && <th className={`${TH_CLASS} w-[120px]`}>운영진</th>}
-                  {hasStatusColumn && <th className={`${TH_CLASS} w-[90px]`}>활동 상태</th>}
-                  <th className={TH_CLASS}>이메일</th>
-                  <th className={`${TH_CLASS} w-[130px]`}>연락처</th>
-                  <th className={`${TH_CLASS} w-[100px]`}>생년월일</th>
-                  <th className={`${TH_CLASS} w-[130px]`}>대학교</th>
-                  <th className={`${TH_CLASS} w-[130px]`}>전공</th>
-                  <th className={`${TH_CLASS} w-[88px]`}>관리</th>
+                  {tableColumns.map((column) => (
+                    <ResizableTh
+                      key={column.id}
+                      resize={resize}
+                      columnId={column.id}
+                      label={column.label}
+                      className={`${TH_CLASS} ${column.width}`}
+                    />
+                  ))}
                 </tr>
               </thead>
               <tbody
@@ -714,33 +739,49 @@ export function MemberManagementPage() {
                         freshBadgeIds.has(member.id) ? 'bg-slate-100' : 'hover:bg-slate-50/70'
                       }`}
                     >
-                      <td className={`${TD_CLASS} font-semibold text-slate-900`}>{member.name}</td>
+                      <td className={`${TD_CLASS} font-semibold text-slate-900`}>
+                        <FadeOverflowText text={member.name} />
+                      </td>
                       <td className={`${TD_CLASS} tabular-nums`}>{member.term}기</td>
                       {hasTrackColumn && (
                         <td className={`${TD_CLASS}`}>
-                          {getTrackLabel(member.track, member.term)}
+                          <FadeOverflowText text={getTrackLabel(member.track, member.term)} />
                         </td>
                       )}
                       <td className={`${TD_CLASS}`}>
-                        {member.parallelTrack
-                          ? getTrackLabel(member.parallelTrack, member.term)
-                          : EMPTY_CELL}
+                        <FadeOverflowText
+                          text={
+                            member.parallelTrack
+                              ? getTrackLabel(member.parallelTrack, member.term)
+                              : EMPTY_CELL
+                          }
+                        />
                       </td>
                       {hasOperatorColumn && (
-                        <td className={`${TD_CLASS}`}>{operatorLabelOf(member)}</td>
+                        <td className={`${TD_CLASS}`}>
+                          <FadeOverflowText text={operatorLabelOf(member)} />
+                        </td>
                       )}
                       {hasStatusColumn && (
                         <td className={`${TD_CLASS} ${STATUS_TEXT[member.status]}`}>
-                          {CLUB_MEMBER_STATUS_LABELS[member.status]}
+                          <FadeOverflowText text={CLUB_MEMBER_STATUS_LABELS[member.status]} />
                         </td>
                       )}
-                      <td className={`${TD_CLASS}`}>{member.email || EMPTY_CELL}</td>
-                      <td className={`${TD_CLASS} tabular-nums`}>{member.phone || EMPTY_CELL}</td>
+                      <td className={`${TD_CLASS}`}>
+                        <FadeOverflowText text={member.email || EMPTY_CELL} />
+                      </td>
+                      <td className={`${TD_CLASS} tabular-nums`}>
+                        <FadeOverflowText text={member.phone || EMPTY_CELL} />
+                      </td>
                       <td className={`${TD_CLASS} tabular-nums`}>
                         {member.birthDate ?? EMPTY_CELL}
                       </td>
-                      <td className={`${TD_CLASS}`}>{member.university || EMPTY_CELL}</td>
-                      <td className={`${TD_CLASS}`}>{member.major || EMPTY_CELL}</td>
+                      <td className={`${TD_CLASS}`}>
+                        <FadeOverflowText text={member.university || EMPTY_CELL} />
+                      </td>
+                      <td className={`${TD_CLASS}`}>
+                        <FadeOverflowText text={member.major || EMPTY_CELL} />
+                      </td>
                       <td className="px-2 py-4 text-center">
                         <div className="flex items-center justify-center gap-1">
                           <Tooltip label="정보 수정">
@@ -772,7 +813,7 @@ export function MemberManagementPage() {
                 )}
               </tbody>
             </table>
-          </div>
+          </ScrollTableBox>
         </div>
 
         {/* 탈동 명단의 쪽 넘김. 한 쪽뿐이어도 자리를 남겨, 쪽 수가 바뀔 때 화면이 튀지 않게 한다. */}
