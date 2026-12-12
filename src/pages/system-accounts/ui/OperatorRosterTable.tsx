@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
 import { KeyRound, ShieldCheck } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { TEAMS_WITHOUT_LEAD } from '@/entities/admin-account/model/teams';
@@ -104,7 +105,7 @@ export function OperatorRosterTable({
   onDelete,
 }: OperatorRosterTableProps) {
   if (teamGroups.length === 0) {
-    return <p className="py-8 text-center text-sm text-[#4b4d52]">운영진 계정이 없습니다.</p>;
+    return <EmptyState variant="first" title="등록된 운영진 계정이 없습니다." />;
   }
 
   return (
