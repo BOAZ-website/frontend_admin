@@ -27,6 +27,8 @@ import {
   scheduleStepsOf,
   rangeError,
   stepDatesErrors,
+  invalidDateErrors,
+  type InvalidDates,
   stepDatesOf,
   toDateTime,
   type ExtraStep,
@@ -105,7 +107,11 @@ type LastEdited = Partial<Record<'document' | ExtraStep, RangePart>>;
  * 저장할 때의 검사. 프로젝트 편집 창처럼 문구를 그 칸 아래에 보인다. 기수 중복은 서버가 막는다.
  * 기수와 서류 모집 기간(접수 기간)은 백엔드 recruitment 표에서 NOT NULL이라 필수다.
  */
-function draftErrors(draft: PostDraft, lastEdited: LastEdited): PostErrors {
+function draftErrors(
+  draft: PostDraft,
+  lastEdited: LastEdited,
+  invalidDates: InvalidDates,
+): PostErrors {
   const errors: PostErrors = stepDatesErrors(draft.steps, lastEdited);
   const term = draft.term.trim();
   if (!term) errors.term = '기수를 입력해 주세요.';
@@ -113,7 +119,8 @@ function draftErrors(draft: PostDraft, lastEdited: LastEdited): PostErrors {
   else if (Number(term) === 0) errors.term = '1 이상으로 입력해 주세요.';
   const document = rangeError(draft.startDate, draft.endDate, true, lastEdited.document);
   if (document) errors.document = document;
-  return errors;
+  // 잘못 친 날짜는 빈 값으로 넘어와 일정이 지워진 채 저장될 수 있어, 다른 오류보다 먼저 알린다.
+  return { ...errors, ...invalidDateErrors(invalidDates) };
 }
 
 /** 오류가 있는 칸은 테두리를 빨갛게 한다(프로젝트 편집 창과 같음). */
@@ -131,6 +138,13 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
   const [errors, setErrors] = useState<PostErrors>({});
   // 저장할 때만 읽으므로 화면을 다시 그릴 필요가 없어 ref에 둔다.
   const lastEdited = useRef<LastEdited>({});
+  const invalidDates = useRef<InvalidDates>({});
+  const setValidity = (field: keyof InvalidDates, part: RangePart, isValid: boolean) => {
+    invalidDates.current = {
+      ...invalidDates.current,
+      [field]: { ...invalidDates.current[field], [part]: isValid ? undefined : true },
+    };
+  };
   const [isSaving, setIsSaving] = useState(false);
   const now = kstDateTime();
 
@@ -150,6 +164,7 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
     setDraft(null);
     setErrors({});
     lastEdited.current = {};
+    invalidDates.current = {};
   };
 
   /** 입력을 바꾸면 그 칸의 오류 문구를 지운다. */
@@ -161,7 +176,7 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
 
   const handleSave = async () => {
     if (!draft) return;
-    const found = draftErrors(draft, lastEdited.current);
+    const found = draftErrors(draft, lastEdited.current, invalidDates.current);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
     const period = {
@@ -241,6 +256,9 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
           title={name}
           value={dates.start}
           onChange={(start) => setDate('start', start)}
+          onValidityChange={(isValid) => setValidity(name, 'start', isValid)}
+          error={errors[name]?.message}
+          errorId={`post-step-${EXTRA_STEPS.indexOf(name)}-error`}
           column={column}
         />
       );
@@ -254,6 +272,7 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
         end={dates.end}
         onStart={(start) => setDate('start', start)}
         onEnd={(end) => setDate('end', end)}
+        onValidityChange={(part, isValid) => setValidity(name, part, isValid)}
         error={errors[name]}
         // 단계 이름에 띄어쓰기가 있어 id에는 순서 번호를 쓴다.
         idPrefix={`post-step-${EXTRA_STEPS.indexOf(name)}`}
@@ -453,6 +472,7 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
                     lastEdited.current.document = 'end';
                     edit({ endDate }, 'document');
                   }}
+                  onValidityChange={(part, isValid) => setValidity('document', part, isValid)}
                   error={errors.document}
                   idPrefix="post-document"
                 />
@@ -504,6 +524,8 @@ interface DateRangeFieldProps {
   end: string;
   onStart: (value: string) => void;
   onEnd: (value: string) => void;
+  /** 칸 글자가 날짜로 맞는지 바뀔 때. */
+  onValidityChange: (part: RangePart, isValid: boolean) => void;
   /** 이 기간의 오류. target 칸만 빨간 테두리로 표시하고, 문구도 그 칸 바로 아래에 둔다. */
   error?: RangeError;
   /** 오류 문구 id의 앞부분. 시작일·종료일 문구는 각각 -start-error, -end-error를 붙인다. */
@@ -522,6 +544,7 @@ function DateRangeField({
   end,
   onStart,
   onEnd,
+  onValidityChange,
   error,
   idPrefix,
 }: DateRangeFieldProps) {
@@ -540,6 +563,7 @@ function DateRangeField({
         ariaLabel={`${step} 시작일`}
         value={start}
         onChange={onStart}
+        onValidityChange={(isValid) => onValidityChange('start', isValid)}
         errorId={startErrorId}
       />
       <span className="text-center text-slate-400" aria-hidden="true">
@@ -551,6 +575,7 @@ function DateRangeField({
         min={start || undefined}
         alignRight
         onChange={onEnd}
+        onValidityChange={(isValid) => onValidityChange('end', isValid)}
         errorId={endErrorId}
       />
       <p id={startErrorId} className={FIELD_ERROR}>
@@ -577,15 +602,28 @@ interface DateFieldProps {
   title: string;
   value: string;
   onChange: (value: string) => void;
+  onValidityChange: (isValid: boolean) => void;
+  /** 잘못 친 날짜 오류. 있을 때만 칸 아래에 한 줄을 둔다. */
+  error?: string;
+  errorId: string;
   /** 놓을 열. 마지막 열은 창 오른쪽 끝에 붙으므로 달력을 칸 오른쪽에 맞춰 연다. */
   column: DateColumn;
 }
 
 /**
- * 하루짜리 단계(발표·OT 등)의 칸 이름 + 날짜 한 칸. 날짜 하나라 오류가 생기지 않아 오류 줄을 두지 않는다.
- * 그래서 마지막 줄(행사 일정)이 이 칸뿐이면 칸 아래 빈 줄 없이 바닥글과의 간격이 창 위쪽 간격과 같다.
+ * 하루짜리 단계(발표·OT 등)의 칸 이름 + 날짜 한 칸. 순서 오류가 생기지 않아 오류 줄을 잡아 두지 않고,
+ * 잘못 친 날짜 오류가 있을 때만 그린다. 그래서 평소에는 마지막 줄(행사 일정)이 이 칸뿐이면 칸 아래 빈 줄 없이
+ * 바닥글과의 간격이 창 위쪽 간격과 같다.
  */
-function DateField({ title, value, onChange, column }: DateFieldProps) {
+function DateField({
+  title,
+  value,
+  onChange,
+  onValidityChange,
+  error,
+  errorId,
+  column,
+}: DateFieldProps) {
   return (
     <div className={DATE_COLUMN_CLASS[column]}>
       <span className={EDIT_FIELD_LABEL}>{title}</span>
@@ -593,8 +631,15 @@ function DateField({ title, value, onChange, column }: DateFieldProps) {
         ariaLabel={`${title} 날짜`}
         value={value}
         onChange={onChange}
+        onValidityChange={onValidityChange}
+        errorId={error ? errorId : undefined}
         alignRight={column === 'last'}
       />
+      {error && (
+        <p id={errorId} className="mt-1 text-xs text-red-600">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

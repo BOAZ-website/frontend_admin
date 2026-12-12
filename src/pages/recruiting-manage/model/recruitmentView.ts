@@ -196,6 +196,32 @@ export function stepDatesErrors(
 }
 
 /**
+ * 글자가 날짜로 맞지 않는 칸(document는 서류 모집 기간). 날짜 칸은 잘못 친 글자를 ''로 넘기므로
+ * 화면이 따로 들고 있다가 저장을 막는다. 막지 않으면 그 단계가 빈 값으로 저장돼 일정에서 빠진다.
+ */
+export type InvalidDates = Partial<
+  Record<'document' | ExtraStep, Partial<Record<RangePart, true>>>
+>;
+
+const INVALID_DATE_ERROR = '올바른 날짜가 아닙니다.';
+
+/** 잘못 친 날짜 칸의 오류. 시작일·종료일이 모두 틀리면 두 칸 모두(both)에 단다. */
+export function invalidDateErrors(
+  invalidDates: InvalidDates,
+): Partial<Record<'document' | ExtraStep, RangeError>> {
+  const errors: Partial<Record<'document' | ExtraStep, RangeError>> = {};
+  for (const [field, parts] of Object.entries(invalidDates) as [
+    keyof InvalidDates,
+    InvalidDates['document'],
+  ][]) {
+    if (!parts?.start && !parts?.end) continue;
+    const target = parts.start && parts.end ? 'both' : parts.start ? 'start' : 'end';
+    errors[field] = { message: INVALID_DATE_ERROR, target };
+  }
+  return errors;
+}
+
+/**
  * 저장할 전형 일정. 서버가 schedule을 통째로 교체하므로, 창이 모르는 단계와 모양이 다른 항목은
  * 기존 일정에서 그대로 뒤에 붙인다(창이 아는 단계 다음 순서 번호로).
  */

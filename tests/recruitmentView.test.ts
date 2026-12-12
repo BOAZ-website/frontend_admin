@@ -13,6 +13,7 @@ import {
   missingBeforeOpenOf,
   EXTRA_STEPS,
   stepDatesErrors,
+  invalidDateErrors,
   rangeError,
   buildSchedule,
   recruitmentStatusOf,
@@ -345,4 +346,21 @@ test('공고 상태는 서류 모집 시작 전이 예정, 모집 일정 마지�
     recruitmentStatusOf({ ...recruitment, schedule: [] }, '2026-08-26T00:00:00'),
     'DONE',
   );
+});
+
+test('잘못 친 날짜 칸은 그 칸에 오류를 달고, 다시 맞게 고친 칸은 빼고, 두 칸이 모두 틀리면 both로 단다', () => {
+  assert.deepEqual(
+    invalidDateErrors({
+      document: { start: true },
+      OT: { start: true },
+      면접: { start: true, end: true },
+      컨퍼런스: { start: undefined },
+    }),
+    {
+      document: { message: '올바른 날짜가 아닙니다.', target: 'start' },
+      OT: { message: '올바른 날짜가 아닙니다.', target: 'start' },
+      면접: { message: '올바른 날짜가 아닙니다.', target: 'both' },
+    },
+  );
+  assert.deepEqual(invalidDateErrors({}), {});
 });

@@ -36,14 +36,23 @@ interface DatePickerFieldProps {
   errorId?: string;
   /** 달력을 입력칸 오른쪽 끝에 맞춰 연다. 칸이 창 오른쪽 끝에 붙어 있을 때 쓴다. */
   alignRight?: boolean;
+  /**
+   * 입력칸 글자가 날짜로 맞는지(비었거나 올바른 날짜면 true). 글자가 틀리면 onChange는 ''를 받으므로,
+   * 비운 것과 잘못 친 것을 나눠야 하는 화면(저장을 막을 화면)이 쓴다.
+   * 사용자가 칸에 치거나 달력에서 고를 때만 알린다. 부모가 value를 바꿔 글자가 바뀔 때는 알리지 않으므로,
+   * 부모가 값을 넣는 화면이면 그때 직접 유효로 기록한다.
+   */
+  onValidityChange?: (isValid: boolean) => void;
 }
 
 /**
  * 날짜 입력칸과 화면 안에 그린 달력. 숫자만 쳐도 yyyy-mm-dd로 맞춰지고, 달력 버튼을 누르면 아래에 달력이 열린다.
  * 브라우저 기본 달력은 브라우저마다 모양이 달라 직접 그린다. 바깥을 누르거나 Escape를 누르면 닫힌다.
  * 날짜를 골라도 달력은 열어 둔다. 고른 날짜를 다시 누르면 값을 지운다.
- * 열고 닫기·바깥 클릭·Escape·자리 잡기는 Radix Popover가 맡는다. 달력은 화면 맨 위층(Portal)에 띄워
+ * 열고 닫기·바깥 클릭·Escape·자리 잡기는 Radix Popover가 맡는다. 달력은 화면 기준 위치(position: fixed)로 띄워
  * 팝업 창처럼 내용을 자르는 상자 안에서도 잘리지 않는다. 칸 아래에 열고, 화면 아래 공간이 모자라면 위로 연다.
+ * Portal로 문서 끝에 옮기지 않고 입력칸 바로 뒤에 그린다. 옮기면 팝업 창의 Tab 순환(useDialogKeyboard)이
+ * 달력 버튼을 창 밖으로 보고 포커스를 창 첫 칸으로 보낸다.
  */
 export function DatePickerField({
   value,
@@ -53,6 +62,7 @@ export function DatePickerField({
   max,
   errorId,
   alignRight = false,
+  onValidityChange,
 }: DatePickerFieldProps) {
   const [text, setText] = useState(value);
   const [isOpen, setIsOpen] = useState(false);
@@ -76,6 +86,7 @@ export function DatePickerField({
     const next = formatDateInput(raw, text);
     setText(next);
     onChange(isValidIsoDate(next) ? next : '');
+    onValidityChange?.(next === '' || isValidIsoDate(next));
   };
   const handleOpenChange = (next: boolean) => {
     const rect = fieldRef.current?.getBoundingClientRect();
@@ -90,6 +101,7 @@ export function DatePickerField({
   const handlePick = (iso: string) => {
     setText(iso);
     onChange(iso);
+    onValidityChange?.(true);
     if (iso) setShown(localDateOfIso(iso));
   };
 
@@ -122,93 +134,92 @@ export function DatePickerField({
           </Popover.Trigger>
         </div>
       </Popover.Anchor>
-      <Popover.Portal>
-        <Popover.Content
-          aria-label={`${ariaLabel} 달력`}
-          side={side}
-          align={alignRight ? 'end' : 'start'}
-          sideOffset={CALENDAR_GAP}
-          collisionPadding={CALENDAR_GAP}
-          // 열 때 포커스를 달력 버튼에 둔다(전과 같이 입력칸·버튼에서 Escape로 닫는다).
-          onOpenAutoFocus={(event) => event.preventDefault()}
-          // 입력칸을 눌러 글자로 고칠 때는 달력을 닫지 않는다.
-          onInteractOutside={(event) => {
-            if (event.target instanceof Node && fieldRef.current?.contains(event.target)) {
-              event.preventDefault();
-            }
-          }}
-          // 팝업 창(z-90) 위에 뜨게 선택 드롭다운 목록과 같은 층에 둔다.
-          className="z-[9999] w-64 rounded-md border border-slate-200 bg-white p-3 shadow-[0_12px_32px_-14px_rgba(15,23,42,0.28)]"
-        >
-          <div className="mb-2 flex items-center justify-between">
-            <span className="pl-1 text-sm font-bold tabular-nums text-slate-900">
-              {year}년 {month + 1}월
-            </span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setShown(new Date(year, month - 1, 1))}
-                aria-label="이전 달"
-                className={NAV_BTN}
-              >
-                <ChevronLeft size={16} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setShown(new Date(year, month + 1, 1))}
-                aria-label="다음 달"
-                className={NAV_BTN}
-              >
-                <ChevronRight size={16} aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-          <div className="grid grid-cols-7 gap-1 text-center">
-            {WEEKDAYS.map((weekday) => (
-              <span key={weekday} className="py-1 text-xs font-semibold text-slate-500">
-                {weekday}
-              </span>
-            ))}
-            {calendarDaysOf(year, month).map((iso) => {
-              const isSelected = iso === value;
-              const isToday = iso === today;
-              const isOtherMonth = localDateOfIso(iso).getMonth() !== month;
-              const isEnabled = isWithinRange(iso, min, max);
-              return (
-                <button
-                  key={iso}
-                  type="button"
-                  onClick={() => handlePick(isSelected ? '' : iso)}
-                  disabled={!isEnabled}
-                  aria-label={iso}
-                  aria-pressed={isSelected}
-                  aria-current={isToday ? 'date' : undefined}
-                  className={`h-8 cursor-pointer rounded-sm text-xs tabular-nums transition-colors disabled:cursor-not-allowed disabled:text-slate-300 ${
-                    isSelected
-                      ? 'bg-slate-200 font-bold text-slate-900'
-                      : `hover:bg-slate-100 ${isOtherMonth ? 'text-slate-500' : 'text-slate-800'} ${isToday ? 'font-bold' : ''}`
-                  }`}
-                >
-                  {localDateOfIso(iso).getDate()}
-                </button>
-              );
-            })}
-          </div>
-          <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-2">
-            <button type="button" onClick={() => handlePick('')} className={FOOTER_BTN}>
-              날짜 지우기
+
+      <Popover.Content
+        aria-label={`${ariaLabel} 달력`}
+        side={side}
+        align={alignRight ? 'end' : 'start'}
+        sideOffset={CALENDAR_GAP}
+        collisionPadding={CALENDAR_GAP}
+        // 열 때 포커스를 달력 버튼에 둔다(전과 같이 입력칸·버튼에서 Escape로 닫는다).
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        // 입력칸을 눌러 글자로 고칠 때는 달력을 닫지 않는다.
+        onInteractOutside={(event) => {
+          if (event.target instanceof Node && fieldRef.current?.contains(event.target)) {
+            event.preventDefault();
+          }
+        }}
+        // 팝업 창(z-90) 위에 뜨게 선택 드롭다운 목록과 같은 층에 둔다.
+        className="z-[9999] w-64 rounded-md border border-slate-200 bg-white p-3 shadow-[0_12px_32px_-14px_rgba(15,23,42,0.28)]"
+      >
+        <div className="mb-2 flex items-center justify-between">
+          <span className="pl-1 text-sm font-bold tabular-nums text-slate-900">
+            {year}년 {month + 1}월
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setShown(new Date(year, month - 1, 1))}
+              aria-label="이전 달"
+              className={NAV_BTN}
+            >
+              <ChevronLeft size={16} aria-hidden="true" />
             </button>
             <button
               type="button"
-              onClick={() => handlePick(today)}
-              disabled={!isWithinRange(today, min, max)}
-              className={FOOTER_BTN}
+              onClick={() => setShown(new Date(year, month + 1, 1))}
+              aria-label="다음 달"
+              className={NAV_BTN}
             >
-              오늘 선택
+              <ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>
-        </Popover.Content>
-      </Popover.Portal>
+        </div>
+        <div className="grid grid-cols-7 gap-1 text-center">
+          {WEEKDAYS.map((weekday) => (
+            <span key={weekday} className="py-1 text-xs font-semibold text-slate-500">
+              {weekday}
+            </span>
+          ))}
+          {calendarDaysOf(year, month).map((iso) => {
+            const isSelected = iso === value;
+            const isToday = iso === today;
+            const isOtherMonth = localDateOfIso(iso).getMonth() !== month;
+            const isEnabled = isWithinRange(iso, min, max);
+            return (
+              <button
+                key={iso}
+                type="button"
+                onClick={() => handlePick(isSelected ? '' : iso)}
+                disabled={!isEnabled}
+                aria-label={iso}
+                aria-pressed={isSelected}
+                aria-current={isToday ? 'date' : undefined}
+                className={`h-8 cursor-pointer rounded-sm text-xs tabular-nums transition-colors disabled:cursor-not-allowed disabled:text-slate-300 ${
+                  isSelected
+                    ? 'bg-slate-200 font-bold text-slate-900'
+                    : `hover:bg-slate-100 ${isOtherMonth ? 'text-slate-500' : 'text-slate-800'} ${isToday ? 'font-bold' : ''}`
+                }`}
+              >
+                {localDateOfIso(iso).getDate()}
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-2">
+          <button type="button" onClick={() => handlePick('')} className={FOOTER_BTN}>
+            날짜 지우기
+          </button>
+          <button
+            type="button"
+            onClick={() => handlePick(today)}
+            disabled={!isWithinRange(today, min, max)}
+            className={FOOTER_BTN}
+          >
+            오늘 선택
+          </button>
+        </div>
+      </Popover.Content>
     </Popover.Root>
   );
 }
