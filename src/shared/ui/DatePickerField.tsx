@@ -124,7 +124,7 @@ export function DatePickerField({
           aria-describedby={
             [errorId, isInvalid && dateErrorId].filter(Boolean).join(' ') || undefined
           }
-          className={`${FIELD_INPUT} pr-10 tabular-nums ${isInvalid || errorId ? 'border-red-600' : ''}`}
+          className={`${FIELD_INPUT} pr-10 tabular-nums ${isInvalid || errorId ? 'border-red-600!' : ''}`}
         />
         <button
           type="button"

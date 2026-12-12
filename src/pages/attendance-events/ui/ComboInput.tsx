@@ -48,6 +48,8 @@ export function ComboInput({
       }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') setIsOpen(false);
+        // 오류로 포커스가 와서 목록이 닫혀 있어도 키보드로 열 수 있게 한다.
+        if (event.key === 'ArrowDown') setIsOpen(true);
       }}
     >
       <input

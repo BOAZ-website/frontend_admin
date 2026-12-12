@@ -43,8 +43,8 @@ const FOCUS_ORDER = [
   ['title', 'title'],
   ['term', 'term'],
   ['track', 'track'],
-  ['contentDate', 'date'],
   ['half', 'half'],
+  ['contentDate', 'date'],
   ['link', 'link'],
 ] as const;
 
