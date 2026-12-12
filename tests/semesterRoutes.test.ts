@@ -73,7 +73,11 @@ async function setup() {
 test('반기 목록의 includePreparing은 true·false만 받는다', async () => {
   const { call } = await setup();
 
-  expectApiError(() => call('GET', '/api/v1/semesters?includePreparing=yes'), 400, 'BAD_REQUEST');
+  expectApiError(
+    () => call('GET', '/api/v1/semesters?includePreparing=yes'),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
   assert.deepEqual(
     call<SemesterDto[]>('GET', '/api/v1/semesters').map((semester) => semester.semester),
     ['26-2', '26-1'],
