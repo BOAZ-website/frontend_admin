@@ -260,7 +260,7 @@ test('로그아웃하면 세션이 지워져 요청자가 없고(운영진 API 4
   call('POST', '/api/v1/auth/logout');
 
   // 1번 계정으로 보지 않는다. 운영진 계정 API는 401이고, 세션 없이 한 쓰기는 수행자가 비어 기록된다.
-  expectApiError(() => call('GET', '/api/v1/admin/accounts/me'), 401, 'UNAUTHORIZED');
+  expectApiError(() => call('GET', '/api/v1/admin/accounts/me'), 401, 'TOKEN_NOT_FOUND');
   write('통계학과');
   assert.equal(latestRow().actor_admin_id, null);
   assert.equal(latestRow().actor_role, null);

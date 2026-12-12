@@ -71,17 +71,17 @@ test('지원하지 않는 메서드는 405 METHOD_NOT_ALLOWED로 응답한다', 
 
 test('ApiError는 상태 코드와 { error_code, message }로 응답한다', async () => {
   const response = await handleMockRequest(new Request(url), async () => {
-    throw new ApiError(403, 'FORBIDDEN', '거절');
+    throw new ApiError(403, 'ACCESS_DENIED', '거절');
   });
   assert.equal(response.status, 403);
-  assert.deepEqual(await response.json(), { error_code: 'FORBIDDEN', message: '거절' });
+  assert.deepEqual(await response.json(), { error_code: 'ACCESS_DENIED', message: '거절' });
 });
 
-test('알 수 없는 오류는 500 INTERNAL_ERROR로 응답한다', async (t) => {
+test('알 수 없는 오류는 500 INTERNAL_SERVER_ERROR로 응답한다', async (t) => {
   t.mock.method(console, 'error', () => {});
   const response = await handleMockRequest(new Request(url), async () => {
     throw new Error('예상 못한 오류');
   });
   assert.equal(response.status, 500);
-  assert.equal((await response.json()).error_code, 'INTERNAL_ERROR');
+  assert.equal((await response.json()).error_code, 'INTERNAL_SERVER_ERROR');
 });

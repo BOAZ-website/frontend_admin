@@ -1,5 +1,6 @@
 import type { SemesterHalf } from '@/entities/cohort/model/dto';
 
+import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
 import { ACTIVITIES, type ScheduleForm } from './scheduleForm';
 
 /** 시작하기 전의 새 반기 입력. 목록의 "예정" 묶음에 보이고, 이 브라우저에 임시 저장한다. */
@@ -86,28 +87,15 @@ export function parseSemesterDraft(raw: string | null): SemesterDraft | null {
 }
 
 export function loadSemesterDraft(): SemesterDraft | null {
-  try {
-    return parseSemesterDraft(localStorage.getItem(SEMESTER_DRAFT_KEY));
-  } catch {
-    // 저장소를 쓸 수 없는 브라우저(사생활 보호 모드 등)는 임시 저장 없이 쓴다.
-    return null;
-  }
+  return parseSemesterDraft(readStorage(SEMESTER_DRAFT_KEY));
 }
 
 /** 임시 저장한다. 저장소가 꽉 찼거나 쓸 수 없으면 false(화면이 알린다). */
 export function saveSemesterDraft(draft: SemesterDraft): boolean {
-  try {
-    localStorage.setItem(SEMESTER_DRAFT_KEY, JSON.stringify(draft));
-    return true;
-  } catch {
-    return false;
-  }
+  return writeStorage(SEMESTER_DRAFT_KEY, JSON.stringify(draft));
 }
 
 export function clearSemesterDraft(): void {
-  try {
-    localStorage.removeItem(SEMESTER_DRAFT_KEY);
-  } catch {
-    // 지우지 못해도 다음에 읽을 때 같은 값이 보일 뿐이다.
-  }
+  // 지우지 못해도 다음에 읽을 때 같은 값이 보일 뿐이다.
+  removeStorage(SEMESTER_DRAFT_KEY);
 }

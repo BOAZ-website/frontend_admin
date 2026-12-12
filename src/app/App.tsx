@@ -21,7 +21,7 @@ import { SystemAccountsPage } from '@/pages/system-accounts/ui/SystemAccountsPag
 import { SemesterManagementPage } from '@/pages/system-semesters/ui/SemesterManagementPage';
 import { LoginScreen } from '@/widgets/login-modal/ui/LoginScreen';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
-import { ApiError } from '@/shared/api/apiError';
+import { isApiError } from '@/shared/api/apiError';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { ClearFieldButton } from '@/shared/ui/field/ClearFieldButton';
 import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityButton';
@@ -36,7 +36,7 @@ import { trackButtonClassOf } from '@/entities/user/model/trackAccent';
 import { trackImageOf } from '@/entities/user/model/trackImage';
 import { trackLabelOf } from '@/entities/track/model/track';
 import { roleTitleOf } from '@/entities/admin-account/model/roleTitle';
-import { logout, openDevDefaultSession, restoreSession } from '@/entities/auth/api/authApi';
+import { logout, restoreSession } from '@/entities/auth/api/authApi';
 import type { AuthSession } from '@/entities/auth/model/types';
 import type { SemesterDto } from '@/entities/cohort/model/dto';
 import type { WeekInfo } from '@/entities/attendance/model/week';
@@ -47,6 +47,13 @@ import type { ActivePage } from '@/shared/config/activePage';
 import { isActivePage, PAGE_LABELS } from '@/shared/config/pageLabels';
 import { IS_DEV_ACCOUNTS_ENABLED } from '@/shared/config/devAccounts';
 import { confirmLeave } from '@/shared/lib/leaveGuard';
+import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
+import {
+  LOGIN_MARKER_KEY,
+  TAB_LOGGED_OUT_KEY,
+  USERNAME_KEY,
+  shouldRestoreSession,
+} from './sessionRestore';
 import type { Track } from '@/entities/track/model/track';
 
 const NO_TEAMS: StudyTeamInfo[] = [];
@@ -94,7 +101,7 @@ function getInitialActivePage(): ActivePage {
       return 'system-accounts';
     }
     if (isActivePage(hash)) return hash;
-    const saved = localStorage.getItem('boaz_active_page');
+    const saved = readStorage('boaz_active_page');
     // 아카이빙 화면은 프로젝트·기술블로그·활동사진 메뉴로 나눴다. 예전 주소나 마지막으로 연 화면이면 프로젝트로 연다.
     if (hash === 'content-archive' || (!hash && saved === 'content-archive')) {
       return 'content-archive-project';
@@ -112,9 +119,6 @@ function getInitialActivePage(): ActivePage {
   return 'recruiting-posts';
 }
 
-/** 브라우저에 남기는 로그인 아이디(새로고침 뒤 세션을 되살리는 데만 쓴다). */
-const USERNAME_KEY = 'boaz_username';
-
 /** 로그인 세션의 등급을 화면 진입 역할로 바꾼다. 서비스운영팀 운영진은 콘텐츠 화면으로 들어간다. */
 function userRoleOf(session: AuthSession): UserRole {
   if (session.role === 'HOST') return 'HOST';
@@ -123,17 +127,14 @@ function userRoleOf(session: AuthSession): UserRole {
   return 'SUPER';
 }
 
-/** 개발 모드에서 저장한 아이디 없이 처음 열었을 때 받은 첫 운영진 계정을 로그인 세션 모양으로 바꾼다. */
-function sessionOfAccount(account: AdminAccount): AuthSession {
-  return {
-    kind: 'ADMIN',
-    name: account.name,
-    username: account.username ?? '',
-    role: account.role,
-    teamName: account.teamName,
-    accountId: account.id,
-    leaderTeamIds: [],
-  };
+/**
+ * 로그아웃 상태를 남긴다. 저장은 어느 것이든 실패할 수 있어 셋을 모두 시도하고,
+ * 새로고침 때 세션을 되살릴지는 shouldRestoreSession이 정한다(일부만 성공해도 되살리지 않는다).
+ */
+function clearLoginState() {
+  writeStorage(TAB_LOGGED_OUT_KEY, 'true', 'session');
+  writeStorage(LOGIN_MARKER_KEY, 'false');
+  removeStorage(USERNAME_KEY);
 }
 
 export default function App() {
@@ -146,13 +147,13 @@ export default function App() {
   const [listRequest, setListRequest] = useState(0);
 
   useEffect(() => {
+    writeStorage('boaz_active_page', activePage);
     try {
-      localStorage.setItem('boaz_active_page', activePage);
       if (pageOfHash() !== activePage) {
         window.history.replaceState(null, '', `#${activePage}`);
       }
     } catch {
-      // ignore
+      // 주소 표시줄을 못 바꿔도(history API 차단) 화면 전환에는 영향이 없다.
     }
   }, [activePage]);
 
@@ -166,22 +167,14 @@ export default function App() {
   }, []);
 
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('boaz_sidebar_open_v2');
-      return saved !== null ? saved === 'true' : true;
-    } catch {
-      return true;
-    }
+    const saved = readStorage('boaz_sidebar_open_v2');
+    return saved !== null ? saved === 'true' : true;
   });
 
   const toggleSidebar = () => {
     setSidebarOpen((prev) => {
       const next = !prev;
-      try {
-        localStorage.setItem('boaz_sidebar_open_v2', String(next));
-      } catch {
-        // ignore
-      }
+      writeStorage('boaz_sidebar_open_v2', String(next));
       return next;
     });
   };
@@ -277,11 +270,11 @@ export default function App() {
   }, [session]);
   const [isRestoringSession, setIsRestoringSession] = useState<boolean>(() => {
     if (!IS_DEV_ACCOUNTS_ENABLED) return false;
-    try {
-      return localStorage.getItem('boaz_is_logged_in') !== 'false';
-    } catch {
-      return true;
-    }
+    return shouldRestoreSession({
+      loginMarker: readStorage(LOGIN_MARKER_KEY),
+      username: readStorage(USERNAME_KEY),
+      tabLoggedOut: readStorage(TAB_LOGGED_OUT_KEY, 'session'),
+    });
   });
   // HOST 진입 화면은 로그인 세션이 알려 준 맡은 그룹(현재 반기 팀장인 팀)의 첫 팀으로 정한다.
   const loggedHostTeam = session?.leaderTeamIds[0] ?? '';
@@ -290,16 +283,13 @@ export default function App() {
   useEffect(() => {
     if (!isRestoringSession) return;
     let isCancelled = false;
-    let savedUsername: string | null = null;
-    try {
-      savedUsername = localStorage.getItem(USERNAME_KEY);
-    } catch {
-      // 저장소를 못 읽으면 첫 운영진 계정으로 연다.
+    // 되살리기로 정한 때(shouldRestoreSession)는 저장한 아이디가 있다. 못 읽으면 되살리지 않고 로그인 창으로 둔다.
+    const savedUsername = readStorage(USERNAME_KEY);
+    if (!savedUsername) {
+      setIsRestoringSession(false);
+      return;
     }
-    const load = savedUsername
-      ? restoreSession(savedUsername)
-      : openDevDefaultSession().then(sessionOfAccount);
-    load
+    restoreSession(savedUsername)
       .then((restored) => {
         if (!isCancelled) setSession(restored);
       })
@@ -308,13 +298,9 @@ export default function App() {
         // 저장한 아이디의 계정이 없어졌다(삭제·회수, 또는 새로고침으로 임시 DB가 시드 상태로 돌아가
         // 화면에서 만든 계정이 사라짐). 임시 세션과 저장한 아이디를 지워 다음 새로고침부터는 같은 실패를
         // 되풀이하지 않게 하고, 다시 로그인하게 한다.
+        // 임시 API 세션 정리에 실패해도 어차피 로그인 창으로 돌아가므로 무시한다.
         void logout().catch(() => {});
-        try {
-          localStorage.setItem('boaz_is_logged_in', 'false');
-          localStorage.removeItem(USERNAME_KEY);
-        } catch {
-          // 저장소를 못 쓰면 다음 새로고침 때 다시 묻는다.
-        }
+        clearLoginState();
       })
       .finally(() => {
         if (!isCancelled) setIsRestoringSession(false);
@@ -339,10 +325,7 @@ export default function App() {
       // 임시 API 세션 정리에 실패해도 화면은 로그아웃한다.
     }
     setSession(null);
-    try {
-      localStorage.setItem('boaz_is_logged_in', 'false');
-      localStorage.removeItem(USERNAME_KEY);
-    } catch {}
+    clearLoginState();
     closeMyProfile();
     setMyAccount(undefined);
     hasMyAccountRef.current = false;
@@ -438,10 +421,10 @@ export default function App() {
 
   function handleLoginSuccess(next: AuthSession) {
     setSession(next);
-    try {
-      localStorage.setItem('boaz_is_logged_in', 'true');
-      localStorage.setItem(USERNAME_KEY, next.username);
-    } catch {}
+    // 탭 표식을 못 지우면 재로그인 뒤 새로고침에서 복원되지 않고 다시 로그인한다. 안전한 쪽이라 의도한 동작이다.
+    removeStorage(TAB_LOGGED_OUT_KEY, 'session');
+    writeStorage(LOGIN_MARKER_KEY, 'true');
+    writeStorage(USERNAME_KEY, next.username);
     const role = userRoleOf(next);
     if (role === 'HOST') {
       const isAdvTeam = advTeams.some((team) => team.id === next.leaderTeamIds[0]);
@@ -530,9 +513,7 @@ export default function App() {
       setIsSavingMyPw(false);
       if (sessionRef.current !== requestSession) return;
       setMyPwInvalidIds(
-        error instanceof ApiError && error.code === 'INVALID_CURRENT_PASSWORD'
-          ? ['my-current-pw']
-          : [],
+        isApiError(error, { code: 'INVALID_CURRENT_PASSWORD' }) ? ['my-current-pw'] : [],
       );
       setMyPwError(error instanceof Error ? error.message : '비밀번호를 바꾸지 못했습니다.');
       return;

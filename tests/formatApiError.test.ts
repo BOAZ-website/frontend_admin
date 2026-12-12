@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { ApiError } from '../src/shared/api/apiError';
+import { formatApiError } from '../src/shared/lib/formatApiError';
+
+const COMMON = '요청을 처리하지 못했습니다.';
+
+test('ApiError는 서버 문구 + 빈 줄 + 오류 코드와 HTTP 상태를 보인다', () => {
+  const error = new ApiError(409, 'SEMESTER_LOCKED', '이미 확정된 반기는 바꿀 수 없습니다.');
+  assert.equal(
+    formatApiError(error),
+    '이미 확정된 반기는 바꿀 수 없습니다.\n\n오류: SEMESTER_LOCKED (409)',
+  );
+});
+
+test('HTTP_ERROR는 상태 숫자를 함께 보인다', () => {
+  const error = new ApiError(500, 'HTTP_ERROR', '서버 응답 형식이 올바르지 않습니다.');
+  assert.equal(
+    formatApiError(error),
+    '서버 응답 형식이 올바르지 않습니다.\n\n오류: HTTP_ERROR (500)',
+  );
+});
+
+test('NETWORK_ERROR는 상태 0을 적지 않는다', () => {
+  const error = new ApiError(0, 'NETWORK_ERROR', '서버에 연결하지 못했습니다.');
+  assert.equal(formatApiError(error), '서버에 연결하지 못했습니다.\n\n오류: NETWORK_ERROR');
+});
+
+test('TIMEOUT은 상태 0을 적지 않고 저장 여부 확인 안내를 유지한다', () => {
+  const message =
+    '서버 응답이 늦어 저장 결과를 확인하지 못했습니다. 목록에서 저장됐는지 먼저 확인해 주세요.';
+  assert.equal(formatApiError(new ApiError(0, 'TIMEOUT', message)), `${message}\n\n오류: TIMEOUT`);
+});
+
+test('ApiError가 아닌 Error는 공통 문구 + 오류 이름만 보이고 메시지는 숨긴다', () => {
+  assert.equal(formatApiError(new TypeError('회원 홍길동 정보')), `${COMMON}\n\n오류: TypeError`);
+});
+
+test('Error가 아닌 값은 공통 문구만 보인다', () => {
+  assert.equal(formatApiError('문자열'), COMMON);
+  assert.equal(formatApiError(undefined), COMMON);
+  assert.equal(formatApiError({ message: '객체' }), COMMON);
+});

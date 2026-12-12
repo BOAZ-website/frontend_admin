@@ -143,7 +143,7 @@ function findScoreRule(db: Database, ruleId: string): ScoreRule {
 function dateOf(body: Body, key: string): string | undefined {
   const value = optionalString(body, key);
   if (value !== undefined && !DATE_PATTERN.test(value)) {
-    throw new ApiError(400, 'BAD_REQUEST', `${key} 값은 YYYY-MM-DD 형식이어야 합니다.`);
+    throw new ApiError(400, 'INVALID_INPUT_VALUE', `${key} 값은 YYYY-MM-DD 형식이어야 합니다.`);
   }
   return value;
 }
@@ -152,7 +152,7 @@ function scoreOf(body: Body, key: string): number | undefined {
   const value = body[key];
   if (value === undefined || value === null) return undefined;
   if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new ApiError(400, 'BAD_REQUEST', `${key} 값은 숫자여야 합니다.`);
+    throw new ApiError(400, 'INVALID_INPUT_VALUE', `${key} 값은 숫자여야 합니다.`);
   }
   return value;
 }
@@ -160,7 +160,7 @@ function scoreOf(body: Body, key: string): number | undefined {
 function dayBefore(date: string): string {
   const value = new Date(`${date}T00:00:00Z`);
   if (Number.isNaN(value.getTime()) || value.toISOString().slice(0, 10) !== date) {
-    throw new ApiError(400, 'BAD_REQUEST', '올바른 적용 시작일을 입력해 주세요.');
+    throw new ApiError(400, 'INVALID_INPUT_VALUE', '올바른 적용 시작일을 입력해 주세요.');
   }
   value.setUTCDate(value.getUTCDate() - 1);
   return value.toISOString().slice(0, 10);
@@ -228,10 +228,10 @@ export const scoreRuleRoutes: MockRoute[] = [
     handler: ({ db, body }) => {
       const input = readBody(body);
       const term = optionalNumber(input, 'term');
-      if (!term) throw new ApiError(400, 'BAD_REQUEST', 'term 값이 필요합니다.');
+      if (!term) throw new ApiError(400, 'INVALID_INPUT_VALUE', 'term 값이 필요합니다.');
       requiredString(input, 'name');
       const startDate = dateOf(input, 'startDate');
-      if (!startDate) throw new ApiError(400, 'BAD_REQUEST', 'startDate 값이 필요합니다.');
+      if (!startDate) throw new ApiError(400, 'INVALID_INPUT_VALUE', 'startDate 값이 필요합니다.');
       const version = queryAll<{ version: number }>(
         db,
         'SELECT COALESCE(MAX(version), 0) + 1 AS version FROM score_rules',
@@ -244,7 +244,7 @@ export const scoreRuleRoutes: MockRoute[] = [
       if (previous && previous.start_date >= startDate) {
         throw new ApiError(
           400,
-          'BAD_REQUEST',
+          'INVALID_INPUT_VALUE',
           '새 버전은 이전 버전의 시작일 이후에 시작해야 합니다.',
         );
       }
@@ -281,7 +281,7 @@ export const scoreRuleRoutes: MockRoute[] = [
       const rule = findScoreRule(db, params.ruleId);
       const input = readBody(body);
       if ('term' in input)
-        throw new ApiError(400, 'BAD_REQUEST', '규칙의 기수는 바꿀 수 없습니다.');
+        throw new ApiError(400, 'INVALID_INPUT_VALUE', '규칙의 기수는 바꿀 수 없습니다.');
       const columns = changedColumns(input);
       const nextStartDate = dateOf(input, 'startDate');
       if (rule.status === 'ACTIVE' && nextStartDate && nextStartDate !== rule.startDate) {
@@ -291,7 +291,11 @@ export const scoreRuleRoutes: MockRoute[] = [
           [rule.version],
         )[0];
         if (previous && previous.start_date >= nextStartDate) {
-          throw new ApiError(400, 'BAD_REQUEST', '시작일은 이전 버전의 시작일 이후여야 합니다.');
+          throw new ApiError(
+            400,
+            'INVALID_INPUT_VALUE',
+            '시작일은 이전 버전의 시작일 이후여야 합니다.',
+          );
         }
         if (previous) {
           execute(db, 'UPDATE score_rules SET end_date = ? WHERE id = ?', [
@@ -333,7 +337,7 @@ export const scoreRuleRoutes: MockRoute[] = [
         if (previous.start_date >= rule.startDate) {
           throw new ApiError(
             400,
-            'BAD_REQUEST',
+            'INVALID_INPUT_VALUE',
             '새 버전은 이전 버전의 시작일 이후에 시작해야 합니다.',
           );
         }

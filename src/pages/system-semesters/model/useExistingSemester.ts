@@ -213,12 +213,6 @@ export function useExistingSemester({
           }))
       : [];
   const weekIdOf = (weekNo: number) => saved?.weeks.find((week) => week.weekNo === weekNo)?.weekId;
-  const saveVoid = async (weekNo: number, isVoid: boolean) => {
-    const weekId = weekIdOf(weekNo);
-    if (weekId === undefined)
-      throw new Error(`${weekNo}주차를 찾지 못했습니다. 다시 불러와 주세요.`);
-    await setWeekVoid(weekId, isVoid);
-  };
   const savedMembers = rosterState.members;
   const savedVoidWeekNos = form?.voidWeekNos ?? [];
   // 확인 창의 주차 번호는 휴강 목록과 같이 BASE·ADV 1주차부터 센 번호로 보인다.
@@ -256,8 +250,14 @@ export function useExistingSemester({
       // 확인을 먼저 받는다. 취소하면 서버에 아무 요청도 보내지 않는다.
       if (!window.confirm(voidSaveConfirmMessage([{ weekNo, isVoid }], weekOf, weekLabelOf)))
         return;
+      const weekId = weekIdOf(weekNo);
+      // API 오류가 아니라 화면이 가진 주차 목록의 문제라, 요청 없이 직접 안내한다.
+      if (weekId === undefined) {
+        window.alert(`${weekNo}주차를 찾지 못했습니다. 다시 불러와 주세요.`);
+        return;
+      }
       void run('void', async () => {
-        await saveVoid(weekNo, isVoid);
+        await setWeekVoid(weekId, isVoid);
         scheduleState.reload();
       });
     },
