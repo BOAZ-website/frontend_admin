@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Ban } from 'lucide-react';
+import { Ban, X } from 'lucide-react';
+import { HOVER_CARD_OPEN_DELAY_MS, isPointIn, trackPointerOutside } from '@/shared/lib/hoverCard';
 
 interface TooltipProps {
   /** 말풍선에 보일 글자. 예: 'CSV 추출'. */
@@ -10,13 +11,24 @@ interface TooltipProps {
    * 화면 오른쪽 끝에 붙은 버튼은 'end'로 두면 말풍선이 화면 밖으로 나가지 않는다.
    */
   align?: 'center' | 'end';
-  /** 말풍선 세로 위치. 기본은 버튼 아래(bottom), 'top'은 버튼 위다. */
-  side?: 'bottom' | 'top';
+  /** 말풍선 위치. 기본은 버튼 아래(bottom), 'top'은 버튼 위다. 'left'는 흰 상자(card)만: 버튼 왼쪽에 위를 맞춰 띄워 아래 줄을 가리지 않는다. */
+  side?: 'bottom' | 'top' | 'left';
   /**
    * true면 버튼을 지금 쓸 수 없다는 뜻으로, 말풍선 앞에 금지 표시를 붙이고 label에 그 이유를 쓴다.
    * 쓸 수 없는(disabled) 버튼은 마우스 동작을 받지 않으므로, 말풍선은 버튼을 감싼 칸에서 띄운다.
    */
   isBlocked?: boolean;
+  /** 주면 검은 말풍선 대신 이 내용을 흰 상자(달력 주차 요약과 같은 모양)로 띄운다. 예: 달력 공휴일. */
+  card?: ReactNode;
+  /** 감싸는 상자에 더할 클래스. 예: 말줄임표로 자를 글자의 최대 너비. */
+  className?: string;
+  /**
+   * card와 함께 쓴다. true면 누를 때 흰 상자를 고정한다(달력 주차 요약과 같다): 마우스를 빼도 닫히지 않고,
+   * 닫기 버튼·Esc·상자 밖 누르기로 닫는다. 다시 누르면 닫는다.
+   */
+  isPinnable?: boolean;
+  /** true면 말풍선을 띄우지 않는다. 감싸는 상자는 그대로 두어, 켜고 끌 때 안쪽 요소가 다시 만들어지지 않는다. */
+  isDisabled?: boolean;
   children: ReactNode;
 }
 
@@ -25,6 +37,28 @@ const GAP = 6;
 const VIEWPORT_MARGIN = 8;
 /** 버튼에서 말풍선으로 마우스를 옮기는 동안(6px 간격) 닫지 않고 기다리는 시간. */
 const CLOSE_DELAY_MS = 100;
+/** 흰 상자가 스크롤 영역 아래로 잘릴 때 스크롤해서 남기는 여백(px). */
+const CARD_SCROLL_MARGIN = 12;
+/** 흰 상자를 보이려고 스크롤하는 동안 마우스가 버튼에서 벗어나도 닫지 않는 시간(부드러운 스크롤 길이). */
+const CARD_SCROLL_HOLD_MS = 500;
+
+/**
+ * 지금 열린 말풍선을 닫는 함수. 말풍선은 한 번에 하나만 둔다.
+ * 닫힘은 100ms 늦게 일어나서, 이웃 버튼으로 빠르게 옮기면 앞 말풍선이 닫히기 전에 다음 것이 떠 둘이 겹쳐 보였다.
+ */
+let closeOpenTooltip: (() => void) | null = null;
+/** 눌러서 고정한 흰 상자의 닫기 함수. 고정한 동안 다른 버튼에 마우스만 올려서는 그 상자를 닫지 않는다. */
+let pinnedTooltip: (() => void) | null = null;
+
+/** 가장 가까운, 세로로 스크롤되는 조상. 없으면 null. */
+const scrollParentOf = (element: HTMLElement): HTMLElement | null => {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight)
+      return node;
+  }
+  return null;
+};
 
 /**
  * 아이콘 버튼 등에 붙이는 말풍선. 브라우저 기본 말풍선(title)은 한참 뒤에 뜨므로,
@@ -37,29 +71,130 @@ export function Tooltip({
   align = 'center',
   side = 'bottom',
   isBlocked = false,
+  card,
+  className = '',
+  isDisabled = false,
+  isPinnable = false,
   children,
 }: TooltipProps) {
+  // 효과의 의존성에는 JSX(card) 대신 참/거짓을 쓴다. JSX는 그릴 때마다 새 값이라 효과가 매번 다시 돈다.
+  const isCard = card !== undefined;
   const anchorRef = useRef<HTMLSpanElement>(null);
   const tooltipRef = useRef<HTMLSpanElement>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [isPinned, setIsPinned] = useState(false);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // 다른 말풍선이 열릴 때 이 말풍선을 바로 닫는 함수. 인스턴스마다 하나로 고정해 누가 열려 있는지 비교한다.
+  const [closeNow] = useState(() => () => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    setIsOpen(false);
+    setIsPinned(false);
+  });
+  useEffect(
+    () => () => {
+      if (closeOpenTooltip === closeNow) closeOpenTooltip = null;
+    },
+    [closeNow],
+  );
+  // 흰 상자를 보이려고 스크롤하는 동안은 버튼이 마우스 밑에서 움직여도 닫지 않는다.
+  const holdOpenUntilRef = useRef(0);
   const cancelClose = () => {
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
   };
   const open = () => {
     cancelClose();
+    if (isDisabled) return;
+    if (closeOpenTooltip !== closeNow) closeOpenTooltip?.();
+    closeOpenTooltip = closeNow;
     setIsOpen(true);
+  };
+  // 다른 흰 상자가 고정돼 있으면 마우스를 올리거나 포커스가 와도 띄우지 않는다. 띄우면 고정한 상자가 닫힌다(말풍선은 한 번에 하나).
+  // 누르는 것(togglePinned)은 open을 바로 불러 고정한 상자를 이 상자로 바꾼다.
+  const openUnlessPinned = () => {
+    if (pinnedTooltip && pinnedTooltip !== closeNow) return;
+    open();
   };
   // 마우스가 버튼이나 말풍선을 벗어나면 잠깐 뒤에 닫는다. 그 사이 말풍선 위로 옮기면 열린 채 둔다(WCAG 2.2 1.4.13).
   const closeLater = () => {
     cancelClose();
     closeTimerRef.current = setTimeout(() => setIsOpen(false), CLOSE_DELAY_MS);
   };
+  // 흰 상자는 달력 주차 요약과 같이 움직인다: 올리고 조금 뒤에 뜨고, 버튼에서 벗어나면 바로 닫는다.
+  // 상자는 마우스를 받지 않는다. 다만 스크롤로 버튼이 마우스 밑에서 빠져 마우스가 상자 위에 남으면,
+  // 상자와 버튼 밖으로 움직일 때까지 열어 둔다(상자는 마우스를 받지 않아 좌표로 본다).
+  const openTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const stopTrackingRef = useRef<(() => void) | undefined>(undefined);
+  const stopTracking = () => {
+    stopTrackingRef.current?.();
+    stopTrackingRef.current = undefined;
+  };
+  useEffect(
+    () => () => {
+      clearTimeout(openTimerRef.current);
+      stopTracking();
+    },
+    [],
+  );
+  const openCardLater = () => {
+    clearTimeout(openTimerRef.current);
+    stopTracking();
+    openTimerRef.current = setTimeout(openUnlessPinned, HOVER_CARD_OPEN_DELAY_MS);
+  };
+  const closeCard = (event: React.MouseEvent<HTMLSpanElement>) => {
+    clearTimeout(openTimerRef.current);
+    const isHeld = performance.now() < holdOpenUntilRef.current;
+    if (!isHeld && !isPointIn(tooltipRef.current, event.clientX, event.clientY)) {
+      close();
+      return;
+    }
+    const anchor = event.currentTarget;
+    stopTracking();
+    stopTrackingRef.current = trackPointerOutside(
+      () => [tooltipRef.current, anchor],
+      close,
+      () => performance.now() < holdOpenUntilRef.current,
+    );
+  };
   const close = () => {
     cancelClose();
     setIsOpen(false);
+    setIsPinned(false);
   };
+  // 고정한 상자는 마우스를 빼거나 포커스가 닫기 버튼으로 옮겨도 닫지 않는다.
+  const closeUnlessPinned = (event: React.MouseEvent<HTMLSpanElement>) => {
+    if (isPinned) return;
+    if (card) closeCard(event);
+    else closeLater();
+  };
+  const togglePinned = () => {
+    clearTimeout(openTimerRef.current);
+    stopTracking();
+    if (isPinned) {
+      close();
+      return;
+    }
+    open();
+    setIsPinned(true);
+  };
+  useEffect(() => {
+    if (!isPinned) return;
+    pinnedTooltip = closeNow;
+    return () => {
+      if (pinnedTooltip === closeNow) pinnedTooltip = null;
+    };
+  }, [isPinned, closeNow]);
+  // 고정한 동안 버튼과 상자 밖을 누르면 닫는다.
+  useEffect(() => {
+    if (!isPinned) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (anchorRef.current?.contains(target) || tooltipRef.current?.contains(target)) return;
+      closeNow();
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [isPinned, closeNow]);
   useEffect(() => cancelClose, []);
 
   // 열린 동안 Esc로 닫는다. 포커스는 버튼에 그대로 둔다(1.4.13).
@@ -69,23 +204,63 @@ export function Tooltip({
       if (event.key !== 'Escape') return;
       if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
       setIsOpen(false);
+      setIsPinned(false);
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isOpen]);
 
-  // 열릴 때 버튼 위치를 재어 말풍선 자리를 정한다.
+  // 열릴 때 버튼 위치를 재어 말풍선 자리를 정한다. 열린 동안 스크롤되면 다시 재어 버튼을 따라간다.
   useLayoutEffect(() => {
     if (!isOpen || !anchorRef.current) {
       setPosition(null);
       return;
     }
-    const rect = anchorRef.current.getBoundingClientRect();
-    setPosition({
-      top: side === 'top' ? rect.top - GAP : rect.bottom + GAP,
-      left: align === 'end' ? rect.right : rect.left + rect.width / 2,
-    });
-  }, [isOpen, align, side, label, isBlocked]);
+    const anchor = anchorRef.current;
+    const measure = () => {
+      const rect = anchor.getBoundingClientRect();
+      if (isCard) {
+        // 흰 상자는 왼쪽 위 모서리를 버튼 왼쪽 아래에 둔다. 마우스가 들어온 자리와 상관없이 늘 같은 곳에 뜬다.
+        // 'left'면 오른쪽 위 모서리를 버튼 왼쪽 위에 둔다(translateX -100%).
+        setPosition(
+          side === 'left'
+            ? { top: rect.top, left: rect.left - GAP }
+            : { top: rect.bottom + GAP, left: rect.left },
+        );
+        return;
+      }
+      setPosition({
+        top: side === 'top' ? rect.top - GAP : rect.bottom + GAP,
+        left: align === 'end' ? rect.right : rect.left + rect.width / 2,
+      });
+    };
+    measure();
+    document.addEventListener('scroll', measure, true);
+    return () => document.removeEventListener('scroll', measure, true);
+  }, [isOpen, align, side, label, isBlocked, isCard]);
+
+  // 흰 상자가 스크롤 영역(예: 달력) 아래로 잘리면, 잘린 만큼만 부드럽게 스크롤해 보이게 한다. 열릴 때 한 번만 한다.
+  const hasScrolledForCardRef = useRef(false);
+  useEffect(() => {
+    if (!isOpen) {
+      hasScrolledForCardRef.current = false;
+      return;
+    }
+    const tooltip = tooltipRef.current;
+    const anchor = anchorRef.current;
+    if (!isCard || !tooltip || !anchor || !position || hasScrolledForCardRef.current) return;
+    hasScrolledForCardRef.current = true;
+    const scroller = scrollParentOf(anchor);
+    if (!scroller) return;
+    const overflow =
+      tooltip.getBoundingClientRect().bottom -
+      scroller.getBoundingClientRect().bottom +
+      CARD_SCROLL_MARGIN;
+    if (overflow <= 0) return;
+    const isReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    holdOpenUntilRef.current = performance.now() + CARD_SCROLL_HOLD_MS;
+    scroller.scrollBy({ top: overflow, behavior: isReduced ? 'auto' : 'smooth' });
+  }, [isOpen, isCard, position]);
 
   // 그려진 말풍선이 화면 왼쪽·오른쪽 끝에서 8px 안쪽에 들어오도록, 화면에 보이기 전에 가로로 옮긴다.
   // 오른쪽 끝은 스크롤 막대를 뺀 폭(clientWidth)으로 재고, 둘 다 넘치면 왼쪽 끝을 맞춘다.
@@ -100,38 +275,65 @@ export function Tooltip({
     if (Math.abs(shift) > 0.5) setPosition({ ...position, left: position.left + shift });
   }, [position]);
 
-  const translateX = align === 'end' ? '-100%' : '-50%';
-  const translateY = side === 'top' ? '-100%' : '0';
+  const translateX = card ? (side === 'left' ? '-100%' : '0') : align === 'end' ? '-100%' : '-50%';
+  const translateY = !card && side === 'top' ? '-100%' : '0';
 
   return (
     <span
       ref={anchorRef}
-      className={`relative inline-flex ${isBlocked ? 'cursor-not-allowed' : ''}`}
-      onMouseEnter={open}
-      onMouseLeave={closeLater}
-      onFocus={open}
-      onBlur={close}
-      // 누르면 닫아, 버튼이 다른 화면을 열 때 말풍선이 남지 않게 한다.
-      onMouseDown={close}
+      // 열린 동안 표시해, 감싼 내용이 in-data-open: 으로 강조될 수 있게 한다(예: 달력 공휴일 숫자).
+      data-open={(isOpen && !isDisabled) || undefined}
+      className={`relative inline-flex ${isBlocked ? 'cursor-not-allowed' : ''} ${className}`}
+      onMouseEnter={card ? openCardLater : openUnlessPinned}
+      onMouseLeave={closeUnlessPinned}
+      onFocus={openUnlessPinned}
+      onBlur={() => !isPinned && close()}
+      // 누르면 닫아, 버튼이 다른 화면을 열 때 말풍선이 남지 않게 한다. 고정할 수 있는 상자는 누르면 고정한다.
+      onMouseDown={isPinnable && card ? undefined : close}
+      onClick={isPinnable && card ? togglePinned : undefined}
     >
       {children}
       {isOpen &&
+        !isDisabled &&
         position &&
         createPortal(
           <span
             ref={tooltipRef}
-            role="tooltip"
+            role={isPinned ? 'dialog' : 'tooltip'}
+            // 상자는 포털이지만 React 클릭은 감싼 버튼(togglePinned)까지 올라간다. 상자 안을 눌러도 닫히지 않게 끊는다.
+            onClick={(event) => event.stopPropagation()}
+            aria-label={isPinned ? label : undefined}
             style={{
               top: position.top,
               left: position.left,
               transform: `translate(${translateX}, ${translateY})`,
             }}
-            onMouseEnter={cancelClose}
-            onMouseLeave={closeLater}
-            className="fixed z-[10000] inline-flex w-max max-w-[calc(100%-16px)] items-center gap-1 wrap-anywhere rounded-sm bg-slate-800 px-2 py-1 text-xs font-normal text-white"
+            onMouseEnter={card ? undefined : cancelClose}
+            onMouseLeave={card ? undefined : closeLater}
+            className={
+              card
+                ? `${isPinned ? 'pr-7' : 'pointer-events-none'} fixed z-[10000] w-48 rounded-md border border-slate-200 bg-white px-2.5 py-2 text-left text-xs font-normal text-slate-900 shadow-md`
+                : 'fixed z-[10000] inline-flex w-max max-w-[calc(100%-16px)] items-center gap-1 wrap-anywhere rounded-sm bg-slate-800 px-2 py-1 text-xs font-normal text-white'
+            }
           >
-            {isBlocked && <Ban size={11} className="shrink-0 text-rose-300" aria-hidden="true" />}
-            {label}
+            {isPinned && (
+              <button
+                type="button"
+                className="absolute right-1.5 top-1.5 inline-flex size-5 cursor-pointer items-center justify-center rounded-sm text-slate-400 hover:bg-slate-100 hover:text-slate-800"
+                aria-label={`${label} 닫기`}
+                onClick={close}
+              >
+                <X size={12} aria-hidden="true" />
+              </button>
+            )}
+            {card ?? (
+              <>
+                {isBlocked && (
+                  <Ban size={11} className="shrink-0 text-rose-300" aria-hidden="true" />
+                )}
+                {label}
+              </>
+            )}
           </span>,
           document.body,
         )}
