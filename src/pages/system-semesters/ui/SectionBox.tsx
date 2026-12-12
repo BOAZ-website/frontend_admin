@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import { FieldError } from '@/shared/ui/field/FieldError';
+
 interface SectionBoxProps {
   title: string;
   /** 제목 줄 오른쪽에 둘 버튼(예: 명단 「수정」). */
@@ -44,9 +46,9 @@ export function LabeledRow({ label, children, error, errorId }: LabeledRowProps)
         <div className="flex min-w-0 flex-1 items-center gap-2">{children}</div>
       </div>
       {error && (
-        <p id={errorId} className="mt-1 pl-28 text-xs text-red-600">
-          {error}
-        </p>
+        <div className="pl-28">
+          <FieldError id={errorId} error={error} />
+        </div>
       )}
     </div>
   );

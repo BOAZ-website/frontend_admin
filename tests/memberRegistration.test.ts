@@ -71,7 +71,10 @@ test('요청 실패는 4xx면 거절, 5xx·연결 오류면 결과를 알 수 �
     registrationRequestFailureOf(new ApiError(403, 'ACCESS_DENIED', '')).isUnknown,
     false,
   );
-  assert.equal(registrationRequestFailureOf(new ApiError(500, 'INTERNAL', '')).isUnknown, true);
+  assert.equal(
+    registrationRequestFailureOf(new ApiError(500, 'INTERNAL_SERVER_ERROR', '')).isUnknown,
+    true,
+  );
   assert.equal(registrationRequestFailureOf(new ApiError(0, 'NETWORK_ERROR', '')).isUnknown, true);
   assert.equal(registrationRequestFailureOf(new TypeError('fetch failed')).isUnknown, true);
 });

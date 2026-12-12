@@ -55,7 +55,11 @@ function statusOptionsOf(input: Record<string, unknown>): EventStatusOption[] | 
         typeof (item as Record<string, unknown>).label === 'string',
     );
   if (!isValid) {
-    throw new ApiError(400, 'BAD_REQUEST', 'statusOptions는 {code, label} 배열이어야 합니다.');
+    throw new ApiError(
+      400,
+      'INVALID_INPUT_VALUE',
+      'statusOptions는 {code, label} 배열이어야 합니다.',
+    );
   }
   return raw as EventStatusOption[];
 }
@@ -80,7 +84,7 @@ const PATCH_KEYS: readonly string[] = [
 ];
 
 function badRequest(message: string): ApiError {
-  return new ApiError(400, 'BAD_REQUEST', message);
+  return new ApiError(400, 'INVALID_INPUT_VALUE', message);
 }
 
 const isStatus = (value: unknown) => typeof value === 'string' && ATTEND_STATUSES.includes(value);
@@ -241,7 +245,7 @@ export const eventRoutes: MockRoute[] = [
     handler: ({ db, params, body }) => {
       findEvent(db, params.eventId);
       if (!Array.isArray(body))
-        throw new ApiError(400, 'BAD_REQUEST', '참가자 명단은 배열이어야 합니다.');
+        throw new ApiError(400, 'INVALID_INPUT_VALUE', '참가자 명단은 배열이어야 합니다.');
       const list = (body as unknown[]).map((item) => {
         const attendee = readBody(item);
         requiredString(attendee, 'id');

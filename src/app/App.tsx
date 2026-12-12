@@ -21,7 +21,7 @@ import { SystemAccountsPage } from '@/pages/system-accounts/ui/SystemAccountsPag
 import { SemesterManagementPage } from '@/pages/system-semesters/ui/SemesterManagementPage';
 import { LoginScreen } from '@/widgets/login-modal/ui/LoginScreen';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
-import { ApiError } from '@/shared/api/apiError';
+import { isApiError } from '@/shared/api/apiError';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { ClearFieldButton } from '@/shared/ui/field/ClearFieldButton';
 import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityButton';
@@ -530,9 +530,7 @@ export default function App() {
       setIsSavingMyPw(false);
       if (sessionRef.current !== requestSession) return;
       setMyPwInvalidIds(
-        error instanceof ApiError && error.code === 'INVALID_CURRENT_PASSWORD'
-          ? ['my-current-pw']
-          : [],
+        isApiError(error, { code: 'INVALID_CURRENT_PASSWORD' }) ? ['my-current-pw'] : [],
       );
       setMyPwError(error instanceof Error ? error.message : '비밀번호를 바꾸지 못했습니다.');
       return;

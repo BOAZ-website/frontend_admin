@@ -2,7 +2,7 @@
 
 | 기준 커밋 | 최종 갱신 | 운영 주체 | 표기 규칙 |
 | --- | --- | --- | --- |
-| `da42df2` | 2026-12-10 | 프론트엔드 담당 | 이 문서의 "표기" 절 |
+| `da42df2` | 2026-12-12 | 프론트엔드 담당 | 이 문서의 "표기" 절 |
 
 ## 이 문서의 목적
 
@@ -468,7 +468,7 @@ MSW는 `/mockServiceWorker.js`를 개발 서버에서만 제공함. 이전 워�
 | R8-1 | **반드시** 임시 API 라우트는 `shared/api/mock/routes/<데이터>Routes.ts`에 `MockRoute` 배열로 두고 `mockRoutes.ts`에 등록함 | 리뷰 |
 | R8-2 | **반드시** 라우트마다 `method`, `pattern`, `summary`(무엇을 하는지 한국어 한 줄), `handler`를 적음 | `tsc`·리뷰 |
 | R8-3 | **반드시** 요청 값은 `shared/api/mock/validate.ts`의 함수로 검사하고, 잘못된 요청은 `ApiError(상태 코드, 오류 코드, 한국어 문구)`로 거절함 | 리뷰 |
-| R8-4 | **반드시** "할 수 없다"는 제약(권한, 탈퇴 불가 조건, 중복 등)은 임시 API에서 먼저 막음. 화면에서 버튼을 숨기거나 막는 것은 그다음에 더함(11절) | 리뷰 |
+| R8-4 | **반드시** "할 수 없다"는 제약(권한, 탈퇴 불가 조건, 중복, 형식 검사 등)은 임시 API에서 먼저 막음. 화면과 같은 형식 검사를 `inputFormat.ts`로 두고 어기면 400으로 거절함(R10-15·R10-19). 화면에서 버튼을 숨기거나 막는 것은 그다음에 더함(11절) | 리뷰 |
 | R8-5 | **반드시** 쓰기 API(POST·PUT·PATCH·DELETE)를 추가하면 그 라우트의 `audit`에 감사 기록(액션·대상)을 적음. 기록하지 않는 쓰기는 `audit: null`로 적음. **금지**: 새 라우트의 감사 규칙을 `shared/api/mock/audit.ts`에 추가하는 것(R3-10) | 테스트 |
 | R8-6 | **반드시** 임시 DB 함수는 임시 API에서만 부름. **금지**: 화면·Hook·API 함수가 임시 DB 함수를 부르는 것 | 리뷰 |
 | R8-7 | **반드시** 테이블을 바꾸면 `db/schema.sql`과 `db/seed.sql`을 같은 PR에서 고침 | 테스트 |
@@ -526,15 +526,47 @@ type AttendanceStatus = 'present' | 'late' | 'absent';
 
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
-| R10-1 | **반드시** API 실패는 `ApiError`(`shared/api/apiError.ts`)로 판단함. 오류 코드로 분기할 때는 `error instanceof ApiError && error.code === '...'`로 씀 | 리뷰 |
-| R10-2 | **반드시** 사용자에게 알릴 때는 `alertApiError`(`shared/lib/alertApiError.ts`)를 씀. **금지**: 화면마다 API 오류 문구를 따로 쓰는 것. API 오류가 아닌 상황 안내(예: 7절 R7-7 예시의 "저장했습니다. 목록을 새로 불러오지 못했으니…")는 화면에서 씀 | 리뷰 |
-| R10-3 | 에러 코드별 한국어 문구는 공통 메시지 표 한 곳에서 관리함(WBS 티켓 PLT-ERRMSG). 프론트는 서버 에러 코드를 새로 만들지 않고 문구만 붙임. 프론트가 만드는 코드는 `NETWORK_ERROR`, `HTTP_ERROR`, `TIMEOUT` 세 개뿐임. `TIMEOUT`은 쓰기 요청이 제한 시간을 넘긴 경우로, 서버가 이미 저장했을 수 있어 다시 누르기 전에 저장 여부를 확인하게 함 | 리뷰 |
+| R10-1 | **반드시** API 실패는 `ApiError`(`shared/api/apiError.ts`)로 판단함. 오류인지·특정 상태나 오류 코드인지 판별할 때는 `isApiError(error, { status, code })`(`shared/api/apiError.ts`)로 씀. 예: `isApiError(error, { code: '...' })`. **금지**: `shared/api` 밖에서 `error instanceof ApiError`를 직접 쓰는 것 | 리뷰 |
+| R10-2 | **반드시** 사용자에게 알릴 때는 `alertApiError`(`shared/lib/alertApiError.ts`)를 씀. **금지**: 화면마다 API 오류 문구를 따로 쓰는 것. 알림창은 모두 브라우저 기본 창(`window.alert`·`window.confirm`)이며 R12-16과 같은 창임. 둘의 차이는 문구를 만드는 쪽뿐임: API 오류 문구는 `alertApiError`(내부에서 `formatApiError`)가 만들고, API 오류가 아닌 상황 안내(예: 7절 R7-7 예시의 "저장했습니다. 목록을 새로 불러오지 못했으니…")는 화면이 `window.alert`로 직접 씀 | 리뷰 |
+| R10-3 | 에러 코드별 한국어 문구는 공통 메시지 표 한 곳에서 관리함(WBS 티켓 PLT-ERRMSG). 프론트는 서버 에러 코드를 새로 만들지 않고 문구만 붙임. 프론트가 만드는 코드는 `NETWORK_ERROR`, `HTTP_ERROR`, `TIMEOUT` 세 개뿐임. `TIMEOUT`은 쓰기 요청이 제한 시간을 넘긴 경우로(상태 0), 서버가 이미 저장했을 수 있어 다시 누르기 전에 저장 여부를 확인하게 함. 임시 API(`shared/api/mock/`)는 서버 역할이라 코드를 직접 만들되, 공통 오류 코드는 백엔드 `ErrorCode`와 같은 이름을 씀(`ACCESS_DENIED`, `TOKEN_NOT_FOUND`, `INVALID_INPUT_VALUE`, `INTERNAL_SERVER_ERROR`). **금지**: `FORBIDDEN`·`UNAUTHORIZED`·`BAD_REQUEST`·`INTERNAL` 같은 따로 만든 이름 | 리뷰 |
 | R10-4 | **반드시** 저장에 실패하면 실패를 알리고 사용자가 입력한 내용은 지우지 않음 | 리뷰 |
-| R10-5 | **반드시** 데이터를 읽지 못하면 빈 목록처럼 보이게 두지 않고, 읽지 못했다는 안내와 다시 시도할 방법을 보여 줌 | 리뷰 |
-| R10-6 | **금지**: 중요한 실패를 빈 `catch`로 숨기는 것. 빈 `catch`에는 실패를 무시해도 되는 이유를 한 줄 주석으로 적음 | 리뷰 |
+| R10-5 | **반드시** 데이터를 읽지 못하면 빈 목록처럼 보이게 두지 않고, 읽지 못했다는 안내와 다시 시도할 방법을 보여 줌. 불러오기 실패 안내는 `shared/ui/status/`(#191에서 추가)의 공통 조각을 쓰고(화면에서 새로 만들지 않음), 오류 코드·상태는 `formatApiError`로 보임. 권한이 없어서(403) 못 읽은 경우는 다시 시도 버튼 없이 권한 안내와 오류 코드·상태만 보임 | 리뷰 |
+| R10-6 | **금지**: 중요한 실패를 빈 `catch`로 숨기는 것. 빈 `catch`에는 실패를 무시해도 되는 이유를 한 줄 주석으로 적음. localStorage 접근 실패는 `shared/lib/storage.ts`(#193에서 추가) 한 곳에서만 무시함(R10-14) | 리뷰 |
 | R10-7 | **금지**: `console.log`를 커밋하는 것 | 리뷰 |
 | R10-8 | `console.error`는 예상하지 못한 오류를 진단할 때만 씀. 오류 종류와 메시지만 남김 | 리뷰 |
 | R10-9 | **금지**: 로그·오류 메시지에 비밀번호, 토큰, 회원 정보, 평가 내용을 넣는 것 | 리뷰 |
+| R10-10 | **반드시** 오류는 아래 "오류 표시 다섯 가지"만 씀. 새 표시 방식을 화면에서 만들지 않음 | 리뷰 |
+| R10-11 | **반드시** API 오류를 사용자에게 보일 때는 `formatApiError`(`shared/lib/formatApiError.ts`)로 만든 문구를 씀. 형식은 서버 문구 + 빈 줄 + `오류: <오류 코드> (<HTTP 상태>)` | 리뷰 |
+| R10-12 | **금지**: API 실패를 토스트로 알리는 것. API 실패는 알림창으로 오류 코드·상태를 확실히 보여 주는 것으로 통일함. 토스트 컴포넌트 자체는 유지함 | 리뷰 |
+| R10-13 | **반드시** 오류 경계는 오류 이름(`TypeError` 등)만 보이고 오류 메시지는 보이지 않음(R10-9: 회원 정보 등이 섞일 수 있음) | 리뷰 |
+| R10-14 | **반드시** `localStorage`는 `shared/lib/storage.ts`(#193에서 추가)를 거쳐서만 읽고 씀. 직접 호출하지 않음. 예외: `src/app/errorReload.ts`는 저장소를 못 쓰면 동작이 바뀌어 실패를 알아야 하므로 직접 씀. | 리뷰 |
+| R10-15 | **반드시** 비밀번호·이메일·전화번호·기수의 형식 검사는 `shared/lib/inputFormat.ts`의 함수와 문구를 씀. 함수는 `(값) => 오류 문구 \| null`이고 형식만 봄. 필수 여부(빈 값을 막을지)는 부르는 쪽이 정함. **금지**: 화면·임시 API에서 같은 정규식을 직접 쓰는 것. 날짜는 `shared/lib/date.ts`의 `isValidIsoDate`를 씀 | 리뷰 |
+| R10-16 | **반드시** 비밀번호·이메일·전화번호 규칙은 백엔드 정규식과 같게 둠(비밀번호 8자 이상·영문·숫자·`!@#$%^&*` 각 1개 이상, 이메일 255자 이하, 전화번호 `01`로 시작하는 숫자 10~11자리). 새로 정하는 비밀번호는 앞뒤 공백을 지우지 않고 검사·전송함. 아이디는 빈 값과 255자만 검사하고 글자 종류는 제한하지 않음 | 리뷰 |
+| R10-17 | **반드시** 입력 칸 오류(③)는 `shared/ui/field/FieldError.tsx`로 틀린 칸 아래에 띄우고, 틀린 칸에 `aria-invalid`와 그 문구를 가리키는 `aria-describedby`를 붙임. 저장을 눌렀을 때도 알림창·토스트·브라우저 기본 말풍선을 쓰지 않음(폼에 `noValidate`). 오류는 그 칸을 고칠 때만 지움(포커스만으로 지우지 않음. 화면 낭독기 사용자가 칸에 돌아왔을 때 오류를 들을 수 있어야 함). 저장을 눌러 검사에 실패하면 요청을 보내지 않고 첫 오류 칸으로 포커스를 옮김 | 리뷰 |
+| R10-18 | **반드시** 전화번호는 하이픈 없는 숫자만 저장·전송함. 화면에 보일 때만 `formatPhone`으로 하이픈을 넣고, 검색은 `phoneMatches`로 하이픈을 지우고 비교함. 파일(CSV)에서 읽은 값은 `stripHyphens`로 하이픈을 지워서 받음. 행사 명단처럼 열 이름이 자유로운 곳은 `isPhoneLabel`로 정한 전화번호 열에만 이 정규화를 적용함(`normalizeAnswer`. 인라인 수정과 가져오기가 같은 판정을 씀). "연락 방법" 같은 다른 열은 바꾸지 않고 참가자 전화번호로도 옮기지 않음. 사람이 칸에 직접 넣을 때 하이픈이 있으면 칸 아래 문구로 막음 | 리뷰 |
+| R10-19 | **반드시** 임시 API가 형식 검사로 거절할 때는 백엔드 `ErrorCode`와 같은 이름을 씀: 일반 입력 `INVALID_INPUT_VALUE`(비밀번호 규칙 포함), 이메일 `INVALID_EMAIL_FORMAT`, 전화번호 `INVALID_PHONE_FORMAT` | 테스트 |
+
+### 오류 표시 다섯 가지
+
+| # | 종류 | 언제 | 어떻게 |
+| --- | --- | --- | --- |
+| ① | 알림창 | 누른 동작(저장·삭제·제출)이 실패하거나 진행할 수 없음. API 실패, 동작 전 조건 안내, 고른 파일이 조건에 안 맞음 | `window.alert`. API 오류는 `alertApiError` |
+| ② | 불러오기 실패 안내 | 화면·구역 데이터를 못 읽음 | 화면 안 안내 + 다시 시도 버튼 + 오류 코드·상태. 403은 권한 안내 + 오류 코드·상태, 다시 시도 버튼 없음 |
+| ③ | 입력 칸 오류 문구 | 칸에 넣은 값의 필수·형식·범위 검사 실패 | 틀린 칸 아래 빨간 문구(`FieldError`) + `aria-invalid`·`aria-describedby`(R10-17). 예외: 로그인·내 계정 비밀번호 변경의 API 오류는 창 안 문구로 띄우고 `formatApiError` 결과를 줄바꿈이 보이게 표시 |
+| ④ | 오류 경계 | 예상하지 못한 화면 오류 | 공통 안내 + 오류 이름만(R10-13) |
+| ⑤ | 무시 | 실패해도 화면을 쓸 수 있음(localStorage 기억 실패, 로그아웃 요청 실패 등) | 표시하지 않음. 이유를 한 줄 주석으로 적은 빈 오류 처리만 허용(R10-6) |
+
+- 판단 기준: 사용자가 누른 동작의 실패면 ①, 화면에 보여 줄 데이터를 못 읽었으면 ②, 입력한 값이 틀렸으면 ③, 렌더링 중 예상 못 한 오류면 ④, 실패해도 사용자가 할 일이 없으면 ⑤
+- 형식 검사는 화면이 먼저 ③으로 막고, 서버의 400(`INVALID_INPUT_VALUE` 등)은 화면이 놓친 경우의 안전장치로 보고 ①로 띄움
+
+### 오류 문구 형식 (`formatApiError`)
+
+| 받은 오류 | 보여 줄 문구 |
+| --- | --- |
+| `ApiError` (`HTTP_ERROR` 포함) | 서버 문구 + 빈 줄 + `오류: <오류 코드> (<HTTP 상태>)`. 예: `오류: SEMESTER_LOCKED (409)`, `오류: HTTP_ERROR (500)` |
+| `NETWORK_ERROR`, `TIMEOUT` (상태 0) | 서버 문구 + 빈 줄 + `오류: NETWORK_ERROR` 또는 `오류: TIMEOUT`. 상태 0은 실제 HTTP 상태가 아니므로 적지 않음. `TIMEOUT`의 문구는 저장 여부를 확인하라는 안내를 유지함(R10-3) |
+| `ApiError`가 아닌 `Error` | 공통 문구 "요청을 처리하지 못했습니다." + 빈 줄 + `오류: <오류 이름>` |
+| 그 밖의 값 | 공통 문구만 |
 
 ```tsx
 try {
@@ -544,8 +576,9 @@ try {
 }
 
 function readDraft(): ScoreRuleDraft | null {
+  const raw = readStorage(SCORE_RULES_KEY); // storage.ts(#193에서 추가)
   try {
-    return parseDraft(JSON.parse(localStorage.getItem(SCORE_RULES_KEY) ?? 'null'));
+    return parseDraft(JSON.parse(raw ?? 'null'));
   } catch {
     // 저장값이 깨졌으면 초안 없이 시작해도 됨
     return null;
@@ -554,7 +587,7 @@ function readDraft(): ScoreRuleDraft | null {
 ```
 
 - 근거: 브라우저 콘솔은 배포된 사이트에서도 누구나 볼 수 있음. `console.log`로 찍은 회원 명단 같은 응답 데이터가 그대로 노출됨
-- 다시 볼 때: ESLint의 `console` 사용 금지 규칙(`no-console`)을 켜면 R10-7 검사를 `ESLint`로 바꿈. 빈 `catch`를 막도록 ESLint의 빈 `catch` 허용 설정(`allowEmptyCatch: true`, 2026-10-31 기준 켜져 있음)을 바꾸면 R10-6도 같음. 배포 뒤 오류 수집 서비스(Sentry 등)를 들이면 R10-8을 고침
+- 다시 볼 때: ESLint의 `console` 사용 금지 규칙(`no-console`)을 켜면 R10-7 검사를 `ESLint`로 바꿈. 빈 `catch`를 막도록 ESLint의 빈 `catch` 허용 설정(`allowEmptyCatch: true`, 2026-10-31 기준 켜져 있음)을 바꾸면 R10-6도 같음. 배포 뒤 오류 수집 서비스(Sentry 등)를 들이면 R10-8을 고침 R10-15~R10-19(#94): 백엔드가 비밀번호·이메일·전화번호 규칙을 바꾸면(`AdminCreateRequest`·`AdminPasswordResetRequest`·`RecruitmentService`) `inputFormat.ts`와 그 시험을 먼저 맞춤. 두 비밀번호 요청의 오류 문구 표현이 달라 화면·임시 API는 변경 요청(ADMIN-06) 문구 하나를 씀.
 
 ## 11. 권한, 보안, 개인정보
 
@@ -614,6 +647,7 @@ function readDraft(): ScoreRuleDraft | null {
 | R12-10 | **금지**: 그라데이션, 반투명 흐림 효과(`backdrop-blur`), 이모지 장식, 뜻 없는 장식 아이콘. 그림자는 팝업·드롭다운처럼 떠 있는 것에만 씀. 예외: 사이드바의 옅은 그림자(`docs/05-design-system.md` 6-1절, 서류 평가 앱과 같음), 출결 관리형 표 상자의 `shadow-2xs`(R12-19, 6-6절) | 리뷰 |
 | R12-18 | **반드시** 키보드 포커스는 서류 평가 앱 방식으로 보임(`docs/05-design-system.md` 6-5절 키보드 포커스 표): (1) 입력칸이 아닌 요소는 브라우저 윤곽선을 끔. (2) 글자 입력칸·`select`·`textarea`와 드롭다운 버튼(`role="combobox"`)은 1px 테두리 색만 `slate-400`으로 진해짐. (3) 그 밖의 버튼과 포커스를 받는 영역은 Tab으로 왔을 때만 안쪽 1px `slate-400` 선(`box-shadow: inset`)과 `slate-100` 70% 바탕으로 보이고, 원래 바탕이 있는 선택된 버튼은 선만 더함. 주 버튼은 바깥 2px(`ring-2`), 사이드바 메뉴·상단바 로그아웃은 바깥 1px(`ring-1`) 선을 씀. (4) Windows 고대비 모드(`forced-colors: active`)에서는 입력칸을 포함한 모든 요소에 1px `CanvasText` 윤곽선을 되살림. 예외: 밑줄 탭(`src/shared/ui/tabs/UnderlineTabs.tsx`)은 글자 둘레 여백 상자의 테두리가 이 모드에서도 남으므로 윤곽선을 겹쳐 그리지 않음. 목록을 `document.body`에 그리는 컴포넌트(Radix Popover 등)는 페이지 CSS가 닿지 않으므로 이 표시를 컴포넌트 클래스에 둠. 오류가 난 입력칸은 평소 테두리를 `red-600`로 두고, 입력칸 아래 문구와 `aria-invalid`로 알림. 포커스 중에는 테두리가 `slate-400`으로 바뀌고 오류 문구는 그대로 남아, 포커스 표시와 오류 표시가 다른 요소로 구분됨. **금지**: (4) 없이 `box-shadow`로만 포커스를 그리는 것(고대비 모드에서 사라짐). 지금 어기는 곳과 맡을 이슈는 부록 | 리뷰 |
 | R12-19 | **반드시** 서류 평가 탭 밖 표의 머리글·본문 글자(크기·굵기·색), 행 높이, 칸 사이 선은 서류 평가 표와 같은 값을 씀(`docs/05-design-system.md` 6-6절, #138). 새 표는 표 컴포넌트(`shared/ui/table/`)나 표 클래스(`systemStyles.ts`의 `TH_CLASS`·`TD_CLASS`·`ROW_CLASS`)를 씀. 화면마다 그대로 두는 것: 표 상자 모양(`TABLE_BOX` 등), 칸 좌우 여백·열 너비, 칸 안 버튼·입력칸 크기, 칸 안 상태 글자 색. 이름 칸은 semibold `text-slate-900`을 씀. 머리글 바탕은 `bg-slate-100` 하나만 씀. 열 너비를 고정한 표(`table-fixed`)의 글자 칸에는 `truncate`를 걸어 옆 칸으로 넘치지 않게 함(`TH_CLASS`·`TD_CLASS`·`Th`·`Td`에는 들어 있음). `TD_CLASS`의 가운데 정렬은 R12-9(왼쪽 정렬, 숫자는 오른쪽)의 예외임. 예외: 대비 기준(R12-7)에 못 미치는 상태 글자·열 머리 색은 기준에 맞게 올림(예: '미정' `slate-400` → `slate-500`). 표 상자의 `shadow-2xs`도 유지함(R12-10 예외). 사이드바를 접으면 표가 바로 전체 폭으로 넓어지는 동작(모션 없음), 분할 화면(`SplitView.tsx`)의 패널을 닫으면 목록이 즉시 전체 폭으로 넓어지는 동작도 유지함. 서류 평가 탭의 표는 서류 평가 앱 표와 같게 맞춤(#115). 표 값은 `docs/05-design-system.md` 6-6절. **금지**: 표 칸 글자에 12px(`text-xs`)·`slate-*` 글자색·`font-bold`를 새로 쓰는 것(상태 글자 색, 이름 칸 `slate-900`, 머리 칸 보조 줄 12px `#73757b` 제외) | 리뷰 |
+| R12-20 | **반드시** 칸 아래 오류 문구는 `FieldError`의 모양(`mt-1 text-xs text-red-600`, 오류가 없어도 한 줄 높이를 잡아 아래 칸이 밀리지 않게 함)을 씀. 입력 조각(`ComboInput`·`DateTextInput`·`DatePickerField`·`SelectDropdown`)은 `id`와 오류 문구 id를 받아 실제 입력 요소(버튼)에 `aria-invalid`·`aria-describedby`를 붙임. 화면에서 오류 문구 클래스를 따로 만들지 않음 | 리뷰 |
 
 ### 12-4. 팝업
 
@@ -762,10 +796,13 @@ npx tsx --test tests/*.test.ts   # CI가 돌리지 않으므로 로컬에서 실
 - [ ]  저장 실패 때 입력이 남고, 저장 성공과 목록 실패를 구분함(R10-4, R7-7)
 - [ ]  쓰기 API를 추가했으면 그 라우트에 `audit`이 있음(R8-5)
 - [ ]  `any`·`as` 단언·빈 `catch`·`console.log`를 새로 넣지 않음(R9-1, R9-3, R10-6, R10-7)
+- [ ]  오류 표시는 다섯 가지만 쓰고 API 오류 문구는 `formatApiError`로 만듦. API 실패를 토스트로 알리지 않음(R10-10~R10-12)
+- [ ]  오류 판별은 `isApiError`로 함(R10-1)
 - [ ]  새 클래스에 `rounded-xl` 이상, 임의 간격, 반 단위 간격이 없음(R12)
 - [ ]  팝업이면 키보드로 닫고 이동할 수 있음(R12-11)
 - [ ]  백엔드 명세에 있는 API면 필드 이름이 명세와 같음(R7-10)
 - [ ]  비밀번호·계정 버튼은 권한으로 막고 이유를 보임(R11-2, R11-8)
+- [ ]  입력 형식 검사는 `inputFormat.ts`를 쓰고, 입력 오류는 `FieldError`로 칸 아래에 띄움. 고칠 때만 오류를 지우고 첫 오류 칸에 포커스함(R10-15, R10-17)
 - [ ]  실제 개인정보·비밀값이 없음(R11)
 - [ ]  화면 목록·화면 동작을 바꿨으면 해당 `docs/screens/` 문서를 고침(R16-5, R17-10)
 - [ ]  지키지 못한 규칙이 있으면 PR 본문에 ID와 이유를 적음

@@ -5,6 +5,7 @@ import { useQuestions } from '@/entities/recruitment/model/useQuestions';
 import { useRecruitments } from '@/entities/recruitment/model/useRecruitments';
 import type { Question, QuestionCategory } from '@/entities/recruitment/model/types';
 import { getTrackFullLabel, getTrackLabel } from '@/entities/track/model/track';
+import { formatPhone } from '@/shared/lib/inputFormat';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
 import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
 import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
@@ -186,7 +187,7 @@ export function RecruitmentManagePage({
         track,
         '이도현',
         'dohyun@snu.ac.kr',
-        '010-3819-2910',
+        '01000000001',
         '합격',
         '서울대학교',
         '통계학과',
@@ -209,7 +210,7 @@ export function RecruitmentManagePage({
         track,
         '김서하',
         'seoha@yonsei.ac.kr',
-        '010-5519-8821',
+        '01000000002',
         csvDecision === 'FAIL' ? '불합격' : '합격',
         '연세대학교',
         '경영학과',
@@ -375,7 +376,7 @@ export function RecruitmentManagePage({
                 </div>
                 <div>
                   <span className="text-slate-500 block text-xs">전화번호</span>
-                  <span className="font-mono text-slate-800">010-1234-5678</span>
+                  <span className="font-mono text-slate-800">{formatPhone('01000000003')}</span>
                 </div>
               </div>
             </div>

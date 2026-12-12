@@ -2,7 +2,7 @@
  * 합격자 부원 등록(PATCH /api/v1/admin/users/promote)의 대상 목록과 결과 계산. 그리기와 요청은 하지 않는다.
  * 회원 상태를 조회하는 API가 없어 상태는 이 화면에서 보낸 요청의 결과로만 정한다.
  */
-import { ApiError } from '@/shared/api/apiError';
+import { isApiError } from '@/shared/api/apiError';
 
 import { DEFAULT_REVIEW_QUERY, filterReviewList, type ReviewSort } from './applicantList';
 import type { ApplicantEvaluationDto, PromoteUsersResponse, TrackType } from './types';
@@ -74,7 +74,7 @@ export function registrationRequestFailureOf(error: unknown): {
   message: string;
   isUnknown: boolean;
 } {
-  if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+  if (isApiError(error) && error.status >= 400 && error.status < 500) {
     return {
       message:
         error.code === 'ACCESS_DENIED'
