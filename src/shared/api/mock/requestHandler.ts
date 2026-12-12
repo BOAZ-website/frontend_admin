@@ -49,7 +49,7 @@ export async function handleMockRequest(request: Request, run: RunMockRequest): 
       error instanceof Error ? `${error.name}: ${error.message}` : String(error),
     );
     return HttpResponse.json(
-      { error_code: 'INTERNAL_ERROR', message: '임시 API 요청을 처리하지 못했습니다.' },
+      { error_code: 'INTERNAL_SERVER_ERROR', message: '임시 API 요청을 처리하지 못했습니다.' },
       { status: 500 },
     );
   }

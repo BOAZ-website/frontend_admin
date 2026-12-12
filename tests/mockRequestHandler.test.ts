@@ -77,11 +77,11 @@ test('ApiError는 상태 코드와 { error_code, message }로 응답한다', asy
   assert.deepEqual(await response.json(), { error_code: 'ACCESS_DENIED', message: '거절' });
 });
 
-test('알 수 없는 오류는 500 INTERNAL_ERROR로 응답한다', async (t) => {
+test('알 수 없는 오류는 500 INTERNAL_SERVER_ERROR로 응답한다', async (t) => {
   t.mock.method(console, 'error', () => {});
   const response = await handleMockRequest(new Request(url), async () => {
     throw new Error('예상 못한 오류');
   });
   assert.equal(response.status, 500);
-  assert.equal((await response.json()).error_code, 'INTERNAL_ERROR');
+  assert.equal((await response.json()).error_code, 'INTERNAL_SERVER_ERROR');
 });
