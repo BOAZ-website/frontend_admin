@@ -421,6 +421,7 @@ export default function App() {
 
   function handleLoginSuccess(next: AuthSession) {
     setSession(next);
+    // 탭 표식을 못 지우면 재로그인 뒤 새로고침에서 복원되지 않고 다시 로그인한다. 안전한 쪽이라 의도한 동작이다.
     removeStorage(TAB_LOGGED_OUT_KEY, 'session');
     writeStorage(LOGIN_MARKER_KEY, 'true');
     writeStorage(USERNAME_KEY, next.username);

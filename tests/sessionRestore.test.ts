@@ -48,7 +48,7 @@ describe('shouldRestoreSession', () => {
     assert.equal(reloadAfterLogout({ write: true, remove: true }), false);
   });
 
-  it('쓰기·삭제·탭 표식이 모두 실패하는 저장소는 읽기도 막혀 되살리지 않는다', () => {
+  it('읽기까지 막힌 저장소(모두 null)는 되살리지 않는다', () => {
     assert.equal(
       shouldRestoreSession({ loginMarker: null, username: null, tabLoggedOut: null }),
       false,

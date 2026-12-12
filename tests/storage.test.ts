@@ -42,6 +42,36 @@ describe('storage: 저장소를 쓸 수 없을 때', () => {
   });
 });
 
+describe('storage: 일부만 막힌 저장소', () => {
+  const ok = { getItem: () => 'v', setItem: () => {}, removeItem: () => {} };
+
+  it('getItem만 던지면 읽기만 null', () => {
+    g.localStorage = { ...ok, getItem: throwing.getItem };
+    assert.equal(readStorage('k'), null);
+    assert.equal(writeStorage('k', 'v'), true);
+    assert.equal(removeStorage('k'), true);
+  });
+
+  it('setItem만 던지면 쓰기만 false', () => {
+    g.localStorage = { ...ok, setItem: throwing.setItem };
+    assert.equal(readStorage('k'), 'v');
+    assert.equal(writeStorage('k', 'v'), false);
+    assert.equal(removeStorage('k'), true);
+  });
+
+  it('localStorage에 접근하는 것만으로 던져도(SecurityError) 던지지 않는다', () => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('SecurityError');
+      },
+    });
+    assert.equal(readStorage('k'), null);
+    assert.equal(writeStorage('k', 'v'), false);
+    assert.equal(removeStorage('k'), false);
+  });
+});
+
 describe('storage: 정상', () => {
   it('쓴 값을 읽고 지운다', () => {
     const m = new Map<string, string>();
