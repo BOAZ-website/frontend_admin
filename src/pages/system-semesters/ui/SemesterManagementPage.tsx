@@ -6,7 +6,7 @@ import { PAGE_LABELS } from '@/shared/config/pageLabels';
 import { confirmLeave } from '@/shared/lib/leaveGuard';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { SplitListItem, SplitView } from '@/shared/ui/SplitView';
-import { PageLoadingState } from '@/widgets/page-loading/ui/PageLoadingState';
+import { PageLoadingState } from '@/shared/ui/status/PageLoadingState';
 
 import { confirmAndActivate } from '../model/activateSemester';
 import { confirmAndRemovePreparing } from '../model/removeSemester';
@@ -75,17 +75,7 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
         error={error}
         loadingMessage="반기 정보를 불러오는 중입니다."
         errorMessage="반기 정보를 불러오지 못했습니다."
-        action={
-          error && (
-            <button
-              type="button"
-              onClick={reload}
-              className="ml-3 cursor-pointer rounded-sm border border-[#f8b4bc] bg-white px-3 py-1 font-semibold hover:bg-[#fce4e6]"
-            >
-              다시 시도
-            </button>
-          )
-        }
+        onRetry={reload}
       />
     );
   }

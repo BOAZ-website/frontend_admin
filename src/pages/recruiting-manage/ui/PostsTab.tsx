@@ -8,7 +8,7 @@ import { alertApiError } from '@/shared/lib/alertApiError';
 import { kstDateTime } from '@/shared/lib/date';
 import { Btn } from '@/shared/ui/Btn';
 import { CreateButton } from '@/shared/ui/CreateButton';
-import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { FIELD_INPUT, FIELD_LABEL, ICON_BTN } from '@/shared/ui/systemStyles';
 
 import {
@@ -159,7 +159,13 @@ export function PostsTab({ state, onToast, onPreview }: PostsTabProps) {
         />
       </div>
 
-      {state.error && <DataLoadFailedNotice onRetry={state.reload} />}
+      {state.error && (
+        <LoadFailureNotice
+          error={state.error}
+          onRetry={state.reload}
+          title="모집 공고를 불러오지 못했습니다."
+        />
+      )}
       {state.recruitments === null && !state.error && (
         <p role="status" className="text-xs text-slate-500">
           모집 공고를 불러오는 중입니다.

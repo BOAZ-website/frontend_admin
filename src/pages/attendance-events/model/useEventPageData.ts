@@ -30,6 +30,8 @@ interface EventState {
 export interface EventPageData {
   status: 'loading' | 'ready' | 'error';
   error: Error | null;
+  /** 처음 읽기에 실패했을 때 다시 읽는다. */
+  reload: () => void;
   events: AttendanceEvent[];
   attendees: AttendeeRecord[];
   setEvents: Dispatch<SetStateAction<AttendanceEvent[]>>;
@@ -221,9 +223,12 @@ export function useEventPageData(): EventPageData {
     [enqueue],
   );
 
+  const reload = useCallback(() => setVersion((value) => value + 1), []);
+
   return {
     status,
     error,
+    reload,
     ...state,
     ...setters,
     loadEventTerms,

@@ -11,7 +11,7 @@ import { alertApiError } from '@/shared/lib/alertApiError';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { CreateButton } from '@/shared/ui/CreateButton';
-import { PageLoadingBody } from '@/widgets/page-loading/ui/PageLoadingState';
+import { PageLoadingBody } from '@/shared/ui/status/PageLoadingState';
 import {
   getTrackFilterLabel,
   TRACKS,
@@ -103,6 +103,7 @@ export function HostsPage({
   const {
     status: dataStatus,
     error: dataError,
+    reload: reloadData,
     me,
     leaders,
     advTeams,
@@ -269,6 +270,7 @@ export function HostsPage({
       {dataStatus !== 'ready' && (
         <PageLoadingBody
           error={dataStatus === 'error' ? dataError : null}
+          onRetry={reloadData}
           loadingMessage="그룹 계정 정보를 불러오는 중입니다."
           errorMessage="그룹 계정 정보를 불러오지 못했습니다."
         />

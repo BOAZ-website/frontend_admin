@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 
-import { PageLoadingState } from '@/widgets/page-loading/ui/PageLoadingState';
+import { PageLoadingState } from '@/shared/ui/status/PageLoadingState';
 
 import { useInputPageData } from '../model/useInputPageData';
 import { InputPage } from './InputPage';
@@ -43,6 +43,7 @@ export function InputPageContainer({ onDataChanged, ...pageProps }: ContainerPro
           </div>
         }
         error={data.status === 'error' ? data.error : null}
+        onRetry={data.reload}
         loadingMessage="출결 정보를 불러오는 중입니다."
         errorMessage="출결 정보를 불러오지 못했습니다."
       />

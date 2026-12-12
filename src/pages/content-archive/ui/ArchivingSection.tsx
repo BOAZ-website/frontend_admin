@@ -10,7 +10,7 @@ import type {
 } from '@/entities/archive/model/types';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { CreateButton } from '@/shared/ui/CreateButton';
-import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { Pagination } from '@/shared/ui/Pagination';
@@ -165,7 +165,13 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
           </button>
         </p>
       )}
-      {archives.error && <DataLoadFailedNotice onRetry={archives.reload} />}
+      {archives.error && (
+        <LoadFailureNotice
+          error={archives.error}
+          onRetry={archives.reload}
+          title="자료를 불러오지 못했습니다."
+        />
+      )}
 
       {result?.posts.length === 0 ? (
         <p className={`${TABLE_BOX} py-12 text-center text-sm text-[#4b4d52]`}>

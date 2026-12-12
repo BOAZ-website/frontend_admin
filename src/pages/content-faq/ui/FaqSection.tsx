@@ -20,7 +20,7 @@ import { createFaq, deleteFaq, fetchAllFaqs, updateFaq } from '@/entities/faq/ap
 import { FAQ_CATEGORIES, type Faq, type FaqCategory } from '@/entities/faq/model/types';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
-import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 
 import {
   changesOf,
@@ -508,7 +508,9 @@ export function FaqSection() {
         </div>
 
         {!saved && loaded.error && (
-          <DataLoadFailedNotice
+          <LoadFailureNotice
+            error={loaded.error}
+            title="FAQ를 불러오지 못했습니다."
             onRetry={() => {
               setSaved(null);
               loaded.reload();
@@ -703,7 +705,8 @@ export function FaqSection() {
           <div className="overflow-hidden rounded-md border border-slate-200 bg-white">
             {tableHeader}
             {filteredFaqs.length === 0 ? (
-              <EmptyState reset={resetFilters} showReset={hasFilters} />
+              // 읽기에 실패했으면 빈 상태 대신 위의 실패 안내만 보인다(실패 → 빈 상태 → 목록).
+              isReady && <EmptyState reset={resetFilters} showReset={hasFilters} />
             ) : (
               <div className="divide-y divide-slate-200">
                 {/* 같은 카테고리는 카테고리 칸 하나로 합치고, 그 오른쪽에서 FAQ마다 행을 나눈다. */}

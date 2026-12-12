@@ -28,6 +28,8 @@ interface HostsPageSource {
 export interface HostsPageData {
   status: 'loading' | 'ready' | 'error';
   error: Error | null;
+  /** 처음 읽기에 실패했을 때 다시 읽는다. */
+  reload: () => void;
   /** 로그인한 계정. 읽지 못했으면 null. */
   me: AdminAccount | null;
   /** 진행 중인 그룹마다 현재 팀장과 그 계정(표의 행). */
@@ -130,6 +132,7 @@ export function useHostsPageData(onChanged?: () => void): HostsPageData {
   return {
     status: state.status,
     error: state.error,
+    reload,
     me: source.me,
     leaders: source.leaders,
     users: source.users,

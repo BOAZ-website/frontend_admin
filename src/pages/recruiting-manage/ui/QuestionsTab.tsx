@@ -15,7 +15,7 @@ import {
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { Btn } from '@/shared/ui/Btn';
 import { CreateButton } from '@/shared/ui/CreateButton';
-import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { FIELD_INPUT, FIELD_LABEL, ICON_BTN } from '@/shared/ui/systemStyles';
 import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
@@ -302,13 +302,23 @@ export function QuestionsTab({
             모집 공고를 불러오는 중입니다.
           </p>
         ) : recruitmentsState.error ? (
-          <DataLoadFailedNotice onRetry={recruitmentsState.reload} />
+          <LoadFailureNotice
+            error={recruitmentsState.error}
+            onRetry={recruitmentsState.reload}
+            title="모집 공고를 불러오지 못했습니다."
+          />
         ) : (
           <p className="text-xs text-slate-500">
             문항을 설정하려면 모집 공고를 먼저 등록해 주세요.
           </p>
         ))}
-      {state.error && <DataLoadFailedNotice onRetry={state.reload} />}
+      {state.error && (
+        <LoadFailureNotice
+          error={state.error}
+          onRetry={state.reload}
+          title="문항을 불러오지 못했습니다."
+        />
+      )}
       {recruitmentId !== null && state.questions === null && !state.error && (
         <p role="status" className="text-xs text-slate-500">
           문항을 불러오는 중입니다.

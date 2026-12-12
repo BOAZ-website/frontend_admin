@@ -17,6 +17,8 @@ import type { Member, StudyTeamInfo } from '@/entities/study-team/model/types';
 export interface InputPageData {
   status: 'loading' | 'ready' | 'error';
   error: Error | null;
+  /** 처음 읽기에 실패했을 때 다시 읽는다. */
+  reload: () => void;
   teams: StudyTeamInfo[];
   membersMap: Record<string, Member[]>;
   /** 화면이 보는 출결. 사진 첨부 같은 초안도 여기에 먼저 담긴다. */
@@ -110,6 +112,7 @@ export function useInputPageData(isAdv: boolean, onChanged?: () => void): InputP
   return {
     status: state.status,
     error: state.error,
+    reload,
     ...view,
     attendance,
     setAttendance,
