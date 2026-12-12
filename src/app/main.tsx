@@ -2,8 +2,12 @@ import { Component } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ErrorInfo, ReactNode } from 'react';
 
+import { shouldUseMockApi } from '@/shared/api/client';
+
 import App from './App.tsx';
 import { recordErrorReload } from './errorReload.ts';
+import MockApiStartupFailure from './MockApiStartupFailure.tsx';
+import { waitForStartup } from './startup.ts';
 
 import './styles/index.css';
 
@@ -56,8 +60,28 @@ class GlobalErrorBoundary extends Component<Props, State> {
   }
 }
 
-createRoot(document.getElementById('root')!).render(
-  <GlobalErrorBoundary>
-    <App />
-  </GlobalErrorBoundary>,
+async function prepareApi() {
+  if (shouldUseMockApi()) {
+    const { startMockApi } = await import('@/shared/api/mock/browser');
+    await startMockApi();
+  }
+}
+
+const root = createRoot(document.getElementById('root')!);
+
+// 임시 API가 준비되기 전에 App을 그리면 세션 복원 요청이 개발 서버로 가서 저장한 로그인 정보가 지워진다.
+void waitForStartup(prepareApi).then(
+  () =>
+    root.render(
+      <GlobalErrorBoundary>
+        <App />
+      </GlobalErrorBoundary>,
+    ),
+  (error: unknown) => {
+    console.error(
+      '임시 API를 시작하지 못했습니다:',
+      error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+    );
+    root.render(<MockApiStartupFailure />);
+  },
 );

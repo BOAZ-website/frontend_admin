@@ -388,7 +388,8 @@ export function useAuditLogs(query: AuditLogQuery): AuditLogsState {
 ## 7. API 함수와 데이터 흐름
 
 ```
-컴포넌트(ui/) → Hook(model/) → API 함수(entities/*/api/*Api.ts) → client.ts → 서버 또는 임시 API
+컴포넌트(ui/) → Hook(model/) → API 함수(entities/*/api/*Api.ts) → client.ts → fetch → 서버
+                                                                                    └ 개발 모드에서 서버 주소가 없으면 MSW → 임시 API
 ```
 
 | ID | 규칙 | 검사 |
@@ -439,11 +440,28 @@ const handleSave = async () => {
 ```
 
 - 근거: 데이터를 가져오는 방법이 바뀌어도(임시 API → 실제 서버, 캐시 라이브러리 도입) Hook과 API 함수만 고치고 화면 파일은 그대로 둘 수 있음. `client.ts`가 시간 초과(10초), 오류 응답 읽기, 응답 없는 성공(204)을 한곳에서 처리함 R7-10(2026-11-23, #92): 비밀번호 변경 요청을 camelCase로 보내고 있어 백엔드 ADMIN-06(snake_case)과 맞지 않았음
-- 다시 볼 때: MSW 도입이 정해지면 `client.ts` 설명을 고침. 캐시 라이브러리를 들이면 R7-6을 "캐시 무효화"로 바꿈
+- 다시 볼 때: 캐시 라이브러리를 들이면 R7-6을 "캐시 무효화"로 바꿈
 
 ## 8. 임시 API와 임시 DB
 
 백엔드가 없는 동안 쓰는 코드임. 백엔드와 같은 경로·같은 응답 모양으로 동작해야 연결할 때 화면 코드를 바꾸지 않음.
+
+임시 API는 MSW(Mock Service Worker)를 거쳐 응답함.
+
+- `client.ts`는 허용된 요청을 `fetch`로 보냄. 개발 모드에서 서버 주소(`VITE_API_BASE_URL`)가 없으면 같은 출처(`/api/v1/...`)로 보내며, 운영 모드에서 주소가 없으면 요청 전에 `NETWORK_ERROR` 오류("서버 주소가 설정되지 않아…")를 반환함
+- 개발 모드(`npm run dev`)이고 서버 주소가 없을 때만 `src/app/main.tsx`가 MSW를 켬. MSW 핸들러(`shared/api/mock/browser.ts`)는 `/api/v1/*` 요청을 받아 `mockTransport.ts`의 `mockRequest`로 넘김. 기존 감사 기록 경로를 유지함
+- 운영 빌드(`npm run build`)에는 MSW, 임시 API, 임시 DB가 들어가지 않음. 서버 주소 없이 만든 빌드는 데이터를 불러오지 못함
+- 도입 목적: 이 저장소의 개발 요청도 `fetch`로 통일하고, 운영 빌드에서 임시 API와 초기 데이터를 제외함. 별도 저장소의 세팅은 이 작업 범위에 포함하지 않음
+- 초기 DB 생성 뒤 워커를 시작하고 화면을 그림. 초기화 실패 또는 10초 대기 시간 초과는 콘솔에 남기고, App 대신 "임시 API를 시작하지 못했습니다." 안내 화면(다시 시도 버튼)을 보여 줌(워커 없이 App을 그리면 세션 복원 요청이 개발 서버로 가서 저장한 로그인 정보가 지워짐). 시간 초과가 초기화 작업 자체를 취소하지는 않음
+- MSW 핸들러는 `mockRequest` 결과를 추가 포장 없이 JSON으로 반환하며, `undefined`는 204로 반환함. `client.ts`는 실제 서버와 같은 응답 처리 경로를 사용함. 기존 라우트가 반환하는 포장은 각 API 함수에서 처리하며, 실제 API 응답 형식 통일은 PLT-CLIENT 범위임
+
+| 실행 조건 | 요청 처리 |
+| --- | --- |
+| 개발 모드 + 서버 주소 없음 | MSW → 기존 임시 API |
+| 서버 주소 있음 | 해당 서버로 요청 |
+| 운영 빌드 + 서버 주소 없음 | `NETWORK_ERROR` 오류. 로그인할 수 없음 |
+
+MSW는 `/mockServiceWorker.js`를 개발 서버에서만 제공함. 이전 워커를 해제하려면 개발자 도구 Application → Service Workers에서 해당 출처의 `mockServiceWorker.js`를 Unregister한 뒤 새로고침함. 서버 주소를 지정하거나 같은 포트로 다른 프로젝트를 실행할 때도 적용함.
 
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
@@ -456,6 +474,7 @@ const handleSave = async () => {
 | R8-7 | **반드시** 테이블을 바꾸면 `db/schema.sql`과 `db/seed.sql`을 같은 PR에서 고침 | 테스트 |
 | R8-8 | **반드시** 초기 데이터의 사람 이름·연락처·이메일은 가짜 값을 씀. **금지**: 실제 회원 정보를 넣는 것 | 리뷰 |
 | R8-9 | **반드시** 새 라우트에는 `tests/<데이터>Routes.test.ts`에 성공 1건과 거절 1건 이상의 테스트를 추가함 | 리뷰 |
+| R8-10 | **금지**: 이 저장소에서 API마다 MSW 핸들러를 따로 만드는 것. 새 API는 R8-1대로 `MockRoute`로 추가함. 다시 볼 때: API 단위 실제 연동을 시작할 때 | 리뷰 |
 
 ```tsx
 // shared/api/mock/routes/faqRoutes.ts
@@ -509,7 +528,7 @@ type AttendanceStatus = 'present' | 'late' | 'absent';
 | --- | --- | --- |
 | R10-1 | **반드시** API 실패는 `ApiError`(`shared/api/apiError.ts`)로 판단함. 오류 코드로 분기할 때는 `error instanceof ApiError && error.code === '...'`로 씀 | 리뷰 |
 | R10-2 | **반드시** 사용자에게 알릴 때는 `alertApiError`(`shared/lib/alertApiError.ts`)를 씀. **금지**: 화면마다 API 오류 문구를 따로 쓰는 것. API 오류가 아닌 상황 안내(예: 7절 R7-7 예시의 "저장했습니다. 목록을 새로 불러오지 못했으니…")는 화면에서 씀 | 리뷰 |
-| R10-3 | 에러 코드별 한국어 문구는 공통 메시지 표 한 곳에서 관리함(WBS 티켓 PLT-ERRMSG). 프론트는 서버 에러 코드를 새로 만들지 않고 문구만 붙임. 프론트가 만드는 코드는 `NETWORK_ERROR`, `HTTP_ERROR` 두 개뿐임 | 리뷰 |
+| R10-3 | 에러 코드별 한국어 문구는 공통 메시지 표 한 곳에서 관리함(WBS 티켓 PLT-ERRMSG). 프론트는 서버 에러 코드를 새로 만들지 않고 문구만 붙임. 프론트가 만드는 코드는 `NETWORK_ERROR`, `HTTP_ERROR`, `TIMEOUT` 세 개뿐임. `TIMEOUT`은 쓰기 요청이 제한 시간을 넘긴 경우로, 서버가 이미 저장했을 수 있어 다시 누르기 전에 저장 여부를 확인하게 함 | 리뷰 |
 | R10-4 | **반드시** 저장에 실패하면 실패를 알리고 사용자가 입력한 내용은 지우지 않음 | 리뷰 |
 | R10-5 | **반드시** 데이터를 읽지 못하면 빈 목록처럼 보이게 두지 않고, 읽지 못했다는 안내와 다시 시도할 방법을 보여 줌 | 리뷰 |
 | R10-6 | **금지**: 중요한 실패를 빈 `catch`로 숨기는 것. 빈 `catch`에는 실패를 무시해도 되는 이유를 한 줄 주석으로 적음 | 리뷰 |

@@ -405,7 +405,7 @@ function addOperator(
 
 /**
  * 비밀번호 없이 세션을 바꾸는 경로는 개발 서버(npm run dev)와 시험에서만 둔다.
- * 배포 빌드(PROD)에 두면 브라우저 저장소의 아이디만 바꿔 다른 계정 세션이 되므로 등록하지 않는다.
+ * 배포 빌드에는 임시 API가 없다. 아래 가드는 시험에서 PROD 조건도 확인할 수 있도록 유지한다.
  */
 const MOCK_SESSION_SWITCH_ENABLED = import.meta.env?.PROD !== true;
 

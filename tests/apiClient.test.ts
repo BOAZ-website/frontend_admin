@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict';
+import { after, afterEach, describe, test } from 'node:test';
+
+import { createServer, type ViteDevServer } from 'vite';
+
+type ClientModule = typeof import('../src/shared/api/client');
+
+const servers = new Map<string, ViteDevServer>();
+
+/** vite 서버는 무거우므로 (dev, 서버 주소) 조합마다 한 번만 만들어 재사용한다. */
+async function loadApi(dev: boolean, baseUrl = ''): Promise<ClientModule['api']> {
+  const key = `${dev}|${baseUrl}`;
+  let server = servers.get(key);
+  if (!server) {
+    server = await createServer({
+      configFile: false,
+      optimizeDeps: { noDiscovery: true, include: [] },
+      server: { middlewareMode: true, hmr: false },
+      define: {
+        'import.meta.env.DEV': JSON.stringify(dev),
+        'import.meta.env.VITE_API_BASE_URL': JSON.stringify(baseUrl),
+      },
+    });
+    servers.set(key, server);
+  }
+  const { api } = (await server.ssrLoadModule('/src/shared/api/client.ts')) as ClientModule;
+  return api;
+}
+
+const originalFetch = globalThis.fetch;
+const originalTimeout = AbortSignal.timeout;
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+  AbortSignal.timeout = originalTimeout;
+});
+
+after(async () => {
+  await Promise.all([...servers.values()].map((server) => server.close()));
+});
+
+describe('fetch 클라이언트', () => {
+  test('운영 모드에서 서버 주소가 없으면 fetch를 호출하지 않고 NETWORK_ERROR로 거절한다', async () => {
+    const api = await loadApi(false);
+    globalThis.fetch = () => {
+      throw new Error('fetch를 호출하면 안 됨');
+    };
+    await assert.rejects(api.get('/api/v1/test'), { code: 'NETWORK_ERROR' });
+  });
+
+  test('개발 모드에서 서버 주소가 없으면 같은 출처 경로로 JSON 본문을 POST한다', async () => {
+    const api = await loadApi(true);
+    globalThis.fetch = async (input, init) => {
+      assert.equal(input, '/api/v1/test');
+      assert.equal(init?.method, 'POST');
+      assert.equal(init?.body, '{"name":"test"}');
+      assert.equal(init?.credentials, 'include');
+      assert.ok(init?.signal);
+      return Response.json({ status: 200, data: [1] });
+    };
+    assert.deepEqual(await api.post('/api/v1/test', { name: 'test' }), {
+      status: 200,
+      data: [1],
+    });
+  });
+
+  for (const dev of [true, false]) {
+    test(`서버 주소가 있으면 그 주소로 요청을 보낸다 (${dev ? '개발' : '운영'} 모드, 끝의 슬래시는 뗀다)`, async () => {
+      const api = await loadApi(dev, 'https://api.example.test/');
+      let requested: unknown;
+      globalThis.fetch = async (input) => {
+        requested = input;
+        return Response.json({ ok: true });
+      };
+      assert.deepEqual(await api.get('/api/v1/test'), { ok: true });
+      assert.equal(requested, 'https://api.example.test/api/v1/test');
+    });
+  }
+
+  for (const value of [null, 'ok', [1, 2]]) {
+    test(`JSON 값 ${JSON.stringify(value)}을 그대로 돌려준다`, async () => {
+      const api = await loadApi(true);
+      globalThis.fetch = async () => Response.json(value);
+      assert.deepEqual(await api.get('/api/v1/test'), value);
+    });
+  }
+
+  test('204 응답은 undefined를 돌려준다', async () => {
+    const api = await loadApi(true);
+    globalThis.fetch = async () => new Response(null, { status: 204 });
+    assert.equal(await api.delete('/api/v1/test'), undefined);
+  });
+
+  test('서버 오류 응답은 코드·상태·문구를 담은 오류로 거절한다', async () => {
+    const api = await loadApi(true);
+    globalThis.fetch = async () =>
+      Response.json({ error_code: 'FORBIDDEN', message: '거절' }, { status: 403 });
+    await assert.rejects(api.get('/api/v1/test'), {
+      code: 'FORBIDDEN',
+      status: 403,
+      message: '거절',
+    });
+  });
+
+  test('JSON이 아닌 HTML 응답은 HTTP_ERROR로 거절한다', async () => {
+    const api = await loadApi(true);
+    globalThis.fetch = async () => new Response('<html>fallback</html>');
+    await assert.rejects(api.get('/api/v1/test'), { code: 'HTTP_ERROR' });
+  });
+
+  test('fetch가 예외를 던지면 NETWORK_ERROR로 거절한다', async () => {
+    const api = await loadApi(true);
+    globalThis.fetch = async () => {
+      throw new Error('연결 실패');
+    };
+    await assert.rejects(api.get('/api/v1/test'), { code: 'NETWORK_ERROR' });
+  });
+
+  test('FormData 본문은 그대로 보내고 Content-Type 헤더를 직접 넣지 않는다', async () => {
+    const api = await loadApi(true);
+    const form = new FormData();
+    form.append('file', new Blob(['x']), 'a.png');
+    let sent: RequestInit | undefined;
+    globalThis.fetch = async (_input, init) => {
+      sent = init;
+      return Response.json({ ok: true });
+    };
+    await api.post('/api/v1/test', form);
+    assert.equal(sent?.body, form);
+    assert.equal(sent?.headers, undefined);
+  });
+
+  test('JSON 본문은 Content-Type을 application/json으로 보낸다', async () => {
+    const api = await loadApi(true);
+    let sent: RequestInit | undefined;
+    globalThis.fetch = async (_input, init) => {
+      sent = init;
+      return Response.json({ ok: true });
+    };
+    await api.post('/api/v1/test', { name: 'test' });
+    assert.deepEqual(sent?.headers, { 'Content-Type': 'application/json' });
+  });
+
+  test('쓰기 요청이 제한 시간을 넘기면 TIMEOUT으로 거절한다 (JSON 10초, FormData 120초)', async () => {
+    const api = await loadApi(true);
+    const limits: number[] = [];
+    // 실제로 기다리지 않도록 제한 시간만 1ms로 줄이고, 요청한 값은 기록한다.
+    AbortSignal.timeout = (ms) => {
+      limits.push(ms);
+      return originalTimeout.call(AbortSignal, 1);
+    };
+    globalThis.fetch = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+      });
+    await assert.rejects(api.post('/api/v1/test', { name: 'test' }), { code: 'TIMEOUT' });
+    await assert.rejects(api.post('/api/v1/test', new FormData()), { code: 'TIMEOUT' });
+    assert.deepEqual(limits, [10_000, 120_000]);
+  });
+
+  test('읽기 요청이 제한 시간을 넘기면 TIMEOUT이 아니라 NETWORK_ERROR로 거절한다', async () => {
+    const api = await loadApi(true);
+    AbortSignal.timeout = () => originalTimeout.call(AbortSignal, 1);
+    globalThis.fetch = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+      });
+    await assert.rejects(api.get('/api/v1/test'), { code: 'NETWORK_ERROR' });
+  });
+});
