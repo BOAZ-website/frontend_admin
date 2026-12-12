@@ -16,8 +16,12 @@ interface ComboInputProps {
   options: readonly ComboInputOption[];
   onChange: (value: string) => void;
   placeholder?: string;
-  /** 형식이 틀렸으면 테두리를 빨갛게 한다. */
+  /** 형식이 틀렸으면 테두리를 빨갛게 하고 aria-invalid를 켠다. */
   hasError?: boolean;
+  /** 입력 칸 id. 검사에 실패한 첫 칸으로 포커스를 옮길 때 쓴다. */
+  id?: string;
+  /** 칸 아래 오류 문구의 id. 입력 칸의 aria-describedby로 잇는다. */
+  errorId?: string;
 }
 
 /**
@@ -31,6 +35,8 @@ export function ComboInput({
   onChange,
   placeholder,
   hasError = false,
+  id,
+  errorId,
 }: ComboInputProps) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -42,19 +48,26 @@ export function ComboInput({
       }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') setIsOpen(false);
+        // 오류로 포커스가 와서 목록이 닫혀 있어도 키보드로 열 수 있게 한다.
+        if (event.key === 'ArrowDown') setIsOpen(true);
       }}
     >
       <input
+        id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        onFocus={() => setIsOpen(true)}
+        // 저장 실패로 포커스가 오면 목록이 칸 아래 오류 문구를 가리므로, 오류가 있을 때는 목록을 열지 않는다.
+        onFocus={() => {
+          if (!hasError) setIsOpen(true);
+        }}
         aria-label={ariaLabel}
         aria-expanded={isOpen}
         role="combobox"
         placeholder={placeholder}
         aria-invalid={hasError}
+        aria-describedby={hasError ? errorId : undefined}
         className={`h-9 w-full rounded-sm border bg-white pl-3 pr-9 text-left text-xs font-semibold text-slate-800 shadow-2xs outline-none transition-colors placeholder:font-normal placeholder:text-slate-500 ${
-          hasError ? 'border-red-600' : 'border-slate-200 hover:border-slate-300'
+          hasError ? 'border-red-600!' : 'border-slate-200 hover:border-slate-300'
         }`}
       />
       <button

@@ -17,6 +17,7 @@ import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
+import { validateCohort } from '@/shared/lib/inputFormat';
 import { FormField } from '@/shared/ui/field/FormField';
 import {
   EDIT_BADGE,
@@ -31,6 +32,11 @@ import { CONTENT_MAX, reviewText } from '../model/reviewForm';
 import { useReviews } from '../model/useReviews';
 
 export type ReviewTrack = Track;
+
+/** 저장할 때 검사하는 칸. 위에서 아래 순서이고, 틀린 첫 칸으로 포커스를 옮긴다(칸 id는 review-<이름>). */
+const REVIEW_FIELDS = ['name', 'term', 'track', 'content'] as const;
+type ReviewField = (typeof REVIEW_FIELDS)[number];
+type ReviewErrors = Partial<Record<ReviewField, string>>;
 
 /** 편집 창 값. 새 후기는 id가 0이고, 부문을 고르기 전이라 빈 값('')일 수 있다. */
 type ReviewDraft = Omit<Review, 'track' | 'image_url'> & { track: ReviewTrack | '' };
@@ -66,6 +72,7 @@ export function ReviewsSection() {
   const [isNew, setIsNew] = useState(false);
   // 요청이 끝날 때까지 버튼을 잠가 같은 등록·삭제가 두 번 가지 않게 한다(R7-8).
   const [isSaving, setIsSaving] = useState(false);
+  const [errors, setErrors] = useState<ReviewErrors>({});
 
   const filteredReviews = reviews.filter((r) => {
     if (selectedTrack !== 'ALL' && r.track !== selectedTrack) {
@@ -78,7 +85,11 @@ export function ReviewsSection() {
     return true;
   });
 
+  /** 한 칸을 고치면 그 칸의 오류만 지운다. */
+  const clearError = (field: ReviewField) => setErrors((prev) => ({ ...prev, [field]: undefined }));
+
   function handleAddNew() {
+    setErrors({});
     setIsNew(true);
     setEditingReview({
       id: 0,
@@ -91,6 +102,7 @@ export function ReviewsSection() {
   }
 
   function handleEdit({ id, name, track, term, content }: Review) {
+    setErrors({});
     setIsNew(false);
     // 200자를 넘게 저장된 글은 앞 200자만 보여 주고, 저장하면 그 뒤는 지워진다.
     setEditingReview({ id, name, track, term, content: content.slice(0, CONTENT_MAX) });
@@ -101,14 +113,16 @@ export function ReviewsSection() {
       return;
     }
     const { track } = editingReview;
-    if (
-      !editingReview.name.trim() ||
-      !Number.isSafeInteger(editingReview.term) ||
-      editingReview.term < 1 ||
-      !track ||
-      !editingReview.content.trim()
-    ) {
-      alert('이름, 기수, 부문, 후기 내용을 모두 입력해 주세요.');
+    const found: ReviewErrors = {};
+    if (!editingReview.name.trim()) found.name = '이름을 입력해 주세요.';
+    const termError = validateCohort(String(editingReview.term));
+    if (termError) found.term = termError;
+    if (!track) found.track = '부문을 선택해 주세요.';
+    if (!editingReview.content.trim()) found.content = '후기 내용을 입력해 주세요.';
+    setErrors(found);
+    const firstInvalid = REVIEW_FIELDS.find((field) => found[field]);
+    if (firstInvalid || !track) {
+      if (firstInvalid) document.getElementById(`review-${firstInvalid}`)?.focus();
       return;
     }
     const request = {
@@ -268,47 +282,71 @@ export function ReviewsSection() {
         >
           <div className="space-y-1 text-xs">
             <div className="grid grid-cols-2 gap-x-3">
-              <FormField label="이름" isRequired inputId="review-name">
+              <FormField
+                label="이름"
+                isRequired
+                inputId="review-name"
+                error={errors.name}
+                errorId="review-name-error"
+              >
                 <input
                   id="review-name"
                   value={editingReview.name}
-                  onChange={(e) =>
+                  onChange={(e) => {
                     setEditingReview((prev) =>
                       // 한글 조합 중에는 브라우저가 maxLength를 지키지 않아 직접 자른다(FAQ와 같음).
                       prev ? { ...prev, name: e.target.value.slice(0, NAME_MAX) } : null,
-                    )
-                  }
+                    );
+                    clearError('name');
+                  }}
+                  aria-invalid={Boolean(errors.name)}
+                  aria-describedby="review-name-error"
                   maxLength={NAME_MAX}
                   placeholder="이름 입력"
-                  className={FIELD_INPUT}
+                  className={`${FIELD_INPUT} ${errors.name ? 'border-red-600!' : ''}`}
                 />
               </FormField>
-              <FormField label="기수" isRequired inputId="review-term">
+              <FormField
+                label="기수"
+                isRequired
+                inputId="review-term"
+                error={errors.term}
+                errorId="review-term-error"
+              >
                 <input
                   id="review-term"
                   // type="number"의 위아래 화살표를 없애려고 글자 입력칸을 쓴다(아카이빙과 같음).
                   type="text"
                   inputMode="numeric"
                   value={editingReview.term || ''}
-                  onChange={(e) =>
+                  onChange={(e) => {
                     setEditingReview((prev) =>
                       prev ? { ...prev, term: Number(e.target.value.replace(/\D/g, '')) } : null,
-                    )
-                  }
+                    );
+                    clearError('term');
+                  }}
+                  aria-invalid={Boolean(errors.term)}
+                  aria-describedby="review-term-error"
                   placeholder="기수 입력"
-                  className={FIELD_INPUT}
+                  className={`${FIELD_INPUT} ${errors.term ? 'border-red-600!' : ''}`}
                 />
               </FormField>
             </div>
 
-            <FormField label="부문" isRequired>
+            <FormField label="부문" isRequired error={errors.track} errorId="review-track-error">
               <SelectDropdown<ReviewTrack | ''>
+                id="review-track"
                 ariaLabel="부문"
                 placeholder="부문 선택"
+                isInvalid={Boolean(errors.track)}
+                errorId="review-track-error"
                 value={editingReview.track}
                 options={trackSelectOptions(editingReview.term)}
-                onChange={(track) => setEditingReview((prev) => (prev ? { ...prev, track } : null))}
-                buttonClassName={`${EDIT_SELECT_BUTTON} ${editingReview.track ? 'text-slate-900!' : 'text-slate-500!'}`}
+                onChange={(track) => {
+                  setEditingReview((prev) => (prev ? { ...prev, track } : null));
+                  clearError('track');
+                }}
+                buttonClassName={`${EDIT_SELECT_BUTTON} ${editingReview.track ? 'text-slate-900!' : 'text-slate-500!'} ${errors.track ? 'border-red-600!' : ''}`}
               />
             </FormField>
 
@@ -317,25 +355,28 @@ export function ReviewsSection() {
               isRequired
               inputId="review-content"
               error={
-                contentLength >= CONTENT_MAX
+                errors.content ??
+                (contentLength >= CONTENT_MAX
                   ? `후기 내용은 ${CONTENT_MAX}자까지 입력할 수 있습니다.`
-                  : undefined
+                  : undefined)
               }
               errorId="review-content-error"
             >
               <textarea
                 id="review-content"
                 value={editingReview.content}
-                onChange={(e) =>
+                onChange={(e) => {
                   setEditingReview((prev) =>
                     prev ? { ...prev, content: e.target.value.slice(0, CONTENT_MAX) } : null,
-                  )
-                }
+                  );
+                  clearError('content');
+                }}
                 maxLength={CONTENT_MAX}
-                aria-describedby={contentLength >= CONTENT_MAX ? 'review-content-error' : undefined}
+                aria-invalid={Boolean(errors.content)}
+                aria-describedby="review-content-error"
                 placeholder="후기 입력"
                 rows={5}
-                className="block w-full resize-none rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed text-slate-900 outline-none transition-colors placeholder:text-slate-500 hover:border-slate-300"
+                className={`block w-full resize-none rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed text-slate-900 outline-none transition-colors placeholder:text-slate-500 hover:border-slate-300 ${errors.content ? 'border-red-600!' : ''}`}
               />
             </FormField>
           </div>
