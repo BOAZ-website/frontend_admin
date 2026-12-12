@@ -57,6 +57,10 @@ const joinedMark = (isJoined: boolean) =>
   isJoined ? <span className={O_MARK}>O</span> : <span>-</span>;
 
 interface RosterSectionProps {
+  /** 구역 제목. 기본은 '명단'이고, 빈 문자열이면 그리지 않는다(명단 탭 안). */
+  title?: string;
+  /** 표 높이를 화면 높이에 맞춰 늘린다(명단 탭처럼 표가 패널의 주 내용일 때). */
+  isTall?: boolean;
   /** 저장된 명단(새 반기 작성에서는 확인한 자동 명단). */
   saved: readonly RosterEntryDto[];
   /** 저장된 명단에서 뺄 사람(저장 전). */
@@ -89,6 +93,8 @@ interface RosterSectionProps {
 
 /** 반기 출결·점수 명단: 기수·구분별 인원, 자동으로 만든 명단과 예외(빼기·더하기). */
 export function RosterSection({
+  title = '명단',
+  isTall = false,
   saved,
   excludedIds,
   added,
@@ -279,7 +285,7 @@ export function RosterSection({
   ];
 
   return (
-    <SectionBox title="명단" action={action}>
+    <SectionBox title={title} action={action}>
       <div className="space-y-4">
         {rows.length === 0 ? (
           <p className="text-xs text-slate-500">명단이 비어 있습니다.</p>
@@ -292,7 +298,8 @@ export function RosterSection({
               data={rows}
               getRowId={({ entry }) => entry.userId}
               rowClassName={(row) => (isExcludedRow(row) ? 'bg-slate-50' : '')}
-              className="max-h-96 overflow-x-auto overflow-y-auto"
+              // shortcut: 25.5rem은 1440×900에서 잰 표 위 영역(제목·탭·수정 버튼)과 패널 아래 여백. 그 영역 높이가 바뀌면 다시 잰다.
+              className={`${isTall ? 'max-h-[max(16rem,calc(100dvh-25.5rem))]' : 'max-h-96'} overflow-x-auto overflow-y-auto`}
               tableClassName="min-w-[920px]"
               isHeadSticky
             />

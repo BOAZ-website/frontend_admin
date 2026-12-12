@@ -94,7 +94,6 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
             ? '전체 기록'
             : (AUDIT_CATEGORIES.find((item) => item.id === sheet)?.label ?? '')
         }
-        onClose={view.handleClosePanel}
       >
         {/* 검색·필터: 날짜, 권한, 검색어 */}
         <div className="flex flex-wrap items-center justify-end gap-2">

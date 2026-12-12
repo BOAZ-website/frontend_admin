@@ -81,11 +81,11 @@ export function ExistingSemesterPanel(props: ExistingSemesterPanelProps) {
               </span>
             )}
           </div>
-          {/* 요약 표 옆에 달력을 두어 스크롤하지 않고 함께 보이게 한다. 좁은 폭에서는 위아래로 쌓는다.
+          {/* 표 왼쪽, 달력 오른쪽(표 5 : 달력 6). 좁으면 위아래로 쌓는다.
               화면 폭이 아니라 이 패널 폭으로 나눈다: 사이드바·반기 목록 때문에 화면이 넓어도 패널은 좁을 수 있다. */}
           <div className="@container">
-            <div className="grid items-start gap-6 @min-[42rem]:grid-cols-[minmax(0,1fr)_auto]">
-              <div className="min-w-0 space-y-6">
+            <div className="grid items-start gap-6 @min-[42rem]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+              <div className="min-w-0">
                 <SemesterSummaryTable
                   season={season}
                   form={view.form}
@@ -106,11 +106,15 @@ export function ExistingSemesterPanel(props: ExistingSemesterPanelProps) {
                 />
               </div>
               {view.form && (
-                <SemesterCalendar
-                  key={calendarFocus?.seq ?? 0}
-                  form={view.form}
-                  focusMonth={calendarFocus?.month}
-                />
+                <div className="min-w-0">
+                  <SemesterCalendar
+                    key={calendarFocus?.seq ?? 0}
+                    form={view.form}
+                    focusMonth={calendarFocus?.month}
+                    isFluid
+                    terms={{ BASE: season.baseTerm, ADV: season.advTerm }}
+                  />
+                </div>
               )}
             </div>
           </div>
@@ -185,10 +189,10 @@ export function ExistingSemesterPanel(props: ExistingSemesterPanelProps) {
                   <LabeledRow label="ADV 팀장 입력">
                     <SelectDropdown
                       ariaLabel="ADV 팀장 입력 시작 주차"
-                      value={String(basics.advLeaderEntryWeekId ?? ENTRY_CLOSED)}
+                      value={String(basics.advLeaderEntryWeekNo ?? ENTRY_CLOSED)}
                       options={[
                         ...view.advEntryWeekOptions.map((week) => ({
-                          value: String(week.weekId),
+                          value: String(week.weekNo),
                           label: week.label,
                         })),
                         { value: ENTRY_CLOSED, label: '열지 않음' },
@@ -196,7 +200,7 @@ export function ExistingSemesterPanel(props: ExistingSemesterPanelProps) {
                       buttonClassName="h-10 w-56 text-left"
                       onChange={(value) =>
                         view.handleChangeBasics({
-                          advLeaderEntryWeekId: value === ENTRY_CLOSED ? null : Number(value),
+                          advLeaderEntryWeekNo: value === ENTRY_CLOSED ? null : Number(value),
                         })
                       }
                     />

@@ -1,10 +1,10 @@
 /** 활동별 주차 날짜·공통 주차 계산. 화면 미리보기와 임시 API가 같은 함수를 쓴다. */
 import type { CommonWeek, DateRange, SemesterActivity } from './dto';
 
-/** 스터디(방학·학기 따로)의 주차 수. */
+/** activityWeekDates의 기본 주차 수. */
 export const ACTIVITY_WEEK_COUNT = 8;
-/** BASE·ADV의 주차 수: 방학·학기를 이어 1~16주차(기존 weeks 표와 같다). */
-export const TERM_WEEK_COUNT = 16;
+/** 기간을 정하기 전 BASE·ADV를 미리 보일 주 수: 방학 7주 + 학기 15주. 기간을 정하면 반기 끝까지 센다. */
+export const TERM_WEEK_COUNT = 22;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_DAYS = 7;
@@ -12,7 +12,7 @@ const WEEK_DAYS = 7;
 const isoOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
 /** 날짜가 든 주의 월요일(UTC 기준 날짜 계산). 날짜 형식이 아니면 NaN. */
-const mondayOf = (date: string): number => {
+export const mondayOf = (date: string): number => {
   const ms = Date.parse(`${date}T00:00:00Z`);
   const weekday = new Date(ms).getUTCDay(); // 0=일
   return ms - ((weekday + 6) % WEEK_DAYS) * DAY_MS;
@@ -33,12 +33,13 @@ export function commonWeeksOf(vacation: DateRange, term: DateRange): CommonWeek[
     const last = Date.parse(`${endDate}T00:00:00Z`);
     if (Number.isNaN(first) || Number.isNaN(last) || first > last) continue;
     for (let monday = first; monday <= last; monday += WEEK_DAYS * DAY_MS) {
-      // 앞 기간과 같은 주는 다시 세지 않는다(방학 끝 주와 학기 첫 주가 겹칠 때).
-      if (weeks.some((week) => week.startDate === isoOf(monday))) continue;
+      const startDate = isoOf(monday);
+      // 앞 기간과 같은 주는 다시 세지 않는다(방학 끝 주와 학기 첫 주가 겹칠 때). 겹칠 수 있는 것은 바로 앞 주뿐이다.
+      if (weeks.at(-1)?.startDate === startDate) continue;
       weeks.push({
         weekNo: weeks.length + 1,
         periodType,
-        startDate: isoOf(monday),
+        startDate,
         endDate: isoOf(monday + (WEEK_DAYS - 1) * DAY_MS),
       });
     }
@@ -46,8 +47,11 @@ export function commonWeeksOf(vacation: DateRange, term: DateRange): CommonWeek[
   return weeks;
 }
 
-/** 확정 전(새 반기 만들기) 고를 수 있는 휴강 주차 수(백엔드 ATT-82·03). 확정 뒤에는 한도가 없다. */
-export const MAX_VOID_WEEKS_BEFORE_CONFIRM = 2;
+/**
+ * 반기 전체 휴강(공통 무효 주차) 한도. 학기 중간·기말 휴동 2주씩이라 4주로 둔다.
+ * 백엔드 ATT-09는 2주라 다르다(private-docs/season/backend-diff.md P1).
+ */
+export const MAX_VOID_WEEKS = 4;
 
 /** 시작일에서 7일씩 더한 주차별 날짜(weekCount주). 시작일이 날짜 형식이 아니면 빈 배열. */
 export function activityWeekDates(
@@ -63,8 +67,9 @@ export function activityWeekDates(
 }
 
 /**
- * 1주차 시작일을 따로 정하는 활동과 주차 수. BASE·ADV는 방학·학기를 이어 시작일 하나로 1~16주차
- * (출결 화면의 방학 1~8, 학기 9~16주차와 같다), 스터디는 방학·학기 따로 1~8주차다.
+ * 1주차 시작일을 따로 정하는 활동과 주 수. 주 수는 기간을 아직 정하지 않았을 때 달력에 미리 보일 주 수다.
+ * 기간을 정하면 BASE·ADV는 반기 끝까지, 스터디는 그 기간 끝까지 휴강을 빼고 센다(백엔드 ATT-08).
+ * 스터디의 7·10은 그룹의 최소 회차다(학기 1주차는 스터디 모집).
  */
 export const SEMESTER_ACTIVITY_INFO: readonly {
   value: SemesterActivity;
@@ -73,11 +78,11 @@ export const SEMESTER_ACTIVITY_INFO: readonly {
 }[] = [
   { value: 'BASE', label: 'BASE', weekCount: TERM_WEEK_COUNT },
   { value: 'ADV', label: 'ADV', weekCount: TERM_WEEK_COUNT },
-  { value: 'STUDY_VACATION', label: '방학 스터디', weekCount: ACTIVITY_WEEK_COUNT },
-  { value: 'STUDY_TERM', label: '학기 스터디', weekCount: ACTIVITY_WEEK_COUNT },
+  { value: 'STUDY_VACATION', label: '방학 스터디', weekCount: 7 },
+  { value: 'STUDY_TERM', label: '학기 스터디', weekCount: 10 },
 ];
 
-/** 활동의 주차 수(BASE·ADV 16, 스터디 8). */
+/** 활동의 주 수(BASE·ADV 22, 방학 스터디 7, 학기 스터디 10). */
 export const weekCountOf = (activity: SemesterActivity): number =>
   SEMESTER_ACTIVITY_INFO.find(({ value }) => value === activity)?.weekCount ?? ACTIVITY_WEEK_COUNT;
 

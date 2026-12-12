@@ -27,8 +27,8 @@ export interface SemesterDto {
   status: SemesterStatus;
   /** 이 반기에 ADV를 진행하는 회원 기수(ADV 팀의 기수). */
   advTerm: number | null;
-  /** ADV 팀장이 출결 입력 탭에서 입력을 시작하는 주차(1~16). 그 앞 주차는 운영지원팀이 ADV 출결 관리에서 입력한다. */
-  advLeaderEntryFromWeek: number;
+  /** ADV 팀장이 출결 입력 탭에서 입력을 시작하는 ADV 활동 주차 번호. 그 앞 주차는 운영지원팀이 입력한다. null이면 팀장 입력을 열지 않는다. */
+  advLeaderEntryFromWeek: number | null;
   /** 출결 점수 집계 대상 회원 기수(작은 기수부터). */
   memberTerms: number[];
   /**

@@ -26,9 +26,10 @@ CREATE TABLE cohorts (
   is_current     INTEGER NOT NULL DEFAULT 0 CHECK (is_current IN (0, 1)),
   is_preparing   INTEGER NOT NULL DEFAULT 0 CHECK (is_preparing IN (0, 1)), -- 준비: 저장했지만 아직 활성화하지 않은 반기. 진행·종료는 is_current로 가른다
   adv_term       INTEGER CHECK (adv_term > 0),             -- 이 반기에 ADV를 진행하는 회원 기수(ADV 팀의 teams.cohort). 없으면 NULL
-  -- ADV 팀장이 출결 입력 탭에서 입력을 시작하는 주차(백엔드 activity_season.adv_leader_entry_from_week_id).
-  -- 그 앞 주차는 운영지원팀이 ADV 출결 관리에서 직접 입력한다. 비울 수 없고, 반기를 만들 때 값을 주지 않으면 4주차(v0.5 기본안)다
-  adv_leader_entry_from_week INTEGER NOT NULL DEFAULT 4 CHECK (adv_leader_entry_from_week BETWEEN 1 AND 16),
+  -- ADV 팀장이 출결 입력 탭에서 입력을 시작하는 주차(백엔드 activity_season.adv_leader_entry_from_week_no).
+  -- ADV 활동 주차 번호(휴강 주를 건너뛴 번호, ADV 1주차가 1)라 휴강이 생기면 가리키는 날짜가 따라 밀린다.
+  -- 그 앞 주차는 운영지원팀이 ADV 출결 관리에서 직접 입력한다. NULL이면 팀장 입력을 열지 않는다. 반기를 만들 때 기본 4다(ATT-03)
+  adv_leader_entry_from_week_no INTEGER DEFAULT 4 CHECK (adv_leader_entry_from_week_no >= 1),
   deleted_at     TEXT,                                     -- 반기를 지운 시각(soft delete). 지운 반기는 목록·조회·중복 검사에서 빠지고, 그 반기의 팀·출결·행사 기록은 남는다
   -- 활동별 1주차 시작일(백엔드 activity_season.base_start_on 등). 정하지 않은 활동·옛 반기는 NULL.
   -- 출결 주차 날짜(cohort_week_dates)와는 따로 관리한다.
@@ -39,9 +40,6 @@ CREATE TABLE cohorts (
   -- 반기 관리 API(백엔드 ATT-01~05)의 activity_season 칸. 반기 관리 화면만 쓴다.
   half                    TEXT CHECK (half IN ('H1', 'H2')),
   score_rule_set_id       INTEGER,                        -- 점수 규칙 버전(score_rules.rowid)
-  -- ADV 팀장 입력 시작 주차(백엔드 adv_leader_entry_from_week_id). NULL이면 팀장 입력을 열지 않는다.
-  -- 출결 입력 화면은 아직 위의 adv_leader_entry_from_week(활동 주차 번호)를 읽는다.
-  adv_leader_entry_from_week_id INTEGER REFERENCES season_week (id) ON DELETE SET NULL,
   CHECK (start_date <= end_date),
   CHECK (is_current = 0 OR is_preparing = 0)
 );
@@ -85,6 +83,14 @@ CREATE TABLE season_week (
   UNIQUE (activity_season_id, week_no)
 );
 CREATE INDEX idx_season_week_period ON season_week (period_id);
+
+-- 반기의 BASE 트랙별 세션 요일(백엔드 season_base_weekday, ATT-02 base_weekdays). 트랙마다 한 요일이다.
+CREATE TABLE season_base_weekday (
+  activity_season_id INTEGER NOT NULL REFERENCES cohorts (cohort) ON DELETE CASCADE,
+  track              TEXT    NOT NULL REFERENCES tracks (code),
+  day_of_week        TEXT    NOT NULL CHECK (day_of_week IN ('MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY')),
+  PRIMARY KEY (activity_season_id, track)
+);
 
 -- 동아리원. 스터디원·ADV 팀원·스터디장 후보는 모두 이 테이블의 사람을 가리킨다.
 CREATE TABLE users (

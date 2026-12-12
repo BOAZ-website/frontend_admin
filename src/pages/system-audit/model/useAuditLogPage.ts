@@ -46,7 +46,6 @@ export interface AuditLogPageState {
   openEntry: AuditLogEntry | null;
   handleChangeFilter: (patch: Partial<AuditLogFilter>) => void;
   handleChangeSheet: (sheet: AuditSheet) => void;
-  handleClosePanel: () => void;
   handleChangePage: (page: number) => void;
   handleOpenEntry: (entryId: number) => void;
   handleCloseEntry: () => void;
@@ -103,7 +102,6 @@ export function useAuditLogPage(): AuditLogPageState {
       setFilter((current) => ({ ...current, permission: 'ALL' }));
       setPage(1);
     },
-    handleClosePanel: () => setSheet(null),
     handleChangePage: setPage,
     handleOpenEntry: setOpenEntryId,
     handleCloseEntry: () => setOpenEntryId(null),

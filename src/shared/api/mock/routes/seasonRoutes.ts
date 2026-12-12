@@ -8,7 +8,7 @@ import type { Database } from 'sql.js';
 
 import { updateSemesterSchedule } from '@/entities/cohort/api/semesterRepository';
 import type { DateRange, SemesterActivity } from '@/entities/cohort/model/dto';
-import { commonWeeksOf } from '@/entities/cohort/model/schedule';
+import { commonWeeksOf, MAX_VOID_WEEKS } from '@/entities/cohort/model/schedule';
 import type {
   ArchiveReadiness,
   HalfValue,
@@ -26,7 +26,7 @@ import { cleanupHostAccounts } from '../hostCleanup';
 import { insertSemester } from '../queries';
 import { ApiError, type MockRequest, type MockRoute, type RouteAudit } from '../router';
 import {
-  advLeaderEntryWeekOf,
+  advWeekCountOf,
   enrollmentListOf,
   enrollmentsOf,
   findSeasonRow,
@@ -43,14 +43,16 @@ import {
   yearOf,
   type SeasonRow,
   type WeekRow,
+  activityWeekNosOf,
 } from '../seasonQueries';
 import { semesterRecordCounts, voidImpactOf } from '../semesterOps';
 import { type Body, readBody } from '../validate';
 
 const BASE = '/api/v1/admin/attendance';
 const NAME_PATTERN = /^\d{2}-[12]$/;
-const MAX_VOID_WEEKS = 2;
 const MAX_NOTE_LENGTH = 500;
+/** ADV 리더 입력 시작 주차 기본값: ADV 활동 주차 번호 4(ATT-03, BE 6차 회의 3-2). */
+const DEFAULT_ADV_ENTRY_NO = 4;
 const HALVES: readonly HalfValue[] = ['H1', 'H2'];
 const ROLES: readonly SeasonRoleValue[] = ['BASE', 'ADV', 'COMPLETED'];
 const START_KEYS = [
@@ -160,6 +162,15 @@ function checkStarts(starts: Record<StartKey, string>, vacation: DateRange, term
   ) {
     throw invalid('활동 1주차 시작일이 허용 기간 밖입니다.');
   }
+  // 시작일이 든 공통 주차가 1주차라(ATT-03) 방학과 학기 사이 쉬는 주는 시작일이 될 수 없다.
+  const weeks = commonWeeksOf(vacation, term);
+  if (
+    !START_KEYS.every((key) =>
+      weeks.some((week) => week.startDate <= starts[key] && starts[key] <= week.endDate),
+    )
+  ) {
+    throw invalid('활동 1주차 시작일이 방학·학기 주 밖(쉬는 주)입니다.');
+  }
 }
 
 const scheduleOf = (vacation: DateRange, term: DateRange, starts: Record<StartKey, string>) => ({
@@ -207,7 +218,7 @@ function readSeasonInput(body: unknown, allowed: readonly string[]): SeasonInput
     throw new ApiError(
       400,
       'SEASON_VOID_WEEK_LIMIT_EXCEEDED',
-      '휴강은 최대 2주까지 지정할 수 있습니다.',
+      `휴강은 최대 ${MAX_VOID_WEEKS}주까지 지정할 수 있습니다.`,
     );
   }
   if (uniqueNos.some((no) => !weeks.some((week) => week.weekNo === no))) {
@@ -269,10 +280,17 @@ function previewOf(db: Database, input: SeasonInput): SeasonPreview {
     vacation_study: { week_no: weekNoOf(input.starts.vacation_study_start_on) },
     semester_study: { week_no: weekNoOf(input.starts.semester_study_start_on) },
   };
-  const from = (weekNo: number, firstNo: number) =>
-    weekNo >= firstNo ? weekNo - firstNo + 1 : null;
+  const previewWeekOf = (week: (typeof weeks)[number]) => ({
+    week_no: week.weekNo,
+    period_type: week.periodType,
+    is_void: input.voidWeekNos.includes(week.weekNo),
+  });
+  const previewWeeks = weeks.map(previewWeekOf);
   const members = autoRosterOf(db, input.baseTerm, input.advTerm);
-  const entryNo = first.adv.week_no + 3;
+  // ADV 활동 주차가 4주 이상이면 기본값 4, 모자라면 null(ATT-03).
+  const advWeekCount = previewWeeks.filter(
+    (week) => activityWeekNosOf(first, week, previewWeeks).adv !== null,
+  ).length;
   const rows = listSeasonRows(db);
   return {
     year: yearOf(input.name),
@@ -291,18 +309,12 @@ function previewOf(db: Database, input: SeasonInput): SeasonPreview {
         start_date: week.startDate,
         end_date: week.endDate,
         is_void: input.voidWeekNos.includes(week.weekNo),
-        activity_week_nos: {
-          base: from(week.weekNo, first.base.week_no),
-          adv: from(week.weekNo, first.adv.week_no),
-          vacation_study:
-            week.periodType === 'VACATION' ? from(week.weekNo, first.vacation_study.week_no) : null,
-          semester_study:
-            week.periodType === 'SEMESTER' ? from(week.weekNo, first.semester_study.week_no) : null,
-        },
+        activity_week_nos: activityWeekNosOf(first, previewWeekOf(week), previewWeeks),
       };
     }),
     first_weeks: first,
-    adv_leader_entry_from_week_no: entryNo <= weeks.length ? entryNo : null,
+    adv_leader_entry_from_week_no:
+      advWeekCount >= DEFAULT_ADV_ENTRY_NO ? DEFAULT_ADV_ENTRY_NO : null,
     roster_summary: (['BASE', 'ADV'] as const)
       .map((role) => ({
         term: role === 'BASE' ? input.baseTerm : input.advTerm,
@@ -365,17 +377,14 @@ function planWeeks(db: Database, seasonId: number, vacation: DateRange, term: Da
   return { removed, weekNoAfter, apply };
 }
 
-/** 출결 입력 화면이 읽는 ADV 팀장 입력 시작 주차(활동 주차 번호)를 반기 관리 값에 맞춘다. */
-function syncLegacyEntryWeek(db: Database, seasonId: number): void {
+/** 저장된 ADV 리더 입력 시작 번호가 반기의 ADV 활동 주차 수 안인지 본다. 기간·시작일을 줄여 넘치면 400(ATT-04). */
+function checkAdvEntryNo(db: Database, seasonId: number): void {
   const row = seasonRowOrThrow(db, seasonId);
+  const no = row.adv_leader_entry_from_week_no;
   const weeks = weekRowsOf(db, seasonId);
-  const entry = advLeaderEntryWeekOf(row, weeks, firstWeeksOf(row, weeks));
-  // shortcut: 옛 칸은 비울 수 없어 팀장 입력을 닫으면(null) 값을 그대로 둔다. 출결 입력 화면을 새 API로 옮길 때 없앤다.
-  if (!entry) return;
-  execute(db, 'UPDATE cohorts SET adv_leader_entry_from_week = ? WHERE cohort = ?', [
-    Math.min(16, Math.max(1, entry.activity_week_no)),
-    seasonId,
-  ]);
+  if (no !== null && no > advWeekCountOf(weeks, firstWeeksOf(row, weeks))) {
+    throw invalid('ADV 팀장 입력 시작 주차가 ADV 활동 주차 수보다 큽니다.');
+  }
 }
 
 function seasonOfWeek(db: Database, weekId: number): { week: WeekRow; season: SeasonRow } {
@@ -601,7 +610,7 @@ const UPDATE_KEYS = [
   'name',
   'half',
   ...START_KEYS,
-  'adv_leader_entry_from_week_id',
+  'adv_leader_entry_from_week_no',
   'score_rule_set_id',
   'periods',
 ];
@@ -670,6 +679,13 @@ export const seasonRoutes: MockRoute[] = [
         scoreRuleSetId,
         id,
       ]);
+      // shortcut: 요청의 base_weekdays를 아직 받지 않아 달력과 같은 기본 요일을 넣는다. 반기 만들기 화면에 요일 입력칸을 넣을 때 요청 값으로 바꾼다.
+      execute(
+        db,
+        `INSERT INTO season_base_weekday (activity_season_id, track, day_of_week) VALUES
+           (?, 'VISUALIZATION', 'MONDAY'), (?, 'ENGINEERING', 'WEDNESDAY'), (?, 'ANALYSIS', 'THURSDAY')`,
+        [id, id, id],
+      );
       updateSemesterSchedule(db, id, scheduleOf(input.vacation, input.term, input.starts));
       input.voidWeekNos.forEach((weekNo) =>
         execute(
@@ -678,12 +694,12 @@ export const seasonRoutes: MockRoute[] = [
           [id, weekNo],
         ),
       );
-      // ADV 팀장 입력 시작 주차 기본값: ADV 1주차가 든 공통 주차부터 센 4주차. 없으면 비워 둔다.
+      // ADV 팀장 입력 시작 주차 기본값: ADV 활동 주차 번호 4(ATT-03). 반기에 ADV 4주차가 없으면 비워 둔다.
       const row = seasonRowOrThrow(db, id);
       const weeks = weekRowsOf(db, id);
-      const entry = weeks.find((w) => w.week_no === firstWeeksOf(row, weeks).adv.week_no + 3);
-      execute(db, 'UPDATE cohorts SET adv_leader_entry_from_week_id = ? WHERE cohort = ?', [
-        entry?.id ?? null,
+      const hasAdvWeek4 = advWeekCountOf(weeks, firstWeeksOf(row, weeks)) >= DEFAULT_ADV_ENTRY_NO;
+      execute(db, 'UPDATE cohorts SET adv_leader_entry_from_week_no = ? WHERE cohort = ?', [
+        hasAdvWeek4 ? DEFAULT_ADV_ENTRY_NO : null,
         id,
       ]);
       autoRosterOf(db, input.baseTerm, input.advTerm).forEach((member) =>
@@ -702,14 +718,7 @@ export const seasonRoutes: MockRoute[] = [
         half: detail.half,
         status: 'DRAFT',
         total_week_count: detail.total_week_count,
-        void_weeks: detail.void_weeks.map((week) => ({
-          week_id: week.week_id,
-          week_no: week.week_no,
-          period_type: week.period_type,
-          period_week_no: week.period_week_no,
-          start_date: week.start_date,
-          end_date: week.end_date,
-        })),
+        void_weeks: detail.void_weeks,
         first_weeks: detail.first_weeks,
         adv_leader_entry_from_week: detail.adv_leader_entry_from_week,
         roster_summary: detail.roster_summary,
@@ -775,27 +784,16 @@ export const seasonRoutes: MockRoute[] = [
           : row.score_rule_set_id;
 
       const plan = 'periods' in input ? planWeeks(db, id, vacation, term) : null;
-      const isEntrySent = 'adv_leader_entry_from_week_id' in input;
-      const entryId = isEntrySent
-        ? input.adv_leader_entry_from_week_id
-        : row.adv_leader_entry_from_week_id;
-      if (entryId !== null && (typeof entryId !== 'number' || !Number.isInteger(entryId))) {
-        throw invalid('adv_leader_entry_from_week_id는 주차 id여야 합니다.');
-      }
-      if (entryId !== null && !weekRowsOf(db, id).some((w) => w.id === entryId)) {
-        throw invalid('다른 반기의 주차는 ADV 팀장 입력 시작 주차로 정할 수 없습니다.');
-      }
-      if (plan && !isEntrySent && entryId !== null) {
-        if (plan.removed.some((w) => w.id === entryId)) {
-          throw conflict('SEASON_WEEK_IN_USE', 'ADV 팀장 입력 시작 주차가 없어지는 기간입니다.');
-        }
-        const before = weekRowsOf(db, id).find((w) => w.id === entryId)?.week_no;
-        if (plan.weekNoAfter(entryId) !== before) {
-          throw conflict(
-            'SEASON_ADV_ENTRY_WEEK_CHANGED',
-            'ADV 팀장 입력 시작 주차의 번호가 바뀝니다. 다시 정해 주세요.',
-          );
-        }
+      // 활동 주차 번호로 저장하므로 기간·시작일·휴강이 바뀌어도 번호는 그대로이고, 가리키는 주가 따라 바뀐다(ATT-04).
+      const entryNo =
+        'adv_leader_entry_from_week_no' in input
+          ? input.adv_leader_entry_from_week_no
+          : row.adv_leader_entry_from_week_no;
+      if (
+        entryNo !== null &&
+        (typeof entryNo !== 'number' || !Number.isInteger(entryNo) || entryNo < 1)
+      ) {
+        throw invalid('adv_leader_entry_from_week_no는 1 이상의 ADV 주차 번호여야 합니다.');
       }
 
       plan?.apply();
@@ -804,7 +802,7 @@ export const seasonRoutes: MockRoute[] = [
         `UPDATE cohorts SET semester_label = ?, half = ?, start_date = ?, end_date = ?,
                             base_start_on = ?, adv_start_on = ?, vacation_study_start_on = ?,
                             semester_study_start_on = ?, score_rule_set_id = ?,
-                            adv_leader_entry_from_week_id = ?
+                            adv_leader_entry_from_week_no = ?
           WHERE cohort = ?`,
         [
           name,
@@ -816,11 +814,12 @@ export const seasonRoutes: MockRoute[] = [
           starts.vacation_study_start_on,
           starts.semester_study_start_on,
           scoreRuleSetId,
-          entryId as number | null,
+          entryNo as number | null,
           id,
         ],
       );
-      syncLegacyEntryWeek(db, id);
+      // 요청 처리는 트랜잭션 안이라, 여기서 던지면 위 저장이 모두 되돌려진다.
+      checkAdvEntryNo(db, id);
       // ATT-04 응답은 상세(ATT-02)에서 void_weeks를 뺀 모양이다.
       const detail: Partial<SeasonDetail> = seasonDetailOf(db, seasonRowOrThrow(db, id));
       delete detail.void_weeks;
@@ -901,7 +900,7 @@ export const seasonRoutes: MockRoute[] = [
     method: 'PATCH',
     pattern: `${BASE}/weeks/:weekId/void`,
     summary:
-      'ATT-09 공통 주차 휴강 지정·해제. dry_run=true면 저장하지 않는다. 반기 전체 2주까지. 종료 반기는 409 SEASON_ARCHIVED',
+      'ATT-09 공통 주차 휴강 지정·해제. dry_run=true면 저장하지 않는다. 반기 전체 MAX_VOID_WEEKS주까지. 종료 반기는 409 SEASON_ARCHIVED',
     audit: {
       action: 'SEMESTER_WEEK_VOID',
       targetType: 'SEMESTER',
@@ -922,7 +921,7 @@ export const seasonRoutes: MockRoute[] = [
         throw new ApiError(
           400,
           'SEASON_VOID_WEEK_LIMIT_EXCEEDED',
-          '휴강은 최대 2주까지 지정할 수 있습니다.',
+          `휴강은 최대 ${MAX_VOID_WEEKS}주까지 지정할 수 있습니다.`,
         );
       }
       const impact = voidImpactOf(db, season.cohort, {

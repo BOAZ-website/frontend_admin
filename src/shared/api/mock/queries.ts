@@ -70,7 +70,7 @@ interface SemesterRow extends Record<string, unknown> {
   is_current: number;
   is_preparing: number;
   adv_term: number | null;
-  adv_leader_entry_from_week: number;
+  adv_leader_entry_from_week_no: number | null;
 }
 
 function toSemesterDto(db: Database, row: SemesterRow): SemesterDto {
@@ -84,7 +84,7 @@ function toSemesterDto(db: Database, row: SemesterRow): SemesterDto {
     isCurrent: row.is_current === 1,
     status: row.is_current === 1 ? 'ACTIVE' : row.is_preparing === 1 ? 'PREPARING' : 'ENDED',
     advTerm: row.adv_term,
-    advLeaderEntryFromWeek: row.adv_leader_entry_from_week,
+    advLeaderEntryFromWeek: row.adv_leader_entry_from_week_no,
     memberTerms: queryAll<{ term: number }>(
       db,
       'SELECT term FROM semester_member_terms WHERE cohort = ? ORDER BY term',
@@ -112,7 +112,7 @@ function attendanceKindsOf(db: Database, cohort: number): SemesterAttendanceKind
 
 /** 지운 반기(deleted_at)는 목록·조회에서 뺀다. 뒤에 붙이는 조건은 AND로 잇는다. */
 const SEMESTER_SELECT =
-  'SELECT cohort, semester_label, start_date, end_date, is_current, is_preparing, adv_term, adv_leader_entry_from_week FROM cohorts WHERE deleted_at IS NULL';
+  'SELECT cohort, semester_label, start_date, end_date, is_current, is_preparing, adv_term, adv_leader_entry_from_week_no FROM cohorts WHERE deleted_at IS NULL';
 
 /** 진행·종료 반기(큰 기수부터). 준비 반기는 includePreparing일 때만 넣는다(반기 관리 화면). */
 export function listSemesters(db: Database, includePreparing = false): SemesterDto[] {
@@ -182,12 +182,14 @@ export function nextSemester(db: Database): SemesterDto {
  */
 export function insertSemester(
   db: Database,
-  semester: Omit<SemesterDto, 'advLeaderEntryFromWeek'> & { advLeaderEntryFromWeek?: number },
+  semester: Omit<SemesterDto, 'advLeaderEntryFromWeek'> & {
+    advLeaderEntryFromWeek?: number | null;
+  },
 ): void {
   execute(
     db,
     `INSERT INTO cohorts (cohort, semester_label, start_date, end_date, is_current, is_preparing, adv_term,
-                          adv_leader_entry_from_week)
+                          adv_leader_entry_from_week_no)
      VALUES (?, ?, ?, ?, 0, ?, ?, COALESCE(?, 4))`,
     [
       semester.cohort,

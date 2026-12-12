@@ -6,7 +6,7 @@
 import type { Track } from '@/entities/track/model/track';
 
 import type { CommonWeekDto, SemesterActivity, SemesterHalf } from './dto';
-import type { SeasonStatusValue } from './seasonDto';
+import type { DayOfWeekValue, SeasonStatusValue } from './seasonDto';
 
 /** 진행 예정(DRAFT)·진행(ACTIVE)·종료(ARCHIVED). */
 export type SeasonStatus = SeasonStatusValue;
@@ -29,6 +29,31 @@ export interface Season {
 /** 공통 주차(ATT-08). 휴강 저장은 weekId로 한다. */
 export interface SeasonWeek extends CommonWeekDto {
   weekId: number;
+  /** 방학·학기 안에서 센 주차 번호. */
+  periodWeekNo: number;
+  /** 오늘(한국 시각)이 든 주. */
+  isCurrent: boolean;
+  /** 이미 끝난 주. */
+  isClosed: boolean;
+  /** 활동별 주차 번호. 휴강 주와 활동 전·후 주는 null. */
+  activityWeekNos: Record<SemesterActivity, number | null>;
+  /** ADV 팀장 입력을 여는 첫 주. */
+  isAdvLeaderEntryStart: boolean;
+}
+
+/** BASE 부문별 활동 요일(ATT-02 base_weekdays). */
+export interface BaseWeekday {
+  track: Track;
+  dayOfWeek: DayOfWeekValue;
+}
+
+/** ATT-09 휴강 미리보기(dry_run)의 영향 건수. */
+export interface WeekVoidImpact {
+  sessionCount: number;
+  recordCount: number;
+  pendingSubmissionCount: number;
+  confirmedSubmissionCount: number;
+  studyRoundCount: number;
 }
 
 /** 반기 상세(ATT-02). */
@@ -36,9 +61,12 @@ export interface SeasonInfo extends Season {
   activityStarts: Record<SemesterActivity, string>;
   vacation: { startDate: string; endDate: string } | null;
   term: { startDate: string; endDate: string } | null;
-  /** ADV 팀장 입력 시작 주차. 정하지 않았으면 null. activityWeekNo는 ADV 1주차부터 센 번호다. */
-  advLeaderEntryWeek: { weekId: number; weekNo: number; activityWeekNo: number } | null;
+  /** ADV 팀장 입력 시작 주차(ADV 활동 주차 번호, 저장값). null이면 팀장 입력을 열지 않는다. */
+  advLeaderEntryWeekNo: number | null;
+  /** 그 번호가 지금 가리키는 공통 주차(서버 계산). 번호가 없거나 그 주차가 반기에 없으면 null. */
+  advLeaderEntryWeek: { weekId: number; weekNo: number } | null;
   scoreRuleSet: { id: number; name: string } | null;
+  baseWeekdays: BaseWeekday[];
 }
 
 /** 반기 확정·미리보기에 보내는 입력(ATT-03·82). 확정만 scoreRuleSetId가 있다. */
@@ -60,8 +88,8 @@ export interface SeasonPatch {
   vacation?: { startDate: string; endDate: string };
   term?: { startDate: string; endDate: string };
   activityStarts?: Partial<Record<SemesterActivity, string>>;
-  /** null이면 팀장 입력을 닫는다. */
-  advLeaderEntryWeekId?: number | null;
+  /** ADV 활동 주차 번호. null이면 팀장 입력을 닫는다. */
+  advLeaderEntryWeekNo?: number | null;
   scoreRuleSetId?: number;
 }
 

@@ -194,7 +194,7 @@ test('휴강 주차를 넣으면 번호순으로 들어가고 같은 주차를 �
 
   assert.deepEqual(added.voidWeekNos, [2, 4]);
   assert.deepEqual(withVoidWeek(added, 4, false).voidWeekNos, [2]);
-  assert.equal(weekDatesByActivity(VALID).BASE[2], '2027-01-12');
+  assert.equal(weekDatesByActivity(VALID).BASE[2], '2027-01-11');
 });
 
 const member = (id: string, term: number, status: ClubMember['status'], name = id): ClubMember =>
@@ -230,12 +230,12 @@ test('Shift로 고르면 마지막으로 누른 줄부터 지금 줄까지 지�
   assert.deepEqual([...withCheckedRange(new Set(), ids, null, 3)], ['d']);
 });
 
-test('달력은 주차 시작일부터 7일 안에서 BASE·ADV는 트랙 세션 요일에, 스터디는 월요일에 찍고 휴강 공통 주차 안의 BASE·ADV 세션만 휴강으로 표시한다', () => {
+test('달력은 시작일이 든 주(월~일)를 1주차로 그 주의 BASE·ADV 트랙 요일과 스터디 월요일에 찍고, 휴강 주는 BASE·ADV만 건너뛴다', () => {
   const form: ScheduleForm = {
     ...emptyScheduleForm(),
     vacation: { startDate: '2026-07-06', endDate: '2026-08-30' },
     term: { startDate: '2026-08-31', endDate: '2026-12-13' },
-    // 2026-07-07은 화요일, 2026-07-08은 수요일이다.
+    // 2026-07-07은 화요일, 2026-07-08은 수요일이다. 둘 다 07-06(월) 주가 1주차다(ATT-03).
     starts: {
       BASE: '2026-07-07',
       ADV: '2026-07-08',
@@ -248,48 +248,51 @@ test('달력은 주차 시작일부터 7일 안에서 BASE·ADV는 트랙 세션
 
   const marks = calendarMarksOf(form);
 
-  // BASE 1주차(7/7~7/13): 수 엔지니어링, 목 분석, 월 시각화. ADV 1주차(7/8~7/14)도 같은 날이다.
-  assert.deepEqual(marks['2026-07-08'], [
-    { activity: 'BASE', weekNum: 1, isInvalid: false, track: 'ENGINEERING' },
-    { activity: 'ADV', weekNum: 1, isInvalid: false, track: 'ENGINEERING' },
-  ]);
-  assert.equal(marks['2026-07-09'][0].track, 'ANALYSIS');
-  // 스터디 1주차(7/7~7/13)는 트랙 없이 월요일(7/13)에만 찍히고, 같은 날 BASE·ADV 시각화 뒤에 둔다.
-  assert.deepEqual(marks['2026-07-13'], [
+  // 시작일이 화·수여도 그 주 월요일(7/6) 시각화 세션부터 1주차다. 다음 주로 밀리지 않는다.
+  assert.deepEqual(marks['2026-07-06'], [
     { activity: 'BASE', weekNum: 1, isInvalid: false, track: 'VISUALIZATION' },
     { activity: 'ADV', weekNum: 1, isInvalid: false, track: 'VISUALIZATION' },
     { activity: 'STUDY_VACATION', weekNum: 1, isInvalid: false },
   ]);
-  assert.equal(marks['2026-07-07'], undefined);
-  // 휴강 공통 주차(7/20~7/26)에는 BASE·ADV를 하지 않는다. BASE 3주차는 그 주(7/21)를 건너뛰어 7/28부터다.
-  // 다만 BASE 2주차(7/14~7/20)의 월요일 세션 7/20은 휴강 주 안이라 휴강으로 보인다.
-  // 그 주에 무엇을 쉬는지 보이도록 쉬는 세션 자리를 주차 없이(weekNum 0) 흐리게 찍는다.
-  assert.deepEqual(marks['2026-07-22'], [
-    { activity: 'BASE', weekNum: 0, isInvalid: true, track: 'ENGINEERING', isBreak: true },
-    { activity: 'ADV', weekNum: 0, isInvalid: true, track: 'ENGINEERING', isBreak: true },
+  assert.deepEqual(marks['2026-07-08'], [
+    { activity: 'BASE', weekNum: 1, isInvalid: false, track: 'ENGINEERING' },
+    { activity: 'ADV', weekNum: 1, isInvalid: false, track: 'ENGINEERING' },
   ]);
-  assert.deepEqual(marks['2026-07-29'][0], {
-    activity: 'BASE',
-    weekNum: 3,
-    isInvalid: false,
-    track: 'ENGINEERING',
-  });
-  assert.deepEqual(marks['2026-07-20'][0], {
-    activity: 'BASE',
-    weekNum: 2,
-    isInvalid: true,
-    track: 'VISUALIZATION',
-  });
-  // 스터디 휴강은 스터디장이 출결 입력 탭에서 따로 정하므로, 같은 주의 스터디 세션(7/20)은 휴강으로 표시하지 않는다.
-  assert.deepEqual(
-    marks['2026-07-20'].find((mark) => mark.activity === 'STUDY_VACATION'),
-    { activity: 'STUDY_VACATION', weekNum: 2, isInvalid: false },
-  );
-  // BASE는 방학·학기를 이어 16주차까지 가고, 휴강으로 한 주 밀린다. 9/2(수)는 8주차(9/1~9/7)이고,
-  // 16주차(10/27~11/2)의 마지막 세션 11/2(월) 뒤로는 없다.
+  assert.equal(marks['2026-07-07'], undefined);
+  // 휴강 주(7/20~7/26)에는 BASE·ADV를 찍지 않고 그다음 주가 3주차다(ATT-08).
+  // 스터디는 휴강이 없어 그 주도 이어 센다(ATT-09, 운영 기준 2026-12-12).
+  assert.deepEqual(marks['2026-07-20'], [
+    { activity: 'STUDY_VACATION', weekNum: 3, isInvalid: false },
+  ]);
+  assert.equal(marks['2026-07-22'], undefined);
+  assert.equal(marks['2026-07-27'].find((m) => m.activity === 'STUDY_VACATION')?.weekNum, 4);
+  assert.equal(marks['2026-07-29'][0].weekNum, 3);
+  // BASE는 22주에서 자르지 않고 반기 끝 주(12/7~12/13)까지 센다: 공통 23주에서 휴강 1주를 빼 22주차.
   assert.equal(marks['2026-09-02'][0].weekNum, 8);
-  assert.equal(marks['2026-11-02'][0].weekNum, 16);
-  assert.equal(marks['2026-11-04'], undefined);
+  assert.equal(marks['2026-12-10'][0].weekNum, 22);
+});
+
+test('저장된 반기는 base_weekdays의 요일에 트랙 세션을 찍는다', () => {
+  const marks = calendarMarksOf(
+    {
+      ...emptyScheduleForm(),
+      vacation: { startDate: '2026-07-06', endDate: '2026-08-30' },
+      term: { startDate: '2026-08-31', endDate: '2026-12-13' },
+      starts: { BASE: '2026-07-06', ADV: '', STUDY_VACATION: '', STUDY_TERM: '' },
+    },
+    [
+      { track: 'ANALYSIS', dayOfWeek: 'TUESDAY' },
+      { track: 'ENGINEERING', dayOfWeek: 'TUESDAY' },
+      { track: 'VISUALIZATION', dayOfWeek: 'FRIDAY' },
+    ],
+  );
+
+  assert.deepEqual(
+    marks['2026-07-07'].map(({ track }) => track),
+    ['ANALYSIS', 'ENGINEERING'],
+  );
+  assert.equal(marks['2026-07-10'][0].track, 'VISUALIZATION');
+  assert.equal(marks['2026-07-06'], undefined);
 });
 
 test('달력은 오늘이 활동 범위 안이면 이번 달, 아니면 첫 활동 달에서 시작하고 활동이 없으면 null이다', () => {
@@ -304,8 +307,8 @@ test('달력은 오늘이 활동 범위 안이면 이번 달, 아니면 첫 활�
   });
 
   assert.equal(initialCalendarMonth(marks, '2026-08-10'), '2026-08');
-  assert.equal(initialCalendarMonth(marks, '2026-11-07'), '2026-07');
-  assert.equal(initialCalendarMonth({}, '2026-11-07'), null);
+  assert.equal(initialCalendarMonth(marks, '2027-01-07'), '2026-07');
+  assert.equal(initialCalendarMonth({}, '2027-01-07'), null);
 });
 
 test('요약 표 행: 활동마다 첫·마지막 세션과 주차 범위이고, 시작일이 없는 활동은 빠진다', () => {
@@ -320,16 +323,17 @@ test('요약 표 행: 활동마다 첫·마지막 세션과 주차 범위이고,
     },
   });
 
-  // BASE 1주차 첫 세션은 수요일(7/8), 16주차(10/20~10/26) 마지막 세션은 월요일(10/26)이다.
-  // 스터디는 주차마다 월요일: 7/13 ~ 8/31(8주차).
+  // 기간을 정하지 않으면 시작일이 든 주(7/6~)부터 미리 보는 주 수만큼이다.
+  // BASE 1주차 첫 세션은 월요일(7/6), 22주차(11/30~12/6) 마지막 세션은 목요일(12/3)이다.
+  // 방학 스터디는 회차마다 월요일: 7/6 ~ 8/17(7회).
   assert.deepEqual(activityRowsOf(marks), [
-    { activity: 'BASE', firstWeek: 1, lastWeek: 16, first: '2026-07-08', last: '2026-10-26' },
+    { activity: 'BASE', firstWeek: 1, lastWeek: 22, first: '2026-07-06', last: '2026-12-03' },
     {
       activity: 'STUDY_VACATION',
       firstWeek: 1,
-      lastWeek: 8,
-      first: '2026-07-13',
-      last: '2026-08-31',
+      lastWeek: 7,
+      first: '2026-07-06',
+      last: '2026-08-17',
     },
   ]);
 });
@@ -344,7 +348,7 @@ test('요약 표 행에 기간을 주면 그 기간 안의 세션만 보고, 그
 
   assert.deepEqual(
     rows.map(({ activity, first, last }) => ({ activity, first, last })),
-    [{ activity: 'BASE', first: '2026-09-02', last: '2026-10-26' }],
+    [{ activity: 'BASE', first: '2026-09-02', last: '2026-12-03' }],
   );
 });
 
@@ -366,31 +370,50 @@ test('방학은 7주, 학기는 10주보다 짧게 정할 수 없다(정확히 7
   );
 });
 
-test('BASE·ADV는 시작일 하나로 1~16주차, 스터디는 1~8주차의 날짜가 나온다', () => {
+test('BASE·ADV는 반기 끝까지, 학기 스터디는 학기 끝까지, 방학 스터디는 학기 스터디 1주차 전 주까지 매주 월요일이 나온다', () => {
   const dates = weekDatesByActivity({
     ...VALID,
     starts: { ...VALID.starts, STUDY_VACATION: '2027-01-05' },
     voidWeekNos: [],
   });
-  assert.equal(Object.keys(dates.BASE).length, 16);
-  assert.equal(dates.BASE[16], '2027-04-20');
-  assert.equal(Object.keys(dates.STUDY_VACATION).length, 8);
+  // 공통 주차는 방학 2026-12-28 주 ~ 02-22 주(9주), 학기 03-01 주 ~ 06-28 주(18주)로 27주. BASE 01-05(화)는 공통 2주차(01-04 주)라 26주다.
+  assert.equal(dates.BASE[1], '2027-01-04');
+  assert.equal(Object.keys(dates.BASE).length, 26);
+  assert.equal(dates.BASE[26], '2027-06-28');
+  // 방학 스터디 운영 기간은 학기 스터디 1주차(03-08 주) 전날까지다(ATT-26): 01-04 주 ~ 학기 1주차인 03-01 주 9주.
+  // 학기 스터디 03-09(화): 03-08 주 ~ 06-28 주 17주.
+  assert.equal(Object.keys(dates.STUDY_VACATION).length, 9);
+  assert.equal(dates.STUDY_VACATION[9], '2027-03-01');
+  assert.equal(Object.keys(dates.STUDY_TERM).length, 17);
+  assert.equal(dates.STUDY_TERM[17], '2027-06-28');
 });
 
-test('휴강 공통 주차에는 BASE·ADV를 하지 않아 그 주를 건너뛰고, 주차 수는 그대로 16주차다. 스터디는 건너뛰지 않는다', () => {
-  // 공통 4주차(2027-01-18~01-24)가 휴강이다. BASE 3주차였던 01-19는 그 주라 건너뛴다.
+test('휴강 공통 주차는 BASE·ADV만 번호 없이 건너뛰고(ATT-08), 스터디는 휴강 없이 이어 센다', () => {
+  // 공통 4주차(2027-01-18~01-24)가 휴강이다.
   const dates = weekDatesByActivity({
     ...VALID,
     starts: { ...VALID.starts, STUDY_VACATION: '2027-01-05' },
   });
 
-  assert.equal(dates.BASE[2], '2027-01-12');
-  assert.equal(dates.BASE[3], '2027-01-26');
-  assert.equal(Object.keys(dates.BASE).length, 16);
-  assert.equal(dates.BASE[16], '2027-04-27');
-  // 스터디 휴강은 스터디장이 따로 정하므로 공통 휴강 주에도 그대로 이어진다.
-  assert.equal(dates.STUDY_VACATION[3], '2027-01-19');
-  assert.equal(Object.keys(dates.STUDY_VACATION).length, 8);
+  assert.equal(dates.BASE[2], '2027-01-11');
+  assert.equal(dates.BASE[3], '2027-01-25');
+  assert.equal(Object.keys(dates.BASE).length, 25);
+  assert.equal(dates.BASE[25], '2027-06-28');
+  assert.equal(dates.STUDY_VACATION[3], '2027-01-18');
+  assert.equal(Object.keys(dates.STUDY_VACATION).length, 9);
+});
+
+test('1주차 시작일이 방학과 학기 사이 쉬는 주면 입력 오류이고, 달력에는 찍지 않는다', () => {
+  // 방학 ~02-21, 학기 03-08~. 03-02는 쉬는 주(03-01 주)다.
+  const form: ScheduleForm = {
+    ...VALID_INPUT,
+    vacation: { startDate: '2026-12-28', endDate: '2027-02-21' },
+    term: { startDate: '2027-03-08', endDate: '2027-06-27' },
+    starts: { ...VALID_INPUT.starts, BASE: '2027-03-02', STUDY_TERM: '2027-03-08' },
+  };
+
+  assert.deepEqual(scheduleFieldErrors(form), { BASE: '방학이나 학기 주 안의 날짜를 고르세요' });
+  assert.deepEqual(weekDatesByActivity(form).BASE, {});
 });
 
 test('휴강 주차 번호는 BASE·ADV 가운데 먼저 시작하는 활동의 1주차가 든 주를 1주차로 센다', () => {
@@ -426,4 +449,77 @@ test('고른 휴강 주차는 이어진 주를 물결표로 묶고, 떨어진 �
   assert.equal(weekRangeText([4, 3]), '3, 4주차');
   assert.equal(weekRangeText([3, 7]), '3, 7주차');
   assert.equal(weekRangeText([3, 4, 5, 9]), '3, 4, 5, 9주차');
+});
+
+test('BASE·ADV 22주는 공통 주차로 세어 방학과 학기 사이 쉬는 주를 건너뛴다', () => {
+  // 방학 7주(1/4~2/21), 쉬는 주(2/22~2/28), 학기 15주(3/1~6/13).
+  const dates = weekDatesByActivity({
+    ...emptyScheduleForm(),
+    vacation: { startDate: '2027-01-04', endDate: '2027-02-21' },
+    term: { startDate: '2027-03-01', endDate: '2027-06-13' },
+    starts: { BASE: '2027-01-04', ADV: '2027-01-04', STUDY_VACATION: '', STUDY_TERM: '' },
+  });
+
+  assert.equal(dates.BASE[7], '2027-02-15');
+  assert.equal(dates.BASE[8], '2027-03-01');
+  assert.equal(Object.keys(dates.BASE).length, 22);
+  assert.equal(dates.BASE[22], '2027-06-07');
+});
+
+test('공통 주차는 연도를 넘는 반기와 윤년 2월에도 7일씩 이어진다', () => {
+  // 방학 2027-12-27 주 ~ 2028-02-13 주(7주), 학기 2028-02-21 주 ~ 2028-06-11 주(16주). 2028-02-29는 윤일이다.
+  const weeks = commonWeeksOf(
+    { startDate: '2027-12-27', endDate: '2028-02-13' },
+    { startDate: '2028-02-21', endDate: '2028-06-11' },
+  );
+
+  assert.equal(weeks.length, 23);
+  assert.deepEqual(
+    weeks.slice(0, 2).map((week) => [week.startDate, week.endDate]),
+    [
+      ['2027-12-27', '2028-01-02'],
+      ['2028-01-03', '2028-01-09'],
+    ],
+  );
+  const leapWeek = weeks.find(
+    (week) => week.startDate <= '2028-02-29' && '2028-02-29' <= week.endDate,
+  );
+  assert.deepEqual([leapWeek?.startDate, leapWeek?.endDate], ['2028-02-28', '2028-03-05']);
+  for (let i = 1; i < weeks.length; i += 1) {
+    const gap =
+      (Date.parse(`${weeks[i].startDate}T00:00:00Z`) -
+        Date.parse(`${weeks[i - 1].startDate}T00:00:00Z`)) /
+      86_400_000;
+    // 방학과 학기 사이 빈 주(2028-02-14 주) 한 곳만 14일이다.
+    assert.equal(gap, weeks[i].startDate === '2028-02-21' ? 14 : 7);
+  }
+});
+
+test('학기 주가 휴강이면 BASE는 건너뛰지만 학기 스터디는 그 주도 이어 센다', () => {
+  // 학기 공통 주차 중 2027-03-15 주를 휴강으로 둔다. 학기 스터디는 03-08 주가 1주차다.
+  const voidNo = commonWeeksOfForm(VALID).find((week) => week.startDate === '2027-03-15')!.weekNo;
+  const dates = weekDatesByActivity({ ...VALID, voidWeekNos: [voidNo] });
+
+  assert.deepEqual(
+    [dates.STUDY_TERM[1], dates.STUDY_TERM[2], dates.STUDY_TERM[3]],
+    ['2027-03-08', '2027-03-15', '2027-03-22'],
+  );
+  assert.equal(Object.values(dates.BASE).includes('2027-03-15'), false);
+});
+
+test('방학 스터디는 방학과 학기 사이 쉬는 주와 학기 1주차까지 이어진다', () => {
+  // 방학 07-06~08-23, 쉬는 주 08-24 주, 학기 08-31~. 학기 스터디는 학기 2주차(09-07 주)에 시작한다.
+  const dates = weekDatesByActivity({
+    ...emptyScheduleForm(),
+    vacation: { startDate: '2026-07-06', endDate: '2026-08-23' },
+    term: { startDate: '2026-08-31', endDate: '2026-12-13' },
+    starts: { BASE: '2026-07-06', ADV: '', STUDY_VACATION: '2026-07-13', STUDY_TERM: '2026-09-07' },
+  });
+
+  assert.deepEqual(Object.values(dates.STUDY_VACATION).slice(-3), [
+    '2026-08-17',
+    '2026-08-24',
+    '2026-08-31',
+  ]);
+  assert.equal(dates.STUDY_TERM[1], '2026-09-07');
 });

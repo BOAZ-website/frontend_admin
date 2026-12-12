@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { MAX_VOID_WEEKS } from '@/entities/cohort/model/schedule';
 
 import {
   cancelEnrollment,
@@ -12,10 +13,11 @@ import type {
   RosterKind,
   SemesterHalf,
 } from '@/entities/cohort/model/dto';
-import type { Season } from '@/entities/cohort/model/season';
+import type { Season, SeasonInfo, SeasonWeek } from '@/entities/cohort/model/season';
 import { useSeasonRoster } from '@/entities/cohort/model/useSeasonRoster';
 import { useSeasonSchedule } from '@/entities/cohort/model/useSeasonSchedule';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import { addDaysIso } from '@/shared/lib/calendar';
 import { monthDayOf } from '@/shared/lib/date';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import type { Track } from '@/entities/track/model/track';
@@ -37,16 +39,15 @@ import {
   type ScheduleForm,
 } from './scheduleForm';
 
-/** 휴강은 반기 전체에서 2주까지다(백엔드 ATT-09). */
-export const MAX_VOID_WEEKS = 2;
+export { MAX_VOID_WEEKS };
 
 /** 진행 예정 반기에서 기간·시작일 말고 더 고치는 값(ATT-04). */
 export interface SeasonBasics {
   name: string;
   half: SemesterHalf;
   scoreRuleSetId: number | null;
-  /** ADV 팀장 입력 시작 주차. null이면 팀장 입력을 열지 않는다. */
-  advLeaderEntryWeekId: number | null;
+  /** ADV 팀장 입력 시작 주차(ADV 활동 주차 번호). null이면 팀장 입력을 열지 않는다. */
+  advLeaderEntryWeekNo: number | null;
 }
 
 /** 지금 보내고 있는 요청. 요청 중에는 입력과 다른 버튼을 막는다(R7-8). */
@@ -70,6 +71,17 @@ export interface ExistingSemesterState {
   isVoidReadOnly: boolean;
   /** 공통 주차 휴강을 넣거나 뺀다: 확인을 받은 뒤 바로 저장한다(ATT-09). */
   handleChangeVoidWeek: (weekNo: number, isVoid: boolean) => void;
+  /** 확인 창 없이 휴강을 바로 저장한다. 화면에서 영향 건수를 보여 주고 확인받은 뒤 부른다(ATT-09). */
+  saveVoidWeek: (weekId: number, isVoid: boolean) => Promise<boolean>;
+  /**
+   * 학기 종료일을 7일 늘려 공통 주차를 맨 뒤에 하나 더하고 바로 저장한다. 기간은 진행 예정 반기만 바꿀 수 있어(ATT-04)
+   * 진행 예정이 아니거나 저장하지 않은 일정 변경이 있으면 null이다.
+   */
+  addTermWeek: (() => Promise<boolean>) | null;
+  /** 저장된 반기 상세(ATT-02). 읽는 중이면 null. */
+  info: SeasonInfo | null;
+  /** 저장된 공통 주차(ATT-08). 읽는 중이면 null. */
+  weeks: SeasonWeek[] | null;
   /** 일정·명단을 고칠 수 있는 반기다(진행 예정·진행). 종료 반기는 저장 버튼을 그리지 않는다. */
   isEditable: boolean;
   isScheduleDirty: boolean;
@@ -93,8 +105,8 @@ export interface ExistingSemesterState {
   basics: SeasonBasics | null;
   basicsErrors: { name?: string; half?: string };
   handleChangeBasics: (patch: Partial<SeasonBasics>) => void;
-  /** ADV 팀장 입력 시작 주차로 고를 수 있는 주(저장된 주차 중 ADV 1주차부터). */
-  advEntryWeekOptions: { weekId: number; label: string }[];
+  /** ADV 팀장 입력 시작 주차로 고를 수 있는 ADV 활동 주차 번호와 지금 가리키는 날짜. */
+  advEntryWeekOptions: { weekNo: number; label: string }[];
   /** 고른(아직 저장하지 않은) 병행 부문. 명단 줄의 userId별. */
   parallelDrafts: ReadonlyMap<string, Track | null>;
   handleChangeParallel: (userId: string, track: Track | null) => void;
@@ -190,28 +202,25 @@ export function useExistingSemester({
       name: saved.info.name,
       half: saved.info.half,
       scoreRuleSetId: saved.info.scoreRuleSet?.id ?? null,
-      advLeaderEntryWeekId: saved.info.advLeaderEntryWeek?.weekId ?? null,
+      advLeaderEntryWeekNo: saved.info.advLeaderEntryWeekNo,
     });
   const basicsErrors = {
     ...(basics && !SEMESTER_NAME_PATTERN.test(basics.name) && { name: '26-2처럼 입력하세요' }),
     ...(basics && { half: semesterHalfError(basics.half, basics.name) }),
   };
   const hasBasicsError = basicsErrors.name !== undefined || basicsErrors.half !== undefined;
-  // ADV 팀장 입력 시작 주차는 저장된 주차 중 ADV 1주차부터 고른다. 번호는 ADV 1주차부터 센다.
-  const advFirstWeekNo = saved?.weeks.find(
-    (week) =>
-      week.startDate <= saved.info.activityStarts.ADV &&
-      saved.info.activityStarts.ADV <= week.endDate,
-  )?.weekNo;
-  const advEntryWeekOptions =
-    saved && advFirstWeekNo !== undefined
-      ? saved.weeks
-          .filter((week) => week.weekNo >= advFirstWeekNo)
-          .map((week) => ({
-            weekId: week.weekId,
-            label: `${week.weekNo - advFirstWeekNo + 1}주차 (${monthDayOf(week.startDate)} ~ ${monthDayOf(week.endDate)})`,
-          }))
-      : [];
+  // ADV 팀장 입력 시작 주차는 ADV 활동 주차 중에서 고른다. 번호는 휴강을 건너뛴 ADV 주차(ATT-08)다.
+  const advEntryWeekOptions = (saved?.weeks ?? []).flatMap((week) => {
+    const no = week.activityWeekNos.ADV;
+    return no === null
+      ? []
+      : [
+          {
+            weekNo: no,
+            label: `${no}주차 (${monthDayOf(week.startDate)} ~ ${monthDayOf(week.endDate)})`,
+          },
+        ];
+  });
   const weekIdOf = (weekNo: number) => saved?.weeks.find((week) => week.weekNo === weekNo)?.weekId;
   const saveVoid = async (weekNo: number, isVoid: boolean) => {
     const weekId = weekIdOf(weekNo);
@@ -261,6 +270,25 @@ export function useExistingSemester({
         scheduleState.reload();
       });
     },
+    saveVoidWeek: (weekId, isVoid) =>
+      run('void', async () => {
+        await setWeekVoid(weekId, isVoid);
+        scheduleState.reload();
+      }),
+    addTermWeek:
+      season.status === 'DRAFT' && saved && !isScheduleDirty
+        ? () => {
+            const { vacation, term } = formFromSchedule(saved.schedule);
+            return run('schedule', () =>
+              scheduleState.save({
+                vacation,
+                term: { ...term, endDate: addDaysIso(term.endDate, 7) },
+              }),
+            );
+          }
+        : null,
+    info: saved?.info ?? null,
+    weeks: saved?.weeks ?? null,
     isEditable,
     isScheduleDirty,
     savedMembers,
@@ -321,7 +349,7 @@ export function useExistingSemester({
           ...(draftBasics && {
             name: draftBasics.name,
             half: draftBasics.half,
-            advLeaderEntryWeekId: draftBasics.advLeaderEntryWeekId,
+            advLeaderEntryWeekNo: draftBasics.advLeaderEntryWeekNo,
             ...(draftBasics.scoreRuleSetId !== null && {
               scoreRuleSetId: draftBasics.scoreRuleSetId,
             }),

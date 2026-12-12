@@ -7,9 +7,9 @@ const SPLIT_RATIO = { initial: 23, min: 15, max: 65 } as const;
  * 목록 | 상세 분할 화면의 왼쪽 비율. 가운데 막대를 끄는 동안 마우스 위치로 비율을 다시 잡는다.
  * 출결 분할 화면(InternalCategoryAttendancePage)의 드래그 처리와 같다.
  */
-export function useSplitRatio() {
+export function useSplitRatio(initialRatio: number = SPLIT_RATIO.initial) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [splitRatio, setSplitRatio] = useState<number>(SPLIT_RATIO.initial);
+  const [splitRatio, setSplitRatio] = useState<number>(initialRatio);
   const [isDragging, setIsDragging] = useState(false);
 
   useEffect(() => {

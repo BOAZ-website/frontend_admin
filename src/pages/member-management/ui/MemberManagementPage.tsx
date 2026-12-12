@@ -602,11 +602,6 @@ export function MemberManagementPage() {
         }
         isOpen={sheetItem !== null}
         panelTitle={panelTitle}
-        onClose={() => {
-          setSheet(null);
-          setPageTerm(null);
-          setWithdrawnPage(1);
-        }}
       >
         {/* 검색·필터. 탈동 명단에는 두지 않는다. 활동기수·수료기수 목록은 부문, 부문 명단은 활동 상태로
             받은 기수 페이지 안에서 거른다. 기수는 표 아래 기수 번호로 고르므로 기수 필터가 없다. */}

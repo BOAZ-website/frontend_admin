@@ -17,7 +17,8 @@ import {
   type SemesterDraft,
 } from '../model/semesterDraft';
 import { emptySemesterDraft } from '../model/useNewSemesterForm';
-import { ExistingSemesterPanel } from './ExistingSemesterPanel';
+// 되돌리기: 아래 SeasonOverviewPanel을 ExistingSemesterPanel(옛 화면, 같은 props)로 바꾸면 된다.
+import { SeasonOverviewPanel } from './SeasonOverviewPanel';
 import { NewSemesterPanel } from './NewSemesterPanel';
 
 /** 선택 상태: 예정(임시 저장한 새 반기), 저장된 반기(이름은 바뀔 수 있어 id로 고른다), 또는 없음. */
@@ -202,10 +203,13 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
       </div>
       <SplitView
         listLabel="반기 목록"
+        // 반기 이름만 보이는 목록이라 좁게 시작한다(가장 좁은 폭 200px). 표·달력에 자리를 더 준다.
+        initialListRatio={15}
+        // 반기 패널은 탭 밑줄로 시작해 제목 아래 선을 뺀다(새 반기 작성 화면은 그대로).
+        hasTitleDivider={selection?.kind !== 'semester'}
         list={list}
         isOpen={isOpen}
         panelTitle={selection?.kind === 'new' ? draft?.name || '새 반기' : (selected?.name ?? '')}
-        onClose={() => handleSelect(null)}
       >
         {selection?.kind === 'new' && draft && (
           <NewSemesterPanel
@@ -222,7 +226,7 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
           />
         )}
         {selected && (
-          <ExistingSemesterPanel
+          <SeasonOverviewPanel
             key={selected.id}
             season={selected}
             onChanged={() => {

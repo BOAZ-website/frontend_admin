@@ -8,6 +8,7 @@ import { PARALLEL_DONE_SQL } from '@/entities/cohort/api/semesterRepository';
 import type {
   ActivityWeekNos,
   AdvLeaderEntryWeek,
+  BaseWeekday,
   Enrollment,
   EnrollmentList,
   FirstWeeks,
@@ -22,7 +23,7 @@ import type {
   SeasonWeek,
 } from '@/entities/cohort/model/seasonDto';
 import { queryAll } from '@/shared/db/createDatabase';
-import { localDateTime } from '@/shared/lib/date';
+import { kstDateTime } from '@/shared/lib/date';
 import type { Track } from '@/entities/track/model/track';
 
 import { ApiError } from './router';
@@ -39,7 +40,7 @@ export interface SeasonRow extends Record<string, unknown> {
   vacation_study_start_on: string | null;
   semester_study_start_on: string | null;
   score_rule_set_id: number | null;
-  adv_leader_entry_from_week_id: number | null;
+  adv_leader_entry_from_week_no: number | null;
 }
 
 export interface WeekRow extends Record<string, unknown> {
@@ -54,7 +55,7 @@ export interface WeekRow extends Record<string, unknown> {
 
 const SEASON_SELECT = `SELECT cohort, semester_label, half, is_current, is_preparing, adv_term, base_start_on,
         adv_start_on, vacation_study_start_on, semester_study_start_on, score_rule_set_id,
-        adv_leader_entry_from_week_id
+        adv_leader_entry_from_week_no
    FROM cohorts WHERE deleted_at IS NULL`;
 
 export const statusOf = (row: SeasonRow): SeasonStatusValue =>
@@ -64,7 +65,8 @@ export const statusOf = (row: SeasonRow): SeasonStatusValue =>
 export const yearOf = (name: string): number => 2000 + Number(name.slice(0, 2));
 
 /** 오늘(이 컴퓨터 시각, 'YYYY-MM-DD'). 주차 마감·현재 판단에 쓴다. */
-export const today = (): string => localDateTime().slice(0, 10);
+/** 오늘(한국 날짜). 백엔드처럼 이 컴퓨터의 시간대와 관계없이 마감·이번 주를 정한다. */
+export const today = (): string => kstDateTime().slice(0, 10);
 
 export const listSeasonRows = (db: Database): SeasonRow[] => queryAll<SeasonRow>(db, SEASON_SELECT);
 
@@ -109,12 +111,29 @@ export const periodWeekNoOf = (weeks: readonly WeekRow[], week: WeekRow): number
   Math.min(...weeks.filter((w) => w.period_id === week.period_id).map((w) => w.week_no)) +
   1;
 
-/** 활동 1주차부터 센 번호. 1주차 앞이거나 스터디가 그 기간이 아니면 null. */
-export function activityWeekNosOf(first: FirstWeeks, week: WeekRow): ActivityWeekNos {
-  const from = (firstNo: number, periodType?: PeriodTypeValue) =>
-    week.week_no >= firstNo && (!periodType || week.period_type === periodType)
-      ? week.week_no - firstNo + 1
-      : null;
+/** 활동 주차 번호를 셀 때 보는 주차 칸. 저장된 주차(WeekRow)와 미리보기 주차가 함께 쓴다. */
+interface WeekNoInput {
+  week_no: number;
+  period_type: PeriodTypeValue;
+  is_void: boolean | number;
+}
+
+/**
+ * 공통 주차 하나의 활동별 주차 번호(ATT-06·08·82): 활동 1주차부터 그 주까지 휴강이 아닌 주의 수.
+ * 휴강 주는 모든 활동(스터디 포함)에서 null이고 다음 주가 번호를 잇는다(ATT-08, 2026-11-25 결정).
+ * 활동 시작 전 주는 null이고, 스터디는 자기 기간(방학·학기) 안에서만 센다.
+ */
+export function activityWeekNosOf<W extends WeekNoInput>(
+  first: Record<keyof FirstWeeks, { week_no: number }>,
+  week: W,
+  weeks: readonly W[],
+): ActivityWeekNos {
+  const from = (firstNo: number, periodType?: PeriodTypeValue) => {
+    if (week.is_void || week.week_no < firstNo) return null;
+    if (periodType && week.period_type !== periodType) return null;
+    return weeks.filter((w) => w.week_no >= firstNo && w.week_no <= week.week_no && !w.is_void)
+      .length;
+  };
   return {
     base: from(first.base.week_no),
     adv: from(first.adv.week_no),
@@ -123,21 +142,27 @@ export function activityWeekNosOf(first: FirstWeeks, week: WeekRow): ActivityWee
   };
 }
 
+/** ADV 리더 입력 시작 번호(ADV 활동 주차 번호)가 지금 가리키는 공통 주차. 번호가 없거나 그 주차가 반기에 없으면 null(ATT-02). */
 export function advLeaderEntryWeekOf(
   row: SeasonRow,
   weeks: readonly WeekRow[],
   first: FirstWeeks,
 ): AdvLeaderEntryWeek | null {
-  const week = weeks.find((w) => w.id === row.adv_leader_entry_from_week_id);
+  const no = row.adv_leader_entry_from_week_no;
+  const week =
+    no === null ? undefined : weeks.find((w) => activityWeekNosOf(first, w, weeks).adv === no);
   if (!week) return null;
   return {
     week_id: week.id,
     week_no: week.week_no,
-    activity_week_no: week.week_no - first.adv.week_no + 1,
     start_date: week.start_date,
     end_date: week.end_date,
   };
 }
+
+/** 반기의 ADV 활동 주차 수(휴강 주를 뺀 수). ADV 리더 입력 시작 번호의 상한이다(ATT-04). */
+export const advWeekCountOf = (weeks: readonly WeekRow[], first: FirstWeeks): number =>
+  weeks.filter((w) => activityWeekNosOf(first, w, weeks).adv !== null).length;
 
 const ROLE_ORDER_SQL = "CASE e.season_role WHEN 'BASE' THEN 0 WHEN 'ADV' THEN 1 ELSE 2 END";
 
@@ -191,15 +216,22 @@ export function seasonDetailOf(db: Database, row: SeasonRow): SeasonDetail {
     'SELECT rowid AS id, name FROM score_rules WHERE rowid = ?',
     [row.score_rule_set_id ?? -1],
   )[0];
-  const weekNoFrom = (week: WeekRow, firstNo: number) =>
-    week.week_no >= firstNo ? week.week_no - firstNo + 1 : null;
   return {
     ...seasonListItemOf(db, row),
     base_start_on: row.base_start_on ?? '',
     adv_start_on: row.adv_start_on ?? '',
     vacation_study_start_on: row.vacation_study_start_on ?? '',
     semester_study_start_on: row.semester_study_start_on ?? '',
+    base_weekdays: queryAll<BaseWeekday & Record<string, unknown>>(
+      db,
+      `SELECT w.track, w.day_of_week FROM season_base_weekday w JOIN tracks t ON t.code = w.track
+        WHERE w.activity_season_id = ? ORDER BY CASE w.day_of_week
+          WHEN 'MONDAY' THEN 1 WHEN 'TUESDAY' THEN 2 WHEN 'WEDNESDAY' THEN 3 WHEN 'THURSDAY' THEN 4
+          WHEN 'FRIDAY' THEN 5 WHEN 'SATURDAY' THEN 6 ELSE 7 END, t.sort_order`,
+      [row.cohort],
+    ).map(({ track, day_of_week }) => ({ track, day_of_week })),
     first_weeks: first,
+    adv_leader_entry_from_week_no: row.adv_leader_entry_from_week_no,
     adv_leader_entry_from_week: advLeaderEntryWeekOf(row, weeks, first),
     // shortcut: 점수 규칙 버전이 없는 옛 반기는 id 0으로 둔다. 백엔드는 반기마다 반드시 있다.
     score_rule_set: rule ?? { id: 0, name: '' },
@@ -215,8 +247,6 @@ export function seasonDetailOf(db: Database, row: SeasonRow): SeasonDetail {
         week_no: week.week_no,
         period_type: week.period_type,
         period_week_no: periodWeekNoOf(weeks, week),
-        base_week_no: weekNoFrom(week, first.base.week_no),
-        adv_week_no: weekNoFrom(week, first.adv.week_no),
         start_date: week.start_date,
         end_date: week.end_date,
       })),
@@ -230,22 +260,28 @@ export function seasonWeeksOf(db: Database, row: SeasonRow): SeasonWeek[] {
   const first = firstWeeksOf(row, weeks);
   const entry = advLeaderEntryWeekOf(row, weeks, first);
   const now = today();
-  return weeks.map((week) => ({
-    week_id: week.id,
-    week_no: week.week_no,
-    period_id: week.period_id,
-    period_type: week.period_type,
-    period_week_no: periodWeekNoOf(weeks, week),
-    start_date: week.start_date,
-    end_date: week.end_date,
-    is_void: week.is_void === 1,
-    is_current: week.start_date <= now && now <= week.end_date,
-    is_closed: now > week.end_date,
-    activity_week_nos: activityWeekNosOf(first, week),
-    activity_week_no: null,
-    is_adv_leader_entry_start: entry?.week_id === week.id,
-    is_adv_leader_entry_open: entry !== null && week.week_no >= entry.week_no,
-  }));
+  const entryNo = row.adv_leader_entry_from_week_no;
+  return weeks.map((week) => {
+    const activityWeekNos = activityWeekNosOf(first, week, weeks);
+    return {
+      week_id: week.id,
+      week_no: week.week_no,
+      period_id: week.period_id,
+      period_type: week.period_type,
+      period_week_no: periodWeekNoOf(weeks, week),
+      start_date: week.start_date,
+      end_date: week.end_date,
+      is_void: week.is_void === 1,
+      is_current: week.start_date <= now && now <= week.end_date,
+      is_closed: now > week.end_date,
+      activity_week_nos: activityWeekNos,
+      activity_week_no: null,
+      is_adv_leader_entry_start: entry?.week_id === week.id,
+      // 그 주의 ADV 활동 주차 번호가 시작 번호 이상이면 리더 입력 구간이다(ATT-08). 휴강 주는 번호가 없어 빠진다.
+      is_adv_leader_entry_open:
+        entryNo !== null && activityWeekNos.adv !== null && activityWeekNos.adv >= entryNo,
+    };
+  });
 }
 
 interface EnrollmentRow extends Record<string, unknown> {

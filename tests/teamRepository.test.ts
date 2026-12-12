@@ -72,10 +72,16 @@ test('개발용 테스트 계정 시드(seed-dev.sql)를 더해도 외래키를 
   const db = await freshDb();
   db.run(read('seed-dev.sql'));
   assert.equal(queryAll(db, 'PRAGMA foreign_key_check').length, 0);
-  // 개발용 27-1 반기(28기)가 진행 반기이고, BASE 분석 묶음에 28기와 27기 회원이 함께 있다.
-  assert.deepEqual(queryAll(db, 'SELECT cohort FROM cohorts WHERE is_current = 1'), [
-    { cohort: 28 },
-  ]);
+  // 진행 26-2(27기), 진행 예정 27-1(28기), 종료 26-1·25-2. BASE 분석 묶음에 28기와 27기 회원이 함께 있다.
+  assert.deepEqual(
+    queryAll(db, 'SELECT cohort, is_current, is_preparing FROM cohorts ORDER BY cohort'),
+    [
+      { cohort: 25, is_current: 0, is_preparing: 0 },
+      { cohort: 26, is_current: 0, is_preparing: 0 },
+      { cohort: 27, is_current: 1, is_preparing: 0 },
+      { cohort: 28, is_current: 0, is_preparing: 1 },
+    ],
+  );
   assert.deepEqual(
     queryAll<{ term: number }>(
       db,

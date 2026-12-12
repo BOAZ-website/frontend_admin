@@ -15,6 +15,7 @@ import {
   type SeasonPreviewResult,
   type SeasonWeek,
   type ScoreRuleSetOption,
+  type WeekVoidImpact,
 } from '../model/season';
 import type {
   ApiEnvelope,
@@ -31,6 +32,7 @@ import type {
   SeasonRoleValue,
   SeasonWeek as SeasonWeekResponse,
   UpdateSeasonRequest,
+  WeekVoidResult,
 } from '../model/seasonDto';
 
 const BASE = '/api/v1/admin/attendance';
@@ -111,12 +113,10 @@ export async function fetchSeason(seasonId: number): Promise<SeasonInfo> {
     },
     vacation: rangeOf('VACATION'),
     term: rangeOf('SEMESTER'),
-    advLeaderEntryWeek: entry && {
-      weekId: entry.week_id,
-      weekNo: entry.week_no,
-      activityWeekNo: entry.activity_week_no,
-    },
+    advLeaderEntryWeekNo: detail.adv_leader_entry_from_week_no,
+    advLeaderEntryWeek: entry && { weekId: entry.week_id, weekNo: entry.week_no },
     scoreRuleSet: detail.score_rule_set.id ? detail.score_rule_set : null,
+    baseWeekdays: detail.base_weekdays.map((w) => ({ track: w.track, dayOfWeek: w.day_of_week })),
   };
 }
 
@@ -132,6 +132,16 @@ export async function fetchSeasonWeeks(seasonId: number): Promise<SeasonWeek[]> 
     startDate: week.start_date,
     endDate: week.end_date,
     isVoid: week.is_void,
+    periodWeekNo: week.period_week_no,
+    isCurrent: week.is_current,
+    isClosed: week.is_closed,
+    activityWeekNos: {
+      BASE: week.activity_week_nos.base,
+      ADV: week.activity_week_nos.adv,
+      STUDY_VACATION: week.activity_week_nos.vacation_study,
+      STUDY_TERM: week.activity_week_nos.semester_study,
+    },
+    isAdvLeaderEntryStart: week.is_adv_leader_entry_start,
   }));
 }
 
@@ -178,8 +188,8 @@ export async function updateSeason(seasonId: number, patch: SeasonPatch): Promis
     ...(patch.name !== undefined && { name: patch.name }),
     ...(patch.half !== undefined && { half: patch.half }),
     ...(patch.activityStarts && startsOf(patch.activityStarts)),
-    ...(patch.advLeaderEntryWeekId !== undefined && {
-      adv_leader_entry_from_week_id: patch.advLeaderEntryWeekId,
+    ...(patch.advLeaderEntryWeekNo !== undefined && {
+      adv_leader_entry_from_week_no: patch.advLeaderEntryWeekNo,
     }),
     ...(patch.scoreRuleSetId !== undefined && { score_rule_set_id: patch.scoreRuleSetId }),
     ...(patch.vacation && patch.term && { periods: periodsOf(patch.vacation, patch.term) }),
@@ -223,9 +233,28 @@ export async function archiveSeason(seasonId: number): Promise<void> {
   await api.patch(`${BASE}/seasons/${seasonId}/archive`, { confirm: true });
 }
 
-/** 공통 주차 하나를 휴강으로 지정하거나 푼다(ATT-09). 반기 전체 2주까지. */
+/** 공통 주차 하나를 휴강으로 지정하거나 푼다(ATT-09). 반기 전체 MAX_VOID_WEEKS(4)주까지. */
 export async function setWeekVoid(weekId: number, isVoid: boolean): Promise<void> {
   await api.patch(`${BASE}/weeks/${weekId}/void`, { is_void: isVoid });
+}
+
+/** 휴강을 저장하지 않고 영향 건수만 본다(ATT-09 dry_run). */
+export async function previewWeekVoid(weekId: number, isVoid: boolean): Promise<WeekVoidImpact> {
+  const result = await dataOf(
+    api.patch<ApiEnvelope<WeekVoidResult>>(
+      withQuery(`${BASE}/weeks/${weekId}/void`, { dry_run: true }),
+      {
+        is_void: isVoid,
+      },
+    ),
+  );
+  return {
+    sessionCount: result.impact.session_count,
+    recordCount: result.impact.record_count,
+    pendingSubmissionCount: result.impact.pending_submission_count,
+    confirmedSubmissionCount: result.impact.confirmed_submission_count,
+    studyRoundCount: result.impact.study_round_count,
+  };
 }
 
 /** 점수 규칙 버전 목록(ATT-12). */

@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react';
-import { ChevronRight, ChevronsRight, GripVertical, Maximize2, Minimize2 } from 'lucide-react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { ChevronRight, GripVertical, Maximize2, Minimize2 } from 'lucide-react';
 import { TrashIcon } from './TrashIcon';
 
 import { useSplitRatio } from '@/shared/lib/useSplitRatio';
@@ -12,10 +13,24 @@ interface SplitViewProps {
   /** 오른쪽 상세 패널을 열었는지. */
   isOpen: boolean;
   panelTitle: string;
-  /** 패널 닫기. 저장하지 않은 변경 확인 같은 판단은 부르는 쪽이 한다. */
-  onClose: () => void;
   /** 오른쪽 상세 패널 내용. */
   children: ReactNode;
+  /** 왼쪽 목록의 처음 비율(%). 없으면 출결 분할 화면과 같은 기본값. */
+  initialListRatio?: number;
+  /** 제목 아래 구분선을 그린다. 패널 내용이 탭 밑줄로 시작하면 꺼서 선이 두 줄로 보이지 않게 한다. */
+  hasTitleDivider?: boolean;
+}
+
+/** 패널 제목 줄 오른쪽 빈자리. 패널 안에서 SplitPanelTitleAside로 채운다. */
+const TitleAsideContext = createContext<HTMLElement | null>(null);
+
+/**
+ * 패널 내용이 가진 값(예: 반기의 점수 규칙)을 패널 제목 줄 오른쪽에 둔다.
+ * 값을 읽는 쪽은 패널 안이라, 제목 줄에 있는 자리로 옮겨 그린다(포털).
+ */
+export function SplitPanelTitleAside({ children }: { children: ReactNode }) {
+  const target = useContext(TitleAsideContext);
+  return target ? createPortal(children, target) : null;
 }
 
 /**
@@ -28,10 +43,12 @@ export function SplitView({
   list,
   isOpen,
   panelTitle,
-  onClose,
   children,
+  initialListRatio,
+  hasTitleDivider = true,
 }: SplitViewProps) {
-  const { containerRef, splitRatio, isDragging, startDragging } = useSplitRatio();
+  const [titleAside, setTitleAside] = useState<HTMLElement | null>(null);
+  const { containerRef, splitRatio, isDragging, startDragging } = useSplitRatio(initialListRatio);
   const [isFullScreen, setIsFullScreen] = useState(false);
   // 패널이 닫히면 전체 화면도 푼다. 다시 열 때는 분할 화면으로 시작한다.
   const [wasOpen, setWasOpen] = useState(isOpen);
@@ -104,11 +121,14 @@ export function SplitView({
           className="flex h-full min-w-0 flex-1 flex-col space-y-4 overflow-y-auto *:shrink-0 overscroll-contain rounded-md border border-slate-200/90 bg-white p-6 animate-in slide-in-from-right duration-150 [scrollbar-gutter:stable] lg:p-7"
           aria-label={panelTitle}
         >
-          <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-3">
+          <div
+            className={`flex items-center justify-between gap-4 ${hasTitleDivider ? 'border-b border-slate-100 pb-3' : ''}`}
+          >
             <h3 className="min-w-0 truncate text-xl font-bold leading-snug tracking-tight text-slate-950 sm:text-2xl">
               {panelTitle}
             </h3>
             <div className="flex shrink-0 items-center gap-1">
+              <div ref={setTitleAside} className="mr-6 empty:hidden" />
               <button
                 type="button"
                 onClick={() => setIsFullScreen(!isFullScreen)}
@@ -118,19 +138,10 @@ export function SplitView({
               >
                 {isFullScreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
               </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="flex cursor-pointer items-center rounded-sm p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800"
-                title="사이드 패널 닫기"
-                aria-label="사이드 패널 닫기"
-              >
-                <ChevronsRight size={16} />
-              </button>
             </div>
           </div>
 
-          {children}
+          <TitleAsideContext.Provider value={titleAside}>{children}</TitleAsideContext.Provider>
         </section>
       )}
     </div>
