@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { BookOpen, Calendar, Clock, Edit3, Eye } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import type { RecruitmentsState } from '@/entities/recruitment/model/useRecruitments';
@@ -166,9 +167,7 @@ export function PostsTab({ state, onToast, onPreview }: PostsTabProps) {
         </p>
       )}
       {state.recruitments?.length === 0 && (
-        <p className="rounded-md border border-slate-200 bg-white px-4 py-8 text-center text-xs text-slate-500">
-          등록된 모집 공고가 없습니다.
-        </p>
+        <EmptyState variant="first" title="등록된 모집 공고가 없습니다." />
       )}
 
       {state.recruitments?.map((recruitment) => {

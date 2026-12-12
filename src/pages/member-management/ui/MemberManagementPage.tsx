@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pencil } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { Pagination } from '@/shared/ui/Pagination';
@@ -686,23 +687,25 @@ export function MemberManagementPage() {
                   </tr>
                 ) : tableStatus === 'ready' && isPagedSheet && pageMembers?.length === 0 ? (
                   <tr>
-                    <td colSpan={columnCount} className="py-10 text-center text-sm text-[#4b4d52]">
-                      {currentPage?.term == null
-                        ? `${pagedSheetName} 동아리원이 없습니다.`
-                        : `${currentPage.term}기 ${pagedSheetName} 동아리원이 없습니다.`}
+                    <td colSpan={columnCount}>
+                      <EmptyState
+                        variant="table"
+                        title={
+                          currentPage?.term == null
+                            ? `등록된 ${pagedSheetName} 동아리원이 없습니다.`
+                            : `등록된 ${currentPage.term}기 ${pagedSheetName} 동아리원이 없습니다.`
+                        }
+                      />
                     </td>
                   </tr>
                 ) : tableStatus === 'ready' && filteredMembers.length === 0 ? (
                   <tr>
-                    <td colSpan={columnCount} className="py-10 text-center text-sm text-[#4b4d52]">
-                      <p>검색 조건에 일치하는 동아리원이 없습니다.</p>
-                      <button
-                        type="button"
-                        onClick={() => setFilter(EMPTY_FILTER)}
-                        className="mt-2 cursor-pointer text-sm font-semibold text-[#4b4d52] underline-offset-2 hover:text-slate-900 hover:underline"
-                      >
-                        필터 초기화
-                      </button>
+                    <td colSpan={columnCount}>
+                      <EmptyState
+                        variant="filtered"
+                        title="조건에 맞는 동아리원이 없습니다."
+                        onReset={() => setFilter(EMPTY_FILTER)}
+                      />
                     </td>
                   </tr>
                 ) : (

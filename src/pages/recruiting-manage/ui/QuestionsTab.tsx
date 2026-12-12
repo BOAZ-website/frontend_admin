@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Edit3, Plus } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import type { QuestionCreateItem } from '@/entities/recruitment/model/dto';
@@ -331,9 +332,7 @@ export function QuestionsTab({
         />
       )}
       {state.questions && shown.length === 0 && (
-        <p className="rounded-md border border-slate-200 bg-white px-4 py-8 text-center text-xs text-slate-500">
-          등록된 문항이 없습니다.
-        </p>
+        <EmptyState variant="first" title="등록된 문항이 없습니다." />
       )}
 
       {shown.map((question) => (

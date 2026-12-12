@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Copy, RotateCcw, Save } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { useSubscriptions } from '@/entities/recruitment/model/useSubscriptions';
@@ -276,8 +277,16 @@ export function NotificationsTab({
                 ))}
                 {shown.length === 0 && (
                   <tr>
-                    <td colSpan={3} className={`${TD_CLASS} py-8`}>
-                      {keyword ? '검색 결과가 없습니다.' : '사전 알림 신청자가 없습니다.'}
+                    <td colSpan={3}>
+                      {keyword ? (
+                        <EmptyState
+                          variant="filtered"
+                          title="조건에 맞는 신청자가 없습니다."
+                          onReset={() => setQuery('')}
+                        />
+                      ) : (
+                        <EmptyState variant="table" title="등록된 사전 알림 신청자가 없습니다." />
+                      )}
                     </td>
                   </tr>
                 )}

@@ -5,6 +5,7 @@ import { useQuestions } from '@/entities/recruitment/model/useQuestions';
 import { useRecruitments } from '@/entities/recruitment/model/useRecruitments';
 import type { Question, QuestionCategory } from '@/entities/recruitment/model/types';
 import { getTrackFullLabel, getTrackLabel } from '@/entities/track/model/track';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
 import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
 import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
@@ -393,12 +394,14 @@ export function RecruitmentManagePage({
                 </p>
               )}
               {previewStatus === 'noRecruitment' && (
-                <p className="text-xs text-slate-500">
-                  등록된 모집 공고가 없습니다. 모집 공고를 먼저 등록해 주세요.
-                </p>
+                <EmptyState
+                  variant="group"
+                  title="등록된 모집 공고가 없습니다."
+                  description="모집 공고를 먼저 등록해 주세요."
+                />
               )}
               {previewStatus === 'ready' && previewQuestions.length === 0 && (
-                <p className="text-xs text-slate-500">등록된 문항이 없습니다.</p>
+                <EmptyState variant="group" title="등록된 문항이 없습니다." />
               )}
               {(previewStatus === 'ready' ? previewQuestions : []).map((q, idx) => {
                 const meta = categoryMetaOf(q.category, previewTermNumber);

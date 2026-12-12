@@ -9,6 +9,7 @@ import type {
   ArchiveTrack,
 } from '@/entities/archive/model/types';
 import { useLoaded } from '@/shared/lib/useLoaded';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
@@ -53,6 +54,14 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [shownType, setShownType] = useState(type);
   const [shown, setShown] = useState<ArchivePage | null>(null);
+
+  const hasFilters = track !== 'ALL' || term !== ALL_TERMS || keyword.trim() !== '';
+  function resetFilters() {
+    setTrack('ALL');
+    setTerm(ALL_TERMS);
+    setKeyword('');
+    setPage(1);
+  }
 
   // 종류를 바꾸면 화면을 다시 만들지 않고 조건만 되돌린다. 다시 만들면 카드가 한 번 비어 깜빡인다.
   if (type !== shownType) {
@@ -168,9 +177,17 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
       {archives.error && <DataLoadFailedNotice onRetry={archives.reload} />}
 
       {result?.posts.length === 0 ? (
-        <p className={`${TABLE_BOX} py-12 text-center text-sm text-[#4b4d52]`}>
-          조건에 맞는 아카이빙 항목이 없습니다.
-        </p>
+        <div className={TABLE_BOX}>
+          {hasFilters ? (
+            <EmptyState
+              variant="filtered"
+              title="조건에 맞는 아카이빙 항목이 없습니다."
+              onReset={resetFilters}
+            />
+          ) : (
+            <EmptyState variant="first" title="등록된 아카이빙 항목이 없습니다." />
+          )}
+        </div>
       ) : (
         <ul
           aria-busy={archives.isLoading}
