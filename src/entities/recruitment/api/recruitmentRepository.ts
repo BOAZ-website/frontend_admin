@@ -120,6 +120,23 @@ export function isTermTaken(db: Database, term: number, exceptId = 0): boolean {
   return exists(db, 'SELECT 1 FROM recruitment WHERE term = ? AND id <> ?', [term, exceptId]);
 }
 
+/**
+ * 다른 공고와 접수 기간이 겹치는지. 백엔드 existsOverlappingPeriod와 같게 경계가 맞닿아도 겹침이다
+ * (start <= :end AND end >= :start). exceptId는 수정 중인 공고 자신을 뺀다.
+ */
+export function isPeriodOverlapped(
+  db: Database,
+  startDate: string,
+  endDate: string,
+  exceptId = 0,
+): boolean {
+  return exists(
+    db,
+    'SELECT 1 FROM recruitment WHERE start_date <= ? AND end_date >= ? AND id <> ?',
+    [endDate, startDate, exceptId],
+  );
+}
+
 export function insertRecruitment(db: Database, values: RecruitmentValues): number {
   execute(
     db,

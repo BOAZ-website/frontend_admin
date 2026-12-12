@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { ApiError } from '@/shared/api/apiError';
+import { isApiError } from '@/shared/api/apiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { RETRY_BTN } from '@/shared/ui/systemStyles';
@@ -176,7 +176,7 @@ export function EvaluatorResultsTab({
           className="flex min-h-[240px] flex-col items-center justify-center gap-3 text-sm"
         >
           <p>
-            {error instanceof ApiError && error.code === 'APPLICATION_NOT_FOUND'
+            {isApiError(error, { code: 'APPLICATION_NOT_FOUND' })
               ? '지원서를 찾을 수 없습니다.'
               : '평가 결과를 불러오지 못했습니다.'}
           </p>

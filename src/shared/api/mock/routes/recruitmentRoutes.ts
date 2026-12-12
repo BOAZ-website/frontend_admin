@@ -21,6 +21,7 @@ import {
   insertRecruitment,
   isQuestionLabelTaken,
   isQuestionMetadata,
+  isPeriodOverlapped,
   isQuestionOrderTaken,
   isTermTaken,
   listQuestions,
@@ -151,7 +152,7 @@ function reader(input: Body) {
 
 // ── 모집 공고 ───────────────────────────────────────────────────────
 
-/** 저장할 공고 값을 만들고 기수 중복과 접수 기간을 검사한다. exceptId는 수정 중인 공고 자신이다. */
+/** 저장할 공고 값을 만들고 기수 중복·접수 기간·기간 겹침을 검사한다. exceptId는 수정 중인 공고 자신이다. */
 function recruitmentValues(
   db: Database,
   body: unknown,
@@ -171,6 +172,10 @@ function recruitmentValues(
   }
   if (values.end_date <= values.start_date) {
     throw invalidInput('접수 마감 일시는 시작 일시보다 늦어야 합니다.');
+  }
+  // 보내지 않은 날짜는 위에서 지금 값으로 채워졌다. 검사 순서는 백엔드와 같다(기수 중복, 기간 역전, 겹침).
+  if (isPeriodOverlapped(db, values.start_date, values.end_date, exceptId)) {
+    throw new ApiError(400, 'RECRUITMENT_PERIOD_OVERLAP', '모집 기간이 다른 공고와 겹칩니다.');
   }
   return values;
 }
@@ -347,7 +352,7 @@ export const recruitmentRoutes: MockRoute[] = [
     method: 'POST',
     pattern: BASE,
     summary:
-      '모집 공고 등록 { term, start_date, end_date, schedule[], brochure_url? }. 기수 중복 409, 마감이 시작보다 늦지 않으면 400',
+      '모집 공고 등록 { term, start_date, end_date, schedule[], brochure_url? }. 기수 중복 409, 마감이 시작보다 늦지 않으면 400, 다른 공고와 기간이 겹치면 400 RECRUITMENT_PERIOD_OVERLAP',
     audit: recruitmentAudit('RECRUITMENT_CREATE', (_request, result) =>
       idList(readBody(result).recruitment_id),
     ),
@@ -360,7 +365,7 @@ export const recruitmentRoutes: MockRoute[] = [
     method: 'PATCH',
     pattern: `${BASE}/:id`,
     summary:
-      '모집 공고 수정. 보낸 값만 바뀌고 brochure_url은 null로 지운다. 없는 공고 404, 기수 중복 409',
+      '모집 공고 수정. 보낸 값만 바뀌고 brochure_url은 null로 지운다. 없는 공고 404, 기수 중복 409, 다른 공고(자기 제외)와 기간이 겹치면 400 RECRUITMENT_PERIOD_OVERLAP',
     audit: recruitmentAudit('RECRUITMENT_UPDATE', recruitmentOfPath, {
       detail: changedFields,
       compareTable: 'recruitment',
