@@ -39,8 +39,9 @@ export function validateCohort(value: string): string | null {
     : COHORT_ERROR;
 }
 
+/** 전화번호 구분자(하이픈·공백·점)를 지운다. 저장·검색·표시 전에 쓴다. */
 export function stripHyphens(value: string): string {
-  return value.replace(/-/g, '');
+  return value.replace(/[-\s.]/g, '');
 }
 
 /** 저장된 숫자를 읽기 쉽게 010-1234-5678(11자리) · 010-123-4567(10자리) 모양으로 보여 준다. 다른 모양은 그대로 둔다. */
@@ -62,8 +63,9 @@ export function phoneMatches(phone: string, query: string): boolean {
   return needle !== '' && stripHyphens(phone).includes(needle);
 }
 
+// 한글은 끝말로, 영문은 phone·mobile로 끝나거나 tel·telephone 그 자체일 때만 본다("hotel"이 tel로 끝나도 아님).
 const PHONE_LABEL =
-  /(연락처|전화|전화번호|휴대폰|휴대폰번호|휴대전화|휴대전화번호|핸드폰|핸드폰번호|phone|phonenumber|tel|mobile)$/;
+  /(연락처|전화|전화번호|휴대폰|휴대폰번호|휴대전화|휴대전화번호|핸드폰|핸드폰번호|phone|phonenumber|mobile)$|^(tel|telephone)$/;
 
 /**
  * 행사 명단의 열 이름이 전화번호 열인지. 소문자로 바꾸고 소괄호 안 설명·공백·끝의 숫자를 지운 뒤,

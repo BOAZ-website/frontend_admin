@@ -96,6 +96,7 @@ test('formatPhone: 11자리 3-4-4, 10자리 3-3-4, 형식 밖은 그대로', () 
 
 test('phoneMatches: 하이픈이 있든 없든 찾고, 빈 검색어는 찾지 않는다', () => {
   assert.equal(stripHyphens('010-1234-5678'), '01012345678');
+  assert.equal(stripHyphens('010 1234.5678'), '01012345678');
   assert.equal(phoneMatches('01012345678', '010-1234'), true);
   assert.equal(phoneMatches('01012345678', '12345678'), true);
   assert.equal(phoneMatches('010-1234-5678', '1234-5678'), true);
@@ -118,6 +119,7 @@ test('isPhoneLabel: 전화번호를 뜻하는 말로 끝나는 열 이름만 참
     '연락처 2',
     '휴대전화(본인)',
     'Mobile',
+    'Tel',
   ]) {
     assert.equal(isPhoneLabel(label), true, label);
   }
@@ -128,6 +130,7 @@ test('isPhoneLabel: 전화번호를 뜻하는 말로 끝나는 열 이름만 참
     '연락처 수신 동의',
     '전화 수신 여부',
     '이메일',
+    'Hotel',
     '',
   ]) {
     assert.equal(isPhoneLabel(label), false, label);

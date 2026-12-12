@@ -969,6 +969,10 @@ export function EventAttendanceManagePage({
         (a.affiliation && a.affiliation.toLowerCase().includes(q)) ||
         (a.email && a.email.toLowerCase().includes(q)) ||
         (a.phone && phoneMatches(a.phone, attendeeSearch)) ||
+        // 대표 번호 말고 다른 전화번호 열(비상연락처 등)도 하이픈 유무와 관계없이 찾는다.
+        Object.entries(a.customAnswers || {}).some(
+          ([label, value]) => isPhoneLabel(label) && phoneMatches(value, attendeeSearch),
+        ) ||
         rawText.includes(q)
       );
     }
