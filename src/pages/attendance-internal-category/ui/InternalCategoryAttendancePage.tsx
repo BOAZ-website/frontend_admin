@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
 import {
   BookOpen,
   Calendar,
@@ -447,22 +448,16 @@ export function InternalCategoryAttendancePage({
   );
   // 고른 기수는 다른 화면 상태처럼 기억해 두되, 목록에 없는 기수면 현재 기수로 돌아간다.
   const [chosenCohort, setChosenCohort] = useState<number | null>(() => {
-    try {
-      const saved = Number(localStorage.getItem(`boaz_${category}_cohort`));
-      return Number.isInteger(saved) && saved > 0 ? saved : null;
-    } catch {
-      return null;
-    }
+    const saved = Number(readStorage(`boaz_${category}_cohort`));
+    return Number.isInteger(saved) && saved > 0 ? saved : null;
   });
   const viewCohort =
     chosenCohort !== null && cohortOptions.includes(chosenCohort) ? chosenCohort : currentCohort;
 
   // 직접 고른 기수만 저장한다(고르지 않았으면 항상 현재 기수를 따라간다).
   useEffect(() => {
-    try {
-      if (chosenCohort === null) localStorage.removeItem(`boaz_${category}_cohort`);
-      else localStorage.setItem(`boaz_${category}_cohort`, String(chosenCohort));
-    } catch {}
+    if (chosenCohort === null) removeStorage(`boaz_${category}_cohort`);
+    else writeStorage(`boaz_${category}_cohort`, String(chosenCohort));
   }, [category, chosenCohort]);
   const isArchivedView = isPastCohort(viewCohort, currentCohort);
 
@@ -531,26 +526,20 @@ export function InternalCategoryAttendancePage({
       ? apiCurrentWeekNum
       : defaultWeekNum(weekList);
   const [selectedTeamId, setSelectedTeamId] = useState<string>(() => {
-    try {
-      const saved = localStorage.getItem(`boaz_${category}_selected_team`);
-      if (saved) return saved;
-    } catch {}
+    const saved = readStorage(`boaz_${category}_selected_team`);
+    if (saved) return saved;
     return category === 'ADV' || category === 'STUDY' ? 'ALL' : config.teams[0]?.id || '';
   });
 
   // 방학과 학기 주차 선택을 완전히 분리하여 독립 관리 (기본값: 전체 주차 0)
   const [selectedWeekVacation, setSelectedWeekVacation] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem(`boaz_${category}_week_vacation`);
-      if (saved !== null && !isNaN(Number(saved))) return Number(saved);
-    } catch {}
+    const saved = readStorage(`boaz_${category}_week_vacation`);
+    if (saved !== null && !isNaN(Number(saved))) return Number(saved);
     return 0;
   });
   const [selectedWeekSemester, setSelectedWeekSemester] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem(`boaz_${category}_week_semester`);
-      if (saved !== null && !isNaN(Number(saved))) return Number(saved);
-    } catch {}
+    const saved = readStorage(`boaz_${category}_week_semester`);
+    if (saved !== null && !isNaN(Number(saved))) return Number(saved);
     return 0;
   });
   useEffect(() => {
@@ -610,21 +599,15 @@ export function InternalCategoryAttendancePage({
   };
 
   useEffect(() => {
-    try {
-      localStorage.setItem(`boaz_${category}_selected_team`, selectedTeamId);
-    } catch {}
+    writeStorage(`boaz_${category}_selected_team`, selectedTeamId);
   }, [category, selectedTeamId]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(`boaz_${category}_week_vacation`, String(selectedWeekVacation));
-    } catch {}
+    writeStorage(`boaz_${category}_week_vacation`, String(selectedWeekVacation));
   }, [category, selectedWeekVacation]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(`boaz_${category}_week_semester`, String(selectedWeekSemester));
-    } catch {}
+    writeStorage(`boaz_${category}_week_semester`, String(selectedWeekSemester));
   }, [category, selectedWeekSemester]);
 
   const [isPeekOpen, setIsPeekOpen] = useState(true);

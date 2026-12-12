@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { readStorage, writeStorage } from '@/shared/lib/storage';
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
 import {
   Check,
@@ -460,17 +461,13 @@ export function EventAttendanceManagePage({
   const [subTab, setSubTab] = useState<'events' | 'live'>('events');
 
   const [selectedEventId, setSelectedEventId] = useState<string>(() => {
-    try {
-      const saved = localStorage.getItem('boaz_event_selected_id');
-      if (saved) return saved;
-    } catch {}
+    const saved = readStorage('boaz_event_selected_id');
+    if (saved) return saved;
     return 'evt_ex_conference';
   });
 
   useEffect(() => {
-    try {
-      localStorage.setItem('boaz_event_selected_id', selectedEventId);
-    } catch {}
+    writeStorage('boaz_event_selected_id', selectedEventId);
   }, [selectedEventId]);
 
   // ─── Browser History: 뒤로가기 시 행사 세부 탭 -> 행사 전체 목록 이동 연동 ───

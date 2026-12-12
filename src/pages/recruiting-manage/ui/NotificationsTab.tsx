@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { readStorage, writeStorage } from '@/shared/lib/storage';
 import { Copy, RotateCcw, Save } from 'lucide-react';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
@@ -35,12 +36,8 @@ const VARIABLES = [
 const minuteOf = (dateTime: string) => dateTime.slice(0, 16).replace('T', ' ');
 
 function readSavedTemplate(): string {
-  try {
-    // 빈 양식도 저장한 값이다. 키가 없을 때만 기본 문구를 쓴다.
-    return localStorage.getItem(TEMPLATE_STORAGE_KEY) ?? DEFAULT_TEMPLATE;
-  } catch {
-    return DEFAULT_TEMPLATE;
-  }
+  // 빈 양식도 저장한 값이다. 키가 없을 때만 기본 문구를 쓴다.
+  return readStorage(TEMPLATE_STORAGE_KEY) ?? DEFAULT_TEMPLATE;
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -96,9 +93,7 @@ export function NotificationsTab({
     : subscriptions;
 
   const handleSaveTemplate = () => {
-    try {
-      localStorage.setItem(TEMPLATE_STORAGE_KEY, template);
-    } catch {
+    if (!writeStorage(TEMPLATE_STORAGE_KEY, template)) {
       window.alert('양식을 저장하지 못했습니다. 브라우저 저장소 설정을 확인해 주세요.');
       return;
     }
