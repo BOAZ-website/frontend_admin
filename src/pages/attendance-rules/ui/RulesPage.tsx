@@ -470,7 +470,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                     }}
                     aria-invalid={Boolean(metadataErrors.name)}
                     aria-describedby="rule-settings-name-error"
-                    className={`mt-1.5 h-10 w-full rounded-sm border bg-white px-3 text-sm text-slate-900 outline-none transition-colors ${metadataErrors.name ? 'border-red-600' : 'border-slate-200'}`}
+                    className={`mt-1.5 h-10 w-full rounded-sm border bg-white px-3 text-sm text-slate-900 outline-none transition-colors ${metadataErrors.name ? 'border-red-600!' : 'border-slate-200'}`}
                   />
                   <FieldError id="rule-settings-name-error" error={metadataErrors.name} />
                 </div>
@@ -500,7 +500,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                         }}
                         aria-invalid={Boolean(metadataErrors.startDate)}
                         aria-describedby="rule-settings-start-error"
-                        className={`mt-1.5 h-10 w-full rounded-sm border bg-white px-2.5 text-sm text-slate-900 outline-none transition-colors ${metadataErrors.startDate ? 'border-red-600' : 'border-slate-200'}`}
+                        className={`mt-1.5 h-10 w-full rounded-sm border bg-white px-2.5 text-sm text-slate-900 outline-none transition-colors ${metadataErrors.startDate ? 'border-red-600!' : 'border-slate-200'}`}
                       />
                       <FieldError id="rule-settings-start-error" error={metadataErrors.startDate} />
                     </div>
@@ -522,7 +522,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                           }}
                           aria-invalid={Boolean(metadataErrors.endDate)}
                           aria-describedby="rule-settings-end-error"
-                          className={`mt-1.5 h-10 w-full rounded-sm border bg-white px-2.5 text-sm text-slate-900 outline-none transition-colors ${metadataErrors.endDate ? 'border-red-600' : 'border-slate-200'}`}
+                          className={`mt-1.5 h-10 w-full rounded-sm border bg-white px-2.5 text-sm text-slate-900 outline-none transition-colors ${metadataErrors.endDate ? 'border-red-600!' : 'border-slate-200'}`}
                         />
                         <FieldError id="rule-settings-end-error" error={metadataErrors.endDate} />
                       </div>
@@ -604,7 +604,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                       }}
                       aria-invalid={Boolean(newRuleErrors.name)}
                       aria-describedby="new-rule-name-error"
-                      className={`mt-1.5 h-9 w-full rounded-sm border bg-white px-3 text-sm font-normal text-slate-900 outline-none transition-colors ${newRuleErrors.name ? 'border-red-600' : 'border-slate-200 hover:border-slate-300'}`}
+                      className={`mt-1.5 h-9 w-full rounded-sm border bg-white px-3 text-sm font-normal text-slate-900 outline-none transition-colors ${newRuleErrors.name ? 'border-red-600!' : 'border-slate-200 hover:border-slate-300'}`}
                     />
                     <FieldError id="new-rule-name-error" error={newRuleErrors.name} />
                   </div>
@@ -625,7 +625,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                       }}
                       aria-invalid={Boolean(newRuleErrors.startDate)}
                       aria-describedby="new-rule-start-error"
-                      className={`mt-1.5 h-9 w-full rounded-sm border bg-white px-3 text-sm font-normal text-slate-900 outline-none transition-colors ${newRuleErrors.startDate ? 'border-red-600' : 'border-slate-200 hover:border-slate-300'}`}
+                      className={`mt-1.5 h-9 w-full rounded-sm border bg-white px-3 text-sm font-normal text-slate-900 outline-none transition-colors ${newRuleErrors.startDate ? 'border-red-600!' : 'border-slate-200 hover:border-slate-300'}`}
                     />
                     <FieldError id="new-rule-start-error" error={newRuleErrors.startDate} />
                   </div>

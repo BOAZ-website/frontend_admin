@@ -128,7 +128,7 @@ const FIELD_INPUT =
   'h-10 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-500 hover:border-slate-300';
 /** 형식이 틀린 입력칸(빨간 테두리). 아래 고치는 방법 안내는 FieldError가 보여 준다. */
 const FIELD_INPUT_ERROR =
-  'h-10 w-full rounded-sm border border-red-600 bg-white px-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-500';
+  'h-10 w-full rounded-sm border border-red-600! bg-white px-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-500';
 
 /** 출결 버튼 하나의 너비(px). 모든 출결 버튼은 값과 상관없이 같은 크기다. */
 const STATUS_BTN_WIDTH = 64;
