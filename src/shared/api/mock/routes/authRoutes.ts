@@ -17,7 +17,7 @@ import type { AuthSession } from '@/entities/auth/model/types';
 import { notFound } from '../queries';
 import { ApiError, type MockRoute } from '../router';
 import { clearSession, setSession } from '../session';
-import { readBody, requiredString } from '../validate';
+import { readBody, requiredPassword, requiredString } from '../validate';
 
 const invalidCredentials = () =>
   new ApiError(401, 'INVALID_CREDENTIALS', '아이디 또는 비밀번호가 맞지 않습니다.');
@@ -58,7 +58,7 @@ export const authRoutes: MockRoute[] = [
     summary: '로그인. 운영진·HOST 계정(admin.username·password). 틀리면 401 INVALID_CREDENTIALS',
     handler: ({ db, body }): AuthSession => {
       const data = readBody(body);
-      return logIn(db, requiredString(data, 'username').trim(), requiredString(data, 'password'));
+      return logIn(db, requiredString(data, 'username').trim(), requiredPassword(data, 'password'));
     },
   },
   {

@@ -8,6 +8,8 @@ import { passwordResetBlockReasonOf } from '@/entities/admin-account/model/passw
 import { useHostsPageData } from '@/pages/attendance-hosts/model/useHostsPageData';
 import { buildAccountDelivery } from '@/features/account-delivery/model/accountDeliveryMessages';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import { validatePassword } from '@/shared/lib/inputFormat';
+import { FieldError } from '@/shared/ui/field/FieldError';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { CreateButton } from '@/shared/ui/CreateButton';
@@ -27,8 +29,10 @@ const TRACK_FILTERS: readonly { value: TrackFilter; label: string }[] = [
   ...TRACKS.map((track) => ({ value: track, label: getTrackFilterLabel(track) })),
 ];
 
-/** 아이디 형식: 4~20자, 영문 소문자·숫자·밑줄(서버의 발급 검증과 같은 규칙). */
-const USERNAME_PATTERN = /^[a-z0-9_]{4,20}$/;
+/** 백엔드 아이디 길이 한도(ERD admin.username). 글자 종류는 제한하지 않는다. */
+const USERNAME_MAX_LENGTH = 255;
+type IssueField = 'team' | 'username' | 'password';
+type IssueErrors = Partial<Record<IssueField, string>>;
 const COPIED_NOTICE_MS = 2000;
 
 /** 표의 한 행: 진행 중인 그룹 하나와 그 현재 팀장, 팀장의 계정. */
@@ -124,7 +128,11 @@ export function HostsPage({
   const [isTeamMenuOpen, setIsTeamMenuOpen] = useState(false);
   const [formUsername, setFormUsername] = useState('');
   const [formPassword, setFormPassword] = useState('');
-  const [showRequiredErrors, setShowRequiredErrors] = useState(false);
+  const [issueErrors, setIssueErrors] = useState<IssueErrors>({});
+  /** 한 칸을 고치면 그 칸의 오류만 지운다. */
+  const clearIssueError = (field: IssueField) =>
+    setIssueErrors((prev) => ({ ...prev, [field]: undefined }));
+  const [newPasswordError, setNewPasswordError] = useState<string>();
   const issueTeamRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (showIssueCard) issueTeamRef.current?.focus();
@@ -168,7 +176,6 @@ export function HostsPage({
   const issuableRows = rowsByCategory[activeCategory].filter((row) => row.account === null);
   const selectedIssueRow = issuableRows.find((row) => row.teamId === formTeamId) ?? null;
   const categoryLabel = activeCategory === 'ADV' ? 'ADV' : '스터디';
-  const isUsernameValid = USERNAME_PATTERN.test(formUsername.trim());
 
   const copyToClipboard = async (text: string) => {
     try {
@@ -184,7 +191,7 @@ export function HostsPage({
     setFormTeamId('');
     setFormUsername('');
     setFormPassword('');
-    setShowRequiredErrors(false);
+    setIssueErrors({});
     setIsTeamMenuOpen(false);
     setShowIssueCard(true);
   };
@@ -192,9 +199,25 @@ export function HostsPage({
   const handleIssueAccount = async (event: React.FormEvent) => {
     event.preventDefault();
     const username = formUsername.trim();
-    const password = formPassword.trim();
-    if (!selectedIssueRow || !isUsernameValid || !password) {
-      setShowRequiredErrors(true);
+    // 비밀번호는 앞뒤 공백도 비밀번호의 일부라 지우지 않고 검사·전송한다.
+    const password = formPassword;
+    const found: IssueErrors = {};
+    if (!selectedIssueRow) found.team = '팀을 선택해 주세요.';
+    if (!username) found.username = '아이디를 입력해 주세요.';
+    if (!password) found.password = '비밀번호를 입력해 주세요.';
+    else {
+      const passwordError = validatePassword(password);
+      if (passwordError) found.password = passwordError;
+    }
+    setIssueErrors(found);
+    const firstInvalid = (['team', 'username', 'password'] as const).find((f) => found[f]);
+    if (firstInvalid || !selectedIssueRow) {
+      const ids = {
+        team: 'host-account-team',
+        username: 'host-username',
+        password: 'host-password',
+      };
+      if (firstInvalid) document.getElementById(ids[firstInvalid])?.focus();
       return;
     }
     try {
@@ -221,12 +244,21 @@ export function HostsPage({
   const openPasswordReset = (row: LeaderRow) => {
     setPasswordResetTarget(row);
     setNewPassword('');
+    setNewPasswordError(undefined);
   };
 
   const handleResetPassword = async (event: React.FormEvent) => {
     event.preventDefault();
     const account = passwordResetTarget?.account;
-    if (!passwordResetTarget || !account || !newPassword.trim()) return;
+    if (!passwordResetTarget || !account) return;
+    const passwordError = newPassword
+      ? validatePassword(newPassword)
+      : '새 비밀번호를 입력해 주세요.';
+    if (passwordError) {
+      setNewPasswordError(passwordError);
+      document.getElementById('new-host-password')?.focus();
+      return;
+    }
     if (!window.confirm(`${passwordResetTarget.name}님 계정의 비밀번호를 정말 재설정할까요?`)) {
       return;
     }
@@ -403,6 +435,8 @@ export function HostsPage({
                             disabled={issuableRows.length === 0}
                             aria-haspopup="listbox"
                             aria-expanded={isTeamMenuOpen}
+                            aria-invalid={Boolean(issueErrors.team)}
+                            aria-describedby="host-team-error"
                             onClick={() => setIsTeamMenuOpen((open) => !open)}
                             onKeyDown={(event) => {
                               if (event.key === 'Escape') setIsTeamMenuOpen(false);
@@ -432,6 +466,7 @@ export function HostsPage({
                                   aria-selected={row.teamId === formTeamId}
                                   onClick={() => {
                                     setFormTeamId(row.teamId);
+                                    clearIssueError('team');
                                     setIsTeamMenuOpen(false);
                                   }}
                                   className={`flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5 text-left text-xs transition-colors duration-150 last:border-b-0 hover:bg-slate-50 focus:bg-slate-50 ${
@@ -451,11 +486,7 @@ export function HostsPage({
                             </div>
                           )}
                         </div>
-                        {showRequiredErrors && !selectedIssueRow && (
-                          <span className="mt-1 block text-xs text-red-600">
-                            팀을 선택해 주세요.
-                          </span>
-                        )}
+                        <FieldError id="host-team-error" error={issueErrors.team} />
                       </div>
 
                       {/* 2. 팀장과 그 기수·부문: 고른 팀의 현재 팀장(바꾸려면 출결 관리에서 팀장을 바꾼다) */}
@@ -480,52 +511,55 @@ export function HostsPage({
 
                       {/* 3. 아이디·초기 비밀번호 */}
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <label className="block">
-                          <span className="mb-1 block text-xs font-semibold text-slate-500">
+                        <div>
+                          <label
+                            htmlFor="host-username"
+                            className="mb-1 block text-xs font-semibold text-slate-500"
+                          >
                             아이디
-                          </span>
+                          </label>
                           <input
+                            id="host-username"
                             type="text"
-                            required
                             autoComplete="off"
                             spellCheck={false}
+                            maxLength={USERNAME_MAX_LENGTH}
                             placeholder="예: host_study_c"
                             value={formUsername}
-                            onChange={(e) => setFormUsername(e.target.value)}
-                            aria-describedby="host-username-rule"
+                            onChange={(e) => {
+                              setFormUsername(e.target.value);
+                              clearIssueError('username');
+                            }}
+                            aria-invalid={Boolean(issueErrors.username)}
+                            aria-describedby="host-username-error"
                             className="h-9 w-full rounded-sm border border-slate-200 bg-white px-3 font-code text-xs text-slate-900 outline-none transition-colors"
                           />
-                          <span
-                            id="host-username-rule"
-                            className={`mt-1 block text-xs ${
-                              showRequiredErrors && !isUsernameValid
-                                ? 'text-red-600'
-                                : 'text-slate-500'
-                            }`}
+                          <FieldError id="host-username-error" error={issueErrors.username} />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="host-password"
+                            className="mb-1 block text-xs font-semibold text-slate-500"
                           >
-                            4~20자, 영문 소문자·숫자·밑줄(_)
-                          </span>
-                        </label>
-                        <label className="block">
-                          <span className="mb-1 block text-xs font-semibold text-slate-500">
                             초기 비밀번호
-                          </span>
+                          </label>
                           <input
+                            id="host-password"
                             type="text"
-                            required
                             autoComplete="off"
                             spellCheck={false}
                             placeholder="비밀번호 입력"
                             value={formPassword}
-                            onChange={(e) => setFormPassword(e.target.value)}
+                            onChange={(e) => {
+                              setFormPassword(e.target.value);
+                              clearIssueError('password');
+                            }}
+                            aria-invalid={Boolean(issueErrors.password)}
+                            aria-describedby="host-password-error"
                             className="h-9 w-full rounded-sm border border-slate-200 bg-white px-3 font-code text-xs text-slate-900 outline-none transition-colors"
                           />
-                          {showRequiredErrors && !formPassword.trim() && (
-                            <span className="mt-1 block text-xs text-red-600">
-                              비밀번호를 입력해 주세요.
-                            </span>
-                          )}
-                        </label>
+                          <FieldError id="host-password-error" error={issueErrors.password} />
+                        </div>
                       </div>
                     </div>
 
@@ -676,6 +710,7 @@ export function HostsPage({
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-xs animate-in fade-in duration-150"
         >
           <form
+            noValidate
             onSubmit={handleResetPassword}
             className="w-full max-w-sm overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_24px_60px_-18px_rgba(15,23,42,0.38)]"
           >
@@ -703,20 +738,24 @@ export function HostsPage({
                 <input
                   id="new-host-password"
                   type="text"
-                  required
                   autoFocus
                   autoComplete="off"
                   spellCheck={false}
                   placeholder="새 비밀번호 직접 입력"
                   value={newPassword}
-                  onChange={(event) => setNewPassword(event.target.value)}
+                  onChange={(event) => {
+                    setNewPassword(event.target.value);
+                    setNewPasswordError(undefined);
+                  }}
+                  aria-invalid={Boolean(newPasswordError)}
+                  aria-describedby="new-host-password-error"
                   className="w-full rounded-sm border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-800 outline-none transition-all focus:bg-white"
                 />
+                <FieldError id="new-host-password-error" error={newPasswordError} />
               </div>
               <button
                 type="submit"
-                disabled={!newPassword.trim()}
-                className="w-full rounded-sm border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 shadow-2xs transition-colors hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                className="w-full rounded-sm border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 shadow-2xs transition-colors hover:border-slate-400 hover:bg-slate-50 cursor-pointer"
               >
                 비밀번호 재생성
               </button>

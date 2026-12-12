@@ -2,6 +2,8 @@
  * 요청 본문·쿼리 검증. 백엔드가 400으로 거절할 입력을 임시 API에서도 똑같이 거절해,
  * 화면이 오류 처리 경로를 미리 갖추도록 한다.
  */
+import { PASSWORD_ERROR, validatePassword } from '@/shared/lib/inputFormat';
+
 import { ApiError } from './router';
 
 export type Body = Readonly<Record<string, unknown>>;
@@ -22,6 +24,42 @@ export function requiredString(body: Body, key: string): string {
     throw badRequest(`${key} 값이 필요합니다.`);
   }
   return value.trim();
+}
+
+/**
+ * 새로 정하는 비밀번호. 앞뒤 공백도 비밀번호의 일부라 지우지 않고, 백엔드 규칙(`validatePassword`)에 맞지 않으면
+ * 400 INVALID_INPUT_VALUE로 거절한다. 보내지 않았거나 빈 값이면 undefined다(필수 여부는 부르는 쪽이 정한다).
+ */
+export function optionalNewPassword(body: Body, key: string): string | undefined {
+  const value = body[key];
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value !== 'string') throw badRequest(`${key} 값은 문자열이어야 합니다.`);
+  if (validatePassword(value)) throw badRequest(PASSWORD_ERROR);
+  return value;
+}
+
+/** 필수인 새 비밀번호. 비어 있으면 400, 규칙에 맞지 않아도 400이다. */
+export function requiredNewPassword(body: Body, key: string): string {
+  const value = optionalNewPassword(body, key);
+  if (value === undefined) throw badRequest(`${key} 값이 필요합니다.`);
+  return value;
+}
+
+/**
+ * 로그인·현재 비밀번호 확인에서 받는 비밀번호. 새 비밀번호(`optionalNewPassword`)와 같이 앞뒤 공백을 지우지 않고 그대로 비교한다.
+ * 규칙 검사는 하지 않는다(예전에 정한 값을 확인할 뿐이다). 보내지 않았거나 빈 값이면 undefined다.
+ */
+export function optionalPassword(body: Body, key: string): string | undefined {
+  const value = body[key];
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value !== 'string') throw badRequest(`${key} 값은 문자열이어야 합니다.`);
+  return value;
+}
+
+export function requiredPassword(body: Body, key: string): string {
+  const value = optionalPassword(body, key);
+  if (value === undefined) throw badRequest(`${key} 값이 필요합니다.`);
+  return value;
 }
 
 export function optionalString(body: Body, key: string): string | undefined {

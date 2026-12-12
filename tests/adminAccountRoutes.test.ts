@@ -226,6 +226,54 @@ test('본인 비밀번호는 현재 비밀번호가 맞아야 바뀐다', async 
   );
 });
 
+test('새 비밀번호가 규칙에 맞지 않으면 400 INVALID_INPUT_VALUE이고 비밀번호가 바뀌지 않는다', async () => {
+  const { call, loginAs } = await setup();
+  loginAs(7);
+  const change = (newPassword: string) =>
+    call('PATCH', '/api/v1/admin/accounts/7/password', {
+      current_password: 'Boaz!2026',
+      new_password: newPassword,
+    });
+
+  // 7자, 숫자 없음, 영문 없음, 특수문자 없음, 허용 목록 밖의 특수문자뿐
+  for (const value of ['Boaz!20', 'Boazboaz!', '12345678!', 'Boaz2026', 'Boaz2026~']) {
+    expectApiError(() => change(value), 400, 'INVALID_INPUT_VALUE');
+  }
+  // 앞뒤 공백은 지우지 않고 비밀번호의 일부로 받는다.
+  assert.deepEqual(change(' Boaz!2030 '), { status: 200, data: null });
+});
+
+test('새 운영진 지정·운영진 추가의 초기 비밀번호와 기존 운영진의 비밀번호 변경도 규칙을 검사한다', async () => {
+  const { db, call } = await setup();
+
+  expectApiError(
+    () =>
+      call('PUT', '/api/v1/admin/operators/u_28_11', {
+        teamName: '기획팀',
+        username: 'boaz_weak_1',
+        password: 'weakpw',
+      }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+  expectApiError(
+    () => call('POST', '/api/v1/admin/accounts', { ...NEW_ACCOUNT, password: 'weakpw' }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+  assert.equal(accountOf(call, 'u_28_11'), undefined);
+  assert.equal(clubRoleOf(db, 'u_28_11'), 'MEMBER');
+
+  // 기존 운영진은 비밀번호를 생략하면 바꾸지 않고, 보냈는데 규칙에 어긋나면 400이다.
+  call('PUT', '/api/v1/admin/operators/u_26_17', { teamName: '디자인팀' });
+  expectApiError(
+    () =>
+      call('PUT', '/api/v1/admin/operators/u_26_17', { teamName: '디자인팀', password: 'weak' }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+});
+
 test('운영진 계정의 이름·기수·부문은 회원 정보에서 오고, 회원 정보를 고치면 그대로 반영된다', async () => {
   const { db, call } = await setup();
   const [master] = call<AdminAccount[]>('GET', '/api/v1/admin/accounts');

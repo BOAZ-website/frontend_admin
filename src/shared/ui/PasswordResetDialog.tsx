@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
+import { validatePassword } from '@/shared/lib/inputFormat';
 import { useDialogKeyboard } from '@/shared/lib/useDialogKeyboard';
+import { FieldError } from '@/shared/ui/field/FieldError';
 
 interface PasswordResetDialogProps {
   onClose: () => void;
@@ -16,13 +18,20 @@ interface PasswordResetDialogProps {
  */
 export function PasswordResetDialog({ onClose, onSubmit }: PasswordResetDialogProps) {
   const [newPassword, setNewPassword] = useState('');
+  const [error, setError] = useState<string>();
   // Escape는 창 안 빈 곳을 눌러 포커스가 빠져도 받고, Tab 포커스는 창 안에서만 돈다.
   const panelRef = useRef<HTMLFormElement>(null);
   useDialogKeyboard(panelRef, onClose);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!newPassword.trim()) return;
+    // 비밀번호는 앞뒤 공백도 그대로 검사하고 보낸다.
+    const found = newPassword ? validatePassword(newPassword) : '새 비밀번호를 입력해 주세요.';
+    if (found) {
+      setError(found);
+      document.getElementById('password-reset-input')?.focus();
+      return;
+    }
     onSubmit(newPassword);
   };
 
@@ -36,6 +45,7 @@ export function PasswordResetDialog({ onClose, onSubmit }: PasswordResetDialogPr
       <form
         ref={panelRef}
         onSubmit={submit}
+        noValidate
         className="w-full max-w-sm overflow-hidden rounded-md border border-slate-200 bg-white shadow-[0_24px_60px_-18px_rgba(15,23,42,0.38)]"
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
@@ -62,20 +72,24 @@ export function PasswordResetDialog({ onClose, onSubmit }: PasswordResetDialogPr
             <input
               id="password-reset-input"
               type="text"
-              required
               autoFocus
               autoComplete="off"
               spellCheck={false}
               placeholder="새 비밀번호 직접 입력"
               value={newPassword}
-              onChange={(event) => setNewPassword(event.target.value)}
+              onChange={(event) => {
+                setNewPassword(event.target.value);
+                setError(undefined);
+              }}
+              aria-invalid={Boolean(error)}
+              aria-describedby="password-reset-error"
               className="w-full rounded-sm border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-800 outline-none transition-all focus:bg-white"
             />
+            <FieldError id="password-reset-error" error={error} />
           </div>
           <button
             type="submit"
-            disabled={!newPassword.trim()}
-            className="w-full rounded-sm border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 shadow-2xs transition-colors hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+            className="w-full rounded-sm border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 shadow-2xs transition-colors hover:border-slate-400 hover:bg-slate-50 cursor-pointer"
           >
             비밀번호 재생성
           </button>
