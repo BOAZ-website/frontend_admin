@@ -81,7 +81,7 @@ src/shared/ui/
 | 묶음 토글 | `tabs/SegmentedToggle.tsx`(2026-12-11 추가) | 4 (출결 방학·학기 전환, FAQ 분류, 리크루팅 공고 문항 분류·미리보기 트랙) | 그대로 | 완료(#140, #141). 출결 화면 안에 직접 그리던 토글을 꺼낸 것이라 모양은 같음 |
 | 분할 화면 | `SplitView.tsx` | 4 | `split-view/` | 대기 |
 | 읽기 실패 안내 | `DataLoadFailedNotice.tsx`, `widgets/page-loading/` | 1 | `status/` | 대기 |
-| 빈 상태 안내 | `empty/EmptyState.tsx`(2026-12-12 추가) | 17 | 그대로 | 완료(#175). 6-5절 "빈 상태" |
+| 빈 상태 안내 | `empty/EmptyState.tsx`(2026-12-12 추가) | 18 | 그대로 | 완료(#175). 6-5절 "빈 상태" |
 | 쓰는 곳 없음 | `SectionCard.tsx`, `CardHeader.tsx`, `Tag.tsx` | 0 | 지울지 결정 | 결정 필요 |
 | 글자 버튼 묶음 | `Btn.tsx` | 3 (리크루팅 공고) | `button/` | 대기. #141에서 모서리를 `rounded-sm`으로, 그림자를 없애고 위험 버튼을 흰 바탕 `red-600` 글자로 맞춤 |
 
@@ -340,13 +340,15 @@ const columns: DataTableColumn<RosterRow>[] = [
 | --- | --- | --- | --- |
 | 처음부터 등록된 항목이 없음 | `first` | 점선 상자(`border-dashed border-slate-300`, `rounded-md`, 흰 바탕, `px-6 py-14`), 가운데 정렬. 제목 `text-sm` semibold `slate-700`, 보조 문장 `text-xs` `slate-500`. 다음 행동이 있으면 버튼 1개(`action`, 흰 바탕 `slate-200` 테두리 `rounded-sm` `text-xs` semibold) | 화면이나 패널 전체가 빔 |
 | 검색·필터 결과가 없음 | `filtered` | 테두리 없이 `Search` 아이콘(28px `slate-300`), 제목, 보조 문장, "조건 초기화" 버튼. `onReset`이 반드시 있어야 함 | 조건을 걸어 목록·표가 빔 |
-| 목록 안 작은 묶음이 빔 | `group` | 상자 없이 `text-xs` `slate-500` 한 줄 | 부문별·묶음별 목록의 빈 묶음 |
-| 표 안이 빔 | `table` | 칸 안 내용만: `py-6` `text-sm` `slate-500` 가운데 | `DataTable`의 `empty`나 직접 그린 표의 빈 줄 |
+| 목록 안 작은 묶음이 빔 | `group` | 상자 없이 `text-xs` `slate-500` 한 줄. 왼쪽 정렬(바로 위 묶음 제목과 줄을 맞춤) | 부문별·묶음별 목록의 빈 묶음 |
+| 표 안이 빔 | `table` | 내용만: `py-6` `text-sm` `slate-500` 가운데 | `DataTable`의 `empty`나 직접 그린 표의 빈 줄, 테두리 상자 안(FAQ 표, 아카이빙 목록) |
 
 - 색은 `slate`만 쓴다. 오류 색과 `role`은 두지 않는다(실패가 아니라 정상 상태).
 - 표 안은 칸(`<td colSpan>`)을 쓰는 쪽이 만들고 이 조각은 내용만 그린다. `DataTable`은 `empty`가 있고 줄이 없으면 열 전체를 덮는 칸을 만들어 그 안에 `empty`를 넣는다. 그러니 `empty`에는 `<EmptyState variant="table" />`를 넘기고, `<td>`를 또 넣지 않는다.
 - 문구: 처음부터 없음은 "등록된 ○○이/가 없습니다.", 검색·필터 결과는 "조건에 맞는 ○○이/가 없습니다."로, 끝에 마침표를 항상 붙인다. 조사 이/가는 ○○의 받침에 맞춘다. 보조 문장도 마침표로 끝낸다.
 - 같은 화면에 같은 빈 상태가 두 번 나오면(왼쪽 목록과 오른쪽 작업 패널) 작업 패널에 `first`를, 목록에는 `group` 한 줄만 둔다.
+- 점선 상자(`first`)를 테두리 있는 상자 안에 넣지 않는다(테두리가 겹침). 테두리 상자 안에서 처음부터 비면 `table`을 쓴다.
+- 조건이 하나도 걸리지 않았는데 `filtered`를 쓰지 않는다(초기화할 것이 없음). 조건이 걸렸는지로 `filtered`와 `first`·`table`을 나눈다.
 - 아이콘은 `filtered`의 `Search`만 둔다. 화면마다 다른 아이콘을 얹지 않는다.
 
 ### 6-6. 표

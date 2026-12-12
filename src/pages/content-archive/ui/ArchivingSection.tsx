@@ -185,7 +185,7 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
               onReset={resetFilters}
             />
           ) : (
-            <EmptyState variant="first" title="등록된 아카이빙 항목이 없습니다." />
+            <EmptyState variant="table" title="등록된 아카이빙 항목이 없습니다." />
           )}
         </div>
       ) : (

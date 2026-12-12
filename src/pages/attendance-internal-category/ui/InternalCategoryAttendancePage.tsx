@@ -3148,7 +3148,9 @@ export function InternalCategoryAttendancePage({
 
             {/* Table Container: 상단 모서리 깨짐 없는 깔끔한 솔리드 라운드 박스 */}
             {isTableEmpty ? (
-              <EmptyState variant="first" title="등록된 출결 기록이 없습니다." />
+              <div className="flex min-h-[50vh] flex-col justify-center">
+                <EmptyState variant="first" title="등록된 출결 기록이 없습니다." />
+              </div>
             ) : (
               <div className="rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
                 <div ref={tableContainerRef} className="overflow-x-auto select-none relative">
@@ -5341,7 +5343,7 @@ export function InternalCategoryAttendancePage({
                 )}
                 <ul className="max-h-56 divide-y divide-slate-100 overflow-y-auto">
                   {(studyMembers?.[teamSettingsTeamId] ?? []).length === 0 && (
-                    <li className="px-3 py-6 text-center">
+                    <li>
                       <EmptyState variant="group" title="등록된 팀원이 없습니다." />
                     </li>
                   )}

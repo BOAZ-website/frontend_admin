@@ -704,7 +704,7 @@ export function FaqSection() {
                   onReset={resetFilters}
                 />
               ) : (
-                <EmptyState variant="first" title="등록된 FAQ가 없습니다." />
+                <EmptyState variant="table" title="등록된 FAQ가 없습니다." />
               )
             ) : (
               <div className="divide-y divide-slate-200">

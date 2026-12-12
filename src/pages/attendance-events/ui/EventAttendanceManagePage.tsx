@@ -896,6 +896,12 @@ export function EventAttendanceManagePage({
       ? attendStatusFilter
       : 'ALL';
 
+  const isAttendeeFiltered =
+    attendeeSearch !== '' ||
+    activeTermFilter !== 'ALL' ||
+    activeCategoryFilter !== 'ALL' ||
+    activeStatusFilter !== 'ALL';
+
   const filteredAttendees = currentEventAttendees.filter((a) => {
     if (isConferenceEvent && sheetOf(a) !== conferenceSheet) {
       return false;
@@ -2740,7 +2746,21 @@ export function EventAttendanceManagePage({
                           (isMemoHidden ? 3 : 4) + statusColumns.length + eventExtraCols.length
                         }
                       >
-                        <EmptyState variant="table" title="조건에 맞는 참가자가 없습니다." />
+                        {isAttendeeFiltered ? (
+                          <EmptyState
+                            variant="filtered"
+                            title="조건에 맞는 참가자가 없습니다."
+                            onReset={() => {
+                              setAttendeeSearch('');
+                              setTermFilter('ALL');
+                              setAttendeeCategoryFilter('ALL');
+                              setAttendStatusFilter('ALL');
+                              setFocusedIndex(0);
+                            }}
+                          />
+                        ) : (
+                          <EmptyState variant="table" title="등록된 참가자가 없습니다." />
+                        )}
                       </td>
                     </tr>
                   ) : (

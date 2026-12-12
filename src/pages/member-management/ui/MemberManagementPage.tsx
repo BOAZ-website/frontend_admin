@@ -284,6 +284,13 @@ export function MemberManagementPage() {
     [filter, isPagedSheet, members, pageMembers, sheet],
   );
 
+  // 기수 페이지 명단은 기수를 따로 거르지 않으므로(term: 'ALL') 기수 선택은 조건으로 세지 않는다.
+  const isMemberFiltered =
+    filter.query.trim() !== '' ||
+    filter.track !== 'ALL' ||
+    filter.status !== 'ALL' ||
+    (!isPagedSheet && filter.term !== 'ALL');
+
   // 다른 화면에서 지정해 들어온 사람의 행이 그려지면(기수 페이지를 읽은 뒤) 그 행으로 옮겨 잠깐 표시한다.
   useEffect(() => {
     if (scrollTargetId === null) return;
@@ -701,11 +708,15 @@ export function MemberManagementPage() {
                 ) : tableStatus === 'ready' && filteredMembers.length === 0 ? (
                   <tr>
                     <td colSpan={columnCount}>
-                      <EmptyState
-                        variant="filtered"
-                        title="조건에 맞는 동아리원이 없습니다."
-                        onReset={() => setFilter(EMPTY_FILTER)}
-                      />
+                      {isMemberFiltered ? (
+                        <EmptyState
+                          variant="filtered"
+                          title="조건에 맞는 동아리원이 없습니다."
+                          onReset={() => setFilter(EMPTY_FILTER)}
+                        />
+                      ) : (
+                        <EmptyState variant="table" title="등록된 동아리원이 없습니다." />
+                      )}
                     </td>
                   </tr>
                 ) : (
