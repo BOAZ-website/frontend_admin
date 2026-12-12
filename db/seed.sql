@@ -1773,13 +1773,13 @@ INSERT INTO audit_log (occurred_at, actor_admin_id, actor_user_id, actor_role, a
 
 -- ─────────────────────────── 리크루팅 ───────────────────────────
 -- 28기 공고(1번)에는 문항 6개와 지원자 3명이 있고, 27기 공고(2번)에는 문항·지원자가 없다(삭제할 수 있는 공고).
--- 홍보 책자(brochure_url)는 열리는 예시 PDF가 없어 비워 둔다(화면에는 '홍보 책자 미등록').
+-- 홍보 책자(brochure_url)는 실제 운영처럼 구글 드라이브 공유 링크 형식의 예시 주소를 넣는다(열리는 파일은 없음).
 INSERT INTO recruitment (id, term, start_date, end_date, schedule, brochure_url) VALUES
   (1, 28, '2026-08-01T00:00:00', '2026-08-25T23:59:59',
-   '[{"step":"서류 접수","startDate":"2026-08-01","endDate":"2026-08-25"},{"step":"1차 서류 발표","startDate":"2026-08-28","endDate":"2026-08-28"},{"step":"2차 면접 전형","startDate":"2026-08-30","endDate":"2026-09-02"},{"step":"최종 합격자 발표","startDate":"2026-09-04","endDate":"2026-09-04"}]',
-   NULL),
+   '[{"step":"서류 모집","start":"2026-08-01","end":"2026-08-25","sequence":1},{"step":"서류 합격 발표","start":"2026-08-28","end":"2026-08-28","sequence":2},{"step":"면접","start":"2026-08-30","end":"2026-09-02","sequence":3},{"step":"최종 합격 발표","start":"2026-09-04","end":"2026-09-04","sequence":4},{"step":"OT","start":"2026-09-18","end":"2026-09-18","sequence":5},{"step":"컨퍼런스","start":"2026-10-02","end":"2026-10-02","sequence":6}]',
+   'https://drive.google.com/file/d/1BoAz28BrochureExampleFileId0000/view?usp=sharing'),
   (2, 27, '2026-01-05T00:00:00', '2026-01-28T23:59:59',
-   '[{"step":"서류 접수","startDate":"2026-01-05","endDate":"2026-01-28"},{"step":"1차 서류 발표","startDate":"2026-01-31","endDate":"2026-01-31"},{"step":"2차 면접 전형","startDate":"2026-02-02","endDate":"2026-02-05"},{"step":"최종 합격자 발표","startDate":"2026-02-07","endDate":"2026-02-07"}]',
+   '[{"step":"서류 모집","start":"2026-01-05","end":"2026-01-28","sequence":1},{"step":"서류 합격 발표","start":"2026-01-31","end":"2026-01-31","sequence":2},{"step":"면접","start":"2026-02-02","end":"2026-02-05","sequence":3},{"step":"최종 합격 발표","start":"2026-02-07","end":"2026-02-07","sequence":4},{"step":"OT","start":"2026-02-21","end":"2026-02-21","sequence":5},{"step":"컨퍼런스","start":"2026-03-07","end":"2026-03-07","sequence":6}]',
    NULL);
 
 INSERT INTO application_question (id, recruitment_id, label, category, type, content, description, limit_length, metadata, order_num, is_required) VALUES

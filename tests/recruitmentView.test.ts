@@ -8,36 +8,39 @@ import {
   moveQuestionChanges,
   nextOrderNum,
   periodUpdateOf,
-  recruitmentStatusOf,
   scheduleStepsOf,
+  stepDatesOf,
+  missingBeforeOpenOf,
+  EXTRA_STEPS,
+  stepDatesErrors,
+  rangeError,
+  buildSchedule,
+  recruitmentStatusOf,
+  isSingleDayStep,
   syncDocumentStep,
   toDateTime,
 } from '../src/pages/recruiting-manage/model/recruitmentView';
 import { kstDateTime } from '../src/shared/lib/date';
-
-const period = { start_date: '2026-12-01T00:00:00', end_date: '2026-12-20T23:59:59' };
-
-test('공고 상태는 접수 기간과 지금 시각으로 정해지고, 시작·마감 시각 자체는 진행 중이다', () => {
-  assert.equal(recruitmentStatusOf(period, '2026-11-30T23:59:59'), 'UPCOMING');
-  assert.equal(recruitmentStatusOf(period, '2026-12-01T00:00:00'), 'ACTIVE');
-  assert.equal(recruitmentStatusOf(period, '2026-12-20T23:59:59'), 'ACTIVE');
-  assert.equal(recruitmentStatusOf(period, '2026-12-21T00:00:00'), 'CLOSED');
-});
 
 test('날짜에 시작은 0시, 마감은 23시 59분 59초를 붙인다', () => {
   assert.equal(toDateTime('2026-12-01', 'start'), '2026-12-01T00:00:00');
   assert.equal(toDateTime('2026-12-20', 'end'), '2026-12-20T23:59:59');
 });
 
-test('전형 일정은 단계 이름과 두 날짜가 모두 문자열인 항목만 쓴다', () => {
+test('전형 일정은 공식 사이트 모양(step·start·sequence, end는 없어도 됨)인 항목만 sequence 순서로 쓴다', () => {
   const steps = scheduleStepsOf([
-    { step: '서류 접수', startDate: '2026-12-01', endDate: '2026-12-20' },
-    { step: '면접', startDate: '2026-12-27' },
+    { step: '면접', start: '2026-12-27', sequence: 3 },
+    { step: '서류 모집', start: '2026-12-01', end: '2026-12-20', sequence: 1 },
+    { step: '옛 모양', startDate: '2026-12-01', endDate: '2026-12-20' },
+    { step: '순서 없음', start: '2026-12-01' },
     'text',
     null,
   ]);
 
-  assert.deepEqual(steps, [{ step: '서류 접수', startDate: '2026-12-01', endDate: '2026-12-20' }]);
+  assert.deepEqual(steps, [
+    { step: '서류 모집', start: '2026-12-01', end: '2026-12-20', sequence: 1 },
+    { step: '면접', start: '2026-12-27', sequence: 3 },
+  ]);
 });
 
 const text = (
@@ -113,21 +116,21 @@ test('공고 수정은 날짜를 바꾼 쪽의 일시만 보내, 그대로 둔 �
   });
 });
 
-test('접수 기간을 바꾸면 서류 접수 단계의 날짜만 바뀌고 그 항목의 다른 키는 남는다', () => {
+test('접수 기간을 바꾸면 서류 모집 단계의 날짜만 바뀌고 그 항목의 다른 키는 남는다', () => {
   const schedule = [
-    { step: '서류 접수', startDate: '2027-01-04', endDate: '2027-01-28', note: 'a' },
+    { step: '서류 모집', start: '2027-01-04', end: '2027-01-28', sequence: 1, note: 'a' },
   ];
   assert.deepEqual(syncDocumentStep(schedule, '2027-01-04', '2027-01-29'), [
-    { step: '서류 접수', startDate: '2027-01-04', endDate: '2027-01-29', note: 'a' },
+    { step: '서류 모집', start: '2027-01-04', end: '2027-01-29', sequence: 1, note: 'a' },
   ]);
 });
 
-test('서류 접수가 아닌 단계와 모양이 다른 항목은 순서와 내용 그대로 보존한다', () => {
-  const interview = { step: '2차 면접 전형', startDate: '2027-02-01', endDate: '2027-02-03' };
+test('서류 모집이 아닌 단계와 모양이 다른 항목은 순서와 내용 그대로 보존한다', () => {
+  const interview = { step: '면접', start: '2027-02-01', end: '2027-02-03', sequence: 3 };
   const odd = { title: '모양이 다른 항목' };
   const schedule = [
     odd,
-    { step: '서류 접수', startDate: '2027-01-04', endDate: '2027-01-28' },
+    { step: '서류 모집', start: '2027-01-04', end: '2027-01-28', sequence: 1 },
     'text',
     interview,
   ];
@@ -136,27 +139,28 @@ test('서류 접수가 아닌 단계와 모양이 다른 항목은 순서와 내
   assert.equal(result[2], 'text');
   assert.equal(result[3], interview);
   assert.deepEqual(result[1], {
-    step: '서류 접수',
-    startDate: '2027-01-05',
-    endDate: '2027-01-30',
+    step: '서류 모집',
+    start: '2027-01-05',
+    end: '2027-01-30',
+    sequence: 1,
   });
 });
 
-test('서류 접수 단계가 없으면 만들지 않고, 원본 배열과 항목은 바꾸지 않는다', () => {
-  const interview = { step: '2차 면접 전형', startDate: '2027-02-01', endDate: '2027-02-03' };
+test('서류 모집 단계가 없으면 만들지 않고, 원본 배열과 항목은 바꾸지 않는다', () => {
+  const interview = { step: '면접', start: '2027-02-01', end: '2027-02-03', sequence: 3 };
   assert.deepEqual(syncDocumentStep([interview], '2027-01-04', '2027-01-29'), [interview]);
   assert.deepEqual(syncDocumentStep([], '2027-01-04', '2027-01-29'), []);
 
-  const original = [{ step: '서류 접수', startDate: '2027-01-04', endDate: '2027-01-28' }];
+  const original = [{ step: '서류 모집', start: '2027-01-04', end: '2027-01-28', sequence: 1 }];
   const result = syncDocumentStep(original, '2027-01-04', '2027-01-29');
   assert.notEqual(result, original);
-  assert.equal(original[0].endDate, '2027-01-28');
+  assert.equal(original[0].end, '2027-01-28');
 });
 
-test('공고 수정은 접수 기간이 바뀐 때만 서류 접수를 맞춘 전형 일정을 함께 보낸다', () => {
+test('공고 수정은 접수 기간이 바뀐 때만 서류 모집을 맞춘 전형 일정을 함께 보낸다', () => {
   const schedule = [
-    { step: '서류 접수', startDate: '2027-01-04', endDate: '2027-01-28' },
-    { step: '2차 면접 전형', startDate: '2027-02-01', endDate: '2027-02-03' },
+    { step: '서류 모집', start: '2027-01-04', end: '2027-01-28', sequence: 1 },
+    { step: '면접', start: '2027-02-01', end: '2027-02-03', sequence: 3 },
   ];
   const original = { start_date: '2027-01-04T00:00:00', end_date: '2027-01-28T23:59:59', schedule };
 
@@ -164,10 +168,181 @@ test('공고 수정은 접수 기간이 바뀐 때만 서류 접수를 맞춘 �
   assert.deepEqual(periodUpdateOf(original, '2027-01-04', '2027-01-29'), {
     start_date: '2027-01-04T00:00:00',
     end_date: '2027-01-29T23:59:59',
-    schedule: [{ step: '서류 접수', startDate: '2027-01-04', endDate: '2027-01-29' }, schedule[1]],
+    schedule: [
+      { step: '서류 모집', start: '2027-01-04', end: '2027-01-29', sequence: 1 },
+      schedule[1],
+    ],
   });
   assert.equal(
     Object.hasOwn(periodUpdateOf(undefined, '2027-01-04', '2027-01-29'), 'schedule'),
     false,
+  );
+});
+
+test('저장된 일정에서 단계별 날짜를 채우고, 하루짜리 단계와 없는 단계의 끝일은 빈 칸이다', () => {
+  const dates = stepDatesOf([
+    { step: '서류 모집', start: '2027-01-04', end: '2027-01-28', sequence: 1 },
+    { step: '면접', start: '2027-02-01', end: '2027-02-03', sequence: 3 },
+    { step: 'OT', start: '2027-02-20', end: '2027-02-20', sequence: 5 },
+    { step: '컨퍼런스', start: '2027-03-06', sequence: 6 },
+  ]);
+  assert.deepEqual(dates['면접'], { start: '2027-02-01', end: '2027-02-03' });
+  assert.deepEqual(dates.OT, { start: '2027-02-20', end: '' });
+  assert.deepEqual(dates['컨퍼런스'], { start: '2027-03-06', end: '' });
+  assert.deepEqual(dates['서류 합격 발표'], { start: '', end: '' });
+});
+
+test('하루짜리 단계에 저장된 기간은 종료일을 버리고, 면접만 기간으로 남긴다', () => {
+  const dates = stepDatesOf([
+    { step: '면접', start: '2027-02-01', end: '2027-02-03', sequence: 3 },
+    { step: 'OT', start: '2027-02-20', end: '2027-02-21', sequence: 5 },
+  ]);
+  assert.deepEqual(dates.OT, { start: '2027-02-20', end: '' });
+  assert.deepEqual(dates['면접'], { start: '2027-02-01', end: '2027-02-03' });
+  assert.equal(isSingleDayStep('서류 합격 발표'), true);
+  assert.equal(isSingleDayStep('면접'), false);
+});
+
+test('단계 끝일이 시작일보다 빠르거나 시작일 없이 끝일만 있으면 그 단계에 오류를 단다', () => {
+  const dates = stepDatesOf([]);
+  assert.deepEqual(stepDatesErrors(dates), {});
+  assert.deepEqual(
+    stepDatesErrors({
+      ...dates,
+      OT: { start: '', end: '2027-02-20' },
+      면접: { start: '2027-02-03', end: '2027-02-01' },
+    }),
+    {
+      면접: { message: '시작일 이후여야 합니다.', target: 'end' },
+      OT: { message: '날짜를 입력해 주세요.', target: 'start' },
+    },
+  );
+});
+
+test('필수 기간은 빈 칸을 각각 알리고, 두 칸이 모두 비면 한 문구로 알린다', () => {
+  assert.equal(rangeError('2027-01-05', '2027-01-28', true), null);
+  assert.equal(rangeError('2027-01-05', '2027-01-05', true), null);
+  assert.equal(rangeError('', '', true)?.target, 'both');
+  assert.deepEqual(rangeError('', '2027-01-28', true), {
+    message: '날짜를 입력해 주세요.',
+    target: 'start',
+  });
+  assert.deepEqual(rangeError('2027-01-05', '', true), {
+    message: '날짜를 입력해 주세요.',
+    target: 'end',
+  });
+  assert.equal(rangeError('2027-01-28', '2027-01-05', true)?.target, 'end');
+});
+
+test('종료일이 시작일보다 앞서면 마지막으로 고친 칸에 오류를 단다', () => {
+  assert.deepEqual(rangeError('2027-01-28', '2027-01-05', true, 'start'), {
+    message: '종료일 이전이어야 합니다.',
+    target: 'start',
+  });
+  assert.deepEqual(rangeError('2027-01-28', '2027-01-05', true, 'end'), {
+    message: '시작일 이후여야 합니다.',
+    target: 'end',
+  });
+  const dates = stepDatesOf([]);
+  assert.equal(
+    stepDatesErrors(
+      { ...dates, 면접: { start: '2027-02-05', end: '2027-02-02' } },
+      { 면접: 'start' },
+    ).면접?.target,
+    'start',
+  );
+});
+
+test('필수가 아닌 기간은 비우거나 종료일만 비워도 된다', () => {
+  assert.equal(rangeError('', '', false), null);
+  assert.equal(rangeError('2027-02-03', '', false), null);
+  assert.equal(rangeError('', '2027-02-05', false)?.target, 'start');
+});
+
+test('전형 일정은 서류 모집과 날짜를 넣은 단계만 공식 순서로 번호를 매기고, 창이 모르는 항목은 뒤에 남긴다', () => {
+  const dates = stepDatesOf([]);
+  const odd = { title: '모양이 다른 항목' };
+  const original = [
+    { step: '서류 모집', start: '2027-01-01', end: '2027-01-02', sequence: 1 },
+    { step: '면접', start: '2027-01-10', sequence: 2 },
+    { step: '수료식', start: '2027-06-30', sequence: 3 },
+    odd,
+  ];
+  const schedule = buildSchedule(original, '2027-01-04', '2027-01-28', {
+    ...dates,
+    OT: { start: '2027-02-20', end: '2027-02-20' },
+    면접: { start: '2027-02-01', end: '2027-02-03' },
+  });
+  assert.deepEqual(schedule, [
+    { step: '서류 모집', start: '2027-01-04', end: '2027-01-28', sequence: 1 },
+    { step: '면접', start: '2027-02-01', end: '2027-02-03', sequence: 2 },
+    { step: 'OT', start: '2027-02-20', sequence: 3 },
+    { step: '수료식', start: '2027-06-30', sequence: 4 },
+    odd,
+  ]);
+});
+
+test('지원 전 준비 목록에서 빠진 일정·홍보 책자·부문 문항만 이름으로 알려 준다', () => {
+  const full = {
+    term: 29,
+    brochure_url: 'https://example.com/b',
+    schedule: ['서류 모집', ...EXTRA_STEPS].map((step, index) => ({
+      step,
+      start: '2027-01-04',
+      sequence: index + 1,
+    })),
+  };
+  const allCategories = [
+    text(1, 'COMMON', 1),
+    text(2, 'ANALYSIS', 1),
+    text(3, 'ENGINEERING', 1),
+    text(4, 'VISUALIZATION', 1),
+  ];
+  assert.deepEqual(missingBeforeOpenOf(full, allCategories), []);
+
+  const partial = { ...full, brochure_url: undefined, schedule: full.schedule.slice(0, 2) };
+  assert.deepEqual(
+    missingBeforeOpenOf(partial, [text(1, 'COMMON', 1), text(3, 'ENGINEERING', 1)]),
+    [
+      '면접 일정',
+      '최종 합격 발표 일정',
+      'OT 일정',
+      '컨퍼런스 일정',
+      '홍보 책자',
+      '지원서 문항(AI·시각화)',
+    ],
+  );
+  // 문항을 못 읽었으면(null) 문항은 따지지 않는다.
+  assert.deepEqual(missingBeforeOpenOf(full, null), []);
+});
+
+test('공고 상태는 서류 모집 시작 전이 예정, 모집 일정 마지막 날까지 모집 중, 그 뒤가 완료다', () => {
+  const recruitment = {
+    start_date: '2026-08-01T00:00:00',
+    end_date: '2026-08-25T23:59:59',
+    is_active: false,
+    schedule: [
+      { step: '서류 모집', start: '2026-08-01', end: '2026-08-25', sequence: 1 },
+      { step: '면접', start: '2026-08-30', end: '2026-09-02', sequence: 2 },
+      { step: '최종 합격 발표', start: '2026-09-04', sequence: 3 },
+      // 행사 일정은 모집 중 범위에 넣지 않는다.
+      { step: '컨퍼런스', start: '2026-10-02', sequence: 4 },
+    ],
+  };
+  assert.equal(recruitmentStatusOf(recruitment, '2026-07-31T23:59:59'), 'UPCOMING');
+  // 백엔드 is_active가 참이면 그대로 모집 중이다.
+  assert.equal(
+    recruitmentStatusOf({ ...recruitment, is_active: true }, '2026-08-10T12:00:00'),
+    'ACTIVE',
+  );
+  // 접수가 끝나도 최종 합격 발표 날까지는 모집 중이다.
+  // 발표 당일을 모집 중으로 둘지는 회의에서 정하기로 했다. 정해지면 아래 당일 검사를 함께 고친다.
+  assert.equal(recruitmentStatusOf(recruitment, '2026-08-31T09:00:00'), 'ACTIVE');
+  assert.equal(recruitmentStatusOf(recruitment, '2026-09-04T23:00:00'), 'ACTIVE');
+  assert.equal(recruitmentStatusOf(recruitment, '2026-09-05T00:00:00'), 'DONE');
+  // 모집 일정이 비어 있으면 접수 마감일까지로 본다.
+  assert.equal(
+    recruitmentStatusOf({ ...recruitment, schedule: [] }, '2026-08-26T00:00:00'),
+    'DONE',
   );
 });

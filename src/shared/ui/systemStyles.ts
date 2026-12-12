@@ -40,9 +40,17 @@ export const RETRY_BTN =
 export const EDIT_BADGE =
   'pointer-events-none absolute right-2 top-2 inline-flex size-[30px] items-center justify-center rounded-full bg-black/35 text-white shadow-[0_2px_8px_rgb(0_0_0/0.18)] ring-1 ring-inset ring-white/20 backdrop-blur-xl backdrop-saturate-150 opacity-0 scale-[0.92] transition duration-200 ease-out group-hover:opacity-100 group-hover:scale-100 group-focus-within:opacity-100 group-focus-within:scale-100 motion-reduce:scale-100';
 
+/** 목록 맨 아래에 칸을 하나 더하는 가로로 긴 "+" 버튼. FAQ 편집 화면의 카테고리별 추가 칸과 같은 모양이다. */
+export const ADD_ROW_BTN =
+  'flex h-7 w-full cursor-pointer items-center justify-center rounded-sm bg-slate-100 text-slate-400 transition hover:bg-slate-200 hover:text-slate-600 active:scale-[0.98] motion-reduce:active:scale-100';
+
+/** 카드 제목 옆 작은 태그(부문·기수·상태 등). 프로젝트 카드(ArchiveCard)와 모집 공고 카드 태그와 같은 모양이다. */
+export const CARD_TAG =
+  'rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs font-normal text-slate-600';
+
 /** 콘텐츠 화면(아카이빙·FAQ·커리큘럼·수료자 후기)의 알약 버튼 바탕. 생성 버튼(CreateButton)과 같은 모양이다. 취소처럼 글자만 있는 버튼은 여기에 글자색을 붙여 쓴다. */
 export const PILL_BTN =
-  'inline-flex h-9 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-xs font-normal transition-colors disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-9 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-xs font-normal transition-colors disabled:cursor-default disabled:opacity-40';
 /** 저장·등록·편집처럼 흰 바탕에 테두리가 있는 알약 버튼. */
 export const PILL_OUTLINE = `${PILL_BTN} border border-slate-300 bg-white text-slate-900 hover:border-slate-400 hover:bg-slate-50`;
 /** 삭제처럼 빨간 글자 알약 버튼. */

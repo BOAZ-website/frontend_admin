@@ -288,16 +288,7 @@ export function RecruitmentManagePage({
         onChange={(tab) => onTabChange?.(TAB_PAGE[tab])}
       />
 
-      {activeTab === 'posts' && (
-        <PostsTab
-          state={recruitmentsState}
-          onToast={showToast}
-          onPreview={(recruitmentId) => {
-            setPickedRecruitmentId(recruitmentId);
-            onTabChange?.(TAB_PAGE.preview);
-          }}
-        />
-      )}
+      {activeTab === 'posts' && <PostsTab state={recruitmentsState} onToast={showToast} />}
 
       {activeTab === 'questions' && (
         <QuestionsTab

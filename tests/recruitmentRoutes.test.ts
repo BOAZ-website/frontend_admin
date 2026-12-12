@@ -55,7 +55,7 @@ const newRecruitment = {
   term: 29,
   start_date: '2027-01-04T00:00:00',
   end_date: '2027-01-27T23:59:59',
-  schedule: [{ step: '서류 접수', startDate: '2027-01-04', endDate: '2027-01-27' }],
+  schedule: [{ step: '서류 모집', start: '2027-01-04', end: '2027-01-27', sequence: 1 }],
 };
 
 const textQuestion = {
@@ -181,7 +181,7 @@ test('공고 수정에서 schedule을 보내면 통째로 교체되고, 안 보�
   call('PATCH', `${BASE}/${TERM_27}`, { brochure_url: null });
   assert.deepEqual(scheduleOf(), before);
 
-  const next = [{ step: '서류 접수', startDate: '2026-01-05', endDate: '2026-01-29' }];
+  const next = [{ step: '서류 모집', start: '2026-01-05', end: '2026-01-29', sequence: 1 }];
   call('PATCH', `${BASE}/${TERM_27}`, { schedule: next });
   assert.deepEqual(scheduleOf(), next);
 });
@@ -199,12 +199,13 @@ test('두 사람이 같은 목록에서 시작일과 마감일을 따로 고쳐�
   const after = termOf();
   const documentStep = after?.schedule.find(
     (item) =>
-      typeof item === 'object' && item !== null && Reflect.get(item, 'step') === '서류 접수',
+      typeof item === 'object' && item !== null && Reflect.get(item, 'step') === '서류 모집',
   );
   assert.deepEqual(documentStep, {
-    step: '서류 접수',
-    startDate: after?.start_date.slice(0, 10),
-    endDate: after?.end_date.slice(0, 10),
+    step: '서류 모집',
+    start: after?.start_date.slice(0, 10),
+    end: after?.end_date.slice(0, 10),
+    sequence: 1,
   });
   assert.equal(after?.schedule.length, stale.schedule.length);
 });
