@@ -1790,8 +1790,9 @@ INSERT INTO recruitment (id, term, start_date, end_date, schedule, brochure_url)
 INSERT INTO application_question (id, recruitment_id, label, category, type, content, description, limit_length, metadata, order_num, is_required) VALUES
   (1, 1, '공통1', 'COMMON', 'TEXT', 'BOAZ에 지원하게 된 동기와 입부 후 활동 목표를 구체적으로 서술해 주세요.', NULL, 800, NULL, 1, 1),
   (2, 1, '공통2', 'COMMON', 'TEXT', '협업 또는 팀 프로젝트 과정에서 발생한 의견 충돌이나 어려움을 주도적으로 해결한 경험을 작성해 주세요.', NULL, 800, NULL, 2, 1),
-  (3, 1, '분석1', 'ANALYSIS', 'TABLE', '데이터 분석 관련 수강 이력 또는 다뤄본 라이브러리 목록을 입력해 주세요.', '과목/라이브러리명, 숙련도, 활용 프로젝트 내용을 행 단위로 작성', NULL,
-   '{"multiple":true,"columns":["과목/라이브러리명","숙련도 (상/중/하)","활용 경험 및 프로젝트"],"rows":["1. 기초 통계학 / 머신러닝","2. 딥러닝 프레임워크 (PyTorch/TensorFlow)","3. 데이터 전처리 / SQL"]}', 1, 1),
+  -- 표 형식: rows는 답할 항목, columns는 항목마다 고를 선택지다(공식 사이트 지원서 table-question). multiple이면 여러 개를 고른다.
+  (3, 1, '분석1', 'ANALYSIS', 'TABLE', '다음 도구를 어디에서 다뤄 보았는지 모두 골라 주세요.', '다뤄 본 적이 없는 도구는 비워 두세요.', NULL,
+   '{"multiple":true,"columns":["수업","개인 공부","프로젝트"],"rows":["Python","SQL","R"]}', 1, 1),
   (4, 1, '분석2', 'ANALYSIS', 'TEXT', '머신러닝/딥러닝 모델링 프로젝트 중 가설 설정부터 성능 검증까지의 전 과정을 구체적으로 설명해 주세요.', NULL, 1000, NULL, 2, 1),
   (5, 1, '엔지니어링1', 'ENGINEERING', 'TEXT', '데이터 파이프라인 구축 또는 백엔드/클라우드 인프라 운영 경험을 기술해 주세요.', NULL, 1000, NULL, 1, 1),
   (6, 1, '시각화1', 'VISUALIZATION', 'TEXT', '데이터를 효과적으로 전달하기 위해 UI/UX 또는 대시보드를 직접 기획/개발한 경험을 기술해 주세요.', NULL, 1000, NULL, 1, 1);

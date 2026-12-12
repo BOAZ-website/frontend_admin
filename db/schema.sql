@@ -474,7 +474,7 @@ CREATE TABLE application_question (
   category       TEXT    NOT NULL CHECK (category IN ('COMMON', 'ANALYSIS', 'VISUALIZATION', 'ENGINEERING')),
   type           TEXT    NOT NULL CHECK (type IN ('TEXT', 'TABLE')),
   content        TEXT    NOT NULL,                       -- 지원자에게 보이는 질문
-  description    TEXT,                                   -- 답변 작성 안내
+  description    TEXT,                                   -- 상세 설명
   limit_length   INTEGER CHECK (limit_length > 0),       -- 글자 수 제한(TEXT)
   metadata       TEXT,                                   -- 표 정의(TABLE, JSON): multiple·columns·rows
   order_num      INTEGER NOT NULL CHECK (order_num > 0), -- 같은 공고·같은 분류 안에서 겹칠 수 없다

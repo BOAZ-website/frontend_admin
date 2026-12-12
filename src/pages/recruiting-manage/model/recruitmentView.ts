@@ -3,19 +3,17 @@
  */
 import type { QuestionChange } from '@/entities/recruitment/model/useQuestions';
 import type { Question, QuestionCategory, Recruitment } from '@/entities/recruitment/model/types';
-import { getTrackFullLabel, getTrackLabel } from '@/entities/track/model/track';
+import { getTrackLabel, TRACKS } from '@/entities/track/model/track';
 
-/** 문항 분류 이름. 공고 기수로 부문 이름을 고른다(28기부터 분석은 AI). */
+/**
+ * 문항 분류 이름. 다른 화면(서류 평가 메뉴 등)과 같은 짧은 부문 이름(시각화, 엔지니어링)을 쓰고,
+ * 공고 기수로 분석 부문 이름을 고른다(28기부터 AI, 27기 이전 분석. 공용 부문 설정 track.ts).
+ */
 export const categoryLabelOf = (category: QuestionCategory, term: number | null): string =>
-  category === 'COMMON' ? '전체 공통' : getTrackFullLabel(category, term);
+  category === 'COMMON' ? '전체 공통' : getTrackLabel(category, term);
 
-/** 문항 분류가 화면에 보이는 순서. */
-export const CATEGORY_ORDER: readonly QuestionCategory[] = [
-  'COMMON',
-  'ANALYSIS',
-  'ENGINEERING',
-  'VISUALIZATION',
-];
+/** 문항 분류가 화면에 보이는 순서. 공통 다음은 공용 부문 순서(AI·분석 → 시각화 → 엔지니어링)를 따른다. */
+export const CATEGORY_ORDER: readonly QuestionCategory[] = ['COMMON', ...TRACKS];
 
 /** 날짜 입력값('YYYY-MM-DD')을 접수 시작(0시) 또는 마감(23시 59분 59초) 일시로 바꾼다. */
 export function toDateTime(date: string, edge: 'start' | 'end'): string {
@@ -287,29 +285,46 @@ export function nextOrderNum(questions: readonly Question[], category: QuestionC
 }
 
 /**
- * 문항을 같은 분류 안에서 한 칸 옮기는 수정 요청 목록. 옮길 수 없으면 빈 목록이다.
- * 서버가 같은 분류의 순서 번호 중복을 막으므로, 빈 번호로 먼저 옮긴 뒤 두 번호를 바꾼다(차례로 보내야 한다).
+ * 같은 분류 안에서 문항을 toIndex 자리(분류 안 순서, 0부터)로 옮기는 수정 요청들.
+ * 서버가 (공고, 분류, 순서 번호) 중복을 막고 순서 일괄 변경 API가 없어, 요청을 차례로 보내 번호를 비워 가며 옮긴다:
+ * 옮길 문항을 맨 끝 번호로 빼고, 사이 문항을 한 칸씩 당기거나 밀고, 옮길 문항을 빈 자리에 넣는다(옮긴 칸 수 + 2개).
+ * 중간에 실패하면 대상 문항이 맨 끝에 남을 수 있다(호출부가 목록을 다시 읽고 오류를 띄움).
+ * 실제 API 연동 때 백엔드에 순서 일괄 변경 API(트랜잭션)를 요청해 바꾼다.
  */
-export function moveQuestionChanges(
+export function reorderQuestionChanges(
   questions: readonly Question[],
   questionId: number,
-  direction: 'UP' | 'DOWN',
+  toIndex: number,
 ): QuestionChange[] {
   const target = questions.find((q) => q.question_id === questionId);
   if (!target) return [];
   const siblings = questions
     .filter((q) => q.category === target.category)
     .sort((a, b) => a.order_num - b.order_num);
-  const neighbor = siblings[siblings.indexOf(target) + (direction === 'UP' ? -1 : 1)];
-  if (!neighbor) return [];
-  // 한계: 서버가 (공고, 분류, 순서 번호) 중복을 막고 교환 API가 없어 요청 3개로 나눈다.
-  // 중간에 실패하면 대상 문항이 맨 끝에 남을 수 있다(호출부가 목록을 다시 읽고 오류를 띄움).
-  // 실제 API 연동 때 백엔드에 순서 일괄 변경 API(트랜잭션)를 요청해 바꾼다.
-  return [
+  const from = siblings.indexOf(target);
+  const to = Math.max(0, Math.min(toIndex, siblings.length - 1));
+  if (from === to) return [];
+  const changes: QuestionChange[] = [
     { questionId, request: { order_num: nextOrderNum(questions, target.category) } },
-    { questionId: neighbor.question_id, request: { order_num: target.order_num } },
-    { questionId, request: { order_num: neighbor.order_num } },
   ];
+  // 비운 번호 쪽부터 한 칸씩 옮겨야 번호가 겹치지 않는다.
+  if (to > from) {
+    for (let i = from + 1; i <= to; i += 1) {
+      changes.push({
+        questionId: siblings[i].question_id,
+        request: { order_num: siblings[i - 1].order_num },
+      });
+    }
+  } else {
+    for (let i = from - 1; i >= to; i -= 1) {
+      changes.push({
+        questionId: siblings[i].question_id,
+        request: { order_num: siblings[i + 1].order_num },
+      });
+    }
+  }
+  changes.push({ questionId, request: { order_num: siblings[to].order_num } });
+  return changes;
 }
 
 /** 양식의 {이름} 자리를 값으로 바꾼다. 값을 주지 않은 변수는 그대로 둔다. */
