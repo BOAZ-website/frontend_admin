@@ -3,6 +3,7 @@
  * 명세 모양은 model/seasonDto.ts, 화면 모델은 model/season.ts다. 명단(ATT-18·19·21·22)은 아직 협의 중이라 바뀌면 이 파일만 고친다.
  */
 import { api, withQuery } from '@/shared/api/client';
+import type { Track } from '@/entities/track/model/track';
 
 import type { RosterEntryDto, SemesterActivity } from '../model/dto';
 import {
@@ -14,8 +15,6 @@ import {
   type SeasonPreviewResult,
   type SeasonWeek,
   type ScoreRuleSetOption,
-  TRACK_OF_VALUE,
-  VALUE_OF_TRACK,
 } from '../model/season';
 import type {
   ApiEnvelope,
@@ -33,7 +32,6 @@ import type {
   SeasonWeek as SeasonWeekResponse,
   UpdateSeasonRequest,
 } from '../model/seasonDto';
-import type { UserTrack } from '@/entities/user/model/types';
 
 const BASE = '/api/v1/admin/attendance';
 
@@ -155,7 +153,7 @@ export async function previewSeason(input: SeasonInput): Promise<SeasonPreviewRe
       memberId: member.member_id,
       name: member.name,
       term: member.term,
-      track: TRACK_OF_VALUE[member.track],
+      track: member.track,
       kind: member.season_role,
     })),
   };
@@ -244,8 +242,8 @@ const toRosterEntry = (item: Enrollment): RosterEntryDto => ({
   userId: item.member_id,
   name: item.name,
   term: item.term,
-  track: TRACK_OF_VALUE[item.track],
-  parallelTrack: item.parallel_track && TRACK_OF_VALUE[item.parallel_track],
+  track: item.track,
+  parallelTrack: item.parallel_track,
   kind: item.season_role === 'COMPLETED' ? 'EXTRA' : item.season_role,
   memberStatus: item.member_status === 'EXPELLED' ? 'WITHDRAWN' : item.member_status,
   menmenJoined: item.menmen_joined,
@@ -273,7 +271,7 @@ export async function createEnrollment(
   seasonId: number,
   memberId: string,
   seasonRole: SeasonRoleValue,
-  parallelTrack: UserTrack | null,
+  parallelTrack: Track | null,
   options: { menmenJoined: boolean; chinbaJoined: boolean; note: string | null },
 ): Promise<void> {
   await api.post(`${BASE}/seasons/${seasonId}/enrollments`, {
@@ -284,7 +282,7 @@ export async function createEnrollment(
     note: options.note,
     // 수료 기수는 병행 부문을 정할 수 없다(ATT-19).
     ...(seasonRole !== 'COMPLETED' && {
-      parallel_track: parallelTrack && VALUE_OF_TRACK[parallelTrack],
+      parallel_track: parallelTrack,
     }),
   });
 }
@@ -293,11 +291,11 @@ export async function createEnrollment(
 export async function updateEnrollmentParallel(
   enrollmentId: number,
   version: number,
-  parallelTrack: UserTrack | null,
+  parallelTrack: Track | null,
 ): Promise<void> {
   await api.patch(`${BASE}/enrollments/${enrollmentId}`, {
     version,
-    parallel_track: parallelTrack && VALUE_OF_TRACK[parallelTrack],
+    parallel_track: parallelTrack,
   });
 }
 

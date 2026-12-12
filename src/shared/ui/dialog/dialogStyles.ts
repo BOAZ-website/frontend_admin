@@ -12,7 +12,7 @@ export const DIALOG_PRIMARY_BTN =
   'cursor-pointer rounded-sm border border-slate-300 bg-transparent px-4 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50';
 
 /** 팝업 안 입력칸 라벨. 입력칸 위의 작은 회색 글자. */
-export const DIALOG_LABEL = 'block text-xs font-medium text-slate-500';
+export const DIALOG_LABEL = 'block text-xs font-normal text-slate-500';
 
 /**
  * 팝업 안 한 줄 입력칸. 상자 없이 밑줄(1px)만 있고, 누르면 밑줄 색만 짙어진다. 로그인 화면 입력칸과 같은 모양이다.

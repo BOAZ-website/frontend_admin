@@ -24,7 +24,7 @@ export function DataLoadFailedNotice({ onRetry }: DataLoadFailedNoticeProps) {
       <button
         type="button"
         onClick={onRetry}
-        className="shrink-0 cursor-pointer rounded-sm border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-800"
+        className="shrink-0 cursor-pointer rounded-sm border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-normal text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-800"
       >
         다시 불러오기
       </button>

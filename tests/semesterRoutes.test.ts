@@ -179,11 +179,11 @@ test('병행 수료: BASE·ADV 등록이 모두 같은 병행 부문이고 두 �
 
   run(
     `INSERT OR REPLACE INTO member_enrollment (member_id, activity_season_id, season_role, parallel_track)
-     VALUES (?, 26, 'BASE', '시각화')`,
+     VALUES (?, 26, 'BASE', 'VISUALIZATION')`,
     [userId],
   );
   run(
-    "UPDATE member_enrollment SET season_role = 'ADV', parallel_track = '시각화' WHERE member_id = ? AND activity_season_id = 27",
+    "UPDATE member_enrollment SET season_role = 'ADV', parallel_track = 'VISUALIZATION' WHERE member_id = ? AND activity_season_id = 27",
     [userId],
   );
   run("UPDATE users SET club_status = 'COMPLETED' WHERE id = ?", [userId]);

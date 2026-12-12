@@ -59,7 +59,7 @@ export function FilterDropdown<T extends string>({
         {...keyboard.buttonProps}
         onClick={keyboard.onClick}
         onKeyDown={keyboard.onKeyDown}
-        className={`h-9 min-w-24 ${isFullWidth ? 'w-full' : ''} rounded-sm border border-slate-200 bg-white pl-3 pr-9 text-left text-xs font-normal text-slate-800 shadow-2xs outline-none transition-colors hover:border-slate-300 focus:border-slate-400 cursor-pointer`}
+        className={`h-[40px] min-w-24 ${isFullWidth ? 'w-full' : ''} rounded-sm border border-slate-200 bg-white pl-[16px] pr-[40px] text-left text-sm font-normal text-slate-800 shadow-2xs outline-none transition-colors hover:border-slate-300 focus:border-slate-400 cursor-pointer`}
       >
         {selectedLabel}
       </button>
@@ -86,7 +86,7 @@ export function FilterDropdown<T extends string>({
               onMouseDown={(event) => event.preventDefault()}
               onMouseEnter={() => keyboard.setActiveIndex(index)}
               onClick={() => select(option.value)}
-              className={`flex w-full items-center border-b border-slate-100 px-4 py-2.5 text-left text-xs whitespace-nowrap transition-colors duration-150 last:border-b-0 cursor-pointer ${
+              className={`flex w-full items-center border-b border-slate-100 px-4 py-2.5 text-left text-sm whitespace-nowrap transition-colors duration-150 last:border-b-0 cursor-pointer ${
                 index === keyboard.activeIndex
                   ? 'bg-slate-200'
                   : option.value === value

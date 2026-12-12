@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { BookOpen, Calendar, Clock, Edit3, Plus, Trash2 } from 'lucide-react';
+import { BookOpen, Calendar, Clock, Edit3, Eye } from 'lucide-react';
+import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import type { RecruitmentsState } from '@/entities/recruitment/model/useRecruitments';
 import type { Recruitment } from '@/entities/recruitment/model/types';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { kstDateTime } from '@/shared/lib/date';
 import { Btn } from '@/shared/ui/Btn';
+import { CreateButton } from '@/shared/ui/CreateButton';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
 import { FIELD_INPUT, FIELD_LABEL, ICON_BTN } from '@/shared/ui/systemStyles';
 
@@ -59,10 +61,12 @@ function draftProblem(draft: PostDraft): string | null {
 interface PostsTabProps {
   state: RecruitmentsState;
   onToast: (message: string) => void;
+  /** 그 공고의 지원자 화면 미리보기를 연다. */
+  onPreview: (recruitmentId: number) => void;
 }
 
 /** 모집 공고 관리(REC-POST). 목록·등록·수정·삭제와 홍보 책자 열기. */
-export function PostsTab({ state, onToast }: PostsTabProps) {
+export function PostsTab({ state, onToast, onPreview }: PostsTabProps) {
   const [draft, setDraft] = useState<PostDraft | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -148,9 +152,11 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
             기수별 접수 기간, 전형 일정, 홍보 책자를 관리합니다.
           </p>
         </div>
-        <Btn onClick={openNew} disabled={state.recruitments === null || deletingId !== null}>
-          <Plus size={14} /> 새 모집 공고 등록
-        </Btn>
+        <CreateButton
+          label="새 모집 공고 등록"
+          onClick={openNew}
+          disabled={state.recruitments === null || deletingId !== null}
+        />
       </div>
 
       {state.error && <DataLoadFailedNotice onRetry={state.reload} />}
@@ -210,6 +216,9 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
                 ) : (
                   <span className="text-xs text-slate-500">홍보 책자 미등록</span>
                 )}
+                <Btn variant="outline" onClick={() => onPreview(recruitment.recruitment_id)}>
+                  <Eye size={13} /> 미리보기
+                </Btn>
                 <Btn
                   variant="outline"
                   onClick={() => setDraft(draftOf(recruitment))}
@@ -224,7 +233,7 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
                   aria-label={`제${recruitment.term}기 모집 공고 삭제`}
                   className={`${ICON_BTN} hover:text-red-600 disabled:opacity-40`}
                 >
-                  <Trash2 size={14} />
+                  <TrashIcon size={14} />
                 </button>
               </div>
             </div>

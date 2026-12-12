@@ -10,11 +10,6 @@
       "count": 2
     }
   },
-  "src/pages/content-curriculum/ui/CurriculumSection.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/pages/recruiting-manage/ui/RecruitmentManagePage.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1

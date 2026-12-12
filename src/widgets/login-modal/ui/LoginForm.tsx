@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { login } from '@/entities/auth/api/authApi';
 import type { AuthSession } from '@/entities/auth/model/types';
+import { ApiError } from '@/shared/api/apiError';
 import { ClearFieldButton } from '@/shared/ui/field/ClearFieldButton';
 import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityButton';
 
@@ -9,7 +10,7 @@ import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityBu
  * 로그인 칸. 칸 이름·밑줄은 공통 팝업 입력칸(dialogStyles)과 같은 회색이고, 로그인 버튼만 로고에 맞춘 파란색(sky)이다.
  * 입력칸은 밑줄만 있고, 누르면 밑줄 색만 짙어지고 굵기(1px)는 그대로다. 오류가 있는 칸은 누르고 있어도 빨간 밑줄을 유지한다.
  */
-const LOGIN_LABEL = 'block text-sm font-medium text-slate-500';
+const LOGIN_LABEL = 'block text-sm font-normal text-slate-500';
 const LOGIN_INPUT_BASE =
   'w-full border-0 border-b bg-transparent px-0 py-2 text-sm text-slate-900 outline-none transition-colors';
 const LOGIN_INPUT = `${LOGIN_INPUT_BASE} border-slate-500 focus:border-slate-800`;
@@ -39,7 +40,7 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps) {
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const isUsernameInvalid = errorKind === 'empty' && !username.trim();
-  const isPasswordInvalid = errorKind === 'rejected' || (errorKind === 'empty' && !password);
+  const isPasswordInvalid = errorKind === 'rejected' || (errorKind === 'empty' && !password.trim());
 
   const clearError = () => {
     setErrorMessage('');
@@ -60,17 +61,32 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps) {
       (trimmedUsername ? passwordRef : usernameRef).current?.focus();
       return;
     }
+    // 공백만 있는 비밀번호는 보내지 않는다. 실제 비밀번호의 앞뒤 공백은 자르지 않고 그대로 보낸다.
+    if (!password.trim()) {
+      setErrorMessage('비밀번호를 입력해 주세요.');
+      setErrorKind('empty');
+      passwordRef.current?.focus();
+      return;
+    }
     clearError();
     setIsSubmitting(true);
     try {
       const session = await login({ username: trimmedUsername, password });
       onLoginSuccess(session);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : '로그인하지 못했습니다.');
-      setErrorKind('rejected');
-    } finally {
+      // 서버에 닿지 못한 실패는 아이디·비밀번호 문제가 아니므로, 입력칸 오류 대신 알림창으로 알린다.
+      if (error instanceof ApiError && error.code === 'NETWORK_ERROR') {
+        window.alert(error.message);
+      } else {
+        setErrorMessage(error instanceof Error ? error.message : '로그인하지 못했습니다.');
+        setErrorKind('rejected');
+      }
+      // 제출 중 잠긴 버튼에서 포커스가 빠져 body로 떨어지므로 비밀번호 칸으로 돌린다.
       setIsSubmitting(false);
+      passwordRef.current?.focus();
+      return;
     }
+    setIsSubmitting(false);
   };
 
   return (
@@ -140,6 +156,8 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps) {
                 label="비밀번호 지우기"
                 onClear={() => {
                   setPassword('');
+                  // 지우면 보기 상태도 숨김으로 되돌려, 다시 입력한 비밀번호가 글자로 드러나지 않게 한다.
+                  setIsPasswordVisible(false);
                   clearError();
                   passwordRef.current?.focus();
                 }}

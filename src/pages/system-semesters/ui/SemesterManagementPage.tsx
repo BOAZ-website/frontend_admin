@@ -1,11 +1,10 @@
 import { useCallback, useState } from 'react';
-import { Plus } from 'lucide-react';
 
 import type { Season } from '@/entities/cohort/model/season';
 import { useSeasons } from '@/entities/cohort/model/useSeasons';
 import { PAGE_LABELS } from '@/shared/config/pageLabels';
 import { confirmLeave } from '@/shared/lib/leaveGuard';
-import { Tooltip } from '@/shared/ui/Tooltip';
+import { CreateButton } from '@/shared/ui/CreateButton';
 import { SplitListItem, SplitView } from '@/shared/ui/SplitView';
 import { PageLoadingState } from '@/widgets/page-loading/ui/PageLoadingState';
 
@@ -25,7 +24,7 @@ import { NewSemesterPanel } from './NewSemesterPanel';
 type Selection = { kind: 'new' } | { kind: 'semester'; id: number } | null;
 
 const TITLE = (
-  <h1 className="text-xl font-bold tracking-tight text-slate-900">
+  <h1 className="text-2xl font-bold tracking-tight text-slate-900">
     {PAGE_LABELS['system-semesters']}
   </h1>
 );
@@ -81,7 +80,7 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
             <button
               type="button"
               onClick={reload}
-              className="ml-3 cursor-pointer rounded-sm border border-red-200 bg-white px-3 py-1 font-semibold hover:bg-red-100"
+              className="ml-3 cursor-pointer rounded-sm border border-[#f8b4bc] bg-white px-3 py-1 font-semibold hover:bg-[#fce4e6]"
             >
               다시 시도
             </button>
@@ -199,17 +198,7 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
     <div className="space-y-6">
       <div className={TITLE_ROW_CLASS}>
         {TITLE}
-        {/* 바탕·테두리 없이 연한 + 만 두고, 무엇을 하는 버튼인지는 말풍선과 화면 낭독기 이름으로 알린다. */}
-        <Tooltip label="반기 생성" align="end">
-          <button
-            type="button"
-            onClick={handleNew}
-            aria-label="반기 생성"
-            className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
-          >
-            <Plus size={16} strokeWidth={2.25} aria-hidden="true" />
-          </button>
-        </Tooltip>
+        <CreateButton label="반기 생성" onClick={handleNew} />
       </div>
       <SplitView
         listLabel="반기 목록"

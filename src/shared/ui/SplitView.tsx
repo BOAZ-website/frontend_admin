@@ -1,12 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import {
-  ChevronRight,
-  ChevronsRight,
-  GripVertical,
-  Maximize2,
-  Minimize2,
-  Trash2,
-} from 'lucide-react';
+import { ChevronRight, ChevronsRight, GripVertical, Maximize2, Minimize2 } from 'lucide-react';
+import { TrashIcon } from './TrashIcon';
 
 import { useSplitRatio } from '@/shared/lib/useSplitRatio';
 
@@ -107,7 +101,7 @@ export function SplitView({
             width: isFullScreen ? '100%' : `${100 - splitRatio}%`,
             minWidth: isFullScreen ? undefined : '340px',
           }}
-          className="h-full min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain rounded-md border border-slate-200/90 bg-white p-6 animate-in slide-in-from-right duration-150 [scrollbar-gutter:stable] lg:p-7"
+          className="flex h-full min-w-0 flex-1 flex-col space-y-4 overflow-y-auto *:shrink-0 overscroll-contain rounded-md border border-slate-200/90 bg-white p-6 animate-in slide-in-from-right duration-150 [scrollbar-gutter:stable] lg:p-7"
           aria-label={panelTitle}
         >
           <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-3">
@@ -168,11 +162,7 @@ export function SplitListItem({ label, isSelected, onSelect, onDelete }: SplitLi
             : 'border-slate-200 bg-white hover:border-slate-300'
         }`}
       >
-        <span
-          className={`min-w-0 flex-1 truncate text-sm font-bold ${
-            isSelected ? 'text-slate-950' : 'text-slate-900 group-hover:text-slate-950'
-          }`}
-        >
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">
           {label}
         </span>
         {!onDelete && (
@@ -195,7 +185,7 @@ export function SplitListItem({ label, isSelected, onSelect, onDelete }: SplitLi
           title={`${label} 삭제`}
           className="absolute right-3 top-1/2 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
         >
-          <Trash2 size={15} />
+          <TrashIcon size={15} />
         </button>
       )}
     </div>

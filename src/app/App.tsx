@@ -7,6 +7,7 @@ import { InputPageContainer } from '@/pages/attendance-input/ui/InputPageContain
 import { InternalCategoryAttendanceContainer } from '@/pages/attendance-internal-category/ui/InternalCategoryAttendanceContainer';
 import { RulesPage } from '@/pages/attendance-rules/ui/RulesPage';
 import { ScoresPage } from '@/pages/attendance-scores/ui/ScoresPage';
+import type { ArchiveType } from '@/pages/content-archive/model/archiveForm';
 import { ArchivingSection } from '@/pages/content-archive/ui/ArchivingSection';
 import { CurriculumSection } from '@/pages/content-curriculum/ui/CurriculumSection';
 import { FaqSection } from '@/pages/content-faq/ui/FaqSection';
@@ -33,7 +34,7 @@ import type { AdminAccount } from '@/entities/admin-account/model/types';
 import { SERVICE_OPERATIONS_TEAM } from '@/entities/admin-account/model/teams';
 import { trackButtonClassOf } from '@/entities/user/model/trackAccent';
 import { trackImageOf } from '@/entities/user/model/trackImage';
-import { trackLabelOf } from '@/entities/user/model/trackLabel';
+import { trackLabelOf } from '@/entities/track/model/track';
 import { roleTitleOf } from '@/entities/admin-account/model/roleTitle';
 import { logout, openDevDefaultSession, restoreSession } from '@/entities/auth/api/authApi';
 import type { AuthSession } from '@/entities/auth/model/types';
@@ -41,25 +42,26 @@ import type { SemesterDto } from '@/entities/cohort/model/dto';
 import type { WeekInfo } from '@/entities/attendance/model/week';
 import { useScoreRules } from '@/entities/score-rule/model/useScoreRules';
 import type { StudyTeamInfo } from '@/entities/study-team/model/types';
-import type { UserRole, UserTrack } from '@/entities/user/model/types';
+import type { UserRole } from '@/entities/user/model/types';
 import type { ActivePage } from '@/shared/config/activePage';
 import { isActivePage, PAGE_LABELS } from '@/shared/config/pageLabels';
 import { IS_DEV_ACCOUNTS_ENABLED } from '@/shared/config/devAccounts';
 import { confirmLeave } from '@/shared/lib/leaveGuard';
+import type { Track } from '@/entities/track/model/track';
 
 const NO_TEAMS: StudyTeamInfo[] = [];
 const NO_SEMESTERS: SemesterDto[] = [];
-const NO_TRACKS: UserTrack[] = [];
+const NO_TRACKS: Track[] = [];
 
 /** 내 계정 창의 메뉴 줄(비밀번호 변경, 로그아웃). 위에 구분선을 긋고 줄 전체를 누를 수 있다. */
 const MY_ACCOUNT_MENU_ROW =
-  'flex w-full cursor-pointer items-center gap-3 border-t border-slate-100 py-3 text-sm font-medium text-slate-700 transition-colors hover:text-slate-950';
+  'flex w-full cursor-pointer items-center gap-3 border-t border-slate-100 py-3 text-sm font-normal text-slate-700 transition-colors hover:text-slate-950';
 /** 내 계정 창의 비밀번호 입력칸. 테두리는 세 칸을 묶은 상자가 그린다. */
 const MY_PW_INPUT =
   'h-10 w-full bg-transparent py-0 pr-20 pl-3 text-sm text-slate-900 outline-none placeholder:text-slate-500';
 /** 내 계정 창의 소속 배지(팀, 부문). */
 const MY_ACCOUNT_BADGE =
-  'shrink-0 rounded-full border border-slate-200 px-2 text-xs leading-5 font-medium text-slate-500';
+  'shrink-0 rounded-full border border-slate-200 px-2 text-xs leading-5 font-normal text-slate-500';
 const NO_WEEKS: WeekInfo[] = [];
 
 /** 서류 평가 부문 메뉴의 화면 ID. 세 메뉴가 같은 평가 목록을 부문만 바꿔 보여 준다. */
@@ -93,6 +95,10 @@ function getInitialActivePage(): ActivePage {
     }
     if (isActivePage(hash)) return hash;
     const saved = localStorage.getItem('boaz_active_page');
+    // 아카이빙 화면은 프로젝트·기술블로그·활동사진 메뉴로 나눴다. 예전 주소나 마지막으로 연 화면이면 프로젝트로 연다.
+    if (hash === 'content-archive' || (!hash && saved === 'content-archive')) {
+      return 'content-archive-project';
+    }
     // 부문 구분 없던 서류 평가 화면(evaluation-evals 등)은 부문별 메뉴로 나눴다. 예전 주소나 마지막으로 연 화면이면 첫 부문(분석)으로 연다.
     const isOldEvaluationPage = (page: string | null) =>
       page === 'evaluation-group' || page === 'evaluation-my' || page === 'evaluation-evals';
@@ -441,7 +447,7 @@ export default function App() {
       const isAdvTeam = advTeams.some((team) => team.id === next.leaderTeamIds[0]);
       setActivePage(isAdvTeam ? 'att-input-adv' : 'att-input-study');
     } else if (role === 'CONTENT_ADMIN') {
-      setActivePage('content-archive');
+      setActivePage('content-archive-project');
     } else if (role === 'SUPER') {
       setActivePage('recruiting');
     } else {
@@ -543,6 +549,15 @@ export default function App() {
   const isEvaluation = Boolean(activePage?.startsWith('evaluation'));
   const isContentPage = Boolean(activePage?.startsWith('content'));
   const isAttendancePage = Boolean(activePage?.startsWith('att-'));
+  // 아카이빙 세 종류는 한 화면을 같이 쓴다. 종류를 바꿔도 다시 만들지 않아 깜빡이지 않는다.
+  const archiveType: ArchiveType | null =
+    activePage === 'content-archive-blog'
+      ? 'blog'
+      : activePage === 'content-archive-photo'
+        ? 'photo'
+        : activePage === 'content-archive-project' || activePage === 'content'
+          ? 'project'
+          : null;
   const isSystemPage = Boolean(activePage?.startsWith('system'));
 
   if (isRestoringSession || (!currentTeams && !teamDbError)) {
@@ -591,31 +606,31 @@ export default function App() {
               <div className="flex items-center gap-2 text-xs">
                 {isRecruiting && (
                   <>
-                    <span className="font-medium text-slate-500">리크루팅</span>
+                    <span className="font-normal text-slate-500">리크루팅</span>
                     <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
                   </>
                 )}
                 {isEvaluation && (
                   <>
-                    <span className="font-medium text-slate-500">서류 평가</span>
+                    <span className="font-normal text-slate-500">서류 평가</span>
                     <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
                   </>
                 )}
                 {isContentPage && (
                   <>
-                    <span className="font-medium text-slate-500">콘텐츠 관리</span>
+                    <span className="font-normal text-slate-500">콘텐츠 관리</span>
                     <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
                   </>
                 )}
                 {isAttendancePage && (
                   <>
-                    <span className="font-medium text-slate-500">출결 관리</span>
+                    <span className="font-normal text-slate-500">출결 관리</span>
                     <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
                   </>
                 )}
                 {isSystemPage && (
                   <>
-                    <span className="font-medium text-slate-500">시스템 및 계정</span>
+                    <span className="font-normal text-slate-500">시스템 및 계정</span>
                     <ChevronRight size={12} className="text-slate-500 stroke-[2]" />
                   </>
                 )}
@@ -700,7 +715,7 @@ export default function App() {
           )}
 
           {/* 3. Content Management */}
-          {(activePage === 'content-archive' || activePage === 'content') && <ArchivingSection />}
+          {archiveType && <ArchivingSection type={archiveType} />}
           {activePage === 'content-faq' && <FaqSection />}
           {activePage === 'content-curriculum' && <CurriculumSection />}
           {activePage === 'content-reviews' && <ReviewsSection />}
@@ -777,6 +792,7 @@ export default function App() {
               currentWeekNum={currentSemester?.currentWeekNum ?? null}
               currentPeriod={currentSemester?.currentPeriod ?? null}
               advLeaderEntryFromWeek={currentSemester?.advLeaderEntryFromWeek ?? null}
+              currentCohort={currentCohort}
               onDataChanged={refreshTeamState}
             />
           )}
@@ -872,7 +888,9 @@ export default function App() {
                     </span>
                     {myTitle && <span className={MY_ACCOUNT_BADGE}>{myTitle}</span>}
                     {myAccount?.track && (
-                      <span className={MY_ACCOUNT_BADGE}>{trackLabelOf(myAccount.track)}</span>
+                      <span className={MY_ACCOUNT_BADGE}>
+                        {trackLabelOf(myAccount.track, myAccount.term)}
+                      </span>
                     )}
                   </p>
                   <p className="mt-1 truncate text-xs text-slate-500">{session.username}</p>

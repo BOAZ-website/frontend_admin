@@ -4,10 +4,10 @@
 PRAGMA foreign_keys = ON;
 
 -- ── tracks ─────────────────────────────────────────────
-INSERT INTO tracks (name, sort_order) VALUES
-  ('분석', 1),
-  ('시각화', 2),
-  ('엔지니어링', 3);
+INSERT INTO tracks (code, sort_order) VALUES
+  ('ANALYSIS', 1),
+  ('VISUALIZATION', 2),
+  ('ENGINEERING', 3);
 
 -- ── cohorts ────────────────────────────────────────────
 -- 26·27기(26-1·26-2 반기)만 둔다. 팀·명단 기록이 있는 반기만 남겼다(2026-11-07). 27기(26-2 반기)가 현재 반기다. 다음 반기(27-1)는 등록하지 않았고,
@@ -71,88 +71,88 @@ UPDATE cohorts SET adv_leader_entry_from_week_id = (
 
 -- ── users ──────────────────────────────────────────────
 INSERT INTO users (id, name, term, track) VALUES
-  ('u_26_01', '남민서', 26, '엔지니어링'),
-  ('u_26_02', '박서연', 26, '분석'),
-  ('u_26_03', '최지우', 26, '시각화'),
-  ('u_26_04', '김도현', 26, '엔지니어링'),
-  ('u_27_01', '문지훈', 27, '시각화'),
-  ('u_27_02', '고준서', 27, '분석'),
-  ('u_27_03', '남소희', 27, '엔지니어링'),
-  ('u_27_04', '도현진', 27, '분석'),
-  ('u_27_05', '박성준', 27, '분석'),
-  ('u_27_06', '송하늘', 27, '시각화'),
-  ('u_27_07', '노유진', 27, '시각화'),
-  ('u_27_08', '서진우', 27, '시각화'),
-  ('u_27_09', '이지호', 27, '엔지니어링'),
-  ('u_28_01', '김서하', 27, '분석'),
-  ('u_28_02', '정채원', 27, '분석'),
-  ('u_28_03', '오승현', 27, '분석'),
-  ('u_28_04', '강태양', 27, '엔지니어링'),
-  ('u_28_05', '이도현', 27, '엔지니어링'),
-  ('u_28_06', '임수진', 27, '엔지니어링'),
-  ('u_28_07', '백민혁', 27, '엔지니어링'),
-  ('u_28_08', '최민혁', 27, '시각화'),
-  ('u_28_09', '한예린', 27, '시각화'),
-  ('u_28_10', '윤재혁', 27, '시각화'),
-  ('u_28_11', '박지훈', 27, '분석'),
-  ('u_28_12', '장나연', 27, '시각화'),
-  ('u_28_13', '이민준', 27, '분석'),
-  ('u_28_14', '마지원', 27, '분석'),
-  ('u_28_15', '신유진', 27, '분석'),
-  ('u_28_16', '안서연', 27, '분석'),
-  ('u_28_17', '조민규', 27, '분석'),
-  ('u_28_18', '원승민', 27, '시각화'),
-  ('u_28_19', '배준호', 27, '시각화'),
-  ('u_28_20', '권나현', 27, '시각화'),
-  ('u_28_21', '하예원', 27, '시각화'),
-  ('u_28_22', '박성훈', 27, '엔지니어링'),
-  ('u_28_23', '류현우', 27, '엔지니어링'),
-  ('u_28_24', '조영준', 27, '엔지니어링'),
-  ('u_28_25', '황지수', 27, '엔지니어링'),
-  ('u_28_26', '김민재', 27, '엔지니어링'),
-  ('u_28_27', '최현우', 27, '엔지니어링'),
+  ('u_26_01', '남민서', 26, 'ENGINEERING'),
+  ('u_26_02', '박서연', 26, 'ANALYSIS'),
+  ('u_26_03', '최지우', 26, 'VISUALIZATION'),
+  ('u_26_04', '김도현', 26, 'ENGINEERING'),
+  ('u_27_01', '문지훈', 27, 'VISUALIZATION'),
+  ('u_27_02', '고준서', 27, 'ANALYSIS'),
+  ('u_27_03', '남소희', 27, 'ENGINEERING'),
+  ('u_27_04', '도현진', 27, 'ANALYSIS'),
+  ('u_27_05', '박성준', 27, 'ANALYSIS'),
+  ('u_27_06', '송하늘', 27, 'VISUALIZATION'),
+  ('u_27_07', '노유진', 27, 'VISUALIZATION'),
+  ('u_27_08', '서진우', 27, 'VISUALIZATION'),
+  ('u_27_09', '이지호', 27, 'ENGINEERING'),
+  ('u_28_01', '김서하', 27, 'ANALYSIS'),
+  ('u_28_02', '정채원', 27, 'ANALYSIS'),
+  ('u_28_03', '오승현', 27, 'ANALYSIS'),
+  ('u_28_04', '강태양', 27, 'ENGINEERING'),
+  ('u_28_05', '이도현', 27, 'ENGINEERING'),
+  ('u_28_06', '임수진', 27, 'ENGINEERING'),
+  ('u_28_07', '백민혁', 27, 'ENGINEERING'),
+  ('u_28_08', '최민혁', 27, 'VISUALIZATION'),
+  ('u_28_09', '한예린', 27, 'VISUALIZATION'),
+  ('u_28_10', '윤재혁', 27, 'VISUALIZATION'),
+  ('u_28_11', '박지훈', 27, 'ANALYSIS'),
+  ('u_28_12', '장나연', 27, 'VISUALIZATION'),
+  ('u_28_13', '이민준', 27, 'ANALYSIS'),
+  ('u_28_14', '마지원', 27, 'ANALYSIS'),
+  ('u_28_15', '신유진', 27, 'ANALYSIS'),
+  ('u_28_16', '안서연', 27, 'ANALYSIS'),
+  ('u_28_17', '조민규', 27, 'ANALYSIS'),
+  ('u_28_18', '원승민', 27, 'VISUALIZATION'),
+  ('u_28_19', '배준호', 27, 'VISUALIZATION'),
+  ('u_28_20', '권나현', 27, 'VISUALIZATION'),
+  ('u_28_21', '하예원', 27, 'VISUALIZATION'),
+  ('u_28_22', '박성훈', 27, 'ENGINEERING'),
+  ('u_28_23', '류현우', 27, 'ENGINEERING'),
+  ('u_28_24', '조영준', 27, 'ENGINEERING'),
+  ('u_28_25', '황지수', 27, 'ENGINEERING'),
+  ('u_28_26', '김민재', 27, 'ENGINEERING'),
+  ('u_28_27', '최현우', 27, 'ENGINEERING'),
   -- 운영진 실제 명단(26·27기)에 있는 회원. 남민서(u_26_01)는 위에 이미 있다.
-  ('u_26_05', '김윤서', 26, '분석'),
-  ('u_26_06', '엄서희', 26, '시각화'),
-  ('u_26_07', '강민석', 26, '엔지니어링'),
-  ('u_26_08', '유현선', 26, '분석'),
-  ('u_26_09', '임혜진', 26, '시각화'),
-  ('u_26_10', '이주영', 26, '엔지니어링'),
-  ('u_26_11', '김채우', 26, '분석'),
-  ('u_26_12', '윤택한', 26, '시각화'),
-  ('u_26_13', '손채민', 26, '엔지니어링'),
-  ('u_26_14', '성유민', 26, '분석'),
-  ('u_26_15', '정나리', 26, '시각화'),
-  ('u_26_16', '박시은', 26, '시각화'),
-  ('u_26_17', '김민정', 26, '시각화'),
-  ('u_26_18', '양어진', 26, '분석'),
-  ('u_26_19', '유하진', 26, '분석'),
-  ('u_26_20', '장민주', 26, '엔지니어링'),
-  ('u_26_21', '윤희원', 26, '시각화'),
-  ('u_26_22', '문유하', 26, '분석'),
-  ('u_26_23', '김대현', 26, '엔지니어링'),
-  ('u_27_10', '진소현', 27, '시각화'),
-  ('u_27_11', '박소현', 27, '엔지니어링'),
-  ('u_27_12', '최효원', 27, '분석'),
-  ('u_27_13', '이수빈', 27, '시각화'),
-  ('u_27_14', '강신욱', 27, '엔지니어링'),
-  ('u_27_15', '염지인', 27, '엔지니어링'),
-  ('u_27_16', '유제명', 27, '시각화'),
-  ('u_27_17', '정재훈', 27, '분석'),
-  ('u_27_18', '최우성', 27, '엔지니어링'),
-  ('u_27_19', '권준희', 27, '엔지니어링'),
+  ('u_26_05', '김윤서', 26, 'ANALYSIS'),
+  ('u_26_06', '엄서희', 26, 'VISUALIZATION'),
+  ('u_26_07', '강민석', 26, 'ENGINEERING'),
+  ('u_26_08', '유현선', 26, 'ANALYSIS'),
+  ('u_26_09', '임혜진', 26, 'VISUALIZATION'),
+  ('u_26_10', '이주영', 26, 'ENGINEERING'),
+  ('u_26_11', '김채우', 26, 'ANALYSIS'),
+  ('u_26_12', '윤택한', 26, 'VISUALIZATION'),
+  ('u_26_13', '손채민', 26, 'ENGINEERING'),
+  ('u_26_14', '성유민', 26, 'ANALYSIS'),
+  ('u_26_15', '정나리', 26, 'VISUALIZATION'),
+  ('u_26_16', '박시은', 26, 'VISUALIZATION'),
+  ('u_26_17', '김민정', 26, 'VISUALIZATION'),
+  ('u_26_18', '양어진', 26, 'ANALYSIS'),
+  ('u_26_19', '유하진', 26, 'ANALYSIS'),
+  ('u_26_20', '장민주', 26, 'ENGINEERING'),
+  ('u_26_21', '윤희원', 26, 'VISUALIZATION'),
+  ('u_26_22', '문유하', 26, 'ANALYSIS'),
+  ('u_26_23', '김대현', 26, 'ENGINEERING'),
+  ('u_27_10', '진소현', 27, 'VISUALIZATION'),
+  ('u_27_11', '박소현', 27, 'ENGINEERING'),
+  ('u_27_12', '최효원', 27, 'ANALYSIS'),
+  ('u_27_13', '이수빈', 27, 'VISUALIZATION'),
+  ('u_27_14', '강신욱', 27, 'ENGINEERING'),
+  ('u_27_15', '염지인', 27, 'ENGINEERING'),
+  ('u_27_16', '유제명', 27, 'VISUALIZATION'),
+  ('u_27_17', '정재훈', 27, 'ANALYSIS'),
+  ('u_27_18', '최우성', 27, 'ENGINEERING'),
+  ('u_27_19', '권준희', 27, 'ENGINEERING'),
   -- 대표진(25기).
-  ('u_25_07', '문혁준', 25, '엔지니어링'),
-  ('u_25_08', '우은비', 25, '시각화'),
-  ('u_25_09', '최윤혁', 25, '분석'),
+  ('u_25_07', '문혁준', 25, 'ENGINEERING'),
+  ('u_25_08', '우은비', 25, 'VISUALIZATION'),
+  ('u_25_09', '최윤혁', 25, 'ANALYSIS'),
   -- 디자인팀·기획팀 27기. 황희수는 명단에 부문이 비어 있어 임시로 분석으로 둔다.
-  ('u_27_20', '윤다정', 27, '시각화'),
-  ('u_27_21', '진수영', 27, '시각화'),
-  ('u_27_22', '신민아', 27, '시각화'),
-  ('u_27_23', '홍예진', 27, '분석'),
-  ('u_27_24', '황희수', 27, '분석'),
-  ('u_27_25', '형지원', 27, '분석'),
-  ('u_27_26', '전혜린', 27, '분석');
+  ('u_27_20', '윤다정', 27, 'VISUALIZATION'),
+  ('u_27_21', '진수영', 27, 'VISUALIZATION'),
+  ('u_27_22', '신민아', 27, 'VISUALIZATION'),
+  ('u_27_23', '홍예진', 27, 'ANALYSIS'),
+  ('u_27_24', '황희수', 27, 'ANALYSIS'),
+  ('u_27_25', '형지원', 27, 'ANALYSIS'),
+  ('u_27_26', '전혜린', 27, 'ANALYSIS');
 
 -- 행사 예시에서 쓰는 내부 회원 연락처도 users를 단일 원본으로 삼는다.
 UPDATE users SET affiliation = '연세대학교', email = 'seoha.k@yonsei.ac.kr', phone = '010-5519-8821' WHERE id = 'u_28_01';
@@ -213,27 +213,27 @@ SELECT 'member_' || id, id, term, track, name FROM users;
 -- ── teams ──────────────────────────────────────────────
 -- 멘멘 스터디: 'A조', 'B조'처럼 조 이름만 쓴다 (kind=MENTORING, 부문 track 필수, 팀원마다 멘멘/친바 두 줄 출결)
 INSERT INTO teams (id, group_type, track, team_name, study_name, leader_id, schedule, period, kind, description, created_at) VALUES
-  ('study_a', 'STUDY', '분석', 'A조', 'A조', 'u_26_01', '매주 화요일 19:00', '방학', 'MENTORING', '논문 리뷰 및 캐글 경진대회 베이스라인 구축', '2026-08-01'),
-  ('study_m2', 'STUDY', '시각화', 'B조', 'B조', 'u_27_06', '매주 수요일 20:00', '방학', 'MENTORING', '시각화 논문 리뷰 및 대시보드 프로젝트', '2026-08-01');
+  ('study_a', 'STUDY', 'ANALYSIS', 'A조', 'A조', 'u_26_01', '매주 화요일 19:00', '방학', 'MENTORING', '논문 리뷰 및 캐글 경진대회 베이스라인 구축', '2026-08-01'),
+  ('study_m2', 'STUDY', 'VISUALIZATION', 'B조', 'B조', 'u_27_06', '매주 수요일 20:00', '방학', 'MENTORING', '시각화 논문 리뷰 및 대시보드 프로젝트', '2026-08-01');
 
 -- 일반 스터디: '테라폼 스터디'처럼 스터디 이름만 쓴다 (kind=GENERAL)
 INSERT INTO teams (id, group_type, track, team_name, study_name, leader_id, schedule, period, kind, description, created_at) VALUES
-  ('study_b', 'STUDY', '엔지니어링', '테라폼 스터디', '테라폼 스터디', 'u_28_04', '매주 목요일 19:30', '방학', 'GENERAL', '테라폼(IaC) 기반 클라우드 인프라 자동화 실습', '2026-08-01'),
-  ('study_c', 'STUDY', '시각화', '태블로 & D3.js 스터디', '태블로 & D3.js 스터디', 'u_27_01', '매주 수요일 20:00', '학기', 'GENERAL', '인터랙티브 웹 데이터 시각화 & 대시보드', '2026-08-01'),
-  ('study_d', 'STUDY', '분석', 'LLM Agent & RAG 스터디', 'LLM Agent & RAG 스터디', 'u_27_02', '매주 토요일 14:00', '학기', 'GENERAL', 'LangChain & LlamaIndex 기반 프로덕션 RAG', '2026-08-01'),
-  ('study_e', 'STUDY', '엔지니어링', '쿠버네티스 스터디', '쿠버네티스 스터디', 'u_28_04', '매주 금요일 19:00', '방학', 'GENERAL', '컨테이너 오케스트레이션과 쿠버네티스 클러스터 운영 실습', '2026-08-01');
+  ('study_b', 'STUDY', 'ENGINEERING', '테라폼 스터디', '테라폼 스터디', 'u_28_04', '매주 목요일 19:30', '방학', 'GENERAL', '테라폼(IaC) 기반 클라우드 인프라 자동화 실습', '2026-08-01'),
+  ('study_c', 'STUDY', 'VISUALIZATION', '태블로 & D3.js 스터디', '태블로 & D3.js 스터디', 'u_27_01', '매주 수요일 20:00', '학기', 'GENERAL', '인터랙티브 웹 데이터 시각화 & 대시보드', '2026-08-01'),
+  ('study_d', 'STUDY', 'ANALYSIS', 'LLM Agent & RAG 스터디', 'LLM Agent & RAG 스터디', 'u_27_02', '매주 토요일 14:00', '학기', 'GENERAL', 'LangChain & LlamaIndex 기반 프로덕션 RAG', '2026-08-01'),
+  ('study_e', 'STUDY', 'ENGINEERING', '쿠버네티스 스터디', '쿠버네티스 스터디', 'u_28_04', '매주 금요일 19:00', '방학', 'GENERAL', '컨테이너 오케스트레이션과 쿠버네티스 클러스터 운영 실습', '2026-08-01');
 
 -- ADV 프로젝트 팀 (group_type=ADV). 팀장(leader_id)은 반드시 아래 team_members에 있는 그 팀의 팀원이어야 한다.
 INSERT INTO teams (id, group_type, track, team_name, study_name, leader_id, schedule, period, kind, description, created_at) VALUES
-  ('adv_t1', 'ADV', '분석', '분석 1팀', 'LLM Agentic 워크플로우', 'u_27_02', '매주 화요일 19:00', '방학', 'GENERAL', 'LangGraph 기반 다중 에이전트 협업 시스템 구축', '2026-08-15'),
-  ('adv_t2', 'ADV', '분석', '분석 2팀', '시계열 예측 솔루션', 'u_28_11', '매주 수요일 19:00', '방학', 'GENERAL', '금융 및 이상탐지 시계열 파운데이션 모델링', '2026-08-15'),
-  ('adv_t3', 'ADV', '분석', '분석 3팀', '금융 FDS 이상거래 탐지 AI', 'u_27_05', '매주 목요일 19:00', '방학', 'GENERAL', '그래프 신경망 기반 금융 사기 및 이상 거래 실시간 탐지', '2026-08-15'),
-  ('adv_t4', 'ADV', '시각화', '시각화 1팀', '인터랙티브 웹 시각화 대시보드', 'u_28_08', '매주 수요일 20:00', '방학', 'GENERAL', 'Next.js & D3.js 기반 엔터프라이즈 데이터 시각화', '2026-08-15'),
-  ('adv_t5', 'ADV', '시각화', '시각화 2팀', '지리공간 맵핑 & 인포그래픽', 'u_27_06', '매주 목요일 20:00', '방학', 'GENERAL', 'Mapbox & Deck.gl 기반 공간 데이터 시각화', '2026-08-15'),
-  ('adv_t6', 'ADV', '시각화', '시각화 3팀', '3D 바이오 메디컬 시각화', 'u_28_19', '매주 금요일 20:00', '방학', 'GENERAL', 'Three.js 기반 인체 장기 3D 렌더링 및 헬스케어 차트', '2026-08-15'),
-  ('adv_t7', 'ADV', '엔지니어링', '엔지 1팀', '실시간 분산 스트리밍 추천', 'u_28_04', '매주 목요일 19:30', '방학', 'GENERAL', 'Kafka & Redis 기반 초개인화 실시간 추천 엔진', '2026-08-15'),
-  ('adv_t8', 'ADV', '엔지니어링', '엔지 2팀', '멀티모달 헬스케어 AI 솔루션', 'u_28_22', '매주 금요일 19:30', '방학', 'GENERAL', '의료 영상 및 EMR 텍스트 통합 분석 솔루션', '2026-08-15'),
-  ('adv_t9', 'ADV', '엔지니어링', '엔지 3팀', '엔터프라이즈 RAG MLOps 파이프라인', 'u_28_25', '매주 토요일 14:00', '방학', 'GENERAL', 'vLLM 및 Ray 기반 고성능 분산 서빙 인프라 구축', '2026-08-15');
+  ('adv_t1', 'ADV', 'ANALYSIS', '분석 1팀', 'LLM Agentic 워크플로우', 'u_27_02', '매주 화요일 19:00', '방학', 'GENERAL', 'LangGraph 기반 다중 에이전트 협업 시스템 구축', '2026-08-15'),
+  ('adv_t2', 'ADV', 'ANALYSIS', '분석 2팀', '시계열 예측 솔루션', 'u_28_11', '매주 수요일 19:00', '방학', 'GENERAL', '금융 및 이상탐지 시계열 파운데이션 모델링', '2026-08-15'),
+  ('adv_t3', 'ADV', 'ANALYSIS', '분석 3팀', '금융 FDS 이상거래 탐지 AI', 'u_27_05', '매주 목요일 19:00', '방학', 'GENERAL', '그래프 신경망 기반 금융 사기 및 이상 거래 실시간 탐지', '2026-08-15'),
+  ('adv_t4', 'ADV', 'VISUALIZATION', '시각화 1팀', '인터랙티브 웹 시각화 대시보드', 'u_28_08', '매주 수요일 20:00', '방학', 'GENERAL', 'Next.js & D3.js 기반 엔터프라이즈 데이터 시각화', '2026-08-15'),
+  ('adv_t5', 'ADV', 'VISUALIZATION', '시각화 2팀', '지리공간 맵핑 & 인포그래픽', 'u_27_06', '매주 목요일 20:00', '방학', 'GENERAL', 'Mapbox & Deck.gl 기반 공간 데이터 시각화', '2026-08-15'),
+  ('adv_t6', 'ADV', 'VISUALIZATION', '시각화 3팀', '3D 바이오 메디컬 시각화', 'u_28_19', '매주 금요일 20:00', '방학', 'GENERAL', 'Three.js 기반 인체 장기 3D 렌더링 및 헬스케어 차트', '2026-08-15'),
+  ('adv_t7', 'ADV', 'ENGINEERING', '엔지 1팀', '실시간 분산 스트리밍 추천', 'u_28_04', '매주 목요일 19:30', '방학', 'GENERAL', 'Kafka & Redis 기반 초개인화 실시간 추천 엔진', '2026-08-15'),
+  ('adv_t8', 'ADV', 'ENGINEERING', '엔지 2팀', '멀티모달 헬스케어 AI 솔루션', 'u_28_22', '매주 금요일 19:30', '방학', 'GENERAL', '의료 영상 및 EMR 텍스트 통합 분석 솔루션', '2026-08-15'),
+  ('adv_t9', 'ADV', 'ENGINEERING', '엔지 3팀', '엔터프라이즈 RAG MLOps 파이프라인', 'u_28_25', '매주 토요일 14:00', '방학', 'GENERAL', 'vLLM 및 Ray 기반 고성능 분산 서빙 인프라 구축', '2026-08-15');
 
 -- ── team_members ───────────────────────────────────────
 INSERT INTO team_members (id, team_id, user_id, sort_order) VALUES
@@ -1093,17 +1093,17 @@ UPDATE attendance_sessions
 -- ── 지난 기수(26기) 스터디 아카이브 샘플 ─────────────────────
 -- 활동 기수(teams.cohort)가 26인 팀과 그 팀의 1~8주차 출결. 지난 기수라 모든 주차가 제출·확인 완료 상태다.
 INSERT INTO users (id, name, term, track) VALUES
-  ('u_25_01', '이서준', 25, '분석'),
-  ('u_25_02', '한지민', 25, '분석'),
-  ('u_25_03', '오하린', 25, '시각화'),
-  ('u_25_04', '윤재호', 25, '시각화'),
-  ('u_25_05', '배수아', 25, '엔지니어링'),
-  ('u_25_06', '조민재', 25, '엔지니어링');
+  ('u_25_01', '이서준', 25, 'ANALYSIS'),
+  ('u_25_02', '한지민', 25, 'ANALYSIS'),
+  ('u_25_03', '오하린', 25, 'VISUALIZATION'),
+  ('u_25_04', '윤재호', 25, 'VISUALIZATION'),
+  ('u_25_05', '배수아', 25, 'ENGINEERING'),
+  ('u_25_06', '조민재', 25, 'ENGINEERING');
 
 INSERT INTO teams (id, group_type, cohort, track, team_name, study_name, leader_id, schedule, period, kind, description, created_at) VALUES
-  ('study_26a', 'STUDY', 26, '분석', 'A조', 'A조', 'u_26_01', '매주 화요일 19:00', '방학', 'MENTORING', '통계 기반 데이터 분석 논문 리뷰', '2025-07-01'),
-  ('study_26b', 'STUDY', 26, '엔지니어링', '데이터 파이프라인 스터디', '데이터 파이프라인 스터디', 'u_26_04', '매주 목요일 19:30', '학기', 'GENERAL', 'Airflow · Spark 기반 배치 파이프라인 구축', '2025-07-01'),
-  ('study_26c', 'STUDY', 26, '시각화', '태블로 대시보드 스터디', '태블로 대시보드 스터디', 'u_26_03', '매주 수요일 20:00', '방학', 'GENERAL', 'Tableau 기반 KPI 대시보드 설계', '2025-07-01');
+  ('study_26a', 'STUDY', 26, 'ANALYSIS', 'A조', 'A조', 'u_26_01', '매주 화요일 19:00', '방학', 'MENTORING', '통계 기반 데이터 분석 논문 리뷰', '2025-07-01'),
+  ('study_26b', 'STUDY', 26, 'ENGINEERING', '데이터 파이프라인 스터디', '데이터 파이프라인 스터디', 'u_26_04', '매주 목요일 19:30', '학기', 'GENERAL', 'Airflow · Spark 기반 배치 파이프라인 구축', '2025-07-01'),
+  ('study_26c', 'STUDY', 26, 'VISUALIZATION', '태블로 대시보드 스터디', '태블로 대시보드 스터디', 'u_26_03', '매주 수요일 20:00', '방학', 'GENERAL', 'Tableau 기반 KPI 대시보드 설계', '2025-07-01');
 
 INSERT INTO team_members (id, team_id, user_id, sort_order) VALUES
   ('y26a1', 'study_26a', 'u_26_01', 0),
@@ -1267,12 +1267,12 @@ UPDATE attendance_sessions
 -- BASE 출결 화면(전체 주차·주차별·생성·수정·제출)은 모두 이 데이터를 읽고 쓴다.
 -- 27기(현재)는 1·2주차 종료·제출 완료, 3주차 진행 중(미제출·미정), 4~8주차 진행 예정이다. 26기는 지난 기수라 전 주차 제출 완료다.
 INSERT INTO teams (id, group_type, cohort, track, team_name, study_name, leader_id, schedule, period, kind, description, created_at) VALUES
-  ('base_27_analysis', 'BASE', 27, '분석', '분석', '분석', NULL, '미정', '방학', 'GENERAL', '데이터 분석 & 머신러닝', '2026-07-01'),
-  ('base_27_vis', 'BASE', 27, '시각화', '시각화', '시각화', NULL, '미정', '방학', 'GENERAL', '데이터 시각화 & 대시보드', '2026-07-01'),
-  ('base_27_eng', 'BASE', 27, '엔지니어링', '엔지니어링', '엔지니어링', NULL, '미정', '방학', 'GENERAL', '데이터 엔지니어링 & MLOps', '2026-07-01'),
-  ('base_26_analysis', 'BASE', 26, '분석', '분석', '분석', NULL, '미정', '방학', 'GENERAL', '데이터 분석 & 머신러닝', '2025-07-01'),
-  ('base_26_vis', 'BASE', 26, '시각화', '시각화', '시각화', NULL, '미정', '방학', 'GENERAL', '데이터 시각화 & 대시보드', '2025-07-01'),
-  ('base_26_eng', 'BASE', 26, '엔지니어링', '엔지니어링', '엔지니어링', NULL, '미정', '방학', 'GENERAL', '데이터 엔지니어링 & MLOps', '2025-07-01');
+  ('base_27_analysis', 'BASE', 27, 'ANALYSIS', '분석', '분석', NULL, '미정', '방학', 'GENERAL', '데이터 분석 & 머신러닝', '2026-07-01'),
+  ('base_27_vis', 'BASE', 27, 'VISUALIZATION', '시각화', '시각화', NULL, '미정', '방학', 'GENERAL', '데이터 시각화 & 대시보드', '2026-07-01'),
+  ('base_27_eng', 'BASE', 27, 'ENGINEERING', '엔지니어링', '엔지니어링', NULL, '미정', '방학', 'GENERAL', '데이터 엔지니어링 & MLOps', '2026-07-01'),
+  ('base_26_analysis', 'BASE', 26, 'ANALYSIS', '분석', '분석', NULL, '미정', '방학', 'GENERAL', '데이터 분석 & 머신러닝', '2025-07-01'),
+  ('base_26_vis', 'BASE', 26, 'VISUALIZATION', '시각화', '시각화', NULL, '미정', '방학', 'GENERAL', '데이터 시각화 & 대시보드', '2025-07-01'),
+  ('base_26_eng', 'BASE', 26, 'ENGINEERING', '엔지니어링', '엔지니어링', NULL, '미정', '방학', 'GENERAL', '데이터 엔지니어링 & MLOps', '2025-07-01');
 
 INSERT INTO team_members (id, team_id, user_id, sort_order) VALUES
   ('base_27_analysis_u_28_01', 'base_27_analysis', 'u_28_01', 0),
@@ -1625,21 +1625,21 @@ SELECT u.id, c.cohort,
 -- 탈동 명단 쪽 넘김(한 쪽 7명)을 볼 수 있게 탈동 회원을 더 넣는다. 팀·반기 명단·출결에는 넣지 않는다.
 -- 25기 이하는 모두 수료로 두므로 26기로 넣는다.
 INSERT INTO users (id, name, term, track) VALUES
-  ('u_26_24', '김도윤', 26, '분석'),
-  ('u_26_25', '서예린', 26, '시각화'),
-  ('u_26_26', '임하준', 26, '엔지니어링'),
-  ('u_26_27', '정유나', 26, '분석'),
-  ('u_26_28', '홍지후', 26, '시각화'),
-  ('u_26_29', '강서우', 26, '엔지니어링'),
-  ('u_26_30', '문채원', 26, '분석');
+  ('u_26_24', '김도윤', 26, 'ANALYSIS'),
+  ('u_26_25', '서예린', 26, 'VISUALIZATION'),
+  ('u_26_26', '임하준', 26, 'ENGINEERING'),
+  ('u_26_27', '정유나', 26, 'ANALYSIS'),
+  ('u_26_28', '홍지후', 26, 'VISUALIZATION'),
+  ('u_26_29', '강서우', 26, 'ENGINEERING'),
+  ('u_26_30', '문채원', 26, 'ANALYSIS');
 -- 반기 명단에 없는 수료 회원. 반기 관리 「명단」에서 스터디에 참여할 수료 기수로 더해 볼 수 있게 어느 반기에도 등록하지 않는다.
 -- 25기 이하는 아래에서 수료(COMPLETED)가 된다.
 INSERT INTO users (id, name, term, track) VALUES
-  ('u_24_01', '고은서', 24, '분석'),
-  ('u_24_02', '노태윤', 24, '시각화'),
-  ('u_24_03', '류시아', 24, '엔지니어링'),
-  ('u_24_04', '마준혁', 24, '분석'),
-  ('u_24_05', '변소율', 24, '엔지니어링');
+  ('u_24_01', '고은서', 24, 'ANALYSIS'),
+  ('u_24_02', '노태윤', 24, 'VISUALIZATION'),
+  ('u_24_03', '류시아', 24, 'ENGINEERING'),
+  ('u_24_04', '마준혁', 24, 'ANALYSIS'),
+  ('u_24_05', '변소율', 24, 'ENGINEERING');
 -- 연락처가 없는 예시 회원에는 형식만 맞춘 임시 이메일·전화번호를 채운다.
 UPDATE users SET email = 'boaz.' || substr(id, 3) || '@example.com' WHERE email = '';
 UPDATE users SET phone = printf('010-0%03d-%04d', term, rowid) WHERE phone = '';
@@ -1755,9 +1755,9 @@ INSERT INTO audit_log (occurred_at, actor_admin_id, action, target_type, target_
   ('2026-09-15 16:48:12', 1, 'ADMIN_ACCOUNT_CREATE', 'ADMIN', '["10"]', 'POST', '/api/v1/admin/accounts', '{"role":"TEAM","teamName":"운영지원팀","permissions":["ADMIN_ACCOUNT_SELF_WRITE","ATTENDANCE_BASE_WRITE","ATTENDANCE_BASE_READ","ATTENDANCE_ADV_WRITE","ATTENDANCE_ADV_READ","ATTENDANCE_STUDY_WRITE","ATTENDANCE_STUDY_READ","ATTENDANCE_EVENT_WRITE","ATTENDANCE_EVENT_READ","ATTENDANCE_SCORE_WRITE","ATTENDANCE_SCORE_READ","ATTENDANCE_ADV_ENTRY_WRITE","ATTENDANCE_ADV_ENTRY_READ","ATTENDANCE_STUDY_ENTRY_WRITE","ATTENDANCE_STUDY_ENTRY_READ","HOST_ACCOUNT_WRITE","HOST_ACCOUNT_READ","SCORE_RULE_WRITE","SCORE_RULE_READ","EVALUATION_OWN_TRACK_WRITE","FINAL_DECISION_READ"],"request":{"userId":"u_26_09","role":"TEAM","teamName":"운영지원팀","username":"boaz_ops_3","password":"(비공개)"}}', '10.0.12.7'),
   ('2026-09-15 16:50:40', 1, 'PERMISSION_CHANGE', 'ADMIN', '["6"]', 'PUT', '/api/v1/admin/accounts/6/permissions', '{"added":["CONTENT_WRITE"],"request":{"permissions":["ADMIN_ACCOUNT_SELF_WRITE","CONTENT_WRITE","EVALUATION_OWN_TRACK_WRITE","FINAL_DECISION_READ"]}}', '10.0.12.7'),
   ('2026-09-16 13:22:09', 5, 'ADMIN_PASSWORD_RESET', 'ADMIN', '["7"]', 'PATCH', '/api/v1/admin/accounts/7/password', '{"request":{"newPassword":"(비공개)"}}', '10.0.12.52'),
-  ('2026-09-18 20:11:33', 4, 'TEAM_CREATE', 'TEAM', '["study_d"]', 'POST', '/api/v1/study-teams', '{"group":"STUDY","label":"LLM Agent & RAG 스터디","request":{"name":"(비공개)","track":"분석","studyKind":"GENERAL","period":"학기","memberIds":["u_27_02","u_27_03","u_28_11","u_28_12"],"leaderId":"u_27_02"}}', '10.0.12.60'),
+  ('2026-09-18 20:11:33', 4, 'TEAM_CREATE', 'TEAM', '["study_d"]', 'POST', '/api/v1/study-teams', '{"group":"STUDY","label":"LLM Agent & RAG 스터디","request":{"name":"(비공개)","track":"ANALYSIS","studyKind":"GENERAL","period":"학기","memberIds":["u_27_02","u_27_03","u_28_11","u_28_12"],"leaderId":"u_27_02"}}', '10.0.12.60'),
   ('2026-09-18 20:14:02', 4, 'TEAM_MEMBER_ADD', 'TEAM', '["study_d"]', 'POST', '/api/v1/study-teams/study_d/members', '{"group":"STUDY","userId":"u_27_05","label":"LLM Agent & RAG 스터디","request":{"userId":"u_27_05"}}', '10.0.12.60'),
-  ('2026-09-19 10:02:51', 8, 'TEAM_CREATE', 'TEAM', '["study_e"]', 'POST', '/api/v1/study-teams', '{"group":"STUDY","label":"쿠버네티스 스터디","request":{"name":"(비공개)","track":"엔지니어링","studyKind":"GENERAL","period":"방학","memberIds":["u_26_04","u_27_09","u_27_03","u_28_06","u_28_04"],"leaderId":"u_28_04"}}', '10.0.12.63'),
+  ('2026-09-19 10:02:51', 8, 'TEAM_CREATE', 'TEAM', '["study_e"]', 'POST', '/api/v1/study-teams', '{"group":"STUDY","label":"쿠버네티스 스터디","request":{"name":"(비공개)","track":"ENGINEERING","studyKind":"GENERAL","period":"방학","memberIds":["u_26_04","u_27_09","u_27_03","u_28_06","u_28_04"],"leaderId":"u_28_04"}}', '10.0.12.63'),
   ('2026-09-22 21:40:18', 4, 'ATTENDANCE_EDIT', 'TEAM', '["study_a"]', 'PUT', '/api/v1/study-teams/study_a/weeks/3/attendance', '{"group":"STUDY","week":3,"label":"A조","request":{"records":[{"memberId":"a1","subType":"","status":"absent","memo":"개인 일정으로 인한 결석"},{"memberId":"a2","subType":"","status":"present"},{"memberId":"a3","subType":"","status":"present"},{"memberId":"a4","subType":"","status":"present"}]}}', '10.0.12.60'),
   ('2026-09-22 21:41:02', 4, 'ATTENDANCE_SUBMIT', 'TEAM', '["study_a"]', 'POST', '/api/v1/study-teams/study_a/weeks/3/submit', '{"group":"STUDY","week":3,"label":"A조","request":{"records":[{"memberId":"a1","subType":"","status":"absent","memo":"개인 일정으로 인한 결석"},{"memberId":"a2","subType":"","status":"present"},{"memberId":"a3","subType":"","status":"present"},{"memberId":"a4","subType":"","status":"present"}]}}', '10.0.12.60'),
   ('2026-09-24 15:05:27', 3, 'SCORE_RULE_UPDATE', 'SCORE_RULE', '["rule-27"]', 'PATCH', '/api/v1/score-rules/rule-27', '{"fields":["unexcusedAbsent"],"label":"Version 3","request":{"unexcusedAbsentPenalty":-4}}', '10.0.12.25'),
@@ -1812,3 +1812,46 @@ INSERT INTO subscription (id, email, created_at) VALUES
   (3, 'subscriber03@example.com', '2026-07-30T11:45:00'),
   (4, 'subscriber04@example.com', '2026-08-01T09:15:00'),
   (5, 'subscriber05@example.com', '2026-08-02T16:30:00');
+
+-- ─────────────────────────── 아카이빙 ───────────────────────────
+-- 프로젝트 8개(21·20·19기), 기술블로그 3개, 활동사진 2개. 이미지는 모두 출결 증빙 예시와 같은 public/ 사진이다.
+INSERT INTO archive (id, category, term, title, team_name, track, image_url, links, content_date) VALUES
+  (1, 'PROJECT', 21, '배달앱 리뷰 텍스트로 매장 이탈 예측', '리뷰읽는사람들', 'ANALYSIS', 'images/study/sample-study-photo.jpg', '{"github":"https://github.com/boaz-analysis/delivery-churn","slideshare":"https://slideshare.net/boaz/delivery-churn"}', '2026-07-28'),
+  (2, 'PROJECT', 21, '서울시 따릉이 재배치 시뮬레이션', '따릉이연구소', 'ENGINEERING', 'images/study/sample-study-photo.jpg', '{"github":"https://github.com/boaz-eng/ttareungi-sim"}', '2026-07-28'),
+  (3, 'PROJECT', 20, '공모전 수상작 다시 보기 대시보드', 'VizLab', 'VISUALIZATION', 'images/study/sample-study-photo.jpg', '{"slideshare":"https://slideshare.net/boaz/viz-awards","web":"https://vizlab.boaz.com"}', '2026-01-20'),
+  (4, 'PROJECT', 20, '중고거래 사기 탐지 모델', '중고나라조심', 'ANALYSIS', 'images/study/sample-study-photo.jpg', '{"github":"https://github.com/boaz-analysis/fraud-detect","slideshare":"https://slideshare.net/boaz/fraud-detect"}', '2026-01-20'),
+  (5, 'PROJECT', 20, '실시간 지하철 혼잡도 파이프라인', '8호선지옥철', 'ENGINEERING', 'images/study/sample-study-photo.jpg', '{"github":"https://github.com/boaz-eng/subway-realtime"}', '2026-01-20'),
+  (6, 'PROJECT', 19, '뉴스 프레임 비교 시각화', '프레임워치', 'VISUALIZATION', 'images/study/sample-study-photo.jpg', '{"web":"https://framewatch.boaz.com"}', '2025-07-15'),
+  (7, 'PROJECT', 19, '카드 소비 데이터 상권 분석', '골목상권팀', 'ANALYSIS', 'images/study/sample-study-photo.jpg', '{"github":"https://github.com/boaz-analysis/card-consumption","slideshare":"https://slideshare.net/boaz/card-consumption"}', '2025-07-15'),
+  (8, 'PROJECT', 19, '음식점 리뷰 요약 LLM 파이프라인', '요약해줘', 'ENGINEERING', 'images/study/sample-study-photo.jpg', '{"github":"https://github.com/boaz-eng/review-llm"}', '2025-07-15'),
+  (9, 'BLOG', 21, 'Kubernetes와 Airflow를 활용한 대용량 배치 처리 아키텍처', NULL, 'ENGINEERING', 'images/study/sample-study-photo.jpg', '{"medium":"https://medium.com/boaz/k8s-airflow-batch","github":"https://github.com/boaz-eng"}', '2026-06-12'),
+  (10, 'BLOG', 21, 'TabNet과 LightGBM 성능 비교 실험기', NULL, 'ANALYSIS', 'images/study/sample-study-photo.jpg', '{"medium":"https://medium.com/boaz/tabnet-vs-lightgbm"}', '2026-05-30'),
+  (11, 'BLOG', 20, 'D3.js로 인터랙티브 네트워크 그래프 만들기', NULL, 'VISUALIZATION', 'images/study/sample-study-photo.jpg', '{"medium":"https://medium.com/boaz/d3-network-graph","web":"https://d3-demo.boaz.com"}', '2025-11-18'),
+  (12, 'ACTIVITY', 21, '제21기 BOAZ 컨퍼런스 & 홈커밍데이 현장', NULL, 'ALL', 'images/study/sample-study-photo.jpg', '{"instagram":"https://instagram.com/p/boaz_conf21"}', '2026-07-28'),
+  (13, 'ACTIVITY', 21, '2026 여름 MT 및 네트워킹 나이트', NULL, 'ALL', 'images/study/sample-study-photo.jpg', '{"instagram":"https://instagram.com/p/boaz_summer26"}', '2026-08-05');
+
+-- 커리큘럼: 부문마다 19주차(1~7 방학세션, 8~19 학기세션). 공개 저장소라 실제 커리큘럼이 아닌 예시 주제다.
+INSERT INTO curriculum (id, track, curriculum_steps) VALUES
+  (1, 'ANALYSIS', '[{"step": 1, "title": "파이썬 기초 : 자료형, 제어문, 함수", "desc": "파이썬 기초 : 자료형, 제어문, 함수"}, {"step": 2, "title": "데이터 핸들링 : Pandas, NumPy", "desc": "데이터 핸들링 : Pandas, NumPy"}, {"step": 3, "title": "탐색적 데이터 분석 (EDA)", "desc": "탐색적 데이터 분석 (EDA)"}, {"step": 4, "title": "통계 기초 : 가설 검정, 회귀 분석", "desc": "통계 기초 : 가설 검정, 회귀 분석"}, {"step": 5, "title": "머신러닝 기초 : 회귀, 분류, 평가 지표", "desc": "머신러닝 기초 : 회귀, 분류, 평가 지표"}, {"step": 6, "title": "앙상블 : Random Forest, XGBoost, LightGBM", "desc": "앙상블 : Random Forest, XGBoost, LightGBM"}, {"step": 7, "title": "미니 프로젝트 발표", "desc": "미니 프로젝트 발표"}, {"step": 8, "title": "딥러닝 기초 : ANN, DNN, CNN", "desc": "딥러닝 기초 : ANN, DNN, CNN"}, {"step": 9, "title": "자연어처리 기초 : RNN, LSTM, GRU", "desc": "자연어처리 기초 : RNN, LSTM, GRU"}, {"step": 10, "title": "컴퓨터비전 기초 : CNN-based, YOLO", "desc": "컴퓨터비전 기초 : CNN-based, YOLO"}, {"step": 11, "title": "자연어처리 심화 : Transformer, BERT", "desc": "자연어처리 심화 : Transformer, BERT"}, {"step": 12, "title": "생성 모델 : GAN, VAE, Diffusion", "desc": "생성 모델 : GAN, VAE, Diffusion"}, {"step": 13, "title": "LLM 활용 : 프롬프트, RAG", "desc": "LLM 활용 : 프롬프트, RAG"}, {"step": 14, "title": "추천 시스템", "desc": "추천 시스템"}, {"step": 15, "title": "시계열 분석", "desc": "시계열 분석"}, {"step": 16, "title": "분석 프로젝트 1 킥오프", "desc": "분석 프로젝트 1 킥오프"}, {"step": 17, "title": "분석 프로젝트 2 중간 점검", "desc": "분석 프로젝트 2 중간 점검"}, {"step": 18, "title": "분석 프로젝트 3 마무리", "desc": "분석 프로젝트 3 마무리"}, {"step": 19, "title": "컨퍼런스 발표", "desc": "컨퍼런스 발표"}]'),
+  (2, 'ENGINEERING', '[{"step": 1, "title": "리눅스와 셸 기초", "desc": "리눅스와 셸 기초"}, {"step": 2, "title": "Git과 협업 흐름", "desc": "Git과 협업 흐름"}, {"step": 3, "title": "데이터베이스 기초 : SQL, 모델링", "desc": "데이터베이스 기초 : SQL, 모델링"}, {"step": 4, "title": "SQL 심화 : 인덱스, 쿼리 튜닝", "desc": "SQL 심화 : 인덱스, 쿼리 튜닝"}, {"step": 5, "title": "NoSQL : MongoDB, Redis", "desc": "NoSQL : MongoDB, Redis"}, {"step": 6, "title": "Docker 기초 : 이미지, 컨테이너", "desc": "Docker 기초 : 이미지, 컨테이너"}, {"step": 7, "title": "미니 프로젝트 발표", "desc": "미니 프로젝트 발표"}, {"step": 8, "title": "데이터 파이프라인 개요 : ETL, ELT", "desc": "데이터 파이프라인 개요 : ETL, ELT"}, {"step": 9, "title": "워크플로 관리 : Airflow", "desc": "워크플로 관리 : Airflow"}, {"step": 10, "title": "분산 처리 : Spark 기초", "desc": "분산 처리 : Spark 기초"}, {"step": 11, "title": "분산 처리 : Spark 심화", "desc": "분산 처리 : Spark 심화"}, {"step": 12, "title": "스트리밍 : Kafka", "desc": "스트리밍 : Kafka"}, {"step": 13, "title": "데이터 웨어하우스 : BigQuery, Redshift", "desc": "데이터 웨어하우스 : BigQuery, Redshift"}, {"step": 14, "title": "클라우드 기초 : AWS", "desc": "클라우드 기초 : AWS"}, {"step": 15, "title": "컨테이너 운영 : Kubernetes", "desc": "컨테이너 운영 : Kubernetes"}, {"step": 16, "title": "엔지니어링 프로젝트 1 킥오프", "desc": "엔지니어링 프로젝트 1 킥오프"}, {"step": 17, "title": "엔지니어링 프로젝트 2 중간 점검", "desc": "엔지니어링 프로젝트 2 중간 점검"}, {"step": 18, "title": "엔지니어링 프로젝트 3 마무리", "desc": "엔지니어링 프로젝트 3 마무리"}, {"step": 19, "title": "컨퍼런스 발표", "desc": "컨퍼런스 발표"}]'),
+  (3, 'VISUALIZATION', '[{"step": 1, "title": "시각화 원리 : 정보 디자인, 인지 과정", "desc": "시각화 원리 : 정보 디자인, 인지 과정"}, {"step": 2, "title": "차트 고르기 : 비교, 분포, 관계, 구성", "desc": "차트 고르기 : 비교, 분포, 관계, 구성"}, {"step": 3, "title": "Python 시각화 : Matplotlib, Seaborn", "desc": "Python 시각화 : Matplotlib, Seaborn"}, {"step": 4, "title": "인터랙티브 시각화 : Plotly", "desc": "인터랙티브 시각화 : Plotly"}, {"step": 5, "title": "BI 도구 : Tableau 기초", "desc": "BI 도구 : Tableau 기초"}, {"step": 6, "title": "BI 도구 : Power BI 기초", "desc": "BI 도구 : Power BI 기초"}, {"step": 7, "title": "미니 프로젝트 발표", "desc": "미니 프로젝트 발표"}, {"step": 8, "title": "대시보드 설계 : KPI, 레이아웃", "desc": "대시보드 설계 : KPI, 레이아웃"}, {"step": 9, "title": "웹 시각화 기초 : HTML, CSS, JavaScript", "desc": "웹 시각화 기초 : HTML, CSS, JavaScript"}, {"step": 10, "title": "D3.js 기초 : 스케일, 축, 데이터 바인딩", "desc": "D3.js 기초 : 스케일, 축, 데이터 바인딩"}, {"step": 11, "title": "D3.js 심화 : 전환, 인터랙션", "desc": "D3.js 심화 : 전환, 인터랙션"}, {"step": 12, "title": "React와 시각화 컴포넌트", "desc": "React와 시각화 컴포넌트"}, {"step": 13, "title": "공간 데이터 시각화 : Mapbox, Deck.gl", "desc": "공간 데이터 시각화 : Mapbox, Deck.gl"}, {"step": 14, "title": "데이터 스토리텔링", "desc": "데이터 스토리텔링"}, {"step": 15, "title": "시각화 사용성 평가", "desc": "시각화 사용성 평가"}, {"step": 16, "title": "시각화 프로젝트 1 킥오프", "desc": "시각화 프로젝트 1 킥오프"}, {"step": 17, "title": "시각화 프로젝트 2 중간 점검", "desc": "시각화 프로젝트 2 중간 점검"}, {"step": 18, "title": "시각화 프로젝트 3 마무리", "desc": "시각화 프로젝트 3 마무리"}, {"step": 19, "title": "컨퍼런스 발표", "desc": "컨퍼런스 발표"}]');
+
+-- FAQ: 카테고리마다 1부터 순서 번호를 매긴다. 공개 저장소라 실제 운영 문구가 아닌 예시다.
+INSERT INTO faq (id, category, question, answer, order_num) VALUES
+  (1, 'RECRUITMENT', '비전공자도 지원 가능한가요?', '네, 전공과 무관하게 데이터에 대한 열정과 기초적인 학습 의지가 있다면 누구나 지원 가능합니다. 각 트랙별 기초 지식(Python, 기초 통계 등)에 대한 이해도가 있다면 서류 및 면접에서 좋은 평가를 받을 수 있습니다.', 1),
+  (2, 'RECRUITMENT', '서류 평가 기준과 면접 진행 방식이 궁금합니다.', '서류 평가는 지원 동기, 문제 해결 경험, 트랙 적합성을 종합적으로 검토합니다. 면접은 지원서 기반의 개별 인터뷰로 진행되며 실무적인 지식뿐만 아니라 협업 태도와 성장 잠재력을 중점적으로 평가합니다.', 2),
+  (3, 'ACTIVITY', '정규 세션 일정 및 활동 시간은 어떻게 되나요?', '정규 세션은 매주 토요일 오후 2시부터 6시까지 진행됩니다. 방학 중에는 온/오프라인 병행 스터디가 추가로 진행될 수 있습니다.', 1),
+  (4, 'ACTIVITY', '출석 인정 기준과 점수 제도는 어떻게 운영되나요?', '출석 시 +1점, 지각 시 +0.5점, 결석 시 0점이 부여됩니다. 스터디장이 매주 출결을 입력하고 운영지원팀에서 승인하며, 총 활동 점수가 수료 기준에 반영됩니다.', 2),
+  (5, 'ETC', '활동 증명서 및 수료증 발급 기준은 무엇인가요?', '정규 활동 기간(2학기) 동안 출석률 80% 이상 및 최종 프로젝트 컨퍼런스 발표를 완료한 부원에게 정식 수료증이 발급됩니다.', 1);
+
+-- 수료자 후기: 공개 저장소라 실제 수료자 이름·후기가 아닌 예시다.
+INSERT INTO review (id, name, track, term, content) VALUES
+  (1, '김민지', 'ANALYSIS', 20, 'BOAZ 활동을 통해 단순한 데이터 분석을 넘어 비즈니스 임팩트를 내는 머신러닝 파이프라인을 구축해 볼 수 있었습니다. 현업 멘토님들의 피드백과 동료들과의 밤샘 프로젝트가 큰 성장의 밑거름이 되었습니다.'),
+  (2, '이준혁', 'ENGINEERING', 20, '대용량 스트리밍 데이터를 다루는 Kafka & Spark 파이프라인을 직접 구축하고 Kubernetes 상에 배포하는 실무 경험을 쌓았습니다. 데이터 엔지니어로서의 기초를 단단히 다질 수 있었던 최고의 동아리입니다.'),
+  (3, '박수진', 'VISUALIZATION', 19, 'D3.js와 인터랙티브 웹 시각화 프로젝트를 진행하며 데이터 저널리즘과 정보 디자인에 대한 깊은 인사이트를 얻었습니다. 컨퍼런스에서 많은 사람들에게 시각화 결과물을 선보인 경험은 잊지 못할 것입니다.'),
+  (4, '정하은', 'ANALYSIS', 28, 'AI 부문에서 LLM 기반 추천 서비스를 만들었습니다. 프롬프트 설계부터 평가 지표까지 팀원들과 직접 정해 보면서, 모델 성능보다 문제 정의가 더 중요하다는 걸 배웠습니다.'),
+  (5, '최도윤', 'ENGINEERING', 27, '처음으로 Airflow로 배치 파이프라인을 운영해 봤습니다. 장애가 났을 때 로그를 따라가며 원인을 찾던 경험이 지금 회사 생활에 가장 도움이 되고 있어요.'),
+  (6, '한서연', 'VISUALIZATION', 27, '대시보드 하나를 만들더라도 보는 사람이 무엇을 결정해야 하는지부터 생각하게 됐습니다.'),
+  (7, '윤지호', 'ANALYSIS', 26, '통계 스터디와 캐글 대회를 병행하며 바쁜 한 학기를 보냈습니다. 매주 발표 준비가 쉽지 않았지만, 덕분에 분석 결과를 설명하는 힘이 많이 늘었습니다. 서로 코드를 리뷰해 주는 문화도 좋았습니다.'),
+  (8, '오유나', 'VISUALIZATION', 25, 'Tableau와 Figma를 함께 쓰며 공공데이터 시각화 프로젝트를 진행했습니다. 컨퍼런스에서 받은 질문들이 다음 프로젝트의 출발점이 됐어요.'),
+  (9, '강태민', 'ENGINEERING', 28, 'Kafka와 Spark Streaming으로 실시간 지하철 혼잡도 파이프라인을 만들었습니다. 인프라 비용까지 고민하며 설계해 본 경험은 다른 곳에서 얻기 어려웠을 것 같습니다.');

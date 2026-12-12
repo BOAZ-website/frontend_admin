@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Edit3, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Edit3, Plus } from 'lucide-react';
+import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import type { QuestionCreateItem } from '@/entities/recruitment/model/dto';
 import type { QuestionsState } from '@/entities/recruitment/model/useQuestions';
@@ -12,14 +13,15 @@ import {
   type Recruitment,
 } from '@/entities/recruitment/model/types';
 import { alertApiError } from '@/shared/lib/alertApiError';
-import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
 import { Btn } from '@/shared/ui/Btn';
+import { CreateButton } from '@/shared/ui/CreateButton';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { FIELD_INPUT, FIELD_LABEL, ICON_BTN } from '@/shared/ui/systemStyles';
+import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
 
 import {
-  CATEGORY_LABEL,
+  categoryLabelOf,
   CATEGORY_ORDER,
   moveQuestionChanges,
   nextOrderNum,
@@ -156,7 +158,7 @@ function NameListEditor({
             aria-label={`${label} ${index + 1} 삭제`}
             className={ICON_BTN}
           >
-            <Trash2 size={13} />
+            <TrashIcon size={13} />
           </button>
         </div>
       ))}
@@ -192,6 +194,7 @@ export function QuestionsTab({
   const isBusy = busyId !== null || state.isLoading;
   const questions = state.questions ?? [];
   const shown = questions.filter((q) => filter === 'ALL' || q.category === filter);
+  const term = recruitments.find((r) => r.recruitment_id === recruitmentId)?.term ?? null;
 
   const handleSave = async () => {
     if (!draft) return;
@@ -285,12 +288,11 @@ export function QuestionsTab({
               buttonClassName="h-8 w-32"
             />
           )}
-          <Btn
+          <CreateButton
+            label="새 문항 추가"
             onClick={() => setDraft(newDraft(filter === 'ALL' ? 'COMMON' : filter))}
             disabled={state.questions === null || isBusy}
-          >
-            <Plus size={14} /> 새 문항 추가
-          </Btn>
+          />
         </div>
       </div>
 
@@ -314,29 +316,19 @@ export function QuestionsTab({
       )}
 
       {state.questions && (
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="분류 선택">
-          {(['ALL', ...CATEGORY_ORDER] as const).map((category) => {
-            const count =
+        <SegmentedToggle<'ALL' | QuestionCategory>
+          label="분류 선택"
+          value={filter}
+          onChange={setFilter}
+          items={(['ALL', ...CATEGORY_ORDER] as const).map((category) => ({
+            id: category,
+            label: `${category === 'ALL' ? '전체' : categoryLabelOf(category, term)} (${
               category === 'ALL'
                 ? questions.length
-                : questions.filter((q) => q.category === category).length;
-            return (
-              <button
-                key={category}
-                type="button"
-                onClick={() => setFilter(category)}
-                aria-pressed={filter === category}
-                className={`cursor-pointer rounded-sm border px-3 py-1 text-xs font-semibold ${
-                  filter === category
-                    ? BRAND_SELECTED
-                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                {category === 'ALL' ? '전체' : CATEGORY_LABEL[category]} ({count})
-              </button>
-            );
-          })}
-        </div>
+                : questions.filter((q) => q.category === category).length
+            })`,
+          }))}
+        />
       )}
       {state.questions && shown.length === 0 && (
         <p className="rounded-md border border-slate-200 bg-white px-4 py-8 text-center text-xs text-slate-500">
@@ -352,7 +344,7 @@ export function QuestionsTab({
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-bold text-slate-700">
-                {CATEGORY_LABEL[question.category]}
+                {categoryLabelOf(question.category, term)}
               </span>
               <span className="text-sm font-bold text-slate-900">[{question.label}]</span>
               {question.is_required && (
@@ -396,7 +388,7 @@ export function QuestionsTab({
                 aria-label={`${question.label} 삭제`}
                 className={`${ICON_BTN} hover:text-red-600 disabled:opacity-40`}
               >
-                <Trash2 size={13} />
+                <TrashIcon size={13} />
               </button>
             </div>
           </div>
@@ -446,7 +438,7 @@ export function QuestionsTab({
               >
                 {CATEGORY_ORDER.map((c) => (
                   <option key={c} value={c}>
-                    {CATEGORY_LABEL[c]}
+                    {categoryLabelOf(c, term)}
                   </option>
                 ))}
               </select>

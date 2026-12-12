@@ -12,15 +12,19 @@ import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { PageLoadingBody } from '@/widgets/page-loading/ui/PageLoadingState';
+import {
+  getTrackFilterLabel,
+  TRACKS,
+  trackLabelOf,
+  type Track,
+} from '@/entities/track/model/track';
 
 export type HostCategory = 'ADV' | 'STUDY';
 
-type TrackFilter = 'ALL' | '분석' | '시각화' | '엔지니어링';
+type TrackFilter = 'ALL' | Track;
 const TRACK_FILTERS: readonly { value: TrackFilter; label: string }[] = [
   { value: 'ALL', label: '전체' },
-  { value: '분석', label: '분석' },
-  { value: '시각화', label: '시각화' },
-  { value: '엔지니어링', label: '엔지니어링' },
+  ...TRACKS.map((track) => ({ value: track, label: getTrackFilterLabel(track) })),
 ];
 
 /** 아이디 형식: 4~20자, 영문 소문자·숫자·밑줄(서버의 발급 검증과 같은 규칙). */
@@ -32,6 +36,8 @@ interface LeaderRow {
   teamId: string;
   teamTitle: string;
   track: string;
+  /** 화면에 보이는 팀 부문 이름(그 팀 기수의 이름). */
+  trackLabel: string;
   studyKind: StudyTeamInfo['studyKind'];
   name: string;
   generation: string;
@@ -61,7 +67,7 @@ function PasswordResetButton({
         tabIndex={isBlocked ? 0 : undefined}
         role={isBlocked ? 'group' : undefined}
         aria-label={isBlocked ? `${name} 비밀번호 재설정: ${blockReason}` : undefined}
-        className="inline-flex rounded-sm focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-slate-400"
+        className="inline-flex rounded-sm"
       >
         <button
           type="button"
@@ -141,10 +147,11 @@ export function HostsPage({
         teamId: leader.teamId,
         teamTitle: team ? studyDisplayName(team) : leader.teamId,
         track: team?.track || team?.category || '-',
+        trackLabel: trackLabelOf(team?.track, team?.cohort) ?? '-',
         studyKind: team?.studyKind,
         name: person?.name ?? team?.leaderName ?? '-',
         generation: person ? `${person.term}기` : '-',
-        memberTrack: person?.track ?? '-',
+        memberTrack: (person && trackLabelOf(person.track, person.term)) ?? '-',
         account: leader.account,
       };
     };
@@ -248,7 +255,7 @@ export function HostsPage({
       {/* 1. 상단 타이틀 영역 */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200/80">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
             그룹 계정 관리
           </h1>
         </div>
@@ -272,7 +279,7 @@ export function HostsPage({
         {/* 좌측: 그룹 유형 탭 */}
         <aside className="w-full lg:w-48 shrink-0 space-y-2">
           <div className="px-1 pb-1">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
               그룹 유형
             </span>
           </div>
@@ -400,7 +407,7 @@ export function HostsPage({
                             onKeyDown={(event) => {
                               if (event.key === 'Escape') setIsTeamMenuOpen(false);
                             }}
-                            className="h-10 w-full rounded-sm border border-slate-200 bg-white px-3 pr-9 text-left text-sm text-slate-900 outline-none transition-colors hover:border-slate-300 focus:border-slate-400 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+                            className="h-10 w-full rounded-sm border border-slate-200 bg-white px-3 pr-9 text-left text-sm text-slate-900 outline-none transition-colors hover:border-slate-300 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
                           >
                             {issuableRows.length === 0
                               ? `계정 발급이 필요한 ${categoryLabel} 팀이 없습니다`
@@ -427,17 +434,17 @@ export function HostsPage({
                                     setFormTeamId(row.teamId);
                                     setIsTeamMenuOpen(false);
                                   }}
-                                  className={`flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5 text-left text-xs transition-colors duration-150 last:border-b-0 hover:bg-slate-50 focus:bg-slate-50 focus:outline-none ${
+                                  className={`flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5 text-left text-xs transition-colors duration-150 last:border-b-0 hover:bg-slate-50 focus:bg-slate-50 ${
                                     row.teamId === formTeamId
                                       ? 'bg-slate-100 font-semibold text-slate-950'
                                       : 'text-slate-700'
                                   }`}
                                 >
                                   <span className="truncate">{row.teamTitle}</span>
-                                  <span className="shrink-0 text-xs font-medium text-slate-400">
+                                  <span className="shrink-0 text-xs font-normal text-slate-500">
                                     {activeCategory === 'STUDY'
                                       ? studyKindLabel(row.studyKind)
-                                      : row.track}
+                                      : row.trackLabel}
                                   </span>
                                 </button>
                               ))}
@@ -445,7 +452,7 @@ export function HostsPage({
                           )}
                         </div>
                         {showRequiredErrors && !selectedIssueRow && (
-                          <span className="mt-1 block text-xs text-rose-600">
+                          <span className="mt-1 block text-xs text-red-600">
                             팀을 선택해 주세요.
                           </span>
                         )}
@@ -465,7 +472,7 @@ export function HostsPage({
                               {label}
                             </span>
                             <div className="flex h-10 items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900">
-                              {value ?? <span className="text-slate-400">-</span>}
+                              {value ?? <span className="text-slate-500">-</span>}
                             </div>
                           </div>
                         ))}
@@ -486,14 +493,14 @@ export function HostsPage({
                             value={formUsername}
                             onChange={(e) => setFormUsername(e.target.value)}
                             aria-describedby="host-username-rule"
-                            className="h-9 w-full rounded-sm border border-slate-200 bg-white px-3 font-code text-xs text-slate-900 outline-none transition-colors focus:border-slate-400"
+                            className="h-9 w-full rounded-sm border border-slate-200 bg-white px-3 font-code text-xs text-slate-900 outline-none transition-colors"
                           />
                           <span
                             id="host-username-rule"
                             className={`mt-1 block text-xs ${
                               showRequiredErrors && !isUsernameValid
-                                ? 'text-rose-600'
-                                : 'text-slate-400'
+                                ? 'text-red-600'
+                                : 'text-slate-500'
                             }`}
                           >
                             4~20자, 영문 소문자·숫자·밑줄(_)
@@ -511,10 +518,10 @@ export function HostsPage({
                             placeholder="비밀번호 입력"
                             value={formPassword}
                             onChange={(e) => setFormPassword(e.target.value)}
-                            className="h-9 w-full rounded-sm border border-slate-200 bg-white px-3 font-code text-xs text-slate-900 outline-none transition-colors focus:border-slate-400"
+                            className="h-9 w-full rounded-sm border border-slate-200 bg-white px-3 font-code text-xs text-slate-900 outline-none transition-colors"
                           />
                           {showRequiredErrors && !formPassword.trim() && (
-                            <span className="mt-1 block text-xs text-rose-600">
+                            <span className="mt-1 block text-xs text-red-600">
                               비밀번호를 입력해 주세요.
                             </span>
                           )}
@@ -526,7 +533,7 @@ export function HostsPage({
                       <button
                         type="button"
                         onClick={() => setShowIssueCard(false)}
-                        className="h-9 rounded-sm px-4 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                        className="h-9 rounded-sm px-4 text-sm font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
                       >
                         닫기
                       </button>
@@ -546,36 +553,41 @@ export function HostsPage({
             {/* 표: 팀 이름, (스터디 유형), 이름, 기수, 부문, 아이디, 비밀번호 재설정 */}
             <div className="w-full rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
               <div className="overflow-x-auto select-none relative">
-                <table className="w-full text-xs border-collapse">
-                  <thead className="bg-slate-50/80 select-none">
-                    <tr className="border-b border-slate-200 divide-x divide-slate-200 text-slate-700 font-semibold text-xs whitespace-nowrap h-11">
-                      <th className="text-center px-4 py-2 text-slate-700 font-bold bg-slate-100/90 min-w-[150px]">
+                <table className="w-full text-sm border-collapse">
+                  <thead className="bg-slate-100 select-none">
+                    <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap">
+                      <th className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 min-w-[150px]">
                         팀 이름
                       </th>
                       {activeCategory === 'STUDY' && (
-                        <th className="text-center px-4 py-2 text-slate-700 font-bold bg-slate-100/90 min-w-[110px]">
+                        <th className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 min-w-[110px]">
                           스터디 유형
                         </th>
                       )}
-                      <th className="text-center px-4 py-2 text-slate-900 font-bold bg-slate-100/90 w-[140px]">
+                      <th className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 w-[140px]">
                         이름
                       </th>
-                      <th className="text-center px-4 py-2 text-slate-700 font-bold bg-slate-100/90 w-[100px]">
+                      <th className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 w-[100px]">
                         기수
                       </th>
-                      <th className="text-center px-4 py-2 text-slate-700 font-bold bg-slate-100/90 w-[110px]">
+                      <th className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 w-[110px]">
                         부문
                       </th>
-                      <th className="text-center px-4 py-2 text-slate-900 font-bold bg-slate-50/80 min-w-[170px]">
+                      <th className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 min-w-[170px]">
                         아이디
                       </th>
-                      <th className="text-center px-2 py-2 min-w-[96px]">비밀번호 재설정</th>
+                      <th className="text-center px-2 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 min-w-[96px]">
+                        비밀번호 재설정
+                      </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 font-sans">
+                  <tbody className="divide-y divide-slate-200 font-sans">
                     {visibleRows.length === 0 ? (
                       <tr>
-                        <td colSpan={columnCount} className="py-8 text-center text-slate-400">
+                        <td
+                          colSpan={columnCount}
+                          className="py-8 text-center text-sm text-[#4b4d52]"
+                        >
                           진행 중인 {categoryLabel} 그룹이 없습니다.
                         </td>
                       </tr>
@@ -583,34 +595,34 @@ export function HostsPage({
                       visibleRows.map((row) => (
                         <tr
                           key={row.teamId}
-                          className="transition-colors divide-x divide-slate-200 h-[46px] hover:bg-slate-50/70"
+                          className="transition-colors divide-x divide-slate-200 h-12 hover:bg-slate-50/70"
                         >
-                          <td className="px-4 py-2 text-center text-slate-700 font-medium text-xs whitespace-nowrap">
+                          <td className="px-4 py-4 text-center text-[#4b4d52] font-normal text-sm whitespace-nowrap">
                             {row.teamTitle}
                           </td>
                           {activeCategory === 'STUDY' && (
-                            <td className="px-4 py-2 text-center text-slate-700 font-medium text-xs whitespace-nowrap">
+                            <td className="px-4 py-4 text-center text-[#4b4d52] font-normal text-sm whitespace-nowrap">
                               {studyKindLabel(row.studyKind)}
                             </td>
                           )}
-                          <td className="px-4 py-2 text-center whitespace-nowrap font-bold text-slate-900 text-xs">
+                          <td className="px-4 py-4 text-center whitespace-nowrap font-semibold text-slate-900 text-sm">
                             {row.name}
                           </td>
-                          <td className="px-4 py-2 text-center text-slate-700 font-medium text-xs whitespace-nowrap">
+                          <td className="px-4 py-4 text-center text-[#4b4d52] font-normal text-sm whitespace-nowrap">
                             {row.generation}
                           </td>
-                          <td className="px-4 py-2 text-center text-slate-700 font-medium text-xs whitespace-nowrap">
+                          <td className="px-4 py-4 text-center text-[#4b4d52] font-normal text-sm whitespace-nowrap">
                             {row.memberTrack}
                           </td>
                           {row.account ? (
                             <>
-                              <td className="px-4 py-2 text-center font-mono">
+                              <td className="px-4 py-4 text-center font-mono">
                                 <div className="flex items-center justify-center gap-1.5">
                                   <code className="px-2 py-0.5 rounded-sm bg-slate-100 text-slate-800 text-xs border border-slate-200/80">
                                     {row.account.username}
                                   </code>
                                   {row.account.role !== 'HOST' && (
-                                    <span className="font-sans text-xs text-slate-400">
+                                    <span className="font-sans text-xs text-slate-500">
                                       운영진 계정
                                     </span>
                                   )}
@@ -624,7 +636,7 @@ export function HostsPage({
                                   </button>
                                 </div>
                               </td>
-                              <td className="px-2 py-2 text-center whitespace-nowrap">
+                              <td className="px-2 py-4 text-center whitespace-nowrap">
                                 <PasswordResetButton
                                   name={row.name}
                                   blockReason={passwordResetBlockReasonOf(me, row.account)}
@@ -634,12 +646,12 @@ export function HostsPage({
                             </>
                           ) : (
                             <>
-                              <td className="px-4 py-2 text-center">
-                                <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">
+                              <td className="px-4 py-4 text-center">
+                                <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-sm font-semibold text-amber-700">
                                   발급 필요
                                 </span>
                               </td>
-                              <td className="px-2 py-2" />
+                              <td className="px-2 py-4" />
                             </>
                           )}
                         </tr>
@@ -698,7 +710,7 @@ export function HostsPage({
                   placeholder="새 비밀번호 직접 입력"
                   value={newPassword}
                   onChange={(event) => setNewPassword(event.target.value)}
-                  className="w-full rounded-sm border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-800 outline-none transition-all focus:border-slate-400 focus:bg-white focus:ring-4 focus:ring-slate-100"
+                  className="w-full rounded-sm border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-800 outline-none transition-all focus:bg-white"
                 />
               </div>
               <button
@@ -749,7 +761,7 @@ export function HostsPage({
                 aria-label="계정 전달문 내용"
                 value={deliveryModal.text}
                 onChange={(e) => setDeliveryModal({ ...deliveryModal, text: e.target.value })}
-                className="w-full resize-none rounded-sm border border-slate-200 bg-slate-50 p-4 font-mono text-xs leading-6 text-slate-700 outline-none transition-[background-color,border-color,box-shadow] focus:border-slate-400 focus:bg-white focus:ring-3 focus:ring-slate-100"
+                className="w-full resize-none rounded-sm border border-slate-200 bg-slate-50 p-4 font-mono text-xs leading-6 text-slate-700 outline-none transition-[background-color,border-color,box-shadow] focus:bg-white"
               />
               <div className="flex justify-end">
                 <button

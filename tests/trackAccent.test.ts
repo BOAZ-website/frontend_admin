@@ -8,9 +8,9 @@ import {
 } from '../src/entities/user/model/trackAccent';
 
 test('picks the track color from a backend code or a Korean label', () => {
-  assert.equal(trackButtonClassOf('ANALYSIS'), TRACK_BUTTON_CLASS.분석);
-  assert.equal(trackButtonClassOf('시각화'), TRACK_BUTTON_CLASS.시각화);
-  assert.equal(trackButtonClassOf('ENGINEERING'), TRACK_BUTTON_CLASS.엔지니어링);
+  assert.equal(trackButtonClassOf('ANALYSIS'), TRACK_BUTTON_CLASS.ANALYSIS);
+  assert.equal(trackButtonClassOf('VISUALIZATION'), TRACK_BUTTON_CLASS.VISUALIZATION);
+  assert.equal(trackButtonClassOf('ENGINEERING'), TRACK_BUTTON_CLASS.ENGINEERING);
 });
 
 test('falls back to the default color when there is no single track', () => {

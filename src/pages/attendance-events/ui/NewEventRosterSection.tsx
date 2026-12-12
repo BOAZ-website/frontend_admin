@@ -1,5 +1,6 @@
 import { useRef } from 'react';
-import { Check, Folder, Trash2 } from 'lucide-react';
+import { Check, Folder } from 'lucide-react';
+import { TrashIcon } from '@/shared/ui/TrashIcon';
 import { Tooltip } from '@/shared/ui/Tooltip';
 
 import {
@@ -130,17 +131,17 @@ function RosterUploadSlot({ slot, upload, onSelectFile, onClear }: RosterUploadS
           <Check
             size={20}
             strokeWidth={2.4}
-            className="shrink-0 text-emerald-500"
+            className="shrink-0 text-[#0f5132]"
             aria-label="업로드 완료"
           />
           <Tooltip label="파일 삭제">
             <button
               type="button"
               onClick={onClear}
-              className="shrink-0 cursor-pointer rounded p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
+              className="shrink-0 cursor-pointer rounded p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
               aria-label={`${slot.label} 파일 삭제`}
             >
-              <Trash2 size={14} aria-hidden="true" />
+              <TrashIcon size={14} aria-hidden="true" />
             </button>
           </Tooltip>
         </div>
@@ -164,7 +165,7 @@ function RosterUploadSlot({ slot, upload, onSelectFile, onClear }: RosterUploadS
       )}
       {missingCurrent.length > 0 && (
         <p
-          className="mt-1.5 max-w-[360px] truncate text-xs text-amber-700"
+          className="mt-1.5 max-w-[360px] truncate text-xs text-[#7c4a03]"
           title={missingCurrent.map((person) => person.name).join(', ')}
         >
           현재 기수인데 회원 DB에 없는 사람 {missingCurrent.length}명:{' '}

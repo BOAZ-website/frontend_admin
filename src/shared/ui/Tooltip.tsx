@@ -128,7 +128,7 @@ export function Tooltip({
             }}
             onMouseEnter={cancelClose}
             onMouseLeave={closeLater}
-            className="fixed z-[10000] inline-flex w-max max-w-[calc(100%-16px)] items-center gap-1 wrap-anywhere rounded-sm bg-slate-800 px-2 py-1 text-xs font-medium text-white"
+            className="fixed z-[10000] inline-flex w-max max-w-[calc(100%-16px)] items-center gap-1 wrap-anywhere rounded-sm bg-slate-800 px-2 py-1 text-xs font-normal text-white"
           >
             {isBlocked && <Ban size={11} className="shrink-0 text-rose-300" aria-hidden="true" />}
             {label}

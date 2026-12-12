@@ -78,7 +78,7 @@ export function CheckListPopover({
                           : value.filter((v) => v !== option.value),
                       )
                     }
-                    className="flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-slate-300 bg-white outline-none focus-visible:ring-2 focus-visible:ring-slate-300 disabled:border-slate-200 data-[state=checked]:border-slate-900 data-[state=checked]:bg-slate-900 data-[state=checked]:text-white"
+                    className="flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-slate-300 bg-white outline-none disabled:border-slate-200 data-[state=checked]:border-slate-900 data-[state=checked]:bg-slate-900 data-[state=checked]:text-white"
                   >
                     <Checkbox.Indicator>
                       <Check size={12} strokeWidth={3} aria-hidden="true" />

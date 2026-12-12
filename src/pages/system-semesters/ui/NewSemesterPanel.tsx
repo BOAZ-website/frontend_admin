@@ -60,7 +60,7 @@ export function NewSemesterPanel({ onCancel, isDraftUnsaved, ...options }: NewSe
               placeholder="26-2"
               maxLength={5}
               disabled={form.isSaving}
-              className={`${FIELD_INPUT} ${nameError ? 'border-red-400' : ''}`}
+              className={`${FIELD_INPUT} ${nameError ? 'border-red-600' : ''}`}
             />
           </LabeledRow>
           <LabeledRow label="상·하반기" error={halfError} errorId={halfErrorId}>
@@ -75,7 +75,7 @@ export function NewSemesterPanel({ onCancel, isDraftUnsaved, ...options }: NewSe
                     ? SEMESTER_HALF_OPTIONS
                     : [{ value: '', label: '선택' }, ...SEMESTER_HALF_OPTIONS]
                 }
-                buttonClassName={`h-10 w-40 text-left ${halfError ? 'border-red-400' : ''}`}
+                buttonClassName={`h-10 w-40 text-left ${halfError ? 'border-red-600' : ''}`}
                 onChange={(value) => {
                   if (value) form.handleChangeHalf(value);
                   form.handleBlurField('half');
@@ -96,7 +96,7 @@ export function NewSemesterPanel({ onCancel, isDraftUnsaved, ...options }: NewSe
                     label: rule.name,
                   })),
                 ]}
-                buttonClassName={`h-10 w-40 text-left ${ruleError ? 'border-red-400' : ''}`}
+                buttonClassName={`h-10 w-40 text-left ${ruleError ? 'border-red-600' : ''}`}
                 onChange={(value) => {
                   if (value) form.handleChangeScoreRuleSet(Number(value));
                   form.handleBlurField('scoreRule');

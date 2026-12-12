@@ -15,10 +15,10 @@ import type {
 import type { Season } from '@/entities/cohort/model/season';
 import { useSeasonRoster } from '@/entities/cohort/model/useSeasonRoster';
 import { useSeasonSchedule } from '@/entities/cohort/model/useSeasonSchedule';
-import type { UserTrack } from '@/entities/user/model/types';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { monthDayOf } from '@/shared/lib/date';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
+import type { Track } from '@/entities/track/model/track';
 
 import {
   commonWeeksOfForm,
@@ -96,8 +96,8 @@ export interface ExistingSemesterState {
   /** ADV 팀장 입력 시작 주차로 고를 수 있는 주(저장된 주차 중 ADV 1주차부터). */
   advEntryWeekOptions: { weekId: number; label: string }[];
   /** 고른(아직 저장하지 않은) 병행 부문. 명단 줄의 userId별. */
-  parallelDrafts: ReadonlyMap<string, UserTrack | null>;
-  handleChangeParallel: (userId: string, track: UserTrack | null) => void;
+  parallelDrafts: ReadonlyMap<string, Track | null>;
+  handleChangeParallel: (userId: string, track: Track | null) => void;
   isDirty: boolean;
   pending: Pending | null;
   kindOf: (term: number) => RosterKind;
@@ -153,7 +153,7 @@ export function useExistingSemester({
   const saved = scheduleState.data;
   const [draftForm, setDraftForm] = useState<ScheduleForm | null>(null);
   const [draftBasics, setDraftBasics] = useState<SeasonBasics | null>(null);
-  const [parallelDrafts, setParallelDrafts] = useState<ReadonlyMap<string, UserTrack | null>>(
+  const [parallelDrafts, setParallelDrafts] = useState<ReadonlyMap<string, Track | null>>(
     new Map(),
   );
   const [draftExcludedIds, setDraftExcludedIds] = useState<ReadonlySet<string>>(new Set());
@@ -360,18 +360,11 @@ export function useExistingSemester({
           }
           for (const member of draftAdded) {
             const kind = member.kind === 'EXTRA' ? 'COMPLETED' : member.kind;
-            // 명단 줄의 부문 값은 동아리원 명단의 부문 이름(분석·시각화·엔지니어링)이다.
-            await createEnrollment(
-              season.id,
-              member.userId,
-              kind,
-              member.parallelTrack as UserTrack | null,
-              {
-                menmenJoined: member.menmenJoined,
-                chinbaJoined: member.chinbaJoined,
-                note: member.note?.trim() || null,
-              },
-            );
+            await createEnrollment(season.id, member.userId, kind, member.parallelTrack, {
+              menmenJoined: member.menmenJoined,
+              chinbaJoined: member.chinbaJoined,
+              note: member.note?.trim() || null,
+            });
             setDraftAdded((added) => added.filter((m) => m.userId !== member.userId));
           }
           for (const [userId, track] of parallelDrafts) {

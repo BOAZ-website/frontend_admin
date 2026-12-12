@@ -1,5 +1,6 @@
 import type { AccountHolder, LeaderGroup } from '@/entities/admin-account/model/types';
 import { ID_CHIP, TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
+import { trackLabelOf } from '@/entities/track/model/track';
 
 /** 값이 없을 때 표시. */
 const EMPTY = '-';
@@ -9,8 +10,8 @@ const EMPTY = '-';
  * 운영진 칸은 운영진 팀 이름(차기대표진은 그대로 '차기대표진')이고, 운영진이 아니면 '-'다.
  * ADV·스터디 열은 권한 창의 인적 사항 표(ADV 권한·스터디 권한)와 같은 값이다.
  */
-const COLUMNS: readonly { key: string; label: string; share: number; isKey?: boolean }[] = [
-  { key: 'name', label: '이름', share: 12, isKey: true },
+const COLUMNS: readonly { key: string; label: string; share: number }[] = [
+  { key: 'name', label: '이름', share: 12 },
   { key: 'term', label: '기수', share: 8 },
   { key: 'track', label: '부문', share: 11 },
   { key: 'username', label: '아이디', share: 17 },
@@ -20,7 +21,7 @@ const COLUMNS: readonly { key: string; label: string; share: number; isKey?: boo
 ];
 const TOTAL_SHARE = COLUMNS.reduce((sum, column) => sum + column.share, 0);
 /** 여러 줄이 들어가는 칸(아이디·ADV·스터디). 줄바꿈을 막지 않는다. */
-const MULTI_CELL = 'px-2 py-2 text-center text-xs';
+const MULTI_CELL = 'px-2 py-2 text-center text-sm text-[#4b4d52]';
 
 interface GroupLeaderTableProps {
   /** 그룹(ADV 팀·스터디)을 맡았거나 HOST 계정이 있는 사람(운영진 여부와 관계없이). 부르는 쪽이 이름순으로 넘긴다. */
@@ -38,7 +39,7 @@ export function GroupLeaderTable({ holders, onOpen }: GroupLeaderTableProps) {
   return (
     <div className={TABLE_BOX}>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] table-fixed border-collapse text-xs">
+        <table className="w-full min-w-[760px] table-fixed border-collapse text-sm">
           <colgroup>
             {COLUMNS.map((column) => (
               <col key={column.key} style={{ width: `${(column.share / TOTAL_SHARE) * 100}%` }} />
@@ -47,10 +48,7 @@ export function GroupLeaderTable({ holders, onOpen }: GroupLeaderTableProps) {
           <thead className="select-none">
             <tr className="h-11 divide-x divide-slate-200 border-b border-slate-200">
               {COLUMNS.map((column) => (
-                <th
-                  key={column.key}
-                  className={`${TH_CLASS} text-xs ${column.isKey ? 'text-slate-900' : ''}`}
-                >
+                <th key={column.key} className={TH_CLASS}>
                   {column.label}
                 </th>
               ))}
@@ -59,7 +57,7 @@ export function GroupLeaderTable({ holders, onOpen }: GroupLeaderTableProps) {
           {holders.length === 0 ? (
             <tbody>
               <tr>
-                <td colSpan={COLUMNS.length} className="py-10 text-center text-xs text-slate-500">
+                <td colSpan={COLUMNS.length} className="py-10 text-center text-sm text-[#4b4d52]">
                   그룹을 맡은 사람이 없습니다.
                 </td>
               </tr>
@@ -95,26 +93,26 @@ function HolderRows({
       {Array.from({ length: rowCount }, (_, rowIndex) => (
         <tr
           key={rowIndex}
-          className={`h-11 transition-colors group-hover:bg-slate-50/70 ${
-            rowIndex > 0 ? 'border-t border-slate-100' : ''
+          className={`h-12 transition-colors group-hover:bg-slate-50/70 ${
+            rowIndex > 0 ? 'border-t border-slate-200' : ''
           }`}
         >
           {rowIndex === 0 && (
             <>
-              <td rowSpan={rowCount} className={`${TD_CLASS} font-bold text-slate-900`}>
+              <td rowSpan={rowCount} className={`${TD_CLASS} font-semibold`}>
                 <button
                   type="button"
                   onClick={() => onOpen(holder)}
-                  className="cursor-pointer text-xs font-bold leading-normal underline-offset-2 hover:underline"
+                  className="cursor-pointer text-sm font-semibold leading-normal text-slate-900 underline-offset-2 hover:underline"
                 >
                   {holder.name}
                 </button>
               </td>
-              <td rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER} text-slate-600`}>
+              <td rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER}`}>
                 {holder.term ? `${holder.term}기` : EMPTY}
               </td>
-              <td rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER} text-slate-600`}>
-                {holder.track || EMPTY}
+              <td rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER}`}>
+                {trackLabelOf(holder.track, holder.term) ?? EMPTY}
               </td>
               <td rowSpan={rowCount} className={`${MULTI_CELL} ${CELL_BORDER}`}>
                 {holder.hostLogins.length > 0 ? (
@@ -126,11 +124,11 @@ function HolderRows({
                     ))}
                   </span>
                 ) : (
-                  <span className="text-slate-500">{EMPTY}</span>
+                  <span>{EMPTY}</span>
                 )}
               </td>
-              <td rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER} text-slate-800`}>
-                {holder.adminAccount?.teamName ?? <span className="text-slate-500">{EMPTY}</span>}
+              <td rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER}`}>
+                {holder.adminAccount?.teamName ?? <span>{EMPTY}</span>}
               </td>
             </>
           )}
@@ -163,8 +161,8 @@ function GroupCell({
   if (rowIndex > lastIndex) return null;
   const rowSpan = rowIndex === lastIndex ? rowCount - lastIndex : 1;
   return (
-    <td rowSpan={rowSpan} className={`${TD_CLASS} ${CELL_BORDER} text-slate-800`}>
-      {names[rowIndex] ?? <span className="text-slate-500">{EMPTY}</span>}
+    <td rowSpan={rowSpan} className={`${TD_CLASS} ${CELL_BORDER}`}>
+      {names[rowIndex] ?? <span>{EMPTY}</span>}
     </td>
   );
 }

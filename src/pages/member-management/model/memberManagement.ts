@@ -1,44 +1,42 @@
 import {
-  CLUB_MEMBER_TRACKS,
   type ClubMember,
   type ClubMemberStatus,
   type ClubMemberTermScope,
-  type ClubMemberTrack,
   isLeftClubStatus,
 } from '@/entities/club-member/model/types';
+import { getTrackFilterLabel, TRACKS, type Track } from '@/entities/track/model/track';
 
 /** 운영진 필터에서 운영진이 아닌 사람을 고르는 값. 그 밖의 값은 운영진 팀 이름이다. */
 export const NOT_OPERATOR = 'NONE';
 
 /** 부문 명단의 id(주소에 남기는 값). */
 const TRACK_SHEET_IDS = {
-  분석: 'analysis',
-  시각화: 'visualization',
-  엔지니어링: 'engineering',
-} as const satisfies Record<ClubMemberTrack, string>;
+  ANALYSIS: 'analysis',
+  VISUALIZATION: 'visualization',
+  ENGINEERING: 'engineering',
+} as const satisfies Record<Track, string>;
 
-export type MemberSheet =
-  'active' | 'completed' | 'withdrawn' | (typeof TRACK_SHEET_IDS)[ClubMemberTrack];
+export type MemberSheet = 'active' | 'completed' | 'withdrawn' | (typeof TRACK_SHEET_IDS)[Track];
 
 /** 왼쪽 목록의 명단 한 개. 활동 상태로 나눈 명단(status)과 부문 명단(track)이 있다. */
 export type MemberSheetItem = { id: MemberSheet; label: string } & (
   | { kind: 'status'; status: ClubMemberStatus; track: null }
-  | { kind: 'track'; status: null; track: ClubMemberTrack }
+  | { kind: 'track'; status: null; track: Track }
 );
 
 /**
  * 동아리원 명단. 왼쪽 목록에서 고르는 단위다.
  * - 활동기수·수료기수 목록: 부문과 관계없이 그 활동 상태인 사람(status)
- * - 부문 명단: 그 부문에서 탈동하지 않은 사람(track). 순서는 CLUB_MEMBER_TRACKS를 따른다.
+ * - 부문 명단: 그 부문에서 탈동하지 않은 사람(track). 순서는 TRACKS를 따른다.
  * - 탈동 명단: 부문과 관계없이 탈동한 사람(status)
  * id는 주소('#system-members/<id>')에 남기는 값이다.
  */
 export const MEMBER_SHEETS: readonly MemberSheetItem[] = [
   { id: 'active', label: '활동기수 목록', kind: 'status', status: 'ACTIVE', track: null },
   { id: 'completed', label: '수료기수 목록', kind: 'status', status: 'COMPLETED', track: null },
-  ...CLUB_MEMBER_TRACKS.map((track): MemberSheetItem => ({
+  ...TRACKS.map((track): MemberSheetItem => ({
     id: TRACK_SHEET_IDS[track],
-    label: track,
+    label: getTrackFilterLabel(track),
     kind: 'track',
     status: null,
     track,
@@ -75,7 +73,7 @@ export function isInSheet(member: ClubMember, sheet: MemberSheet): boolean {
 export interface ClubMemberFilter {
   query: string;
   term: number | 'ALL';
-  track: ClubMemberTrack | 'ALL';
+  track: Track | 'ALL';
   status: ClubMemberStatus | 'ALL';
   /** 운영진 필터: 'ALL'(전체), NOT_OPERATOR(운영진 아님), 또는 팀 이름. 없으면 전체다. */
   operator?: string;

@@ -226,11 +226,11 @@ test('운영진 계정의 이름·기수·부문은 회원 정보에서 오고, 
   const { db, call } = await setup();
   const [master] = call<AdminAccount[]>('GET', '/api/v1/admin/accounts');
   assert.equal(master.userId, 'u_26_01');
-  assert.deepEqual([master.name, master.term, master.track], ['남민서', 26, '엔지니어링']);
+  assert.deepEqual([master.name, master.term, master.track], ['남민서', 26, 'ENGINEERING']);
 
-  execute(db, "UPDATE users SET term = 27, track = '시각화' WHERE id = 'u_26_01'");
+  execute(db, "UPDATE users SET term = 27, track = 'VISUALIZATION' WHERE id = 'u_26_01'");
   const me = call<AdminAccount>('GET', '/api/v1/admin/accounts/me');
-  assert.deepEqual([me.term, me.track], [27, '시각화']);
+  assert.deepEqual([me.term, me.track], [27, 'VISUALIZATION']);
 });
 
 test('회원 한 명에 운영진 계정은 하나이고, 없는 회원으로는 만들 수 없다', async () => {

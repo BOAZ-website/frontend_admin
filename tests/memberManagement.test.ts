@@ -20,7 +20,7 @@ const MEMBERS: ClubMember[] = [
     university: '서울대학교',
     major: '통계학과',
     term: 30,
-    track: '분석',
+    track: 'ANALYSIS',
     status: 'ACTIVE',
     role: 'MEMBER',
   },
@@ -32,7 +32,7 @@ const MEMBERS: ClubMember[] = [
     university: '',
     major: '',
     term: 29,
-    track: '시각화',
+    track: 'VISUALIZATION',
     status: 'COMPLETED',
     role: 'MEMBER',
   },
@@ -44,7 +44,7 @@ const MEMBERS: ClubMember[] = [
     university: '연세대학교',
     major: '컴퓨터과학과',
     term: 30,
-    track: '엔지니어링',
+    track: 'ENGINEERING',
     status: 'ACTIVE',
     role: 'OPERATOR',
   },
@@ -55,7 +55,7 @@ test('이름과 이메일을 검색하고 기수·부문·상태 필터를 함�
     filterClubMembers(MEMBERS, {
       query: 'engineer',
       term: 30,
-      track: '엔지니어링',
+      track: 'ENGINEERING',
       status: 'ACTIVE',
     }).map((member) => member.id),
     ['member-3'],
@@ -128,9 +128,9 @@ test('부문 명단은 그 부문에서 탈동하지 않은 사람, 탈동 명�
 test('기수 페이지 읽기 조건: 활동·수료 목록은 status, 부문 명단은 track, 탈동 명단과 닫힌 상태는 null이다', () => {
   assert.deepEqual(termScopeOfSheet('active'), { status: 'ACTIVE' });
   assert.deepEqual(termScopeOfSheet('completed'), { status: 'COMPLETED' });
-  assert.deepEqual(termScopeOfSheet('analysis'), { track: '분석' });
-  assert.deepEqual(termScopeOfSheet('visualization'), { track: '시각화' });
-  assert.deepEqual(termScopeOfSheet('engineering'), { track: '엔지니어링' });
+  assert.deepEqual(termScopeOfSheet('analysis'), { track: 'ANALYSIS' });
+  assert.deepEqual(termScopeOfSheet('visualization'), { track: 'VISUALIZATION' });
+  assert.deepEqual(termScopeOfSheet('engineering'), { track: 'ENGINEERING' });
   assert.equal(termScopeOfSheet('withdrawn'), null);
   assert.equal(termScopeOfSheet(null), null);
 });

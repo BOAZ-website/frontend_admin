@@ -32,14 +32,14 @@ test('동아리원 생년월일(birthDate)은 감사 기록에서 (비공개)로
     email: 'gildong@example.com',
     phone: '010-0000-0000',
     term: 20,
-    track: '시각화',
+    track: 'VISUALIZATION',
     status: 'COMPLETED',
     birthDate: '2000-01-31',
-    parallelTrack: '분석',
+    parallelTrack: 'ANALYSIS',
   });
   const entry = latest();
 
   assert.equal(entry.requestBody?.birthDate, '(비공개)');
-  assert.equal(entry.requestBody?.parallelTrack, '분석');
+  assert.equal(entry.requestBody?.parallelTrack, 'ANALYSIS');
   assert.ok(!JSON.stringify(entry).includes('2000-01-31'));
 });

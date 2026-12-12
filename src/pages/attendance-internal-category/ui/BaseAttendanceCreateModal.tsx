@@ -1,11 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, X } from 'lucide-react';
 
+import {
+  getTrackFilterLabel,
+  getTrackLabel,
+  type Track,
+  trackLabelOf,
+} from '@/entities/track/model/track';
 import { fetchUsers } from '@/entities/user/api/usersApi';
 import { filterUsers } from '@/entities/user/model/lib';
-import type { UserProfile, UserTrack } from '@/entities/user/model/types';
+import type { UserProfile } from '@/entities/user/model/types';
 import { DateTextInput } from '@/shared/ui/DateTextInput';
-import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
+import { BRAND_SELECTED, MODAL_SURFACE } from '@/shared/ui/modalStyles';
 
 import { TermSelect } from './TermSelect';
 
@@ -20,7 +26,7 @@ interface BaseAttendanceCreateModalProps {
   /** 화면에 보일 반기 표기(예: '27-1'). */
   cohortLabel: string;
   /** 고를 수 있는 부문(반기 API 응답). */
-  tracks: readonly UserTrack[];
+  tracks: readonly Track[];
   /**
    * 지금 탭(방학/학기)에 보이는 주차 번호. 서버가 내려준 주차 목록 그대로라서 건너뛴 주차는 들어 있지 않고,
    * 주차별 날짜 입력도 이 주차들만 나온다.
@@ -36,7 +42,7 @@ interface BaseAttendanceCreateModalProps {
    */
   onCreate: (
     cohort: number,
-    track: UserTrack,
+    track: Track,
     users: UserProfile[],
     weekDates: Record<number, string>,
     leaderId: string | null,
@@ -46,7 +52,6 @@ interface BaseAttendanceCreateModalProps {
 
 const TAG_BASE =
   'cursor-pointer rounded-sm border px-2 py-1 text-xs font-semibold transition-colors';
-const TAG_ON = 'border-[#1E6F94] bg-[#1E6F94] text-white';
 const TAG_OFF = 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50';
 const ROW_GRID = 'grid grid-cols-[0.875rem_minmax(0,1fr)_2.75rem_5rem] items-center gap-x-3 px-3';
 const ROW_GRID_WITH_LEADER =
@@ -69,7 +74,7 @@ export function BaseAttendanceCreateModal({
   withTeamName = false,
   onCreate,
 }: BaseAttendanceCreateModalProps) {
-  const [track, setTrack] = useState<UserTrack>(tracks[0]);
+  const [track, setTrack] = useState<Track>(tracks[0]);
   const [teamName, setTeamName] = useState('');
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -79,7 +84,7 @@ export function BaseAttendanceCreateModal({
   const [term, setTerm] = useState<number | null>(null);
   // 주차별 날짜 매핑(방학 1~8주차). 입력한 주차만 저장한다.
   const [weekDates, setWeekDates] = useState<Record<number, string>>({});
-  const [filterTracks, setFilterTracks] = useState<UserTrack[]>([]);
+  const [filterTracks, setFilterTracks] = useState<Track[]>([]);
   const rowGrid = withLeader ? ROW_GRID_WITH_LEADER : ROW_GRID;
 
   useEffect(() => {
@@ -134,7 +139,7 @@ export function BaseAttendanceCreateModal({
     visibleUsers.length > 0 && visibleUsers.every((user) => selectedIds.has(user.id));
 
   // 부문 필터는 하나만 켤 수 있다. 다른 부문을 누르면 그쪽으로 바뀌고, 켜진 부문을 다시 누르면 해제(전체)된다.
-  function toggleFilterTrack(name: UserTrack) {
+  function toggleFilterTrack(name: Track) {
     setFilterTracks((prev) => (prev.includes(name) ? [] : [name]));
   }
 
@@ -216,7 +221,7 @@ export function BaseAttendanceCreateModal({
                     value={teamName}
                     onChange={(event) => setTeamName(event.target.value)}
                     maxLength={50}
-                    className="w-full rounded-sm border border-slate-200 bg-white px-2.5 py-[9px] text-xs font-medium text-slate-900 outline-none transition-colors focus:border-slate-400"
+                    className="w-full rounded-sm border border-slate-200 bg-white px-2.5 py-[9px] text-xs font-normal text-slate-900 outline-none transition-colors"
                   />
                 </label>
               )}
@@ -236,11 +241,11 @@ export function BaseAttendanceCreateModal({
                       onClick={() => setTrack(name)}
                       className={`cursor-pointer px-2 py-2.5 text-xs font-semibold transition-colors ${
                         track === name
-                          ? 'bg-[#1E6F94] text-white'
+                          ? 'bg-slate-700 text-white'
                           : 'text-slate-700 hover:bg-slate-200'
                       }`}
                     >
-                      {name}
+                      {getTrackLabel(name, cohort)}
                     </button>
                   ))}
                 </div>
@@ -278,9 +283,9 @@ export function BaseAttendanceCreateModal({
                         type="button"
                         aria-pressed={filterTracks.includes(name)}
                         onClick={() => toggleFilterTrack(name)}
-                        className={`${TAG_BASE} ${filterTracks.includes(name) ? TAG_ON : TAG_OFF}`}
+                        className={`${TAG_BASE} ${filterTracks.includes(name) ? BRAND_SELECTED : TAG_OFF}`}
                       >
-                        {name}
+                        {term === null ? getTrackFilterLabel(name) : getTrackLabel(name, term)}
                       </button>
                     ))}
                   </div>
@@ -291,7 +296,7 @@ export function BaseAttendanceCreateModal({
                     value={keyword}
                     onChange={(event) => setKeyword(event.target.value)}
                     placeholder="이름 검색"
-                    className="min-w-0 flex-1 rounded-sm border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 outline-none transition-colors focus:border-slate-400"
+                    className="min-w-0 flex-1 rounded-sm border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-normal text-slate-900 outline-none transition-colors"
                   />
                   <button
                     type="button"
@@ -324,17 +329,17 @@ export function BaseAttendanceCreateModal({
                   </div>
 
                   {status === 'loading' && (
-                    <p className="px-3 py-3 text-center text-slate-400">
+                    <p className="px-3 py-3 text-center text-slate-500">
                       회원 목록을 불러오는 중...
                     </p>
                   )}
                   {status === 'error' && (
-                    <p className="px-3 py-3 text-center text-rose-600">
+                    <p className="px-3 py-3 text-center text-red-600">
                       회원 목록을 불러오지 못했습니다.
                     </p>
                   )}
                   {status === 'ready' && visibleUsers.length === 0 && (
-                    <p className="px-3 py-3 text-center text-slate-400">
+                    <p className="px-3 py-3 text-center text-slate-500">
                       조건에 맞는 회원이 없습니다.
                     </p>
                   )}
@@ -379,7 +384,7 @@ export function BaseAttendanceCreateModal({
                           {user.term}기
                         </span>
                         <span role="cell" className="text-slate-500">
-                          {user.track}
+                          {trackLabelOf(user.track, user.term)}
                         </span>
                         {withLeader && (
                           <span role="cell" className="flex justify-center">
@@ -392,7 +397,7 @@ export function BaseAttendanceCreateModal({
                               }}
                               className={`cursor-pointer rounded-sm border px-2 py-0.5 text-xs font-semibold transition-colors ${
                                 isLeader
-                                  ? TAG_ON
+                                  ? BRAND_SELECTED
                                   : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700'
                               }`}
                             >

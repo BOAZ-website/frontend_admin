@@ -3,6 +3,7 @@
  */
 import { can } from '@/entities/admin-account/model/can';
 import type { AdminAccount } from '@/entities/admin-account/model/types';
+import { toTrackCode } from '@/entities/track/model/track';
 import { dateTimeTextOf } from '@/shared/lib/date';
 
 import {
@@ -124,10 +125,8 @@ export function visibleTracksOf(
 ): TrackType[] {
   if (!account) return [];
   if (can(account, 'EVALUATION_ALL_TRACK_WRITE')) return [...TRACK_ORDER];
-  // 백엔드는 영어 코드(ANALYSIS 등), 임시 API는 한글 이름('분석')을 보내므로 둘 다 받는다.
-  return TRACK_ORDER.filter(
-    (track) => track === account.track || TRACK_LABELS[track] === account.track,
-  );
+  // 계정의 track은 ALL도 올 수 있는 문자열이라 세 부문 코드로 좁혀 비교한다.
+  return TRACK_ORDER.filter((track) => track === toTrackCode(account.track));
 }
 
 /** 비어 있는 값(null·빈 문자열·빈 목록)은 '-'로 보여 준다. DRAFT는 입력하지 않은 개인정보가 null이다. */

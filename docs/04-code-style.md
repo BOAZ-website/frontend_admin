@@ -2,17 +2,18 @@
 
 | 기준 커밋 | 최종 갱신 | 운영 주체 | 표기 규칙 |
 | --- | --- | --- | --- |
-| `da42df2` | 2026-11-23 | 프론트엔드 담당 | 이 문서의 "표기" 절 |
+| `da42df2` | 2026-12-10 | 프론트엔드 담당 | 이 문서의 "표기" 절 |
 
 ## 이 문서의 목적
 
-- `BOAZ-Admin-frontend` 저장소에서 코드를 쓰고 고칠 때 따르는 규칙을 정함
+- `BOAZ-website/frontend_admin`(관리자 콘솔) 저장소에서 코드를 쓰고 고칠 때 따르는 규칙을 정함
+- 이 문서가 관리자 콘솔 코드 스타일의 정본임. 팀 Notion의 `frontend-admin 코드 스타일` 사본(2026-10-31 초안)은 갱신하지 않음(engineering-playbook `conventions/repos.md` "코드 스타일 문서" 표)
 - 대상 독자: 이 저장소에서 작업하는 AI 도구(Claude Code, Codex 등), 프론트엔드 팀원, PR 리뷰어. AI 도구가 읽고 그대로 따를 수 있게 썼고, 사람에게도 같은 규칙이 적용됨
-- 적용 범위: `src/`, `tests/`, `db/`. 문서(`docs/`) 작성 규칙은 프로젝트 `CLAUDE.md`의 "문서 작성 규칙"을 따름
+- 적용 범위: `src/`, `tests/`, `db/`. 문서(`docs/`) 작성 규칙은 engineering-playbook `conventions/doc-writing.md`를 따름(프로젝트 `CLAUDE.md` "작업별로 먼저 읽을 playbook 문서")
 - 다른 문서와의 관계
     - 프로젝트 `CLAUDE.md`: 저장소 구조와 작업 관례. 이 문서와 다르면 이 문서를 따르고 차이를 프론트엔드 담당에게 알림
     - `docs/spec/`: 화면이 어떻게 동작해야 하는지(목표 동작을 정한 기능 명세). 이 문서는 코드를 어떻게 쓰는지만 정함
-- 숫자(위반 건수 등)와 코드 현황 서술은 따로 적지 않으면 상단 표의 기준 커밋(2026-10-31 `dev`) 기준임. "(회의록 기준)"이라고 적은 숫자는 [2026-10-28 프론트엔드 회의록](https://app.notion.com/p/FE-3a26710199ab8010b85ec421865f172d?p=4076710199ab80ffab35ce2cd4fb098d&pm=s)에서 옮긴 값임
+- 숫자(위반 건수 등)와 코드 현황 서술은 따로 적지 않으면 상단 표의 기준 커밋(2026-10-31 `dev`) 기준임. "(회의록 기준)"이라고 적은 숫자는 팀 Notion의 2026-10-28 프론트엔드 회의록에서 옮긴 값임
 
 ### 표기
 
@@ -592,7 +593,7 @@ function readDraft(): ScoreRuleDraft | null {
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
 | R12-1 | **반드시** 모서리는 12-1절 표의 클래스로 씀. 예외: 서류 평가 탭 전용 조각(`review-design.css`)은 서류 평가 앱과 같은 px 값을 씀. **금지**: `rounded-xl` 이상과 그 밖의 모서리 임의 값 | 리뷰 |
-| R12-2 | **금지**: 배지 원형 표시·프로필 사진이 아닌 곳에 `rounded-full`. 예외: 사이드바 현재 메뉴 표시선, 밑줄 탭의 선택 막대 | 리뷰 |
+| R12-2 | **금지**: 배지 원형 표시·프로필 사진이 아닌 곳에 `rounded-full`. 예외: 사이드바 현재 메뉴 표시선, 밑줄 탭의 선택 막대, 새 항목 생성 버튼(`shared/ui/CreateButton.tsx`, 2026-12-11 채택) | 리뷰 |
 
 ### 12-2. 간격
 
@@ -612,7 +613,7 @@ function readDraft(): ScoreRuleDraft | null {
 | R12-9 | **반드시** 표·목록·폼은 왼쪽 정렬, 숫자는 오른쪽 정렬 | 리뷰 |
 | R12-10 | **금지**: 그라데이션, 반투명 흐림 효과(`backdrop-blur`), 이모지 장식, 뜻 없는 장식 아이콘. 그림자는 팝업·드롭다운처럼 떠 있는 것에만 씀. 예외: 사이드바의 옅은 그림자(`docs/05-design-system.md` 6-1절, 서류 평가 앱과 같음), 출결 관리형 표 상자의 `shadow-2xs`(R12-19, 6-6절) | 리뷰 |
 | R12-18 | **반드시** 키보드 포커스는 서류 평가 앱 방식으로 보임(`docs/05-design-system.md` 6-5절 키보드 포커스 표): (1) 입력칸이 아닌 요소는 브라우저 윤곽선을 끔. (2) 글자 입력칸·`select`·`textarea`와 드롭다운 버튼(`role="combobox"`)은 1px 테두리 색만 `slate-400`으로 진해짐. (3) 그 밖의 버튼과 포커스를 받는 영역은 Tab으로 왔을 때만 안쪽 1px `slate-400` 선(`box-shadow: inset`)과 `slate-100` 70% 바탕으로 보이고, 원래 바탕이 있는 선택된 버튼은 선만 더함. 주 버튼은 바깥 2px(`ring-2`), 사이드바 메뉴·상단바 로그아웃은 바깥 1px(`ring-1`) 선을 씀. (4) Windows 고대비 모드(`forced-colors: active`)에서는 입력칸을 포함한 모든 요소에 1px `CanvasText` 윤곽선을 되살림. 예외: 밑줄 탭(`src/shared/ui/tabs/UnderlineTabs.tsx`)은 글자 둘레 여백 상자의 테두리가 이 모드에서도 남으므로 윤곽선을 겹쳐 그리지 않음. 목록을 `document.body`에 그리는 컴포넌트(Radix Popover 등)는 페이지 CSS가 닿지 않으므로 이 표시를 컴포넌트 클래스에 둠. 오류가 난 입력칸은 평소 테두리를 `red-600`로 두고, 입력칸 아래 문구와 `aria-invalid`로 알림. 포커스 중에는 테두리가 `slate-400`으로 바뀌고 오류 문구는 그대로 남아, 포커스 표시와 오류 표시가 다른 요소로 구분됨. **금지**: (4) 없이 `box-shadow`로만 포커스를 그리는 것(고대비 모드에서 사라짐). 지금 어기는 곳과 맡을 이슈는 부록 | 리뷰 |
-| R12-19 | **반드시** 출결·시스템 및 계정 화면의 표는 화면마다 지금 스타일을 그대로 유지함(네 가지 모양, `docs/05-design-system.md` 6-6절). 하나로 합치지 않음. 유지하는 것: 표 컴포넌트(`shared/ui/table/`), 표 클래스(`systemStyles.ts`의 `TABLE_BOX`·`TH_CLASS`·`TD_CLASS`·`ROW_CLASS`), 열 머리 색, 칸 안 상태 글자 색. `TD_CLASS`의 가운데 정렬은 R12-9(왼쪽 정렬, 숫자는 오른쪽)의 예외임. 예외: 대비 기준(R12-7)에 못 미치는 상태 글자·열 머리 색은 기준에 맞게 올림(예: '미정' `slate-400` → `slate-500`). 12px 미만 글자는 #116에서 12px로 올림(표 모양은 그대로). 표 상자의 `shadow-2xs`도 유지함(R12-10 예외). 사이드바를 접으면 표가 바로 전체 폭으로 넓어지는 동작(모션 없음), 분할 화면(`SplitView.tsx`)의 패널을 닫으면 목록이 즉시 전체 폭으로 넓어지는 동작도 유지함. 서류 평가 탭의 표는 서류 평가 앱 표와 같게 맞춤(#115). 두 표 스타일의 값은 `docs/05-design-system.md` 6-6절. **금지**: 출결·시스템 및 계정 화면 표를 서류 평가 앱 표 모양으로 바꾸는 것 | 리뷰 |
+| R12-19 | **반드시** 서류 평가 탭 밖 표의 머리글·본문 글자(크기·굵기·색), 행 높이, 칸 사이 선은 서류 평가 표와 같은 값을 씀(`docs/05-design-system.md` 6-6절, #138). 새 표는 표 컴포넌트(`shared/ui/table/`)나 표 클래스(`systemStyles.ts`의 `TH_CLASS`·`TD_CLASS`·`ROW_CLASS`)를 씀. 화면마다 그대로 두는 것: 표 상자 모양(`TABLE_BOX` 등), 칸 좌우 여백·열 너비, 칸 안 버튼·입력칸 크기, 칸 안 상태 글자 색. 이름 칸은 semibold `text-slate-900`을 씀. 머리글 바탕은 `bg-slate-100` 하나만 씀. 열 너비를 고정한 표(`table-fixed`)의 글자 칸에는 `truncate`를 걸어 옆 칸으로 넘치지 않게 함(`TH_CLASS`·`TD_CLASS`·`Th`·`Td`에는 들어 있음). `TD_CLASS`의 가운데 정렬은 R12-9(왼쪽 정렬, 숫자는 오른쪽)의 예외임. 예외: 대비 기준(R12-7)에 못 미치는 상태 글자·열 머리 색은 기준에 맞게 올림(예: '미정' `slate-400` → `slate-500`). 표 상자의 `shadow-2xs`도 유지함(R12-10 예외). 사이드바를 접으면 표가 바로 전체 폭으로 넓어지는 동작(모션 없음), 분할 화면(`SplitView.tsx`)의 패널을 닫으면 목록이 즉시 전체 폭으로 넓어지는 동작도 유지함. 서류 평가 탭의 표는 서류 평가 앱 표와 같게 맞춤(#115). 표 값은 `docs/05-design-system.md` 6-6절. **금지**: 표 칸 글자에 12px(`text-xs`)·`slate-*` 글자색·`font-bold`를 새로 쓰는 것(상태 글자 색, 이름 칸 `slate-900`, 머리 칸 보조 줄 12px `#73757b` 제외) | 리뷰 |
 
 ### 12-4. 팝업
 
@@ -792,14 +793,13 @@ R0-3에 따라 예외로 두는 위반임. R0-4 범위 안에서 해당 파일�
 | --- | --- | --- |
 | R3-3 | 직접 쓴 `<button>` 310개(36개 파일, 회의록 기준) | 공통 `Button`이 생긴 뒤 화면을 고칠 때 바꿈 |
 | R12-17 | 공통 `Dialog` 없이 직접 만든 팝업: 17개 파일(`shared/ui/PasswordResetDialog.tsx`, `PdfPreviewModal.tsx`, `systemStyles.ts`, `pages/` 아래 14개. 2026-11-23 `grep -rln "fixed inset-0" src` 기준, 드롭다운 바탕 포함) | 그 화면을 고칠 때 `Dialog`로 바꿈. 내 계정 창(`app/App.tsx`)과 로그인 창(`widgets/login-modal/`)은 #92에서 바꿈 |
-| R12-15 | 직접 만든 확인 창 `ConfirmModal`(`pages/content-faq/ui/FaqSection.tsx`, 2곳) (2026-11-13 기준) | `window.confirm`으로 바꿈 |
 | R8-5 | 반기 관리 밖 탭의 감사 규칙이 `shared/api/mock/audit.ts`의 `AUDIT_RULES`·`IGNORED_WRITES`에 모여 있음 (2026-11-20 기준) | 그 탭의 라우트를 고칠 때 규칙을 라우트의 `audit`으로 옮기고 `audit.ts`에서 지움 |
 | R6-11 | `eslint-disable` 2곳(`app/App.tsx`, `EventAttendanceManagePage`) | 의존성을 고쳐 지움 |
 | R6-11 | `InternalCategoryAttendancePage`의 `exhaustive-deps` 5건(`eslint-suppressions.json`) | 의존성을 고치고 억제 파일의 건수를 줄임 |
 | R7-1 | `ui/` 파일 8개: `InternalCategoryAttendancePage`, `BaseAttendanceCreateModal`, `StudyMemberPicker`, `RulesPage`, `ScoresPage`, `MemberManagementPage`, `SystemAccountsPage`, `LoginModal` (회의록 기준) | API 호출을 `model/`의 Hook으로 옮김 |
 | R9-1 | `any` 22건: `InternalCategoryAttendancePage` 12, `RecruitmentManagePage` 6, `EvaluationManagePage` 3, `CurriculumSection` 1 (`eslint-suppressions.json` 기준) | 구체 타입으로 바꾸고 억제 파일의 건수를 줄임 |
 | R10-6 | 빈 `catch` 13곳 (회의록 기준) | 무시해도 되는 곳은 주석을 달고, 아니면 `alertApiError`로 바꿈 |
-| R12-1 | `rounded-xl` 이상과 모서리 임의 값 67곳(9개 파일, 2026-12-02 기준): `RecruitmentManagePage.tsx` 39, `ArchivingSection.tsx` 10, `FaqSection.tsx` 6, `CurriculumSection.tsx` 5, `Sidebar.tsx` 2, `ReviewsSection.tsx` 2, `CheckListPopover.tsx`·`SemesterCalendar.tsx`·`InternalCategoryAttendancePage.tsx` 각 1 | 12-1절 표의 클래스로 바꿈. 사이드바·공통 조각은 #114, 출결·반기 관리는 #116. 콘텐츠·리크루팅 공고 화면은 담당 이슈를 정해야 함 [확인 필요: 담당 이슈] |
+| R12-1 | `rounded-xl` 이상과 모서리 임의 값 67곳(9개 파일, 2026-12-02 기준): `RecruitmentManagePage.tsx` 39, `ArchivingSection.tsx` 10, `FaqSection.tsx` 6, `CurriculumSection.tsx` 5, `Sidebar.tsx` 2, `ReviewsSection.tsx` 2, `CheckListPopover.tsx`·`SemesterCalendar.tsx`·`InternalCategoryAttendancePage.tsx` 각 1 | 12-1절 표의 클래스로 바꿈. 사이드바·공통 조각은 #114, 출결·반기 관리는 #116. 콘텐츠 화면은 #140, 리크루팅 공고 화면(`RecruitmentManagePage.tsx`)은 #141에서 바꿈 |
 | R12-1 | 관리자 콘솔 `src/app/styles/review-design.css`의 모서리 직접 값(2026-12-02 기준): 16px(`:132`), 12px(`:158`, `:182`, `:209`, `:306`), 8px(`:29`, `:47`), 6px(`:327`, `:572`, `:654`), 0.25rem(`:59`) | #115에서 서류 평가 앱 `review-design.css`의 같은 규칙과 같은 값으로 맞춤(R12-1 예외) |
 | R12-5 | 반 단위 간격 약 640곳(49개 파일) | 화면을 다시 디자인할 때 정수 클래스로 바꿈 |
 | R12-6 | 6-3절에 없는 색 클래스(`sky-*`, `blue-*`, `rose-*` 등)와 화면에 직접 적은 hex | `docs/05-design-system.md` 5-2절 1단계에서 화면 단위로 6-3절 클래스로 바꿈. 출결·시스템 및 계정 화면 표(R12-19)는 그대로 둠 |

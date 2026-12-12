@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 
+import { centerRowOnKeyboardFocus, openRowOnKey } from '@/shared/lib/rowKeyboard';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { RefreshButton } from '@/shared/ui/RefreshButton';
@@ -202,7 +203,8 @@ export function MemberRegistrationList({
                         key={row.id}
                         tabIndex={0}
                         onClick={() => setDetail(row)}
-                        onKeyDown={(event) => event.key === 'Enter' && setDetail(row)}
+                        onKeyDown={openRowOnKey(() => setDetail(row))}
+                        onFocus={centerRowOnKeyboardFocus}
                         className="cursor-pointer"
                       >
                         {COLUMNS.map((column, index) => (

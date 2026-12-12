@@ -1,26 +1,26 @@
-import { BookOpen, ClipboardList, FileText, Megaphone, Settings } from 'lucide-react';
-
+import { getCurrentTrackLabel } from '@/entities/track/model/track';
 import type { UserRole } from '@/entities/user/model/types';
 
 const SIDEBAR_NAV = [
   {
     id: 'content',
     label: '콘텐츠 관리',
-    icon: BookOpen,
     permission: 'CONTENT_MANAGE',
     groups: [
       {
-        title: '아카이브',
+        title: '아카이빙',
         pages: [
-          { id: 'content-archive', label: '아카이빙 (프로젝트·블로그·사진)' },
-          { id: 'content-reviews', label: '수료자 후기 관리' },
+          { id: 'content-archive-project', label: '프로젝트' },
+          { id: 'content-archive-blog', label: '기술블로그' },
+          { id: 'content-archive-photo', label: '활동사진' },
         ],
       },
       {
         title: '소개 및 안내',
         pages: [
-          { id: 'content-curriculum', label: '커리큘럼 관리' },
-          { id: 'content-faq', label: '자주 묻는 질문 (FAQ)' },
+          { id: 'content-curriculum', label: '커리큘럼' },
+          { id: 'content-faq', label: 'FAQ' },
+          { id: 'content-reviews', label: '수료자 후기' },
         ],
       },
     ],
@@ -28,21 +28,19 @@ const SIDEBAR_NAV = [
   {
     id: 'recruiting',
     label: '리크루팅 공고',
-    icon: Megaphone,
     permission: 'RECRUITMENT_MANAGE',
     groups: [
       {
         title: '공고 및 문항',
         pages: [
-          { id: 'recruiting-posts', label: '모집 공고 관리' },
-          { id: 'recruiting-questions', label: '지원서 문항 설정' },
-          { id: 'recruiting-preview', label: '지원자 화면 미리보기' },
+          { id: 'recruiting-posts', label: '모집 공고' },
+          { id: 'recruiting-questions', label: '지원서 문항' },
         ],
       },
       {
         title: '지원자 데이터',
         pages: [
-          { id: 'recruiting-csv', label: '지원서 CSV 추출' },
+          { id: 'recruiting-csv', label: '지원서 내보내기' },
           { id: 'recruiting-leads', label: '사전 알림 명단' },
         ],
       },
@@ -51,14 +49,13 @@ const SIDEBAR_NAV = [
   {
     id: 'evaluation',
     label: '서류 평가 관리',
-    icon: FileText,
     permission: 'EVALUATION',
     groups: [
       { title: '평가 현황', pages: [{ id: 'evaluation-applicants', label: '전체 지원 현황' }] },
       {
         title: '서류 평가',
         pages: [
-          { id: 'evaluation-analysis', label: '분석' },
+          { id: 'evaluation-analysis', label: getCurrentTrackLabel('ANALYSIS') },
           { id: 'evaluation-visualization', label: '시각화' },
           { id: 'evaluation-engineering', label: '엔지니어링' },
         ],
@@ -69,7 +66,6 @@ const SIDEBAR_NAV = [
   {
     id: 'attendance',
     label: '출결 및 점수 시스템',
-    icon: ClipboardList,
     permission: 'ATTENDANCE_*',
     groups: [
       {
@@ -101,7 +97,6 @@ const SIDEBAR_NAV = [
   {
     id: 'system',
     label: '시스템 및 계정',
-    icon: Settings,
     permission: 'ACCOUNT_MANAGE',
     groups: [
       {

@@ -3,12 +3,14 @@
  * PoC 화면만 쓰는 필드(status·my_score 등)는 실제 응답에 없을 수 있어 주석으로 구분한다.
  */
 
+import { getCurrentTrackLabel, type Track } from '@/entities/track/model/track';
+
 /** 화면 상단 탭. 사이드바 메뉴 3개와 1:1로 대응한다. */
 export type EvaluationTab = 'applicants' | 'my' | 'promotions';
 
 export type ApplicationStatus = 'DRAFT' | 'SUBMITTED';
 export type EvaluationDecision = 'PASS' | 'HOLD' | 'FAIL' | 'PENDING';
-export type TrackType = 'ANALYSIS' | 'ENGINEERING' | 'VISUALIZATION';
+export type TrackType = Track;
 /** PoC 목 데이터 값. 백엔드 응답은 `COMPLETED_OR_EXEMPT`·`NOT_COMPLETED` 두 값이라 API 연동 때 맞춘다. */
 export type MilitaryStatus = 'COMPLETED' | 'EXEMPTED' | 'UNFULFILLED' | 'NOT_APPLICABLE';
 
@@ -146,10 +148,11 @@ export const DECISION_LABELS: Record<EvaluationDecision, string> = {
   PENDING: '미정',
 };
 
+/** 서류 평가는 지금 모집(28기 이후)만 다루므로 지금 부문 이름을 쓴다(분석은 AI). */
 export const TRACK_LABELS: Record<TrackType, string> = {
-  ENGINEERING: '엔지니어링',
-  ANALYSIS: '분석',
-  VISUALIZATION: '시각화',
+  ENGINEERING: getCurrentTrackLabel('ENGINEERING'),
+  ANALYSIS: getCurrentTrackLabel('ANALYSIS'),
+  VISUALIZATION: getCurrentTrackLabel('VISUALIZATION'),
 };
 
 export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {

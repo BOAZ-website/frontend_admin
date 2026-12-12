@@ -1,9 +1,10 @@
 import { Fragment, type ReactNode } from 'react';
-import { KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
+import { KeyRound, ShieldCheck } from 'lucide-react';
+import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { TEAMS_WITHOUT_LEAD } from '@/entities/admin-account/model/teams';
 import type { AdminAccount } from '@/entities/admin-account/model/types';
-import { trackLabelOf } from '@/entities/user/model/trackLabel';
+import { trackLabelOf } from '@/entities/track/model/track';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { ICON_BTN, ID_CHIP, TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
 
@@ -59,10 +60,10 @@ interface OperatorRosterTableProps {
 }
 
 /** 열 너비는 비율로 나눈다. 합계 100%. 관리 열은 오른쪽 끝이다. */
-const COLUMNS: readonly { label: string; width: string; isKey?: boolean }[] = [
-  { label: '팀', width: 'w-[14%]', isKey: true },
+const COLUMNS: readonly { label: string; width: string }[] = [
+  { label: '팀', width: 'w-[14%]' },
   { label: '구분', width: 'w-[12%]' },
-  { label: '이름', width: 'w-[15%]', isKey: true },
+  { label: '이름', width: 'w-[15%]' },
   { label: '기수', width: 'w-[8%]' },
   { label: '부문', width: 'w-[12%]' },
   { label: '아이디', width: 'w-[23%]' },
@@ -103,33 +104,31 @@ export function OperatorRosterTable({
   onDelete,
 }: OperatorRosterTableProps) {
   if (teamGroups.length === 0) {
-    return <p className="py-8 text-center text-xs text-slate-500">운영진 계정이 없습니다.</p>;
+    return <p className="py-8 text-center text-sm text-[#4b4d52]">운영진 계정이 없습니다.</p>;
   }
 
   return (
     <div className={TABLE_BOX}>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] table-fixed border-collapse text-xs">
+        <table className="w-full min-w-[760px] table-fixed border-collapse text-sm">
           <colgroup>
             {COLUMNS.map((column) => (
               <col key={column.label} className={column.width} />
             ))}
           </colgroup>
           <thead className="select-none">
-            <tr className="h-11 divide-x divide-slate-200 border-b border-slate-200">
+            <tr className="h-12 divide-x divide-slate-200 border-b border-slate-200">
               {COLUMNS.map((column) => (
                 <th
                   key={column.label}
-                  className={`${TH_CLASS} text-xs ${column.isKey ? 'text-slate-900' : ''} ${
-                    column.label === '팀' ? DIVIDER_RIGHT : ''
-                  }`}
+                  className={`${TH_CLASS} ${column.label === '팀' ? DIVIDER_RIGHT : ''}`}
                 >
                   {column.label}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-200">
             {teamGroups.map(({ teamName, members }, groupIndex) => {
               const isLastGroup = groupIndex === teamGroups.length - 1;
               const hasLead = !TEAMS_WITHOUT_LEAD.includes(teamName);
@@ -141,7 +140,7 @@ export function OperatorRosterTable({
                     return (
                       <tr
                         key={account.id}
-                        className={`h-11 divide-x divide-slate-200 transition-colors hover:bg-slate-50/70 ${
+                        className={`h-12 divide-x divide-slate-200 transition-colors hover:bg-slate-50/70 ${
                           isGroupEnd ? '[&>td]:border-b [&>td]:border-b-slate-300' : ''
                         }`}
                       >
@@ -150,33 +149,27 @@ export function OperatorRosterTable({
                           <th
                             scope="rowgroup"
                             rowSpan={members.length}
-                            className={`bg-white px-2 py-2 text-center align-middle text-xs font-semibold break-keep text-slate-900 ${DIVIDER_RIGHT} ${
+                            className={`bg-white px-2 py-4 text-center align-middle text-sm font-semibold break-keep wrap-anywhere text-[#4b4d52] ${DIVIDER_RIGHT} ${
                               isLastGroup ? '' : GROUP_END
                             }`}
                           >
                             {teamName}
                           </th>
                         )}
-                        <td
-                          className={`${TD_CLASS} ${seat.isPrimary ? 'text-slate-900' : 'text-slate-500'}`}
-                        >
-                          {seat.label}
-                        </td>
-                        <td className={`${TD_CLASS} font-bold text-slate-900`}>
+                        <td className={`${TD_CLASS}`}>{seat.label}</td>
+                        <td className={`${TD_CLASS} font-semibold`}>
                           <button
                             type="button"
                             onClick={() => onPermissions(account)}
                             aria-label={`${account.name} 권한 보기`}
-                            className="cursor-pointer text-xs font-bold leading-normal underline-offset-2 hover:underline"
+                            className="cursor-pointer text-sm font-semibold leading-normal text-slate-900 underline-offset-2 hover:underline"
                           >
                             {account.name}
                           </button>
                         </td>
-                        <td className={`${TD_CLASS} tabular-nums text-slate-600`}>
-                          {account.term}기
-                        </td>
-                        <td className={`${TD_CLASS} text-slate-600`}>
-                          {trackLabelOf(account.track) ?? '-'}
+                        <td className={`${TD_CLASS} tabular-nums`}>{account.term}기</td>
+                        <td className={`${TD_CLASS}`}>
+                          {trackLabelOf(account.track, account.term) ?? '-'}
                         </td>
                         <td className={TD_CLASS}>
                           <span className={ID_CHIP}>{account.username}</span>
@@ -204,7 +197,7 @@ export function OperatorRosterTable({
                               isDanger
                               align="end"
                             >
-                              <Trash2 size={14} aria-hidden="true" />
+                              <TrashIcon size={14} aria-hidden="true" />
                             </IconAction>
                           </div>
                         </td>

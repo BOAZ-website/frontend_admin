@@ -2,10 +2,10 @@ import { Fragment, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import type { SemesterActivity } from '@/entities/cohort/model/dto';
-import type { UserTrack } from '@/entities/user/model/types';
-import { TRACK_IMAGE } from '@/entities/user/model/trackImage';
+import { trackImageOf } from '@/entities/user/model/trackImage';
 import { calendarDaysOf, isoOfLocalDate } from '@/shared/lib/calendar';
 import { Tooltip } from '@/shared/ui/Tooltip';
+import { getTrackFilterLabel, type Track } from '@/entities/track/model/track';
 
 import { type CalendarMark, calendarMarksOf, initialCalendarMonth } from '../model/calendarMarks';
 import { commonWeeksOfForm, type ScheduleForm } from '../model/scheduleForm';
@@ -51,12 +51,13 @@ const shiftMonth = (month: string, delta: number): string => {
   return isoOfLocalDate(new Date(year, monthIndex - 1 + delta, 1)).slice(0, 7);
 };
 
+// 한 반기에 여러 기수(BASE 새 기수, ADV 이전 기수)가 섞여 기수와 상관없는 부문 이름(getTrackFilterLabel)을 쓴다.
 const describe = (date: string, marks: readonly CalendarMark[]) =>
   `${date} ${marks
     .map((m) =>
       m.isInvalid
-        ? `${ACTIVITY_LABEL[m.activity]}${m.track ? ` ${m.track}` : ''} 휴강`
-        : `${ACTIVITY_LABEL[m.activity]} ${m.weekNum}주차${m.track ? ` ${m.track}` : ''}`,
+        ? `${ACTIVITY_LABEL[m.activity]}${m.track ? ` ${getTrackFilterLabel(m.track)}` : ''} 휴강`
+        : `${ACTIVITY_LABEL[m.activity]} ${m.weekNum}주차${m.track ? ` ${getTrackFilterLabel(m.track)}` : ''}`,
     )
     .join(', ')}`;
 
@@ -86,7 +87,7 @@ function SessionIcon({
   isInvalid,
 }: {
   activity: SemesterActivity;
-  track: UserTrack;
+  track: Track;
   isInvalid: boolean;
 }) {
   return (
@@ -96,7 +97,7 @@ function SessionIcon({
       } ${isInvalid ? 'opacity-40' : ''}`}
     >
       <img
-        src={TRACK_IMAGE[track]}
+        src={trackImageOf(track) ?? undefined}
         alt=""
         width={12}
         height={12}
@@ -154,7 +155,7 @@ export function SemesterCalendar({ form, focusMonth }: SemesterCalendarProps) {
       {/* 가로 칸 사이를 띄우지 않아 휴강 주(월~일)가 한 줄의 회색 띠로 이어진다. */}
       {/* 맨 앞 열은 그 줄(월~일)의 BASE·ADV 주차다. */}
       <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] gap-y-1 text-center text-sm">
-        <span className="py-1 text-xs text-slate-400">주차</span>
+        <span className="py-1 text-xs text-slate-500">주차</span>
         {HEADER_WEEKDAYS.map((day) => (
           <span key={day} className="py-1 text-slate-500">
             {day}
@@ -251,7 +252,7 @@ export function SemesterCalendar({ form, focusMonth }: SemesterCalendarProps) {
                         track && (
                           <Tooltip
                             key={activity}
-                            label={`${ACTIVITY_LABEL[activity]} ${track}`}
+                            label={`${ACTIVITY_LABEL[activity]} ${getTrackFilterLabel(track)}`}
                             side="top"
                           >
                             <SessionIcon activity={activity} track={track} isInvalid={isInvalid} />

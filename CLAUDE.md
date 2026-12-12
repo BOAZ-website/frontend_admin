@@ -153,7 +153,7 @@ Tailwind CSS v4를 `@tailwindcss/vite` 플러그인으로 사용합니다. `post
 
 `src/app/styles/index.css`가 `fonts.css` → `tailwind.css` → `theme.css` 순서로 임포트하는 구조이며, `tailwind.css`는 `source(none)`으로 자동 탐색을 끄고 `@source '../../**/*.{js,ts,jsx,tsx}'`로 스캔 범위를 명시합니다. 클래스가 적용되지 않는다면 이 `@source` 범위를 먼저 확인해야 합니다.
 
-관리자 콘솔의 색·모서리·포커스 표시 등 디자인 값은 서류 평가 앱(`frontend_recruiting_admin`) 배포본에 맞춥니다. 출결·시스템 및 계정 화면의 표만 관리자 콘솔 구현을 그대로 둡니다. 모서리는 종류마다 하나로 맞춥니다: 입력칸·버튼·드롭다운은 `rounded-sm`, 표·카드·목록 상자는 `rounded-md`, 팝업 창과 사이드바 메뉴 항목은 `rounded-lg`이고, 서류 평가 탭 전용 조각은 서류 평가 앱 `review-design.css`의 px 값을 그대로 씁니다. 예외와 실제 크기는 `docs/04-code-style.md` 12-1절, 디자인 기준 값은 `docs/05-design-system.md` 6절을 따릅니다.
+관리자 콘솔의 색·모서리·포커스 표시 등 디자인 값은 서류 평가 앱(`frontend_recruiting_admin`) 배포본에 맞춥니다. 표의 글자·행 높이도 서류 평가 표와 같게 맞추고, 표 상자 모양·칸 좌우 여백·출결 상태 글자 색만 화면마다 지금 값을 둡니다(`docs/05-design-system.md` 예외 E4). 모서리는 종류마다 하나로 맞춥니다: 입력칸·버튼·드롭다운은 `rounded-sm`, 표·카드·목록 상자는 `rounded-md`, 팝업 창과 사이드바 메뉴 항목은 `rounded-lg`이고, 서류 평가 탭 전용 조각은 서류 평가 앱 `review-design.css`의 px 값을 그대로 씁니다. 예외와 실제 크기는 `docs/04-code-style.md` 12-1절, 디자인 기준 값은 `docs/05-design-system.md` 6절을 따릅니다.
 
 `theme.css`에 `:root` CSS 변수(shadcn 계열 토큰과 `--sidebar-*`)가 정의되어 있고 `.dark` 블록도 있지만, 다크 모드 토글은 구현되어 있지 않습니다. 서류 평가 앱과 같게 화면은 Tailwind 클래스(`slate-*` 등, `docs/05-design-system.md` 6-3절)를 직접 쓰고, `theme.css` 역할 변수는 서류 평가 앱과 같은 값으로 그대로 둡니다. `--primary`가 `--destructive`와 같은 빨강이라 `bg-primary` 같은 역할 클래스는 새로 쓰지 않습니다(`docs/04-code-style.md` R12-6). `.dark` 블록은 ADOPT-05-06에 따라 지울 대상입니다. 폰트는 Pretendard(`index.html`과 `fonts.css`에서 CDN으로 이중 로드)입니다. design-system에서 받는 것은 `core/` 글꼴뿐이고 `home/` 토큰은 쓰지 않으며, 관리자 디자인 값은 `docs/05-design-system.md` 6절이 정합니다(engineering-playbook 결정 0017). 서류 평가 앱과 다르게 두는 것은 그 절의 예외 표(E1~E7)뿐입니다.
 

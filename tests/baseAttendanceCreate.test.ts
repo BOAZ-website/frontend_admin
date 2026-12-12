@@ -27,14 +27,14 @@ async function freshDb() {
 }
 
 const users: UserProfile[] = [
-  { id: 'a', name: '가', term: 26, track: '분석' },
-  { id: 'b', name: '나', term: 27, track: '분석' },
-  { id: 'c', name: '다', term: 27, track: '분석' },
+  { id: 'a', name: '가', term: 26, track: 'ANALYSIS' },
+  { id: 'b', name: '나', term: 27, track: 'ANALYSIS' },
+  { id: 'c', name: '다', term: 27, track: 'ANALYSIS' },
 ];
 
 test('BASE 트랙 id는 기수와 트랙으로 정해진다', () => {
-  assert.equal(baseTeamId(27, '분석'), 'base_27_analysis');
-  assert.equal(baseTeamId(26, '엔지니어링'), 'base_26_eng');
+  assert.equal(baseTeamId(27, 'ANALYSIS'), 'base_27_analysis');
+  assert.equal(baseTeamId(26, 'ENGINEERING'), 'base_26_eng');
 });
 
 test('BASE 시드: 27기(현재)와 26기(지난 기수)의 트랙·트랙원·1~8주차 출결이 DB에 있다', async () => {
@@ -86,7 +86,7 @@ test('출결 생성: 기수·트랙 팀과 트랙원, 1~8주차 미정 출결이
   const db = await freshDb();
   const before = loadTeamState(db);
   const result = createBaseAttendanceRecords(
-    { cohort: 28, track: '분석', members: users },
+    { cohort: 28, track: 'ANALYSIS', members: users },
     before.baseTeams,
     before.members,
     before.attendance,
@@ -120,9 +120,9 @@ test('출결 생성: 이미 트랙원인 회원은 건너뛰고 기존 출결 �
   const result = createBaseAttendanceRecords(
     {
       cohort: 27,
-      track: '분석',
+      track: 'ANALYSIS',
       members: [
-        { id: existingUserId, name: existing.name, term: Number(existing.year), track: '분석' },
+        { id: existingUserId, name: existing.name, term: Number(existing.year), track: 'ANALYSIS' },
         users[0],
       ],
     },
@@ -150,7 +150,7 @@ test('출결 생성은 서버가 준 주차 목록만 만든다: 9주차를 건�
   const before = loadTeamState(db);
   const semesterWeeks = [10, 11, 12, 13, 14, 15, 16]; // 9주차는 서버 목록에 없다
   const result = createBaseAttendanceRecords(
-    { cohort: 28, track: '시각화', members: users, weekNums: semesterWeeks },
+    { cohort: 28, track: 'VISUALIZATION', members: users, weekNums: semesterWeeks },
     before.baseTeams,
     before.members,
     before.attendance,
@@ -179,7 +179,7 @@ test('ADV 팀 개설: 그 기수·부문의 다음 번호 팀이 팀원·미정 
   const before = loadTeamState(db);
   // 26기까지 분석 팀이 3개 있으므로 27기 분석 팀은 1팀부터 시작한다.
   const first = createAdvTeamRecords(
-    { cohort: 27, track: '분석', members: users, weekNums: [1, 2, 3] },
+    { cohort: 27, track: 'ANALYSIS', members: users, weekNums: [1, 2, 3] },
     before.advTeams,
   );
   assert.equal(first.team.id, 'adv_27_analysis_1');
@@ -206,7 +206,7 @@ test('ADV 팀 개설: 그 기수·부문의 다음 번호 팀이 팀원·미정 
 
   // 같은 기수·부문에 또 만들면 다음 번호(2팀)가 된다.
   const second = createAdvTeamRecords(
-    { cohort: 27, track: '분석', members: users.slice(0, 1) },
+    { cohort: 27, track: 'ANALYSIS', members: users.slice(0, 1) },
     after.advTeams,
   );
   assert.equal(second.team.teamName, '분석 2팀');
@@ -219,9 +219,9 @@ test('중간 번호 ADV 팀이 삭제되어도 남은 팀 ID를 재사용하지 
     id: `adv_27_analysis_${number}`,
     teamName: `분석 ${number}팀`,
     cohort: 27,
-    track: '분석',
+    track: 'ANALYSIS',
   })) as Parameters<typeof createAdvTeamRecords>[1];
-  const created = createAdvTeamRecords({ cohort: 27, track: '분석', members: [] }, existing);
+  const created = createAdvTeamRecords({ cohort: 27, track: 'ANALYSIS', members: [] }, existing);
   assert.equal(created.team.id, 'adv_27_analysis_4');
   assert.equal(created.team.teamName, '분석 4팀');
 });

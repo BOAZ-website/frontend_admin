@@ -112,7 +112,6 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
   const renderNav = () => (
     <nav aria-label="관리자 메뉴" className="flex-1 space-y-1 overflow-y-auto px-3 py-3">
       {filteredNav.map((section) => {
-        const Icon = section.icon;
         const isExpanded = expandedSection === section.id;
         const isSelected = Boolean(
           activePage &&
@@ -133,7 +132,7 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
                 } else if (section.id === 'attendance') {
                   onChange(currentRole === 'HOST' ? 'att-input-study' : 'att-session');
                 } else if (section.id === 'content') {
-                  onChange('content-archive');
+                  onChange('content-archive-project');
                 } else if (section.id === 'system') {
                   onChange('system-members');
                 }
@@ -145,13 +144,6 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
               }`}
             >
               <div className="flex min-w-0 items-center gap-2">
-                <Icon
-                  size={15}
-                  strokeWidth={isSelected ? 2.2 : 1.8}
-                  className={`shrink-0 transition-colors ${
-                    isSelected ? 'text-slate-700' : 'text-slate-500 group-hover:text-slate-700'
-                  }`}
-                />
                 <span className="truncate text-sm tracking-tight">{section.label}</span>
               </div>
               <button
@@ -170,7 +162,7 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
                 {section.groups.map((grp, gIdx) => (
                   <div key={gIdx} className="space-y-1">
                     {grp.title && (
-                      <p className="px-2 pt-1 text-xs font-semibold tracking-tight text-slate-500 select-none">
+                      <p className="pt-1 text-xs font-semibold tracking-tight text-slate-500 select-none">
                         {grp.title}
                       </p>
                     )}

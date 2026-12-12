@@ -22,8 +22,8 @@ export function SystemAccountsPage() {
   if (isForbidden) {
     return (
       <div className="space-y-6">
-        <div className="flex min-h-11 items-center border-b border-slate-200/80 pb-2">
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">
+        <div className="flex min-h-[48px] items-center border-b border-slate-200/80 pb-2">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             {PAGE_LABELS['system-accounts']}
           </h1>
         </div>
@@ -38,9 +38,9 @@ export function SystemAccountsPage() {
     return (
       <PageLoadingState
         header={
-          // 다 읽은 뒤의 제목 줄과 같은 높이로 자리를 잡는다(계정 추가 버튼 h-9 + 아래 여백).
+          // 다 읽은 뒤의 제목 줄과 같은 높이로 자리를 잡는다(계정 추가 버튼 40px + 아래 여백 + 테두리).
           // 운영진 계정·내 계정 정보 중 어느 제목인지는 읽어야 알 수 있어, 그 전에는 제목을 비워 둔다.
-          <div className="flex min-h-11 items-center border-b border-slate-200/80 pb-2" />
+          <div className="flex min-h-[48px] items-center border-b border-slate-200/80 pb-2" />
         }
         error={error}
         loadingMessage="계정 정보를 불러오는 중입니다."
@@ -50,7 +50,7 @@ export function SystemAccountsPage() {
             <button
               type="button"
               onClick={() => void reload()}
-              className="ml-3 cursor-pointer rounded-sm border border-red-200 bg-white px-3 py-1 font-semibold hover:bg-red-100"
+              className="ml-3 cursor-pointer rounded-sm border border-[#f8b4bc] bg-white px-3 py-1 font-semibold hover:bg-[#fce4e6]"
             >
               다시 시도
             </button>
@@ -68,7 +68,7 @@ export function SystemAccountsPage() {
     <div className="space-y-6">
       {/* 1. 상단 제목 영역 */}
       <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-2 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-xl font-bold tracking-tight text-slate-900">{pageTitle}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{pageTitle}</h1>
 
         {page.canIssueAccounts && (
           <CreateButton
@@ -83,7 +83,7 @@ export function SystemAccountsPage() {
       {error && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-600"
+          className="flex items-center justify-between gap-3 rounded-md border border-[#f8b4bc] bg-[#fce4e6] px-4 py-3 text-xs text-[#8a1c32]"
         >
           <span>
             계정 정보를 다시 불러오지 못해 화면이 최신이 아닐 수 있습니다. ({error.message})
@@ -91,7 +91,7 @@ export function SystemAccountsPage() {
           <button
             type="button"
             onClick={() => void reload()}
-            className="shrink-0 cursor-pointer rounded-sm border border-red-200 bg-white px-3 py-1 font-semibold hover:bg-red-100"
+            className="shrink-0 cursor-pointer rounded-sm border border-[#f8b4bc] bg-white px-3 py-1 font-semibold hover:bg-[#fce4e6]"
           >
             다시 시도
           </button>

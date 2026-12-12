@@ -37,7 +37,7 @@ export function PageLoadingBody({
         role="status"
         className={`rounded-md border px-4 py-3 text-xs ${
           error
-            ? 'border-red-200 bg-red-50 text-red-600'
+            ? 'border-[#f8b4bc] bg-[#fce4e6] text-[#8a1c32]'
             : 'border-slate-200 bg-white text-slate-500'
         }`}
       >

@@ -17,6 +17,7 @@ type ContainerProps = Pick<
   | 'currentWeekNum'
   | 'currentPeriod'
   | 'advLeaderEntryFromWeek'
+  | 'currentCohort'
 > & {
   /** 제출·삭제한 뒤 아직 API로 옮기지 않은 다른 화면 데이터도 다시 읽게 한다. */
   onDataChanged?: () => void;
@@ -36,7 +37,7 @@ export function InputPageContainer({ onDataChanged, ...pageProps }: ContainerPro
         className="flex flex-col flex-1 h-full min-h-0 space-y-3 w-full"
         header={
           <div className="flex min-h-7.5 items-center justify-between border-b border-slate-200/80 pb-3 flex-wrap gap-3 shrink-0">
-            <h2 className="text-slate-950 font-black text-lg sm:text-xl tracking-tight">
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900">
               {pageProps.pageTitle || 'ADV Term 출결 입력'}
             </h2>
           </div>

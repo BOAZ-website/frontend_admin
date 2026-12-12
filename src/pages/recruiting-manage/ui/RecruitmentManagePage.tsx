@@ -1,10 +1,15 @@
 import { useState } from 'react';
-import { BellRing, CheckCircle2, Download, Eye, HelpCircle, Megaphone } from 'lucide-react';
+import { CheckCircle2, Download } from 'lucide-react';
 
 import { useQuestions } from '@/entities/recruitment/model/useQuestions';
 import { useRecruitments } from '@/entities/recruitment/model/useRecruitments';
 import type { Question, QuestionCategory } from '@/entities/recruitment/model/types';
+import { getTrackFullLabel, getTrackLabel } from '@/entities/track/model/track';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
+import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
+import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
+import { UnderlineTabs } from '@/shared/ui/tabs/UnderlineTabs';
+import { Toast, type ToastMessage } from '@/shared/ui/Toast';
 
 import { NotificationsTab } from './NotificationsTab';
 import { PostsTab } from './PostsTab';
@@ -22,12 +27,14 @@ const TAB_PAGE: Record<RecruitingTab, string> = {
 };
 
 const TABS = [
-  { id: 'posts', label: '모집 공고 관리', icon: Megaphone },
-  { id: 'questions', label: '지원서 문항 설정', icon: HelpCircle },
-  { id: 'preview', label: '지원자 화면 미리보기', icon: Eye },
-  { id: 'csv', label: '지원서 CSV 추출', icon: Download },
-  { id: 'notifications', label: '사전 알림 명단', icon: BellRing },
-] as const;
+  { id: 'posts', label: '모집 공고 관리' },
+  { id: 'questions', label: '지원서 문항 설정' },
+  { id: 'preview', label: '지원자 화면 미리보기' },
+  { id: 'csv', label: '지원서 CSV 추출' },
+  { id: 'notifications', label: '사전 알림 명단' },
+] as const satisfies readonly { id: RecruitingTab; label: string }[];
+
+const TRACKS = ['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as const satisfies readonly TrackType[];
 
 // 지원서 CSV 추출(REC-CSV)은 백엔드가 파일을 돌려주지 않아 아직 고정 예시 지원자로 동작한다(#90 범위 밖).
 export interface LocalApplicant {
@@ -62,39 +69,17 @@ const INITIAL_LOCAL_APPLICANTS: LocalApplicant[] = [
   })),
 ];
 
-const CATEGORY_META: Record<
-  QuestionCategory,
-  { label: string; short: string; color: string; bg: string; border: string }
-> = {
-  COMMON: {
-    label: '전체 공통 문항',
-    short: '공통',
-    color: '#334155',
-    bg: '#f1f5f9',
-    border: '#cbd5e1',
-  },
-  ANALYSIS: {
-    label: '데이터 분석 트랙',
-    short: '분석',
-    color: '#0f172a',
-    bg: '#f8fafc',
-    border: '#cbd5e1',
-  },
-  ENGINEERING: {
-    label: '데이터 엔지니어링 트랙',
-    short: '엔지니어링',
-    color: '#0f172a',
-    bg: '#f8fafc',
-    border: '#cbd5e1',
-  },
-  VISUALIZATION: {
-    label: '데이터 시각화 트랙',
-    short: '시각화',
-    color: '#0f172a',
-    bg: '#f8fafc',
-    border: '#cbd5e1',
-  },
-};
+/** 문항 분류의 긴 이름과 짧은 이름. 공고 기수로 부문 이름을 고른다(28기부터 분석은 AI). */
+const categoryMetaOf = (
+  category: QuestionCategory,
+  term: number | null,
+): { label: string; short: string } =>
+  category === 'COMMON'
+    ? { label: '전체 공통 문항', short: '공통' }
+    : { label: `${getTrackFullLabel(category, term)} 트랙`, short: getTrackLabel(category, term) };
+
+/** 트랙 표시 배지. 트랙마다 색을 나누지 않고 보조 면(slate-100)에 둔다. */
+const TRACK_BADGE = 'rounded-sm bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700';
 
 const FIXED_CSV_HEADERS = [
   '지원자 식별자(user_id)',
@@ -152,6 +137,7 @@ export function RecruitmentManagePage({
     recruitments.find((r) => r.recruitment_id === pickedRecruitmentId) ?? recruitments[0] ?? null;
   const questionsState = useQuestions(selectedRecruitment?.recruitment_id ?? null);
   const questions = questionsState.questions ?? [];
+  const previewTermNumber = selectedRecruitment?.term ?? null;
   const previewTerm = selectedRecruitment ? `제${selectedRecruitment.term}기` : '';
   const [previewTrack, setPreviewTrack] = useState<TrackType>('ANALYSIS');
   const [csvTerm] = useState<number>(28);
@@ -171,11 +157,10 @@ export function RecruitmentManagePage({
   // 알림 문구 초안. 저장하지 않은 편집은 다른 탭에 다녀와도 남는다(null이면 저장된 양식을 쓴다).
   const [notifyDraft, setNotifyDraft] = useState<string | null>(null);
   const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
 
   function showToast(message: string) {
-    setToastMessage(message);
-    setTimeout(() => setToastMessage(null), 3000);
+    setToast({ id: Date.now(), message, tone: 'success' });
   }
 
   function handleDownloadTrackCsv(track: TrackType) {
@@ -264,7 +249,7 @@ export function RecruitmentManagePage({
     URL.revokeObjectURL(url);
 
     setDownloadSuccess(
-      `${CATEGORY_META[track].short} 트랙 지원서 CSV가 성공적으로 다운로드되었습니다.`,
+      `${categoryMetaOf(track, csvTerm).short} 트랙 지원서 CSV가 성공적으로 다운로드되었습니다.`,
     );
     setTimeout(() => setDownloadSuccess(null), 4000);
   }
@@ -293,42 +278,25 @@ export function RecruitmentManagePage({
 
   return (
     <div className="space-y-6 w-full">
-      {toastMessage && (
-        <div
-          role="status"
-          className="fixed bottom-6 right-6 z-70 flex items-center gap-2 rounded-md bg-slate-900 px-4 py-3 text-xs font-semibold text-white shadow-lg"
-        >
-          <CheckCircle2 size={16} className="shrink-0 text-emerald-400" aria-hidden="true" />
-          <span>{toastMessage}</span>
-        </div>
+      <Toast toast={toast} onClose={() => setToast(null)} />
+
+      <UnderlineTabs<RecruitingTab>
+        label="리크루팅 공고 화면"
+        items={TABS}
+        value={activeTab}
+        onChange={(tab) => onTabChange?.(TAB_PAGE[tab])}
+      />
+
+      {activeTab === 'posts' && (
+        <PostsTab
+          state={recruitmentsState}
+          onToast={showToast}
+          onPreview={(recruitmentId) => {
+            setPickedRecruitmentId(recruitmentId);
+            onTabChange?.(TAB_PAGE.preview);
+          }}
+        />
       )}
-
-      <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 flex-wrap gap-3">
-        <div className="flex items-center gap-1.5 p-1 bg-slate-200/60 rounded-xl border border-slate-300/50">
-          {TABS.map((tab) => {
-            const isActive = activeTab === tab.id;
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                aria-current={isActive ? 'page' : undefined}
-                onClick={() => onTabChange?.(TAB_PAGE[tab.id])}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
-                  isActive
-                    ? 'bg-white text-slate-950 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/40'
-                }`}
-              >
-                <Icon size={14} className={isActive ? 'text-slate-800' : 'text-slate-400'} />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {activeTab === 'posts' && <PostsTab state={recruitmentsState} onToast={showToast} />}
 
       {activeTab === 'questions' && (
         <QuestionsTab
@@ -353,43 +321,33 @@ export function RecruitmentManagePage({
               }}
             />
           )}
-          <div className="flex items-center justify-between flex-wrap gap-3 p-4 rounded-2xl bg-white border border-slate-200 shadow-xs">
+          <div className="flex items-center justify-between flex-wrap gap-3">
             <div>
-              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <Eye size={16} className="text-red-600" />
-                <span>지원자 화면 실시간 미리보기</span>
+              <h2 className="text-lg font-bold tracking-tight text-slate-900">
+                지원자 화면 실시간 미리보기
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 mt-1">
                 실제 신입 지원자가 보게 될 공통 및 트랙별 지원서 입력 화면입니다.
               </p>
             </div>
-
-            {/* Track Selector for Preview */}
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
-              {(['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as TrackType[]).map((t) => (
-                <button
-                  key={t}
-                  onClick={() => setPreviewTrack(t)}
-                  className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
-                    previewTrack === t
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  {CATEGORY_META[t].short} 트랙 뷰
-                </button>
-              ))}
-            </div>
+            <SegmentedToggle<TrackType>
+              label="미리볼 트랙"
+              value={previewTrack}
+              onChange={setPreviewTrack}
+              items={TRACKS.map((t) => ({
+                id: t,
+                label: `${categoryMetaOf(t, previewTermNumber).short} 트랙 뷰`,
+              }))}
+            />
           </div>
 
           {/* Form Preview Container */}
-          <div className="rounded-2xl bg-white border border-slate-200 p-8 shadow-sm space-y-6">
+          <div className="rounded-md bg-white border border-slate-200 p-8 space-y-6">
             <div className="border-b border-slate-200 pb-4 space-y-1">
-              <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-red-50 text-red-600 border border-red-200">
-                {previewTerm} 신입 지원서
-              </span>
-              <h1 className="text-xl font-bold text-slate-900">
-                BOAZ {previewTerm} 정규 부원 지원서 ({CATEGORY_META[previewTrack].label})
+              <span className={TRACK_BADGE}>{previewTerm} 신입 지원서</span>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                BOAZ {previewTerm} 정규 부원 지원서 (
+                {categoryMetaOf(previewTrack, previewTermNumber).label})
               </h1>
               <p className="text-xs text-slate-500">
                 작성 중인 내용은 임시저장(DRAFT)되며, 최종 제출(SUBMITTED) 전까지 자유롭게 수정할 수
@@ -398,25 +356,25 @@ export function RecruitmentManagePage({
             </div>
 
             {/* Basic Info Mock */}
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-3">
               <h3 className="text-xs font-bold text-slate-700">1. 기본 인적 사항 (자동 기재)</h3>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div>
-                  <span className="text-slate-400 block text-[11px]">이름</span>
+                  <span className="text-slate-500 block text-xs">이름</span>
                   <span className="font-bold text-slate-800">홍길동</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">지원 트랙</span>
-                  <span className="font-bold text-blue-600">
-                    {CATEGORY_META[previewTrack].label}
+                  <span className="text-slate-500 block text-xs">지원 트랙</span>
+                  <span className="font-bold text-slate-800">
+                    {categoryMetaOf(previewTrack, previewTermNumber).label}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">이메일</span>
+                  <span className="text-slate-500 block text-xs">이메일</span>
                   <span className="font-mono text-slate-800">gildong@univ.ac.kr</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">전화번호</span>
+                  <span className="text-slate-500 block text-xs">전화번호</span>
                   <span className="font-mono text-slate-800">010-1234-5678</span>
                 </div>
               </div>
@@ -443,31 +401,22 @@ export function RecruitmentManagePage({
                 <p className="text-xs text-slate-500">등록된 문항이 없습니다.</p>
               )}
               {(previewStatus === 'ready' ? previewQuestions : []).map((q, idx) => {
-                const meta = CATEGORY_META[q.category];
+                const meta = categoryMetaOf(q.category, previewTermNumber);
                 return (
                   <div
                     key={q.question_id}
-                    className="p-5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3"
+                    className="p-5 rounded-md border border-slate-200 bg-slate-50/50 space-y-3"
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span
-                          className="px-2 py-0.5 rounded text-[10px] font-bold border"
-                          style={{
-                            background: meta.bg,
-                            color: meta.color,
-                            borderColor: meta.border,
-                          }}
-                        >
-                          {meta.short}
-                        </span>
+                        <span className={TRACK_BADGE}>{meta.short}</span>
                         <span className="font-bold text-slate-900 text-sm">
                           Q{idx + 1}. {q.label}
                         </span>
-                        {q.is_required && <span className="text-red-500 font-bold text-xs">*</span>}
+                        {q.is_required && <span className="text-red-600 font-bold text-xs">*</span>}
                       </div>
                       {q.type === 'TEXT' && (
-                        <span className="text-xs text-slate-400 font-mono">
+                        <span className="text-xs text-slate-500 font-mono">
                           0 / {q.limit_length}자
                         </span>
                       )}
@@ -478,40 +427,33 @@ export function RecruitmentManagePage({
                     </p>
 
                     {q.type === 'TABLE' ? (
-                      <div className="space-y-2 overflow-x-auto">
-                        <table className="w-full text-xs border border-slate-200 rounded-lg overflow-hidden bg-white">
+                      <div className={`${TABLE_BOX} overflow-x-auto`}>
+                        <table className="w-full">
                           <thead>
-                            <tr className="bg-slate-100 text-slate-700 font-semibold">
-                              <th className="text-left px-3 py-2.5 border-r border-slate-200 w-44 bg-slate-200/60">
-                                구분 / 항목
-                              </th>
+                            <tr className="divide-x divide-slate-200">
+                              <th className={`w-44 ${TH_CLASS}`}>구분 / 항목</th>
                               {q.metadata?.columns?.map((c, i) => (
-                                <th
-                                  key={i}
-                                  className="text-left px-3 py-2.5 border-r border-slate-200 last:border-r-0"
-                                >
+                                <th key={i} className={TH_CLASS}>
                                   {c}
                                 </th>
                               ))}
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-200 font-mono">
+                          <tbody className="divide-y divide-slate-200">
                             {(q.metadata?.rows && q.metadata.rows.length > 0
                               ? q.metadata.rows
                               : ['항목 1']
                             ).map((rowLabel, rIdx) => (
-                              <tr key={rIdx} className="hover:bg-slate-50/70">
-                                <td className="px-3 py-2 border-r border-slate-200 bg-slate-50 font-bold text-slate-800 text-[11px] font-sans">
+                              <tr key={rIdx} className="divide-x divide-slate-200">
+                                <td className={`${TD_CLASS} font-semibold text-slate-900`}>
                                   {rowLabel}
                                 </td>
                                 {q.metadata?.columns?.map((_, cIdx) => (
-                                  <td
-                                    key={cIdx}
-                                    className="px-3 py-2 border-r border-slate-200 last:border-r-0"
-                                  >
+                                  <td key={cIdx} className={TD_CLASS}>
                                     <input
                                       placeholder="내용 입력..."
-                                      className="w-full px-2 py-1 rounded bg-slate-50/50 border border-slate-200 outline-none text-xs text-slate-900 focus:bg-white focus:border-blue-500 transition-colors"
+                                      aria-label={`${rowLabel} ${q.metadata?.columns?.[cIdx] ?? ''}`}
+                                      className="w-full rounded-sm border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 outline-none transition-colors"
                                     />
                                   </td>
                                 ))}
@@ -524,7 +466,8 @@ export function RecruitmentManagePage({
                       <textarea
                         rows={4}
                         placeholder="답변을 작성해 주세요..."
-                        className="w-full p-3 rounded-lg bg-white border border-slate-200 text-xs text-slate-800 outline-none focus:border-blue-500 transition-colors"
+                        aria-label={`Q${idx + 1}. ${q.label} 답변`}
+                        className="w-full p-3 rounded-sm bg-white border border-slate-200 text-xs text-slate-800 outline-none transition-colors"
                       />
                     )}
                   </div>
@@ -533,10 +476,16 @@ export function RecruitmentManagePage({
             </div>
 
             <div className="flex justify-end gap-2 pt-4 border-t border-slate-200">
-              <button className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">
+              <button
+                type="button"
+                className="h-9 px-4 rounded-sm border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold cursor-pointer"
+              >
                 임시 저장 (DRAFT)
               </button>
-              <button className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer shadow-xs">
+              <button
+                type="button"
+                className="h-9 px-4 rounded-sm bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+              >
                 지원서 최종 제출 (SUBMITTED)
               </button>
             </div>
@@ -556,8 +505,8 @@ export function RecruitmentManagePage({
           </div>
 
           {downloadSuccess && (
-            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2.5 shadow-2xs">
-              <CheckCircle2 size={16} className="text-emerald-600" />
+            <div className="p-4 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2.5">
+              <CheckCircle2 size={16} className="text-emerald-600" aria-hidden="true" />
               <span>{downloadSuccess}</span>
             </div>
           )}
@@ -572,23 +521,18 @@ export function RecruitmentManagePage({
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {(['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as TrackType[]).map((track) => {
-              const meta = CATEGORY_META[track];
+            {TRACKS.map((track) => {
+              const meta = categoryMetaOf(track, csvTerm);
               const applicants = INITIAL_LOCAL_APPLICANTS.filter(
                 (a) => a.track === track && a.term === csvTerm,
               );
               return (
                 <div
                   key={track}
-                  className="p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4 hover:border-slate-300 transition-all"
+                  className="p-6 rounded-md border border-slate-200 bg-white space-y-4"
                 >
                   <div className="space-y-1">
-                    <span
-                      className="px-2.5 py-0.5 rounded-md text-xs font-bold border"
-                      style={{ background: meta.bg, color: meta.color, borderColor: meta.border }}
-                    >
-                      {meta.label}
-                    </span>
+                    <span className={TRACK_BADGE}>{meta.label}</span>
                     <h3 className="text-base font-bold text-slate-900 mt-2">
                       {meta.short} 트랙 지원서
                     </h3>
@@ -600,10 +544,10 @@ export function RecruitmentManagePage({
                   <button
                     onClick={() => handleDownloadTrackCsv(track)}
                     disabled={csvQuestions === null}
-                    className="w-full py-2.5 rounded-xl text-xs font-bold text-white shadow-xs flex items-center justify-center gap-2 cursor-pointer transition-all hover:opacity-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-                    style={{ background: meta.color }}
+                    type="button"
+                    className="h-9 w-full rounded-sm bg-slate-900 text-xs font-semibold text-white flex items-center justify-center gap-2 cursor-pointer transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    <Download size={14} />
+                    <Download size={14} aria-hidden="true" />
                     <span>{meta.short} 트랙 CSV 즉시 받기</span>
                   </button>
                 </div>

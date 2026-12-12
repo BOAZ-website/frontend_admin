@@ -10,11 +10,11 @@ import {
   Maximize2,
   Minimize2,
   Pencil,
-  Trash2,
   Upload,
   Users,
   Send,
 } from 'lucide-react';
+import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { sessionKey } from '@/entities/attendance/model/lib';
 import { defaultWeekNum, weekStatusOf, type WeekInfo } from '@/entities/attendance/model/week';
@@ -41,6 +41,12 @@ import { PdfPreviewModal } from '@/shared/ui/PdfPreviewModal';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
+import {
+  getCurrentTrackLabel,
+  getTrackLabel,
+  TRACKS,
+  trackLabelOf,
+} from '@/entities/track/model/track';
 
 // ─── Page: 출결 입력 (HOST 스터디장 전용 페이지) ───────────────────────────────
 
@@ -82,47 +88,47 @@ const ATTEND_STATUS_STYLES: Record<AttendanceStatus, { active: string; inactive:
   present: {
     active: 'bg-[#def2e6] text-[#0f5132] font-bold border border-[#b6e3c9] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#0f5132] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#0f5132] hover:bg-white/60 border border-transparent font-normal',
   },
   late: {
     active: 'bg-[#fceed2] text-[#7c4a03] font-bold border border-[#f5d5a4] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-normal',
   },
   earlyLeave: {
     active: 'bg-[#fef3c7] text-[#7c4a03] font-bold border border-[#fde68a] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-normal',
   },
   absent: {
     active: 'bg-[#fce4e6] text-[#8a1c32] font-bold border border-[#f8b4bc] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#8a1c32] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#8a1c32] hover:bg-white/60 border border-transparent font-normal',
   },
   excusedAbsent: {
     active: 'bg-[#eff6ff] text-[#1e40af] font-bold border border-[#bfdbfe] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#1e40af] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#1e40af] hover:bg-white/60 border border-transparent font-normal',
   },
   remote: {
     active: 'bg-[#eef2ff] text-[#4338ca] font-bold border border-[#c7d2fe] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#4338ca] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#4338ca] hover:bg-white/60 border border-transparent font-normal',
   },
   unexcusedLate: {
     active: 'bg-[#fff7ed] text-[#c2410c] font-bold border border-[#fed7aa] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#c2410c] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#c2410c] hover:bg-white/60 border border-transparent font-normal',
   },
   unexcusedAbsent: {
     active: 'bg-[#fee2e2] text-[#991b1b] font-bold border border-[#fca5a5] shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-[#991b1b] hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-[#991b1b] hover:bg-white/60 border border-transparent font-normal',
   },
   unmarked: {
     active: 'bg-[#e9eef4] text-slate-800 font-bold border border-slate-300 shadow-2xs',
     inactive:
-      'text-slate-400 hover:text-slate-700 hover:bg-white/60 border border-transparent font-medium',
+      'text-slate-500 hover:text-slate-700 hover:bg-white/60 border border-transparent font-normal',
   },
 };
 
@@ -134,7 +140,7 @@ const PDF_TOAST_DURATION_MS = 3000;
 /** 비고 머리글 오른쪽에 수정·저장 아이콘 버튼을 놓는 자리. 버튼은 이 안에서 공용 말풍선(Tooltip)으로 감싼다. */
 const EDIT_ICON_SLOT_CLASS = 'absolute right-2 top-1/2 z-10 -translate-y-1/2';
 const EDIT_ICON_BUTTON_CLASS =
-  'inline-flex size-8 items-center justify-center rounded-sm border border-slate-200 bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 cursor-pointer';
+  'inline-flex size-8 items-center justify-center rounded-sm border border-slate-200 bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-800 cursor-pointer';
 
 export function InputPage({
   attendance,
@@ -150,6 +156,7 @@ export function InputPage({
   currentWeekNum = null,
   currentPeriod = null,
   advLeaderEntryFromWeek = null,
+  currentCohort = null,
 }: {
   attendance: AttendanceState;
   setAttendance: React.Dispatch<React.SetStateAction<AttendanceState>>;
@@ -169,6 +176,8 @@ export function InputPage({
   currentPeriod?: '방학' | '학기' | null;
   /** ADV 팀장 입력 시작 주차(반기 설정). 그 앞 주차는 ADV 출결 관리 탭에서 입력한다. null이면 팀장 입력을 열지 않는다. */
   advLeaderEntryFromWeek?: number | null;
+  /** 현재 반기의 기수(반기 API). 팀이 없는 부문 묶음의 이름을 정할 때 쓴다. */
+  currentCohort?: number | null;
 }) {
   const [termPeriod, setTermPeriod] = useState<'방학' | '학기'>(currentPeriod ?? '방학');
 
@@ -537,14 +546,14 @@ export function InputPage({
       teams: displayedTeams.filter((t) => termPeriod === '학기' || t.studyKind !== 'MENTORING'),
     },
   ];
-  const mentoringTrackGroups = [
-    { label: '분석', tracks: ['분석'] },
-    { label: '시각화', tracks: ['시각화'] },
-    { label: '엔지', tracks: ['엔지니어링', '엔지'] },
-  ].map(({ label, tracks }) => ({
-    label,
-    teams: studyTeamGroups[0].teams.filter((t) => tracks.includes(t.track ?? '')),
-  }));
+  // 멘멘 스터디 부문 묶음. 이름은 그 팀 기수의 부문 이름이고, 엔지니어링은 칸이 좁아 '엔지'로 줄인다.
+  const mentoringTrackGroups = TRACKS.map((track) => {
+    const teams = studyTeamGroups[0].teams.filter((t) => t.track === track);
+    // 팀이 없는 묶음은 현재 반기 기수의 이름을 쓴다.
+    const cohort = teams[0]?.cohort ?? currentCohort;
+    const label = cohort === null ? getCurrentTrackLabel(track) : getTrackLabel(track, cohort);
+    return { label: track === 'ENGINEERING' ? '엔지' : label, teams };
+  });
 
   const renderStudyTeamCard = (team: StudyTeamInfo) => {
     const isSelected = selectedTeam === team.id;
@@ -570,7 +579,7 @@ export function InputPage({
               {studyDisplayName(team)}
             </h4>
             {team.leaderName && (
-              <p className="text-xs text-slate-500 font-medium">스터디장: {team.leaderName}</p>
+              <p className="text-xs text-slate-500 font-normal">스터디장: {team.leaderName}</p>
             )}
           </div>
           <ChevronRight
@@ -666,24 +675,24 @@ export function InputPage({
   const renderStatusText = (st: AttendanceStatus) => {
     switch (st) {
       case 'present':
-        return <span className="text-emerald-600 font-bold">출석</span>;
+        return <span className="text-emerald-600 font-semibold">출석</span>;
       case 'remote':
-        return <span className="text-indigo-600 font-bold">비대면</span>;
+        return <span className="text-indigo-600 font-semibold">비대면</span>;
       case 'late':
-        return <span className="text-amber-600 font-bold">지각</span>;
+        return <span className="text-amber-600 font-semibold">지각</span>;
       case 'earlyLeave':
-        return <span className="text-amber-700 font-bold">조퇴</span>;
+        return <span className="text-amber-700 font-semibold">조퇴</span>;
       case 'absent':
-        return <span className="text-rose-600 font-bold">결석</span>;
+        return <span className="text-rose-600 font-semibold">결석</span>;
       case 'excusedAbsent':
-        return <span className="text-blue-600 font-bold">인정결석</span>;
+        return <span className="text-blue-600 font-semibold">인정결석</span>;
       case 'unexcusedLate':
-        return <span className="text-orange-600 font-bold">무단지각</span>;
+        return <span className="text-orange-600 font-semibold">무단지각</span>;
       case 'unexcusedAbsent':
-        return <span className="text-red-700 font-bold">무단결석</span>;
+        return <span className="text-red-700 font-semibold">무단결석</span>;
       case 'unmarked':
       default:
-        return <span className="text-slate-400 font-normal">미정</span>;
+        return <span className="text-slate-500 font-normal">미정</span>;
     }
   };
 
@@ -945,7 +954,7 @@ export function InputPage({
       {/* ─── 1. Top Header & Global Actions (InternalCategoryAttendancePage 스타일 통일) ─── */}
       <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 flex-wrap gap-3 shrink-0">
         <div className="flex items-center gap-3.5">
-          <h2 className="text-slate-950 font-black text-lg sm:text-xl tracking-tight">
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900">
             {pageTitle || 'ADV Term 출결 입력'}
           </h2>
 
@@ -1024,7 +1033,7 @@ export function InputPage({
                     : isActive
                       ? BRAND_SELECTED + ' cursor-pointer'
                       : isWeekFuture
-                        ? 'text-slate-400 hover:text-slate-700 bg-slate-50/70 border border-slate-200/70 cursor-pointer'
+                        ? 'text-slate-500 hover:text-slate-700 bg-slate-50/70 border border-slate-200/70 cursor-pointer'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 bg-white border border-slate-200/90 shadow-2xs cursor-pointer'
                 }`}
               >
@@ -1088,7 +1097,7 @@ export function InputPage({
                   <p className="text-xs font-bold text-slate-800">
                     {isAdv ? '개설된 팀이 없습니다' : '등록된 스터디가 없습니다'}
                   </p>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-500 mt-0.5">
                     {isAdv
                       ? 'ADV 출결 관리에서 팀을 개설해 주세요.'
                       : '스터디 출결 관리에서 스터디를 생성해 주세요.'}
@@ -1097,15 +1106,15 @@ export function InputPage({
               </div>
             ) : isAdv ? (
               <div className="space-y-4">
-                {(['분석', '시각화', '엔지니어링'] as const).map((trackName) => {
-                  const trackTeams = displayedTeams.filter((t) => t.category === trackName);
+                {TRACKS.map((track) => {
+                  const trackTeams = displayedTeams.filter((t) => t.track === track);
                   if (trackTeams.length === 0) return null;
 
                   return (
-                    <div key={trackName} className="space-y-2">
+                    <div key={track} className="space-y-2">
                       <div className="px-1 pt-1">
                         <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                          {trackName}
+                          {getTrackLabel(track, trackTeams[0].cohort)}
                         </span>
                       </div>
 
@@ -1134,7 +1143,7 @@ export function InputPage({
                                     {studyDisplayName(team)}
                                   </h4>
                                   {team.leaderName && (
-                                    <p className="text-xs text-slate-500 font-medium">
+                                    <p className="text-xs text-slate-500 font-normal">
                                       팀장: {team.leaderName}
                                     </p>
                                   )}
@@ -1163,7 +1172,7 @@ export function InputPage({
                   .filter((group) => group.label !== '멘멘 스터디' || termPeriod === '방학')
                   .map((group) => (
                     <section key={group.label} className="space-y-2.5">
-                      <h3 className="px-1 text-xs font-bold text-slate-400 select-none">
+                      <h3 className="px-1 text-xs font-bold text-slate-500 select-none">
                         {group.label}
                       </h3>
                       {group.label === '멘멘 스터디' ? (
@@ -1174,7 +1183,7 @@ export function InputPage({
                                 {trackGroup.label}
                               </h4>
                               {trackGroup.teams.length === 0 ? (
-                                <p className="px-1 py-1 text-xs text-slate-400">
+                                <p className="px-1 py-1 text-xs text-slate-500">
                                   등록된 스터디가 없습니다.
                                 </p>
                               ) : (
@@ -1186,7 +1195,7 @@ export function InputPage({
                           ))}
                         </div>
                       ) : group.teams.length === 0 ? (
-                        <div className="rounded-md border border-dashed border-slate-200 bg-slate-50/50 px-3 py-4 text-center text-xs text-slate-400">
+                        <div className="rounded-md border border-dashed border-slate-200 bg-slate-50/50 px-3 py-4 text-center text-xs text-slate-500">
                           등록된 {group.label}가 없습니다.
                         </div>
                       ) : (
@@ -1236,7 +1245,7 @@ export function InputPage({
           className={`min-w-0 flex-1 h-full overflow-y-auto [scrollbar-gutter:stable] ${
             displayedTeams.length === 0
               ? ''
-              : 'rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 shadow-sm space-y-5 animate-in slide-in-from-right duration-150'
+              : 'rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-5 animate-in slide-in-from-right duration-150'
           }`}
         >
           {displayedTeams.length === 0 ? (
@@ -1272,7 +1281,7 @@ export function InputPage({
               <div className="flex items-center justify-between gap-4 pb-3 border-b border-slate-100 flex-wrap">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2.5 flex-wrap">
-                    <h3 className="text-xl sm:text-2xl font-black text-slate-950 tracking-tight leading-snug truncate">
+                    <h3 className="text-xl sm:text-2xl font-bold text-slate-950 tracking-tight leading-snug truncate">
                       {currentStudy ? studyDisplayName(currentStudy) : selectedTeamName}
                     </h3>
                     {isHost && (
@@ -1290,7 +1299,7 @@ export function InputPage({
                         <span>제출 완료</span>
                         {(rec?.submittedAt ||
                           (weekNum === 1 ? '2026-08-04 21:15' : '2026-08-11 20:47')) && (
-                          <span className="text-xs font-normal tabular-nums text-slate-400">
+                          <span className="text-xs font-normal tabular-nums text-slate-500">
                             {formatSubmittedAt(
                               rec?.submittedAt ||
                                 (weekNum === 1 ? '2026-08-04 21:15' : '2026-08-11 20:47'),
@@ -1317,7 +1326,7 @@ export function InputPage({
                         <div className="inline-flex h-8 items-center gap-2 text-xs text-slate-700 select-none">
                           <span className="font-semibold">제출 완료</span>
                           {rec?.submittedAt && (
-                            <span className="border-l border-slate-200 pl-2 text-xs font-normal tabular-nums text-slate-400">
+                            <span className="border-l border-slate-200 pl-2 text-xs font-normal tabular-nums text-slate-500">
                               {formatSubmittedAt(rec.submittedAt)}
                             </span>
                           )}
@@ -1391,8 +1400,8 @@ export function InputPage({
                               }
                             : undefined
                         }
-                        className={`relative group rounded-md overflow-hidden border border-slate-200/90 shadow-2xs select-none transition-all duration-300 hover:shadow-md hover:border-slate-300 mx-auto max-w-[360px] max-h-[240px] ${
-                          canEdit ? 'cursor-pointer ring-2 ring-blue-500/20' : 'cursor-zoom-in'
+                        className={`relative group rounded-md overflow-hidden border border-slate-200/90 shadow-2xs select-none transition-all duration-300 hover:border-slate-300 mx-auto max-w-[360px] max-h-[240px] ${
+                          canEdit ? 'cursor-pointer ring-2 ring-slate-200' : 'cursor-zoom-in'
                         }`}
                         title={canEdit ? '클릭하여 사진 변경' : '클릭하여 원본 사진 크게 보기'}
                       >
@@ -1417,7 +1426,7 @@ export function InputPage({
                                 e.stopPropagation();
                                 fileInputRef.current?.click();
                               }}
-                              className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-slate-600 transition-colors hover:bg-white hover:text-slate-900"
+                              className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-normal text-slate-600 transition-colors hover:bg-white hover:text-slate-900"
                               title="사진 변경"
                             >
                               <Upload size={11} aria-hidden="true" />
@@ -1433,7 +1442,7 @@ export function InputPage({
                               title="사진 삭제"
                               aria-label="사진 삭제"
                             >
-                              <Trash2 size={12} aria-hidden="true" />
+                              <TrashIcon size={12} aria-hidden="true" />
                             </button>
                           </div>
                         )}
@@ -1449,7 +1458,7 @@ export function InputPage({
                       <div className="flex flex-col items-center gap-2">
                         <Camera size={26} strokeWidth={1.4} className="text-slate-400" />
                         <p
-                          className={`text-xs sm:text-sm text-slate-600 font-medium transition-colors ${
+                          className={`text-xs sm:text-sm text-slate-600 font-normal transition-colors ${
                             canEditPhoto ? 'group-hover:text-slate-900 group-hover:underline' : ''
                           }`}
                         >
@@ -1500,18 +1509,18 @@ export function InputPage({
                         <Check
                           size={20}
                           strokeWidth={2.4}
-                          className="shrink-0 text-emerald-500"
+                          className="shrink-0 text-[#0f5132]"
                           aria-label="업로드 완료"
                         />
                         {canEditPdf && (
                           <button
                             type="button"
                             onClick={handleRemovePdf}
-                            className="shrink-0 cursor-pointer rounded p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
+                            className="shrink-0 cursor-pointer rounded p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
                             title="파일 삭제"
                             aria-label="파일 삭제"
                           >
-                            <Trash2 size={14} aria-hidden="true" />
+                            <TrashIcon size={14} aria-hidden="true" />
                           </button>
                         )}
                       </div>
@@ -1559,17 +1568,17 @@ export function InputPage({
                 <div className="w-full rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
                   <div className="overflow-x-auto select-none relative">
                     <table
-                      className="w-full text-xs table-fixed border-collapse"
+                      className="w-full text-sm table-fixed border-collapse"
                       style={tableMinWidth > 0 ? { minWidth: `${tableMinWidth}px` } : undefined}
                     >
-                      <thead className="bg-slate-50/80 select-none">
-                        <tr className="border-b border-slate-200 divide-x divide-slate-200 text-slate-700 font-semibold text-xs whitespace-nowrap h-11">
+                      <thead className="bg-slate-100 select-none">
+                        <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-12">
                           {/* 이름 */}
                           <th
                             style={{ width: `${effectiveColWidths.name}px` }}
-                            className="relative text-center px-2 py-1 text-slate-900 font-bold bg-slate-100/90"
+                            className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
-                            <div className="h-9 flex items-center justify-center">이름</div>
+                            <div className="h-5 flex items-center justify-center">이름</div>
                             {canEdit && (
                               <div
                                 onMouseDown={(e) =>
@@ -1592,9 +1601,9 @@ export function InputPage({
                           {/* 기수 */}
                           <th
                             style={{ width: `${effectiveColWidths.year}px` }}
-                            className="relative text-center px-2 py-1 text-slate-700 font-bold bg-slate-100/90"
+                            className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
-                            <div className="h-9 flex items-center justify-center">기수</div>
+                            <div className="h-5 flex items-center justify-center">기수</div>
                             {canEdit && (
                               <div
                                 onMouseDown={(e) =>
@@ -1617,9 +1626,9 @@ export function InputPage({
                           {/* 부문 */}
                           <th
                             style={{ width: `${effectiveColWidths.track}px` }}
-                            className="relative text-center px-2 py-1 text-slate-700 font-bold bg-slate-100/90"
+                            className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
-                            <div className="h-9 flex items-center justify-center">부문</div>
+                            <div className="h-5 flex items-center justify-center">부문</div>
                             {canEdit && (
                               <div
                                 onMouseDown={(e) =>
@@ -1643,9 +1652,9 @@ export function InputPage({
                           {isMentoringTeam && (
                             <th
                               style={{ width: `${effectiveColWidths.type}px` }}
-                              className="relative text-center px-2 py-1 text-slate-700 font-bold bg-slate-100/90"
+                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
-                              <div className="h-9 flex items-center justify-center">유형</div>
+                              <div className="h-5 flex items-center justify-center">유형</div>
                               {canEdit && (
                                 <div
                                   onMouseDown={(e) =>
@@ -1672,9 +1681,9 @@ export function InputPage({
                               width: `${effectiveColWidths.status}px`,
                               minWidth: `${MIN_COL_WIDTHS.status}px`,
                             }}
-                            className="relative text-center px-2 py-1 text-slate-900 font-bold bg-slate-50/80"
+                            className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
-                            <div className="h-9 flex items-center justify-center">출결</div>
+                            <div className="h-5 flex items-center justify-center">출결</div>
                             {canEdit && (
                               <div
                                 onMouseDown={(e) =>
@@ -1700,9 +1709,9 @@ export function InputPage({
                               // 비고는 남는 폭을 채운다(너비를 정하지 않음).
                               minWidth: `${MIN_COL_WIDTHS.memo}px`,
                             }}
-                            className="relative text-center px-3 py-1 text-slate-700 font-semibold"
+                            className="relative text-center px-3 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
-                            <div className="h-9 flex items-center justify-center">비고</div>
+                            <div className="h-5 flex items-center justify-center">비고</div>
                             {isSubmitted && !isEditing && isInputWeek && (
                               <span className={EDIT_ICON_SLOT_CLASS}>
                                 <Tooltip label="출결 수정" align="end">
@@ -1782,32 +1791,32 @@ export function InputPage({
                           return (
                             <tr
                               key={rowKey}
-                              className="hover:bg-slate-50/70 transition-colors divide-x divide-slate-200 h-[42px]"
+                              className="hover:bg-slate-50/70 transition-colors divide-x divide-slate-200 h-12"
                             >
                               {isFirstRow && (
                                 <>
                                   <td
                                     rowSpan={rowSpan}
-                                    className="relative px-2 py-1.5 text-center font-bold text-slate-900 text-xs font-sans whitespace-nowrap"
+                                    className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans truncate"
                                   >
                                     {m.name}
                                   </td>
                                   <td
                                     rowSpan={rowSpan}
-                                    className="relative px-2 py-1.5 text-center text-slate-600 text-xs whitespace-nowrap"
+                                    className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm whitespace-nowrap"
                                   >
                                     {m.year ? `${m.year}기` : '—'}
                                   </td>
                                   <td
                                     rowSpan={rowSpan}
-                                    className="relative px-2 py-1.5 text-center text-slate-600 text-xs font-sans whitespace-nowrap"
+                                    className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans whitespace-nowrap"
                                   >
-                                    {m.track || '분석'}
+                                    {trackLabelOf(m.track, Number(m.year)) ?? '-'}
                                   </td>
                                 </>
                               )}
                               {isMentoringTeam && (
-                                <td className="relative px-2 py-1.5 text-center text-slate-700 text-xs font-sans font-semibold whitespace-nowrap">
+                                <td className="relative px-2 py-4 text-center text-[#4b4d52] text-sm font-sans font-normal whitespace-nowrap">
                                   {typeLabel}
                                 </td>
                               )}
@@ -1841,7 +1850,7 @@ export function InputPage({
                                     </div>
                                   </div>
                                 ) : (
-                                  <div className="flex items-center justify-center h-8 font-sans text-xs">
+                                  <div className="flex items-center justify-center h-8 font-sans text-sm">
                                     {renderStatusText(s)}
                                   </div>
                                 )}
@@ -1858,13 +1867,13 @@ export function InputPage({
                                         value={currentMemo}
                                         onChange={(e) => setMemo(m.id, e.target.value)}
                                         placeholder="—"
-                                        className="w-full h-8 text-center px-3 text-xs font-sans text-slate-700 placeholder:text-slate-300 placeholder:font-mono rounded-sm bg-white border border-slate-200 hover:border-slate-300 focus:border-slate-400 focus:ring-2 focus:ring-slate-100 outline-none transition-all shadow-2xs"
+                                        className="w-full h-8 text-center px-3 text-xs font-sans text-slate-700 placeholder:text-slate-500 placeholder:font-mono rounded-sm bg-white border border-slate-200 hover:border-slate-300 outline-none transition-all shadow-2xs"
                                       />
                                     </div>
                                   ) : (
-                                    <div className="h-8 flex items-center justify-center font-sans text-xs text-slate-600 truncate px-2">
+                                    <div className="h-8 flex items-center justify-center font-sans text-sm font-normal text-[#4b4d52] truncate px-2">
                                       {currentMemo || (
-                                        <span className="text-slate-300 font-mono">—</span>
+                                        <span className="text-slate-500 font-mono">—</span>
                                       )}
                                     </div>
                                   )}
@@ -1877,7 +1886,7 @@ export function InputPage({
                         return (
                           <tbody
                             key={m.id}
-                            className="border-b border-slate-300 last:border-b-0 font-mono [&>tr+tr]:border-t [&>tr+tr]:border-slate-100"
+                            className="border-b border-slate-200 last:border-b-0 font-mono [&>tr+tr]:border-t [&>tr+tr]:border-slate-200"
                           >
                             {memberRowsJsx}
                           </tbody>
@@ -1913,7 +1922,7 @@ export function InputPage({
               </span>
               <button
                 onClick={() => setLightboxOpen(false)}
-                className="px-3 py-1 rounded bg-white/20 hover:bg-white/30 text-white font-medium cursor-pointer"
+                className="px-3 py-1 rounded bg-white/20 hover:bg-white/30 text-white font-normal cursor-pointer"
               >
                 닫기
               </button>
@@ -1925,14 +1934,9 @@ export function InputPage({
       {isPdfToastOpen && (
         <div
           role="status"
-          className="fixed right-6 top-20 z-70 flex max-w-sm items-center gap-2 rounded-md border border-slate-700 bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-xl"
+          className="fixed right-6 top-20 z-70 flex max-w-sm items-center gap-2 rounded-md border border-slate-700 bg-slate-900 px-4 py-3 text-sm font-normal text-white shadow-xl"
         >
-          <Check
-            size={15}
-            strokeWidth={2.5}
-            className="shrink-0 text-emerald-300"
-            aria-hidden="true"
-          />
+          <Check size={15} strokeWidth={2.5} className="shrink-0 text-white" aria-hidden="true" />
           <span>PDF 첨부가 완료되었습니다.</span>
         </div>
       )}

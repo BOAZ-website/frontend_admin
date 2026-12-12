@@ -130,10 +130,10 @@ function WeekCheckDropdown({
         <button
           type="button"
           aria-label={`${label}: ${picked.length === 0 ? '비어 있음' : pickedText(picked)}`}
-          className="flex min-h-8 w-full cursor-pointer items-center justify-center rounded-sm px-2 text-xs tabular-nums transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 data-[state=open]:bg-slate-100"
+          className="flex min-h-8 w-full cursor-pointer items-center justify-center rounded-sm px-2 text-xs tabular-nums transition-colors hover:bg-slate-100 data-[state=open]:bg-slate-100"
         >
           {picked.length === 0 ? (
-            <span className="text-slate-400">비어 있음</span>
+            <span className="text-slate-500">비어 있음</span>
           ) : (
             <span className="text-slate-900">{pickedText(picked)}</span>
           )}
@@ -143,7 +143,7 @@ function WeekCheckDropdown({
         <button
           type="button"
           aria-label={label}
-          className="group relative h-10 w-40 cursor-pointer rounded-sm border border-slate-200 bg-white pl-3 pr-9 text-left text-sm tabular-nums text-slate-800 shadow-2xs outline-none transition-colors hover:border-slate-300 focus:border-slate-400"
+          className="group relative h-10 w-40 cursor-pointer rounded-sm border border-slate-200 bg-white pl-3 pr-9 text-left text-sm tabular-nums text-slate-800 shadow-2xs outline-none transition-colors hover:border-slate-300"
         >
           {pickedText(picked)}
           <ChevronDown

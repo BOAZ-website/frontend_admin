@@ -14,6 +14,8 @@ import {
 import { applyAttendanceChange, createStudyRecords } from '../src/entities/study-team/model/db';
 import { listUsers } from '../src/entities/user/api/usersRepository';
 import { currentSemester, listSemesters, semesterWeeks } from '../src/shared/api/mock/queries';
+import { TRACKS } from '../src/entities/track/model/track';
+import { ApiError } from '../src/shared/api/apiError';
 import { createDatabase, inTransaction, queryAll } from '../src/shared/db/createDatabase';
 
 // 유저 DB + 행사 DB(앱과 같은 순서로 함께 올린다)
@@ -53,13 +55,44 @@ test('시드가 스키마의 제약(외래키·CHECK)을 모두 통과해 로드
   assert.ok(listUsers(db).length >= 30);
 });
 
-test('부문(분석·시각화·엔지니어링)은 tracks 테이블의 ENUM 값만 쓸 수 있다', async () => {
+test('새 팀원의 부문이 백엔드 코드가 아니면 분석으로 채우지 않고 400으로 막는다', async () => {
+  const db = await freshDb();
+  const before = loadTeamState(db);
+  const [teamId, members] = Object.entries(before.members)[0];
+  const stranger = { id: 'm_new_x', name: '처음보는사람', year: '28', track: '기획' };
+  assert.throws(
+    () =>
+      persistMembers(db, before.members, { ...before.members, [teamId]: [...members, stranger] }),
+    (error: unknown) => error instanceof ApiError && error.status === 400,
+  );
+  assert.equal(queryAll(db, "SELECT 1 FROM users WHERE name = '처음보는사람'").length, 0);
+});
+
+test('개발용 테스트 계정 시드(seed-dev.sql)를 더해도 외래키를 모두 통과한다', async () => {
+  const db = await freshDb();
+  db.run(read('seed-dev.sql'));
+  assert.equal(queryAll(db, 'PRAGMA foreign_key_check').length, 0);
+  // 개발용 27-1 반기(28기)가 진행 반기이고, BASE 분석 묶음에 28기와 27기 회원이 함께 있다.
+  assert.deepEqual(queryAll(db, 'SELECT cohort FROM cohorts WHERE is_current = 1'), [
+    { cohort: 28 },
+  ]);
+  assert.deepEqual(
+    queryAll<{ term: number }>(
+      db,
+      `SELECT DISTINCT u.term FROM team_members tm JOIN users u ON u.id = tm.user_id
+        WHERE tm.team_id = 'base_28_analysis' ORDER BY u.term`,
+    ).map((r) => r.term),
+    [27, 28],
+  );
+});
+
+test('부문은 tracks 테이블의 백엔드 코드만 쓸 수 있고, FE 부문 상수와 같은 순서다', async () => {
   const db = await freshDb();
   assert.deepEqual(
-    queryAll<{ name: string }>(db, 'SELECT name FROM tracks ORDER BY sort_order').map(
-      (r) => r.name,
+    queryAll<{ code: string }>(db, 'SELECT code FROM tracks ORDER BY sort_order').map(
+      (r) => r.code,
     ),
-    ['분석', '시각화', '엔지니어링'],
+    [...TRACKS],
   );
   assert.throws(() => db.run("UPDATE teams SET track = '기획' WHERE id = 'study_a'"));
   assert.throws(() => db.run("UPDATE users SET track = '기획' WHERE id = 'u_26_01'"));
@@ -77,14 +110,14 @@ test('저장소가 팀·팀원·출결을 팀 id 기준으로 읽어 온다', as
   const teamA = state.studyTeams.find((t) => t.id === 'study_a');
   assert.equal(teamA?.teamName, 'A조');
   assert.equal(teamA?.studyKind, 'MENTORING');
-  assert.equal(teamA?.track, '분석');
+  assert.equal(teamA?.track, 'ANALYSIS');
   assert.equal(teamA?.leaderId, 'u_26_01');
   assert.equal(teamA?.leaderName, '남민서');
   assert.equal(listUsers(db).find((user) => user.id === teamA?.leaderId)?.term, 26);
   // 모든 팀이 부문을 가진다
   assert.ok(
     [...state.studyTeams, ...state.advTeams].every((t) =>
-      ['분석', '시각화', '엔지니어링'].includes(t.track ?? ''),
+      ['ANALYSIS', 'VISUALIZATION', 'ENGINEERING'].includes(t.track ?? ''),
     ),
   );
 
@@ -103,7 +136,7 @@ test('스터디를 만들면 팀·팀원·전 주차 출결이 DB에 저장되�
     id: 'study_new',
     name: '새 스터디',
     studyKind: 'MENTORING',
-    track: '분석',
+    track: 'ANALYSIS',
     isVacation: true,
     cohort: 27,
     leaderName: '남민서',
@@ -127,7 +160,7 @@ test('팀과 팀원 저장 뒤 오류가 나면 팀 생성 전체를 되돌린�
     id: 'study_rollback',
     name: '롤백 테스트',
     studyKind: 'GENERAL',
-    track: '분석',
+    track: 'ANALYSIS',
     isVacation: true,
     cohort: 27,
     leaderName: null,
@@ -155,7 +188,7 @@ test('부문이 다르면 같은 이름의 스터디를 만들 수 있고, 두 �
     id: 'study_tf_a',
     name: '테라폼 스터디', // 시드의 엔지니어링 '테라폼 스터디'와 같은 이름
     studyKind: 'GENERAL',
-    track: '분석',
+    track: 'ANALYSIS',
     isVacation: true,
     cohort: 27,
     leaderName: null,
@@ -194,7 +227,7 @@ test('같은 부문 안에서는 이름이 겹치면 DB가 거부하고, 실패�
     id: 'study_dup',
     name: '테라폼 스터디',
     studyKind: 'GENERAL',
-    track: '엔지니어링', // 시드의 '테라폼 스터디'와 같은 부문
+    track: 'ENGINEERING', // 시드의 '테라폼 스터디'와 같은 부문
     isVacation: true,
     cohort: 27,
     leaderName: null,
@@ -263,7 +296,7 @@ test('DB에 없는 이름의 팀원을 추가하면 users에도 함께 등록된
     ...before.members,
     study_b: [
       ...before.members['study_b'],
-      { id: 'b_new', name: '신규회원', year: '29', track: '분석' },
+      { id: 'b_new', name: '신규회원', year: '29', track: 'ANALYSIS' },
     ],
   });
 
@@ -312,8 +345,8 @@ test('멘멘 스터디와 일반 스터디는 뷰로 따로 조회된다', async
     'SELECT team_name FROM general_studies WHERE cohort = 27',
   );
   assert.deepEqual(mentoring, [
-    { team_name: 'A조', track: '분석' },
-    { team_name: 'B조', track: '시각화' },
+    { team_name: 'A조', track: 'ANALYSIS' },
+    { team_name: 'B조', track: 'VISUALIZATION' },
   ]);
   assert.deepEqual(
     general.map((r) => r.team_name).sort(),
@@ -335,9 +368,9 @@ test('DB 제약: 모든 팀은 부문이 필수이고, ADV 팀은 멘멘일 수 
       [id, group, track, `팀-${id}`, kind],
     );
   assert.throws(() => insert('GENERAL', null, 'STUDY', 'no-track'));
-  assert.throws(() => insert('MENTORING', '분석', 'ADV', 'adv-mentoring'));
-  assert.doesNotThrow(() => insert('MENTORING', '분석', 'STUDY', 'ok1'));
-  assert.doesNotThrow(() => insert('GENERAL', '시각화', 'STUDY', 'ok2'));
+  assert.throws(() => insert('MENTORING', 'ANALYSIS', 'ADV', 'adv-mentoring'));
+  assert.doesNotThrow(() => insert('MENTORING', 'ANALYSIS', 'STUDY', 'ok1'));
+  assert.doesNotThrow(() => insert('GENERAL', 'VISUALIZATION', 'STUDY', 'ok2'));
 });
 
 test('DB 제약: 멘멘/친바 출결 줄은 멘멘 스터디에만 저장할 수 있다', async () => {
@@ -470,7 +503,7 @@ test('이름 중복 제한은 기수 안에서만 적용된다(다른 기수의 
   const before = loadTeamState(db);
   // 26기에는 분석 'A조'가 이미 있고, 27기에도 분석 'A조'가 있다 → 시드가 통과했다는 것이 곧 증거다.
   assert.equal(
-    before.studyTeams.filter((t) => t.teamName === 'A조' && t.track === '분석').length,
+    before.studyTeams.filter((t) => t.teamName === 'A조' && t.track === 'ANALYSIS').length,
     2,
   );
 
@@ -478,7 +511,7 @@ test('이름 중복 제한은 기수 안에서만 적용된다(다른 기수의 
     id: 'study_dup27',
     name: 'A조',
     studyKind: 'MENTORING',
-    track: '분석',
+    track: 'ANALYSIS',
     isVacation: true,
     cohort: 27,
     leaderName: null,
@@ -493,7 +526,7 @@ test('이름 중복 제한은 기수 안에서만 적용된다(다른 기수의 
     id: 'study_new28',
     name: 'A조',
     studyKind: 'MENTORING',
-    track: '분석',
+    track: 'ANALYSIS',
     isVacation: true,
     cohort: 28,
     leaderName: null,

@@ -7,10 +7,10 @@
 
 PRAGMA foreign_keys = ON;
 
--- 부문(ENUM). 분석·시각화·엔지니어링만 쓸 수 있고, 사람과 팀의 부문은 모두 이 값을 가리킨다.
--- 값을 늘리거나 바꿀 때는 이 테이블만 고치면 된다.
+-- 부문(ENUM). 백엔드 Track 코드(ANALYSIS·VISUALIZATION·ENGINEERING)만 쓸 수 있고, 사람과 팀의 부문은 모두 이 값을 가리킨다.
+-- 화면 이름(분석·AI 등)은 저장하지 않는다. 기수별 이름은 FE(src/entities/track/model/track.ts)가 정한다.
 CREATE TABLE tracks (
-  name       TEXT PRIMARY KEY,
+  code       TEXT PRIMARY KEY,
   sort_order INTEGER NOT NULL UNIQUE
 );
 
@@ -95,7 +95,7 @@ CREATE TABLE users (
   member_type TEXT NOT NULL DEFAULT 'OUTSIDER' CHECK (member_type IN ('OUTSIDER', 'MEMBER')),
   name        TEXT    NOT NULL,
   term        INTEGER NOT NULL,                             -- 기수 (예: 26)
-  track       TEXT    NOT NULL REFERENCES tracks (name),    -- 부문
+  track       TEXT    NOT NULL REFERENCES tracks (code),    -- 부문
   affiliation TEXT    NOT NULL DEFAULT '',                  -- 학교·회사 등 소속
   email       TEXT    NOT NULL DEFAULT '',
   phone       TEXT    NOT NULL DEFAULT '',
@@ -106,7 +106,7 @@ CREATE TABLE users (
   military_status TEXT CHECK (military_status IN ('COMPLETED_OR_EXEMPT', 'NOT_COMPLETED')),
   birth_date TEXT CHECK (birth_date IS NULL OR birth_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'), -- 생년월일
   -- 병행 부문: 자기 부문(track) 말고 함께 활동하는 부문. 없으면 NULL
-  parallel_track TEXT REFERENCES tracks (name) CHECK (parallel_track IS NULL OR parallel_track <> track),
+  parallel_track TEXT REFERENCES tracks (code) CHECK (parallel_track IS NULL OR parallel_track <> track),
   graduation_date TEXT CHECK (graduation_date IS NULL OR graduation_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'),
   grad_school_plan INTEGER NOT NULL DEFAULT 0 CHECK (grad_school_plan IN (0, 1)),
   -- 동아리원 관리 화면에서 고치는 값: 활동 상태(ACTIVE 활동기수, COMPLETED 수료, WITHDRAWN 탈동), 동아리 역할
@@ -130,7 +130,7 @@ CREATE TABLE member_enrollment (
   season_role        TEXT    NOT NULL CHECK (season_role IN ('BASE', 'ADV', 'COMPLETED')),
   menmen_joined      INTEGER NOT NULL DEFAULT 1 CHECK (menmen_joined IN (0, 1)),
   chinba_joined      INTEGER NOT NULL DEFAULT 1 CHECK (chinba_joined IN (0, 1)),
-  parallel_track     TEXT    REFERENCES tracks (name),     -- 이번 반기 병행 부문. 등록할 때 동아리원 명단의 병행 부문을 복사한다
+  parallel_track     TEXT    REFERENCES tracks (code),     -- 이번 반기 병행 부문. 등록할 때 동아리원 명단의 병행 부문을 복사한다
   note               TEXT,
   version            INTEGER NOT NULL DEFAULT 0,
   deleted_at         TEXT,                                 -- 등록 취소(명단에서 뺌). 다시 넣으면 비운다
@@ -145,7 +145,7 @@ CREATE TABLE members (
   id         TEXT PRIMARY KEY,
   user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   term       INTEGER NOT NULL CHECK (term > 0),
-  track      TEXT NOT NULL REFERENCES tracks (name),
+  track      TEXT NOT NULL REFERENCES tracks (code),
   name       TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -178,7 +178,7 @@ CREATE TABLE teams (
   group_type  TEXT NOT NULL CHECK (group_type IN ('STUDY', 'ADV', 'BASE')),
   semester_cohort INTEGER NOT NULL DEFAULT 27 REFERENCES cohorts (cohort), -- 이 팀 데이터가 속한 반기
   cohort      INTEGER NOT NULL DEFAULT 27 CHECK (cohort > 0),   -- 활동 기수. 회원의 기수(users.term)와는 별개다
-  track       TEXT NOT NULL REFERENCES tracks (name),       -- 부문
+  track       TEXT NOT NULL REFERENCES tracks (code),       -- 부문
   team_name   TEXT NOT NULL,                                -- 부문 안에서만 유일
   study_name  TEXT NOT NULL,
   leader_id   TEXT REFERENCES users (id),                   -- 스터디장·팀장
@@ -458,6 +458,54 @@ CREATE TABLE subscription (
   id         INTEGER PRIMARY KEY,
   email      TEXT NOT NULL,
   created_at TEXT NOT NULL                               -- 'YYYY-MM-DDTHH:MM:SS'
+);
+
+-- ─────────────────────────── 아카이빙 ───────────────────────────
+-- 프로젝트·기술블로그·활동사진. 열 이름은 백엔드 archive 테이블(Archive 엔티티)과 맞춘다.
+-- 백엔드는 이미지를 S3에 올리고 그 주소를 image_url에 둔다. 임시 API는 올린 이미지의 data URL이나 public/ 아래 상대 경로를 둔다.
+-- 활동 반기(half)는 백엔드도 열이 없고 이미지 저장 위치(activities/{기수}기/{반기}/...)에만 들어간다.
+CREATE TABLE archive (
+  id           INTEGER PRIMARY KEY,
+  category     TEXT    NOT NULL CHECK (category IN ('PROJECT', 'BLOG', 'ACTIVITY')),
+  term         INTEGER NOT NULL CHECK (term >= 0),       -- 기수. 0은 7기 이전
+  title        TEXT    NOT NULL,
+  team_name    TEXT,
+  track        TEXT    NOT NULL CHECK (track IN ('ALL', 'ANALYSIS', 'ENGINEERING', 'VISUALIZATION')),
+  image_url    TEXT    NOT NULL,
+  links        TEXT    NOT NULL,                         -- { 키: 주소 } JSON 객체
+  content_date TEXT                                      -- 'YYYY-MM-DD'
+);
+
+-- ─────────────────────────── 커리큘럼 ───────────────────────────
+-- 부문마다 하나(백엔드 Curriculum 엔티티, UNIQUE(track)). 주차 목록은 JSON 배열로 통째 저장하고, 고치면 전체를 덮어쓴다.
+CREATE TABLE curriculum (
+  id               INTEGER PRIMARY KEY,
+  track            TEXT    NOT NULL UNIQUE CHECK (track IN ('ANALYSIS', 'ENGINEERING', 'VISUALIZATION')),
+  curriculum_steps TEXT    NOT NULL                    -- [{ "step": 1, "title": "...", "desc": "..." }]
+);
+
+-- ─────────────────────────── FAQ ───────────────────────────
+-- 백엔드 Faq 엔티티. 카테고리 안에서 order_num이 겹치면 안 된다(UNIQUE(category, order_num), 겹치면 409 DUPLICATE_ORDER_NUM).
+-- 번호는 1부터 빈틈없이 매기지 않아도 된다. 공개 조회는 order_num 순으로 돌려준다.
+CREATE TABLE faq (
+  id        INTEGER PRIMARY KEY,
+  category  TEXT    NOT NULL CHECK (category IN ('RECRUITMENT', 'ACTIVITY', 'ETC')),
+  question  TEXT    NOT NULL,
+  answer    TEXT    NOT NULL,
+  order_num INTEGER NOT NULL CHECK (order_num >= 1),
+  UNIQUE (category, order_num)
+);
+
+-- ─────────────────────────── 수료자 후기 ───────────────────────────
+-- 백엔드 Review 엔티티. 공개 조회는 기수 내림차순이다(같은 기수 안의 순서는 백엔드가 정하지 않아 id 순으로 둔다).
+-- 백엔드는 글자 수를 검사하지 않는다(이름 20자·내용 200자는 화면에서만 막는다).
+CREATE TABLE review (
+  id        INTEGER PRIMARY KEY,
+  name      TEXT    NOT NULL,
+  track     TEXT    NOT NULL CHECK (track IN ('ANALYSIS', 'VISUALIZATION', 'ENGINEERING')),
+  term      INTEGER NOT NULL CHECK (term >= 1),
+  content   TEXT    NOT NULL,
+  image_url TEXT                                        -- 프로필 사진 주소(선택). 관리자 화면은 쓰지 않는다
 );
 
 -- ─────────────────────────── 보안 감사 로그 ───────────────────────────

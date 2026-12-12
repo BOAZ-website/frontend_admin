@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { TRACK_IMAGE_BY_CODE } from '@/entities/user/model/trackImage';
+import { TRACK_IMAGE } from '@/entities/user/model/trackImage';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { Toast, type ToastMessage } from '@/shared/ui/Toast';
 
@@ -169,6 +169,14 @@ export function EvaluationManagePage({
         : undefined,
     [isDraftDirty],
   );
+
+  // 저장하지 않은 평가가 있으면 새로고침·탭 닫기·주소 이동 전에 브라우저가 한 번 묻는다(문구는 브라우저가 정한다).
+  useEffect(() => {
+    if (!isDraftDirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [isDraftDirty]);
 
   const showToast = (message: string, tone: ToastMessage['tone']) =>
     setToast({ id: Date.now(), message, tone });
@@ -363,7 +371,7 @@ export function EvaluationManagePage({
           {/* 서류 평가는 제목 앞에 부문 캐릭터를 둔다. 그 밖의 화면은 그림 없이 제목만 둔다(서류 평가 앱과 같음). */}
           {mainTab === 'my' && (
             <img
-              src={TRACK_IMAGE_BY_CODE[track]}
+              src={TRACK_IMAGE[track]}
               alt=""
               width={28}
               height={28}

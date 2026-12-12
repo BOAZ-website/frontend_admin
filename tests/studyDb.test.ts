@@ -11,8 +11,8 @@ import type { StudyTeamInfo } from '../src/entities/study-team/model/types';
 import type { UserProfile } from '../src/entities/user/model/types';
 
 const users: UserProfile[] = [
-  { id: 'u1', name: '남민서', term: 26, track: '분석' },
-  { id: 'u2', name: '문지훈', term: 27, track: '시각화' },
+  { id: 'u1', name: '남민서', term: 26, track: 'ANALYSIS' },
+  { id: 'u2', name: '문지훈', term: 27, track: 'VISUALIZATION' },
 ];
 
 const team = (teamName: string, extra: Partial<StudyTeamInfo> = {}): StudyTeamInfo => ({
@@ -32,14 +32,14 @@ test('만든 스터디의 팀 이름은 입력한 그대로다', () => {
     id: 's0',
     name: '  입력 그대로 스터디 (2)',
     studyKind: 'GENERAL',
-    track: '분석',
+    track: 'ANALYSIS',
     isVacation: true,
     leaderName: null,
     members: [],
   });
   assert.equal(created.teamName, '  입력 그대로 스터디 (2)');
   assert.equal(created.studyName, created.teamName);
-  assert.equal(created.track, '분석');
+  assert.equal(created.track, 'ANALYSIS');
 });
 
 test('출결 기록은 이름이 아니라 팀 id로 만든다(같은 이름도 부문이 다르면 따로 기록된다)', () => {
@@ -53,8 +53,8 @@ test('출결 기록은 이름이 아니라 팀 id로 만든다(같은 이름도 
       leaderName: null,
       members: users,
     });
-  const a = make('s_analysis', '분석');
-  const b = make('s_engineering', '엔지니어링');
+  const a = make('s_analysis', 'ANALYSIS');
+  const b = make('s_engineering', 'ENGINEERING');
   assert.ok('w1|study|s_analysis' in a.attendance);
   assert.ok('w1|study|s_engineering' in b.attendance);
   assert.equal('w1|study|테라폼 스터디' in a.attendance, false);
@@ -70,7 +70,7 @@ test('멘멘 스터디는 멤버마다 멘멘/친바 키를 1~8주차에 미정�
       id: 's1',
       name: '논문',
       studyKind: 'MENTORING',
-      track: '분석',
+      track: 'ANALYSIS',
       isVacation: true,
       leaderName: '남민서',
       members: users,
@@ -89,7 +89,7 @@ test('일반 스터디는 멤버 키만 만든다', () => {
     id: 's2',
     name: '일반',
     studyKind: 'GENERAL',
-    track: '시각화',
+    track: 'VISUALIZATION',
     isVacation: false,
     leaderName: null,
     members: users,
@@ -103,7 +103,7 @@ test('출결 변경은 새 객체를 돌려주고 원본은 바꾸지 않는다'
     id: 's3',
     name: '스터디',
     studyKind: 'GENERAL',
-    track: '분석',
+    track: 'ANALYSIS',
     isVacation: true,
     leaderName: null,
     members: users,

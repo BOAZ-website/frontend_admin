@@ -24,12 +24,10 @@ import {
   CLUB_MEMBER_PAGED_STATUSES,
   CLUB_MEMBER_ROLES,
   CLUB_MEMBER_STATUSES,
-  CLUB_MEMBER_TRACKS,
   type ClubMember,
   type ClubMemberRole,
   type ClubMemberTermPage,
   type ClubMemberTermScope,
-  type ClubMemberTrack,
   isIdentityLockedStatus,
 } from '@/entities/club-member/model/types';
 import {
@@ -40,6 +38,7 @@ import { addToCurrentSemester } from '@/entities/user/api/usersRepository';
 import { ensureMemberProfile } from '@/entities/study-team/api/teamRepository';
 import { isoOfLocalDate } from '@/shared/lib/calendar';
 import { isValidIsoDate } from '@/shared/lib/date';
+import { TRACKS, type Track } from '@/entities/track/model/track';
 
 import { notFound } from '../queries';
 import { ApiError, type MockRoute } from '../router';
@@ -98,9 +97,9 @@ function birthDateOf(body: Body, fallback: string | null): string | null {
 }
 
 /** 병행 부문. 키가 없으면 fallback, null이면 지운다. */
-function parallelTrackOf(body: Body, fallback: ClubMemberTrack | null): ClubMemberTrack | null {
+function parallelTrackOf(body: Body, fallback: Track | null): Track | null {
   if (!('parallelTrack' in body)) return fallback;
-  return oneOf(optionalString(body, 'parallelTrack'), CLUB_MEMBER_TRACKS, 'parallelTrack') ?? null;
+  return oneOf(optionalString(body, 'parallelTrack'), TRACKS, 'parallelTrack') ?? null;
 }
 
 /**
@@ -142,7 +141,7 @@ function applyMemberBody(db: Database, base: ClubMember, body: Body): ClubMember
     university: text('university') ?? base.university,
     major: text('major') ?? base.major,
     term: optionalNumber(body, 'term') ?? base.term,
-    track: oneOf(text('track'), CLUB_MEMBER_TRACKS, 'track') ?? base.track,
+    track: oneOf(text('track'), TRACKS, 'track') ?? base.track,
     parallelTrack: parallelTrackOf(body, base.parallelTrack),
     birthDate: birthDateOf(body, base.birthDate),
     status,
@@ -169,7 +168,7 @@ function newMemberOf(body: Body): ClubMember {
   if (term === undefined || !Number.isInteger(term) || term <= 0) {
     throw badRequest('term 값은 1 이상의 정수여야 합니다.');
   }
-  const track = oneOf(requiredString(body, 'track'), CLUB_MEMBER_TRACKS, 'track');
+  const track = oneOf(requiredString(body, 'track'), TRACKS, 'track');
   if (!track) throw badRequest('track 값이 필요합니다.');
   return {
     id: `u_${term}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
@@ -216,7 +215,7 @@ function validateMember(db: Database, member: ClubMember): void {
  */
 function termPageOf(db: Database, query: URLSearchParams): ClubMemberTermPage {
   const status = oneOf(query.get('status') ?? undefined, CLUB_MEMBER_PAGED_STATUSES, 'status');
-  const track = oneOf(query.get('track') ?? undefined, CLUB_MEMBER_TRACKS, 'track');
+  const track = oneOf(query.get('track') ?? undefined, TRACKS, 'track');
   if (!status && !track) throw badRequest('status 또는 track 값이 필요합니다.');
   const requestedTerm = parsePositiveInt(query.get('term'), 'term');
   const scope: ClubMemberTermScope = { status, track };

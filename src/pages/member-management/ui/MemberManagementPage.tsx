@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Pencil } from 'lucide-react';
+import { TrashIcon } from '@/shared/ui/TrashIcon';
 
+import { Pagination } from '@/shared/ui/Pagination';
+import { SearchInput } from '@/shared/ui/SearchInput';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { FormDialog } from '@/shared/ui/FormDialog';
 import { SplitListItem, SplitView } from '@/shared/ui/SplitView';
@@ -13,6 +16,7 @@ import {
   TH_CLASS,
 } from '@/shared/ui/systemStyles';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
+import { CreateButton } from '@/shared/ui/CreateButton';
 import { Tooltip } from '@/shared/ui/Tooltip';
 
 import {
@@ -26,18 +30,23 @@ import {
 } from '@/entities/club-member/model/withdrawBlock';
 import type { ClubMemberForm } from '@/entities/club-member/model/dto';
 import {
-  CLUB_MEMBER_TRACKS,
   CLUB_MEMBER_STATUS_LABELS,
   isIdentityLockedStatus,
   isLeftClubStatus,
   type ClubMember,
   type ClubMemberStatus,
   type ClubMemberTermPage,
-  type ClubMemberTrack,
 } from '@/entities/club-member/model/types';
 import { useClubMembers } from '@/entities/club-member/model/useClubMembers';
 import { useClubMemberTermPage } from '@/entities/club-member/model/useClubMemberTermPage';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import {
+  TRACKS,
+  type Track,
+  getTrackFilterLabel,
+  getTrackLabel,
+  isTrack,
+} from '@/entities/track/model/track';
 
 import {
   type ClubMemberFilter,
@@ -45,6 +54,7 @@ import {
   isMemberSheet,
   MEMBER_SHEETS,
   type MemberSheet,
+  type MemberSheetItem,
   termScopeOfSheet,
 } from '../model/memberManagement';
 
@@ -78,7 +88,7 @@ const WITHDRAWN_PAGE_SIZE = 7;
  * 패널(SplitView)의 안쪽 여백(p-6, lg:p-7)만큼 바깥으로 넓혀 패널 아래 끝과 양옆에 딱 맞춘다.
  */
 const PAGER_BAR =
-  'sticky bottom-0 z-10 -mx-6 -mb-6 flex items-center justify-center gap-1 border-t border-slate-100 bg-white px-6 py-3 lg:-mx-7 lg:-mb-7 lg:px-7';
+  'sticky bottom-0 z-10 mt-auto -mx-6 -mb-6 flex items-center justify-center gap-1 border-t border-slate-100 bg-white px-6 py-3 lg:-mx-7 lg:-mb-7 lg:px-7';
 /** 관리 칸의 수정·탈동 처리 버튼. 탈동 처리는 마우스를 올리면 빨갛게 바뀐다. 쓸 수 없으면 흐리게 둔다. */
 const ICON_BTN_BASE =
   'inline-flex size-7 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors disabled:cursor-not-allowed disabled:opacity-40';
@@ -86,14 +96,7 @@ const ICON_BTN = `${ICON_BTN_BASE} hover:bg-slate-100 hover:text-slate-800`;
 const WITHDRAW_ICON_BTN = `${ICON_BTN_BASE} enabled:hover:bg-red-50 enabled:hover:text-red-600`;
 /** 기록이 없는 값(대학교·전공 등)을 표에 보여줄 때 쓰는 표시. */
 const EMPTY_CELL = '-';
-/** 제목 옆 아이콘 버튼(동아리원 추가). 테두리 없이 아이콘만 둔다. */
-const HEADER_ICON_BTN =
-  'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-sm text-slate-500 transition-colors hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 disabled:cursor-not-allowed disabled:opacity-40';
-
 // ─── 출결 화면(행사 출결·그룹 계정 관리)과 같은 입력칸·표·팝업 스타일 ───
-/** 도구 줄의 검색칸. */
-const TOOLBAR_FIELD =
-  'h-9 rounded-sm border border-slate-200 bg-white text-xs font-normal text-slate-800 outline-none transition-colors hover:border-slate-300 focus:border-slate-400';
 /** 팝업 안 드롭다운 버튼. 옆 입력칸(FIELD_INPUT)과 글자 크기·정렬·안쪽 여백을 맞추고 그림자를 뺀다. */
 const FIELD_SELECT =
   'h-10 w-full text-left pl-3! text-sm! font-normal! text-slate-900! shadow-none!';
@@ -109,13 +112,23 @@ const STATUS_TEXT: Record<ClubMemberStatus, string> = {
 const labelOptions = <T extends string>(labels: Record<T, string>) =>
   (Object.entries(labels) as [T, string][]).map(([value, label]) => ({ value, label }));
 
-const TRACK_OPTIONS = CLUB_MEMBER_TRACKS.map((track) => ({ value: track, label: track }));
+/** 기수가 정해진 명단 이름. 부문 명단은 그 기수의 부문 이름(27기 '분석', 28기 'AI')이다. */
+const sheetLabelOf = (item: MemberSheetItem, term: number | null): string =>
+  item.kind === 'track' && term !== null ? getTrackLabel(item.track, term) : item.label;
+/** 부문 필터 선택지. 여러 기수가 섞여 분석 부문은 기수와 상관없이 'AI'로 보인다. */
+const TRACK_FILTER_OPTIONS = TRACKS.map((track) => ({
+  value: track,
+  label: getTrackFilterLabel(track),
+}));
+/** 수정 창의 부문 선택지. 입력한 기수의 부문 이름을 쓴다. */
+const trackOptionsOf = (term: number) =>
+  TRACKS.map((track) => ({ value: track, label: getTrackLabel(track, term) }));
 /** 병행 부문 선택지에서 '없음'을 뜻하는 값. */
 const NO_PARALLEL_TRACK = 'NONE';
 /** 병행 부문 선택지: 없음 + 자기 부문을 뺀 부문. */
-const parallelTrackOptions = (track: ClubMemberTrack) => [
+const parallelTrackOptions = (track: Track, term: number) => [
   { value: NO_PARALLEL_TRACK, label: '없음' },
-  ...TRACK_OPTIONS.filter((option) => option.value !== track),
+  ...trackOptionsOf(term).filter((option) => option.value !== track),
 ];
 const STATUS_OPTIONS = labelOptions(CLUB_MEMBER_STATUS_LABELS);
 /**
@@ -315,7 +328,7 @@ export function MemberManagementPage() {
       university: '',
       major: '',
       term: (isPagedSheet ? currentPage?.term : null) ?? terms[0] ?? 1,
-      track: sheetItem?.track ?? CLUB_MEMBER_TRACKS[0],
+      track: sheetItem?.track ?? TRACKS[0],
       parallelTrack: null,
       birthDate: null,
       status: sheet === 'completed' ? 'COMPLETED' : 'ACTIVE',
@@ -410,7 +423,7 @@ export function MemberManagementPage() {
   const handleDeleteMember = async (member: ClubMember) => {
     if (
       !window.confirm(
-        `${member.name}님(${member.term}기 ${member.track})을 명단에서 지울까요?
+        `${member.name}님(${member.term}기 ${getTrackLabel(member.track, member.term)})을 명단에서 지울까요?
 잘못 등록한 회원을 지울 때만 씁니다. 활동한 회원은 정보 수정에서 활동 상태를 탈동으로 바꿔 주세요.`,
       )
     ) {
@@ -474,7 +487,7 @@ export function MemberManagementPage() {
   /** 다 읽었을 때의 패널 제목. 기수 페이지가 있는 명단은 읽어 온 기수를 앞에 붙인다(예: '25기 수료기수 목록'). */
   const settledTitle =
     sheetItem && isPagedSheet && currentPage && currentPage.term !== null
-      ? `${currentPage.term}기 ${sheetItem.label}`
+      ? `${currentPage.term}기 ${sheetLabelOf(sheetItem, currentPage.term)}`
       : (sheetItem?.label ?? '');
   /**
    * 마지막으로 다 읽었을 때의 제목과 기수 페이지. 명단을 바꿔 읽는 동안 제목이 '수료기수 목록' →
@@ -500,8 +513,10 @@ export function MemberManagementPage() {
   const pageTerms = pagerPage?.terms ?? [];
   /** 기수 필터에서 고른 것으로 보일 기수. 다른 기수를 읽는 중에는 고른 기수를 먼저 보여 준다. */
   const displayedTerm = pageTerm ?? pagerPage?.term ?? null;
-  /** 빈 기수 페이지 안내에 쓰는 명단 이름('활동기수', '수료기수', '분석' 등 부문 이름). */
-  const pagedSheetName = sheetItem?.label.replace(' 목록', '') ?? '';
+  /** 빈 기수 페이지 안내에 쓰는 명단 이름('활동기수', '수료기수', '분석' 등 그 기수의 부문 이름). */
+  const pagedSheetName = sheetItem
+    ? sheetLabelOf(sheetItem, displayedTerm).replace(' 목록', '')
+    : '';
 
   return (
     <div className="space-y-6">
@@ -525,19 +540,13 @@ export function MemberManagementPage() {
       )}
       {/* 1. 상단 제목 영역 */}
       <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-2 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-xl font-bold tracking-tight text-slate-900">동아리원 명단</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">동아리원 명단</h1>
         <div className="flex items-center gap-2">
-          <Tooltip label="동아리원 추가" align="end">
-            <button
-              type="button"
-              onClick={openCreate}
-              disabled={loadStatus !== 'ready'}
-              aria-label="동아리원 추가"
-              className={HEADER_ICON_BTN}
-            >
-              <Plus size={16} aria-hidden="true" />
-            </button>
-          </Tooltip>
+          <CreateButton
+            label="동아리원 추가"
+            onClick={openCreate}
+            disabled={loadStatus !== 'ready'}
+          />
         </div>
       </div>
       {/* 2. 명단 목록(왼쪽)과 고른 명단의 표(오른쪽). 권한 관리 화면과 같은 분할 화면이다. */}
@@ -616,11 +625,11 @@ export function MemberManagementPage() {
                 />
               )}
               {hasTrackColumn && (
-                <FilterDropdown<ClubMemberTrack | 'ALL'>
+                <FilterDropdown<Track | 'ALL'>
                   ariaLabel="부문 필터"
                   title="부문"
                   value={filter.track}
-                  options={[{ value: 'ALL', label: '전체' }, ...TRACK_OPTIONS]}
+                  options={[{ value: 'ALL', label: '전체' }, ...TRACK_FILTER_OPTIONS]}
                   onChange={(track) => setFilter((current) => ({ ...current, track }))}
                 />
               )}
@@ -633,22 +642,11 @@ export function MemberManagementPage() {
                   onChange={(status) => setFilter((current) => ({ ...current, status }))}
                 />
               )}
-              <div className="relative">
-                <Search
-                  size={13}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                  aria-hidden="true"
-                />
-                <input
-                  value={filter.query}
-                  onChange={(event) =>
-                    setFilter((current) => ({ ...current, query: event.target.value }))
-                  }
-                  placeholder="검색"
-                  aria-label="이름, 이메일, 연락처 검색"
-                  className={`w-44 pl-8 pr-3 placeholder:font-normal placeholder:text-slate-400 ${TOOLBAR_FIELD}`}
-                />
-              </div>
+              <SearchInput
+                ariaLabel="이름, 이메일, 연락처 검색"
+                value={filter.query}
+                onChange={(query) => setFilter((current) => ({ ...current, query }))}
+              />
             </div>
           </div>
         )}
@@ -659,10 +657,10 @@ export function MemberManagementPage() {
           className="overflow-hidden rounded-md border border-slate-200 bg-white"
         >
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1270px] border-collapse text-xs">
+            <table className="w-full min-w-[1270px] border-collapse text-sm">
               <thead>
-                <tr className="h-11 divide-x divide-slate-200 border-b border-slate-200 text-xs">
-                  <th className={`${TH_CLASS} w-[120px] text-slate-900`}>이름</th>
+                <tr className="h-12 divide-x divide-slate-200 border-b border-slate-200">
+                  <th className={`${TH_CLASS} w-[120px]`}>이름</th>
                   <th className={`${TH_CLASS} w-[80px]`}>기수</th>
                   {hasTrackColumn && <th className={`${TH_CLASS} w-[100px]`}>부문</th>}
                   <th className={`${TH_CLASS} w-[100px]`}>병행 부문</th>
@@ -678,17 +676,17 @@ export function MemberManagementPage() {
               </thead>
               <tbody
                 inert={isSheetSwitching}
-                className={`divide-y divide-slate-100 ${isSheetSwitching ? 'opacity-50' : ''}`}
+                className={`divide-y divide-slate-200 ${isSheetSwitching ? 'opacity-50' : ''}`}
               >
                 {tableStatus === 'error' || loadStatus !== 'ready' ? null : isLoadingRowShown ? (
                   <tr>
-                    <td colSpan={columnCount} className="py-10 text-center text-slate-500">
+                    <td colSpan={columnCount} className="py-10 text-center text-sm text-[#4b4d52]">
                       동아리원 정보를 불러오는 중입니다.
                     </td>
                   </tr>
                 ) : tableStatus === 'ready' && isPagedSheet && pageMembers?.length === 0 ? (
                   <tr>
-                    <td colSpan={columnCount} className="py-10 text-center text-slate-500">
+                    <td colSpan={columnCount} className="py-10 text-center text-sm text-[#4b4d52]">
                       {currentPage?.term == null
                         ? `${pagedSheetName} 동아리원이 없습니다.`
                         : `${currentPage.term}기 ${pagedSheetName} 동아리원이 없습니다.`}
@@ -696,12 +694,12 @@ export function MemberManagementPage() {
                   </tr>
                 ) : tableStatus === 'ready' && filteredMembers.length === 0 ? (
                   <tr>
-                    <td colSpan={columnCount} className="py-10 text-center text-slate-500">
+                    <td colSpan={columnCount} className="py-10 text-center text-sm text-[#4b4d52]">
                       <p>검색 조건에 일치하는 동아리원이 없습니다.</p>
                       <button
                         type="button"
                         onClick={() => setFilter(EMPTY_FILTER)}
-                        className="mt-2 cursor-pointer text-xs font-semibold text-slate-600 underline-offset-2 hover:text-slate-900 hover:underline"
+                        className="mt-2 cursor-pointer text-sm font-semibold text-[#4b4d52] underline-offset-2 hover:text-slate-900 hover:underline"
                       >
                         필터 초기화
                       </button>
@@ -712,38 +710,38 @@ export function MemberManagementPage() {
                     <tr
                       key={member.id}
                       id={`member-row-${member.id}`}
-                      className={`h-11 divide-x divide-slate-200 transition-colors ${
+                      className={`h-12 divide-x divide-slate-200 transition-colors ${
                         freshBadgeIds.has(member.id) ? 'bg-slate-100' : 'hover:bg-slate-50/70'
                       }`}
                     >
-                      <td className={`${TD_CLASS} font-bold text-slate-900`}>{member.name}</td>
-                      <td className={`${TD_CLASS} tabular-nums text-slate-700`}>{member.term}기</td>
+                      <td className={`${TD_CLASS} font-semibold text-slate-900`}>{member.name}</td>
+                      <td className={`${TD_CLASS} tabular-nums`}>{member.term}기</td>
                       {hasTrackColumn && (
-                        <td className={`${TD_CLASS} text-slate-700`}>{member.track}</td>
+                        <td className={`${TD_CLASS}`}>
+                          {getTrackLabel(member.track, member.term)}
+                        </td>
                       )}
-                      <td className={`${TD_CLASS} text-slate-700`}>
-                        {member.parallelTrack ?? EMPTY_CELL}
+                      <td className={`${TD_CLASS}`}>
+                        {member.parallelTrack
+                          ? getTrackLabel(member.parallelTrack, member.term)
+                          : EMPTY_CELL}
                       </td>
                       {hasOperatorColumn && (
-                        <td className={`${TD_CLASS} text-slate-700`}>{operatorLabelOf(member)}</td>
+                        <td className={`${TD_CLASS}`}>{operatorLabelOf(member)}</td>
                       )}
                       {hasStatusColumn && (
                         <td className={`${TD_CLASS} ${STATUS_TEXT[member.status]}`}>
                           {CLUB_MEMBER_STATUS_LABELS[member.status]}
                         </td>
                       )}
-                      <td className={`${TD_CLASS} text-slate-600`}>{member.email || EMPTY_CELL}</td>
-                      <td className={`${TD_CLASS} tabular-nums text-slate-600`}>
-                        {member.phone || EMPTY_CELL}
-                      </td>
-                      <td className={`${TD_CLASS} tabular-nums text-slate-600`}>
+                      <td className={`${TD_CLASS}`}>{member.email || EMPTY_CELL}</td>
+                      <td className={`${TD_CLASS} tabular-nums`}>{member.phone || EMPTY_CELL}</td>
+                      <td className={`${TD_CLASS} tabular-nums`}>
                         {member.birthDate ?? EMPTY_CELL}
                       </td>
-                      <td className={`${TD_CLASS} text-slate-600`}>
-                        {member.university || EMPTY_CELL}
-                      </td>
-                      <td className={`${TD_CLASS} text-slate-600`}>{member.major || EMPTY_CELL}</td>
-                      <td className="px-2 py-2 text-center">
+                      <td className={`${TD_CLASS}`}>{member.university || EMPTY_CELL}</td>
+                      <td className={`${TD_CLASS}`}>{member.major || EMPTY_CELL}</td>
+                      <td className="px-2 py-4 text-center">
                         <div className="flex items-center justify-center gap-1">
                           <Tooltip label="정보 수정">
                             <button
@@ -764,7 +762,7 @@ export function MemberManagementPage() {
                               aria-label={`${member.name} 삭제`}
                               className={WITHDRAW_ICON_BTN}
                             >
-                              <Trash2 size={14} aria-hidden="true" />
+                              <TrashIcon size={14} aria-hidden="true" />
                             </button>
                           </Tooltip>
                         </div>
@@ -779,32 +777,12 @@ export function MemberManagementPage() {
 
         {/* 탈동 명단의 쪽 넘김. 한 쪽뿐이어도 자리를 남겨, 쪽 수가 바뀔 때 화면이 튀지 않게 한다. */}
         {isWithdrawnSheet && tableStatus === 'ready' && (
-          <div role="group" aria-label="쪽 넘김" className={PAGER_BAR}>
-            <button
-              type="button"
-              onClick={() => setWithdrawnPage((page) => Math.max(1, page - 1))}
-              disabled={withdrawnPage <= 1}
-              aria-label="이전 쪽"
-              className={ICON_BTN}
-            >
-              <ChevronLeft size={16} aria-hidden="true" />
-            </button>
-            <span
-              aria-live="polite"
-              className="min-w-16 text-center text-xs font-semibold tabular-nums text-slate-600"
-            >
-              {withdrawnPage} / {withdrawnPageCount}
-            </span>
-            <button
-              type="button"
-              onClick={() => setWithdrawnPage((page) => Math.min(withdrawnPageCount, page + 1))}
-              disabled={withdrawnPage >= withdrawnPageCount}
-              aria-label="다음 쪽"
-              className={ICON_BTN}
-            >
-              <ChevronRight size={16} aria-hidden="true" />
-            </button>
-          </div>
+          <Pagination
+            page={withdrawnPage}
+            totalPages={withdrawnPageCount}
+            onChange={setWithdrawnPage}
+            className={PAGER_BAR}
+          />
         )}
       </SplitView>
 
@@ -824,7 +802,7 @@ export function MemberManagementPage() {
                   [
                     ['member-name-view', '이름', form.name],
                     ['member-term-view', '기수', `${form.term}기`],
-                    ['member-track-view', '부문', form.track],
+                    ['member-track-view', '부문', getTrackLabel(form.track, form.term)],
                   ] as const
                 ).map(([id, label, value]) => (
                   <div key={id} className="min-w-0">
@@ -867,10 +845,10 @@ export function MemberManagementPage() {
                 </div>
                 <div>
                   <span className={FIELD_LABEL}>부문</span>
-                  <SelectDropdown<ClubMemberTrack>
+                  <SelectDropdown<Track>
                     ariaLabel="부문"
                     value={form.track}
-                    options={TRACK_OPTIONS}
+                    options={trackOptionsOf(form.term)}
                     // 병행 부문이 새 부문과 같아지면 지운다(서버도 같은 값을 400으로 막는다).
                     onChange={(track) =>
                       updateForm({
@@ -888,10 +866,10 @@ export function MemberManagementPage() {
               <SelectDropdown
                 ariaLabel="병행 부문"
                 value={form.parallelTrack ?? NO_PARALLEL_TRACK}
-                options={parallelTrackOptions(form.track)}
+                options={parallelTrackOptions(form.track, form.term)}
                 onChange={(value) =>
                   updateForm({
-                    parallelTrack: value === NO_PARALLEL_TRACK ? null : (value as ClubMemberTrack),
+                    parallelTrack: isTrack(value) ? value : null,
                   })
                 }
                 buttonClassName={FIELD_SELECT}

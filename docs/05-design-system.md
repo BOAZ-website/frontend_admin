@@ -73,14 +73,16 @@ src/shared/ui/
 | 표 클래스 | `systemStyles.ts`의 `TABLE_BOX`·`TH_CLASS`·`TD_CLASS` | 8 | `table/`로 흡수 후 삭제 | 대기 |
 | 버튼 | `CreateButton.tsx`, `systemStyles.ts`의 `MODAL_CONFIRM_BTN`·`MODAL_CANCEL_BTN`·`ICON_BTN`·`FIELD_TEXT_BTN` | 5 / 10 / 8 / 2 / 5 | `button/` | 대기 |
 | 입력칸 | `systemStyles.ts`의 `FIELD_INPUT`, `DateTextInput.tsx`, `DatePickerField.tsx` | 8 / 2 / 1 | `field/` | 대기 |
-| 드롭다운 | `SelectDropdown.tsx`, `FilterDropdown.tsx` | 6 / 4 | `dropdown/` | 대기 |
+| 드롭다운 | `SelectDropdown.tsx`, `FilterDropdown.tsx`(도구 줄 필터, 높이 40px) | 6 / 4 | `dropdown/` | 대기 |
 | 팝업 바탕 | `dialog/Dialog.tsx`·`dialog/dialogStyles.ts`(2026-11-23 추가), `modalStyles.ts`의 `MODAL_SURFACE`·`MODAL_PRIMARY_BTN`, `shared/lib/useDialogKeyboard.ts` | 1 / 10 / 1 / 9 | `dialog/` | 일부 완료. `Dialog` 추가, 내 계정 창과 로그인 창(로그인한 채 다시 여는 창)에 적용(#92). 나머지 팝업은 고칠 때 바꿈(04-code-style 기존 위반 목록). 확인·안내 창은 4절 |
 | 여러 개 고르기(체크박스 그룹) | `CheckListPopover.tsx` (Radix Popover + Checkbox) | 1 (반기 관리 휴강) | `checklist/` | 정함: 여러 개 고르는 목록은 이 조각만 씀 |
 | 말풍선 | `Tooltip.tsx` | 14 | `tooltip/` | 대기 |
-| 밑줄 탭 | `tabs/UnderlineTabs.tsx`(2026-12-09 추가) | 1 (출결 점수 집계) | 그대로 | 일부 완료. 출결 점수 집계의 집계 탭에 씀(#124). 서류 평가 탭은 서류 평가 앱과 같은 `SegmentedTabs`를 그대로 씀. 콘텐츠 아카이브 탭(`ArchivingSection.tsx`)은 아직 직접 만든 밑줄 탭이라 그 화면을 고칠 때 바꿈. 출결 화면의 방학·학기 전환은 알약 모양 토글로 둠(2026-12-09 결정) |
+| 밑줄 탭 | `tabs/UnderlineTabs.tsx`(2026-12-09 추가) | 1 (출결 점수 집계) | 그대로 | 일부 완료. 출결 점수 집계의 집계 탭에 씀(#124). 서류 평가 탭은 서류 평가 앱과 같은 `SegmentedTabs`를 그대로 씀. 콘텐츠 아카이브 탭(`ArchivingSection.tsx`)도 이 조각을 씀(#140). 리크루팅 공고 화면 위 탭 5개도 이 조각을 씀(#141). 출결 화면의 방학·학기 전환은 알약 모양 토글로 둠(2026-12-09 결정) |
+| 묶음 토글 | `tabs/SegmentedToggle.tsx`(2026-12-11 추가) | 4 (출결 방학·학기 전환, FAQ 분류, 리크루팅 공고 문항 분류·미리보기 트랙) | 그대로 | 완료(#140, #141). 출결 화면 안에 직접 그리던 토글을 꺼낸 것이라 모양은 같음 |
 | 분할 화면 | `SplitView.tsx` | 4 | `split-view/` | 대기 |
 | 읽기 실패 안내 | `DataLoadFailedNotice.tsx`, `widgets/page-loading/` | 1 | `status/` | 대기 |
-| 쓰는 곳 없음 | `Btn.tsx`, `SectionCard.tsx`, `CardHeader.tsx`, `Tag.tsx` | 0 | 지울지 결정 | 결정 필요 |
+| 쓰는 곳 없음 | `SectionCard.tsx`, `CardHeader.tsx`, `Tag.tsx` | 0 | 지울지 결정 | 결정 필요 |
+| 글자 버튼 묶음 | `Btn.tsx` | 3 (리크루팅 공고) | `button/` | 대기. #141에서 모서리를 `rounded-sm`으로, 그림자를 없애고 위험 버튼을 흰 바탕 `red-600` 글자로 맞춤 |
 
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
@@ -146,7 +148,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 
 | 창 | 파일 | 처리 |
 | --- | --- | --- |
-| FAQ 삭제 확인 `ConfirmModal`(2곳) | `src/pages/content-faq/ui/FaqSection.tsx` | 기본 창으로 바꿈 |
+| FAQ 삭제 확인 `ConfirmModal`(2곳) | `src/pages/content-faq/ui/FaqSection.tsx` | 기본 창으로 바꿈(2026-12-11 완료, #140) |
 | 정회원 승격 확인(체크 칸 2개) | `src/pages/recruiting-evaluation/ui/EvaluationManagePage.tsx` | 결정 필요: 체크 칸을 없애고 기본 창으로 바꿀지 |
 | 새 반기 명단 확인 | `src/pages/system-semesters/ui/RosterConfirmDialog.tsx` | 남김(창 안에서 명단을 고침, D4-2) |
 
@@ -212,7 +214,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | E1 | 글자 크기 | Tailwind 글자 단계 12·14·16·18·20·24px만 씀(6-2절). `text-3xl` 이상은 R12-7대로 14px 기준 그대로 둠(예: 지원자 수 26.25px) | 11·13·15·21px도 직접 씀 | #111(PR #117)로 머지됐고 ADOPT-06-07로 확정됨. 12px 미만 금지(R12-7) |
 | E2 | 굵기 | 300·400·600·700만 씀. 서류 평가 앱의 medium(500)은 400 | 메뉴 항목 등에 500 | 결정 0017의 `core/` 글꼴 굵기 4종 |
 | E3 | 간격 | 정수 간격 클래스만 씀(반 단위는 가장 가까운 정수). 예: 사이드바 메뉴 줄 사이 `space-y-1`(3.5px) | `px-2.5`, `space-y-0.5`(1.75px) 등 | R12-5 |
-| E4 | 출결·시스템 및 계정 화면 표 | 화면마다 지금 표 스타일을 모두 그대로 둠(출결 관리형·점수 집계형·출결 규정형·공용 표형, 6-6절). 여닫을 때 표가 바로 넓어지는 동작도 유지. 서류 평가 탭 표는 서류 평가 앱과 같게 맞춤. 두 표 스타일의 값은 6-6절 | 회색 머리글, 50px 행, 가운데 정렬 | R12-19(2026-12-01 PM 확정, 2026-12-07 범위를 출결·시스템 및 계정 화면으로 정함) |
+| E4 | 출결·시스템 및 계정 화면 표 | 2026-12-10 #138에서 글자 크기·굵기·색·행 높이·칸 사이 선을 서류 평가 표와 같게 맞춤(6-6절). 다르게 두는 것은 표 상자 모양, 칸 좌우 여백·열 너비, 칸 안 버튼·입력칸 크기, 출결 상태 글자 색, 이름 칸 글자색(`slate-900`)뿐임. 여닫을 때 표가 바로 넓어지는 동작은 유지 | 회색 머리글, 50px 행, 가운데 정렬 | R12-19(2026-12-01 PM 확정 내용을 2026-12-10 #138에서 바꿈) |
 | E5 | 사이드바 접기 | 모션 없이 바로 접힘 | 0.2초 폭 줄임 모션(`App.tsx:626`) | R12-19(표가 바로 전체 폭으로 넓어지는 동작 유지) |
 | E6 | 상단바 경로 표시 | 상단바 왼쪽에 화면 경로(예: 출결 관리 > 출결 점수 집계)를 둠(6-1절) | 화면 제목·경로 없음 | 관리자 콘솔은 메뉴가 3단계라 현재 위치를 알려야 함 |
 | E7 | 떠 있는 사이드바 닫힘 | 메뉴를 눌러도 열린 채 두고, 커서가 메뉴 둘레 여유 영역(오른쪽 16px)을 넘어 본문 쪽으로 가면 바로 닫음 | 메뉴를 누르면 바로 닫고, 벗어나면 0.2초 뒤에 닫음 | 메뉴에 가려진 본문 왼쪽의 탭·버튼을 누르면 메뉴 항목이 대신 눌리던 문제를 막고, 메뉴를 여러 번 옮겨 다닐 수 있게 함(2026-12-07, PR #119) |
@@ -241,7 +243,8 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 서체 | Pretendard(두 앱 같음, 공용 토큰) | `src/app/styles/theme.css`의 `--font-sans` |
 | 기본 글자 | 14px(두 앱 같음) | `src/app/styles/theme.css:4` |
 | 크기 단계 | Tailwind 글자 단계 12·14·16·18·20·24px(`text-xs`~`text-2xl`)와 R12-7. 서류 평가 앱의 21px 대신 `text-xl` 20px, 13·15px 대신 가까운 단계를 씀(E1). #111(PR #117, 2026-12-02 머지)에서 정하고 2026-12-06 ADOPT-06-07로 확정됨 | #111, ADOPT-06-07 |
-| 굵기 | semibold(600)를 주로 쓰고, 제목만 bold(700)(E2). `theme.css`의 기본 제목(`h1`~`h4`) 굵기 medium(500)은 바꾸지 않고, 제목에는 굵기 클래스를 붙여 씀 | `src/app/styles/theme.css:171`, `:177`, `:183`, `:189`(관리자 콘솔, `h1`~`h4`의 `font-weight`) |
+| 화면 제목 | 24px(`text-2xl`) bold `slate-900` `tracking-tight`. 서류 평가 탭 제목과 같음(#138) | `review-design.css:991`(관리자 콘솔) |
+| 굵기 | semibold(600)를 주로 쓰고, 제목만 bold(700)(E2). 서류 평가 앱의 medium(500)과 `font-black`(900)은 쓰지 않음. 출결·시스템 및 계정 화면 표 안도 같음(E4는 표 모양만 유지). 굵기 클래스가 없는 `h1`~`h4`·`label`·`button`의 기본 굵기는 normal(400)(#136) | `src/app/styles/theme.css:171`, `:177`, `:183`, `:189`, `:195`, `:201`(관리자 콘솔, 기본 요소의 `font-weight`) |
 
 ### 6-3. 색
 
@@ -275,6 +278,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 - 판정 색은 판정 버튼(`.review-choices`)과 표 열 머리(`review-design.css:200`–`:208`)에 쓴다. 관리자 콘솔 출결 화면의 상태 칩과 같은 색이다(`review-design.css:685` 주석). 상태는 색만으로 구분하지 않는다(6-7절).
 - 밝은 회색: `#94a3b8`(`slate-400`)와 그보다 밝은 회색은 읽는 글자에 쓰지 않는다. 읽는 글자의 가장 밝은 색은 `slate-500`(서류 평가 탭 안은 `#73757b`)다.
 - 2026-12-07 기준 관리자 콘솔 `theme.css`의 역할 변수는 서류 평가 앱과 같다. 화면에 남은 `sky-*`·`blue-*`·`rose-*` 등은 #114~#116에서 이 표의 클래스로 바꾼다.
+- 2026-12-09 #125에서 출결·시스템 및 계정 화면의 표 밖 색을 이 표의 클래스로 바꿨다. 반기 관리 달력의 기간 구분 색(`src/pages/system-semesters/ui/SemesterCalendar.tsx`의 `sky-*`·`pink-*`)과, 표와 같은 출결 버튼 색(지각 `#fceed2` 등)을 쓰는 출결 버튼 묶음(`src/pages/attendance-events/ui/EventAttendanceManagePage.tsx`, `src/pages/attendance-input/ui/InputPage.tsx`, `src/pages/attendance-internal-category/ui/InternalCategoryAttendancePage.tsx`)은 그대로 둔다. 서류 평가 화면과 함께 쓰는 `src/shared/ui/DateTextInput.tsx`의 오류 테두리 `rose-*`도 범위 밖이라 그대로 둔다. 이 출결 버튼 묶음에서 선택하지 않은 버튼 글자(`text-slate-500`)는 `slate-100` 바탕 위 대비가 4.34:1로 4.5:1에 못 미치지만, 2026-12-09 `text-slate-600`으로 올려 본 화면을 보고 지금 색을 두기로 했다(#131 리뷰). 예외 표(E1~E7)에 넣을지는 정하지 않았다[확인 필요: 예외로 둘지].
 
 ### 6-4. 모서리와 그림자
 
@@ -312,6 +316,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | --- | --- | --- |
 | 입력칸이 아닌 요소 전체 | 브라우저 윤곽선을 끔(`outline: none`) | `index.css:9`–`:12` |
 | 글자 입력칸, `select`, `textarea` | 덧그리는 선 없이 1px 테두리 색만 `slate-400`으로 진해짐(마우스로 눌러도 보임). 오류가 난 입력칸도 포커스 중에는 테두리가 `slate-400`이고, 오류는 입력칸 아래 오류 문구와 `aria-invalid`로 계속 알림. 그래서 포커스 표시(테두리)와 오류 표시(문구)가 서로 다른 요소로 구분됨. 포커스가 떠나면 테두리가 `red-600`로 돌아옴(서류 평가 앱과 같음) | `review-design.css:60`–`:63` |
+| 테두리 없는 입력칸을 감싼 상자(`src/pages/attendance-rules/ui/ScoreInput.tsx`의 배점·횟수 칸) | 안쪽 `input`에 테두리가 없어 전역 규칙이 보이지 않으므로, 테두리를 그리는 바깥 상자에 `focus-within:border-slate-400`을 둠. 전역 포커스 규칙의 예외 | `ScoreInput.tsx:51` |
 | 드롭다운 버튼(`role="combobox"`) | Tab으로 왔을 때 1px 테두리 색만 `slate-400`으로 진해짐 | `review-design.css:65`–`:67` |
 | 그 밖의 버튼 | Tab으로 왔을 때만 안쪽 1px `slate-400` 선. 연한 바탕(`slate-100` 70%)은 서류 평가 탭(`review-design.css`)과 사이드바·상단바처럼 바탕을 정한 곳에만 둠. 앱 전체 규칙으로 바탕을 덮으면 `style`로 바탕을 준 버튼이나 색 있는 영역 안 버튼의 글자가 안 보이게 되기 때문(PR #119 리뷰) | `review-design.css:73`–`:85`, `index.css`(관리자 콘솔) |
 | 주 버튼 | Tab으로 왔을 때 바깥 2px `slate-400` 선(`ring-2`) | `src/app/main.tsx:21` |
@@ -328,7 +333,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 
 ### 6-6. 표
 
-표는 두 갈래로 나눈다. 서류 평가 탭의 표는 서류 평가 앱과 같게 맞추고, 출결·시스템 및 계정 화면의 표는 화면마다 지금 스타일을 모두 그대로 둔다(E4). 출결·시스템 및 계정 화면끼리 표 모양을 하나로 합치지 않는다.
+서류 평가 탭의 표는 서류 평가 앱과 같게 맞춘다. 서류 평가 탭 밖의 표(출결·시스템 및 계정·콘텐츠·리크루팅 공고)는 글자와 행을 서류 평가 표와 같은 값으로 맞춘다(#138): 머리글 `bg-slate-100`·14px·semibold·`#4b4d52`, 본문 칸 14px·normal·`#4b4d52`, 위아래 `py-4`로 행 48px, 칸·행 사이 `slate-200` 1px 선. 이름 칸과 분할 화면 왼쪽 목록 항목은 semibold `slate-900`으로 두어 다른 칸과 구분한다(서류 평가 표의 이름 칸 `#4b4d52`와 다름). 머리글 바탕은 열 뜻과 상관없이 `slate-100` 하나로 쓴다. 열 너비를 고정한 표(`table-fixed`)는 열보다 긴 글자가 옆 칸으로 넘치지 않게 칸에 말줄임(`truncate`)을 건다. 표 위 도구 줄의 검색칸·필터 버튼 글자도 14px로 쓴다. 표 상자 모양, 칸 좌우 여백·열 너비, 칸 안 버튼·입력칸 크기, 출결 상태 글자 색은 화면마다 지금 값을 둔다(E4).
 
 **서류 평가 표(서류 평가 앱과 같음)**
 
@@ -354,7 +359,8 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 공용 표형 | 운영진 계정(`OperatorRosterTable.tsx`, `HolderProfileTable.tsx`, `GroupLeaderTable.tsx`, `PermissionMatrix.tsx`), 감사 로그(`AuditLogPage.tsx`), 반기 관리(`RosterSection.tsx`, `SemesterSummaryTable.tsx`), 회원 관리(`MemberManagementPage.tsx`) | `TABLE_BOX`: 흰 바탕, `slate-200` 테두리, `rounded-md` | `TH_CLASS`: `slate-100` 90% 바탕, `text-xs` bold `slate-700`, `px-2 py-1` | `TD_CLASS`·`ROW_CLASS`: `text-xs`, `px-2 py-2`, 가운데 정렬, 행 `h-11`(반기 명단은 `h-8`), 칸 사이 `slate-200` 세로선, 마우스 올림 `slate-50` 70%. 공용 표 컴포넌트 `src/shared/ui/table/`도 같은 값 |
 
 - 출처: 위 파일(관리자 콘솔)의 `<th>`·`<td>`·`<tr>` 클래스와 `src/shared/ui/systemStyles.ts:9`–`:19`, `src/shared/ui/table/Table.tsx`. BASE Term 출결 관리와 출결 점수 집계는 2026-12-07 개발 서버에서 계산된 스타일로 확인함
-- 위 표는 지금 모양을 기록한 것이고, 네 모양을 하나로 맞추는 작업은 하지 않는다. 바꾸는 것은 두 가지뿐이다: 12px 미만 글자(머리 행·칸의 11px 등)는 #116에서 12px로 올리고, 대비 기준(R12-7)에 못 미치는 글자색은 올린다(예: '미정' `slate-400` → `slate-500`, R12-19)
+- 2026-12-10 #138 뒤로 위 표의 머리글·본문 글자 값(크기·굵기·색)은 이 절 첫 문단의 값으로 바뀌었고, 표 상자 칸만 지금도 맞다. 묶음 머리글의 색 바탕(점수 집계형)도 `slate-100`으로 바뀌었다
+- (#138 전 기록) 위 표는 그때 모양을 기록한 것이다. 그때 바꾼 것은 두 가지다: 12px 미만 글자(머리 행·칸의 11px 등)는 #116에서 12px로 올리고, 대비 기준(R12-7)에 못 미치는 글자색은 올린다(예: '미정' `slate-400` → `slate-500`, R12-19)
 - 출결 관리형 표 상자의 `shadow-2xs`는 표 유지 예외로 그대로 둔다(R12-10 예외)
 - 사이드바를 접거나 분할 화면 패널을 닫으면 표가 바로 전체 폭으로 넓어지는 동작(모션 없음, E5)도 그대로 둔다
 - 새 화면에 표를 넣을 때는 출결·시스템 및 계정 화면이면 공용 표형(`src/shared/ui/table/`)을, 서류 평가 탭이면 서류 평가 표를 쓴다
@@ -375,7 +381,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 비활성 요소 | 비활성 요소는 글자·경계 대비 기준에서 뺌(WCAG 2.2 1.4.3·1.4.11의 예외) |
 | 12px 미만 글자 | 직접 적은 `text-[Npx]`와 `.css` 파일의 `font-size` 중 12px 미만이 맡은 범위에서 0곳: #114(공통 조각), #115(서류 평가 탭), #116(출결·시스템 및 계정 화면)이 각 PR 머지 때 확인 |
 | 키보드 | 마우스 없이 Tab·Enter만으로 사이드바의 모든 메뉴로 이동할 수 있고, 포커스가 어디 있는지 항상 보임. 화면 읽기 프로그램도 어느 메뉴가 현재 화면인지 알 수 있음(`aria-current="page"`). #114 완료 때 서류 평가 탭 입력칸을 Tab으로 옮기고 공용 드롭다운(`SelectDropdown`, `FilterDropdown`)을 방향키로 옮기며 6-5절 표시가 보이는지 확인함. 지금 두 드롭다운은 Escape만 처리하므로, #114 범위에 서류 평가 앱(`useListboxKeyboard.ts`)과 같은 키보드 동작을 넣음: 열 때 첫 옵션(또는 고른 옵션)으로 포커스, 위아래 방향키 이동, Enter로 고르기, Escape 뒤 버튼으로 포커스 복귀. 서류 평가 탭의 `#555` 2px 윤곽선(관리자 콘솔 `review-design.css`)과 화면 파일에 붙은 포커스 클래스는 #114의 전역 규칙으로 대신함 |
-| 표 | 바꾸기 전과 표 스타일이 같음(대비 기준에 못 미치는 상태 글자·열 머리 색만 올림, R12-19). 사이드바를 접으면 표가 바로 전체 폭으로 넓어짐(출결 점수 집계 화면). 분할 화면 패널을 닫으면 목록이 즉시 전체 폭으로 넓어짐(감사 로그 화면) |
+| 표 | 서류 평가 탭 밖 표의 머리글·본문 칸이 14px `#4b4d52`이고 머리글 굵기 600, 이름 칸 굵기 600 `slate-900`, 글자만 있는 행 높이 48px, 긴 글자는 옆 칸으로 넘치지 않고 말줄임됨(6-6절, #138). 사이드바를 접으면 표가 바로 전체 폭으로 넓어짐(출결 점수 집계 화면). 분할 화면 패널을 닫으면 목록이 즉시 전체 폭으로 넓어짐(감사 로그 화면) |
 | 측정 방법 | 대비: Chrome 개발자 도구의 색 대비 표시나 WebAIM Contrast Checker로 계산함. 포커스: 개발자 도구의 계산된 스타일에서 입력칸은 `border-color`, 버튼은 `box-shadow`(안쪽 1px, 주 버튼은 바깥 2px, 사이드바 메뉴는 바깥 1px)와 `background-color`를 확인하고, 선 색이 모두 `slate-400`(`#94a3b8`, 계산값 `oklch(0.704 0.04 256.788)`)인지 봄. 알림 안 닫기 버튼도 다른 버튼과 같은 안쪽 선과 바탕인지 봄. 그다음 렌더링 탭의 `forced-colors: active` 흉내로 `outline` 1px를 확인함. 모서리: 계산된 `border-radius`가 6-4절 값과 같음. 12px 미만 글자: 아래 명령의 결과 가운데 12px 미만인 값(px 검사는 결과 전부, rem 검사는 rem 값 × 14가 12보다 작은 값)이 맡은 범위에서 0건. 캡처 파일 이름: `<이슈 번호>-<화면>-<before 또는 after>.png`(예: `114-sidebar-after.png`) |
 
 | # | 확인할 것 | 담당 | 기한 |
@@ -426,6 +432,13 @@ npx tsx --test tests/*.test.ts
 
 ## 변경 기록
 
+- 2026-12-11: 리크루팅 공고 화면(모집 공고 관리, 지원서 문항 설정, 지원자 화면 미리보기, 지원서 CSV 추출, 사전 알림 명단)의 탭·토글·검색칸·표·팝업·알림을 공용 조각으로 바꾸고, `rounded-xl` 이상 모서리·떠 있지 않은 카드의 그림자·`blue-*`·`red-*` 강조색·직접 적은 hex를 6-3·6-4절 값으로 맞춤(#141). 2절 표에 `Btn.tsx`를 쓰는 곳 3개로 고쳐 적음.
+- 2026-12-11: 도구 줄의 필터 드롭다운(`FilterDropdown.tsx`)과 검색칸(`SearchInput.tsx`)을 서류 평가 탭과 같은 크기로 맞춤(#144). 드롭다운 버튼은 높이 40px·왼쪽 여백 16px·오른쪽 여백 40px, 검색칸은 높이 40px·너비 240px·왼쪽 여백 36px. 이 값을 공용 조각의 기본값으로 두고 서류 평가 탭이 덮어쓰던 `review-design.css` 규칙을 지움. 같은 줄의 추가 버튼(`CreateButton.tsx`)·기수 선택·날짜 필터도 높이 40px. 동아리원 명단·감사 로그·행사 출결·아카이빙이 화면 안에 직접 적던 검색칸을 `SearchInput`으로 바꿈. 필터와 검색칸은 도구 줄 오른쪽에 두고, 아카이빙의 추가 버튼은 탭 줄 오른쪽에 둠.
+- 2026-12-11: 콘텐츠 관리 화면(아카이빙, FAQ, 커리큘럼, 수료자 후기)의 탭·필터·표·버튼·팝업을 공용 조각으로 바꿈(#140). 2절 표에 묶음 토글(`tabs/SegmentedToggle.tsx`)을 적고, FAQ 확인 창을 기본 창으로 바꾼 것을 4절 표에 적음.
+- 2026-12-10: 서류 평가 탭 밖 표의 글자 크기·굵기·색·행 높이와 화면 제목 크기를 서류 평가 탭과 같게 맞춤(#138). 예외 E4를 표 상자·칸 여백·상태 색·이름 칸 색으로 좁히고 6-2·6-6·6-7절을 고침. 이름 칸과 분할 화면 왼쪽 목록 항목은 semibold `slate-900`, 머리글 바탕은 `slate-100` 하나, 열 너비 고정 표의 칸은 말줄임, 표 위 도구 줄 글자는 14px로 정함.
+- 2026-12-10: 6-2절 굵기 줄을 고침. 화면의 `font-medium`(500)을 `font-normal`(400)로, `font-black`(900)을 `font-bold`(700)로 바꾸고, `theme.css` 기본 요소(`h1`~`h4`, `label`, `button`)의 굵기를 400으로 바꿈(#136).
+- 2026-12-09: 6-5절에 테두리 없는 입력칸을 감싼 상자의 포커스 표시(`focus-within`) 예외를 적고, 6-3절 그대로 둔 색에 출결 버튼 묶음 2곳과 `DateTextInput` 오류 테두리, 선택하지 않은 출결 버튼 글자 대비(4.34:1)를 그대로 둔 이유를 더함(#131 리뷰).
+- 2026-12-09: 6-3절에 #125에서 출결·시스템 및 계정 화면의 색을 바꾼 결과와 그대로 둔 곳(반기 관리 달력 기간 구분 색, 행사 빠른 추가 창의 출결 버튼 색)을 적음(#125).
 - 2026-12-09: 6-5절 말풍선 행에 공용 말풍선의 화면 가장자리 보정(8px 안쪽)과 긴 글자 줄바꿈을 적음(#127).
 - 2026-12-09: 2절 표에 밑줄 탭(`tabs/UnderlineTabs.tsx`)을 적음(#124). 밑줄 탭의 키보드 포커스는 지원자 상세 탭처럼 글자 둘레에 여백을 둔 상자로 그림(6-5절 탭 행). 출결 점수 집계의 알약 모양 집계 탭을 이 조각으로 바꿈. 두 출결 화면의 방학·학기 전환과 부문·기수 필터 5곳은 알약 모양 그대로 둠.
 - 2026-12-08: 6절 출처 줄을 서류 평가 앱 `main` bd1db6e 기준으로 다시 맞춤(#115). 이름 말풍선 출처가 관리자 콘솔 파일 줄을 가리키던 것을 서류 평가 앱 파일 줄로 고침.

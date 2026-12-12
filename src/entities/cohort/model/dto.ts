@@ -5,6 +5,7 @@
  */
 import type { WeekStatus } from '@/entities/attendance/model/week';
 import type { ClubMemberStatus } from '@/entities/club-member/model/types';
+import type { Track } from '@/entities/track/model/track';
 
 /** 반기에 등록된 출결 구분. BASE·ADV·STUDY는 그 반기의 팀, EVENT는 그 반기의 행사가 있으면 등록된 것이다. */
 export type SemesterAttendanceKind = 'BASE' | 'ADV' | 'STUDY' | 'EVENT';
@@ -126,9 +127,9 @@ export interface RosterEntryDto {
   userId: string;
   name: string;
   term: number;
-  track: string;
+  track: Track;
   /** 병행 부문(동아리원 명단의 값). 병행하지 않으면 null. */
-  parallelTrack: string | null;
+  parallelTrack: Track | null;
   kind: RosterKind;
   /** 동아리원 활동 상태(활동·수료·미수료·탈동). */
   memberStatus: ClubMemberStatus;
