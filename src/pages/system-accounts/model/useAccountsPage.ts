@@ -11,7 +11,7 @@ import { passwordResetBlockReasonOf } from '@/entities/admin-account/model/passw
 import type { AccountHolder, AdminAccount } from '@/entities/admin-account/model/types';
 import type { ClubMember } from '@/entities/club-member/model/types';
 import { buildAccountDelivery } from '@/features/account-delivery/model/accountDeliveryMessages';
-import { ApiError } from '@/shared/api/apiError';
+import { isApiError } from '@/shared/api/apiError';
 import { PAGE_LABELS } from '@/shared/config/pageLabels';
 import { alertApiError } from '@/shared/lib/alertApiError';
 
@@ -122,7 +122,7 @@ export function useAccountsPage(): AccountsPageState {
   const [delivery, setDelivery] = useState<Delivery | null>(null);
 
   /** 그룹 리더(HOST) 세션이면 /admin/accounts/me가 403이다. 이 화면은 운영진 계정 전용이다. */
-  const isForbidden = !data && error instanceof ApiError && error.status === HTTP_FORBIDDEN;
+  const isForbidden = !data && isApiError(error, { status: HTTP_FORBIDDEN });
 
   /** 읽은 데이터에서 화면이 쓰는 값과 처리 함수를 만든다. */
   const derive = (loaded: AdminConsoleData): AccountsPageDerived => {

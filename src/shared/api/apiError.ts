@@ -12,3 +12,14 @@ export class ApiError extends Error {
     this.code = code;
   }
 }
+
+/** 받은 값이 `ApiError`인지 판별한다. `status`·`code`를 주면 그 값과도 같은지 확인한다. */
+export function isApiError(
+  error: unknown,
+  opts?: { status?: number; code?: string },
+): error is ApiError {
+  if (!(error instanceof ApiError)) return false;
+  if (opts?.status !== undefined && error.status !== opts.status) return false;
+  if (opts?.code !== undefined && error.code !== opts.code) return false;
+  return true;
+}
