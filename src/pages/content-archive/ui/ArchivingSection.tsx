@@ -15,7 +15,7 @@ import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { Pagination } from '@/shared/ui/Pagination';
 import { TABLE_BOX } from '@/shared/ui/systemStyles';
-import { Toast, type ToastMessage } from '@/shared/ui/Toast';
+import { useToast } from '@/shared/ui/useToast';
 
 import { ARCHIVE_TYPES, TRACK_FILTER_OPTIONS, type ArchiveType } from '../model/archiveForm';
 import { ArchiveCard } from './ArchiveCard';
@@ -50,7 +50,7 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
   const [editor, setEditor] = useState<EditorState>(null);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const { showToast, closeToast, toastNode } = useToast();
   const [shownType, setShownType] = useState(type);
   const [shown, setShown] = useState<ArchivePage | null>(null);
 
@@ -96,13 +96,13 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
 
   /** 다른 항목을 열면 앞 저장 알림을 지운다. 남아 있으면 지금 연 항목이 저장된 것처럼 읽힌다. */
   function openEditor(item: ArchiveItem | null) {
-    setToast(null);
+    closeToast();
     setEditor({ item });
   }
 
   function handleEditorDone(message: string) {
     setEditor(null);
-    setToast({ id: Date.now(), message, tone: 'success' });
+    showToast(message);
     archives.reload();
     terms.reload();
   }
@@ -199,7 +199,7 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
         />
       )}
 
-      <Toast toast={toast} onClose={() => setToast(null)} />
+      {toastNode}
     </div>
   );
 }

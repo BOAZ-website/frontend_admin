@@ -58,6 +58,8 @@ import { buildWeekSubmission, countUnmarked, submissionKey } from '../model/week
 import { BRAND_SELECTED, MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { Tooltip } from '@/shared/ui/Tooltip';
+import { alertApiError } from '@/shared/lib/alertApiError';
+import { useToast } from '@/shared/ui/useToast';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { PdfPreviewModal } from '@/shared/ui/PdfPreviewModal';
 import { DateTextInput } from '@/shared/ui/DateTextInput';
@@ -162,7 +164,6 @@ const TERM_PERIOD_ITEMS = [
   { id: 'VACATION', label: '방학' },
   { id: 'SEMESTER', label: '학기' },
 ] as const;
-const SUBMIT_TOAST_DURATION_MS = 3000;
 const NO_WEEK_DATES: Readonly<Record<number, string>> = {};
 
 const CATEGORY_CONFIG: Record<
@@ -470,15 +471,7 @@ export function InternalCategoryAttendancePage({
   const [isSubmittingWeek, setIsSubmittingWeek] = useState(false);
   // 제출한 주차를 다시 고칠 때 켜지는 수정 모드(비고 옆 수정 아이콘). 수정 완료 시 다시 제출한다.
   const [editingWeekKey, setEditingWeekKey] = useState<string | null>(null);
-  const [submitToast, setSubmitToast] = useState<{ message: string; isError: boolean } | null>(
-    null,
-  );
-
-  useEffect(() => {
-    if (!submitToast) return;
-    const timer = window.setTimeout(() => setSubmitToast(null), SUBMIT_TOAST_DURATION_MS);
-    return () => window.clearTimeout(timer);
-  }, [submitToast]);
+  const { showToast, toastNode } = useToast();
 
   // 주차 진행 상태는 고른 기수의 반기 값(DB)을 따른다. 지난 기수는 모든 주차가 끝난 상태로 보여 주고 수정할 수 없다.
   const viewWeeks = weeksByCohort?.[viewCohort] ?? weeksProp;
@@ -759,10 +752,7 @@ export function InternalCategoryAttendancePage({
   const [showCreateAttendanceModal, setShowCreateAttendanceModal] = useState(false);
   const [showCreateAdvModal, setShowCreateAdvModal] = useState(false);
   const notifyCreated = (cohort: number, what: string) => {
-    setSubmitToast({
-      message: `${cohortLabelOf(cohortLabels, cohort)} 반기에 ${what}을 만들었습니다.`,
-      isError: false,
-    });
+    showToast(`${cohortLabelOf(cohortLabels, cohort)} 반기에 ${what}을 만들었습니다.`);
   };
 
   // 현재(진행 중) 주차 제출: 그 팀·주차의 상태값을 서버로 보내고, 성공하면 제출 완료로 바꾼다.
@@ -789,17 +779,13 @@ export function InternalCategoryAttendancePage({
       const result = await submitWeekAttendance(submission);
       onSubmitWeek?.(selectedTeam.id, selectedWeek, result.submittedAt);
       setEditingWeekKey(null);
-      setSubmitToast({
-        message: wasEditing
+      showToast(
+        wasEditing
           ? `${selectedWeek}주차 수정 내용이 제출되었습니다.`
           : `${selectedWeek}주차 출결이 제출되었습니다.`,
-        isError: false,
-      });
-    } catch {
-      setSubmitToast({
-        message: '출결을 제출하지 못했습니다. 잠시 후 다시 시도해 주세요.',
-        isError: true,
-      });
+      );
+    } catch (error) {
+      alertApiError(error);
     } finally {
       setIsSubmittingWeek(false);
     }
@@ -5004,22 +4990,7 @@ export function InternalCategoryAttendancePage({
         )}
       </div>
 
-      {submitToast && (
-        <div
-          key={submitToast.isError ? 'error' : 'success'}
-          role={submitToast.isError ? 'alert' : 'status'}
-          className={`fixed right-6 top-20 z-70 flex max-w-sm items-center gap-2 rounded-md border px-4 py-3 text-sm font-normal shadow-xl ${
-            submitToast.isError
-              ? 'border-slate-200 bg-white text-red-600'
-              : 'border-slate-700 bg-slate-900 text-white'
-          }`}
-        >
-          {!submitToast.isError && (
-            <Check size={15} strokeWidth={2.5} className="shrink-0 text-white" aria-hidden="true" />
-          )}
-          <span>{submitToast.message}</span>
-        </div>
-      )}
+      {toastNode}
 
       {/* ─── Modal: BASE 출결 생성 (트랙 선택 → DB 회원 선택) ─── */}
       {showCreateAttendanceModal && category === 'SESSION' && (

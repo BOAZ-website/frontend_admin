@@ -41,6 +41,7 @@ import { PdfPreviewModal } from '@/shared/ui/PdfPreviewModal';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
+import { useToast } from '@/shared/ui/useToast';
 import {
   getCurrentTrackLabel,
   getTrackLabel,
@@ -135,7 +136,6 @@ const ATTEND_STATUS_STYLES: Record<AttendanceStatus, { active: string; inactive:
 /** 마감된 주차의 출결 수정 버튼에 마우스를 올리면 보이는 이유. */
 const CLOSED_WEEK_REASON =
   '마감된 출결은 수정할 수 없습니다. 수정이 필요하면 운영지원팀에 문의해 주세요.';
-const PDF_TOAST_DURATION_MS = 3000;
 
 /** 비고 머리글 오른쪽에 수정·저장 아이콘 버튼을 놓는 자리. 버튼은 이 안에서 공용 말풍선(Tooltip)으로 감싼다. */
 const EDIT_ICON_SLOT_CLASS = 'absolute right-2 top-1/2 z-10 -translate-y-1/2';
@@ -280,14 +280,7 @@ export function InputPage({
   // 아직 오지 않은(진행 예정) 주차도 미리 입력할 수 있다. 제출은 세션이 열린 뒤에 한다.
   const isInputWeek = isOpenWeek || isFutureWeek;
   const [isEditing, setIsEditing] = useState(false);
-  const [isPdfToastOpen, setIsPdfToastOpen] = useState(false);
-  useEffect(() => {
-    if (!isPdfToastOpen) {
-      return;
-    }
-    const timer = window.setTimeout(() => setIsPdfToastOpen(false), PDF_TOAST_DURATION_MS);
-    return () => window.clearTimeout(timer);
-  }, [isPdfToastOpen]);
+  const { showToast, toastNode } = useToast();
 
   // ADV 탭 전환 또는 방학/학기 변경 시 주차 동기화
   useEffect(() => {
@@ -834,7 +827,7 @@ export function InputPage({
       name: file.name,
       size: formatFileSize(file.size),
     });
-    setIsPdfToastOpen(true);
+    showToast('PDF 첨부가 완료되었습니다.');
   }
 
   function handleRemovePdf() {
@@ -1931,15 +1924,7 @@ export function InputPage({
         </div>
       )}
 
-      {isPdfToastOpen && (
-        <div
-          role="status"
-          className="fixed right-6 top-20 z-70 flex max-w-sm items-center gap-2 rounded-md border border-slate-700 bg-slate-900 px-4 py-3 text-sm font-normal text-white shadow-xl"
-        >
-          <Check size={15} strokeWidth={2.5} className="shrink-0 text-white" aria-hidden="true" />
-          <span>PDF 첨부가 완료되었습니다.</span>
-        </div>
-      )}
+      {toastNode}
 
       {pdfPreview && (
         <PdfPreviewModal

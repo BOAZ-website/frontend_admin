@@ -7,6 +7,8 @@ export interface ToastMessage {
   id: number;
   message: string;
   tone: 'success' | 'error';
+  /** 알림 안의 단추(예: 삭제 되돌리기). 있으면 누를 시간을 주려고 더 오래 둔다. */
+  action?: { label: string; onClick: () => void };
 }
 
 interface ToastProps {
@@ -15,6 +17,7 @@ interface ToastProps {
 }
 
 const TOAST_DURATION_MS = 3000;
+const TOAST_WITH_ACTION_DURATION_MS = 5000;
 
 // 실패는 흰 바탕에 빨간 글자(red-600, 대비 약 4.8:1)로 성공(어두운 상자)과 구분한다. role도 alert로 달라 화면 읽기 프로그램에 바로 알린다.
 const TONE_CLASS: Record<ToastMessage['tone'], string> = {
@@ -36,7 +39,10 @@ export function Toast({ toast, onClose }: ToastProps) {
   useEffect(() => {
     // 오류 알림은 놓치지 않게 자동으로 닫지 않는다. 닫기 버튼으로만 닫는다.
     if (!toast || toast.tone === 'error') return;
-    const timer = setTimeout(() => onCloseRef.current(), TOAST_DURATION_MS);
+    const timer = setTimeout(
+      () => onCloseRef.current(),
+      toast.action ? TOAST_WITH_ACTION_DURATION_MS : TOAST_DURATION_MS,
+    );
     return () => clearTimeout(timer);
   }, [toast]);
 
@@ -59,7 +65,18 @@ export function Toast({ toast, onClose }: ToastProps) {
           </button>
         </div>
       ) : (
-        toast.message
+        <div className="flex items-center gap-3">
+          <span>{toast.message}</span>
+          {toast.action && (
+            <button
+              type="button"
+              onClick={toast.action.onClick}
+              className="cursor-pointer rounded-sm px-2 py-1 text-xs font-semibold text-white underline underline-offset-2 hover:bg-white/10"
+            >
+              {toast.action.label}
+            </button>
+          )}
+        </div>
       )}
     </div>,
     document.body,
