@@ -21,7 +21,7 @@ import { SystemAccountsPage } from '@/pages/system-accounts/ui/SystemAccountsPag
 import { SemesterManagementPage } from '@/pages/system-semesters/ui/SemesterManagementPage';
 import { LoginScreen } from '@/widgets/login-modal/ui/LoginScreen';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
-import { ApiError } from '@/shared/api/apiError';
+import { isApiError } from '@/shared/api/apiError';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { ClearFieldButton } from '@/shared/ui/field/ClearFieldButton';
 import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityButton';
@@ -47,6 +47,7 @@ import type { ActivePage } from '@/shared/config/activePage';
 import { isActivePage, PAGE_LABELS } from '@/shared/config/pageLabels';
 import { IS_DEV_ACCOUNTS_ENABLED } from '@/shared/config/devAccounts';
 import { confirmLeave } from '@/shared/lib/leaveGuard';
+import { formatApiError } from '@/shared/lib/formatApiError';
 import type { Track } from '@/entities/track/model/track';
 
 const NO_TEAMS: StudyTeamInfo[] = [];
@@ -530,11 +531,9 @@ export default function App() {
       setIsSavingMyPw(false);
       if (sessionRef.current !== requestSession) return;
       setMyPwInvalidIds(
-        error instanceof ApiError && error.code === 'INVALID_CURRENT_PASSWORD'
-          ? ['my-current-pw']
-          : [],
+        isApiError(error, { code: 'INVALID_CURRENT_PASSWORD' }) ? ['my-current-pw'] : [],
       );
-      setMyPwError(error instanceof Error ? error.message : '비밀번호를 바꾸지 못했습니다.');
+      setMyPwError(formatApiError(error));
       return;
     }
     setIsSavingMyPw(false);
@@ -1042,7 +1041,7 @@ export default function App() {
                     <p
                       id="my-pw-error"
                       role="alert"
-                      className="[grid-area:1/1] text-xs leading-4 break-keep text-red-600"
+                      className="[grid-area:1/1] text-xs leading-4 break-keep whitespace-pre-line text-red-600"
                     >
                       {myPwError}
                     </p>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { TRACK_IMAGE } from '@/entities/user/model/trackImage';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
-import { Toast, type ToastMessage } from '@/shared/ui/Toast';
+import { useToast } from '@/shared/ui/useToast';
 
 import {
   DEFAULT_REVIEW_QUERY,
@@ -96,7 +96,7 @@ export function EvaluationManagePage({
   const [isSaving, setIsSaving] = useState(false);
   // 진행 중인 개인 평가 저장. 끝나면 null이다.
   const savingRef = useRef<Promise<boolean> | null>(null);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const { showToast, toastNode } = useToast();
   const isDraftDirty = selectedApplicant !== null && isDraftChanged(draft, savedDraft);
   const draftErrors = showDraftErrors ? validateMyEvaluation(draft) : {};
   // 내 평가(REC-ADMIN-16)를 읽는 중인지와 실패 오류. 늦게 온 옛 응답은 openRequestRef로 버린다.
@@ -177,9 +177,6 @@ export function EvaluationManagePage({
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [isDraftDirty]);
-
-  const showToast = (message: string, tone: ToastMessage['tone']) =>
-    setToast({ id: Date.now(), message, tone });
 
   // 평가 화면을 열고 내 평가(REC-ADMIN-16)를 읽어 폼을 채운다. 없으면(null) 빈 폼으로 둔다.
   async function handleOpenModal(
@@ -279,7 +276,7 @@ export function EvaluationManagePage({
       setSelectedApplicant(updatedApplicant);
       setSavedDraft(draft);
       setShowDraftErrors(false);
-      showToast('평가가 저장되었습니다.', 'success');
+      showToast('평가가 저장되었습니다.');
       setStatusRefreshKey((key) => key + 1);
       return true;
     } catch (error) {
@@ -300,7 +297,7 @@ export function EvaluationManagePage({
   ): Promise<boolean> {
     try {
       await updateFinalDecision(applicant.id, decision);
-      showToast(FINAL_DECISION_SAVED_MESSAGE, 'success');
+      showToast(FINAL_DECISION_SAVED_MESSAGE);
       return true;
     } catch (error) {
       const notice = finalDecisionFailureNoticeOf(error, applicant.status);
@@ -309,7 +306,6 @@ export function EvaluationManagePage({
     }
   }
 
-  const toastNode = <Toast toast={toast} onClose={() => setToast(null)} />;
   if (selectedApplicant)
     return (
       <>

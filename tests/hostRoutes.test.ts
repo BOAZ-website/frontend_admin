@@ -275,7 +275,7 @@ test('비밀번호 초기화: 운영지원팀에게는 없는 계정도 운영�
   expectApiError(
     () => call('PATCH', '/api/v1/admin/accounts/9999/password', { new_password: 'x' }),
     403,
-    'FORBIDDEN',
+    'ACCESS_DENIED',
   );
 });
 
