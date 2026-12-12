@@ -46,7 +46,7 @@ const SEMESTER_PATTERN = /^\d{2}-[12]$/;
 function dateOf(body: Body, key: string): string | undefined {
   const value = optionalString(body, key);
   if (value !== undefined && !DATE_PATTERN.test(value)) {
-    throw new ApiError(400, 'BAD_REQUEST', `${key} 값은 YYYY-MM-DD 형식이어야 합니다.`);
+    throw new ApiError(400, 'INVALID_INPUT_VALUE', `${key} 값은 YYYY-MM-DD 형식이어야 합니다.`);
   }
   return value;
 }
@@ -55,7 +55,11 @@ function termsOf(body: Body, key: string): number[] | undefined {
   const value = body[key];
   if (value === undefined || value === null) return undefined;
   if (!Array.isArray(value) || value.some((item) => !Number.isInteger(item) || item <= 0)) {
-    throw new ApiError(400, 'BAD_REQUEST', `${key} 값은 기수(양의 정수) 배열이어야 합니다.`);
+    throw new ApiError(
+      400,
+      'INVALID_INPUT_VALUE',
+      `${key} 값은 기수(양의 정수) 배열이어야 합니다.`,
+    );
   }
   return [...new Set(value as number[])];
 }
@@ -69,7 +73,7 @@ function writeMemberTerms(db: Database, cohort: number, terms: readonly number[]
 
 function semesterOrThrow(db: Database, cohort: number): SemesterDto {
   const semester = semesterByCohort(db, cohort);
-  if (!semester) throw new ApiError(500, 'INTERNAL', '반기를 다시 읽지 못했습니다.');
+  if (!semester) throw new ApiError(500, 'INTERNAL_SERVER_ERROR', '반기를 다시 읽지 못했습니다.');
   return semester;
 }
 
@@ -126,10 +130,18 @@ export const commonRoutes: MockRoute[] = [
       const startDate = dateOf(input, 'startDate');
       const endDate = dateOf(input, 'endDate');
       if (!cohort || !startDate || !endDate) {
-        throw new ApiError(400, 'BAD_REQUEST', 'cohort, startDate, endDate 값이 필요합니다.');
+        throw new ApiError(
+          400,
+          'INVALID_INPUT_VALUE',
+          'cohort, startDate, endDate 값이 필요합니다.',
+        );
       }
       if (!SEMESTER_PATTERN.test(label)) {
-        throw new ApiError(400, 'BAD_REQUEST', 'semester 값은 YY-1 또는 YY-2 형식이어야 합니다.');
+        throw new ApiError(
+          400,
+          'INVALID_INPUT_VALUE',
+          'semester 값은 YY-1 또는 YY-2 형식이어야 합니다.',
+        );
       }
       insertSemester(db, {
         cohort,
@@ -162,7 +174,7 @@ export const commonRoutes: MockRoute[] = [
       if (optionalBoolean(input, 'isCurrent') === false) {
         throw new ApiError(
           400,
-          'BAD_REQUEST',
+          'INVALID_INPUT_VALUE',
           '현재 반기를 해제하려면 다른 반기를 현재 반기로 지정해 주세요.',
         );
       }

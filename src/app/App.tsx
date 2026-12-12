@@ -21,7 +21,9 @@ import { SystemAccountsPage } from '@/pages/system-accounts/ui/SystemAccountsPag
 import { SemesterManagementPage } from '@/pages/system-semesters/ui/SemesterManagementPage';
 import { LoginScreen } from '@/widgets/login-modal/ui/LoginScreen';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
-import { ApiError } from '@/shared/api/apiError';
+import { isApiError } from '@/shared/api/apiError';
+import { PASSWORD_HINT, validatePassword } from '@/shared/lib/inputFormat';
+import { FieldError } from '@/shared/ui/field/FieldError';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { ClearFieldButton } from '@/shared/ui/field/ClearFieldButton';
 import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityButton';
@@ -59,6 +61,8 @@ const MY_ACCOUNT_MENU_ROW =
 /** 내 계정 창의 비밀번호 입력칸. 테두리는 세 칸을 묶은 상자가 그린다. */
 const MY_PW_INPUT =
   'h-10 w-full bg-transparent py-0 pr-20 pl-3 text-sm text-slate-900 outline-none placeholder:text-slate-500';
+/** 새 비밀번호와 확인이 다를 때의 오류. 새 비밀번호를 고치면 이 오류만 지운다(다른 오류는 확인 칸을 고칠 때 지운다). */
+const MY_PW_MISMATCH_ERROR = '새 비밀번호와 비밀번호 확인이 일치하지 않습니다.';
 /** 내 계정 창의 소속 배지(팀, 부문). */
 const MY_ACCOUNT_BADGE =
   'shrink-0 rounded-full border border-slate-200 px-2 text-xs leading-5 font-normal text-slate-500';
@@ -354,9 +358,12 @@ export default function App() {
   const [myConfirmPw, setMyConfirmPw] = useState('');
   /** 글자로 보이게 켠 비밀번호 칸의 id. 칸마다 따로 켜고 끈다. */
   const [visibleMyPwIds, setVisibleMyPwIds] = useState<string[]>([]);
+  /** 서버가 거절한 오류(API 오류). 입력 검사 오류는 칸별로 myPwFieldErrors에 둔다. */
   const [myPwError, setMyPwError] = useState('');
-  /** 오류가 난 칸의 id(aria-invalid·빨간 표시). myPwError가 비어 있으면 쓰지 않으므로 오류를 지울 때 함께 비우지 않는다. */
+  /** 서버 오류가 난 칸의 id(aria-invalid·빨간 표시). myPwError가 비어 있으면 쓰지 않으므로 오류를 지울 때 함께 비우지 않는다. */
   const [myPwInvalidIds, setMyPwInvalidIds] = useState<string[]>([]);
+  /** 저장을 눌렀을 때 화면이 찾은 입력 오류(칸 id → 문구). 그 칸을 고칠 때만 지운다. */
+  const [myPwFieldErrors, setMyPwFieldErrors] = useState<Partial<Record<string, string>>>({});
   const [isSavingMyPw, setIsSavingMyPw] = useState(false);
   /** 내 계정 창의 비밀번호 변경 칸을 펼쳤는지. 처음에는 접어 두고 "비밀번호 변경" 글자 버튼으로 연다. */
   const [isMyPwOpen, setIsMyPwOpen] = useState(false);
@@ -377,6 +384,7 @@ export default function App() {
   const myTrackImage = trackImageOf(myAccount?.track);
   /** 비밀번호 "변경" 버튼 색. 프로필 캐릭터처럼 부문마다 다르다. */
   const myTrackButtonClass = trackButtonClassOf(myAccount?.track);
+  const hasMyPwFieldError = Object.values(myPwFieldErrors).some(Boolean);
   /** 이름 옆 소속(서비스운영팀, 기획팀, 그룹 리더 등). 등급 코드 대신 보인다. */
   const myTitle = session ? roleTitleOf(session) : null;
   // 로그인하면 한 번 읽어 상단바 이름 앞 부문 캐릭터에 쓰고, 내 계정 창을 열 때마다 다시 읽는다.
@@ -462,6 +470,7 @@ export default function App() {
     setMyNewPw('');
     setMyConfirmPw('');
     setMyPwError('');
+    setMyPwFieldErrors({});
     setVisibleMyPwIds([]);
   }
 
@@ -502,22 +511,23 @@ export default function App() {
     setMyPwError('');
     if (!session) return;
     const requestSession = session;
-    if (!myCurrentPw.trim() || !myNewPw.trim() || !myConfirmPw.trim()) {
-      setMyPwInvalidIds(
-        [
-          ['my-current-pw', myCurrentPw],
-          ['my-new-pw', myNewPw],
-          ['my-confirm-pw', myConfirmPw],
-        ]
-          .filter(([, value]) => !value.trim())
-          .map(([id]) => id),
-      );
-      setMyPwError('모든 항목을 입력해 주세요.');
-      return;
+    // 현재 비밀번호는 빈 값만 막고(예전 비밀번호는 규칙 이전의 것일 수 있다), 새 비밀번호는 규칙까지 검사한다.
+    // 비밀번호는 앞뒤 공백도 그대로 검사하고 보낸다.
+    const found: Partial<Record<string, string>> = {};
+    if (!myCurrentPw) found['my-current-pw'] = '현재 비밀번호를 입력해 주세요.';
+    if (!myNewPw) found['my-new-pw'] = '새 비밀번호를 입력해 주세요.';
+    else {
+      const ruleError = validatePassword(myNewPw);
+      if (ruleError) found['my-new-pw'] = ruleError;
     }
-    if (myNewPw !== myConfirmPw) {
-      setMyPwInvalidIds(['my-confirm-pw']);
-      setMyPwError('새 비밀번호와 비밀번호 확인이 일치하지 않습니다.');
+    if (!myConfirmPw) found['my-confirm-pw'] = '새 비밀번호 확인을 입력해 주세요.';
+    else if (myNewPw !== myConfirmPw) {
+      found['my-confirm-pw'] = MY_PW_MISMATCH_ERROR;
+    }
+    setMyPwFieldErrors(found);
+    const firstInvalidId = ['my-current-pw', 'my-new-pw', 'my-confirm-pw'].find((id) => found[id]);
+    if (firstInvalidId) {
+      document.getElementById(firstInvalidId)?.focus();
       return;
     }
     setIsSavingMyPw(true);
@@ -530,9 +540,7 @@ export default function App() {
       setIsSavingMyPw(false);
       if (sessionRef.current !== requestSession) return;
       setMyPwInvalidIds(
-        error instanceof ApiError && error.code === 'INVALID_CURRENT_PASSWORD'
-          ? ['my-current-pw']
-          : [],
+        isApiError(error, { code: 'INVALID_CURRENT_PASSWORD' }) ? ['my-current-pw'] : [],
       );
       setMyPwError(error instanceof Error ? error.message : '비밀번호를 바꾸지 못했습니다.');
       return;
@@ -937,7 +945,9 @@ export default function App() {
                   }}
                 >
                   {/* 세 칸을 테두리 하나로 묶고 가로선으로 나눈다. 칸 이름은 안내 글자(placeholder)로 보이고, 화면 읽기용 라벨은 숨긴다. */}
-                  <div className="divide-y divide-slate-200 overflow-hidden rounded-sm border border-slate-500 bg-white transition-colors focus-within:border-slate-700">
+                  <div
+                    className={`divide-y divide-slate-200 overflow-hidden rounded-sm border bg-white transition-colors ${hasMyPwFieldError || (myPwError && myPwInvalidIds.length > 0) ? 'border-red-600' : 'border-slate-500 focus-within:border-slate-700'}`}
+                  >
                     {[
                       {
                         id: 'my-current-pw',
@@ -954,7 +964,7 @@ export default function App() {
                         onChange: setMyNewPw,
                         // 'new-password'면 크롬이 누르자마자 비밀번호 생성을 띄운다. 끄려고 off를 쓴다.
                         autoComplete: 'off',
-                        // 백엔드 ADMIN-06의 비밀번호 규칙 안내(상자 아래 문구)를 이 칸에 연결한다. 검사는 #94에서 붙인다.
+                        // 백엔드 ADMIN-06의 비밀번호 규칙 안내(상자 아래 문구)를 이 칸에 연결한다.
                         hint: true,
                       },
                       {
@@ -970,82 +980,101 @@ export default function App() {
                       // 오류가 난 칸은 옅은 빨간 바탕과 왼쪽 빨간 줄로 표시한다(바탕만으로는 흰 바탕과 잘 구분되지 않는다).
                       <div
                         key={field.id}
-                        className={`relative ${myPwError && myPwInvalidIds.includes(field.id) ? 'bg-red-50 shadow-[inset_3px_0_0_var(--color-red-500)]' : ''}`}
+                        className={`relative ${myPwFieldErrors[field.id] || (myPwError && myPwInvalidIds.includes(field.id)) ? 'bg-red-50 shadow-[inset_3px_0_0_var(--color-red-500)]' : ''}`}
                       >
                         <label htmlFor={field.id} className="sr-only">
                           {field.label}
                         </label>
-                        <input
-                          id={field.id}
-                          type={visibleMyPwIds.includes(field.id) ? 'text' : 'password'}
-                          autoComplete={field.autoComplete}
-                          value={field.value}
-                          onChange={(event) => {
-                            field.onChange(event.target.value);
-                            // 다시 입력하기 시작하면 오류 표시를 지운다.
-                            setMyPwError('');
-                          }}
-                          // 칸을 누르기만 해도 오류 표시를 지운다(고치러 들어왔다는 뜻이다).
-                          onFocus={() => setMyPwError('')}
-                          aria-invalid={myPwError !== '' && myPwInvalidIds.includes(field.id)}
-                          placeholder={field.label}
-                          aria-describedby={
-                            [
-                              field.hint && 'my-new-pw-hint',
-                              myPwError && myPwInvalidIds.includes(field.id) && 'my-pw-error',
-                            ]
-                              .filter(Boolean)
-                              .join(' ') || undefined
-                          }
-                          // 펼치자마자 현재 비밀번호를 입력하게 첫 칸에 포커스를 둔다.
-                          autoFocus={field.id === 'my-current-pw'}
-                          className={MY_PW_INPUT}
-                        />
-                        <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center">
-                          <PasswordVisibilityButton
-                            isVisible={visibleMyPwIds.includes(field.id)}
-                            onToggle={() =>
-                              setVisibleMyPwIds((ids) =>
-                                ids.includes(field.id)
-                                  ? ids.filter((id) => id !== field.id)
-                                  : [...ids, field.id],
-                              )
+                        <div className="relative">
+                          <input
+                            id={field.id}
+                            type={visibleMyPwIds.includes(field.id) ? 'text' : 'password'}
+                            autoComplete={field.autoComplete}
+                            value={field.value}
+                            onChange={(event) => {
+                              field.onChange(event.target.value);
+                              // 그 칸을 고칠 때만 그 칸의 오류를 지운다. 칸에 포커스만 가서는 지우지 않아,
+                              // 화면 낭독기 사용자가 칸으로 돌아왔을 때 오류를 다시 들을 수 있다.
+                              setMyPwError('');
+                              setMyPwFieldErrors((prev) => ({
+                                ...prev,
+                                [field.id]: undefined,
+                                // 새 비밀번호를 고치면 예전 값과 비교한 "일치하지 않음" 오류는 낡은 것이라 함께 지운다.
+                                ...(field.id === 'my-new-pw' &&
+                                prev['my-confirm-pw'] === MY_PW_MISMATCH_ERROR
+                                  ? { 'my-confirm-pw': undefined }
+                                  : {}),
+                              }));
+                            }}
+                            aria-invalid={
+                              Boolean(myPwFieldErrors[field.id]) ||
+                              (myPwError !== '' && myPwInvalidIds.includes(field.id))
                             }
-                            controls={field.id}
-                            label={field.label}
+                            placeholder={field.label}
+                            aria-describedby={
+                              [
+                                field.hint && 'my-new-pw-hint',
+                                myPwFieldErrors[field.id] && `${field.id}-error`,
+                                myPwError && myPwInvalidIds.includes(field.id) && 'my-pw-error',
+                              ]
+                                .filter(Boolean)
+                                .join(' ') || undefined
+                            }
+                            // 펼치자마자 현재 비밀번호를 입력하게 첫 칸에 포커스를 둔다.
+                            autoFocus={field.id === 'my-current-pw'}
+                            className={MY_PW_INPUT}
                           />
-                          {field.value && (
-                            <ClearFieldButton
-                              label={`${field.label} 지우기`}
-                              onClear={() => {
-                                field.onChange('');
-                                document.getElementById(field.id)?.focus();
-                              }}
+                          <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center">
+                            <PasswordVisibilityButton
+                              isVisible={visibleMyPwIds.includes(field.id)}
+                              onToggle={() =>
+                                setVisibleMyPwIds((ids) =>
+                                  ids.includes(field.id)
+                                    ? ids.filter((id) => id !== field.id)
+                                    : [...ids, field.id],
+                                )
+                              }
+                              controls={field.id}
+                              label={field.label}
                             />
-                          )}
+                            {field.value && (
+                              <ClearFieldButton
+                                label={`${field.label} 지우기`}
+                                onClear={() => {
+                                  field.onChange('');
+                                  document.getElementById(field.id)?.focus();
+                                }}
+                              />
+                            )}
+                          </div>
                         </div>
+                        {myPwFieldErrors[field.id] && (
+                          <div className="px-3 pb-1.5">
+                            <FieldError
+                              id={`${field.id}-error`}
+                              error={myPwFieldErrors[field.id]}
+                            />
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
-                  {/* 상자 아래 한 줄. 평소에는 백엔드 ADMIN-06의 비밀번호 규칙을, 오류가 나면 같은 자리에 오류 문구를 보인다.
-                      줄이 늘지 않아 오류가 나도 아래 버튼이 밀리지 않는다. */}
-                  {/* 두 문구를 처음부터 함께 두고 하나만 보인다. 오류 영역(role="alert")이 늘 있어야 화면 낭독기가 바뀐 내용을 읽고,
-                      새 비밀번호 칸의 aria-describedby도 사라지지 않는 안내를 가리킨다. */}
-                  {/* 두 문구를 한 격자 칸에 겹쳐 둔다. 칸 높이는 더 긴 쪽을 따르므로 여러 줄 오류도 아래 버튼을 덮지 않는다. */}
+                  {/* 칸별 입력 오류는 각 칸 아래(위 상자 안)에 보인다. 여기는 평소 비밀번호 규칙 안내이고,
+                      서버가 거절한 오류(#93 예외)가 나면 같은 자리에 그 문구를 보인다. */}
+                  {/* 두 문구를 한 격자 칸에 겹쳐 둔다. 오류 영역(role="alert")이 늘 있어야 화면 낭독기가 바뀐 내용을 읽고,
+                      새 비밀번호 칸의 aria-describedby도 사라지지 않는 안내를 가리킨다. 칸 높이는 더 긴 쪽을 따라 아래 버튼을 덮지 않는다. */}
                   <div className="grid">
                     <p
                       id="my-new-pw-hint"
                       className={`[grid-area:1/1] text-xs leading-4 break-keep text-slate-500 ${myPwError ? 'invisible' : ''}`}
                     >
-                      새 비밀번호는 8자 이상, 영문·숫자·특수문자(!@#$%^&*) 포함
+                      {PASSWORD_HINT}
                     </p>
-                    <p
-                      id="my-pw-error"
-                      role="alert"
-                      className="[grid-area:1/1] text-xs leading-4 break-keep text-red-600"
-                    >
-                      {myPwError}
-                    </p>
+                    <div role="alert" className="[grid-area:1/1] break-keep">
+                      <p id="my-pw-error" className="text-xs leading-4 text-red-600">
+                        {myPwError}
+                      </p>
+                    </div>
                   </div>
                   {/* 취소·변경 두 버튼이 위 묶음 상자와 같은 폭을 반씩 나눈다. */}
                   <div className="grid grid-cols-2 gap-2 pt-1">

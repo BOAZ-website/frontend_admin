@@ -66,9 +66,13 @@ test('세션이 없으면 운영진 계정 API는 1번 계정으로 보지 않�
   expectApiError(
     () => router.dispatch(db, 'GET', '/api/v1/admin/accounts/me'),
     401,
-    'UNAUTHORIZED',
+    'TOKEN_NOT_FOUND',
   );
-  expectApiError(() => router.dispatch(db, 'GET', '/api/v1/admin/accounts'), 401, 'UNAUTHORIZED');
+  expectApiError(
+    () => router.dispatch(db, 'GET', '/api/v1/admin/accounts'),
+    401,
+    'TOKEN_NOT_FOUND',
+  );
 });
 
 test('계정 목록은 기본 권한 세트·맡은 그룹·예외·유효 권한을 함께 돌려준다', async () => {
@@ -91,7 +95,7 @@ test('계정 목록은 기본 권한 세트·맡은 그룹·예외·유효 권�
 test('로그인한 계정의 권한이 없으면 403을 돌려준다', async () => {
   const { call, loginAs } = await setup();
   loginAs(7); // 디자인팀(기타 운영진): 계정 목록 조회 권한 없음
-  expectApiError(() => call('GET', '/api/v1/admin/accounts'), 403, 'FORBIDDEN');
+  expectApiError(() => call('GET', '/api/v1/admin/accounts'), 403, 'ACCESS_DENIED');
   assert.equal(call<AdminAccount>('GET', '/api/v1/admin/accounts/me').id, 7);
 
   loginAs(5); // 서비스운영팀: 목록은 보지만 발급은 못 한다
@@ -222,6 +226,54 @@ test('본인 비밀번호는 현재 비밀번호가 맞아야 바뀐다', async 
   );
 });
 
+test('새 비밀번호가 규칙에 맞지 않으면 400 INVALID_INPUT_VALUE이고 비밀번호가 바뀌지 않는다', async () => {
+  const { call, loginAs } = await setup();
+  loginAs(7);
+  const change = (newPassword: string) =>
+    call('PATCH', '/api/v1/admin/accounts/7/password', {
+      current_password: 'Boaz!2026',
+      new_password: newPassword,
+    });
+
+  // 7자, 숫자 없음, 영문 없음, 특수문자 없음, 허용 목록 밖의 특수문자뿐
+  for (const value of ['Boaz!20', 'Boazboaz!', '12345678!', 'Boaz2026', 'Boaz2026~']) {
+    expectApiError(() => change(value), 400, 'INVALID_INPUT_VALUE');
+  }
+  // 앞뒤 공백은 지우지 않고 비밀번호의 일부로 받는다.
+  assert.deepEqual(change(' Boaz!2030 '), { status: 200, data: null });
+});
+
+test('새 운영진 지정·운영진 추가의 초기 비밀번호와 기존 운영진의 비밀번호 변경도 규칙을 검사한다', async () => {
+  const { db, call } = await setup();
+
+  expectApiError(
+    () =>
+      call('PUT', '/api/v1/admin/operators/u_28_11', {
+        teamName: '기획팀',
+        username: 'boaz_weak_1',
+        password: 'weakpw',
+      }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+  expectApiError(
+    () => call('POST', '/api/v1/admin/accounts', { ...NEW_ACCOUNT, password: 'weakpw' }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+  assert.equal(accountOf(call, 'u_28_11'), undefined);
+  assert.equal(clubRoleOf(db, 'u_28_11'), 'MEMBER');
+
+  // 기존 운영진은 비밀번호를 생략하면 바꾸지 않고, 보냈는데 규칙에 어긋나면 400이다.
+  call('PUT', '/api/v1/admin/operators/u_26_17', { teamName: '디자인팀' });
+  expectApiError(
+    () =>
+      call('PUT', '/api/v1/admin/operators/u_26_17', { teamName: '디자인팀', password: 'weak' }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+});
+
 test('운영진 계정의 이름·기수·부문은 회원 정보에서 오고, 회원 정보를 고치면 그대로 반영된다', async () => {
   const { db, call } = await setup();
   const [master] = call<AdminAccount[]>('GET', '/api/v1/admin/accounts');
@@ -271,7 +323,7 @@ test('역할·부서가 그대로인 수정은 저장하지 않아 권한 예외
 test('계정 생성·삭제 권한이 없으면 삭제는 403이다', async () => {
   const { call, loginAs } = await setup();
   loginAs(5); // 서비스운영팀: 계정 생성·삭제 권한 없음
-  expectApiError(() => call('DELETE', '/api/v1/admin/accounts/7'), 403, 'FORBIDDEN');
+  expectApiError(() => call('DELETE', '/api/v1/admin/accounts/7'), 403, 'ACCESS_DENIED');
 });
 
 test('"타 계정 정보 수정" 권한의 마지막 보유자는 삭제할 수 없다', async () => {
@@ -402,7 +454,7 @@ test('권한 저장은 없는 권한 키를 400으로, 권한 부여 권한이 �
   expectApiError(
     () => call('PUT', '/api/v1/admin/accounts/7/permissions', { permissions: [] }),
     403,
-    'FORBIDDEN',
+    'ACCESS_DENIED',
   );
 });
 
@@ -430,7 +482,7 @@ test('계정 통합 목록은 운영진 계정과 HOST 계정을 회원 단위�
   );
 
   loginAs(7); // 계정 목록 조회 권한 없음
-  expectApiError(() => call('GET', '/api/v1/admin/account-holders'), 403, 'FORBIDDEN');
+  expectApiError(() => call('GET', '/api/v1/admin/account-holders'), 403, 'ACCESS_DENIED');
 });
 
 test('모든 운영진 계정에는 아이디가 있다(시드 35~40번 포함)', async () => {
@@ -481,17 +533,17 @@ test('수정·비밀번호 변경은 권한을 먼저 확인해, 권한이 없�
   expectApiError(
     () => call('PATCH', '/api/v1/admin/accounts/6', { teamName: '기획팀' }),
     403,
-    'FORBIDDEN',
+    'ACCESS_DENIED',
   );
   expectApiError(
     () => call('PATCH', '/api/v1/admin/accounts/9999', { teamName: '기획팀' }),
     403,
-    'FORBIDDEN',
+    'ACCESS_DENIED',
   );
   expectApiError(
     () => call('PATCH', '/api/v1/admin/accounts/9999/password', { new_password: 'x' }),
     403,
-    'FORBIDDEN',
+    'ACCESS_DENIED',
   );
 
   loginAs(1); // 권한이 있으면 없는 계정은 404다.
@@ -572,6 +624,21 @@ test('새 운영진 지정에 아이디·초기 비밀번호가 없거나 하나
     'INCOMPLETE_CREDENTIALS',
   );
 
+  assert.equal(accountOf(call, 'u_28_11'), undefined);
+  assert.equal(clubRoleOf(db, 'u_28_11'), 'MEMBER');
+});
+
+test('새 운영진 지정에 255자를 넘거나 줄바꿈이 있는 아이디를 보내면 400 INVALID_INPUT_VALUE이고 운영진이 되지 않는다', async () => {
+  const { db, call } = await setup();
+  const assignWith = (username: string) =>
+    call('PUT', '/api/v1/admin/operators/u_28_11', {
+      teamName: '기획팀',
+      username,
+      password: 'Boaz!2027',
+    });
+  for (const username of ['a'.repeat(256), 'boaz\nx', 'boaz\rx']) {
+    expectApiError(() => assignWith(username), 400, 'INVALID_INPUT_VALUE');
+  }
   assert.equal(accountOf(call, 'u_28_11'), undefined);
   assert.equal(clubRoleOf(db, 'u_28_11'), 'MEMBER');
 });
@@ -712,7 +779,7 @@ test('운영진 지정은 서비스운영팀장(MASTER)을 빼지 못하고, 권
     () =>
       call('PUT', '/api/v1/admin/operators/u_28_11', { teamName: '기획팀', ...NEW_CREDENTIALS }),
     403,
-    'FORBIDDEN',
+    'ACCESS_DENIED',
   );
 });
 

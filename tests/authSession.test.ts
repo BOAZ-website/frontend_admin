@@ -219,6 +219,36 @@ test('로그인: 팀장이 바뀌어 정리된 HOST 계정은 401 INVALID_CREDEN
   expectApiError(() => login(HOST_C.username, HOST_C.password), 401, 'INVALID_CREDENTIALS');
 });
 
+test('비밀번호 앞뒤 공백: 공백이 든 비밀번호로 바꾼 뒤 같은 값으로 로그인하고 본인이 다시 바꿀 수 있다', async () => {
+  const { call, login } = await setup();
+  const path = `/api/v1/admin/accounts/${PLANNER.id}/password`;
+  const SPACED = ' Abcd1234! ';
+  login(PLANNER.username, PLANNER.password);
+
+  assert.deepEqual(
+    call('PATCH', path, { current_password: PLANNER.password, new_password: SPACED }),
+    {
+      status: 200,
+      data: null,
+    },
+  );
+  // 공백까지 비밀번호의 일부다. 로그인은 같은 값만 받고 공백을 지운 값은 401이다.
+  expectApiError(() => login(PLANNER.username, SPACED.trim()), 401, 'INVALID_CREDENTIALS');
+  assert.equal(login(PLANNER.username, SPACED).username, PLANNER.username);
+
+  // 현재 비밀번호 확인도 공백을 지우지 않고 비교한다.
+  expectApiError(
+    () => call('PATCH', path, { current_password: SPACED.trim(), new_password: 'Boaz!2031' }),
+    400,
+    'INVALID_CURRENT_PASSWORD',
+  );
+  assert.deepEqual(call('PATCH', path, { current_password: SPACED, new_password: 'Boaz!2031' }), {
+    status: 200,
+    data: null,
+  });
+  assert.equal(login(PLANNER.username, 'Boaz!2031').username, PLANNER.username);
+});
+
 // ── 세션과 감사 기록 수행자 ─────────────────────────────────────────────
 
 test('세션: 로그인한 운영진이 쓰면 감사 기록 수행자가 그 사람이다(1번 계정이 아니다)', async () => {
@@ -260,7 +290,7 @@ test('로그아웃하면 세션이 지워져 요청자가 없고(운영진 API 4
   call('POST', '/api/v1/auth/logout');
 
   // 1번 계정으로 보지 않는다. 운영진 계정 API는 401이고, 세션 없이 한 쓰기는 수행자가 비어 기록된다.
-  expectApiError(() => call('GET', '/api/v1/admin/accounts/me'), 401, 'UNAUTHORIZED');
+  expectApiError(() => call('GET', '/api/v1/admin/accounts/me'), 401, 'TOKEN_NOT_FOUND');
   write('통계학과');
   assert.equal(latestRow().actor_admin_id, null);
   assert.equal(latestRow().actor_role, null);

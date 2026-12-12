@@ -59,8 +59,11 @@ import {
   type Body,
   oneOf,
   optionalBoolean,
+  optionalNewPassword,
+  optionalPassword,
   optionalString,
   readBody,
+  requiredNewPassword,
   requiredString,
   stringArray,
 } from '../validate';
@@ -68,7 +71,7 @@ import {
 const badRequest = (code: string, message: string) => new ApiError(400, code, message);
 const conflict = (code: string, message: string) => new ApiError(409, code, message);
 
-// 아이디 형식(글자 종류·길이)과 비밀번호 규칙 검사는 실제 백엔드에 맡긴다. 임시 API는 빈 값과 아이디 중복만 거부한다.
+// 아이디는 형식을 제한하지 않아(백엔드 ADMIN-02) 빈 값과 중복만 거부한다. 새 비밀번호는 백엔드 규칙대로 검사한다(validate.ts).
 
 // ─── 요청자(임시 API 세션) ───
 /**
@@ -78,7 +81,7 @@ const conflict = (code: string, message: string) => new ApiError(409, code, mess
 export function actorOf(db: Database): AdminRow {
   const session = currentSession(db);
   const actor = session ? findAdminRow(db, session.adminId) : undefined;
-  if (!actor) throw new ApiError(401, 'UNAUTHORIZED', '로그인해 주세요.');
+  if (!actor) throw new ApiError(401, 'TOKEN_NOT_FOUND', '로그인해 주세요.');
   return actor;
 }
 
@@ -106,7 +109,7 @@ export function requireAny(db: Database, ...keys: string[]): AdminRow {
     const labels = keys
       .map((key) => PERMISSIONS.find((p) => p.key === key)?.label ?? key)
       .join(' 또는 ');
-    throw new ApiError(403, 'FORBIDDEN', `이 작업에는 "${labels}" 권한이 필요합니다.`);
+    throw new ApiError(403, 'ACCESS_DENIED', `이 작업에는 "${labels}" 권한이 필요합니다.`);
   }
   return actor;
 }
@@ -140,7 +143,7 @@ function requirePasswordWrite(db: Database, accountId: string) {
   if (target?.role !== 'HOST') {
     throw new ApiError(
       403,
-      'FORBIDDEN',
+      'ACCESS_DENIED',
       '운영진 계정의 비밀번호는 "타 계정 정보 수정" 권한이 있어야 재설정할 수 있습니다.',
     );
   }
@@ -257,8 +260,8 @@ interface Credentials {
  */
 function readCredentials(db: Database, data: Body): Credentials {
   const username = optionalString(data, 'username')?.trim() ?? '';
-  const password = optionalString(data, 'password') ?? '';
-  if (!username || !password) {
+  const password = optionalNewPassword(data, 'password');
+  if (!username || password === undefined) {
     throw badRequest('INCOMPLETE_CREDENTIALS', '아이디와 초기 비밀번호를 입력해 주세요.');
   }
   requireUnusedLoginUsername(db, username);
@@ -342,7 +345,7 @@ function updateOperator(
   }
   const nextUsername =
     usernameInput !== undefined && usernameInput !== row.username ? usernameInput : null;
-  const nextPassword = optionalString(data, 'password') || null;
+  const nextPassword = optionalNewPassword(data, 'password') ?? null;
   if (nextUsername !== null || nextPassword !== null) requireCredentialsEditable(actor, row);
   if (nextUsername !== null) requireUnusedLoginUsername(db, nextUsername);
 
@@ -418,7 +421,7 @@ const mockSessionSwitchRoute: MockRoute = {
     const data = readBody(body);
     if (typeof data.username === 'string') return restoreByUsername(db, data.username.trim());
     if (typeof data.accountId !== 'number') {
-      throw badRequest('BAD_REQUEST', 'username 또는 accountId(정수) 값이 필요합니다.');
+      throw badRequest('INVALID_INPUT_VALUE', 'username 또는 accountId(정수) 값이 필요합니다.');
     }
     const row = findAdminRow(db, data.accountId);
     if (!row) throw notFound('운영진 계정을 찾을 수 없습니다.');
@@ -549,7 +552,7 @@ export const adminAccountRoutes: MockRoute[] = [
 
       // 백엔드 ADMIN-06과 같은 snake_case 본문을 받는다.
       const data = readBody(body);
-      const newPassword = requiredString(data, 'new_password');
+      const newPassword = requiredNewPassword(data, 'new_password');
       if (!isSelf && target.role === 'MASTER') {
         throw badRequest(
           'CANNOT_MODIFY_MASTER_CREDENTIALS',
@@ -557,7 +560,7 @@ export const adminAccountRoutes: MockRoute[] = [
         );
       }
       if (isSelf) {
-        const currentPassword = optionalString(data, 'current_password');
+        const currentPassword = optionalPassword(data, 'current_password');
         if (!currentPassword) {
           throw badRequest('INVALID_INPUT_VALUE', '현재 비밀번호를 입력해 주세요.');
         }
