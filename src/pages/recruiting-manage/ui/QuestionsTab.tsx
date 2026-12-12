@@ -16,6 +16,7 @@ import { alertApiError } from '@/shared/lib/alertApiError';
 import { Btn } from '@/shared/ui/Btn';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
+import { FieldError } from '@/shared/ui/field/FieldError';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { FIELD_INPUT, FIELD_LABEL, ICON_BTN } from '@/shared/ui/systemStyles';
 import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
@@ -84,19 +85,31 @@ const newDraft = (category: QuestionCategory): QuestionDraft => ({
   isRequired: true,
 });
 
-/** 입력값을 검사한다. 라벨·순서 번호 중복은 서버가 막는다. */
-function draftProblem(draft: QuestionDraft): string | null {
-  if (!draft.label.trim()) return '문항 라벨을 입력해 주세요.';
-  if (!draft.content.trim()) return '문항 내용을 입력해 주세요.';
+type QuestionField = 'label' | 'content' | 'limitLength' | 'columns';
+type QuestionErrors = Partial<Record<QuestionField, string>>;
+
+/** 오류가 났을 때 포커스를 옮길 칸. 위에서 아래 순서다. 열 편집기는 안쪽 첫 입력(또는 추가 버튼)으로 간다. */
+const QUESTION_FIELD_SELECTORS: Record<QuestionField, string> = {
+  label: '#question-label',
+  content: '#question-content',
+  limitLength: '#question-limit',
+  columns: '#question-columns input, #question-columns button',
+};
+
+/** 입력값을 칸마다 검사한다. 틀린 칸이 없으면 빈 객체. 라벨·순서 번호 중복은 서버가 막는다. */
+function draftErrors(draft: QuestionDraft): QuestionErrors {
+  const errors: QuestionErrors = {};
+  if (!draft.label.trim()) errors.label = '문항 라벨을 입력해 주세요.';
+  if (!draft.content.trim()) errors.content = '문항 내용을 입력해 주세요.';
   if (draft.type === 'TEXT') {
     const limit = Number(draft.limitLength);
     if (!Number.isInteger(limit) || limit <= 0) {
-      return '글자 수 제한은 1 이상의 정수로 입력해 주세요.';
+      errors.limitLength = '글자 수 제한은 1 이상의 정수로 입력해 주세요.';
     }
   } else if (draft.columns.every((column) => !column.trim())) {
-    return '표 형식 문항에는 열이 하나 이상 있어야 합니다.';
+    errors.columns = '표 형식 문항에는 열이 하나 이상 있어야 합니다.';
   }
-  return null;
+  return errors;
 }
 
 /** 입력값을 서버로 보낼 문항 값으로 바꾼다. 유형에 맞는 값만 채운다. */
@@ -127,13 +140,18 @@ function NameListEditor({
   label,
   names,
   onChange,
+  id,
+  error,
 }: {
   label: string;
   names: string[];
   onChange: (names: string[]) => void;
+  /** 오류 문구가 있는 편집기만 준다. 포커스를 옮길 때 이 id로 찾고, 오류 문구는 `${id}-error`다. */
+  id?: string;
+  error?: string;
 }) {
   return (
-    <div className="space-y-2">
+    <div id={id} className="space-y-2">
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold text-slate-500">
           {label} ({names.length}개)
@@ -150,6 +168,8 @@ function NameListEditor({
               onChange(names.map((item, i) => (i === index ? event.target.value : item)))
             }
             aria-label={`${label} ${index + 1}`}
+            aria-invalid={Boolean(error)}
+            aria-describedby={id ? `${id}-error` : undefined}
             className={FIELD_INPUT}
           />
           <button
@@ -162,6 +182,7 @@ function NameListEditor({
           </button>
         </div>
       ))}
+      {id && <FieldError id={`${id}-error`} error={error} />}
     </div>
   );
 }
@@ -188,6 +209,7 @@ export function QuestionsTab({
   const [filter, setFilter] = useState<'ALL' | QuestionCategory>('ALL');
   const [draft, setDraft] = useState<QuestionDraft | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [errors, setErrors] = useState<QuestionErrors>({});
   const [busyId, setBusyId] = useState<number | null>(null);
   // 상태는 다음 렌더에 반영되므로, 같은 틱의 두 번째 클릭이 이동 요청 3개를 섞지 않게 바로 막는다.
   const busyRef = useRef(false);
@@ -196,11 +218,28 @@ export function QuestionsTab({
   const shown = questions.filter((q) => filter === 'ALL' || q.category === filter);
   const term = recruitments.find((r) => r.recruitment_id === recruitmentId)?.term ?? null;
 
+  /** 창을 열 때 지난번 오류 문구를 지운다. */
+  const openDraft = (next: QuestionDraft) => {
+    setErrors({});
+    setDraft(next);
+  };
+
+  /** 한 칸을 고치면 그 칸의 오류만 지운다. */
+  const edit = (field: QuestionField, patch: Partial<QuestionDraft>) => {
+    if (!draft) return;
+    setDraft({ ...draft, ...patch });
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
+
   const handleSave = async () => {
     if (!draft) return;
-    const problem = draftProblem(draft);
-    if (problem) {
-      window.alert(problem);
+    const found = draftErrors(draft);
+    setErrors(found);
+    const firstInvalid = (Object.keys(QUESTION_FIELD_SELECTORS) as QuestionField[]).find(
+      (field) => found[field],
+    );
+    if (firstInvalid) {
+      document.querySelector<HTMLElement>(QUESTION_FIELD_SELECTORS[firstInvalid])?.focus();
       return;
     }
     const orderNum =
@@ -290,7 +329,7 @@ export function QuestionsTab({
           )}
           <CreateButton
             label="새 문항 추가"
-            onClick={() => setDraft(newDraft(filter === 'ALL' ? 'COMMON' : filter))}
+            onClick={() => openDraft(newDraft(filter === 'ALL' ? 'COMMON' : filter))}
             disabled={state.questions === null || isBusy}
           />
         </div>
@@ -374,7 +413,7 @@ export function QuestionsTab({
               </button>
               <button
                 type="button"
-                onClick={() => setDraft(draftOf(question))}
+                onClick={() => openDraft(draftOf(question))}
                 disabled={isBusy}
                 aria-label={`${question.label} 수정`}
                 className={`${ICON_BTN} disabled:opacity-40`}
@@ -451,9 +490,12 @@ export function QuestionsTab({
                 id="question-label"
                 value={draft.label}
                 maxLength={LABEL_MAX_LENGTH}
-                onChange={(event) => setDraft({ ...draft, label: event.target.value })}
+                onChange={(event) => edit('label', { label: event.target.value })}
+                aria-invalid={Boolean(errors.label)}
+                aria-describedby="question-label-error"
                 className={FIELD_INPUT}
               />
+              <FieldError id="question-label-error" error={errors.label} />
             </div>
           </div>
           <div>
@@ -464,9 +506,12 @@ export function QuestionsTab({
               id="question-content"
               rows={3}
               value={draft.content}
-              onChange={(event) => setDraft({ ...draft, content: event.target.value })}
+              onChange={(event) => edit('content', { content: event.target.value })}
+              aria-invalid={Boolean(errors.content)}
+              aria-describedby="question-content-error"
               className={`${FIELD_INPUT} h-auto py-2`}
             />
+            <FieldError id="question-content-error" error={errors.content} />
           </div>
           <div>
             <label htmlFor="question-description" className={FIELD_LABEL}>
@@ -510,9 +555,12 @@ export function QuestionsTab({
                   type="number"
                   min={1}
                   value={draft.limitLength}
-                  onChange={(event) => setDraft({ ...draft, limitLength: event.target.value })}
+                  onChange={(event) => edit('limitLength', { limitLength: event.target.value })}
+                  aria-invalid={Boolean(errors.limitLength)}
+                  aria-describedby="question-limit-error"
                   className={FIELD_INPUT}
                 />
+                <FieldError id="question-limit-error" error={errors.limitLength} />
               </div>
             ) : (
               <label className="flex items-end gap-2 pb-2 text-xs font-semibold text-slate-700">
@@ -531,7 +579,9 @@ export function QuestionsTab({
               <NameListEditor
                 label="열"
                 names={draft.columns}
-                onChange={(columns) => setDraft({ ...draft, columns })}
+                onChange={(columns) => edit('columns', { columns })}
+                id="question-columns"
+                error={errors.columns}
               />
               <NameListEditor
                 label="행"

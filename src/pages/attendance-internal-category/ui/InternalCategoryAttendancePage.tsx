@@ -61,6 +61,7 @@ import { Tooltip } from '@/shared/ui/Tooltip';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { PdfPreviewModal } from '@/shared/ui/PdfPreviewModal';
 import { DateTextInput } from '@/shared/ui/DateTextInput';
+import { FieldError } from '@/shared/ui/field/FieldError';
 import {
   EMPTY_MEMBER_SELECTION,
   findLeader,
@@ -864,6 +865,7 @@ export function InternalCategoryAttendancePage({
     notifyCreated(cohort, `${getTrackLabel(track, cohort)} BASE 출결`);
   };
   const [newStudyName, setNewStudyName] = useState('');
+  const [newStudyNameError, setNewStudyNameError] = useState<string>();
   const [newStudySelection, setNewStudySelection] =
     useState<MemberSelection>(EMPTY_MEMBER_SELECTION);
   const [newStudyKind, setNewStudyKind] = useState<'MENTORING' | 'GENERAL'>('GENERAL');
@@ -873,6 +875,7 @@ export function InternalCategoryAttendancePage({
 
   const openCreateStudyModal = () => {
     setNewStudyName('');
+    setNewStudyNameError(undefined);
     setNewStudySelection(EMPTY_MEMBER_SELECTION);
     setNewStudyKind('GENERAL');
     setNewStudyTrack('ANALYSIS');
@@ -883,7 +886,8 @@ export function InternalCategoryAttendancePage({
   const handleCreateStudy = async () => {
     const name = newStudyName.trim();
     if (!name) {
-      alert('스터디명을 입력해 주세요.');
+      setNewStudyNameError('스터디명을 입력해 주세요.');
+      document.getElementById('new-study-name')?.focus();
       return;
     }
 
@@ -5111,12 +5115,19 @@ export function InternalCategoryAttendancePage({
                     )}
                   </div>
                   <input
+                    id="new-study-name"
                     value={newStudyName}
-                    onChange={(event) => setNewStudyName(event.target.value)}
+                    onChange={(event) => {
+                      setNewStudyName(event.target.value);
+                      setNewStudyNameError(undefined);
+                    }}
                     placeholder="예: 추천 시스템 논문 스터디"
                     autoFocus
+                    aria-invalid={Boolean(newStudyNameError)}
+                    aria-describedby="new-study-name-error"
                     className="w-full rounded-sm border border-slate-200 bg-slate-50 px-3 py-2 font-normal text-slate-900 outline-none transition-colors focus:bg-white"
                   />
+                  <FieldError id="new-study-name-error" error={newStudyNameError} />
                 </div>
 
                 <StudyMemberPicker

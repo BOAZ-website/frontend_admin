@@ -31,6 +31,7 @@ import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
 import { getTrackFilterLabel } from '@/entities/track/model/track';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
+import { FieldError } from '@/shared/ui/field/FieldError';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { Tooltip } from '@/shared/ui/Tooltip';
@@ -125,10 +126,9 @@ const MODAL_CONFIRM_BTN =
 const FIELD_LABEL = 'mb-1.5 block text-xs font-semibold text-slate-500';
 const FIELD_INPUT =
   'h-10 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-500 hover:border-slate-300';
-/** 형식이 틀린 입력칸(빨간 테두리)과 그 아래 고치는 방법 안내. */
+/** 형식이 틀린 입력칸(빨간 테두리). 아래 고치는 방법 안내는 FieldError가 보여 준다. */
 const FIELD_INPUT_ERROR =
   'h-10 w-full rounded-sm border border-red-600 bg-white px-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-500';
-const FIELD_ERROR = 'mt-1 text-xs font-normal text-red-600';
 
 /** 출결 버튼 하나의 너비(px). 모든 출결 버튼은 값과 상관없이 같은 크기다. */
 const STATUS_BTN_WIDTH = 64;
@@ -587,6 +587,8 @@ export function EventAttendanceManagePage({
   const [showQuickAddDrawer, setShowQuickAddDrawer] = useState(false);
   // 추가를 한 번 눌렀는지. 이름을 비워 둔 안내는 그 뒤부터 보여 준다(형식 오류는 입력하는 대로 보여 준다).
   const [hasTriedQuickAdd, setHasTriedQuickAdd] = useState(false);
+  /** 행사명을 비우고 저장하려던 행사의 id. 그 행사의 행사명이 여전히 비어 있는 동안만 오류를 보인다. */
+  const [titleErrorEventId, setTitleErrorEventId] = useState<string | null>(null);
   const [quickAdd, setQuickAdd] = useState({
     isExternal: false,
     name: '',
@@ -1741,6 +1743,12 @@ export function EventAttendanceManagePage({
     // 이름이 비었거나 형식이 틀린 칸이 있으면 추가하지 않는다(칸 아래에 빨갛게 고치는 방법을 보여 준다).
     if (!quickAdd.name.trim() || Object.keys(quickAddFieldErrors).length > 0) {
       setHasTriedQuickAdd(true);
+      const firstInvalidField = quickAdd.name.trim()
+        ? quickAddGridFields.find((cf) => quickAddFieldErrors[cf.id])
+        : undefined;
+      document
+        .getElementById(firstInvalidField ? `quick-add-${firstInvalidField.id}` : 'quick-add-name')
+        ?.focus();
       return;
     }
 
@@ -1994,12 +2002,16 @@ export function EventAttendanceManagePage({
     setEditingEvent({ ...e });
   }
 
+  const isTitleInvalid =
+    editingEvent !== null && titleErrorEventId === editingEvent.id && !editingEvent.title.trim();
+
   function handleSaveEvent() {
     if (!editingEvent) {
       return;
     }
     if (eventModalType !== 'COLUMNS_ONLY' && !editingEvent.title.trim()) {
-      alert('행사명을 입력하세요.');
+      setTitleErrorEventId(editingEvent.id);
+      document.getElementById('event-title')?.focus();
       return;
     }
 
@@ -3332,7 +3344,12 @@ export function EventAttendanceManagePage({
               <div className={quickAddActivityTermField ? 'grid grid-cols-2 gap-x-3' : ''}>
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-semibold text-slate-500">이름 *</label>
+                    <label
+                      htmlFor="quick-add-name"
+                      className="text-xs font-semibold text-slate-500"
+                    >
+                      이름 *
+                    </label>
                     {/* 외부 참석자는 컨퍼런스 1/2차형만 받는다. 외부인을 고르면 외부 참석자 양식(이름·출석·비고)으로 바뀐다. */}
                     {isConferenceEvent && (
                       <div
@@ -3369,13 +3386,17 @@ export function EventAttendanceManagePage({
                     )}
                   </div>
                   <input
+                    id="quick-add-name"
                     value={quickAdd.name}
                     onChange={(e) => setQuickAdd((prev) => ({ ...prev, name: e.target.value }))}
                     placeholder="예: 홍길동"
                     aria-invalid={Boolean(quickAddNameError)}
+                    aria-describedby={quickAddNameError ? 'quick-add-name-error' : undefined}
                     className={quickAddNameError ? FIELD_INPUT_ERROR : FIELD_INPUT}
                   />
-                  {quickAddNameError && <p className={FIELD_ERROR}>{quickAddNameError}</p>}
+                  {quickAddNameError && (
+                    <FieldError id="quick-add-name-error" error={quickAddNameError} />
+                  )}
                 </div>
                 {quickAddActivityTermField && (
                   <div>
@@ -3404,11 +3425,15 @@ export function EventAttendanceManagePage({
 
                     return (
                       <div key={cf.id} className={halfWidthIds.includes(cf.id) ? '' : 'col-span-2'}>
-                        <label className={FIELD_LABEL}>{cf.label}</label>
+                        <label htmlFor={`quick-add-${cf.id}`} className={FIELD_LABEL}>
+                          {cf.label}
+                        </label>
                         {isTermLabel(cf.label) ? (
                           // 기수는 직접 입력하거나, 표 위 기수 필터와 같은 선택지(행사 DB의 참가자 기수)에서 고른다.
                           // 숫자가 아닌 글자가 있으면 칸 아래에 빨갛게 안내하고 추가하지 않는다.
                           <ComboInput
+                            id={`quick-add-${cf.id}`}
+                            errorId={`quick-add-${cf.id}-error`}
                             ariaLabel={cf.label}
                             value={currentVal}
                             options={quickAddTermOptions}
@@ -3428,14 +3453,18 @@ export function EventAttendanceManagePage({
                           />
                         ) : (
                           <input
+                            id={`quick-add-${cf.id}`}
                             value={currentVal}
                             onChange={(e) => changeValue(e.target.value)}
                             placeholder={`${cf.label} 입력`}
                             aria-invalid={Boolean(fieldError)}
+                            aria-describedby={fieldError ? `quick-add-${cf.id}-error` : undefined}
                             className={fieldError ? FIELD_INPUT_ERROR : FIELD_INPUT}
                           />
                         )}
-                        {fieldError && <p className={FIELD_ERROR}>{fieldError}</p>}
+                        {fieldError && (
+                          <FieldError id={`quick-add-${cf.id}-error`} error={fieldError} />
+                        )}
                       </div>
                     );
                   })}
@@ -3572,16 +3601,24 @@ export function EventAttendanceManagePage({
               {(eventModalType === 'BASIC_INFO' || eventModalType === 'CREATE_FULL') && (
                 <div className="space-y-5">
                   <div>
-                    <label className={FIELD_LABEL}>행사명 *</label>
+                    <label htmlFor="event-title" className={FIELD_LABEL}>
+                      행사명 *
+                    </label>
                     <input
+                      id="event-title"
                       value={editingEvent.title}
                       onChange={(e) =>
                         setEditingEvent((prev) =>
                           prev ? { ...prev, title: e.target.value } : null,
                         )
                       }
-                      className={FIELD_INPUT}
+                      aria-invalid={isTitleInvalid}
+                      aria-describedby="event-title-error"
+                      className={isTitleInvalid ? FIELD_INPUT_ERROR : FIELD_INPUT}
                     />
+                    {isTitleInvalid && (
+                      <FieldError id="event-title-error" error="행사명을 입력해 주세요." />
+                    )}
                   </div>
 
                   {/* 일자·장소는 선택 입력이다. 입력한 것만 행사 목록에 보인다. */}

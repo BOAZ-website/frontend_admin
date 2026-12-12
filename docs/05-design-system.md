@@ -72,7 +72,7 @@ src/shared/ui/
 | 표 | `table/Table.tsx`, `table/DataTable.tsx` | 2 (반기 관리) | 그대로 | 일부 완료. 남은 8개 파일은 3절 |
 | 표 클래스 | `systemStyles.ts`의 `TABLE_BOX`·`TH_CLASS`·`TD_CLASS` | 8 | `table/`로 흡수 후 삭제 | 대기 |
 | 버튼 | `CreateButton.tsx`, `systemStyles.ts`의 `MODAL_CONFIRM_BTN`·`MODAL_CANCEL_BTN`·`ICON_BTN`·`FIELD_TEXT_BTN` | 5 / 10 / 8 / 2 / 5 | `button/` | 대기 |
-| 입력칸 | `systemStyles.ts`의 `FIELD_INPUT`, `DateTextInput.tsx`, `DatePickerField.tsx` | 8 / 2 / 1 | `field/` | 일부 완료. 칸 아래 오류 문구 `field/FieldError.tsx`를 추가하고 `FormField`가 씀. `ComboInput`·`DateTextInput`·`DatePickerField`·`SelectDropdown`이 `aria-invalid`·`aria-describedby`를 입력 요소에 붙임(#94). 입력칸 자체는 아직 옮기지 않음 |
+| 입력칸 | `systemStyles.ts`의 `FIELD_INPUT`, `DateTextInput.tsx`, `DatePickerField.tsx` | 8 / 2 / 1 | `field/` | 일부 완료. 칸 아래 오류 문구 `field/FieldError.tsx`를 추가하고 `FormField`가 씀. `ComboInput`·`DateTextInput`·`DatePickerField`·`SelectDropdown`이 `aria-invalid`·`aria-describedby`를 입력 요소에 붙임(#94). 입력칸 자체는 아직 옮기지 않음. 화면 적용: 행사 출결·스터디 생성·출결 규칙·리크루팅 공고·문항·후기·아카이빙 편집은 오류를 `FieldError`로 칸 아래에 띄우고 입력 요소에 `aria-invalid`·`aria-describedby`를 붙임(#198). 그 밖의 화면은 고칠 때 적용함 |
 | 드롭다운 | `SelectDropdown.tsx`, `FilterDropdown.tsx`(도구 줄 필터, 높이 40px) | 6 / 4 | `dropdown/` | 대기 |
 | 팝업 바탕 | `dialog/Dialog.tsx`·`dialog/dialogStyles.ts`(2026-11-23 추가), `modalStyles.ts`의 `MODAL_SURFACE`·`MODAL_PRIMARY_BTN`, `shared/lib/useDialogKeyboard.ts` | 1 / 10 / 1 / 9 | `dialog/` | 일부 완료. `Dialog` 추가, 내 계정 창과 로그인 창(로그인한 채 다시 여는 창)에 적용(#92). 나머지 팝업은 고칠 때 바꿈(04-code-style 기존 위반 목록). 확인·안내 창은 4절 |
 | 여러 개 고르기(체크박스 그룹) | `CheckListPopover.tsx` (Radix Popover + Checkbox) | 1 (반기 관리 휴강) | `checklist/` | 정함: 여러 개 고르는 목록은 이 조각만 씀 |

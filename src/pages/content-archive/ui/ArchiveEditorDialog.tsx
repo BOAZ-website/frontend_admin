@@ -9,6 +9,7 @@ import { isoDateOf } from '@/shared/lib/date';
 import { DatePickerField } from '@/shared/ui/DatePickerField';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
+import { FieldError } from '@/shared/ui/field/FieldError';
 import { FormField } from '@/shared/ui/field/FormField';
 import {
   EDIT_FIELD_LABEL,
@@ -35,6 +36,16 @@ import {
   type ArchiveFormErrors,
   type ArchiveType,
 } from '../model/archiveForm';
+
+/** 저장할 때 틀린 칸이 여럿이면 위에서 아래 순서로 첫 칸에 포커스를 둔다. [오류 키, 칸 id의 끝 이름] */
+const FOCUS_ORDER = [
+  ['title', 'title'],
+  ['term', 'term'],
+  ['track', 'track'],
+  ['contentDate', 'date'],
+  ['half', 'half'],
+  ['link', 'link'],
+] as const;
 
 const inputClass = (error: string | undefined) =>
   `${FIELD_INPUT} ${error ? 'border-red-600!' : ''}`;
@@ -114,7 +125,11 @@ export function ArchiveEditorDialog({
       initialContentDate: initialForm.contentDate,
     });
     setSubmitErrors(found);
-    if (Object.keys(found).length > 0) return;
+    const firstInvalid = FOCUS_ORDER.find(([key]) => found[key]);
+    if (firstInvalid) {
+      document.getElementById(id(firstInvalid[1]))?.focus();
+      return;
+    }
     setIsSaving(true);
     try {
       if (item) {
@@ -215,6 +230,8 @@ export function ArchiveEditorDialog({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 aria-label="대표 이미지 변경"
+                aria-invalid={errors.image ? true : undefined}
+                aria-describedby={errors.image ? id('image-error') : undefined}
                 className="group relative block w-full cursor-pointer overflow-hidden rounded-md border border-slate-200 bg-slate-100"
               >
                 <img
@@ -231,6 +248,8 @@ export function ArchiveEditorDialog({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
+                aria-invalid={errors.image ? true : undefined}
+                aria-describedby={errors.image ? id('image-error') : undefined}
                 className="group flex aspect-video w-full cursor-pointer flex-col items-center justify-center gap-2.5 rounded-md border border-slate-200 bg-slate-100 text-sm text-slate-600 transition-colors hover:border-slate-300"
               >
                 {/* 출결 입력 화면의 사진 등록 영역과 같은 모양. */}
@@ -241,11 +260,7 @@ export function ArchiveEditorDialog({
                 <span className="text-xs text-slate-500">{IMAGE_HINT}</span>
               </button>
             )}
-            {errors.image && (
-              <p role="alert" className="mt-1 text-xs text-red-600">
-                {errors.image}
-              </p>
-            )}
+            {errors.image && <FieldError id={id('image-error')} error={errors.image} />}
           </div>
 
           <div className="space-y-1 text-xs">
@@ -300,8 +315,11 @@ export function ArchiveEditorDialog({
                   className={inputClass(errors.term)}
                 />
               </FormField>
-              <FormField label="부문" isRequired error={errors.track}>
+              <FormField label="부문" isRequired error={errors.track} errorId={id('track-error')}>
                 <SelectDropdown<ArchiveForm['track']>
+                  id={id('track')}
+                  isInvalid={Boolean(errors.track)}
+                  errorId={id('track-error')}
                   ariaLabel="부문"
                   placeholder="부문 선택"
                   value={form.track}
@@ -337,6 +355,7 @@ export function ArchiveEditorDialog({
                 errorId={id('date-error')}
               >
                 <DatePickerField
+                  id={id('date')}
                   ariaLabel="날짜"
                   value={form.contentDate}
                   onChange={(contentDate) => change('contentDate', contentDate)}

@@ -6,9 +6,11 @@ import type { RecruitmentsState } from '@/entities/recruitment/model/useRecruitm
 import type { Recruitment } from '@/entities/recruitment/model/types';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { kstDateTime } from '@/shared/lib/date';
+import { validateCohort } from '@/shared/lib/inputFormat';
 import { Btn } from '@/shared/ui/Btn';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
+import { FieldError } from '@/shared/ui/field/FieldError';
 import { FIELD_INPUT, FIELD_LABEL, ICON_BTN } from '@/shared/ui/systemStyles';
 
 import {
@@ -49,13 +51,26 @@ function draftOf(recruitment: Recruitment): PostDraft {
   };
 }
 
-/** 입력값을 검사한다. 문제가 있으면 안내 문구, 없으면 null. 기수 중복은 서버가 막는다. */
-function draftProblem(draft: PostDraft): string | null {
-  const term = Number(draft.term);
-  if (!Number.isInteger(term) || term <= 0) return '모집 기수는 1 이상의 정수로 입력해 주세요.';
-  if (!draft.startDate || !draft.endDate) return '접수 시작일과 마감일을 입력해 주세요.';
-  if (draft.endDate < draft.startDate) return '접수 마감일은 시작일과 같거나 뒤여야 합니다.';
-  return null;
+type PostField = 'term' | 'startDate' | 'endDate';
+type PostErrors = Partial<Record<PostField, string>>;
+
+const POST_FIELD_IDS: Record<PostField, string> = {
+  term: 'post-term',
+  startDate: 'post-start',
+  endDate: 'post-end',
+};
+
+/** 입력값을 칸마다 검사한다. 틀린 칸이 없으면 빈 객체. 기수 중복은 서버가 막는다. */
+function draftErrors(draft: PostDraft): PostErrors {
+  const errors: PostErrors = {};
+  const termError = validateCohort(draft.term);
+  if (termError) errors.term = termError;
+  if (!draft.startDate) errors.startDate = '접수 시작일을 입력해 주세요.';
+  if (!draft.endDate) errors.endDate = '접수 마감일을 입력해 주세요.';
+  else if (draft.startDate && draft.endDate < draft.startDate) {
+    errors.endDate = '접수 마감일은 시작일과 같거나 뒤여야 합니다.';
+  }
+  return errors;
 }
 
 interface PostsTabProps {
@@ -70,11 +85,25 @@ export function PostsTab({ state, onToast, onPreview }: PostsTabProps) {
   const [draft, setDraft] = useState<PostDraft | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [errors, setErrors] = useState<PostErrors>({});
   const now = kstDateTime();
+
+  /** 창을 열 때 지난번 오류 문구를 지운다. */
+  const openDraft = (next: PostDraft) => {
+    setErrors({});
+    setDraft(next);
+  };
+
+  /** 한 칸을 고치면 그 칸의 오류만 지운다. */
+  const edit = (field: PostField, patch: Partial<PostDraft>) => {
+    if (!draft) return;
+    setDraft({ ...draft, ...patch });
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
 
   const openNew = () => {
     const latestTerm = state.recruitments?.[0]?.term ?? 0;
-    setDraft({
+    openDraft({
       recruitmentId: null,
       term: String(latestTerm + 1),
       startDate: today(),
@@ -85,9 +114,11 @@ export function PostsTab({ state, onToast, onPreview }: PostsTabProps) {
 
   const handleSave = async () => {
     if (!draft) return;
-    const problem = draftProblem(draft);
-    if (problem) {
-      window.alert(problem);
+    const found = draftErrors(draft);
+    setErrors(found);
+    const firstInvalid = (Object.keys(POST_FIELD_IDS) as PostField[]).find((f) => found[f]);
+    if (firstInvalid) {
+      document.getElementById(POST_FIELD_IDS[firstInvalid])?.focus();
       return;
     }
     const period = {
@@ -221,7 +252,7 @@ export function PostsTab({ state, onToast, onPreview }: PostsTabProps) {
                 </Btn>
                 <Btn
                   variant="outline"
-                  onClick={() => setDraft(draftOf(recruitment))}
+                  onClick={() => openDraft(draftOf(recruitment))}
                   disabled={deletingId !== null || state.isLoading || state.error !== null}
                 >
                   <Edit3 size={13} /> 수정
@@ -282,9 +313,12 @@ export function PostsTab({ state, onToast, onPreview }: PostsTabProps) {
               type="number"
               min={1}
               value={draft.term}
-              onChange={(event) => setDraft({ ...draft, term: event.target.value })}
+              onChange={(event) => edit('term', { term: event.target.value })}
+              aria-invalid={Boolean(errors.term)}
+              aria-describedby="post-term-error"
               className={FIELD_INPUT}
             />
+            <FieldError id="post-term-error" error={errors.term} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -295,9 +329,12 @@ export function PostsTab({ state, onToast, onPreview }: PostsTabProps) {
                 id="post-start"
                 type="date"
                 value={draft.startDate}
-                onChange={(event) => setDraft({ ...draft, startDate: event.target.value })}
+                onChange={(event) => edit('startDate', { startDate: event.target.value })}
+                aria-invalid={Boolean(errors.startDate)}
+                aria-describedby="post-start-error"
                 className={FIELD_INPUT}
               />
+              <FieldError id="post-start-error" error={errors.startDate} />
             </div>
             <div>
               <label htmlFor="post-end" className={FIELD_LABEL}>
@@ -307,9 +344,12 @@ export function PostsTab({ state, onToast, onPreview }: PostsTabProps) {
                 id="post-end"
                 type="date"
                 value={draft.endDate}
-                onChange={(event) => setDraft({ ...draft, endDate: event.target.value })}
+                onChange={(event) => edit('endDate', { endDate: event.target.value })}
+                aria-invalid={Boolean(errors.endDate)}
+                aria-describedby="post-end-error"
                 className={FIELD_INPUT}
               />
+              <FieldError id="post-end-error" error={errors.endDate} />
             </div>
           </div>
           <div>

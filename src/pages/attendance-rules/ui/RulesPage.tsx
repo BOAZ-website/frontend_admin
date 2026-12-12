@@ -6,6 +6,8 @@ import { createScoreRule, updateScoreRule } from '@/entities/score-rule/api/scor
 import { formatDateRange, getTodayString } from '@/entities/score-rule/model/lib';
 import type { ScoreRule } from '@/entities/score-rule/model/types';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import { validateCohort } from '@/shared/lib/inputFormat';
+import { FieldError } from '@/shared/ui/field/FieldError';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { CreateButton } from '@/shared/ui/CreateButton';
@@ -32,24 +34,34 @@ function ruleIdOf(rule: ScoreRule): string {
   return rule.id;
 }
 
-function validateRuleInput(
-  term: number,
+type RuleField = 'name' | 'startDate' | 'endDate';
+type RuleFieldErrors = Partial<Record<RuleField, string>>;
+
+/** 오류가 났을 때 포커스를 옮길 칸 순서. 칸 id는 창마다 다르다(settings·new). */
+const RULE_FIELD_ORDER: readonly RuleField[] = ['name', 'startDate', 'endDate'];
+const ruleFieldId = (scope: 'rule-settings' | 'new-rule', field: RuleField) =>
+  `${scope}-${field === 'startDate' ? 'start' : field === 'endDate' ? 'end' : 'name'}`;
+
+/** 칸마다 틀린 곳을 모아 돌려준다. 하나도 없으면 빈 객체다. */
+function ruleErrorsOf(
+  nameError: string,
+  name: string,
   startDate: string,
   endDate: string | null | undefined,
-): boolean {
-  if (!Number.isInteger(term) || term <= 0) {
-    window.alert('기수는 1 이상의 정수로 입력해 주세요.');
-    return false;
+): RuleFieldErrors {
+  const errors: RuleFieldErrors = {};
+  if (!name.trim()) errors.name = nameError;
+  if (!startDate) errors.startDate = '적용 시작일을 입력해 주세요.';
+  else if (endDate && endDate < startDate) {
+    errors.endDate = '적용 종료일은 시작일보다 빠를 수 없습니다.';
   }
-  if (!startDate) {
-    window.alert('적용 시작일을 입력해 주세요.');
-    return false;
-  }
-  if (endDate && endDate < startDate) {
-    window.alert('적용 종료일은 시작일보다 빠를 수 없습니다.');
-    return false;
-  }
-  return true;
+  return errors;
+}
+
+/** 오류가 있는 첫 칸으로 포커스를 옮긴다. */
+function focusFirstRuleError(scope: 'rule-settings' | 'new-rule', errors: RuleFieldErrors) {
+  const first = RULE_FIELD_ORDER.find((field) => errors[field]);
+  if (first) document.getElementById(ruleFieldId(scope, first))?.focus();
 }
 
 type RuleColumn = 'item' | 'detail' | 'score';
@@ -164,6 +176,8 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
   const [metadataRule, setMetadataRule] = useState<ScoreRule | null>(null);
   const [metadata, setMetadata] = useState({ name: '', startDate: '', endDate: '' });
   const [isSavingMetadata, setIsSavingMetadata] = useState(false);
+  const [metadataErrors, setMetadataErrors] = useState<RuleFieldErrors>({});
+  const [newRuleErrors, setNewRuleErrors] = useState<RuleFieldErrors>({});
 
   // 현재 선택된 버전의 규칙
   const currentRule = useMemo(() => {
@@ -172,11 +186,17 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
 
   const handleSaveMetadata = () => {
     if (!metadataRule || isSavingMetadata) return;
-    if (!metadata.name.trim()) {
-      window.alert('규칙 제목을 입력해 주세요.');
+    const errors = ruleErrorsOf(
+      '규칙 제목을 입력해 주세요.',
+      metadata.name,
+      metadata.startDate,
+      metadata.endDate,
+    );
+    setMetadataErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      focusFirstRuleError('rule-settings', errors);
       return;
     }
-    if (!validateRuleInput(metadataRule.term, metadata.startDate, metadata.endDate)) return;
     if (!window.confirm('규칙 설정을 정말 변경하시겠습니까?')) return;
 
     setIsSavingMetadata(true);
@@ -213,15 +233,28 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
       description: '',
       scores: scoresOf(currentRule),
     });
+    setNewRuleErrors({});
     setIsAddModalOpen(true);
   };
 
   const handleCreateNewRule = (e: React.FormEvent) => {
     e.preventDefault();
     const termNum = Number(newRuleForm.term);
-    if (!validateRuleInput(termNum, newRuleForm.startDate, null)) return;
-    if (!newRuleForm.name.trim()) {
-      window.alert('규칙명을 입력해 주세요.');
+    // 기수는 입력칸이 아니라 지금 보는 규칙에서 오는 값이라 칸 아래가 아닌 안내창으로 알린다.
+    const termError = validateCohort(String(termNum));
+    if (termError) {
+      window.alert(termError);
+      return;
+    }
+    const errors = ruleErrorsOf(
+      '규칙명을 입력해 주세요.',
+      newRuleForm.name,
+      newRuleForm.startDate,
+      null,
+    );
+    setNewRuleErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      focusFirstRuleError('new-rule', errors);
       return;
     }
     if (!window.confirm('새 점수 규칙을 생성하고 적용하시겠습니까?')) return;
@@ -299,6 +332,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                         type="button"
                         onClick={() => {
                           setMetadataRule(rule);
+                          setMetadataErrors({});
                           setMetadata({
                             name: rule.name,
                             startDate: rule.startDate,
@@ -432,37 +466,61 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                     value={metadata.name}
                     onChange={(event) => {
                       setMetadata((prev) => ({ ...prev, name: event.target.value }));
+                      setMetadataErrors((prev) => ({ ...prev, name: undefined }));
                     }}
+                    aria-invalid={Boolean(metadataErrors.name)}
+                    aria-describedby="rule-settings-name-error"
                     className="mt-1.5 h-10 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition-colors"
                   />
+                  <FieldError id="rule-settings-name-error" error={metadataErrors.name} />
                 </div>
                 <div>
                   <div
                     className={`grid gap-3 ${metadataRule.status === 'ACTIVE' ? 'grid-cols-1' : 'grid-cols-2'}`}
                   >
-                    <label className="block text-xs font-semibold text-slate-500">
-                      시작일
+                    <div>
+                      <label
+                        htmlFor="rule-settings-start"
+                        className="block text-xs font-semibold text-slate-500"
+                      >
+                        시작일
+                      </label>
                       <input
+                        id="rule-settings-start"
                         type="date"
                         value={metadata.startDate}
                         onChange={(event) => {
                           setMetadata((prev) => ({ ...prev, startDate: event.target.value }));
+                          setMetadataErrors((prev) => ({ ...prev, startDate: undefined }));
                         }}
+                        aria-invalid={Boolean(metadataErrors.startDate)}
+                        aria-describedby="rule-settings-start-error"
                         className="mt-1.5 h-10 w-full rounded-sm border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none transition-colors"
                       />
-                    </label>
+                      <FieldError id="rule-settings-start-error" error={metadataErrors.startDate} />
+                    </div>
                     {metadataRule.status !== 'ACTIVE' && (
-                      <label className="block text-xs font-semibold text-slate-500">
-                        종료일
+                      <div>
+                        <label
+                          htmlFor="rule-settings-end"
+                          className="block text-xs font-semibold text-slate-500"
+                        >
+                          종료일
+                        </label>
                         <input
+                          id="rule-settings-end"
                           type="date"
                           value={metadata.endDate}
                           onChange={(event) => {
                             setMetadata((prev) => ({ ...prev, endDate: event.target.value }));
+                            setMetadataErrors((prev) => ({ ...prev, endDate: undefined }));
                           }}
+                          aria-invalid={Boolean(metadataErrors.endDate)}
+                          aria-describedby="rule-settings-end-error"
                           className="mt-1.5 h-10 w-full rounded-sm border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none transition-colors"
                         />
-                      </label>
+                        <FieldError id="rule-settings-end-error" error={metadataErrors.endDate} />
+                      </div>
                     )}
                   </div>
                 </div>
@@ -472,7 +530,6 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                     onClick={handleSaveMetadata}
                     disabled={
                       isSavingMetadata ||
-                      !metadata.name.trim() ||
                       (metadata.name.trim() === metadataRule.name &&
                         metadata.startDate === metadataRule.startDate &&
                         metadata.endDate === (metadataRule.endDate ?? ''))
@@ -518,33 +575,55 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
               </button>
             </div>
 
-            <form onSubmit={handleCreateNewRule} className="flex min-h-0 flex-1 flex-col">
+            <form
+              noValidate
+              onSubmit={handleCreateNewRule}
+              className="flex min-h-0 flex-1 flex-col"
+            >
               <div className="min-h-0 flex-1 space-y-5 overflow-y-auto [scrollbar-gutter:stable] px-6 py-4">
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="block text-xs font-semibold text-slate-500">
-                    규칙명 <span className="text-red-600">*</span>
+                  <div>
+                    <label
+                      htmlFor="new-rule-name"
+                      className="block text-xs font-semibold text-slate-500"
+                    >
+                      규칙명 <span className="text-red-600">*</span>
+                    </label>
                     <input
+                      id="new-rule-name"
                       type="text"
-                      required
                       value={newRuleForm.name}
-                      onChange={(event) =>
-                        setNewRuleForm((prev) => ({ ...prev, name: event.target.value }))
-                      }
+                      onChange={(event) => {
+                        setNewRuleForm((prev) => ({ ...prev, name: event.target.value }));
+                        setNewRuleErrors((prev) => ({ ...prev, name: undefined }));
+                      }}
+                      aria-invalid={Boolean(newRuleErrors.name)}
+                      aria-describedby="new-rule-name-error"
                       className="mt-1.5 h-9 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none transition-colors hover:border-slate-300"
                     />
-                  </label>
-                  <label className="block text-xs font-semibold text-slate-500">
-                    시작일 <span className="text-red-600">*</span>
+                    <FieldError id="new-rule-name-error" error={newRuleErrors.name} />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="new-rule-start"
+                      className="block text-xs font-semibold text-slate-500"
+                    >
+                      시작일 <span className="text-red-600">*</span>
+                    </label>
                     <input
+                      id="new-rule-start"
                       type="date"
-                      required
                       value={newRuleForm.startDate}
-                      onChange={(e) =>
-                        setNewRuleForm((prev) => ({ ...prev, startDate: e.target.value }))
-                      }
+                      onChange={(e) => {
+                        setNewRuleForm((prev) => ({ ...prev, startDate: e.target.value }));
+                        setNewRuleErrors((prev) => ({ ...prev, startDate: undefined }));
+                      }}
+                      aria-invalid={Boolean(newRuleErrors.startDate)}
+                      aria-describedby="new-rule-start-error"
                       className="mt-1.5 h-9 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none transition-colors hover:border-slate-300"
                     />
-                  </label>
+                    <FieldError id="new-rule-start-error" error={newRuleErrors.startDate} />
+                  </div>
                 </div>
 
                 {/* 상세 화면과 같은 표. 배점(과 횟수) 칸만 입력칸이고, 합산 값 등은 고친 값으로 바로 다시 계산된다. */}
