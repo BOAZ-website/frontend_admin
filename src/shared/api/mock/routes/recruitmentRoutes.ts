@@ -352,7 +352,7 @@ export const recruitmentRoutes: MockRoute[] = [
     method: 'POST',
     pattern: BASE,
     summary:
-      '모집 공고 등록 { term, start_date, end_date, schedule[], brochure_url? }. 기수 중복 409, 마감이 시작보다 늦지 않으면 400',
+      '모집 공고 등록 { term, start_date, end_date, schedule[], brochure_url? }. 기수 중복 409, 마감이 시작보다 늦지 않으면 400, 다른 공고와 기간이 겹치면 400 RECRUITMENT_PERIOD_OVERLAP',
     audit: recruitmentAudit('RECRUITMENT_CREATE', (_request, result) =>
       idList(readBody(result).recruitment_id),
     ),
@@ -365,7 +365,7 @@ export const recruitmentRoutes: MockRoute[] = [
     method: 'PATCH',
     pattern: `${BASE}/:id`,
     summary:
-      '모집 공고 수정. 보낸 값만 바뀌고 brochure_url은 null로 지운다. 없는 공고 404, 기수 중복 409',
+      '모집 공고 수정. 보낸 값만 바뀌고 brochure_url은 null로 지운다. 없는 공고 404, 기수 중복 409, 다른 공고(자기 제외)와 기간이 겹치면 400 RECRUITMENT_PERIOD_OVERLAP',
     audit: recruitmentAudit('RECRUITMENT_UPDATE', recruitmentOfPath, {
       detail: changedFields,
       compareTable: 'recruitment',
