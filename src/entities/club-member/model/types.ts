@@ -6,7 +6,7 @@ import type { Track } from '@/entities/track/model/track';
  */
 export const CLUB_MEMBER_STATUS_LABELS = {
   ACTIVE: '활동기수',
-  COMPLETED: '수료',
+  COMPLETED: '수료기수',
   NOT_COMPLETED: '미수료',
   WITHDRAWN: '탈동',
 } as const;

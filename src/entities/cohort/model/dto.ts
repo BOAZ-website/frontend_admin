@@ -133,11 +133,12 @@ export interface RosterEntryDto {
   kind: RosterKind;
   /** 동아리원 활동 상태(활동·수료·미수료·탈동). */
   memberStatus: ClubMemberStatus;
-  /** 멘멘 스터디의 멘멘·친바에 참여하는지. 점수 계산이 이 명단을 기준으로 한다(백엔드 ATT-18). */
+  /** 멘멘 스터디에 참여하는지. 친바 대상은 멘멘 그룹 구성원 전원이라 따로 두지 않는다(백엔드 ATT-18, 2026-12-03). */
   menmenJoined: boolean;
-  chinbaJoined: boolean;
   /** 병행 수료 여부. 병행하지 않거나 아직 정하지 않았으면 null. */
   isParallelCompleted: boolean | null;
+  /** 이 반기에 출결 기록이 있는지. 있으면 명단에서 뺄 수 없다. */
+  hasAttendance: boolean;
   note: string | null;
   /** 이 반기에 속한 ADV 팀·스터디. */
   groups: RosterGroupDto[];

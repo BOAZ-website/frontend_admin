@@ -126,6 +126,8 @@ export interface CreateSeasonRequest {
   vacation_study_start_on: string;
   semester_study_start_on: string;
   void_week_nos?: number[];
+  /** BASE 부문별 활동 요일. 세 부문을 한 번씩(필수). */
+  base_weekdays: BaseWeekday[];
 }
 
 /** ATT-03 응답. */
@@ -315,9 +317,10 @@ export interface Enrollment {
   member_status: MemberStatusValue;
   season_role: SeasonRoleValue;
   menmen_joined: boolean;
-  chinba_joined: boolean;
   parallel_track: Track | null;
   is_parallel_completed: boolean | null;
+  /** 이 반기에 출결 기록이 있는지. 있으면 명단에서 뺄 수 없다(ATT-22 409 ENROLLMENT_IN_USE). 협의 중인 필드. */
+  has_attendance: boolean;
   note: string | null;
   groups: {
     group_id: string;
@@ -341,7 +344,6 @@ export interface CreateEnrollmentRequest {
   member_id: string;
   season_role: SeasonRoleValue;
   menmen_joined?: boolean;
-  chinba_joined?: boolean;
   parallel_track?: Track | null;
   note?: string | null;
 }
@@ -351,7 +353,6 @@ export interface UpdateEnrollmentRequest {
   version: number;
   season_role?: SeasonRoleValue;
   menmen_joined?: boolean;
-  chinba_joined?: boolean;
   parallel_track?: Track | null;
   note?: string | null;
 }

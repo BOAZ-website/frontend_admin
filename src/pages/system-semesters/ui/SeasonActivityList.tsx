@@ -5,6 +5,8 @@ import type { SemesterActivity } from '@/entities/cohort/model/dto';
 import { MAX_VOID_WEEKS } from '@/entities/cohort/model/schedule';
 import type { SeasonWeek } from '@/entities/cohort/model/season';
 
+import { Tooltip } from '@/shared/ui/Tooltip';
+
 import type { ActivityRow, CalendarFocus } from '../model/calendarMarks';
 
 const NAME: Record<SemesterActivity, string> = {
@@ -23,6 +25,7 @@ const ACTIVITY_SWATCH: Record<SemesterActivity, string> = {
 
 /** '2027-01-04' → '1/4'. */
 const md = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
+const longMd = (iso: string) => `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일`;
 
 interface SeasonActivityListProps {
   rows: readonly ActivityRow[];
@@ -44,7 +47,7 @@ interface SeasonActivityListProps {
  * 누르면 달력이 그 활동만 진하게 보이고 주차 열이 그 활동의 주차로 바뀐다. 다시 누르면 공통 주차로 돌아온다.
  */
 /** 휴강 한도를 넘겨 누르면 칸 아래 안내를 보이는 시간. */
-const LIMIT_FLASH_MS = 2000;
+const LIMIT_FLASH_MS = 1200;
 
 export function SeasonActivityList({
   rows,
@@ -57,6 +60,19 @@ export function SeasonActivityList({
   onAddWeek,
 }: SeasonActivityListProps) {
   const isVoidSelected = selected === 'VOID';
+  // 활동을 고른 동안 목록 밖(달력·배경·기간 상자의 닫기 포함)을 누르면 고르기를 푼다. 휴강은 아래 휴강 상자가 따로 닫는다.
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (selected === null || selected === 'VOID') return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Element;
+      // 고정한 기간 상자(document.body에 뜸) 안을 누른 것은 목록 밖으로 보지 않는다. 닫기 버튼은 고르기도 푼다.
+      const isInCard = target.closest('[role="dialog"]') && !target.closest('button');
+      if (!listRef.current?.contains(target) && !isInCard) onSelect(null);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [selected, onSelect]);
   // 휴강 상자 밖을 누르면 휴강 고르기를 닫는다. 저장하지 않은 선택은 버린다.
   const voidBoxRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -106,6 +122,7 @@ export function SeasonActivityList({
     onDraftVoid?.(null);
   };
   // 누를 때마다 그 주 하나를 바로 저장한다(ATT-09는 주마다 보낸다). 저장이 끝날 때까지 바뀐 모습을 먼저 보이고, 실패하면 되돌린다.
+  // 영향 건수를 묻는 확인 창은 두지 않는다. 고른 주 수(n/4주)가 바로 보이고, 다시 누르면 풀린다.
   const toggleWeek = async (week: SeasonWeek) => {
     if (!onSaveVoid || isSaving) return;
     const isVoid = shownIds.includes(week.weekId);
@@ -131,38 +148,58 @@ export function SeasonActivityList({
   // 휴강은 늘 반기 주 칸으로 보인다. 종료 반기처럼 저장할 수 없으면 칸을 누를 수 없다.
   const isEditable = onSaveVoid !== undefined;
   return (
-    <ul aria-label="활동" className="flex w-full flex-col gap-1">
+    <ul ref={listRef} aria-label="활동" className="flex w-full flex-col gap-1">
       {rows.map(({ activity, first, last, firstWeek, lastWeek }) => {
         const isSelected = selected === activity;
         const term = terms[activity];
         return (
           <li key={activity}>
-            <button
-              type="button"
-              aria-pressed={isSelected}
-              onClick={() => onSelect(isSelected ? null : activity)}
-              className={`w-full cursor-pointer rounded-md px-3 py-2 text-left transition-colors ${
-                isSelected ? 'bg-slate-100' : 'hover:bg-slate-50'
-              }`}
+            {/* 기간·주 수는 달력 공휴일처럼 마우스를 올리면 흰 상자로 보인다. 아래 줄을 가리지 않게 줄 왼쪽(달력 쪽)에 띄운다. 활동하는 주 수는 휴강 주를 번호 없이 건너뛰므로(ATT-08) 마지막 주차 번호와 같다. */}
+            <Tooltip
+              label={`${md(first)} ~ ${md(last)}`}
+              className="flex w-full"
+              side="left"
+              // 눌러 활동을 고르면 상자도 고정한다(달력 주차 요약과 같다). 다시 누르면 고르기와 함께 닫힌다.
+              isPinnable
+              card={
+                <>
+                  <span className="mb-1 block font-semibold tabular-nums">
+                    {longMd(first)} ~ {longMd(last)}
+                  </span>
+                  <span className="flex items-center gap-1.5 tabular-nums">
+                    <span
+                      aria-hidden="true"
+                      className={`inline-block size-2 shrink-0 rounded-full ${ACTIVITY_SWATCH[activity]}`}
+                    />
+                    {NAME[activity]}
+                    {term !== undefined && ` ${term}기`}
+                    <span className="mx-0.5">|</span>
+                    {lastWeek - firstWeek + 1}주
+                  </span>
+                </>
+              }
             >
-              <span className="flex items-center gap-2 text-sm font-medium text-slate-900">
-                <span
-                  aria-hidden="true"
-                  className={`size-2.5 shrink-0 rounded-full ${ACTIVITY_SWATCH[activity]}`}
-                />
-                {NAME[activity]}
-                {term !== undefined && ` ${term}기`}
-              </span>
-              <span className="mt-0.5 flex items-baseline justify-between gap-3 pl-[18px] text-sm tabular-nums text-slate-600">
-                <span>
-                  {md(first)} ~ {md(last)}
+              <button
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => onSelect(isSelected ? null : activity)}
+                className={`w-full cursor-pointer rounded-md px-3 py-2 text-left transition-colors ${
+                  isSelected ? 'bg-slate-100' : 'hover:bg-slate-50'
+                }`}
+              >
+                <span className="flex items-center gap-2 text-sm font-medium text-slate-900">
+                  <span
+                    aria-hidden="true"
+                    className={`size-2.5 shrink-0 rounded-full ${ACTIVITY_SWATCH[activity]}`}
+                  />
+                  {NAME[activity]}
+                  {term !== undefined && ` ${term}기`}
                 </span>
-                <span className="text-xs">
-                  {/* 활동하는 주 수. 휴강 주는 번호 없이 건너뛰므로(ATT-08) 마지막 주차 번호와 같다. */}
-                  {lastWeek - firstWeek + 1}주
+                <span className="sr-only">
+                  {md(first)} ~ {md(last)}, {lastWeek - firstWeek + 1}주
                 </span>
-              </span>
-            </button>
+              </button>
+            </Tooltip>
           </li>
         );
       })}
@@ -178,7 +215,8 @@ export function SeasonActivityList({
             resetDraft();
             onSelect(isVoidSelected ? null : 'VOID');
           }}
-          className={`w-full cursor-pointer rounded-md px-3 py-2 text-left transition-colors ${
+          // 아래 주 칸이 위로 붙어(-mt-1.5) 포커스 테두리 아랫변을 덮으므로, 포커스일 때만 단추를 칸 위로 올린다.
+          className={`relative w-full cursor-pointer rounded-md px-3 py-2 text-left transition-colors focus-visible:z-10 ${
             isVoidSelected ? '' : 'hover:bg-slate-50'
           }`}
         >

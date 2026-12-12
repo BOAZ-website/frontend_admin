@@ -3,7 +3,10 @@ import type { ReactNode } from 'react';
 import type { CommonWeekDto, SemesterActivity } from '@/entities/cohort/model/dto';
 import type { Season } from '@/entities/cohort/model/season';
 import { monthDayOf } from '@/shared/lib/date';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
+import { ColumnResizeHandle } from '@/shared/ui/table/ColumnResizeHandle';
 import { Table, TableBody, TableHead, Td, Th, Tr } from '@/shared/ui/table/Table';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 
 import { activityRowsOf, calendarMarksOf } from '../model/calendarMarks';
 import { ACTIVITIES, type ScheduleForm } from '../model/scheduleForm';
@@ -41,6 +44,13 @@ const PERIODS = [
  * 활동 기간은 달력과 같은 계산이라 달력에 찍힌 날짜와 맞는다.
  */
 export function SemesterSummaryTable({ season, form, renderVoidCell }: SemesterSummaryTableProps) {
+  const columns = renderVoidCell ? [...COLUMNS, VOID_COLUMN] : COLUMNS;
+  // 방학·학기 두 표는 열이 같아 너비를 함께 쓴다(한 표에서 끌면 다른 표도 같은 너비로 맞춰진다).
+  const resize = useColumnResize({
+    columnIds: columns.map((column) => column.label),
+    storageKey: 'boaz_table_columns:semester-summary',
+  });
+  const resizedWidth = resize.tableStyle ? Number(resize.tableStyle.width) : undefined;
   if (!form) return null;
   const termOf: Partial<Record<SemesterActivity, number | null>> = {
     BASE: season.baseTerm,
@@ -57,23 +67,35 @@ export function SemesterSummaryTable({ season, form, renderVoidCell }: SemesterS
       {PERIODS.map(({ key, type, label }) => {
         const range = form[key];
         const rows = activityRowsOf(marks, range);
-        const columns = renderVoidCell ? [...COLUMNS, VOID_COLUMN] : COLUMNS;
         // 휴강은 BASE·ADV에만 고른다. 스터디는 무효 회차를 따로 다뤄 여기서 고르지 않는다.
         const trackRowCount = rows.filter(({ activity }) => isTrackActivity(activity)).length;
         return (
           <section key={key} aria-label={`${label} 활동`} className="flex flex-col gap-2">
             <h4 className="text-base font-semibold text-slate-900">{label}</h4>
             {/* 「휴강」 칸의 목록이 표 밖으로 펼쳐지도록 상자가 내용을 자르지 않게 한다. */}
-            <Table caption={`${label} 활동`} tableClassName="table-fixed" isOverflowVisible>
+            <Table
+              caption={`${label} 활동`}
+              tableClassName="table-fixed"
+              isOverflowVisible
+              resizedWidth={resizedWidth}
+            >
               <colgroup>
                 {columns.map((column) => (
-                  <col key={column.label} className={column.width} />
+                  <col
+                    key={column.label}
+                    className={column.width}
+                    style={{ width: resize.widthOf(column.label) }}
+                  />
                 ))}
               </colgroup>
               <TableHead>
                 <Tr className={ROW_HEIGHT}>
                   {columns.map((column) => (
-                    <Th key={column.label}>{column.label}</Th>
+                    // Th는 글자만 받을 때 흐림을 넣으므로, 손잡이를 함께 넣는 여기서는 흐림 글자를 직접 둔다.
+                    <Th key={column.label} data-column-id={column.label} className="relative">
+                      <FadeOverflowText text={column.label} />
+                      <ColumnResizeHandle {...resize.handleProps(column.label, column.label)} />
+                    </Th>
                   ))}
                 </Tr>
               </TableHead>

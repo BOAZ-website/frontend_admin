@@ -6,7 +6,8 @@ import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import {
   FIELD_INPUT,
   FIELD_TEXT_BTN,
-  MODAL_CANCEL_BTN,
+  PILL_BTN,
+  PILL_OUTLINE,
   MODAL_CONFIRM_BTN,
 } from '@/shared/ui/systemStyles';
 
@@ -295,31 +296,26 @@ export function ExistingSemesterPanel(props: ExistingSemesterPanelProps) {
         <RosterSection
           saved={view.savedMembers}
           excludedIds={view.excludedIds}
-          added={view.added}
-          kindOf={view.kindOf}
           isReadOnly={view.isRosterReadOnly}
           isSaving={view.pending === 'roster'}
           onToggleExcluded={view.handleToggleExcluded}
-          onAdd={view.handleAddMembers}
-          onRemoveAdded={view.handleRemoveAdded}
-          parallelDrafts={view.parallelDrafts}
-          onChangeParallel={view.handleChangeParallel}
-          onChangeAdded={view.handleChangeAdded}
+          rowDrafts={view.rowDrafts}
+          onChangeRow={view.handleChangeRow}
           onSave={view.handleSaveRoster}
           action={
             view.canStartRosterEdit ? (
               <button
                 type="button"
-                className={MODAL_CANCEL_BTN}
+                className={PILL_OUTLINE}
                 disabled={view.pending !== null}
                 onClick={view.handleStartRosterEdit}
               >
-                수정
+                편집
               </button>
             ) : view.isRosterEditing ? (
               <button
                 type="button"
-                className={MODAL_CANCEL_BTN}
+                className={`${PILL_BTN} text-slate-500 hover:bg-slate-100 hover:text-slate-900`}
                 disabled={view.pending === 'roster'}
                 onClick={view.handleCancelRosterEdit}
               >

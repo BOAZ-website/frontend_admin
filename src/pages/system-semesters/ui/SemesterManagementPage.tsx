@@ -17,6 +17,7 @@ import {
   type SemesterDraft,
 } from '../model/semesterDraft';
 import { emptySemesterDraft } from '../model/useNewSemesterForm';
+import { loadSelectedSeasonId, saveSelectedSeasonId } from '../model/viewMemory';
 // 되돌리기: 아래 SeasonOverviewPanel을 ExistingSemesterPanel(옛 화면, 같은 props)로 바꾸면 된다.
 import { SeasonOverviewPanel } from './SeasonOverviewPanel';
 import { NewSemesterPanel } from './NewSemesterPanel';
@@ -55,7 +56,15 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
   const seasonsState = useSeasons();
   const { seasons: semesters, error, reload } = seasonsState;
   // undefined는 아직 아무것도 고르지 않은 처음 상태다. 이때는 진행 반기를 열어 둔다.
-  const [chosen, setSelection] = useState<Selection | undefined>(undefined);
+  // 새로고침하면 마지막으로 연 반기를 다시 연다(viewMemory).
+  const [chosen, setChosen] = useState<Selection | undefined>(() => {
+    const id = loadSelectedSeasonId();
+    return id === null ? undefined : { kind: 'semester', id };
+  });
+  const setSelection = (next: Selection | undefined) => {
+    setChosen(next);
+    saveSelectedSeasonId(next?.kind === 'semester' ? next.id : null);
+  };
   // 저장하지 않은 입력이 있는 패널에서 다른 반기로 옮길 때도 확인한다(R12-14).
   const handleSelect = (next: Selection) => {
     if (confirmLeave()) setSelection(next);
@@ -142,7 +151,15 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
     if (selection?.kind === 'semester' && selection.id === season.id) setSelection(undefined);
   };
   const selection: Selection =
-    chosen !== undefined ? chosen : current && { kind: 'semester', id: current.id };
+    // 기억한 반기가 지워졌으면(목록을 읽은 뒤에도 없으면) 진행 반기를 연다.
+    chosen !== undefined &&
+    !(
+      chosen?.kind === 'semester' &&
+      semesters.length > 0 &&
+      !semesters.some((s) => s.id === chosen.id)
+    )
+      ? chosen
+      : current && { kind: 'semester', id: current.id };
   const selected =
     selection?.kind === 'semester' ? semesters.find((s) => s.id === selection.id) : null;
   const isOpen = selection?.kind === 'new' || !!selected;
@@ -203,8 +220,10 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
       </div>
       <SplitView
         listLabel="반기 목록"
-        // 반기 이름만 보이는 목록이라 좁게 시작한다(가장 좁은 폭 200px). 표·달력에 자리를 더 준다.
+        // 반기 이름만 보이는 목록이라 좁게 시작한다. 표·달력에 자리를 더 준다.
         initialListRatio={15}
+        // 반기 이름(26-2)과 아이콘 하나가 들어가는 너비까지 줄일 수 있다.
+        minList={{ width: 120, ratio: 10 }}
         // 반기 패널은 탭 밑줄로 시작해 제목 아래 선을 뺀다(새 반기 작성 화면은 그대로).
         hasTitleDivider={selection?.kind !== 'semester'}
         list={list}

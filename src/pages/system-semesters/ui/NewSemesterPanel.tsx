@@ -170,7 +170,6 @@ export function NewSemesterPanel({ onCancel, isDraftUnsaved, ...options }: NewSe
       {form.seasonInput && (
         <RosterConfirmDialog
           input={form.seasonInput}
-          kindOf={form.kindOf}
           isSaving={form.isSaving}
           onCancel={form.handleCloseRoster}
           onConfirm={form.handleApply}

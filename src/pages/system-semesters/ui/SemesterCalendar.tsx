@@ -1,11 +1,13 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { getHolidayPreset } from '@hyunbinseo/holidays-kr';
 
 import type { SemesterActivity } from '@/entities/cohort/model/dto';
 import type { BaseWeekday, SeasonWeek } from '@/entities/cohort/model/season';
 import { trackImageOf } from '@/entities/user/model/trackImage';
 import { calendarDaysOf, isoOfLocalDate, localDateOfIso } from '@/shared/lib/calendar';
 import { kstDateTime } from '@/shared/lib/date';
+import { HOVER_CARD_OPEN_DELAY_MS, isPointIn, trackPointerOutside } from '@/shared/lib/hoverCard';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { getTrackFilterLabel, getTrackLabel, type Track } from '@/entities/track/model/track';
 
@@ -16,12 +18,15 @@ import {
   initialCalendarMonth,
 } from '../model/calendarMarks';
 import { commonWeeksOfForm, type ScheduleForm } from '../model/scheduleForm';
+import { scrollbarTopInsetProps } from '@/shared/ui/scrollbar/scrollbarGeometry';
 
 /** 요일 이름(Date.getDay() 순서, 0=일요일). */
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 /** 달력은 구글 달력처럼 월요일부터 시작한다. */
 const FIRST_WEEKDAY = 1;
 const HEADER_WEEKDAYS = [...WEEKDAYS.slice(FIRST_WEEKDAY), ...WEEKDAYS.slice(0, FIRST_WEEKDAY)];
+/** 날짜 칸 열 번호 중 토·일요일 열(월요일 시작이라 마지막 두 열). 주말은 칸을 칠하지 않고 숫자만 회색으로 보인다. */
+const WEEKEND_COLUMN_START = HEADER_WEEKDAYS.length - 2;
 
 const ACTIVITY_LABEL: Record<SemesterActivity, string> = {
   BASE: 'BASE',
@@ -56,18 +61,10 @@ const weekAfter = (date: string, n: number): string => {
   return isoOfLocalDate(new Date(day.getFullYear(), day.getMonth(), day.getDate() + n * 7));
 };
 const FLUID_ROW_MIN = '7.5rem';
-/**
- * 넓은 달력의 스크롤 막대. macOS가 막대를 스크롤할 때만 보여 주면 위치를 알기 어려워, 가는 막대를 늘 보이게 한다.
- * shortcut: ::-webkit-scrollbar라 Chrome·Safari·Edge만 늘 보인다. Firefox는 시스템 설정을 따른다.
- */
-const FLUID_SCROLLBAR = [
-  '[&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent',
-  // 고정 요일 머리글 높이만큼 막대 길을 내려, 막대가 날짜 줄 옆에서만 보이게 한다.
-  '[&::-webkit-scrollbar-track]:mt-8',
-  // 투명 테두리로 막대를 가늘게(약 4px) 보이고 달력 칸과 띄운다.
-  '[&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-[3px] [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-clip-padding',
-  '[&::-webkit-scrollbar-thumb]:bg-slate-200 [&::-webkit-scrollbar-thumb:hover]:bg-slate-300',
-].join(' ');
+
+// 달력 막대 길은 요일 머리 줄(32px) 아래에서 시작한다.
+/** 요일 줄 높이(px, 2rem). 세로 막대를 그 아래에서 시작한다. */
+const WEEKDAY_ROW_PX = 28;
 
 const NAV_BTN =
   'inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-slate-800 transition-colors hover:bg-slate-100 hover:text-slate-900';
@@ -317,6 +314,26 @@ export function SemesterCalendar({
     const isReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     row.scrollIntoView({ block: 'nearest', behavior: isReduced ? 'auto' : 'smooth' });
   }, [previewStart, shownMonth]);
+  // 보이는 해의 공휴일: 'YYYY-MM-DD' → 이름 목록. 라이브러리에 그해 자료가 없으면(RangeError) 공휴일 없이 보인다.
+  const shownYear = shownMonth?.slice(0, 4);
+  const [holidays, setHolidays] = useState<{
+    year: string;
+    names: Readonly<Record<string, readonly string[]>>;
+  } | null>(null);
+  useEffect(() => {
+    if (!shownYear) return;
+    let isStale = false;
+    getHolidayPreset(shownYear)
+      .catch(() => ({}))
+      .then((names) => {
+        if (!isStale) setHolidays({ year: shownYear, names });
+      });
+    return () => {
+      isStale = true;
+    };
+  }, [shownYear]);
+  const holidayNamesOf = (date: string): readonly string[] | undefined =>
+    holidays?.year === date.slice(0, 4) ? holidays.names[date] : undefined;
   if (!shownMonth) return null;
 
   const [year, monthNumber] = shownMonth.split('-').map(Number);
@@ -366,10 +383,12 @@ export function SemesterCalendar({
       </div>
 
       {/* 가로 칸 사이를 띄우지 않아 휴강 주(월~일)가 한 줄의 회색 띠로 이어진다. */}
+      {/* 스크롤 막대(FloatingScrollbars)는 요일 줄 아래에서 시작한다. */}
       <div
+        {...scrollbarTopInsetProps(WEEKDAY_ROW_PX)}
         className={`grid ${hasWeekColumn ? 'grid-cols-[4rem_repeat(7,minmax(0,1fr))]' : 'grid-cols-[repeat(7,minmax(0,1fr))]'} gap-y-1 text-center text-sm ${
           // 넓은 달력은 페이지가 아니라 달력 안에서만 스크롤한다. 달이 바뀌거나 주로 옮겨 가도 옆 목록·페이지는 움직이지 않는다.
-          isFluid ? `min-h-0 flex-1 overflow-y-auto ${FLUID_SCROLLBAR}` : ''
+          isFluid ? `min-h-0 flex-1 overflow-y-auto` : ''
         }`}
         style={
           isFluid
@@ -430,16 +449,21 @@ export function SemesterCalendar({
             (isOtherMonth ? STUDY_CELL_BG_FAINT : STUDY_CELL_BG)[study.activity];
           // 휴강 주 안의 스터디 칸: 회색 띠 안에 스터디 색 상자를 둔다.
           const hasStudyBox = !isLabeled && paintsVoid && study !== undefined;
-          const dayNumber = (
+          const isWeekend = weekday >= WEEKEND_COLUMN_START;
+          // 이번 달 날짜만 공휴일을 빨갛게 보인다. 앞뒤 달 날짜는 흐린 회색 그대로다.
+          const holidayNames = isOtherMonth ? undefined : holidayNamesOf(date);
+          const dayNumberText = (
             <span
               className={`inline-flex w-10 justify-center tabular-nums ${
                 isOtherMonthRow
                   ? 'text-transparent'
                   : isOtherMonth
                     ? 'text-slate-300'
-                    : isAllInvalid || (paintsVoid && !hasStudyBox)
-                      ? 'text-slate-500'
-                      : 'text-slate-900'
+                    : holidayNames
+                      ? 'text-red-600'
+                      : isWeekend || isAllInvalid || (paintsVoid && !hasStudyBox)
+                        ? 'text-slate-500'
+                        : 'text-slate-900'
               }`}
             >
               {/* 오늘 동그라미(28px)는 글자 뒤에 겹쳐 그려(absolute) 글자 줄(20px) 높이를 바꾸지 않는다. 바꾸면 그 칸의 스터디 띠만 아래로 밀린다. */}
@@ -452,10 +476,47 @@ export function SemesterCalendar({
                   <span className="relative">{Number(date.slice(8))}</span>
                   <span className="sr-only">(오늘)</span>
                 </span>
+              ) : holidayNames ? (
+                // 공휴일 상자가 뜬 동안 숫자에 옅은 빨간 바탕을 깐다. 바탕은 숫자 폭에 맞춰 주차 번호 칸과 같은 여백(px-1.5 py-0.5)으로 두고, 위아래 여백만큼 당겨 줄 높이는 그대로 둔다.
+                <span className="-my-0.5 rounded-sm px-1.5 py-0.5 in-data-open:bg-red-50">
+                  {Number(date.slice(8))}
+                </span>
               ) : (
                 Number(date.slice(8))
               )}
+              {holidayNames && <span className="sr-only">({holidayNames.join(', ')})</span>}
             </span>
+          );
+          // 공휴일은 마우스를 올리면 이름을 보인다.
+          const dayNumber = holidayNames ? (
+            <Tooltip
+              label={holidayNames.join(', ')}
+              // 글자를 보이는 달력은 날짜 칸을 눌러도 일정 상자가 없으니, 공휴일 상자를 눌러 고정한다(주차 요약과 같다).
+              isPinnable={isFluid}
+              className={isFluid ? 'cursor-pointer' : ''}
+              card={
+                <>
+                  <span className="mb-1 block font-semibold tabular-nums">
+                    {Number(date.slice(5, 7))}월 {Number(date.slice(8))}일 공휴일
+                  </span>
+                  <span className="block space-y-0.5">
+                    {holidayNames.map((name) => (
+                      <span key={name} className="flex items-center gap-1.5">
+                        <span
+                          className="inline-block size-2 shrink-0 rounded-full bg-red-500"
+                          aria-hidden="true"
+                        />
+                        {name}
+                      </span>
+                    ))}
+                  </span>
+                </>
+              }
+            >
+              {dayNumberText}
+            </Tooltip>
+          ) : (
+            dayNumberText
           );
           return (
             <Fragment key={date}>
@@ -782,9 +843,6 @@ export function SemesterCalendar({
   );
 }
 
-/** 주차 번호에 마우스를 올린 뒤 요약 상자가 뜨기까지 기다리는 시간. */
-const HOVER_OPEN_DELAY_MS = 200;
-
 interface WeekNoCellProps {
   /** 그 줄(월요일 시작)의 공통 주차. 반기 밖 줄이면 없다. */
   week: SeasonWeek | undefined;
@@ -815,15 +873,51 @@ function WeekNoCell({
   // 번호에 마우스를 올려도 요약을 보인다(번호에서 빼면 바로 닫는다). 칸 전체가 아니라 번호에만 반응한다.
   // 올려서 뜬 상자는 마우스를 받지 않아, 아래 줄 번호를 가려도 그 번호에 올리면 그 주 요약이 뜬다.
   const [isHovered, setIsHovered] = useState(false);
+  // 키보드 포커스로 연 요약은 마우스가 지나가도 닫지 않고 포커스가 떠날 때(또는 Esc) 닫는다.
+  const [isKeyFocused, setIsKeyFocused] = useState(false);
   const hoverTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
+  // 상자를 보이려고 달력이 스크롤되면 번호가 마우스 밑에서 빠진다. 그때 마우스가 상자 위에 있으면,
+  // 상자와 번호 밖으로 나갈 때까지 열어 둔다(상자는 마우스를 받지 않아 좌표로 본다).
+  const stopTrackingRef = useRef<(() => void) | undefined>(undefined);
+  const stopTracking = () => {
+    stopTrackingRef.current?.();
+    stopTrackingRef.current = undefined;
+  };
+  useEffect(
+    () => () => {
+      window.clearTimeout(hoverTimer.current);
+      stopTracking();
+    },
+    [],
+  );
   const hoverHandlers = {
     onMouseEnter: () => {
       window.clearTimeout(hoverTimer.current);
-      hoverTimer.current = window.setTimeout(() => setIsHovered(true), HOVER_OPEN_DELAY_MS);
+      stopTracking();
+      hoverTimer.current = window.setTimeout(() => setIsHovered(true), HOVER_CARD_OPEN_DELAY_MS);
     },
-    onMouseLeave: () => {
+    onMouseLeave: (event: React.MouseEvent<HTMLButtonElement>) => {
       window.clearTimeout(hoverTimer.current);
+      const box = cellRef.current?.querySelector('section');
+      if (!isPointIn(box, event.clientX, event.clientY)) {
+        setIsHovered(false);
+        return;
+      }
+      const button = event.currentTarget;
+      stopTracking();
+      stopTrackingRef.current = trackPointerOutside(
+        () => [box, button],
+        () => setIsHovered(false),
+      );
+    },
+    // 키보드로 온 포커스는 마우스를 올린 것처럼 바로 띄운다(Tooltip과 같다). 마우스로 누른 포커스는 고정(onClick)에 맡긴다.
+    onFocus: (event: React.FocusEvent<HTMLButtonElement>) => {
+      if (!event.currentTarget.matches(':focus-visible')) return;
+      setIsKeyFocused(true);
+    },
+    onBlur: () => {
+      window.clearTimeout(hoverTimer.current);
+      setIsKeyFocused(false);
       setIsHovered(false);
     },
   };
@@ -836,13 +930,14 @@ function WeekNoCell({
     return () => document.removeEventListener('pointerdown', handlePointerDown);
   }, [isOpen, week, onSelect]);
   // 열린 요약(눌러서 연 것·올려서 뜬 것 모두)은 Esc로 닫는다.
-  const isShown = isOpen || isHovered;
+  const isShown = isOpen || isHovered || isKeyFocused;
   useEffect(() => {
     if (!isShown || !week) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       window.clearTimeout(hoverTimer.current);
       setIsHovered(false);
+      setIsKeyFocused(false);
       if (isOpen) onSelect(week.weekId);
     };
     document.addEventListener('keydown', handleKeyDown);
@@ -880,7 +975,7 @@ function WeekNoCell({
       >
         {label}
       </button>
-      {(isOpen || isHovered) && (
+      {isShown && (
         <WeekDetail
           week={week}
           weeks={weeks}
@@ -908,6 +1003,12 @@ function WeekDetail({
   isPinned: boolean;
   onClose: () => void;
 }) {
+  // 상자가 달력 아래로 잘리면 보이는 만큼만 부드럽게 스크롤한다. 열릴 때 한 번만 한다.
+  const boxRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const isReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    boxRef.current?.scrollIntoView({ block: 'nearest', behavior: isReduced ? 'auto' : 'smooth' });
+  }, []);
   const periodName = week.periodType === 'VACATION' ? '방학' : '학기';
   const samePeriod = weeks.filter((w) => w.periodType === week.periodType);
   const PLAIN_DOT = 'bg-slate-300';
@@ -931,6 +1032,7 @@ function WeekDetail({
     items.push({ text: 'ADV 팀장 출결 입력 시작', dot: SESSION_CHIP_BG.ADV ?? PLAIN_DOT });
   return (
     <section
+      ref={boxRef}
       aria-label={`공통 ${week.weekNo}주차 요약`}
       className={`absolute left-0 top-8 z-20 w-48 rounded-md border border-slate-200 bg-white px-2.5 py-2 text-left text-xs shadow-md ${
         isPinned ? '' : 'pointer-events-none'

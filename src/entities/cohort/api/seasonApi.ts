@@ -20,6 +20,7 @@ import {
 import type {
   ApiEnvelope,
   ArchiveReadiness,
+  BaseWeekday,
   CreateSeasonResult,
   Enrollment,
   EnrollmentList,
@@ -71,6 +72,14 @@ const startsOf = (starts: Partial<Record<SemesterActivity, string>>) =>
     ]),
   );
 
+/** ATT-82 화면 기본 요일(시각화 월·엔지니어링 수·분석 목). */
+// shortcut: 반기 만들기 화면에 요일 입력칸이 없어 기본 요일을 보낸다. 요일을 고르게 할 때 SeasonInput에 넣는다.
+const DEFAULT_BASE_WEEKDAYS: BaseWeekday[] = [
+  { track: 'VISUALIZATION', day_of_week: 'MONDAY' },
+  { track: 'ENGINEERING', day_of_week: 'WEDNESDAY' },
+  { track: 'ANALYSIS', day_of_week: 'THURSDAY' },
+];
+
 const toPreviewRequest = (input: SeasonInput): SeasonPreviewRequest => ({
   name: input.name,
   half: input.half,
@@ -82,6 +91,7 @@ const toPreviewRequest = (input: SeasonInput): SeasonPreviewRequest => ({
   vacation_study_start_on: input.activityStarts.STUDY_VACATION,
   semester_study_start_on: input.activityStarts.STUDY_TERM,
   void_week_nos: input.voidWeekNos,
+  base_weekdays: DEFAULT_BASE_WEEKDAYS,
 });
 
 /** 반기 목록(ATT-01). 진행 예정 → 진행 → 종료, 최근 반기부터. */
@@ -276,8 +286,8 @@ const toRosterEntry = (item: Enrollment): RosterEntryDto => ({
   kind: item.season_role === 'COMPLETED' ? 'EXTRA' : item.season_role,
   memberStatus: item.member_status === 'EXPELLED' ? 'WITHDRAWN' : item.member_status,
   menmenJoined: item.menmen_joined,
-  chinbaJoined: item.chinba_joined,
   isParallelCompleted: item.is_parallel_completed,
+  hasAttendance: item.has_attendance,
   note: item.note,
   groups: item.groups.map((group) => ({
     groupId: group.group_id,
@@ -301,13 +311,13 @@ export async function createEnrollment(
   memberId: string,
   seasonRole: SeasonRoleValue,
   parallelTrack: Track | null,
-  options: { menmenJoined: boolean; chinbaJoined: boolean; note: string | null },
+  options: { menmenJoined: boolean; note: string | null },
 ): Promise<void> {
   await api.post(`${BASE}/seasons/${seasonId}/enrollments`, {
     member_id: memberId,
     season_role: seasonRole,
     menmen_joined: options.menmenJoined,
-    chinba_joined: options.chinbaJoined,
+    // 친바 참여는 보내지 않는다. 멘멘 그룹 구성원이면 모두 친바 대상이다(ATT-19).
     note: options.note,
     // 수료 기수는 병행 부문을 정할 수 없다(ATT-19).
     ...(seasonRole !== 'COMPLETED' && {
@@ -316,19 +326,24 @@ export async function createEnrollment(
   });
 }
 
-/** 명단 한 줄의 병행 부문을 바꾼다(ATT-21, 협의 중). null이면 병행하지 않는다. */
-export async function updateEnrollmentParallel(
+/**
+ * 명단 한 줄의 구분·병행 부문·비고를 바꾼다(ATT-21, 협의 중). 준 칸만 보낸다(생략한 칸은 서버가 그대로 둔다).
+ * parallelTrack·note에 null을 주면 지운다.
+ */
+export async function updateEnrollment(
   enrollmentId: number,
   version: number,
-  parallelTrack: Track | null,
+  patch: { seasonRole?: SeasonRoleValue; parallelTrack?: Track | null; note?: string | null },
 ): Promise<void> {
   await api.patch(`${BASE}/enrollments/${enrollmentId}`, {
     version,
-    parallel_track: parallelTrack,
+    ...(patch.seasonRole !== undefined && { season_role: patch.seasonRole }),
+    ...(patch.parallelTrack !== undefined && { parallel_track: patch.parallelTrack }),
+    ...(patch.note !== undefined && { note: patch.note }),
   });
 }
 
 /** 명단에서 뺀다(ATT-22, 협의 중). */
 export async function cancelEnrollment(enrollmentId: number, version: number): Promise<void> {
-  await api.delete(withQuery(`${BASE}/enrollments/${enrollmentId}`, { version }));
+  await api.delete(`${BASE}/enrollments/${enrollmentId}`, { version });
 }
