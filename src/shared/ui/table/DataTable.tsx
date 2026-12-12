@@ -47,7 +47,7 @@ interface DataTableProps<Row> {
   data: readonly Row[];
   /** 줄을 구분하는 값(TanStack의 getRowId). */
   getRowId: (row: Row) => string;
-  /** 줄이 없을 때 보일 글자. 없으면 머리 줄만 보인다. */
+  /** 줄이 없을 때 보일 내용(글자 또는 `<EmptyState variant="table" />`). 열 전체를 덮는 칸은 DataTable이 만든다. 없으면 머리 줄만 보인다. */
   empty?: ReactNode;
   /** 줄마다 덧붙일 클래스(예: 제외한 줄 바탕). */
   rowClassName?: (row: Row) => string;
@@ -103,7 +103,7 @@ export function DataTable<Row>({
       <TableBody>
         {data.length === 0 && empty !== undefined && (
           <Tr>
-            <Td colSpan={columns.length} className="text-slate-500">
+            <Td colSpan={columns.length} isWrapped className="text-slate-500">
               {empty}
             </Td>
           </Tr>
