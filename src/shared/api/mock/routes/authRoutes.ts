@@ -17,16 +17,17 @@ import type { AuthSession } from '@/entities/auth/model/types';
 import { notFound } from '../queries';
 import { ApiError, type MockRoute } from '../router';
 import { clearSession, setSession } from '../session';
-import { readBody, requiredPassword, requiredString } from '../validate';
+import { readBody, requiredPassword, requiredString, requireValidUsername } from '../validate';
 
 const invalidCredentials = () =>
   new ApiError(401, 'INVALID_CREDENTIALS', '아이디 또는 비밀번호가 맞지 않습니다.');
 
 /**
- * 새 로그인 아이디가 다른 계정(운영진·HOST)에 없는지 확인한다. 있으면 409 DUPLICATE_USERNAME.
+ * 새 로그인 아이디를 확인한다. 255자 초과·줄바꿈은 400 INVALID_INPUT_VALUE, 다른 계정(운영진·HOST)에 있으면 409 DUPLICATE_USERNAME.
  * 운영진 계정 발급과 HOST 계정 발급이 함께 쓴다.
  */
 export function requireUnusedLoginUsername(db: Database, username: string): void {
+  requireValidUsername(username);
   if (isLoginUsernameTaken(db, username)) {
     throw new ApiError(409, 'DUPLICATE_USERNAME', '이미 사용 중인 아이디입니다.');
   }

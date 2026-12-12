@@ -151,6 +151,19 @@ test('발급: 아이디는 형식을 제한하지 않고 빈 값만 400이다', 
   assert.equal(issue('Host-A2').username, 'Host-A2');
 });
 
+test('발급: 아이디가 255자를 넘거나 줄바꿈이 있으면 400 INVALID_INPUT_VALUE이고 계정이 생기지 않는다', async () => {
+  const { call, rowOf } = await setup();
+  const issue = (username: string) =>
+    call('POST', '/api/v1/hosts', { teamId: 'adv_t2', username, password: 'Passw0rd!' });
+
+  expectApiError(() => issue('a'.repeat(256)), 400, 'INVALID_INPUT_VALUE');
+  expectApiError(() => issue('host\nadv'), 400, 'INVALID_INPUT_VALUE');
+  expectApiError(() => issue('host\radv'), 400, 'INVALID_INPUT_VALUE');
+  assert.equal(rowOf('adv_t2')?.account, null);
+  // 정확히 255자는 받는다.
+  assert.equal(issue('a'.repeat(255)).username.length, 255);
+});
+
 test('발급: 이미 계정이 있는 팀장(운영진·HOST)은 409 DUPLICATE_MEMBER_ACCOUNT', async () => {
   const { call } = await setup();
   const issue = (teamId: string) =>

@@ -628,6 +628,21 @@ test('새 운영진 지정에 아이디·초기 비밀번호가 없거나 하나
   assert.equal(clubRoleOf(db, 'u_28_11'), 'MEMBER');
 });
 
+test('새 운영진 지정에 255자를 넘거나 줄바꿈이 있는 아이디를 보내면 400 INVALID_INPUT_VALUE이고 운영진이 되지 않는다', async () => {
+  const { db, call } = await setup();
+  const assignWith = (username: string) =>
+    call('PUT', '/api/v1/admin/operators/u_28_11', {
+      teamName: '기획팀',
+      username,
+      password: 'Boaz!2027',
+    });
+  for (const username of ['a'.repeat(256), 'boaz\nx', 'boaz\rx']) {
+    expectApiError(() => assignWith(username), 400, 'INVALID_INPUT_VALUE');
+  }
+  assert.equal(accountOf(call, 'u_28_11'), undefined);
+  assert.equal(clubRoleOf(db, 'u_28_11'), 'MEMBER');
+});
+
 test('새 운영진 지정에 다른 운영진이 쓰는 아이디를 보내면 409 DUPLICATE_USERNAME', async () => {
   const { call } = await setup();
   const assignWith = (username: string) =>

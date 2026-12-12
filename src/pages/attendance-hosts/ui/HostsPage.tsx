@@ -8,8 +8,8 @@ import { passwordResetBlockReasonOf } from '@/entities/admin-account/model/passw
 import { useHostsPageData } from '@/pages/attendance-hosts/model/useHostsPageData';
 import { buildAccountDelivery } from '@/features/account-delivery/model/accountDeliveryMessages';
 import { alertApiError } from '@/shared/lib/alertApiError';
-import { validatePassword } from '@/shared/lib/inputFormat';
-import { FieldError } from '@/shared/ui/field/FieldError';
+import { PASSWORD_HINT, validatePassword } from '@/shared/lib/inputFormat';
+import { FIELD_HINT, FieldError } from '@/shared/ui/field/FieldError';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { CreateButton } from '@/shared/ui/CreateButton';
@@ -441,7 +441,7 @@ export function HostsPage({
                             onKeyDown={(event) => {
                               if (event.key === 'Escape') setIsTeamMenuOpen(false);
                             }}
-                            className="h-10 w-full rounded-sm border border-slate-200 bg-white px-3 pr-9 text-left text-sm text-slate-900 outline-none transition-colors hover:border-slate-300 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+                            className={`h-10 w-full rounded-sm border bg-white px-3 pr-9 text-left text-sm text-slate-900 outline-none transition-colors hover:border-slate-300 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 ${issueErrors.team ? 'border-red-600!' : 'border-slate-200'}`}
                           >
                             {issuableRows.length === 0
                               ? `계정 발급이 필요한 ${categoryLabel} 팀이 없습니다`
@@ -532,7 +532,7 @@ export function HostsPage({
                             }}
                             aria-invalid={Boolean(issueErrors.username)}
                             aria-describedby="host-username-error"
-                            className="h-9 w-full rounded-sm border border-slate-200 bg-white px-3 font-code text-xs text-slate-900 outline-none transition-colors"
+                            className={`h-9 w-full rounded-sm border bg-white px-3 font-code text-xs text-slate-900 outline-none transition-colors ${issueErrors.username ? 'border-red-600!' : 'border-slate-200'}`}
                           />
                           <FieldError id="host-username-error" error={issueErrors.username} />
                         </div>
@@ -555,9 +555,12 @@ export function HostsPage({
                               clearIssueError('password');
                             }}
                             aria-invalid={Boolean(issueErrors.password)}
-                            aria-describedby="host-password-error"
-                            className="h-9 w-full rounded-sm border border-slate-200 bg-white px-3 font-code text-xs text-slate-900 outline-none transition-colors"
+                            aria-describedby="host-password-hint host-password-error"
+                            className={`h-9 w-full rounded-sm border bg-white px-3 font-code text-xs text-slate-900 outline-none transition-colors ${issueErrors.password ? 'border-red-600!' : 'border-slate-200'}`}
                           />
+                          <p id="host-password-hint" className={FIELD_HINT}>
+                            {PASSWORD_HINT}
+                          </p>
                           <FieldError id="host-password-error" error={issueErrors.password} />
                         </div>
                       </div>
@@ -748,9 +751,12 @@ export function HostsPage({
                     setNewPasswordError(undefined);
                   }}
                   aria-invalid={Boolean(newPasswordError)}
-                  aria-describedby="new-host-password-error"
-                  className="w-full rounded-sm border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-800 outline-none transition-all focus:bg-white"
+                  aria-describedby="new-host-password-hint new-host-password-error"
+                  className={`w-full rounded-sm border bg-slate-50 px-3.5 py-2.5 text-xs text-slate-800 outline-none transition-all focus:bg-white ${newPasswordError ? 'border-red-600!' : 'border-slate-200'}`}
                 />
+                <p id="new-host-password-hint" className={FIELD_HINT}>
+                  {PASSWORD_HINT}
+                </p>
                 <FieldError id="new-host-password-error" error={newPasswordError} />
               </div>
               <button

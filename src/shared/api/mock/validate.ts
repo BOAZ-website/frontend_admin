@@ -62,6 +62,20 @@ export function requiredPassword(body: Body, key: string): string {
   return value;
 }
 
+/** 로그인 아이디 길이 상한(백엔드 컬럼과 같다). */
+export const USERNAME_MAX_LENGTH = 255;
+
+/**
+ * 새로 정하는 로그인 아이디(이미 앞뒤 공백을 지운 값). 글자 종류는 제한하지 않지만 255자를 넘거나
+ * 줄바꿈(CR·LF)이 있으면 400이다. 한 줄 로그인 칸에는 줄바꿈을 넣을 수 없어 그 아이디로는 로그인할 수 없다.
+ */
+export function requireValidUsername(username: string): void {
+  if (username.length > USERNAME_MAX_LENGTH) {
+    throw badRequest(`아이디는 ${USERNAME_MAX_LENGTH}자 이하로 입력해 주세요.`);
+  }
+  if (/[\r\n]/.test(username)) throw badRequest('아이디에는 줄바꿈을 넣을 수 없습니다.');
+}
+
 export function optionalString(body: Body, key: string): string | undefined {
   const value = body[key];
   if (value === undefined || value === null) return undefined;

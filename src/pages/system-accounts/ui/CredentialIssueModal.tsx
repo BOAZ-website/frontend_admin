@@ -9,9 +9,9 @@ import {
 import type { AdminAccount } from '@/entities/admin-account/model/types';
 import type { ClubMember } from '@/entities/club-member/model/types';
 import { useClubMembers } from '@/entities/club-member/model/useClubMembers';
-import { validatePassword } from '@/shared/lib/inputFormat';
+import { PASSWORD_HINT, validatePassword } from '@/shared/lib/inputFormat';
 import { useDialogKeyboard } from '@/shared/lib/useDialogKeyboard';
-import { FieldError } from '@/shared/ui/field/FieldError';
+import { FIELD_HINT, FieldError } from '@/shared/ui/field/FieldError';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import {
@@ -397,7 +397,7 @@ export function CredentialIssueModal({
                     aria-describedby={
                       nameProblem && visibleCandidates.length === 0 ? 'issue-name-help' : undefined
                     }
-                    className={FIELD_INPUT}
+                    className={`${FIELD_INPUT} ${nameProblem !== null ? 'border-red-600!' : ''}`}
                   />
                 </div>
                 {/* 기수·부문도 직접 써서 목록을 거른다. 이름만으로 사람이 정해져 칸이 비어 있으면
@@ -414,7 +414,7 @@ export function CredentialIssueModal({
                     inputMode="numeric"
                     autoComplete="off"
                     aria-invalid={isTermInvalid}
-                    className={`${FIELD_INPUT} tabular-nums ${selected ? 'placeholder:text-slate-900' : ''}`}
+                    className={`${FIELD_INPUT} tabular-nums ${selected ? 'placeholder:text-slate-900' : ''} ${isTermInvalid ? 'border-red-600!' : ''}`}
                   />
                 </div>
                 <div className="min-w-0">
@@ -528,9 +528,12 @@ export function CredentialIssueModal({
                   autoComplete="off"
                   spellCheck={false}
                   aria-invalid={Boolean(passwordError)}
-                  aria-describedby="issue-password-error"
-                  className={`${FIELD_INPUT} font-mono`}
+                  aria-describedby="issue-password-hint issue-password-error"
+                  className={`${FIELD_INPUT} font-mono ${passwordError ? 'border-red-600!' : ''}`}
                 />
+                <p id="issue-password-hint" className={FIELD_HINT}>
+                  {PASSWORD_HINT}
+                </p>
                 <FieldError id="issue-password-error" error={passwordError} />
               </div>
             </div>
