@@ -1,7 +1,7 @@
 /**
  * 반기 관리 임시 API. 경로·필드·응답 포장·오류 코드는 백엔드 명세 그대로다
  * (ATT-01~05, 08~11, 82, 83 확정 / ATT-12, 18, 19, 21, 22 협의 중, 2026-11-20 기준).
- * 성공 응답은 { status, data }로 감싼다. 반기 id는 임시 DB의 cohorts.cohort다.
+ * 성공 응답은 { status, data }로 감싼다. 반기 id는 임시 DB의 activity_season.id다.
  * 출결 화면이 쓰는 옛 반기 API(/api/v1/semesters)는 commonRoutes.ts에 그대로 있다.
  */
 import type { Database } from 'sql.js';
@@ -11,6 +11,8 @@ import type { DateRange, SemesterActivity } from '@/entities/cohort/model/dto';
 import { commonWeeksOf, MAX_VOID_WEEKS } from '@/entities/cohort/model/schedule';
 import type {
   ArchiveReadiness,
+  BaseWeekday,
+  DayOfWeekValue,
   HalfValue,
   PeriodTypeValue,
   SeasonDetail,
@@ -23,7 +25,6 @@ import { isValidIsoDate, localDateTime } from '@/shared/lib/date';
 import { TRACKS, type Track } from '@/entities/track/model/track';
 
 import { cleanupHostAccounts } from '../hostCleanup';
-import { insertSemester } from '../queries';
 import { ApiError, type MockRequest, type MockRoute, type RouteAudit } from '../router';
 import {
   advWeekCountOf,
@@ -37,7 +38,6 @@ import {
   seasonListItemOf,
   seasonRowOrThrow,
   seasonWeeksOf,
-  statusOf,
   today,
   weekRowsOf,
   yearOf,
@@ -190,6 +190,37 @@ interface SeasonInput {
   term: DateRange;
   starts: Record<StartKey, string>;
   voidWeekNos: number[];
+  baseWeekdays: BaseWeekday[];
+}
+
+const DAYS_OF_WEEK: readonly DayOfWeekValue[] = [
+  'MONDAY',
+  'TUESDAY',
+  'WEDNESDAY',
+  'THURSDAY',
+  'FRIDAY',
+  'SATURDAY',
+  'SUNDAY',
+];
+
+/** ATT-03·82 base_weekdays: 세 부문을 한 번씩. 없거나 겹치면 400. */
+function baseWeekdaysOf(value: unknown): BaseWeekday[] {
+  if (!Array.isArray(value)) throw invalid('base_weekdays 값이 필요합니다.');
+  const weekdays = value.map((item: unknown) => {
+    const row = readBody(item);
+    onlyKeys(row, ['track', 'day_of_week']);
+    return {
+      track: oneOfValue(row.track, TRACKS, 'base_weekdays[].track'),
+      day_of_week: oneOfValue(row.day_of_week, DAYS_OF_WEEK, 'base_weekdays[].day_of_week'),
+    };
+  });
+  if (
+    weekdays.length !== TRACKS.length ||
+    new Set(weekdays.map((w) => w.track)).size !== TRACKS.length
+  ) {
+    throw invalid('base_weekdays에는 세 부문을 한 번씩 보내야 합니다.');
+  }
+  return weekdays;
 }
 
 /** ATT-03·82 요청 본문. 미리보기는 score_rule_set_id를 받지 않는다. */
@@ -224,6 +255,7 @@ function readSeasonInput(body: unknown, allowed: readonly string[]): SeasonInput
   if (uniqueNos.some((no) => !weeks.some((week) => week.weekNo === no))) {
     throw invalid('반기에 없는 주차를 휴강으로 보냈습니다.');
   }
+  const baseWeekdays = baseWeekdaysOf(input.base_weekdays);
   return {
     name: input.name,
     half,
@@ -233,6 +265,7 @@ function readSeasonInput(body: unknown, allowed: readonly string[]): SeasonInput
     term: periods.SEMESTER,
     starts,
     voidWeekNos: uniqueNos,
+    baseWeekdays,
   };
 }
 
@@ -244,10 +277,11 @@ const SEASON_INPUT_KEYS = [
   'periods',
   ...START_KEYS,
   'void_week_nos',
+  'base_weekdays',
 ];
 
 const isSameYearHalf = (row: SeasonRow, name: string, half: HalfValue) =>
-  yearOf(row.semester_label) === yearOf(name) && row.half === half;
+  row.year === yearOf(name) && row.half === half;
 
 function scoreRuleSetIdOf(db: Database, value: unknown): number {
   const id = positiveInt(value, 'score_rule_set_id');
@@ -297,7 +331,7 @@ function previewOf(db: Database, input: SeasonInput): SeasonPreview {
     half: input.half,
     conflicts: {
       duplicate_year_half: rows.some((row) => isSameYearHalf(row, input.name, input.half)),
-      duplicate_base_term: rows.some((row) => row.cohort === input.baseTerm),
+      duplicate_base_term: rows.some((row) => row.base_term === input.baseTerm),
     },
     total_week_count: weeks.length,
     weeks: weeks.map((week) => {
@@ -394,14 +428,14 @@ function seasonOfWeek(db: Database, weekId: number): { week: WeekRow; season: Se
     [weekId],
   )[0]?.activity_season_id;
   const season = seasonId === undefined ? undefined : findSeasonRow(db, seasonId);
-  const week = season && weekRowsOf(db, season.cohort).find((w) => w.id === weekId);
+  const week = season && weekRowsOf(db, season.id).find((w) => w.id === weekId);
   if (!season || !week) throw new ApiError(404, 'WEEK_NOT_FOUND', '주차를 찾을 수 없습니다.');
   return { week, season };
 }
 
 function readinessOf(db: Database, row: SeasonRow, periodId: number | null): ArchiveReadiness {
-  const status = statusOf(row);
-  const weeks = weekRowsOf(db, row.cohort);
+  const status = row.status;
+  const weeks = weekRowsOf(db, row.id);
   const now = today();
   const blockReason =
     status === 'DRAFT' ? 'SEASON_NOT_ACTIVE' : status === 'ARCHIVED' ? 'SEASON_ARCHIVED' : null;
@@ -412,7 +446,7 @@ function readinessOf(db: Database, row: SeasonRow, periodId: number | null): Arc
       : queryAll<{ id: number; period_type: PeriodTypeValue; end_date: string }>(
           db,
           'SELECT id, period_type, end_date FROM season_period WHERE id = ? AND activity_season_id = ?',
-          [periodId, row.cohort],
+          [periodId, row.id],
         )[0];
   if (periodId !== null && !period) {
     throw new ApiError(404, 'SEASON_PERIOD_NOT_FOUND', '기간을 찾을 수 없습니다.');
@@ -428,7 +462,7 @@ function readinessOf(db: Database, row: SeasonRow, periodId: number | null): Arc
   // shortcut: 임시 DB에는 제출의 승인 대기 상태와 스터디 회차 계획이 없어 막는 항목·경고를 만들지 않는다.
   // 마지막 주차가 끝났는지만 본다. 백엔드 연동 때 서버가 계산한 값으로 바뀐다.
   return {
-    season_id: row.cohort,
+    season_id: row.id,
     season_status: status,
     season_block_reason: blockReason,
     can_archive: period ? null : blockReason === null && lastWeek !== null && lastWeek.is_closed,
@@ -490,7 +524,7 @@ function liveEnrollment(db: Database, id: number): EnrollmentRecord {
 
 function assertSeasonNotArchived(db: Database, seasonId: number): SeasonRow {
   const row = seasonRowOrThrow(db, seasonId);
-  if (statusOf(row) === 'ARCHIVED') throw conflict('SEASON_ARCHIVED', '종료된 반기입니다.');
+  if (row.status === 'ARCHIVED') throw conflict('SEASON_ARCHIVED', '종료된 반기입니다.');
   return row;
 }
 
@@ -550,7 +584,7 @@ function booleanQuery(query: URLSearchParams, key: string): boolean {
 const labelsOf = (label: string | undefined): string[] => (label ? [label] : []);
 
 const seasonTarget = ({ db, params }: MockRequest) =>
-  labelsOf(findSeasonRow(db, Number(params.seasonId))?.semester_label);
+  labelsOf(findSeasonRow(db, Number(params.seasonId))?.name);
 
 const weekTarget = ({ db, params }: MockRequest) => {
   const seasonId = queryAll<{ id: number }>(
@@ -558,7 +592,7 @@ const weekTarget = ({ db, params }: MockRequest) => {
     'SELECT activity_season_id AS id FROM season_week WHERE id = ?',
     [Number(params.weekId)],
   )[0]?.id;
-  return labelsOf(seasonId === undefined ? undefined : findSeasonRow(db, seasonId)?.semester_label);
+  return labelsOf(seasonId === undefined ? undefined : findSeasonRow(db, seasonId)?.name);
 };
 
 const enrollmentTarget = ({ db, params }: MockRequest) => {
@@ -567,7 +601,7 @@ const enrollmentTarget = ({ db, params }: MockRequest) => {
     'SELECT activity_season_id AS id FROM member_enrollment WHERE id = ?',
     [Number(params.enrollmentId)],
   )[0]?.id;
-  return labelsOf(seasonId === undefined ? undefined : findSeasonRow(db, seasonId)?.semester_label);
+  return labelsOf(seasonId === undefined ? undefined : findSeasonRow(db, seasonId)?.name);
 };
 
 /** 명단 쓰기는 누구를 바꿨는지 이름을 함께 남긴다. */
@@ -657,34 +691,37 @@ export const seasonRoutes: MockRoute[] = [
       if (rows.some((row) => isSameYearHalf(row, input.name, input.half))) {
         throw conflict('DUPLICATE_ACTIVITY_SEASON', '같은 연도·반기의 반기가 이미 있습니다.');
       }
-      if (rows.some((row) => row.cohort === input.baseTerm)) {
+      if (rows.some((row) => row.base_term === input.baseTerm)) {
         throw conflict('DUPLICATE_BASE_TERM', '같은 BASE 기수의 반기가 이미 있습니다.');
       }
+      // 임시 DB는 반기 id를 BASE 기수 번호로 둔다(팀·출결 표가 이 값으로 반기를 가리킨다).
       const id = input.baseTerm;
-      insertSemester(db, {
-        cohort: id,
-        semester: input.name,
-        startDate: input.vacation.startDate,
-        endDate: input.term.endDate,
-        isCurrent: false,
-        status: 'PREPARING',
-        advTerm: input.advTerm,
-        memberTerms: [input.advTerm, input.baseTerm],
-        currentWeekNum: null,
-        currentPeriod: null,
-        attendanceKinds: [],
-      });
-      execute(db, 'UPDATE cohorts SET half = ?, score_rule_set_id = ? WHERE cohort = ?', [
-        input.half,
-        scoreRuleSetId,
-        id,
-      ]);
-      // shortcut: 요청의 base_weekdays를 아직 받지 않아 달력과 같은 기본 요일을 넣는다. 반기 만들기 화면에 요일 입력칸을 넣을 때 요청 값으로 바꾼다.
       execute(
         db,
-        `INSERT INTO season_base_weekday (activity_season_id, track, day_of_week) VALUES
-           (?, 'VISUALIZATION', 'MONDAY'), (?, 'ENGINEERING', 'WEDNESDAY'), (?, 'ANALYSIS', 'THURSDAY')`,
-        [id, id, id],
+        `INSERT INTO activity_season (id, name, base_term, adv_term, year, half, status, score_rule_set_id)
+         VALUES (?, ?, ?, ?, ?, ?, 'DRAFT', ?)`,
+        [
+          id,
+          input.name,
+          input.baseTerm,
+          input.advTerm,
+          yearOf(input.name),
+          input.half,
+          scoreRuleSetId,
+        ],
+      );
+      // shortcut: 옛 출결 화면이 읽는 주차 상태 표. 그 화면을 season_week로 옮기면 지운다.
+      execute(
+        db,
+        "INSERT INTO semester_weeks (cohort, week_id, status) SELECT ?, id, 'UPCOMING' FROM weeks",
+        [id],
+      );
+      input.baseWeekdays.forEach(({ track, day_of_week }) =>
+        execute(
+          db,
+          'INSERT INTO season_base_weekday (activity_season_id, track, day_of_week) VALUES (?, ?, ?)',
+          [id, track, day_of_week],
+        ),
       );
       updateSemesterSchedule(db, id, scheduleOf(input.vacation, input.term, input.starts));
       input.voidWeekNos.forEach((weekNo) =>
@@ -698,16 +735,15 @@ export const seasonRoutes: MockRoute[] = [
       const row = seasonRowOrThrow(db, id);
       const weeks = weekRowsOf(db, id);
       const hasAdvWeek4 = advWeekCountOf(weeks, firstWeeksOf(row, weeks)) >= DEFAULT_ADV_ENTRY_NO;
-      execute(db, 'UPDATE cohorts SET adv_leader_entry_from_week_no = ? WHERE cohort = ?', [
+      execute(db, 'UPDATE activity_season SET adv_leader_entry_from_week_no = ? WHERE id = ?', [
         hasAdvWeek4 ? DEFAULT_ADV_ENTRY_NO : null,
         id,
       ]);
       autoRosterOf(db, input.baseTerm, input.advTerm).forEach((member) =>
         execute(
           db,
-          `INSERT INTO member_enrollment (member_id, activity_season_id, season_role, parallel_track)
-           SELECT id, ?, ?, parallel_track FROM users WHERE id = ?`,
-          [id, roleOfTerm(member.term, input.baseTerm), member.id],
+          'INSERT INTO member_enrollment (member_id, activity_season_id, season_role) VALUES (?, ?, ?)',
+          [member.id, id, roleOfTerm(member.term, input.baseTerm)],
         ),
       );
       const detail = seasonDetailOf(db, seasonRowOrThrow(db, id));
@@ -743,17 +779,17 @@ export const seasonRoutes: MockRoute[] = [
     handler: ({ db, params, body }) => {
       const id = idParam(params.seasonId, 'seasonId');
       const row = seasonRowOrThrow(db, id);
-      if (statusOf(row) !== 'DRAFT') {
+      if (row.status !== 'DRAFT') {
         throw conflict('SEASON_NOT_DRAFT', '진행 예정 반기만 고칠 수 있습니다.');
       }
       const input = readBody(body);
       onlyKeys(input, UPDATE_KEYS);
-      const name = 'name' in input ? input.name : row.semester_label;
+      const name = 'name' in input ? input.name : row.name;
       if (typeof name !== 'string' || name === '') throw invalid('name은 빈 값일 수 없습니다.');
       const half = 'half' in input ? oneOfValue(input.half, HALVES, 'half') : (row.half ?? 'H1');
       checkNameHalf(name, half);
       if (
-        listSeasonRows(db).some((other) => other.cohort !== id && isSameYearHalf(other, name, half))
+        listSeasonRows(db).some((other) => other.id !== id && isSameYearHalf(other, name, half))
       ) {
         throw conflict('DUPLICATE_ACTIVITY_SEASON', '같은 연도·반기의 반기가 이미 있습니다.');
       }
@@ -799,16 +835,15 @@ export const seasonRoutes: MockRoute[] = [
       plan?.apply();
       execute(
         db,
-        `UPDATE cohorts SET semester_label = ?, half = ?, start_date = ?, end_date = ?,
+        `UPDATE activity_season SET name = ?, year = ?, half = ?,
                             base_start_on = ?, adv_start_on = ?, vacation_study_start_on = ?,
                             semester_study_start_on = ?, score_rule_set_id = ?,
-                            adv_leader_entry_from_week_no = ?
-          WHERE cohort = ?`,
+                            adv_leader_entry_from_week_no = ?, updated_at = datetime('now')
+          WHERE id = ?`,
         [
           name,
+          yearOf(name),
           half,
-          vacation.startDate,
-          term.endDate,
           starts.base_start_on,
           starts.adv_start_on,
           starts.vacation_study_start_on,
@@ -846,14 +881,14 @@ export const seasonRoutes: MockRoute[] = [
             WHERE t.semester_cohort = ? AND r.status <> 'unmarked' LIMIT 1`,
           [id],
         ).length > 0;
-      if (statusOf(row) !== 'DRAFT' || hasRecords) {
+      if (row.status !== 'DRAFT' || hasRecords) {
         throw conflict(
           'SEASON_NOT_DELETABLE',
           '진행 예정 반기이고 출결 기록이 없을 때만 지울 수 있습니다.',
         );
       }
       execute(db, 'DELETE FROM teams WHERE semester_cohort = ?', [id]);
-      execute(db, 'DELETE FROM cohorts WHERE cohort = ?', [id]);
+      execute(db, 'DELETE FROM activity_season WHERE id = ?', [id]);
       return ok(null);
     },
   },
@@ -867,21 +902,22 @@ export const seasonRoutes: MockRoute[] = [
       if (Object.keys(readBody(body)).length > 0) throw invalid('본문 없이 보내야 합니다.');
       const id = idParam(params.seasonId, 'seasonId');
       const row = seasonRowOrThrow(db, id);
-      const active = listSeasonRows(db).find((other) => statusOf(other) === 'ACTIVE');
-      if (active && active.cohort !== id) {
-        throw conflict(
-          'ACTIVE_SEASON_EXISTS',
-          `진행 중인 반기(${active.semester_label})가 있습니다.`,
-        );
+      const active = listSeasonRows(db).find((other) => other.status === 'ACTIVE');
+      if (active && active.id !== id) {
+        throw conflict('ACTIVE_SEASON_EXISTS', `진행 중인 반기(${active.name})가 있습니다.`);
       }
-      if (statusOf(row) !== 'DRAFT') {
+      if (row.status !== 'DRAFT') {
         throw conflict('SEASON_NOT_DRAFT', '진행 예정 반기만 활성화할 수 있습니다.');
       }
-      execute(db, 'UPDATE cohorts SET is_current = 1, is_preparing = 0 WHERE cohort = ?', [id]);
+      execute(
+        db,
+        "UPDATE activity_season SET status = 'ACTIVE', updated_at = datetime('now') WHERE id = ?",
+        [id],
+      );
       return ok({
         id,
-        name: row.semester_label,
-        year: yearOf(row.semester_label),
+        name: row.name,
+        year: row.year,
         half: row.half ?? 'H1',
         status: 'ACTIVE',
         is_editable: false,
@@ -910,12 +946,12 @@ export const seasonRoutes: MockRoute[] = [
     },
     handler: ({ db, params, body, query }) => {
       const { week, season } = seasonOfWeek(db, idParam(params.weekId, 'weekId'));
-      if (statusOf(season) === 'ARCHIVED') throw conflict('SEASON_ARCHIVED', '종료된 반기입니다.');
+      if (season.status === 'ARCHIVED') throw conflict('SEASON_ARCHIVED', '종료된 반기입니다.');
       const input = readBody(body);
       onlyKeys(input, ['is_void']);
       const isVoid = booleanOf(input.is_void, 'is_void');
       const isDryRun = booleanQuery(query, 'dry_run');
-      const weeks = weekRowsOf(db, season.cohort);
+      const weeks = weekRowsOf(db, season.id);
       const changed = (week.is_void === 1) !== isVoid;
       if (isVoid && changed && weeks.filter((w) => w.is_void === 1).length >= MAX_VOID_WEEKS) {
         throw new ApiError(
@@ -924,7 +960,7 @@ export const seasonRoutes: MockRoute[] = [
           `휴강은 최대 ${MAX_VOID_WEEKS}주까지 지정할 수 있습니다.`,
         );
       }
-      const impact = voidImpactOf(db, season.cohort, {
+      const impact = voidImpactOf(db, season.id, {
         weekNo: week.week_no,
         periodType: week.period_type,
         startDate: week.start_date,
@@ -977,19 +1013,23 @@ export const seasonRoutes: MockRoute[] = [
       if (input.confirm !== true || Object.keys(input).length !== 1) {
         throw invalid('종료하려면 { confirm: true }만 보내야 합니다.');
       }
-      const status = statusOf(row);
+      const status = row.status;
       if (status === 'ARCHIVED') throw conflict('SEASON_ARCHIVED', '이미 종료된 반기입니다.');
       if (status === 'DRAFT')
         throw conflict('SEASON_NOT_ACTIVE', '진행 중인 반기만 종료할 수 있습니다.');
       if (!readinessOf(db, row, null).can_archive) {
         throw conflict('SEASON_NOT_FINISHED', '아직 끝나지 않은 주차나 제출이 있습니다.');
       }
-      execute(db, 'UPDATE cohorts SET is_current = 0 WHERE cohort = ?', [id]);
+      execute(
+        db,
+        "UPDATE activity_season SET status = 'ARCHIVED', updated_at = datetime('now') WHERE id = ?",
+        [id],
+      );
       execute(db, 'DELETE FROM admin_group_leader');
       const removed = cleanupHostAccounts(db);
       return ok({
         id,
-        name: row.semester_label,
+        name: row.name,
         status: 'ARCHIVED',
         // shortcut: 임시 DB는 점수 고정본을 만들지 않는다.
         snapshot_count: 0,
@@ -1013,11 +1053,11 @@ export const seasonRoutes: MockRoute[] = [
         return {
           ...rule,
           used_by_seasons: users.map((season) => ({
-            season_id: season.cohort,
-            name: season.semester_label,
-            status: statusOf(season),
+            season_id: season.id,
+            name: season.name,
+            status: season.status,
           })),
-          is_used_by_active_season: users.some((season) => statusOf(season) === 'ACTIVE'),
+          is_used_by_active_season: users.some((season) => season.status === 'ACTIVE'),
         };
       });
       return ok({ rule_sets: ruleSets, required_rule_keys: [] });
@@ -1031,7 +1071,7 @@ export const seasonRoutes: MockRoute[] = [
       const row = seasonRowOrThrow(db, idParam(params.seasonId, 'seasonId'));
       const terms = multiQuery(query, 'term').map((value) => idParam(value, 'term'));
       return ok(
-        enrollmentListOf(db, row.cohort, {
+        enrollmentListOf(db, row.id, {
           terms,
           roles: enumQuery(query, 'season_role', ROLES),
           tracks: enumQuery(query, 'track', TRACKS),
@@ -1050,14 +1090,7 @@ export const seasonRoutes: MockRoute[] = [
     handler: ({ db, params, body }) => {
       const season = assertSeasonNotArchived(db, idParam(params.seasonId, 'seasonId'));
       const input = readBody(body);
-      onlyKeys(input, [
-        'member_id',
-        'season_role',
-        'menmen_joined',
-        'chinba_joined',
-        'parallel_track',
-        'note',
-      ]);
+      onlyKeys(input, ['member_id', 'season_role', 'menmen_joined', 'parallel_track', 'note']);
       if (typeof input.member_id !== 'string' || input.member_id === '') {
         throw invalid('member_id 값이 필요합니다.');
       }
@@ -1076,13 +1109,11 @@ export const seasonRoutes: MockRoute[] = [
         throw invalid('병행 부문은 회원의 부문과 달라야 합니다.');
       const menmen =
         'menmen_joined' in input ? booleanOf(input.menmen_joined, 'menmen_joined') : true;
-      const chinba =
-        'chinba_joined' in input ? booleanOf(input.chinba_joined, 'chinba_joined') : true;
       const note = 'note' in input ? noteOf(input.note) : null;
       const existing = queryAll<{ id: number; deleted_at: string | null }>(
         db,
         'SELECT id, deleted_at FROM member_enrollment WHERE activity_season_id = ? AND member_id = ?',
-        [season.cohort, member.id],
+        [season.id, member.id],
       )[0];
       if (existing && existing.deleted_at === null) {
         throw conflict('DUPLICATE_ENROLLMENT', '이미 이 반기 명단에 있는 회원입니다.');
@@ -1090,11 +1121,11 @@ export const seasonRoutes: MockRoute[] = [
       if (member.club_status === 'WITHDRAWN') {
         throw conflict('MEMBER_WITHDRAWN', '탈동한 회원은 명단에 넣을 수 없습니다.');
       }
-      const values = [role, menmen ? 1 : 0, chinba ? 1 : 0, parallel, note];
+      const values = [role, menmen ? 1 : 0, parallel, note];
       if (existing) {
         execute(
           db,
-          `UPDATE member_enrollment SET season_role = ?, menmen_joined = ?, chinba_joined = ?,
+          `UPDATE member_enrollment SET season_role = ?, menmen_joined = ?,
                   parallel_track = ?, note = ?, deleted_at = NULL, version = version + 1
             WHERE id = ?`,
           [...values, existing.id],
@@ -1102,15 +1133,15 @@ export const seasonRoutes: MockRoute[] = [
       } else {
         execute(
           db,
-          `INSERT INTO member_enrollment (season_role, menmen_joined, chinba_joined, parallel_track, note,
+          `INSERT INTO member_enrollment (season_role, menmen_joined, parallel_track, note,
                                           member_id, activity_season_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          [...values, member.id, season.cohort],
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [...values, member.id, season.id],
         );
       }
       const enrollmentId =
         existing?.id ?? queryAll<{ id: number }>(db, 'SELECT last_insert_rowid() AS id')[0].id;
-      const [enrollment] = enrollmentsOf(db, season.cohort, { enrollmentId });
+      const [enrollment] = enrollmentsOf(db, season.id, { enrollmentId });
       return created({ ...enrollment, is_rejoined: existing !== undefined });
     },
   },
@@ -1124,14 +1155,7 @@ export const seasonRoutes: MockRoute[] = [
       const enrollment = liveEnrollment(db, idParam(params.enrollmentId, 'enrollmentId'));
       assertSeasonNotArchived(db, enrollment.activity_season_id);
       const input = readBody(body);
-      onlyKeys(input, [
-        'version',
-        'season_role',
-        'menmen_joined',
-        'chinba_joined',
-        'parallel_track',
-        'note',
-      ]);
+      onlyKeys(input, ['version', 'season_role', 'menmen_joined', 'parallel_track', 'note']);
       if (typeof input.version !== 'number') throw invalid('version 값이 필요합니다.');
       if (input.version !== enrollment.version) {
         throw conflict(
@@ -1158,12 +1182,16 @@ export const seasonRoutes: MockRoute[] = [
       if (parallel && parallel === memberTrack)
         throw invalid('병행 부문은 회원의 부문과 달라야 합니다.');
       const groups = groupKindsOf(db, enrollment.activity_season_id, enrollment.member_id);
+      // ATT-21: 출결 기록이 있거나, ADV 팀 소속인데 ADV가 아닌 구분으로 바꾸면 409. 스터디 그룹 소속만으로는 막지 않는다.
       if (
         role !== enrollment.season_role &&
-        (groups.length > 0 ||
-          hasAttendance(db, enrollment.activity_season_id, enrollment.member_id))
+        (hasAttendance(db, enrollment.activity_season_id, enrollment.member_id) ||
+          (role !== 'ADV' && groups.some((group) => group.group_type === 'ADV')))
       ) {
-        throw conflict('ENROLLMENT_IN_USE', '그룹이나 출결 기록이 있어 구분을 바꿀 수 없습니다.');
+        throw conflict(
+          'ENROLLMENT_IN_USE',
+          'ADV 팀 소속이나 출결 기록이 있어 구분을 바꿀 수 없습니다.',
+        );
       }
       const menmen =
         'menmen_joined' in input
@@ -1172,17 +1200,13 @@ export const seasonRoutes: MockRoute[] = [
       if (!menmen && groups.some((group) => group.kind === 'MENTORING')) {
         throw conflict('ENROLLMENT_IN_USE', '멘멘 스터디에 속해 있어 멘멘 참여를 끌 수 없습니다.');
       }
-      const chinba =
-        'chinba_joined' in input
-          ? booleanOf(input.chinba_joined, 'chinba_joined')
-          : current.chinba_joined;
       const note = 'note' in input ? noteOf(input.note) : current.note;
       execute(
         db,
-        `UPDATE member_enrollment SET season_role = ?, menmen_joined = ?, chinba_joined = ?,
+        `UPDATE member_enrollment SET season_role = ?, menmen_joined = ?,
                 parallel_track = ?, note = ?, version = version + 1
           WHERE id = ?`,
-        [role, menmen ? 1 : 0, chinba ? 1 : 0, parallel ?? null, note, enrollment.id],
+        [role, menmen ? 1 : 0, parallel ?? null, note, enrollment.id],
       );
       return ok(
         enrollmentsOf(db, enrollment.activity_season_id, { enrollmentId: enrollment.id })[0],
@@ -1193,15 +1217,15 @@ export const seasonRoutes: MockRoute[] = [
     method: 'DELETE',
     pattern: `${BASE}/enrollments/:enrollmentId`,
     summary:
-      'ATT-22 반기 등록 취소(협의 중). 쿼리 version 필수. 출결 기록이 있으면 409 ENROLLMENT_IN_USE. 그 반기 그룹에서도 뺀다',
+      'ATT-22 반기 등록 취소(협의 중). 본문 version 필수. 출결 기록이 있으면 409 ENROLLMENT_IN_USE. 그 반기 그룹에서도 뺀다',
     audit: enrollmentAudit(enrollmentTarget),
-    handler: ({ db, params, query }) => {
-      const versionValue = query.get('version');
-      if (versionValue === null)
-        throw new ApiError(400, 'MISSING_PARAMETER', 'version 값이 필요합니다.');
-      const version = Number(versionValue);
-      if (!Number.isInteger(version)) {
-        throw new ApiError(400, 'INVALID_PARAMETER_TYPE', 'version 값은 정수여야 합니다.');
+    handler: ({ db, params, body }) => {
+      // 본문 { version }(ATT-22). 없으면 400 INVALID_INPUT_VALUE.
+      const input = readBody(body);
+      onlyKeys(input, ['version']);
+      const { version } = input;
+      if (typeof version !== 'number' || !Number.isInteger(version)) {
+        throw invalid('version 값이 필요합니다.');
       }
       const enrollment = liveEnrollment(db, idParam(params.enrollmentId, 'enrollmentId'));
       assertSeasonNotArchived(db, enrollment.activity_season_id);

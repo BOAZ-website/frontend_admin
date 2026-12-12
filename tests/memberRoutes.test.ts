@@ -90,6 +90,11 @@ test('MEM-01로 받은 member_id를 반기 명단 등록(ATT-19)에 보내면 �
     adv_start_on: '2027-01-04',
     vacation_study_start_on: '2027-01-04',
     semester_study_start_on: '2027-03-01',
+    base_weekdays: [
+      { track: 'VISUALIZATION', day_of_week: 'MONDAY' },
+      { track: 'ENGINEERING', day_of_week: 'WEDNESDAY' },
+      { track: 'ANALYSIS', day_of_week: 'THURSDAY' },
+    ],
   });
   const rosterIds = () =>
     call<{ enrollments: { member_id: string }[] }>(

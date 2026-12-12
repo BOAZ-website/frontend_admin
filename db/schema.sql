@@ -14,58 +14,41 @@ CREATE TABLE tracks (
   sort_order INTEGER NOT NULL UNIQUE
 );
 
--- 활동 반기. cohort(활동 기수 번호, 예: 27)가 키이고, 화면과 API는 반기 표기(semester_label, 예: '26-2')로 가리킨다.
--- 현재 반기는 is_current = 1인 한 행이며 운영진이 API로 바꾼다. 그보다 작은 반기는 지난 반기(아카이브 조회 대상)다.
--- 회원의 기수(users.term)와는 별개다. 기수와 반기의 관계는 아래 adv_term과 semester_member_terms가 정한다.
--- 팀·출결이 아직 없는 반기도 이 목록에는 있을 수 있다(그 반기를 고르면 빈 화면이 보인다).
-CREATE TABLE cohorts (
-  cohort         INTEGER PRIMARY KEY CHECK (cohort > 0),
-  semester_label TEXT    NOT NULL CHECK (semester_label GLOB '[0-9][0-9]-[12]'),
-  start_date     TEXT    NOT NULL CHECK (start_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
-  end_date       TEXT    NOT NULL CHECK (end_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
-  is_current     INTEGER NOT NULL DEFAULT 0 CHECK (is_current IN (0, 1)),
-  is_preparing   INTEGER NOT NULL DEFAULT 0 CHECK (is_preparing IN (0, 1)), -- 준비: 저장했지만 아직 활성화하지 않은 반기. 진행·종료는 is_current로 가른다
-  adv_term       INTEGER CHECK (adv_term > 0),             -- 이 반기에 ADV를 진행하는 회원 기수(ADV 팀의 teams.cohort). 없으면 NULL
-  -- ADV 팀장이 출결 입력 탭에서 입력을 시작하는 주차(백엔드 activity_season.adv_leader_entry_from_week_no).
-  -- ADV 활동 주차 번호(휴강 주를 건너뛴 번호, ADV 1주차가 1)라 휴강이 생기면 가리키는 날짜가 따라 밀린다.
-  -- 그 앞 주차는 운영지원팀이 ADV 출결 관리에서 직접 입력한다. NULL이면 팀장 입력을 열지 않는다. 반기를 만들 때 기본 4다(ATT-03)
-  adv_leader_entry_from_week_no INTEGER DEFAULT 4 CHECK (adv_leader_entry_from_week_no >= 1),
-  deleted_at     TEXT,                                     -- 반기를 지운 시각(soft delete). 지운 반기는 목록·조회·중복 검사에서 빠지고, 그 반기의 팀·출결·행사 기록은 남는다
-  -- 활동별 1주차 시작일(백엔드 activity_season.base_start_on 등). 정하지 않은 활동·옛 반기는 NULL.
-  -- 출결 주차 날짜(cohort_week_dates)와는 따로 관리한다.
-  base_start_on           TEXT CHECK (base_start_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
-  adv_start_on            TEXT CHECK (adv_start_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
-  vacation_study_start_on TEXT CHECK (vacation_study_start_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
-  semester_study_start_on TEXT CHECK (semester_study_start_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
-  -- 반기 관리 API(백엔드 ATT-01~05)의 activity_season 칸. 반기 관리 화면만 쓴다.
-  half                    TEXT CHECK (half IN ('H1', 'H2')),
-  score_rule_set_id       INTEGER,                        -- 점수 규칙 버전(score_rules.rowid)
-  CHECK (start_date <= end_date),
-  CHECK (is_current = 0 OR is_preparing = 0)
-);
--- 표기·준비 반기·ADV 기수가 겹치지 않는지는 지우지 않은 반기끼리만 본다.
-CREATE UNIQUE INDEX idx_cohorts_label ON cohorts (semester_label) WHERE deleted_at IS NULL;
-CREATE UNIQUE INDEX idx_cohorts_single_preparing ON cohorts (is_preparing) WHERE is_preparing = 1 AND deleted_at IS NULL;
-CREATE UNIQUE INDEX idx_cohorts_single_current ON cohorts (is_current) WHERE is_current = 1;
-CREATE UNIQUE INDEX idx_cohorts_adv_term ON cohorts (adv_term) WHERE adv_term IS NOT NULL AND deleted_at IS NULL;
-
--- 반기별 출결 점수 집계 대상 회원 기수(예: 26-2 반기 → 26기·27기).
-CREATE TABLE semester_member_terms (
-  cohort INTEGER NOT NULL REFERENCES cohorts (cohort) ON DELETE CASCADE,
-  term   INTEGER NOT NULL CHECK (term > 0),
-  PRIMARY KEY (cohort, term)
+-- 활동 반기(백엔드 activity_season, erd/attendance.md). 칸·제약은 백엔드 ERD와 같다.
+-- id는 백엔드에서는 자동 번호지만 임시 DB에서는 BASE 기수 번호(26-2 → 27)를 그대로 쓴다. 팀·출결 표가 이 값으로 반기를 가리킨다.
+-- 상태는 DRAFT(확정·활성화 전) → ACTIVE(진행, 최대 1개는 서비스가 검사) → ARCHIVED(종료). 지우면 행을 실제로 지운다(ATT-83).
+-- 반기 시작·종료일은 저장하지 않고 season_period에서 구한다.
+CREATE TABLE activity_season (
+  id                            INTEGER PRIMARY KEY,
+  name                          TEXT    NOT NULL CHECK (name GLOB '[0-9][0-9]-[12]'),
+  base_term                     INTEGER NOT NULL UNIQUE CHECK (base_term > 0),
+  adv_term                      INTEGER NOT NULL CHECK (adv_term > 0),
+  base_start_on                 TEXT CHECK (base_start_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  adv_start_on                  TEXT CHECK (adv_start_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  vacation_study_start_on       TEXT CHECK (vacation_study_start_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  semester_study_start_on       TEXT CHECK (semester_study_start_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  year                          INTEGER NOT NULL,
+  half                          TEXT    NOT NULL CHECK (half IN ('H1', 'H2')),
+  status                        TEXT    NOT NULL CHECK (status IN ('DRAFT', 'ACTIVE', 'ARCHIVED')),
+  -- ADV 팀장 입력 시작 주차(ADV 활동 주차 번호). NULL이면 팀장 입력을 열지 않는다. 확정 때 기본 4(BE 6차 회의 3-2)
+  adv_leader_entry_from_week_no INTEGER CHECK (adv_leader_entry_from_week_no >= 1),
+  score_rule_set_id             INTEGER NOT NULL,          -- 점수 규칙 버전(임시 DB는 score_rules.rowid)
+  created_at                    TEXT DEFAULT (datetime('now')),
+  updated_at                    TEXT DEFAULT (datetime('now')),
+  UNIQUE (year, half),
+  CHECK (substr(name, 4, 1) = CASE half WHEN 'H1' THEN '1' ELSE '2' END)
 );
 
--- 반기의 방학·학기 기간(백엔드 season_period). cohorts.start_date·end_date는 방학 시작 ~ 학기 종료와 같게 맞춘다.
+-- 반기의 방학·학기 기간(백엔드 season_period). 반기 시작·종료일은 이 두 기간의 처음·끝이다.
 -- 정하지 않은 옛 반기는 행이 없다. 스터디는 자기 기간이 끝나면 종료된 그룹으로 본다(그룹 계정 관리 표·HOST 계정 정리).
--- activity_season_id는 백엔드 이름을 쓰고, 반기 테이블을 activity_season으로 바꾸기 전까지 cohorts.cohort를 가리킨다.
 CREATE TABLE season_period (
   id                 INTEGER PRIMARY KEY,
-  activity_season_id INTEGER NOT NULL REFERENCES cohorts (cohort) ON DELETE CASCADE,
+  activity_season_id INTEGER NOT NULL REFERENCES activity_season (id) ON DELETE CASCADE,
   period_type        TEXT    NOT NULL CHECK (period_type IN ('VACATION', 'SEMESTER')),
   start_date         TEXT    NOT NULL CHECK (start_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
   end_date           TEXT    NOT NULL CHECK (end_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
   UNIQUE (activity_season_id, period_type),
+  UNIQUE (id, activity_season_id),
   CHECK (start_date <= end_date)
 );
 
@@ -74,7 +57,7 @@ CREATE TABLE season_period (
 -- 휴강(is_void)은 모든 활동에 적용된다(백엔드 ATT-09). 변경 이력은 감사 로그에 남는다.
 CREATE TABLE season_week (
   id                 INTEGER PRIMARY KEY,
-  activity_season_id INTEGER NOT NULL REFERENCES cohorts (cohort) ON DELETE CASCADE,
+  activity_season_id INTEGER NOT NULL REFERENCES activity_season (id) ON DELETE CASCADE,
   period_id          INTEGER NOT NULL REFERENCES season_period (id) ON DELETE CASCADE,
   week_no            INTEGER NOT NULL CHECK (week_no >= 1),
   start_date         TEXT    NOT NULL CHECK (start_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
@@ -86,11 +69,64 @@ CREATE INDEX idx_season_week_period ON season_week (period_id);
 
 -- 반기의 BASE 트랙별 세션 요일(백엔드 season_base_weekday, ATT-02 base_weekdays). 트랙마다 한 요일이다.
 CREATE TABLE season_base_weekday (
-  activity_season_id INTEGER NOT NULL REFERENCES cohorts (cohort) ON DELETE CASCADE,
+  id                 INTEGER PRIMARY KEY,
+  activity_season_id INTEGER NOT NULL REFERENCES activity_season (id) ON DELETE CASCADE,
   track              TEXT    NOT NULL REFERENCES tracks (code),
   day_of_week        TEXT    NOT NULL CHECK (day_of_week IN ('MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY')),
-  PRIMARY KEY (activity_season_id, track)
+  UNIQUE (activity_season_id, track)
 );
+
+-- ─── 옛 화면용 호환 뷰 ───
+-- shortcut: 출결·팀·동아리원 등 옛 임시 API가 쓰던 반기 표(cohorts)와 점수 대상 기수 표(semester_member_terms)를
+-- activity_season에서 계산해 보여 준다. 그 화면 작업 때 activity_season을 직접 읽게 바꾸고 이 뷰·트리거를 지운다.
+CREATE VIEW cohorts AS
+SELECT s.id AS cohort,
+       s.name AS semester_label,
+       COALESCE((SELECT MIN(p.start_date) FROM season_period p WHERE p.activity_season_id = s.id),
+                printf('%04d-%s', s.year, CASE s.half WHEN 'H1' THEN '01-01' ELSE '07-01' END)) AS start_date,
+       COALESCE((SELECT MAX(p.end_date) FROM season_period p WHERE p.activity_season_id = s.id),
+                printf('%04d-%s', s.year, CASE s.half WHEN 'H1' THEN '06-30' ELSE '12-31' END)) AS end_date,
+       CASE s.status WHEN 'ACTIVE' THEN 1 ELSE 0 END AS is_current,
+       CASE s.status WHEN 'DRAFT' THEN 1 ELSE 0 END AS is_preparing,
+       s.adv_term, s.adv_leader_entry_from_week_no, NULL AS deleted_at,
+       s.base_start_on, s.adv_start_on, s.vacation_study_start_on, s.semester_study_start_on,
+       s.half, s.score_rule_set_id
+  FROM activity_season s;
+
+-- 옛 API의 반기 수정. 시작·종료일은 기간(season_period)에서 구하므로 무시한다.
+CREATE TRIGGER trg_cohorts_update INSTEAD OF UPDATE ON cohorts
+BEGIN
+  UPDATE activity_season
+     SET name = NEW.semester_label,
+         status = CASE WHEN NEW.is_current = 1 THEN 'ACTIVE' WHEN NEW.is_preparing = 1 THEN 'DRAFT' ELSE 'ARCHIVED' END,
+         adv_term = COALESCE(NEW.adv_term, adv_term),
+         adv_leader_entry_from_week_no = NEW.adv_leader_entry_from_week_no,
+         base_start_on = NEW.base_start_on, adv_start_on = NEW.adv_start_on,
+         vacation_study_start_on = NEW.vacation_study_start_on, semester_study_start_on = NEW.semester_study_start_on,
+         half = COALESCE(NEW.half, half),
+         score_rule_set_id = COALESCE(NEW.score_rule_set_id, score_rule_set_id),
+         updated_at = datetime('now')
+   WHERE id = OLD.cohort;
+END;
+
+-- 옛 API의 반기 등록(BASE 출결 생성·ADV 팀 개설). BASE 기수는 반기 번호, 점수 규칙은 가장 최근 버전으로 둔다.
+CREATE TRIGGER trg_cohorts_insert INSTEAD OF INSERT ON cohorts
+BEGIN
+  INSERT INTO activity_season (id, name, base_term, adv_term, year, half, status,
+                               adv_leader_entry_from_week_no, score_rule_set_id)
+  VALUES (NEW.cohort, NEW.semester_label, NEW.cohort, COALESCE(NEW.adv_term, NEW.cohort - 1),
+          2000 + CAST(substr(NEW.semester_label, 1, 2) AS INTEGER),
+          CASE substr(NEW.semester_label, 4, 1) WHEN '1' THEN 'H1' ELSE 'H2' END,
+          CASE WHEN NEW.is_current = 1 THEN 'ACTIVE' WHEN NEW.is_preparing = 1 THEN 'DRAFT' ELSE 'ARCHIVED' END,
+          NEW.adv_leader_entry_from_week_no,
+          COALESCE(NEW.score_rule_set_id, (SELECT MAX(rowid) FROM score_rules)));
+END;
+
+-- 반기별 점수 집계 대상 회원 기수: 그 반기의 BASE·ADV 기수.
+CREATE VIEW semester_member_terms AS
+SELECT id AS cohort, base_term AS term FROM activity_season
+UNION
+SELECT id, adv_term FROM activity_season;
 
 -- 동아리원. 스터디원·ADV 팀원·스터디장 후보는 모두 이 테이블의 사람을 가리킨다.
 CREATE TABLE users (
@@ -131,17 +167,16 @@ CREATE TABLE member_enrollment (
   id                 INTEGER PRIMARY KEY,
   -- 백엔드 member.id 자리. 임시 DB에서는 동아리원 명단(users)이다. 이름·기수·부문은 복사하지 않고 users에서 읽는다.
   member_id          TEXT    NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
-  activity_season_id INTEGER NOT NULL REFERENCES cohorts (cohort) ON DELETE CASCADE,
+  activity_season_id INTEGER NOT NULL REFERENCES activity_season (id) ON DELETE CASCADE,
   -- 이번 반기 구분. 등록할 때 회원 기수로 정한다(반기의 BASE 기수 BASE, ADV 기수 ADV, 그 밖 수료 기수 COMPLETED).
   season_role        TEXT    NOT NULL CHECK (season_role IN ('BASE', 'ADV', 'COMPLETED')),
   menmen_joined      INTEGER NOT NULL DEFAULT 1 CHECK (menmen_joined IN (0, 1)),
-  chinba_joined      INTEGER NOT NULL DEFAULT 1 CHECK (chinba_joined IN (0, 1)),
   parallel_track     TEXT    REFERENCES tracks (code),     -- 이번 반기 병행 부문. 등록할 때 동아리원 명단의 병행 부문을 복사한다
   note               TEXT,
   version            INTEGER NOT NULL DEFAULT 0,
   deleted_at         TEXT,                                 -- 등록 취소(명단에서 뺌). 다시 넣으면 비운다
-  created_at         TEXT    NOT NULL DEFAULT (datetime('now')),
-  UNIQUE (activity_season_id, member_id)
+  UNIQUE (activity_season_id, member_id),
+  UNIQUE (id, activity_season_id)
 );
 CREATE INDEX idx_member_enrollment_member ON member_enrollment (member_id);
 CREATE INDEX idx_member_enrollment_role ON member_enrollment (activity_season_id, season_role);
@@ -182,7 +217,7 @@ CREATE TABLE images (
 CREATE TABLE teams (
   id          TEXT PRIMARY KEY,
   group_type  TEXT NOT NULL CHECK (group_type IN ('STUDY', 'ADV', 'BASE')),
-  semester_cohort INTEGER NOT NULL DEFAULT 27 REFERENCES cohorts (cohort), -- 이 팀 데이터가 속한 반기
+  semester_cohort INTEGER NOT NULL DEFAULT 27 REFERENCES activity_season (id), -- 이 팀 데이터가 속한 반기
   cohort      INTEGER NOT NULL DEFAULT 27 CHECK (cohort > 0),   -- 활동 기수. 회원의 기수(users.term)와는 별개다
   track       TEXT NOT NULL REFERENCES tracks (code),       -- 부문
   team_name   TEXT NOT NULL,                                -- 부문 안에서만 유일
@@ -227,7 +262,7 @@ CREATE TABLE weeks (
 --   · OPEN     진행 중: 출결을 입력할 수 있다
 --   · UPCOMING 진행 예정: 아직 열리지 않았다. 출결은 미정이고 입력할 수 없다
 CREATE TABLE semester_weeks (
-  cohort  INTEGER NOT NULL REFERENCES cohorts (cohort) ON DELETE CASCADE,
+  cohort  INTEGER NOT NULL REFERENCES activity_season (id) ON DELETE CASCADE,
   week_id TEXT    NOT NULL REFERENCES weeks (id),
   status  TEXT    NOT NULL DEFAULT 'UPCOMING' CHECK (status IN ('CLOSED', 'OPEN', 'UPCOMING')),
   PRIMARY KEY (cohort, week_id)
@@ -291,7 +326,7 @@ CREATE VIEW team_semesters AS
 CREATE TABLE score_rules (
   id                        TEXT PRIMARY KEY,
   version                   INTEGER NOT NULL,
-  term                      INTEGER NOT NULL REFERENCES cohorts (cohort) CHECK (term > 0),
+  term                      INTEGER NOT NULL REFERENCES activity_season (id) CHECK (term > 0),
   name                      TEXT    NOT NULL,
   start_date                TEXT    NOT NULL,
   end_date                  TEXT,
@@ -376,7 +411,7 @@ CREATE TABLE admin_group_leader (
 CREATE TRIGGER trg_admin_group_leader_on_team_insert
 AFTER INSERT ON teams
 WHEN NEW.group_type IN ('ADV', 'STUDY')
- AND NEW.semester_cohort = (SELECT cohort FROM cohorts WHERE is_current = 1)
+ AND NEW.semester_cohort = (SELECT id FROM activity_season WHERE status = 'ACTIVE')
 BEGIN
   INSERT INTO admin_group_leader (admin_id, group_id)
   SELECT a.id, NEW.id FROM admin a WHERE a.user_id = NEW.leader_id;
@@ -390,7 +425,7 @@ BEGIN
   INSERT INTO admin_group_leader (admin_id, group_id)
   SELECT a.id, NEW.id FROM admin a
    WHERE a.user_id = NEW.leader_id
-     AND NEW.semester_cohort = (SELECT cohort FROM cohorts WHERE is_current = 1);
+     AND NEW.semester_cohort = (SELECT id FROM activity_season WHERE status = 'ACTIVE');
 END;
 
 -- 이번 반기 팀의 팀장인 회원에게 운영진 계정이 생기면 그 팀들을 맡은 그룹으로 붙인다.
@@ -401,19 +436,19 @@ BEGIN
   SELECT NEW.id, t.id FROM teams t
    WHERE t.leader_id = NEW.user_id
      AND t.group_type IN ('ADV', 'STUDY')
-     AND t.semester_cohort = (SELECT cohort FROM cohorts WHERE is_current = 1);
+     AND t.semester_cohort = (SELECT id FROM activity_season WHERE status = 'ACTIVE');
 END;
 
 -- 현재 반기가 바뀌면 맡은 그룹을 새 현재 반기 기준으로 다시 만든다. 지난 반기 팀의 연결은 지우고,
 -- 현재 반기가 되기 전에 미리 만든 팀(다음 반기 ADV 팀 등)도 이때 팀장의 운영진 계정에 붙인다.
 CREATE TRIGGER trg_admin_group_leader_on_current_change
-AFTER UPDATE OF is_current ON cohorts
-WHEN NEW.is_current = 1 AND OLD.is_current = 0
+AFTER UPDATE OF status ON activity_season
+WHEN NEW.status = 'ACTIVE' AND OLD.status <> 'ACTIVE'
 BEGIN
   DELETE FROM admin_group_leader;
   INSERT INTO admin_group_leader (admin_id, group_id)
   SELECT a.id, t.id FROM teams t JOIN admin a ON a.user_id = t.leader_id
-   WHERE t.group_type IN ('ADV', 'STUDY') AND t.semester_cohort = NEW.cohort;
+   WHERE t.group_type IN ('ADV', 'STUDY') AND t.semester_cohort = NEW.id;
 END;
 
 -- ─────────────────────────── 리크루팅 ───────────────────────────

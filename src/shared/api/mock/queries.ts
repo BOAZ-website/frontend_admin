@@ -201,12 +201,7 @@ export function insertSemester(
       semester.advLeaderEntryFromWeek ?? null,
     ],
   );
-  semester.memberTerms.forEach((term) =>
-    execute(db, 'INSERT INTO semester_member_terms (cohort, term) VALUES (?, ?)', [
-      semester.cohort,
-      term,
-    ]),
-  );
+  // 점수 대상 기수(memberTerms)는 반기의 BASE·ADV 기수로 정해져 따로 저장하지 않는다(semester_member_terms 뷰).
   execute(
     db,
     "INSERT INTO semester_weeks (cohort, week_id, status) SELECT ?, id, 'UPCOMING' FROM weeks",

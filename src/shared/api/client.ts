@@ -115,5 +115,5 @@ export const api = {
   post: <T>(path: string, body?: unknown) => apiRequest<T>({ method: 'POST', path, body }),
   put: <T>(path: string, body?: unknown) => apiRequest<T>({ method: 'PUT', path, body }),
   patch: <T>(path: string, body?: unknown) => apiRequest<T>({ method: 'PATCH', path, body }),
-  delete: <T>(path: string) => apiRequest<T>({ method: 'DELETE', path }),
+  delete: <T>(path: string, body?: unknown) => apiRequest<T>({ method: 'DELETE', path, body }),
 };
