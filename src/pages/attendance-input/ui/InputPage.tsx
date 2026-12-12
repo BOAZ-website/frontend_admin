@@ -5,15 +5,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Folder,
-  FolderPlus,
   GripVertical,
   Maximize2,
   Minimize2,
   Pencil,
   Upload,
-  Users,
   Send,
 } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { sessionKey } from '@/entities/attendance/model/lib';
@@ -1089,21 +1088,10 @@ export function InputPage({
 
             {/* 등록된 팀이 없을 때 (Empty State) */}
             {displayedTeams.length === 0 ? (
-              <div className="p-6 text-center rounded-md border border-dashed border-slate-200 bg-slate-50/50 space-y-3 my-2">
-                <div className="w-10 h-10 rounded-md bg-white border border-slate-200 flex items-center justify-center text-slate-500 mx-auto shadow-2xs">
-                  <FolderPlus size={18} />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-slate-800">
-                    {isAdv ? '개설된 팀이 없습니다' : '등록된 스터디가 없습니다'}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {isAdv
-                      ? 'ADV 출결 관리에서 팀을 개설해 주세요.'
-                      : '스터디 출결 관리에서 스터디를 생성해 주세요.'}
-                  </p>
-                </div>
-              </div>
+              <EmptyState
+                variant="group"
+                title={isAdv ? '등록된 팀이 없습니다.' : '등록된 스터디가 없습니다.'}
+              />
             ) : isAdv ? (
               <div className="space-y-4">
                 {TRACKS.map((track) => {
@@ -1183,9 +1171,7 @@ export function InputPage({
                                 {trackGroup.label}
                               </h4>
                               {trackGroup.teams.length === 0 ? (
-                                <p className="px-1 py-1 text-xs text-slate-500">
-                                  등록된 스터디가 없습니다.
-                                </p>
+                                <EmptyState variant="group" title="등록된 스터디가 없습니다." />
                               ) : (
                                 <div className="space-y-2.5">
                                   {trackGroup.teams.map(renderStudyTeamCard)}
@@ -1195,9 +1181,7 @@ export function InputPage({
                           ))}
                         </div>
                       ) : group.teams.length === 0 ? (
-                        <div className="rounded-md border border-dashed border-slate-200 bg-slate-50/50 px-3 py-4 text-center text-xs text-slate-500">
-                          등록된 {group.label}가 없습니다.
-                        </div>
+                        <EmptyState variant="group" title={`등록된 ${group.label}가 없습니다.`} />
                       ) : (
                         <div className="space-y-2.5">{group.teams.map(renderStudyTeamCard)}</div>
                       )}
@@ -1249,23 +1233,17 @@ export function InputPage({
           }`}
         >
           {displayedTeams.length === 0 ? (
-            <div className="p-12 text-center rounded-md border border-dashed border-slate-200 bg-white space-y-4 shadow-2xs my-2">
-              <div className="w-12 h-12 rounded-md bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-500 mx-auto shadow-2xs">
-                <FolderPlus size={22} />
-              </div>
-              <div className="space-y-1">
-                <h3 className="text-base font-bold text-slate-900">
-                  {isAdv ? '개설된 팀이 없습니다' : '등록된 스터디가 없습니다'}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {isHost
-                    ? '배정된 담당 팀이 없습니다. 운영지원팀에 문의하세요.'
-                    : isAdv
-                      ? 'ADV 출결 관리에서 팀을 개설하면 출결 입력을 시작할 수 있습니다.'
-                      : '스터디 출결 관리에서 스터디를 생성하면 출결 입력을 시작할 수 있습니다.'}
-                </p>
-              </div>
-            </div>
+            <EmptyState
+              variant="first"
+              title={isAdv ? '등록된 팀이 없습니다.' : '등록된 스터디가 없습니다.'}
+              description={
+                isHost
+                  ? '배정된 담당 팀이 없습니다. 운영지원팀에 문의하세요.'
+                  : isAdv
+                    ? 'ADV 출결 관리에서 팀을 개설하면 출결 입력을 시작할 수 있습니다.'
+                    : '스터디 출결 관리에서 스터디를 생성하면 출결 입력을 시작할 수 있습니다.'
+              }
+            />
           ) : (
             <>
               <input
@@ -1555,15 +1533,15 @@ export function InputPage({
               </div>
 
               {members.length === 0 ? (
-                <div className="py-10 text-center bg-slate-50 rounded-md border border-dashed border-slate-200 space-y-2">
-                  <Users size={28} className="mx-auto text-slate-300" />
-                  <p className="text-xs font-bold text-slate-700">아직 등록된 팀원이 없습니다</p>
-                  <p className="text-xs text-slate-500">
-                    {isAdv
+                <EmptyState
+                  variant="first"
+                  title="등록된 팀원이 없습니다."
+                  description={
+                    isAdv
                       ? '팀 개설 시 등록된 팀원 명단이 표시됩니다.'
-                      : '스터디 생성 시 선택한 스터디원 명단이 표시됩니다.'}
-                  </p>
-                </div>
+                      : '스터디 생성 시 선택한 스터디원 명단이 표시됩니다.'
+                  }
+                />
               ) : (
                 <div className="w-full rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
                   <div className="overflow-x-auto select-none relative">

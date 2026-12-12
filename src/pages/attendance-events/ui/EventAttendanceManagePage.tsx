@@ -14,6 +14,7 @@ import {
   Settings,
   X,
 } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 import type {
   AttendanceEvent,
@@ -2738,9 +2739,8 @@ export function EventAttendanceManagePage({
                         colSpan={
                           (isMemoHidden ? 3 : 4) + statusColumns.length + eventExtraCols.length
                         }
-                        className="py-16 text-center text-sm text-[#4b4d52]"
                       >
-                        해당 조건의 참가자가 없습니다.
+                        <EmptyState variant="table" title="조건에 맞는 참가자가 없습니다." />
                       </td>
                     </tr>
                   ) : (
@@ -3232,14 +3232,11 @@ export function EventAttendanceManagePage({
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-3">
             {sortedEvents.length === 0 && (
-              <div className="rounded-md border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
-                <p className="text-sm font-bold text-slate-700">
-                  {cohortLabelOf(cohortLabels, selectedCohort)} 반기에 등록된 행사가 없습니다.
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  새 행사를 생성하면 선택한 반기에 등록됩니다.
-                </p>
-              </div>
+              <EmptyState
+                variant="first"
+                title={`${cohortLabelOf(cohortLabels, selectedCohort)} 반기에 등록된 행사가 없습니다.`}
+                description="새 행사를 생성하면 선택한 반기에 등록됩니다."
+              />
             )}
             {sortedEvents.map((evt) => {
               return (

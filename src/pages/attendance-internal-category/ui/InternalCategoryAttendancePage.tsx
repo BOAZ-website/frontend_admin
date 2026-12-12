@@ -19,6 +19,7 @@ import {
   X,
   Send,
 } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { sessionKey } from '@/entities/attendance/model/lib';
@@ -2674,7 +2675,7 @@ export function InternalCategoryAttendancePage({
                       </div>
 
                       {trackTeams.length === 0 ? (
-                        <p className="px-1 py-1 text-xs text-slate-500">등록된 팀이 없습니다.</p>
+                        <EmptyState variant="group" title="등록된 팀이 없습니다." />
                       ) : (
                         <div className="space-y-2">
                           {trackTeams.map((team) => {
@@ -2773,9 +2774,7 @@ export function InternalCategoryAttendancePage({
                                 {trackGroup.label}
                               </h4>
                               {trackGroup.teams.length === 0 ? (
-                                <p className="px-1 py-1 text-xs text-slate-500">
-                                  등록된 스터디가 없습니다.
-                                </p>
+                                <EmptyState variant="group" title="등록된 스터디가 없습니다." />
                               ) : (
                                 <div className="space-y-2.5">
                                   {trackGroup.teams.map(renderStudyTeamCard)}
@@ -2785,9 +2784,7 @@ export function InternalCategoryAttendancePage({
                           ))}
                         </div>
                       ) : group.teams.length === 0 ? (
-                        <div className="rounded-md border border-dashed border-slate-200 bg-slate-50/50 px-3 py-4 text-center text-xs text-slate-500">
-                          등록된 {group.label}가 없습니다.
-                        </div>
+                        <EmptyState variant="group" title={`등록된 ${group.label}가 없습니다.`} />
                       ) : (
                         <div className="space-y-2.5">{group.teams.map(renderStudyTeamCard)}</div>
                       )}
@@ -3151,11 +3148,7 @@ export function InternalCategoryAttendancePage({
 
             {/* Table Container: 상단 모서리 깨짐 없는 깔끔한 솔리드 라운드 박스 */}
             {isTableEmpty ? (
-              <div className="flex min-h-[50vh] items-center justify-center">
-                <p className="text-center text-sm font-normal text-slate-500">
-                  등록된 출결 기록이 없습니다
-                </p>
-              </div>
+              <EmptyState variant="first" title="등록된 출결 기록이 없습니다." />
             ) : (
               <div className="rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
                 <div ref={tableContainerRef} className="overflow-x-auto select-none relative">
@@ -5348,8 +5341,8 @@ export function InternalCategoryAttendancePage({
                 )}
                 <ul className="max-h-56 divide-y divide-slate-100 overflow-y-auto">
                   {(studyMembers?.[teamSettingsTeamId] ?? []).length === 0 && (
-                    <li className="px-3 py-6 text-center text-xs text-slate-500">
-                      팀원이 없습니다.
+                    <li className="px-3 py-6 text-center">
+                      <EmptyState variant="group" title="등록된 팀원이 없습니다." />
                     </li>
                   )}
                   {/* 팀장은 맨 위에 두고 글자를 진하게 한다. 창 안에서 팀장을 바꾸면 바로 올라간다. */}
