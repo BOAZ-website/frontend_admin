@@ -6,6 +6,7 @@ import {
   changedPeriod,
   fillMessageTemplate,
   moveQuestionChanges,
+  reorderQuestionChanges,
   nextOrderNum,
   periodUpdateOf,
   scheduleStepsOf,
@@ -87,6 +88,25 @@ test('분류의 맨 앞·맨 뒤 문항은 더 옮길 수 없고, 다른 분류 
   assert.deepEqual(moveQuestionChanges(questions, 1, 'UP'), []);
   assert.deepEqual(moveQuestionChanges(questions, 3, 'DOWN'), []);
   assert.deepEqual(moveQuestionChanges(questions, 4, 'UP'), []);
+});
+
+test('문항을 여러 칸 옮기면 맨 끝 번호로 뺀 뒤 사이 문항을 한 칸씩 옮기고 빈 자리에 넣는다', () => {
+  // 맨 앞(1번)을 맨 뒤로: 2번·3번 문항이 한 칸씩 당겨진다.
+  assert.deepEqual(reorderQuestionChanges(questions, 1, 2), [
+    { questionId: 1, request: { order_num: 6 } },
+    { questionId: 2, request: { order_num: 1 } },
+    { questionId: 3, request: { order_num: 2 } },
+    { questionId: 1, request: { order_num: 5 } },
+  ]);
+  // 맨 뒤(5번)를 맨 앞으로: 2번·1번 문항이 한 칸씩 밀린다.
+  assert.deepEqual(reorderQuestionChanges(questions, 3, 0), [
+    { questionId: 3, request: { order_num: 6 } },
+    { questionId: 2, request: { order_num: 5 } },
+    { questionId: 1, request: { order_num: 2 } },
+    { questionId: 3, request: { order_num: 1 } },
+  ]);
+  // 제자리면 요청이 없다.
+  assert.deepEqual(reorderQuestionChanges(questions, 2, 1), []);
 });
 
 test('메시지 양식의 치환 변수는 모두 바뀌고, 값이 없는 변수는 그대로 남는다', () => {

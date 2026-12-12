@@ -81,6 +81,8 @@ export function SelectDropdown<T extends string>({
   // 위로 열 때는 transform으로 끌어올리지 않고 bottom으로 자리를 잡는다. transform을 쓰면 나타나는 애니메이션이
   // transform을 덮어써, 목록이 버튼 아래에서 위로 올라가는 것처럼 보인다.
   // 열려 있는 동안 화면·표가 스크롤되거나 창 크기가 바뀌면 다시 재어 버튼을 따라간다.
+  // 목록에는 transition-none을 둔다. duration-150(나타나는 효과 시간)이 전환 시간도 정해, 버튼이 움직인 뒤 다시 열면
+  // 지난번 자리(top)에서 새 자리로 미끄러져 보이기 때문이다.
   useLayoutEffect(() => {
     if (!isOpen) return;
     const measure = () => {
@@ -206,7 +208,7 @@ export function SelectDropdown<T extends string>({
               minWidth: position.minWidth,
               maxHeight: position.maxHeight,
             }}
-            className="fixed z-[9999] w-max overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-[0_12px_32px_-14px_rgba(15,23,42,0.28)] animate-in fade-in duration-150"
+            className="fixed z-[9999] w-max overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-[0_12px_32px_-14px_rgba(15,23,42,0.28)] transition-none animate-in fade-in duration-150"
           >
             {options.map((option, index) => (
               // 항목은 포커스를 받지 않는다. 누를 때 포커스가 버튼에 남아 키보드 조작이 이어진다.
