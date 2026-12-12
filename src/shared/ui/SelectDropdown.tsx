@@ -23,6 +23,14 @@ interface SelectDropdownProps<T extends string> {
   disabled?: boolean;
   /** value가 options에 없을 때(아직 고르지 않음) 버튼에 보일 안내 글자. 예: '부문 선택'. */
   placeholder?: string;
+  /** 버튼 글자를 굵게 하지 않는다. 목록 필터(FilterDropdown)와 같은 글자 굵기로 둘 때 쓴다(예: 명단 표의 병행 칸). */
+  isTextRegular?: boolean;
+  /**
+   * 목록을 버튼 아래가 아니라 오른쪽 옆에 띄운다(위 끝을 버튼에 맞춤). 표 칸 안 드롭다운이 아래 줄을 가리지 않게 할 때 쓴다.
+   * 오른쪽에 자리가 모자라면 보통처럼 아래(또는 위)로 연다.
+   * 옆 칸 위에 떠 있는 목록이 스크롤을 따라 움직이면 어느 줄 것인지 헷갈리므로, 이때는 스크롤하면 닫는다.
+   */
+  isListBeside?: boolean;
 }
 
 /** 목록 자리. 버튼 아래로 열면 top, 위로 열면 bottom(화면 아래에서의 거리)을 쓴다. */
@@ -55,6 +63,8 @@ export function SelectDropdown<T extends string>({
   buttonClassName = '',
   disabled = false,
   placeholder,
+  isTextRegular = false,
+  isListBeside = false,
 }: SelectDropdownProps<T>) {
   const [isOpen, setIsOpen] = useState(false);
   // 열린 채로 쓸 수 없게(disabled) 바뀌면 목록을 닫는다.
@@ -88,6 +98,23 @@ export function SelectDropdown<T extends string>({
         LIST_MAX_HEIGHT,
         listRef.current?.scrollHeight ?? options.length * OPTION_HEIGHT + LIST_PADDING,
       );
+      // 옆으로 열 때: 버튼 위 끝에 맞추고, 아래가 모자라면 버튼 아래 끝에 맞춰 위로 자란다.
+      const spaceRight = window.innerWidth - rect.right - LIST_GAP - VIEWPORT_MARGIN;
+      if (isListBeside && spaceRight >= rect.width) {
+        const spaceDown = window.innerHeight - rect.top - VIEWPORT_MARGIN;
+        const spaceUp = rect.bottom - VIEWPORT_MARGIN;
+        const isUp = spaceDown < needed && spaceUp > spaceDown;
+        setPosition({
+          ...(isUp ? { bottom: window.innerHeight - rect.bottom } : { top: rect.top }),
+          left: rect.right + LIST_GAP,
+          minWidth: rect.width,
+          maxHeight: Math.max(
+            OPTION_HEIGHT + LIST_PADDING,
+            Math.min(LIST_MAX_HEIGHT, isUp ? spaceUp : spaceDown),
+          ),
+        });
+        return;
+      }
       const isAbove = spaceBelow < needed && spaceAbove > spaceBelow;
       const space = isAbove ? spaceAbove : spaceBelow;
       setPosition({
@@ -105,6 +132,10 @@ export function SelectDropdown<T extends string>({
     const scheduleMeasure = (event: Event) => {
       // 목록 자체를 스크롤할 때는 자리가 바뀌지 않는다.
       if (event.target instanceof Node && listRef.current?.contains(event.target)) return;
+      if (isListBeside) {
+        setIsOpen(false);
+        return;
+      }
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(measure);
     };
@@ -115,7 +146,7 @@ export function SelectDropdown<T extends string>({
       window.removeEventListener('scroll', scheduleMeasure, true);
       window.removeEventListener('resize', scheduleMeasure);
     };
-  }, [isOpen, options.length]);
+  }, [isOpen, options.length, isListBeside]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -149,7 +180,7 @@ export function SelectDropdown<T extends string>({
         disabled={disabled}
         onClick={keyboard.onClick}
         onKeyDown={keyboard.onKeyDown}
-        className={`relative cursor-pointer rounded-sm disabled:cursor-not-allowed disabled:opacity-50 border border-slate-200 bg-white pl-2.5 pr-7 text-xs font-semibold text-slate-800 shadow-2xs outline-none transition-colors hover:border-slate-300 focus:border-slate-400 ${buttonClassName}`}
+        className={`relative cursor-pointer rounded-sm disabled:cursor-not-allowed disabled:opacity-50 border border-slate-200 bg-white pl-2.5 pr-7 text-xs ${isTextRegular ? 'font-normal' : 'font-semibold'} text-slate-800 shadow-2xs outline-none transition-colors hover:border-slate-300 focus:border-slate-400 ${buttonClassName}`}
       >
         {selectedLabel}
         <ChevronDown

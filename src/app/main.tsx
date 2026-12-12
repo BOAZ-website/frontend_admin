@@ -2,10 +2,32 @@ import { Component } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ErrorInfo, ReactNode } from 'react';
 
+import { shouldUseMockApi } from '@/shared/api/client';
+import { FloatingScrollbars } from '@/shared/ui/scrollbar/FloatingScrollbars';
+
 import App from './App.tsx';
 import { recordErrorReload } from './errorReload.ts';
+import MockApiStartupFailure from './MockApiStartupFailure.tsx';
+import { waitForStartup } from './startup.ts';
 
 import './styles/index.css';
+
+// 포커스 표시는 Tab으로 옮겼을 때만 보인다. 브라우저 :focus-visible은 마우스로 누른 뒤 Esc 같은 다른 키를 눌러도 켜지기 때문이다.
+// 마우스·터치로 누르면 다시 끈다(index.css, review-design.css의 [data-keyboard-focus] 규칙).
+window.addEventListener(
+  'keydown',
+  (event) => {
+    if (event.key === 'Tab') document.documentElement.dataset.keyboardFocus = '';
+  },
+  true,
+);
+window.addEventListener(
+  'pointerdown',
+  () => {
+    delete document.documentElement.dataset.keyboardFocus;
+  },
+  true,
+);
 
 interface Props {
   children?: ReactNode;
@@ -56,8 +78,29 @@ class GlobalErrorBoundary extends Component<Props, State> {
   }
 }
 
-createRoot(document.getElementById('root')!).render(
-  <GlobalErrorBoundary>
-    <App />
-  </GlobalErrorBoundary>,
+async function prepareApi() {
+  if (shouldUseMockApi()) {
+    const { startMockApi } = await import('@/shared/api/mock/browser');
+    await startMockApi();
+  }
+}
+
+const root = createRoot(document.getElementById('root')!);
+
+// 임시 API가 준비되기 전에 App을 그리면 세션 복원 요청이 개발 서버로 가서 저장한 로그인 정보가 지워진다.
+void waitForStartup(prepareApi).then(
+  () =>
+    root.render(
+      <GlobalErrorBoundary>
+        <App />
+        <FloatingScrollbars />
+      </GlobalErrorBoundary>,
+    ),
+  (error: unknown) => {
+    console.error(
+      '임시 API를 시작하지 못했습니다:',
+      error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+    );
+    root.render(<MockApiStartupFailure />);
+  },
 );

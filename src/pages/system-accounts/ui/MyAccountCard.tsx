@@ -1,6 +1,6 @@
 import type { AdminAccount, PermissionCatalog } from '@/entities/admin-account/model/types';
 import { trackLabelOf } from '@/entities/track/model/track';
-import { TABLE_BOX } from '@/shared/ui/systemStyles';
+import { TABLE_BOX } from '@/shared/ui/table/tableStyles';
 
 import { PermissionChips } from './PermissionChips';
 

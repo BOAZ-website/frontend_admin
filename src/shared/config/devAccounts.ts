@@ -1,7 +1,6 @@
 /**
  * 개발용 계정 설정. 개발 모드(npm run dev)에서만 쓰고, 배포 빌드에서는 IS_DEV_ACCOUNTS_ENABLED가 false라
- * db/seed-dev.sql(테스트계정)은 빠진다. 다만 임시 API가 쓰는 db/seed.sql은 배포 빌드에도
- * 들어가므로, 그 시드의 가짜 비밀번호는 번들에 남는다. 실제 백엔드를 연결하면 임시 API와 함께 빠진다.
+ * 임시 API와 임시 DB의 초기 데이터는 배포 빌드에서 빠진다.
  *
  * shortcut: 임시 API의 시드 계정에 기대는 개발 편의 기능이다. 실제 로그인 연동(PLT-SESSION) 뒤 이 파일과
  * db/seed-dev.sql을 지운다. 가져다 쓰는 곳은 `grep -rn "config/devAccounts" src`로 찾는다.

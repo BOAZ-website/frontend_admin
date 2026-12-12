@@ -57,6 +57,9 @@ import { buildWeekSubmission, countUnmarked, submissionKey } from '../model/week
 import { BRAND_SELECTED, MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { Tooltip } from '@/shared/ui/Tooltip';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
+import { ColumnResizeHandle } from '@/shared/ui/table/ColumnResizeHandle';
+import type { ColumnResizeHandleProps } from '@/shared/ui/table/ColumnResizeHandle';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { PdfPreviewModal } from '@/shared/ui/PdfPreviewModal';
 import { DateTextInput } from '@/shared/ui/DateTextInput';
@@ -77,6 +80,10 @@ import { buildBaseTrackTeams } from '../model/baseAttendanceCreate';
 import { CATEGORY_TITLES } from '../model/categoryTitles';
 import { BaseAttendanceCreateModal } from './BaseAttendanceCreateModal';
 import { StudyMemberPicker } from './StudyMemberPicker';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+
+/** 출결 표 위·아래 영역 높이(px, ScrollTableBox). 1440×900에서 잰 패널 안 표 위쪽 위치와 패널 아래 여백이다. */
+const INTERNAL_TABLE_RESERVED_PX = 434;
 
 /** 표에 보이는 부문 이름. 그 사람 기수로 고른다(28기부터 분석은 AI). */
 const trackNameOf = (
@@ -162,6 +169,8 @@ const TERM_PERIOD_ITEMS = [
   { id: 'SEMESTER', label: '학기' },
 ] as const;
 const SUBMIT_TOAST_DURATION_MS = 3000;
+/** 키보드 ←·→ 한 번에 바뀌는 열 너비(px). 다른 표(useColumnResize)와 같다. */
+const RESIZE_STEP_PX = 16;
 const NO_WEEK_DATES: Readonly<Record<number, string>> = {};
 
 const CATEGORY_CONFIG: Record<
@@ -977,6 +986,8 @@ export function InternalCategoryAttendancePage({
   };
 
   // Table Column Resizing State
+  /** 열마다 처음 끌 때 잰 너비. 이보다 좁게는 줄이지 못한다(좁히면 출결 버튼 등 칸 내용이 깨진다). */
+  const minColWidths = useRef<Record<string, number>>({});
   const [colWidths, setColWidths] = useState<Record<string, number>>({
     week: 80,
     track: 80,
@@ -1018,73 +1029,72 @@ export function InternalCategoryAttendancePage({
       ...prev,
       status: category === 'SESSION' ? 360 : 110,
     }));
+    // 표 구성이 바뀌면 가장 좁은 너비도 새 표에서 다시 잰다.
+    minColWidths.current = {};
   }, [category, config.teams]);
 
-  const tableContainerRef = useRef<HTMLDivElement | null>(null);
-  const resizingCol = useRef<{ key: string; startX: number; startWidth: number } | null>(null);
-  const [activeHoverCol, setActiveHoverCol] = useState<string | null>(null);
   const [resizingColKey, setResizingColKey] = useState<string | null>(null);
-  const [guidelineX, setGuidelineX] = useState<number | null>(null);
-  const activeThRef = useRef<HTMLElement | null>(null);
 
-  const updateGuidelinePos = (targetEl?: HTMLElement | null) => {
-    const cell = targetEl
-      ? ((targetEl.closest('th') || targetEl.closest('td')) as HTMLElement | null)
-      : activeThRef.current;
-    if (!cell || !tableContainerRef.current) {
-      return;
-    }
-    activeThRef.current = cell;
-    const containerRect = tableContainerRef.current.getBoundingClientRect();
-    const cellRect = cell.getBoundingClientRect();
-    const scrollLeft = tableContainerRef.current.scrollLeft;
-    const x = cellRect.right - containerRect.left + scrollLeft;
-    setGuidelineX(x);
+  /** 손잡이가 든 머리 칸의 지금 너비와, 그 열의 가장 좁은 너비(처음 잰 너비). */
+  const measureColumn = (handle: HTMLElement, key: string) => {
+    const cell = handle.closest('th');
+    if (!cell) return null;
+    minColWidths.current[key] ??= cell.offsetWidth;
+    return { cell, width: cell.offsetWidth, minWidth: minColWidths.current[key] };
   };
 
-  const handleResizeStart = (e: React.MouseEvent<HTMLElement>, key: string, minWidth = 50) => {
+  // 열 너비는 이 표들만의 방식으로 둔다(주차·팀 열의 기본·최소 너비, 표 최소 폭 계산이 너비에 묶여 있어
+  // useColumnResize를 쓰지 않는다). 손잡이 모양과 가장 좁은 너비 규칙은 다른 표와 같다.
+  const handleResizeStart = (e: React.PointerEvent<HTMLElement>, key: string) => {
+    const measured = measureColumn(e.currentTarget, key);
+    if (!measured) return;
     e.preventDefault();
-    e.stopPropagation();
-    const cell = (e.currentTarget.closest('th') ||
-      e.currentTarget.closest('td')) as HTMLElement | null;
-    activeThRef.current = cell;
+    const { width: startWidth, minWidth } = measured;
     const startX = e.clientX;
-    const startWidth = cell ? cell.offsetWidth : colWidths[key] || minWidth;
-    resizingCol.current = { key, startX, startWidth };
     setResizingColKey(key);
-    updateGuidelinePos(e.currentTarget);
 
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';
 
-    const handleMouseMove = (moveEvent: MouseEvent) => {
-      if (!resizingCol.current) {
-        return;
-      }
-      moveEvent.preventDefault();
-      const deltaX = moveEvent.clientX - resizingCol.current.startX;
-      const targetWidth = Math.max(minWidth, resizingCol.current.startWidth + deltaX);
-      const activeKey = resizingCol.current.key;
-      setColWidths((prev) => ({ ...prev, [activeKey]: targetWidth }));
-      if (activeThRef.current) {
-        updateGuidelinePos(activeThRef.current);
-      }
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      const targetWidth = Math.max(minWidth, startWidth + moveEvent.clientX - startX);
+      setColWidths((prev) => ({ ...prev, [key]: targetWidth }));
     };
 
-    const handleMouseUp = () => {
-      resizingCol.current = null;
+    const handlePointerUp = () => {
       setResizingColKey(null);
-      setGuidelineX(null);
-      activeThRef.current = null;
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
     };
 
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
   };
+
+  /** 키보드 ←·→로 열 너비를 바꾼다(다른 표와 같은 16px씩). */
+  const handleResizeKey = (e: React.KeyboardEvent<HTMLElement>, key: string) => {
+    const step = { ArrowLeft: -RESIZE_STEP_PX, ArrowRight: RESIZE_STEP_PX }[e.key];
+    const measured = step === undefined ? null : measureColumn(e.currentTarget, key);
+    if (step === undefined || !measured) return;
+    e.preventDefault();
+    setColWidths((prev) => ({
+      ...prev,
+      [key]: Math.max(measured.minWidth, measured.width + step),
+    }));
+  };
+
+  /** 머리 칸 손잡이(ColumnResizeHandle)의 속성. */
+  const resizeHandleProps = (key: string, label: string): ColumnResizeHandleProps => ({
+    label,
+    width: colWidths[key],
+    isActive: resizingColKey === key,
+    onPointerDown: (e) => handleResizeStart(e, key),
+    onKeyDown: (e) => handleResizeKey(e, key),
+  });
 
   // Column Drag & Drop State with | indicator between columns
   const [draggedColIdx, setDraggedColIdx] = useState<number | null>(null);
@@ -2520,7 +2530,6 @@ export function InternalCategoryAttendancePage({
           ref={weekScrollRef}
           onScroll={checkWeekScroll}
           className="flex items-center gap-1.5 overflow-x-auto py-1 px-1 w-full flex-nowrap"
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
           <button
             type="button"
@@ -2628,7 +2637,7 @@ export function InternalCategoryAttendancePage({
               width: isPeekOpen ? `${splitRatio}%` : '100%',
               minWidth: isPeekOpen ? '200px' : undefined,
             }}
-            className={`space-y-2.5 shrink-0 h-full overflow-y-auto [scrollbar-gutter:stable] ${isPeekOpen ? 'pr-1.5' : 'w-full'}`}
+            className={`shrink-0 space-y-2.5 h-full overflow-y-auto ${isPeekOpen ? 'pr-1.5' : 'w-full'}`}
           >
             {/* Master '전체' 통합 Card (ADV 전용, STUDY는 일반 스터디 그룹에 표시) */}
             {category === 'ADV' && (
@@ -2876,7 +2885,7 @@ export function InternalCategoryAttendancePage({
               width: isFullScreen ? '100%' : `${100 - splitRatio}%`,
               minWidth: isFullScreen ? undefined : '340px',
             }}
-            className="rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-4 animate-in slide-in-from-right duration-150 min-w-0 flex-1 h-full overflow-y-auto [scrollbar-gutter:stable]"
+            className="rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-4 animate-in slide-in-from-right duration-150 min-w-0 flex-1 h-full overflow-y-auto"
           >
             {/* Peek Detail Header */}
             <div className="flex items-center justify-between gap-4 pb-3 border-b border-slate-100">
@@ -2926,7 +2935,10 @@ export function InternalCategoryAttendancePage({
                 <div className="flex justify-center w-full py-1">
                   <div
                     onClick={() =>
-                      setZoomPhoto({ url: currentDisplayPhoto, weekLabel: `${currentWeekKey}주차` })
+                      setZoomPhoto({
+                        url: currentDisplayPhoto,
+                        weekLabel: `${currentWeekKey}주차`,
+                      })
                     }
                     className="relative group w-fit max-w-[480px] sm:max-w-[540px] rounded-md overflow-hidden border border-slate-200/90 bg-white shadow-2xs hover:border-slate-300 transition-all duration-300 cursor-zoom-in select-none"
                     title="클릭하여 원본 사진 크게 보기"
@@ -3145,7 +3157,10 @@ export function InternalCategoryAttendancePage({
               </div>
             ) : (
               <div className="rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
-                <div ref={tableContainerRef} className="overflow-x-auto select-none relative">
+                <ScrollTableBox
+                  className="select-none relative"
+                  reservedPx={INTERNAL_TABLE_RESERVED_PX}
+                >
                   {category === 'STUDY' ? (
                     isAllSelected ? (
                       /* ─── 전체 스터디 테이블 ─── */
@@ -3161,45 +3176,15 @@ export function InternalCategoryAttendancePage({
                               className="relative text-center px-1 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">#</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_all_index', 35)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_all_index');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
-                              />
+                              <ColumnResizeHandle {...resizeHandleProps('study_all_index', '#')} />
                             </th>
                             <th
                               style={{ width: `${colWidths.study_all_term || 55}px` }}
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">기수</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_all_term', 45)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_all_term');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
+                              <ColumnResizeHandle
+                                {...resizeHandleProps('study_all_term', '기수')}
                               />
                             </th>
                             <th
@@ -3207,22 +3192,8 @@ export function InternalCategoryAttendancePage({
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">부문</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_all_track', 55)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_all_track');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
+                              <ColumnResizeHandle
+                                {...resizeHandleProps('study_all_track', '부문')}
                               />
                             </th>
                             <th
@@ -3230,22 +3201,8 @@ export function InternalCategoryAttendancePage({
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">이름</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_all_name', 60)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_all_name');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
+                              <ColumnResizeHandle
+                                {...resizeHandleProps('study_all_name', '이름')}
                               />
                             </th>
                             {config.teams.map((team) => {
@@ -3264,30 +3221,12 @@ export function InternalCategoryAttendancePage({
                                   className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                                 >
                                   <div className="h-5 flex flex-col items-center justify-center px-1">
-                                    <span
-                                      className="font-semibold text-sm truncate max-w-full"
-                                      title={team.name}
-                                    >
-                                      {team.name}
-                                    </span>
+                                    <FadeOverflowText
+                                      text={team.name}
+                                      className="font-semibold text-sm"
+                                    />
                                   </div>
-                                  <div
-                                    onMouseDown={(e) => handleResizeStart(e, colKey, minWidth)}
-                                    onMouseEnter={(e) => {
-                                      if (!resizingColKey) {
-                                        setActiveHoverCol(colKey);
-                                        updateGuidelinePos(e.currentTarget);
-                                      }
-                                    }}
-                                    onMouseLeave={() => {
-                                      if (!resizingColKey) {
-                                        setActiveHoverCol(null);
-                                        setGuidelineX(null);
-                                      }
-                                    }}
-                                    className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                    title="열 너비 조절"
-                                  />
+                                  <ColumnResizeHandle {...resizeHandleProps(colKey, team.name)} />
                                 </th>
                               );
                             })}
@@ -3296,22 +3235,8 @@ export function InternalCategoryAttendancePage({
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">총점</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_all_score', 55)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_all_score');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute right-0 top-0 bottom-0 w-3 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
+                              <ColumnResizeHandle
+                                {...resizeHandleProps('study_all_score', '총점')}
                               />
                             </th>
                           </tr>
@@ -3337,8 +3262,8 @@ export function InternalCategoryAttendancePage({
                                   {trackNameOf(row.track, row.term)}
                                 </div>
                               </td>
-                              <td className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans truncate">
-                                <div className="truncate">{row.name}</div>
+                              <td className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans">
+                                <FadeOverflowText text={row.name} />
                               </td>
                               {config.teams.map((team) => {
                                 const isMember = row.teamId === team.id;
@@ -3405,45 +3330,15 @@ export function InternalCategoryAttendancePage({
                               className="relative text-center px-1 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">#</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_team_index', 35)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_team_index');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
-                              />
+                              <ColumnResizeHandle {...resizeHandleProps('study_team_index', '#')} />
                             </th>
                             <th
                               style={{ width: `${colWidths.study_team_term || 55}px` }}
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">기수</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_team_term', 45)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_team_term');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
+                              <ColumnResizeHandle
+                                {...resizeHandleProps('study_team_term', '기수')}
                               />
                             </th>
                             <th
@@ -3451,22 +3346,8 @@ export function InternalCategoryAttendancePage({
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">이름</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_team_name', 60)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_team_name');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
+                              <ColumnResizeHandle
+                                {...resizeHandleProps('study_team_name', '이름')}
                               />
                             </th>
                             {isMentoringStudy && (
@@ -3475,10 +3356,8 @@ export function InternalCategoryAttendancePage({
                                 className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                               >
                                 <div className="h-5 flex items-center justify-center">유형</div>
-                                <div
-                                  onMouseDown={(e) => handleResizeStart(e, 'study_team_type', 60)}
-                                  className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                  title="열 너비 조절"
+                                <ColumnResizeHandle
+                                  {...resizeHandleProps('study_team_type', '유형')}
                                 />
                               </th>
                             )}
@@ -3514,23 +3393,7 @@ export function InternalCategoryAttendancePage({
                                       </div>
                                     )}
                                   </div>
-                                  <div
-                                    onMouseDown={(e) => handleResizeStart(e, colKey, minColWidth)}
-                                    onMouseEnter={(e) => {
-                                      if (!resizingColKey) {
-                                        setActiveHoverCol(colKey);
-                                        updateGuidelinePos(e.currentTarget);
-                                      }
-                                    }}
-                                    onMouseLeave={() => {
-                                      if (!resizingColKey) {
-                                        setActiveHoverCol(null);
-                                        setGuidelineX(null);
-                                      }
-                                    }}
-                                    className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                    title="열 너비 조절"
-                                  />
+                                  <ColumnResizeHandle {...resizeHandleProps(colKey, w.label)} />
                                 </th>
                               );
                             })}
@@ -3539,22 +3402,8 @@ export function InternalCategoryAttendancePage({
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">참여 횟수</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_team_attended', 60)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_team_attended');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
+                              <ColumnResizeHandle
+                                {...resizeHandleProps('study_team_attended', '참여 횟수')}
                               />
                             </th>
                             <th
@@ -3562,22 +3411,8 @@ export function InternalCategoryAttendancePage({
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">스터디장</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_team_leader', 60)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_team_leader');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
+                              <ColumnResizeHandle
+                                {...resizeHandleProps('study_team_leader', '스터디장')}
                               />
                             </th>
                             <th
@@ -3585,22 +3420,8 @@ export function InternalCategoryAttendancePage({
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">점수</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_team_score', 60)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_team_score');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute right-0 top-0 bottom-0 w-3 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
+                              <ColumnResizeHandle
+                                {...resizeHandleProps('study_team_score', '점수')}
                               />
                             </th>
                           </tr>
@@ -3658,11 +3479,11 @@ export function InternalCategoryAttendancePage({
                                     </td>
                                     <td
                                       rowSpan={isMentoringStudy ? 2 : 1}
-                                      className={`relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans truncate bg-white ${
+                                      className={`relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans bg-white ${
                                         isMentoringStudy ? 'border-b border-b-slate-200' : ''
                                       }`}
                                     >
-                                      <div className="truncate">{row.name}</div>
+                                      <FadeOverflowText text={row.name} />
                                     </td>
                                   </>
                                 )}
@@ -3910,46 +3731,14 @@ export function InternalCategoryAttendancePage({
                             className="relative text-center px-1 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
                             <div className="h-5 flex items-center justify-center">#</div>
-                            <div
-                              onMouseDown={(e) => handleResizeStart(e, 'matrix_index', 35)}
-                              onMouseEnter={(e) => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol('matrix_index');
-                                  updateGuidelinePos(e.currentTarget);
-                                }
-                              }}
-                              onMouseLeave={() => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(null);
-                                  setGuidelineX(null);
-                                }
-                              }}
-                              className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                              title="열 너비 조절"
-                            />
+                            <ColumnResizeHandle {...resizeHandleProps('matrix_index', '#')} />
                           </th>
                           <th
                             style={{ width: `${colWidths.matrix_term || 52}px` }}
                             className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
                             <div className="h-5 flex items-center justify-center">기수</div>
-                            <div
-                              onMouseDown={(e) => handleResizeStart(e, 'matrix_term', 45)}
-                              onMouseEnter={(e) => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol('matrix_term');
-                                  updateGuidelinePos(e.currentTarget);
-                                }
-                              }}
-                              onMouseLeave={() => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(null);
-                                  setGuidelineX(null);
-                                }
-                              }}
-                              className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                              title="열 너비 조절"
-                            />
+                            <ColumnResizeHandle {...resizeHandleProps('matrix_term', '기수')} />
                           </th>
                           {shouldShowConcurrentColumn(category) && (
                             <th
@@ -3957,23 +3746,7 @@ export function InternalCategoryAttendancePage({
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">부문</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'matrix_track', 72)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('matrix_track');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
-                              />
+                              <ColumnResizeHandle {...resizeHandleProps('matrix_track', '부문')} />
                             </th>
                           )}
                           <th
@@ -3981,23 +3754,7 @@ export function InternalCategoryAttendancePage({
                             className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
                             <div className="h-5 flex items-center justify-center">이름</div>
-                            <div
-                              onMouseDown={(e) => handleResizeStart(e, 'matrix_name', 60)}
-                              onMouseEnter={(e) => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol('matrix_name');
-                                  updateGuidelinePos(e.currentTarget);
-                                }
-                              }}
-                              onMouseLeave={() => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(null);
-                                  setGuidelineX(null);
-                                }
-                              }}
-                              className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                              title="열 너비 조절"
-                            />
+                            <ColumnResizeHandle {...resizeHandleProps('matrix_name', '이름')} />
                           </th>
                           {category !== 'SESSION' &&
                             shouldShowMatrixTrack(category, effectiveTrackFilter) && (
@@ -4006,22 +3763,8 @@ export function InternalCategoryAttendancePage({
                                 className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                               >
                                 <div className="h-5 flex items-center justify-center">부문</div>
-                                <div
-                                  onMouseDown={(e) => handleResizeStart(e, 'matrix_track', 72)}
-                                  onMouseEnter={(e) => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol('matrix_track');
-                                      updateGuidelinePos(e.currentTarget);
-                                    }
-                                  }}
-                                  onMouseLeave={() => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol(null);
-                                      setGuidelineX(null);
-                                    }
-                                  }}
-                                  className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                  title="열 너비 조절"
+                                <ColumnResizeHandle
+                                  {...resizeHandleProps('matrix_track', '부문')}
                                 />
                               </th>
                             )}
@@ -4059,23 +3802,7 @@ export function InternalCategoryAttendancePage({
                                     </div>
                                   )}
                                 </div>
-                                <div
-                                  onMouseDown={(e) => handleResizeStart(e, colKey, minColWidth)}
-                                  onMouseEnter={(e) => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol(colKey);
-                                      updateGuidelinePos(e.currentTarget);
-                                    }
-                                  }}
-                                  onMouseLeave={() => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol(null);
-                                      setGuidelineX(null);
-                                    }
-                                  }}
-                                  className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                  title="열 너비 조절"
-                                />
+                                <ColumnResizeHandle {...resizeHandleProps(colKey, w.label)} />
                               </th>
                             );
                           })}
@@ -4086,22 +3813,8 @@ export function InternalCategoryAttendancePage({
                                 className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                               >
                                 <div className="h-5 flex items-center justify-center">결석</div>
-                                <div
-                                  onMouseDown={(e) => handleResizeStart(e, 'matrix_absence', 48)}
-                                  onMouseEnter={(e) => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol('matrix_absence');
-                                      updateGuidelinePos(e.currentTarget);
-                                    }
-                                  }}
-                                  onMouseLeave={() => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol(null);
-                                      setGuidelineX(null);
-                                    }
-                                  }}
-                                  className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                  title="열 너비 조절"
+                                <ColumnResizeHandle
+                                  {...resizeHandleProps('matrix_absence', '결석')}
                                 />
                               </th>
                               <th
@@ -4109,24 +3822,8 @@ export function InternalCategoryAttendancePage({
                                 className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                               >
                                 <div className="h-5 flex items-center justify-center">무단결석</div>
-                                <div
-                                  onMouseDown={(e) =>
-                                    handleResizeStart(e, 'matrix_unexcusedAbsence', 68)
-                                  }
-                                  onMouseEnter={(e) => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol('matrix_unexcusedAbsence');
-                                      updateGuidelinePos(e.currentTarget);
-                                    }
-                                  }}
-                                  onMouseLeave={() => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol(null);
-                                      setGuidelineX(null);
-                                    }
-                                  }}
-                                  className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                  title="열 너비 조절"
+                                <ColumnResizeHandle
+                                  {...resizeHandleProps('matrix_unexcusedAbsence', '무단결석')}
                                 />
                               </th>
                               <th
@@ -4134,22 +3831,8 @@ export function InternalCategoryAttendancePage({
                                 className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                               >
                                 <div className="h-5 flex items-center justify-center">지각조퇴</div>
-                                <div
-                                  onMouseDown={(e) => handleResizeStart(e, 'matrix_late', 68)}
-                                  onMouseEnter={(e) => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol('matrix_late');
-                                      updateGuidelinePos(e.currentTarget);
-                                    }
-                                  }}
-                                  onMouseLeave={() => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol(null);
-                                      setGuidelineX(null);
-                                    }
-                                  }}
-                                  className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                  title="열 너비 조절"
+                                <ColumnResizeHandle
+                                  {...resizeHandleProps('matrix_late', '지각조퇴')}
                                 />
                               </th>
                               {category === 'ADV' && (
@@ -4160,22 +3843,8 @@ export function InternalCategoryAttendancePage({
                                   <div className="h-5 flex items-center justify-center">
                                     비대면 횟수
                                   </div>
-                                  <div
-                                    onMouseDown={(e) => handleResizeStart(e, 'matrix_remote', 80)}
-                                    onMouseEnter={(e) => {
-                                      if (!resizingColKey) {
-                                        setActiveHoverCol('matrix_remote');
-                                        updateGuidelinePos(e.currentTarget);
-                                      }
-                                    }}
-                                    onMouseLeave={() => {
-                                      if (!resizingColKey) {
-                                        setActiveHoverCol(null);
-                                        setGuidelineX(null);
-                                      }
-                                    }}
-                                    className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                    title="열 너비 조절"
+                                  <ColumnResizeHandle
+                                    {...resizeHandleProps('matrix_remote', '비대면 횟수')}
                                   />
                                 </th>
                               )}
@@ -4188,22 +3857,11 @@ export function InternalCategoryAttendancePage({
                             <div className="h-5 flex items-center justify-center">
                               {selectedWeek === 0 ? '총점' : '점수'}
                             </div>
-                            <div
-                              onMouseDown={(e) => handleResizeStart(e, 'matrix_total', 55)}
-                              onMouseEnter={(e) => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol('matrix_total');
-                                  updateGuidelinePos(e.currentTarget);
-                                }
-                              }}
-                              onMouseLeave={() => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(null);
-                                  setGuidelineX(null);
-                                }
-                              }}
-                              className="absolute right-0 top-0 bottom-0 w-3 cursor-col-resize select-none touch-none z-20"
-                              title="열 너비 조절"
+                            <ColumnResizeHandle
+                              {...resizeHandleProps(
+                                'matrix_total',
+                                selectedWeek === 0 ? '총점' : '점수',
+                              )}
                             />
                           </th>
                           {shouldShowConcurrentColumn(category) && (
@@ -4212,6 +3870,9 @@ export function InternalCategoryAttendancePage({
                               className="relative bg-slate-100 px-2 py-4 text-center font-semibold text-[#4b4d52]"
                             >
                               <div className="flex h-5 items-center justify-center">병행 여부</div>
+                              <ColumnResizeHandle
+                                {...resizeHandleProps('matrix_concurrent', '병행 여부')}
+                              />
                             </th>
                           )}
                         </tr>
@@ -4278,8 +3939,8 @@ export function InternalCategoryAttendancePage({
                                   </div>
                                 </td>
                               )}
-                              <td className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans truncate">
-                                <div className="truncate">{row.name}</div>
+                              <td className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans">
+                                <FadeOverflowText text={row.name} />
                               </td>
                               {category !== 'SESSION' &&
                                 shouldShowMatrixTrack(category, effectiveTrackFilter) && (
@@ -4488,23 +4149,7 @@ export function InternalCategoryAttendancePage({
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">주차</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'week', 60)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('week');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
-                              />
+                              <ColumnResizeHandle {...resizeHandleProps('week', '주차')} />
                             </th>
                           )}
                           {category !== 'SESSION' &&
@@ -4515,23 +4160,7 @@ export function InternalCategoryAttendancePage({
                                 className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                               >
                                 <div className="h-5 flex items-center justify-center">부문</div>
-                                <div
-                                  onMouseDown={(e) => handleResizeStart(e, 'track', 72)}
-                                  onMouseEnter={(e) => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol('track');
-                                      updateGuidelinePos(e.currentTarget);
-                                    }
-                                  }}
-                                  onMouseLeave={() => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol(null);
-                                      setGuidelineX(null);
-                                    }
-                                  }}
-                                  className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                  title="열 너비 조절"
-                                />
+                                <ColumnResizeHandle {...resizeHandleProps('track', '부문')} />
                               </th>
                             )}
                           {isAllSelected && category !== 'SESSION' && (
@@ -4540,23 +4169,7 @@ export function InternalCategoryAttendancePage({
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">소속 팀</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'teamName', 90)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('teamName');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
-                              />
+                              <ColumnResizeHandle {...resizeHandleProps('teamName', '소속 팀')} />
                             </th>
                           )}
                           <th
@@ -4564,46 +4177,14 @@ export function InternalCategoryAttendancePage({
                             className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
                             <div className="h-5 flex items-center justify-center">이름</div>
-                            <div
-                              onMouseDown={(e) => handleResizeStart(e, 'name', 70)}
-                              onMouseEnter={(e) => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol('name');
-                                  updateGuidelinePos(e.currentTarget);
-                                }
-                              }}
-                              onMouseLeave={() => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(null);
-                                  setGuidelineX(null);
-                                }
-                              }}
-                              className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                              title="열 너비 조절"
-                            />
+                            <ColumnResizeHandle {...resizeHandleProps('name', '이름')} />
                           </th>
                           <th
                             style={{ width: `${colWidths.term}px` }}
                             className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
                             <div className="h-5 flex items-center justify-center">기수</div>
-                            <div
-                              onMouseDown={(e) => handleResizeStart(e, 'term', 50)}
-                              onMouseEnter={(e) => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol('term');
-                                  updateGuidelinePos(e.currentTarget);
-                                }
-                              }}
-                              onMouseLeave={() => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(null);
-                                  setGuidelineX(null);
-                                }
-                              }}
-                              className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                              title="열 너비 조절"
-                            />
+                            <ColumnResizeHandle {...resizeHandleProps('term', '기수')} />
                           </th>
                           {category !== 'SESSION' &&
                             !isAllSelected &&
@@ -4613,23 +4194,7 @@ export function InternalCategoryAttendancePage({
                                 className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                               >
                                 <div className="h-5 flex items-center justify-center">부문</div>
-                                <div
-                                  onMouseDown={(e) => handleResizeStart(e, 'track', 72)}
-                                  onMouseEnter={(e) => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol('track');
-                                      updateGuidelinePos(e.currentTarget);
-                                    }
-                                  }}
-                                  onMouseLeave={() => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol(null);
-                                      setGuidelineX(null);
-                                    }
-                                  }}
-                                  className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                  title="열 너비 조절"
-                                />
+                                <ColumnResizeHandle {...resizeHandleProps('track', '부문')} />
                               </th>
                             )}
                           {(() => {
@@ -4651,25 +4216,7 @@ export function InternalCategoryAttendancePage({
                                 className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                               >
                                 <div className="h-5 flex items-center justify-center">출결</div>
-                                <div
-                                  onMouseDown={(e) =>
-                                    handleResizeStart(e, 'status', statusMinWidth)
-                                  }
-                                  onMouseEnter={(e) => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol('status');
-                                      updateGuidelinePos(e.currentTarget);
-                                    }
-                                  }}
-                                  onMouseLeave={() => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol(null);
-                                      setGuidelineX(null);
-                                    }
-                                  }}
-                                  className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                  title="열 너비 조절"
-                                />
+                                <ColumnResizeHandle {...resizeHandleProps('status', '출결')} />
                               </th>
                             );
                           })()}
@@ -4678,6 +4225,7 @@ export function InternalCategoryAttendancePage({
                             className="relative text-center px-3 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
                             <div className="h-5 flex items-center justify-center">비고</div>
+                            <ColumnResizeHandle {...resizeHandleProps('memo', '비고')} />
                             {!isAllSelected &&
                               selectedWeek !== 0 &&
                               !isArchivedView &&
@@ -4814,12 +4362,12 @@ export function InternalCategoryAttendancePage({
                                   </td>
                                 )}
                               {isAllSelected && category !== 'SESSION' && (
-                                <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans truncate whitespace-nowrap">
-                                  {att.teamName || '-'}
+                                <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans whitespace-nowrap">
+                                  <FadeOverflowText text={att.teamName || '-'} />
                                 </td>
                               )}
-                              <td className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans truncate">
-                                {att.name}
+                              <td className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans">
+                                <FadeOverflowText text={att.name} />
                               </td>
                               <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm whitespace-nowrap">
                                 {att.term}기
@@ -4946,12 +4494,14 @@ export function InternalCategoryAttendancePage({
                                   </div>
                                 </td>
                               ) : (
-                                <td
-                                  className="relative px-3 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans truncate"
-                                  title={att.memo}
-                                >
+                                <td className="relative px-3 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans">
                                   <div className="h-5 flex items-center justify-center">
-                                    {att.memo || (
+                                    {att.memo ? (
+                                      // 줄어들 수 있어야(min-w-0) 긴 비고의 끝이 흐려진다.
+                                      <span className="min-w-0">
+                                        <FadeOverflowText text={att.memo} />
+                                      </span>
+                                    ) : (
                                       <span className="text-slate-500 font-mono">-</span>
                                     )}
                                   </div>
@@ -4976,15 +4526,7 @@ export function InternalCategoryAttendancePage({
                       </tbody>
                     </table>
                   )}
-
-                  {/* Seamless Full-Height Guideline Overlay */}
-                  {(resizingColKey || activeHoverCol) && guidelineX !== null && (
-                    <div
-                      className="absolute top-0 bottom-0 w-[2px] bg-slate-400 pointer-events-none z-30 -translate-x-1/2"
-                      style={{ left: `${guidelineX}px` }}
-                    />
-                  )}
-                </div>
+                </ScrollTableBox>
               </div>
             )}
           </div>
@@ -5463,7 +5005,7 @@ export function InternalCategoryAttendancePage({
             </div>
 
             {/* Modal Body */}
-            <div className="p-6 overflow-y-auto [scrollbar-gutter:stable] space-y-5 flex-1 min-h-0 text-xs">
+            <div className="p-6 overflow-y-auto space-y-5 flex-1 min-h-0 text-xs">
               {/* 표 구성 미리보기 */}
               <div className="space-y-2.5 pt-2">
                 <div className="flex items-center justify-between">
@@ -5514,86 +5056,88 @@ export function InternalCategoryAttendancePage({
                 </div>
 
                 {/* Table Container with Horizontal Scroll and min-width */}
-                <div className="rounded-md border border-slate-200 bg-white overflow-x-auto shadow-2xs">
-                  <table
-                    className="w-full text-sm border-collapse table-auto whitespace-nowrap"
-                    style={{ minWidth: '1150px' }}
-                  >
-                    <thead className="select-none divide-x divide-slate-200 border-b border-slate-200">
-                      <tr className="h-12 divide-x divide-slate-200">
-                        <th className="w-10 text-center py-4 px-1 text-sm text-[#4b4d52] font-mono font-semibold bg-slate-100">
-                          #
-                        </th>
-                        {activeModalCols.map((col, idx) => {
-                          const isBeingDragged = draggedColIdx === idx;
-                          const isDropLeft =
-                            dropTarget?.index === idx && dropTarget?.position === 'left';
-                          const isDropRight =
-                            dropTarget?.index === idx && dropTarget?.position === 'right';
+                <div className="rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
+                  <ScrollTableBox>
+                    <table
+                      className="w-full text-sm border-collapse table-auto whitespace-nowrap"
+                      style={{ minWidth: '1150px' }}
+                    >
+                      <thead className="select-none divide-x divide-slate-200 border-b border-slate-200">
+                        <tr className="h-12 divide-x divide-slate-200">
+                          <th className="w-10 text-center py-4 px-1 text-sm text-[#4b4d52] font-mono font-semibold bg-slate-100">
+                            #
+                          </th>
+                          {activeModalCols.map((col, idx) => {
+                            const isBeingDragged = draggedColIdx === idx;
+                            const isDropLeft =
+                              dropTarget?.index === idx && dropTarget?.position === 'left';
+                            const isDropRight =
+                              dropTarget?.index === idx && dropTarget?.position === 'right';
 
-                          const headerBg =
-                            col.id === 'absence'
-                              ? 'bg-pink-100/90 text-[#4b4d52]'
-                              : col.id === 'unexcusedAbsence'
-                                ? 'bg-red-200/90 text-[#4b4d52]'
-                                : col.id === 'lateEarlyLeave'
-                                  ? 'bg-amber-100 text-[#4b4d52]'
-                                  : col.id === 'remote'
-                                    ? 'bg-indigo-100 text-[#4b4d52]'
-                                    : col.id === 'totalScore'
-                                      ? 'bg-slate-100 text-[#4b4d52]'
-                                      : 'bg-slate-100 text-[#4b4d52]';
+                            const headerBg =
+                              col.id === 'absence'
+                                ? 'bg-pink-100/90 text-[#4b4d52]'
+                                : col.id === 'unexcusedAbsence'
+                                  ? 'bg-red-200/90 text-[#4b4d52]'
+                                  : col.id === 'lateEarlyLeave'
+                                    ? 'bg-amber-100 text-[#4b4d52]'
+                                    : col.id === 'remote'
+                                      ? 'bg-indigo-100 text-[#4b4d52]'
+                                      : col.id === 'totalScore'
+                                        ? 'bg-slate-100 text-[#4b4d52]'
+                                        : 'bg-slate-100 text-[#4b4d52]';
 
-                          return (
-                            <th
-                              key={col.id}
-                              draggable={true}
-                              onDragStart={(e) => handleColDragStart(e, idx)}
-                              onDragOver={(e) => handleColDragOver(e, idx)}
-                              onDrop={handleColDrop}
-                              onDragEnd={handleColDragEnd}
-                              className={`relative px-2.5 py-4 text-center text-sm font-semibold transition-all select-none cursor-grab active:cursor-grabbing ${headerBg} ${
-                                isBeingDragged ? 'opacity-20 bg-slate-200' : 'hover:brightness-95'
-                              }`}
-                              title="마우스로 드래그하여 순서 변경"
-                            >
-                              {isDropLeft && (
-                                <div className="absolute top-0 bottom-0 left-0 w-1 bg-slate-800 z-30 pointer-events-none rounded-full -ml-0.5" />
-                              )}
-                              {isDropRight && (
-                                <div className="absolute top-0 bottom-0 right-0 w-1 bg-slate-800 z-30 pointer-events-none rounded-full -mr-0.5" />
-                              )}
-                              <div className="flex items-center justify-center">
-                                <span className="font-semibold text-sm leading-none whitespace-nowrap">
-                                  {col.label}
-                                </span>
-                              </div>
-                            </th>
-                          );
-                        })}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200 font-sans text-sm text-[#4b4d52]">
-                      {previewRows.slice(0, 5).map((row: any, rIdx: number) => (
-                        <tr
-                          key={row.id || rIdx}
-                          className="h-12 hover:bg-slate-50/70 transition-colors divide-x divide-slate-200"
-                        >
-                          <td className="text-center text-[#4b4d52] font-mono text-sm font-normal px-1 py-4">
-                            {rIdx + 1}
-                          </td>
-                          {activeModalCols.map((col) => (
-                            <td
-                              key={col.id}
-                              className={`text-center px-2.5 py-4 whitespace-nowrap ${col.id === 'totalScore' ? 'bg-slate-50/50 font-semibold' : ''}`}
-                            >
-                              {col.renderCell(row)}
-                            </td>
-                          ))}
+                            return (
+                              <th
+                                key={col.id}
+                                draggable={true}
+                                onDragStart={(e) => handleColDragStart(e, idx)}
+                                onDragOver={(e) => handleColDragOver(e, idx)}
+                                onDrop={handleColDrop}
+                                onDragEnd={handleColDragEnd}
+                                className={`relative px-2.5 py-4 text-center text-sm font-semibold transition-all select-none cursor-grab active:cursor-grabbing ${headerBg} ${
+                                  isBeingDragged ? 'opacity-20 bg-slate-200' : 'hover:brightness-95'
+                                }`}
+                                title="마우스로 드래그하여 순서 변경"
+                              >
+                                {isDropLeft && (
+                                  <div className="absolute top-0 bottom-0 left-0 w-1 bg-slate-800 z-30 pointer-events-none rounded-full -ml-0.5" />
+                                )}
+                                {isDropRight && (
+                                  <div className="absolute top-0 bottom-0 right-0 w-1 bg-slate-800 z-30 pointer-events-none rounded-full -mr-0.5" />
+                                )}
+                                <div className="flex items-center justify-center">
+                                  <span className="font-semibold text-sm leading-none whitespace-nowrap">
+                                    {col.label}
+                                  </span>
+                                </div>
+                              </th>
+                            );
+                          })}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 font-sans text-sm text-[#4b4d52]">
+                        {previewRows.slice(0, 5).map((row: any, rIdx: number) => (
+                          <tr
+                            key={row.id || rIdx}
+                            className="h-12 hover:bg-slate-50/70 transition-colors divide-x divide-slate-200"
+                          >
+                            <td className="text-center text-[#4b4d52] font-mono text-sm font-normal px-1 py-4">
+                              {rIdx + 1}
+                            </td>
+                            {activeModalCols.map((col) => (
+                              <td
+                                key={col.id}
+                                className={`text-center px-2.5 py-4 whitespace-nowrap ${col.id === 'totalScore' ? 'bg-slate-50/50 font-semibold' : ''}`}
+                              >
+                                {col.renderCell(row)}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </ScrollTableBox>
                 </div>
               </div>
             </div>

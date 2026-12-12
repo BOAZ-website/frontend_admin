@@ -4,6 +4,8 @@ import { ApiError } from '@/shared/api/apiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { RETRY_BTN } from '@/shared/ui/systemStyles';
+import { ResizableTh } from '@/shared/ui/table/ResizableTh';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 
 import {
   aggregateEvaluations,
@@ -23,6 +25,7 @@ import {
   SELECTABLE_DECISIONS,
 } from '../model/types';
 import { ValueText } from './ValueText';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 
 /** 내 판정이 저장돼 있는지. 미정이면 수정 버튼 대신 개인 평가 탭에서 처음 평가한다(서류 평가 앱과 같음). */
 const hasSavedDecision = (row: { decision: string | null }) =>
@@ -107,6 +110,10 @@ export function EvaluatorResultsTab({
   );
   // 수정 열은 내 판정이 저장돼 있을 때(또는 고치는 중)만 둔다. 미정이면 열을 빼고 그 폭을 다른 열이 나눠 쓴다.
   const showEditColumn = isEditing || rows.some((row) => row.isMe && hasSavedDecision(row));
+  const resize = useColumnResize({
+    columnIds: [...COLUMNS.map((column) => column.label), ...(showEditColumn ? ['edit'] : [])],
+    storageKey: 'boaz_table_columns:evaluator-results',
+  });
   // 판정 수는 PASS·HOLD·FAIL을 저장한 평가자 수다. 미평가(null)와 미정은 세지 않고, 총점은 null 점수를 뺀 합이다.
   const aggregate = aggregateEvaluations(rows);
 
@@ -204,135 +211,155 @@ export function EvaluatorResultsTab({
           {rows.length === 0 ? (
             <p role="status">아직 등록된 평가가 없습니다.</p>
           ) : (
-            <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
-              <table
-                className="w-full min-w-[760px] table-fixed text-xs"
-                aria-label="운영진별 평가 기록"
-              >
-                <colgroup>
-                  {COLUMNS.map((column) => (
-                    <col key={column.label} style={{ width: column.width }} />
-                  ))}
-                  {showEditColumn && <col style={{ width: EDIT_WIDTH }} />}
-                </colgroup>
-                <thead>
-                  <tr>
+            <div className="overflow-hidden rounded-md border border-slate-200 bg-white">
+              <ScrollTableBox>
+                <table
+                  className="w-full min-w-[760px] table-fixed text-xs"
+                  style={resize.tableStyle}
+                  aria-label="운영진별 평가 기록"
+                >
+                  <colgroup>
                     {COLUMNS.map((column) => (
-                      <th key={column.label} scope="col" className="px-4 py-3 text-left">
-                        {column.label}
-                      </th>
+                      <col
+                        key={column.label}
+                        style={{ width: resize.widthOf(column.label) ?? column.width }}
+                      />
                     ))}
                     {showEditColumn && (
-                      <th scope="col" className="px-4 py-3">
-                        <span className="sr-only">수정</span>
-                      </th>
+                      <col style={{ width: resize.widthOf('edit') ?? EDIT_WIDTH }} />
                     )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => {
-                    const isRowEditing = row.isMe && isEditing;
-                    const { draft } = editing;
-                    return (
-                      <tr key={row.admin_id}>
-                        <td className="px-4 break-keep wrap-break-word">{row.displayName}</td>
-                        <td className="px-4 whitespace-nowrap">
-                          {isRowEditing ? (
-                            <SelectDropdown
-                              ariaLabel="내 판정"
-                              value={draft.decision ?? ''}
-                              options={
-                                draft.decision === null
-                                  ? [{ value: '', label: '미정' }, ...DECISION_OPTIONS]
-                                  : DECISION_OPTIONS
-                              }
-                              onChange={(decision) => decision && editing.onChange({ decision })}
-                              // 저장 중에는 보낸 값과 화면 값이 달라지지 않게 행 입력을 모두 잠근다.
-                              disabled={editing.saving}
-                              buttonClassName="review-cell-select h-[30px] w-full"
-                            />
-                          ) : row.decision ? (
-                            DECISION_LABELS[row.decision]
-                          ) : (
-                            '미정'
-                          )}
-                        </td>
-                        <td className="px-4 whitespace-nowrap">
-                          {isRowEditing ? (
-                            <SelectDropdown
-                              ariaLabel="내 점수"
-                              value={draft.score === null ? '' : String(draft.score)}
-                              options={SCORE_SELECT_OPTIONS}
-                              onChange={(score) =>
-                                editing.onChange({ score: scoreFromSelect(score) })
-                              }
-                              disabled={editing.saving}
-                              buttonClassName="review-cell-select h-[30px] w-full"
-                            />
-                          ) : (
-                            <ValueText value={row.score === null ? '-' : String(row.score)} />
-                          )}
-                        </td>
-                        <td className="review-status-text px-4">
-                          {isRowEditing ? (
-                            <textarea
-                              aria-label="내 평가 의견"
-                              disabled={editing.saving}
-                              value={draft.memo}
-                              onChange={(e) => editing.onChange({ memo: e.target.value })}
-                            />
-                          ) : (
-                            row.memo
-                          )}
-                        </td>
-                        <td className="review-status-text px-4">
-                          {isRowEditing ? (
-                            <textarea
-                              aria-label="내 면접 추천 질문"
-                              disabled={editing.saving}
-                              value={draft.interview_question}
-                              onChange={(e) =>
-                                editing.onChange({ interview_question: e.target.value })
-                              }
-                            />
-                          ) : (
-                            row.interview_question
-                          )}
-                        </td>
-                        {showEditColumn && (
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      {COLUMNS.map((column) => (
+                        <ResizableTh
+                          key={column.label}
+                          scope="col"
+                          resize={resize}
+                          columnId={column.label}
+                          label={column.label}
+                          className="px-4 py-3 text-left"
+                        />
+                      ))}
+                      {showEditColumn && (
+                        <ResizableTh
+                          scope="col"
+                          resize={resize}
+                          columnId="edit"
+                          label="수정"
+                          isFixedWidth
+                          className="px-4 py-3"
+                        >
+                          <span className="sr-only">수정</span>
+                        </ResizableTh>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((row) => {
+                      const isRowEditing = row.isMe && isEditing;
+                      const { draft } = editing;
+                      return (
+                        <tr key={row.admin_id}>
+                          <td className="px-4 break-keep wrap-break-word">{row.displayName}</td>
                           <td className="px-4 whitespace-nowrap">
                             {isRowEditing ? (
-                              <button
-                                type="button"
-                                className="review-row-action review-link-button"
+                              <SelectDropdown
+                                ariaLabel="내 판정"
+                                value={draft.decision ?? ''}
+                                options={
+                                  draft.decision === null
+                                    ? [{ value: '', label: '미정' }, ...DECISION_OPTIONS]
+                                    : DECISION_OPTIONS
+                                }
+                                onChange={(decision) => decision && editing.onChange({ decision })}
+                                // 저장 중에는 보낸 값과 화면 값이 달라지지 않게 행 입력을 모두 잠근다.
                                 disabled={editing.saving}
-                                onClick={() => void handleSave()}
-                              >
-                                {editing.saving ? '저장 중…' : '확인'}
-                              </button>
+                                buttonClassName="review-cell-select h-[30px] w-full"
+                              />
+                            ) : row.decision ? (
+                              DECISION_LABELS[row.decision]
                             ) : (
-                              row.isMe &&
-                              hasSavedDecision(row) && (
-                                // 상자 없는 글자 버튼이다(review-design.css). 누르면 같은 자리에 확인이 나온다.
-                                // 저장된 판정이 있을 때만 보인다. 처음 평가는 개인 평가 탭에서 한다.
-                                <button
-                                  type="button"
-                                  aria-label="내 평가 수정"
-                                  className="review-row-action review-link-button"
-                                  disabled={editing.locked || editing.saving || isLoading}
-                                  onClick={() => editing.onStart() && setIsEditing(true)}
-                                >
-                                  수정
-                                </button>
-                              )
+                              '미정'
                             )}
                           </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          <td className="px-4 whitespace-nowrap">
+                            {isRowEditing ? (
+                              <SelectDropdown
+                                ariaLabel="내 점수"
+                                value={draft.score === null ? '' : String(draft.score)}
+                                options={SCORE_SELECT_OPTIONS}
+                                onChange={(score) =>
+                                  editing.onChange({ score: scoreFromSelect(score) })
+                                }
+                                disabled={editing.saving}
+                                buttonClassName="review-cell-select h-[30px] w-full"
+                              />
+                            ) : (
+                              <ValueText value={row.score === null ? '-' : String(row.score)} />
+                            )}
+                          </td>
+                          <td className="review-status-text px-4">
+                            {isRowEditing ? (
+                              <textarea
+                                aria-label="내 평가 의견"
+                                disabled={editing.saving}
+                                value={draft.memo}
+                                onChange={(e) => editing.onChange({ memo: e.target.value })}
+                              />
+                            ) : (
+                              row.memo
+                            )}
+                          </td>
+                          <td className="review-status-text px-4">
+                            {isRowEditing ? (
+                              <textarea
+                                aria-label="내 면접 추천 질문"
+                                disabled={editing.saving}
+                                value={draft.interview_question}
+                                onChange={(e) =>
+                                  editing.onChange({ interview_question: e.target.value })
+                                }
+                              />
+                            ) : (
+                              row.interview_question
+                            )}
+                          </td>
+                          {showEditColumn && (
+                            <td className="px-4 whitespace-nowrap">
+                              {isRowEditing ? (
+                                <button
+                                  type="button"
+                                  className="review-row-action review-link-button"
+                                  disabled={editing.saving}
+                                  onClick={() => void handleSave()}
+                                >
+                                  {editing.saving ? '저장 중…' : '확인'}
+                                </button>
+                              ) : (
+                                row.isMe &&
+                                hasSavedDecision(row) && (
+                                  // 상자 없는 글자 버튼이다(review-design.css). 누르면 같은 자리에 확인이 나온다.
+                                  // 저장된 판정이 있을 때만 보인다. 처음 평가는 개인 평가 탭에서 한다.
+                                  <button
+                                    type="button"
+                                    aria-label="내 평가 수정"
+                                    className="review-row-action review-link-button"
+                                    disabled={editing.locked || editing.saving || isLoading}
+                                    onClick={() => editing.onStart() && setIsEditing(true)}
+                                  >
+                                    수정
+                                  </button>
+                                )
+                              )}
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </ScrollTableBox>
             </div>
           )}
         </>

@@ -388,7 +388,8 @@ export function useAuditLogs(query: AuditLogQuery): AuditLogsState {
 ## 7. API 함수와 데이터 흐름
 
 ```
-컴포넌트(ui/) → Hook(model/) → API 함수(entities/*/api/*Api.ts) → client.ts → 서버 또는 임시 API
+컴포넌트(ui/) → Hook(model/) → API 함수(entities/*/api/*Api.ts) → client.ts → fetch → 서버
+                                                                                    └ 개발 모드에서 서버 주소가 없으면 MSW → 임시 API
 ```
 
 | ID | 규칙 | 검사 |
@@ -439,11 +440,28 @@ const handleSave = async () => {
 ```
 
 - 근거: 데이터를 가져오는 방법이 바뀌어도(임시 API → 실제 서버, 캐시 라이브러리 도입) Hook과 API 함수만 고치고 화면 파일은 그대로 둘 수 있음. `client.ts`가 시간 초과(10초), 오류 응답 읽기, 응답 없는 성공(204)을 한곳에서 처리함 R7-10(2026-11-23, #92): 비밀번호 변경 요청을 camelCase로 보내고 있어 백엔드 ADMIN-06(snake_case)과 맞지 않았음
-- 다시 볼 때: MSW 도입이 정해지면 `client.ts` 설명을 고침. 캐시 라이브러리를 들이면 R7-6을 "캐시 무효화"로 바꿈
+- 다시 볼 때: 캐시 라이브러리를 들이면 R7-6을 "캐시 무효화"로 바꿈
 
 ## 8. 임시 API와 임시 DB
 
 백엔드가 없는 동안 쓰는 코드임. 백엔드와 같은 경로·같은 응답 모양으로 동작해야 연결할 때 화면 코드를 바꾸지 않음.
+
+임시 API는 MSW(Mock Service Worker)를 거쳐 응답함.
+
+- `client.ts`는 허용된 요청을 `fetch`로 보냄. 개발 모드에서 서버 주소(`VITE_API_BASE_URL`)가 없으면 같은 출처(`/api/v1/...`)로 보내며, 운영 모드에서 주소가 없으면 요청 전에 `NETWORK_ERROR` 오류("서버 주소가 설정되지 않아…")를 반환함
+- 개발 모드(`npm run dev`)이고 서버 주소가 없을 때만 `src/app/main.tsx`가 MSW를 켬. MSW 핸들러(`shared/api/mock/browser.ts`)는 `/api/v1/*` 요청을 받아 `mockTransport.ts`의 `mockRequest`로 넘김. 기존 감사 기록 경로를 유지함
+- 운영 빌드(`npm run build`)에는 MSW, 임시 API, 임시 DB가 들어가지 않음. 서버 주소 없이 만든 빌드는 데이터를 불러오지 못함
+- 도입 목적: 이 저장소의 개발 요청도 `fetch`로 통일하고, 운영 빌드에서 임시 API와 초기 데이터를 제외함. 별도 저장소의 세팅은 이 작업 범위에 포함하지 않음
+- 초기 DB 생성 뒤 워커를 시작하고 화면을 그림. 초기화 실패 또는 10초 대기 시간 초과는 콘솔에 남기고, App 대신 "임시 API를 시작하지 못했습니다." 안내 화면(다시 시도 버튼)을 보여 줌(워커 없이 App을 그리면 세션 복원 요청이 개발 서버로 가서 저장한 로그인 정보가 지워짐). 시간 초과가 초기화 작업 자체를 취소하지는 않음
+- MSW 핸들러는 `mockRequest` 결과를 추가 포장 없이 JSON으로 반환하며, `undefined`는 204로 반환함. `client.ts`는 실제 서버와 같은 응답 처리 경로를 사용함. 기존 라우트가 반환하는 포장은 각 API 함수에서 처리하며, 실제 API 응답 형식 통일은 PLT-CLIENT 범위임
+
+| 실행 조건 | 요청 처리 |
+| --- | --- |
+| 개발 모드 + 서버 주소 없음 | MSW → 기존 임시 API |
+| 서버 주소 있음 | 해당 서버로 요청 |
+| 운영 빌드 + 서버 주소 없음 | `NETWORK_ERROR` 오류. 로그인할 수 없음 |
+
+MSW는 `/mockServiceWorker.js`를 개발 서버에서만 제공함. 이전 워커를 해제하려면 개발자 도구 Application → Service Workers에서 해당 출처의 `mockServiceWorker.js`를 Unregister한 뒤 새로고침함. 서버 주소를 지정하거나 같은 포트로 다른 프로젝트를 실행할 때도 적용함.
 
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
@@ -456,6 +474,7 @@ const handleSave = async () => {
 | R8-7 | **반드시** 테이블을 바꾸면 `db/schema.sql`과 `db/seed.sql`을 같은 PR에서 고침 | 테스트 |
 | R8-8 | **반드시** 초기 데이터의 사람 이름·연락처·이메일은 가짜 값을 씀. **금지**: 실제 회원 정보를 넣는 것 | 리뷰 |
 | R8-9 | **반드시** 새 라우트에는 `tests/<데이터>Routes.test.ts`에 성공 1건과 거절 1건 이상의 테스트를 추가함 | 리뷰 |
+| R8-10 | **금지**: 이 저장소에서 API마다 MSW 핸들러를 따로 만드는 것. 새 API는 R8-1대로 `MockRoute`로 추가함. 다시 볼 때: API 단위 실제 연동을 시작할 때 | 리뷰 |
 
 ```tsx
 // shared/api/mock/routes/faqRoutes.ts
@@ -509,7 +528,7 @@ type AttendanceStatus = 'present' | 'late' | 'absent';
 | --- | --- | --- |
 | R10-1 | **반드시** API 실패는 `ApiError`(`shared/api/apiError.ts`)로 판단함. 오류 코드로 분기할 때는 `error instanceof ApiError && error.code === '...'`로 씀 | 리뷰 |
 | R10-2 | **반드시** 사용자에게 알릴 때는 `alertApiError`(`shared/lib/alertApiError.ts`)를 씀. **금지**: 화면마다 API 오류 문구를 따로 쓰는 것. API 오류가 아닌 상황 안내(예: 7절 R7-7 예시의 "저장했습니다. 목록을 새로 불러오지 못했으니…")는 화면에서 씀 | 리뷰 |
-| R10-3 | 에러 코드별 한국어 문구는 공통 메시지 표 한 곳에서 관리함(WBS 티켓 PLT-ERRMSG). 프론트는 서버 에러 코드를 새로 만들지 않고 문구만 붙임. 프론트가 만드는 코드는 `NETWORK_ERROR`, `HTTP_ERROR` 두 개뿐임 | 리뷰 |
+| R10-3 | 에러 코드별 한국어 문구는 공통 메시지 표 한 곳에서 관리함(WBS 티켓 PLT-ERRMSG). 프론트는 서버 에러 코드를 새로 만들지 않고 문구만 붙임. 프론트가 만드는 코드는 `NETWORK_ERROR`, `HTTP_ERROR`, `TIMEOUT` 세 개뿐임. `TIMEOUT`은 쓰기 요청이 제한 시간을 넘긴 경우로, 서버가 이미 저장했을 수 있어 다시 누르기 전에 저장 여부를 확인하게 함 | 리뷰 |
 | R10-4 | **반드시** 저장에 실패하면 실패를 알리고 사용자가 입력한 내용은 지우지 않음 | 리뷰 |
 | R10-5 | **반드시** 데이터를 읽지 못하면 빈 목록처럼 보이게 두지 않고, 읽지 못했다는 안내와 다시 시도할 방법을 보여 줌 | 리뷰 |
 | R10-6 | **금지**: 중요한 실패를 빈 `catch`로 숨기는 것. 빈 `catch`에는 실패를 무시해도 되는 이유를 한 줄 주석으로 적음 | 리뷰 |
@@ -595,6 +614,7 @@ function readDraft(): ScoreRuleDraft | null {
 | R12-10 | **금지**: 그라데이션, 반투명 흐림 효과(`backdrop-blur`), 이모지 장식, 뜻 없는 장식 아이콘. 그림자는 팝업·드롭다운처럼 떠 있는 것에만 씀. 예외: 사이드바의 옅은 그림자(`docs/05-design-system.md` 6-1절, 서류 평가 앱과 같음), 출결 관리형 표 상자의 `shadow-2xs`(R12-19, 6-6절) | 리뷰 |
 | R12-18 | **반드시** 키보드 포커스는 서류 평가 앱 방식으로 보임(`docs/05-design-system.md` 6-5절 키보드 포커스 표): (1) 입력칸이 아닌 요소는 브라우저 윤곽선을 끔. (2) 글자 입력칸·`select`·`textarea`와 드롭다운 버튼(`role="combobox"`)은 1px 테두리 색만 `slate-400`으로 진해짐. (3) 그 밖의 버튼과 포커스를 받는 영역은 Tab으로 왔을 때만 안쪽 1px `slate-400` 선(`box-shadow: inset`)과 `slate-100` 70% 바탕으로 보이고, 원래 바탕이 있는 선택된 버튼은 선만 더함. 주 버튼은 바깥 2px(`ring-2`), 사이드바 메뉴·상단바 로그아웃은 바깥 1px(`ring-1`) 선을 씀. (4) Windows 고대비 모드(`forced-colors: active`)에서는 입력칸을 포함한 모든 요소에 1px `CanvasText` 윤곽선을 되살림. 예외: 밑줄 탭(`src/shared/ui/tabs/UnderlineTabs.tsx`)은 글자 둘레 여백 상자의 테두리가 이 모드에서도 남으므로 윤곽선을 겹쳐 그리지 않음. 목록을 `document.body`에 그리는 컴포넌트(Radix Popover 등)는 페이지 CSS가 닿지 않으므로 이 표시를 컴포넌트 클래스에 둠. 오류가 난 입력칸은 평소 테두리를 `red-600`로 두고, 입력칸 아래 문구와 `aria-invalid`로 알림. 포커스 중에는 테두리가 `slate-400`으로 바뀌고 오류 문구는 그대로 남아, 포커스 표시와 오류 표시가 다른 요소로 구분됨. **금지**: (4) 없이 `box-shadow`로만 포커스를 그리는 것(고대비 모드에서 사라짐). 지금 어기는 곳과 맡을 이슈는 부록 | 리뷰 |
 | R12-19 | **반드시** 서류 평가 탭 밖 표의 머리글·본문 글자(크기·굵기·색), 행 높이, 칸 사이 선은 서류 평가 표와 같은 값을 씀(`docs/05-design-system.md` 6-6절, #138). 새 표는 표 컴포넌트(`shared/ui/table/`)나 표 클래스(`systemStyles.ts`의 `TH_CLASS`·`TD_CLASS`·`ROW_CLASS`)를 씀. 화면마다 그대로 두는 것: 표 상자 모양(`TABLE_BOX` 등), 칸 좌우 여백·열 너비, 칸 안 버튼·입력칸 크기, 칸 안 상태 글자 색. 이름 칸은 semibold `text-slate-900`을 씀. 머리글 바탕은 `bg-slate-100` 하나만 씀. 열 너비를 고정한 표(`table-fixed`)의 글자 칸에는 `truncate`를 걸어 옆 칸으로 넘치지 않게 함(`TH_CLASS`·`TD_CLASS`·`Th`·`Td`에는 들어 있음). `TD_CLASS`의 가운데 정렬은 R12-9(왼쪽 정렬, 숫자는 오른쪽)의 예외임. 예외: 대비 기준(R12-7)에 못 미치는 상태 글자·열 머리 색은 기준에 맞게 올림(예: '미정' `slate-400` → `slate-500`). 표 상자의 `shadow-2xs`도 유지함(R12-10 예외). 사이드바를 접으면 표가 바로 전체 폭으로 넓어지는 동작(모션 없음), 분할 화면(`SplitView.tsx`)의 패널을 닫으면 목록이 즉시 전체 폭으로 넓어지는 동작도 유지함. 서류 평가 탭의 표는 서류 평가 앱 표와 같게 맞춤(#115). 표 값은 `docs/05-design-system.md` 6-6절. **금지**: 표 칸 글자에 12px(`text-xs`)·`slate-*` 글자색·`font-bold`를 새로 쓰는 것(상태 글자 색, 이름 칸 `slate-900`, 머리 칸 보조 줄 12px `#73757b` 제외) | 리뷰 |
+| R12-20 | **반드시** 넘치는 표는 `shared/ui/table/ScrollTableBox.tsx`로 넘김(`Table`·`DataTable`은 `scroll` 옵션). 직접 만든 `<table>`은 `TABLE_BOX`(`shared/ui/table/tableStyles.ts`) 상자 안에서 이 상자로 감쌈. 화면 높이에 맞출 때는 `reservedPx`(1440×900에서 잰 표 위·아래 영역 px)를 줌. 스크롤 막대는 앱 전체의 `shared/ui/scrollbar/FloatingScrollbars.tsx`가 내용 위에 겹쳐 그리고, 색·두께·사라지는 시간은 `shared/ui/scrollbar/scrollbarStyles.ts`에서만 정함(2026-12-13 채택). **금지**: 표 바로 바깥 상자에 `overflow-auto`·`overflow-x-auto`를 직접 쓰는 것, 화면 코드에서 `scrollbar-width`·`scrollbar-gutter`·`::-webkit-scrollbar`로 막대를 꾸미거나 자리를 잡는 것(브라우저 막대는 `app/styles/tailwind.css` 한 곳에서 모두 숨김). 예외: 서류 평가 탭 표(`review-design.css`의 `.review-table-scroll`)는 서류 평가 앱 조각을 그대로 둠 근거: 브라우저 막대가 11px 자리를 차지해 표·패널 오른쪽과 아래에 빈 줄이 생겼음 | `tests/scrollbarGuard.test.ts` |
 
 ### 12-4. 팝업
 
