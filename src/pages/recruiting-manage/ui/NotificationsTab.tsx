@@ -242,7 +242,7 @@ export function NotificationsTab({
           </div>
         </div>
 
-        {state.error && !state.isLoading && (
+        {state.error && !state.isLoading && !recruitmentsState.error && (
           <LoadFailureNotice
             error={state.error}
             onRetry={state.reload}

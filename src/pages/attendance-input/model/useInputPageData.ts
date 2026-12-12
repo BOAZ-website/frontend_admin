@@ -17,8 +17,8 @@ import type { Member, StudyTeamInfo } from '@/entities/study-team/model/types';
 export interface InputPageData {
   status: 'loading' | 'ready' | 'error';
   error: Error | null;
-  /** 처음 읽기에 실패했을 때 다시 읽는다. */
-  reload: () => void;
+  /** 읽기에 실패했을 때 이 화면의 데이터만 다시 읽는다(다른 화면 데이터는 건드리지 않음). */
+  retry: () => void;
   teams: StudyTeamInfo[];
   membersMap: Record<string, Member[]>;
   /** 화면이 보는 출결. 사진 첨부 같은 초안도 여기에 먼저 담긴다. */
@@ -90,6 +90,11 @@ export function useInputPageData(isAdv: boolean, onChanged?: () => void): InputP
     onChanged?.();
   }, [onChanged]);
 
+  const retry = useCallback(() => {
+    setState((prev) => ({ ...prev, status: 'loading', error: null }));
+    setVersion((value) => value + 1);
+  }, []);
+
   const view = useMemo(() => {
     const { teams, members } = splitTeamList(state.teams);
     return { teams, membersMap: members };
@@ -112,7 +117,7 @@ export function useInputPageData(isAdv: boolean, onChanged?: () => void): InputP
   return {
     status: state.status,
     error: state.error,
-    reload,
+    retry,
     ...view,
     attendance,
     setAttendance,

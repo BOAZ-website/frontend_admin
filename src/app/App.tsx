@@ -199,7 +199,12 @@ export default function App() {
   }, []);
   // 각 출결 탭은 열릴 때 자기 데이터를 API로 읽는다. App은 로그인한 HOST의 담당 팀을 찾는 데 쓰는
   // 현재 반기의 스터디·ADV 팀만 API로 읽고, 다른 탭에서 저장하면 다시 읽는다.
-  const { teams: currentTeams, error: teamDbError, reload: refreshTeamState } = useCurrentTeams();
+  const {
+    teams: currentTeams,
+    error: teamDbError,
+    isInitialLoading: isTeamsInitialLoading,
+    reload: refreshTeamState,
+  } = useCurrentTeams();
   // 반기(현재·다음 반기, 반기 표기, ADV 기수)와 주차 진행 상태는 화면이 계산하지 않고 반기 API에서 받는다.
   const {
     meta: attendanceMeta,
@@ -259,17 +264,8 @@ export default function App() {
       })) ?? NO_WEEKS,
     [attendanceMeta],
   );
-  /**
-   * 팀·반기 조회에 의존하는 출결 화면 자리. 실패, 불러오는 중, 성공(null) 가운데 하나만 그린다.
-   * 팀 조회가 반기 조회보다 먼저 실패를 보인다.
-   */
-  const attendanceDependencyNotice = teamDbError ? (
-    <LoadFailureNotice
-      error={teamDbError}
-      onRetry={refreshTeamState}
-      title="팀 정보를 불러오지 못했습니다."
-    />
-  ) : attendanceMetaError ? (
+  /** 반기 조회에 의존하는 출결 화면 자리. 실패, 불러오는 중, 성공(null) 가운데 하나만 그린다. */
+  const semesterNotice = attendanceMetaError ? (
     <LoadFailureNotice
       error={attendanceMetaError}
       onRetry={reloadAttendanceMeta}
@@ -280,6 +276,20 @@ export default function App() {
       반기 정보를 불러오는 중입니다.
     </p>
   ) : null;
+  /** 팀 조회(담당 팀 찾기)에도 의존하는 출결 입력 화면 자리. 반기 안내가 없을 때만 팀 안내를 낸다. */
+  const inputDependencyNotice =
+    semesterNotice ??
+    (teamDbError ? (
+      <LoadFailureNotice
+        error={teamDbError}
+        onRetry={refreshTeamState}
+        title="팀 정보를 불러오지 못했습니다."
+      />
+    ) : !currentTeams ? (
+      <p role="status" className="py-8 text-center text-xs text-slate-400">
+        팀 정보를 불러오는 중입니다.
+      </p>
+    ) : null);
   /** 반기 정보는 읽었지만 이 화면이 쓰는 진행 반기가 없을 때 안내. */
   const noSemesterNotice = (
     <p className="py-8 text-center text-xs text-slate-400">진행 중인 반기가 없습니다.</p>
@@ -577,7 +587,7 @@ export default function App() {
           : null;
   const isSystemPage = Boolean(activePage?.startsWith('system'));
 
-  if (isRestoringSession || (!currentTeams && !teamDbError)) {
+  if (isRestoringSession || isTeamsInitialLoading) {
     return (
       <div className="flex h-screen items-center justify-center text-sm text-slate-500">
         데이터를 불러오는 중...
@@ -736,7 +746,7 @@ export default function App() {
 
           {/* 4. Attendance Management */}
           {activePage === 'att-session' &&
-            (attendanceDependencyNotice ??
+            (semesterNotice ??
               (currentCohort === null ? (
                 noSemesterNotice
               ) : (
@@ -752,7 +762,7 @@ export default function App() {
                 />
               )))}
           {activePage === 'att-adv' &&
-            (attendanceDependencyNotice ??
+            (semesterNotice ??
               (advCurrentCohort === null ? (
                 noSemesterNotice
               ) : (
@@ -768,7 +778,7 @@ export default function App() {
                 />
               )))}
           {activePage === 'att-study' &&
-            (attendanceDependencyNotice ??
+            (semesterNotice ??
               (currentCohort === null ? (
                 noSemesterNotice
               ) : (
@@ -784,7 +794,7 @@ export default function App() {
                 />
               )))}
           {activePage === 'att-events' &&
-            (attendanceDependencyNotice ??
+            (semesterNotice ??
               (currentCohort === null ? (
                 noSemesterNotice
               ) : (
@@ -799,7 +809,7 @@ export default function App() {
           {(activePage === 'att-input' ||
             activePage === 'att-input-adv' ||
             activePage === 'att-input-study') &&
-            (attendanceDependencyNotice ?? (
+            (inputDependencyNotice ?? (
               <InputPageContainer
                 key={activePage}
                 pageTitle={

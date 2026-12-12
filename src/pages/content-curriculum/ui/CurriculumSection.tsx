@@ -70,8 +70,9 @@ export function CurriculumSection() {
   const [isSaving, setIsSaving] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
-  const shown =
-    (curriculum.isLoading || curriculum.error) && saved?.track === track
+  const shown = curriculum.error
+    ? null
+    : curriculum.isLoading && saved?.track === track
       ? saved.value
       : (curriculum.data ?? null);
   const serverSteps = shown?.curriculum_steps ?? [];

@@ -109,7 +109,10 @@ export function FaqSection() {
   const loaded = useLoaded('faqs', loadFaqs);
   /** 저장 뒤 서버에서 다시 읽은 목록. 있으면 처음 읽은 목록 대신 이것을 쓴다. */
   const [saved, setSaved] = useState<FaqItem[] | null>(null);
-  const faqs = useMemo(() => saved ?? loaded.data ?? [], [saved, loaded.data]);
+  const faqs = useMemo(
+    () => saved ?? (loaded.error ? null : loaded.data) ?? [],
+    [saved, loaded.data, loaded.error],
+  );
   // 읽는 중이거나 읽지 못했으면 서버 목록을 모르므로 편집을 열지 않는다.
   const isReady = saved !== null || (!loaded.isLoading && !loaded.error);
   const [isSaving, setIsSaving] = useState(false);

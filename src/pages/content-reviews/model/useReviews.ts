@@ -38,7 +38,8 @@ export function useReviews(): ReviewsState {
   };
 
   return {
-    reviews: loaded.data ?? [],
+    // 읽기에 실패했으면 이전 목록을 두지 않는다(실패 안내와 목록을 함께 보이지 않음).
+    reviews: loaded.error ? [] : (loaded.data ?? []),
     error: loaded.error,
     reload: loaded.reload,
     findDuplicate: async (name, term) => findSameReview(await fetchReviews(), name, term),

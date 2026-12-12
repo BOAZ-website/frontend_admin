@@ -80,7 +80,8 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
   ];
   // 새 목록이 올 때까지 이전 목록을 둔다(시스템 화면 표와 같다).
   if (archives.data && archives.data !== shown) setShown(archives.data);
-  const result = archives.data ?? shown;
+  // 읽기에 실패했으면 이전 목록을 두지 않고 실패 안내만 보인다.
+  const result = archives.error ? null : (archives.data ?? shown);
   const totalPages = Math.max(1, result?.total_pages ?? 1);
 
   // 마지막 쪽의 마지막 항목을 지워 쪽이 줄었으면 마지막 쪽으로 옮긴다.

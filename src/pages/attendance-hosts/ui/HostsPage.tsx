@@ -103,7 +103,7 @@ export function HostsPage({
   const {
     status: dataStatus,
     error: dataError,
-    reload: reloadData,
+    retry: retryData,
     me,
     leaders,
     advTeams,
@@ -270,7 +270,7 @@ export function HostsPage({
       {dataStatus !== 'ready' && (
         <PageLoadingBody
           error={dataStatus === 'error' ? dataError : null}
-          onRetry={reloadData}
+          onRetry={retryData}
           loadingMessage="그룹 계정 정보를 불러오는 중입니다."
           errorMessage="그룹 계정 정보를 불러오지 못했습니다."
         />

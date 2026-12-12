@@ -223,7 +223,11 @@ export function useEventPageData(): EventPageData {
     [enqueue],
   );
 
-  const reload = useCallback(() => setVersion((value) => value + 1), []);
+  const reload = useCallback(() => {
+    setStatus('loading');
+    setError(null);
+    setVersion((value) => value + 1);
+  }, []);
 
   return {
     status,
