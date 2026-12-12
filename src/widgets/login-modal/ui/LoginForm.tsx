@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { login } from '@/entities/auth/api/authApi';
 import type { AuthSession } from '@/entities/auth/model/types';
 import { isApiError } from '@/shared/api/apiError';
+import { formatApiError } from '@/shared/lib/formatApiError';
 import { ClearFieldButton } from '@/shared/ui/field/ClearFieldButton';
 import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityButton';
 
@@ -74,13 +75,9 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps) {
       const session = await login({ username: trimmedUsername, password });
       onLoginSuccess(session);
     } catch (error) {
-      // 서버에 닿지 못한 실패는 아이디·비밀번호 문제가 아니므로, 입력칸 오류 대신 알림창으로 알린다.
-      if (isApiError(error, { code: 'NETWORK_ERROR' })) {
-        window.alert(error.message);
-      } else {
-        setErrorMessage(error instanceof Error ? error.message : '로그인하지 못했습니다.');
-        setErrorKind('rejected');
-      }
+      // 오류 코드·상태까지 창 안에 보인다(R10-11). 서버에 닿지 못한 실패는 아이디·비밀번호 문제가 아니므로 비밀번호 칸은 빨갛게 하지 않는다.
+      setErrorMessage(formatApiError(error));
+      setErrorKind(isApiError(error, { code: 'NETWORK_ERROR' }) ? null : 'rejected');
       // 제출 중 잠긴 버튼에서 포커스가 빠져 body로 떨어지므로 비밀번호 칸으로 돌린다.
       setIsSubmitting(false);
       passwordRef.current?.focus();
@@ -166,7 +163,11 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps) {
           </div>
         </div>
         {/* 오류 문구는 비밀번호 칸 바로 아래에 둔다. 자리를 늘 비워 두어 문구가 나타나도 아래 버튼이 움직이지 않는다. */}
-        <p id="login-error" role="alert" className="mt-2 min-h-5 text-xs leading-5 text-red-600">
+        <p
+          id="login-error"
+          role="alert"
+          className="mt-2 min-h-5 text-xs leading-5 whitespace-pre-line text-red-600"
+        >
           {errorMessage}
         </p>
       </div>
