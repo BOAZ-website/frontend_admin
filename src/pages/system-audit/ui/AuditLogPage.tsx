@@ -1,28 +1,37 @@
 import { AUDIT_ACTIONS, AUDIT_CATEGORIES } from '@/entities/audit-log/model/types';
 import { PAGE_LABELS } from '@/shared/config/pageLabels';
 import { twoDigitYearOf } from '@/shared/lib/date';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { Pagination } from '@/shared/ui/Pagination';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SplitListItem, SplitView } from '@/shared/ui/SplitView';
-import {
-  FIELD_TEXT_BTN,
-  LIST_SECTION_TITLE,
-  O_MARK,
-  TABLE_BOX,
-  TD_CLASS,
-  TH_CLASS,
-} from '@/shared/ui/systemStyles';
+import { FIELD_TEXT_BTN, LIST_SECTION_TITLE, O_MARK } from '@/shared/ui/systemStyles';
+import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
+import { ResizableTh } from '@/shared/ui/table/ResizableTh';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 
 import { EMPTY_AUDIT_FILTER, useAuditLogPage } from '../model/useAuditLogPage';
 import { AuditLogDetail } from './AuditLogDetail';
 import { DateFilter } from './DateFilter';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 
 const EMPTY_CELL = '-';
 /** 권한 유지 X. O(O_MARK)와 같은 모양에 글자색만 빨강이다. */
 const X_MARK = 'font-mono text-sm font-bold text-red-600';
-/** 표에 보이는 열 수(전체 기록과 탭별 기록이 같다). */
-const COLUMN_COUNT = 7;
+/**
+ * 표의 열(전체 기록과 탭별 기록이 같다). 짧은 값(일시·이름·구분 등)은 너비를 고정하고,
+ * 긴 글(권한명·행동)은 남은 너비를 나눠 쓴다(width 없음).
+ */
+const COLUMNS: readonly { id: string; label: string; width: string }[] = [
+  { id: 'occurredAt', label: '일시', width: 'w-44' },
+  { id: 'actor', label: '이름', width: 'w-24' },
+  { id: 'role', label: '구분', width: 'w-24' },
+  { id: 'hasPermission', label: '권한 유지', width: 'w-24' },
+  { id: 'permission', label: '권한명', width: '' },
+  { id: 'action', label: '행동', width: '' },
+  { id: 'detail', label: '상세', width: 'w-28' },
+];
 
 /** 상세 보기 버튼. 상세 창을 연 행은 눌린 모양(진한 테두리·회색 바탕)으로 둔다. */
 const DETAIL_BTN =
@@ -47,6 +56,10 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
   const { sheet, filter, result, isLoading, error } = view;
   const items = result?.items ?? [];
   const total = result?.total ?? 0;
+  const resize = useColumnResize({
+    columnIds: COLUMNS.map((column) => column.id),
+    storageKey: 'boaz_table_columns:audit-log',
+  });
 
   return (
     <div className="space-y-6">
@@ -140,33 +153,41 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
 
         {/* 기록 표 */}
         <div className={TABLE_BOX}>
-          <div className="overflow-x-auto">
+          <ScrollTableBox>
             <table
               className={`w-full table-fixed border-collapse text-sm transition-opacity min-w-[1040px] ${isLoading && result ? 'opacity-60' : ''}`}
+              style={resize.tableStyle}
               aria-busy={isLoading}
             >
               <thead className="select-none">
                 <tr className="h-12 divide-x divide-slate-200 border-b border-slate-200">
-                  {/* 짧은 값(일시·이름·구분 등)은 너비를 고정하고, 긴 글(액션·권한·대상·상세)은 남은 너비를 나눠 쓴다. */}
-                  <th className={`${TH_CLASS} w-44`}>일시</th>
-                  <th className={`${TH_CLASS} w-24`}>이름</th>
-                  <th className={`${TH_CLASS} w-24`}>구분</th>
-                  <th className={`${TH_CLASS} w-24`}>권한 유지</th>
-                  <th className={TH_CLASS}>권한명</th>
-                  <th className={TH_CLASS}>행동</th>
-                  <th className={`${TH_CLASS} w-28`}>상세</th>
+                  {COLUMNS.map((column) => (
+                    <ResizableTh
+                      key={column.id}
+                      resize={resize}
+                      columnId={column.id}
+                      label={column.label}
+                      className={`${TH_CLASS} ${column.width}`}
+                    />
+                  ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {!result ? (
                   <tr>
-                    <td colSpan={COLUMN_COUNT} className="py-10 text-center text-sm text-[#4b4d52]">
+                    <td
+                      colSpan={COLUMNS.length}
+                      className="py-10 text-center text-sm text-[#4b4d52]"
+                    >
                       {error ? EMPTY_CELL : '감사 로그를 불러오는 중입니다.'}
                     </td>
                   </tr>
                 ) : items.length === 0 ? (
                   <tr>
-                    <td colSpan={COLUMN_COUNT} className="py-10 text-center text-sm text-[#4b4d52]">
+                    <td
+                      colSpan={COLUMNS.length}
+                      className="py-10 text-center text-sm text-[#4b4d52]"
+                    >
                       <p>조건에 맞는 기록이 없습니다.</p>
                       {view.isFiltered && (
                         <button
@@ -205,7 +226,10 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
                               {entry.actorName}
                             </button>
                           ) : entry.actorName ? (
-                            <span className="font-semibold text-slate-900">{entry.actorName}</span>
+                            <FadeOverflowText
+                              text={entry.actorName}
+                              className="font-semibold text-slate-900"
+                            />
                           ) : (
                             <span>{entry.actorId === null ? EMPTY_CELL : '삭제된 회원'}</span>
                           )}
@@ -221,15 +245,14 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
                         >
                           {entry.actorHasPermission ? 'O' : 'X'}
                         </td>
-                        <td className={`${TD_CLASS} truncate`} title={entry.permission?.label}>
-                          {entry.permission?.label ?? '매트릭스에 없음'}
+                        <td className={TD_CLASS}>
+                          <FadeOverflowText text={entry.permission?.label ?? '매트릭스에 없음'} />
                         </td>
                         {/* 실제로 한 행동. 삭제는 되돌릴 수 없어 빨간 글자로 둔다. */}
                         <td
-                          className={`${TD_CLASS} truncate ${entry.operation === 'DELETE' ? 'text-red-600' : ''}`}
-                          title={AUDIT_ACTIONS[entry.action].label}
+                          className={`${TD_CLASS} ${entry.operation === 'DELETE' ? 'text-red-600' : ''}`}
                         >
-                          {AUDIT_ACTIONS[entry.action].label}
+                          <FadeOverflowText text={AUDIT_ACTIONS[entry.action].label} />
                         </td>
                         <td className={TD_CLASS}>
                           <button
@@ -251,7 +274,7 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
                 )}
               </tbody>
             </table>
-          </div>
+          </ScrollTableBox>
         </div>
 
         {result && total > 0 && (

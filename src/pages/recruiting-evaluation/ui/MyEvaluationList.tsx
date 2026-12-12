@@ -3,9 +3,12 @@ import { useState } from 'react';
 
 import { centerRowOnKeyboardFocus, openRowOnKey } from '@/shared/lib/rowKeyboard';
 import { useLoaded } from '@/shared/lib/useLoaded';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { FilterDropdown, type FilterDropdownOption } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
+import { ResizableTh } from '@/shared/ui/table/ResizableTh';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 
 import {
   displayValue,
@@ -98,6 +101,11 @@ export function MyEvaluationList({
   onSaveFinalDecision,
 }: MyEvaluationListProps) {
   const list = useLoaded('applicants', fetchApplicants);
+  const resize = useColumnResize({
+    // 마지막 열은 열기(>) 표시 칸이다.
+    columnIds: [...COLUMNS.map((column) => column.label), 'open'],
+    storageKey: 'boaz_table_columns:my-evaluations',
+  });
   // 행마다 고른 최종 평가. 저장하는 동안과 다시 읽기 전까지 보여 주고, 없으면 서버 값을 보여 준다.
   const [finalDrafts, setFinalDrafts] = useState<Record<number, EvaluationDecision>>({});
   // 최종 평가를 저장 중인 지원서 id. 그 행만 잠그고 다른 행은 바로 바꿀 수 있다.
@@ -200,28 +208,43 @@ export function MyEvaluationList({
           </p>
         ) : (
           <div className="review-table-scroll">
-            <table className="review-list-table review-eval-table w-full table-fixed text-xs">
+            {/* review-eval-table은 열 너비를 !important로 정해 끈 너비를 덮으므로, 끈 뒤에는 이 클래스를 뺀다. */}
+            <table
+              className={`review-list-table ${resize.tableStyle ? '' : 'review-eval-table'} w-full table-fixed text-xs`}
+              style={resize.tableStyle}
+            >
               <colgroup>
                 {COLUMNS.map((column) => (
-                  <col key={column.label} style={{ width: column.width }} />
+                  <col
+                    key={column.label}
+                    style={{ width: resize.widthOf(column.label) ?? column.width }}
+                  />
                 ))}
-                <col style={{ width: '40px' }} />
+                <col style={{ width: resize.widthOf('open') ?? '40px' }} />
               </colgroup>
               <thead>
                 <tr>
                   {COLUMNS.map((column) => (
-                    <th
+                    <ResizableTh
                       key={column.label}
                       scope="col"
                       data-decision={column.decision}
+                      resize={resize}
+                      columnId={column.label}
+                      label={column.label}
                       className="px-4 py-3 text-left"
-                    >
-                      {column.label}
-                    </th>
+                    />
                   ))}
-                  <th scope="col" className="review-cell-chevron px-2">
+                  <ResizableTh
+                    scope="col"
+                    resize={resize}
+                    columnId="open"
+                    label="열기"
+                    isFixedWidth
+                    className="review-cell-chevron px-2"
+                  >
                     <span className="sr-only">열기</span>
-                  </th>
+                  </ResizableTh>
                 </tr>
               </thead>
               <tbody>
@@ -236,17 +259,23 @@ export function MyEvaluationList({
                       onFocus={centerRowOnKeyboardFocus}
                       className="cursor-pointer"
                     >
-                      <td
-                        className="px-4 font-semibold truncate"
-                        title={applicant.name ?? undefined}
-                      >
-                        {displayValue(applicant.name)}
+                      <td className="px-4 font-semibold">
+                        <FadeOverflowText text={displayValue(applicant.name)} />
                       </td>
-                      <td className="px-4 truncate" title={applicant.university ?? undefined}>
-                        <ValueText value={displayValue(applicant.university)} />
+                      {/* 빈 값('-')은 ValueText로 회색·「정보 없음」을 두고, 값이 있으면 넘친 끝을 흐리게 지운다. */}
+                      <td className="px-4">
+                        {applicant.university ? (
+                          <FadeOverflowText text={applicant.university} />
+                        ) : (
+                          <ValueText value="-" />
+                        )}
                       </td>
-                      <td className="px-4 truncate" title={applicant.major ?? undefined}>
-                        <ValueText value={displayValue(applicant.major)} />
+                      <td className="px-4">
+                        {applicant.major ? (
+                          <FadeOverflowText text={applicant.major} />
+                        ) : (
+                          <ValueText value="-" />
+                        )}
                       </td>
                       <td className="px-4">
                         <ValueText value={displayValue(applicant.last_semester)} />

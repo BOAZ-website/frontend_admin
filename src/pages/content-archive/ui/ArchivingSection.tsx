@@ -14,7 +14,7 @@ import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { Pagination } from '@/shared/ui/Pagination';
-import { TABLE_BOX } from '@/shared/ui/systemStyles';
+import { TABLE_BOX } from '@/shared/ui/table/tableStyles';
 import { Toast, type ToastMessage } from '@/shared/ui/Toast';
 
 import { ARCHIVE_TYPES, TRACK_FILTER_OPTIONS, type ArchiveType } from '../model/archiveForm';

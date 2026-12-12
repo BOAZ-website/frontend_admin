@@ -4,7 +4,7 @@
  * 운영진이 직접 반영하는 가점(공동세션 발표·수상 등)은 출결에 반영되지 않아 두지 않는다.
  * 숫자 배점은 모두 점수 규칙(DB, API 응답)의 값을 쓰고, 문서에 숫자가 없는 처리(제명, 선발 취소 등)만 글자로 둔다.
  */
-import type { ScoreRule } from '@/entities/score-rule/model/types';
+import type { ScoreRule } from './types';
 
 /** 점수 규칙의 숫자 배점 항목. */
 export type ScoreField =
@@ -311,3 +311,12 @@ export function ruleSectionsOf(rule: ScoreRule): RuleSection[] {
     },
   ];
 }
+
+/** 규칙 표의 열. 출결 규정 화면과 반기 관리 점수 규칙 탭이 함께 쓴다. */
+export type RuleColumn = 'item' | 'detail' | 'score';
+
+export const RULE_COLUMNS: readonly { key: RuleColumn; label: string }[] = [
+  { key: 'item', label: '항목' },
+  { key: 'detail', label: '조건' },
+  { key: 'score', label: '점수' },
+];

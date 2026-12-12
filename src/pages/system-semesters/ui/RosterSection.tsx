@@ -7,19 +7,15 @@ import type { MemberSummary } from '@/entities/club-member/model/types';
 import { CLUB_MEMBER_STATUS_LABELS } from '@/entities/club-member/model/types';
 import type { RosterEntryDto, RosterKind } from '@/entities/cohort/model/dto';
 import { useLoaded } from '@/shared/lib/useLoaded';
-import {
-  FIELD_INPUT,
-  FIELD_TEXT_BTN,
-  MODAL_CONFIRM_BTN,
-  O_MARK,
-  TABLE_BOX,
-} from '@/shared/ui/systemStyles';
+import { FIELD_INPUT, FIELD_TEXT_BTN, MODAL_CONFIRM_BTN, O_MARK } from '@/shared/ui/systemStyles';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import {
   type DataTableCellContext,
   type DataTableColumn,
   DataTable,
 } from '@/shared/ui/table/DataTable';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+import { TABLE_BOX } from '@/shared/ui/table/tableStyles';
 import {
   getTrackLabel,
   isTrack,
@@ -292,9 +288,8 @@ export function RosterSection({
               data={rows}
               getRowId={({ entry }) => entry.userId}
               rowClassName={(row) => (isExcludedRow(row) ? 'bg-slate-50' : '')}
-              className="max-h-96 overflow-x-auto overflow-y-auto"
+              scroll={{ className: 'max-h-96' }}
               tableClassName="min-w-[920px]"
-              isHeadSticky
             />
           </>
         )}
@@ -411,84 +406,84 @@ function RosterPicker({ inRosterIds, disabled, onAdd }: RosterPickerProps) {
       )}
       {/* 더할 사람이 없어도 표 머리는 그대로 두고 빈 줄 문구를 보인다. 고르는 목록이라 세로 줄 없이 가볍게 그린다. */}
       {members && (
-        <div
-          // relative: 숨긴 표 제목(sr-only)이 이 넘기는 상자 밖으로 나가 화면을 길게 만들지 않게 한다.
-          className={`${TABLE_BOX} relative max-h-56 overflow-y-auto`}
-        >
-          <table className="w-full table-fixed border-collapse text-sm">
-            <caption className="sr-only">명단에 더할 사람</caption>
-            <colgroup>
-              <col className="w-10" />
-              <col />
-              <col className="w-20" />
-              <col className="w-28" />
-            </colgroup>
-            <thead className="sticky top-0 z-10 bg-slate-100 text-sm font-semibold text-[#4b4d52]">
-              <tr className="h-12 divide-x divide-slate-200 border-b border-slate-200">
-                <th scope="col" className="px-3 py-4">
-                  <input
-                    type="checkbox"
-                    checked={isAllChecked}
-                    ref={(element) => {
-                      if (element) element.indeterminate = isSomeChecked;
-                    }}
-                    onChange={() => setAllShown(!isAllChecked)}
-                    disabled={candidates.length === 0}
-                    aria-label="보이는 사람 모두 고르기"
-                    className="size-4 cursor-pointer align-middle accent-slate-700 disabled:cursor-not-allowed"
-                  />
-                </th>
-                <th scope="col" className="px-2 py-4 text-left">
-                  이름
-                </th>
-                <th scope="col" className="px-2 py-4 text-left">
-                  기수
-                </th>
-                <th scope="col" className="px-2 py-4 text-left">
-                  부문
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {candidates.length === 0 && (
-                <tr className="h-12">
-                  <td colSpan={4} className="px-3 py-4 text-center text-sm text-[#4b4d52]">
-                    더할 수 있는 사람이 없습니다.
-                  </td>
-                </tr>
-              )}
-              {candidates.map((c, index) => (
-                // 줄 어디를 눌러도 고른다. Shift를 누른 채 누르면 앞서 누른 줄까지 한꺼번에 고른다.
-                <tr
-                  key={c.id}
-                  onClick={(event) => toggleRow(index, event.shiftKey)}
-                  className={`h-12 cursor-pointer select-none divide-x divide-slate-200 transition-colors ${checkedIds.has(c.id) ? 'bg-slate-100/70' : 'hover:bg-slate-50'}`}
-                >
-                  <td className="px-3 py-4 text-sm text-[#4b4d52]">
+        // relative: 숨긴 표 제목(sr-only)이 이 상자 밖으로 나가 화면을 길게 만들지 않게 한다.
+        <div className={`${TABLE_BOX} relative`}>
+          <ScrollTableBox className="max-h-56">
+            <table className="w-full table-fixed border-collapse text-sm">
+              <caption className="sr-only">명단에 더할 사람</caption>
+              <colgroup>
+                <col className="w-10" />
+                <col />
+                <col className="w-20" />
+                <col className="w-28" />
+              </colgroup>
+              <thead className="sticky top-0 z-10 bg-slate-100 text-sm font-semibold text-[#4b4d52]">
+                <tr className="h-12 divide-x divide-slate-200 border-b border-slate-200">
+                  <th scope="col" className="px-3 py-4">
                     <input
                       type="checkbox"
-                      checked={checkedIds.has(c.id)}
-                      // 줄의 onClick이 고르므로 체크박스 자체 클릭은 줄로만 넘긴다(두 번 뒤집히지 않게).
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        toggleRow(index, event.shiftKey);
+                      checked={isAllChecked}
+                      ref={(element) => {
+                        if (element) element.indeterminate = isSomeChecked;
                       }}
-                      onChange={() => undefined}
-                      aria-label={`${c.name} 고르기`}
-                      className="size-4 cursor-pointer align-middle accent-slate-700"
+                      onChange={() => setAllShown(!isAllChecked)}
+                      disabled={candidates.length === 0}
+                      aria-label="보이는 사람 모두 고르기"
+                      className="size-4 cursor-pointer align-middle accent-slate-700 disabled:cursor-not-allowed"
                     />
-                  </td>
-                  <td className="truncate px-2 py-4 text-sm font-semibold text-slate-900">
-                    {c.name}
-                  </td>
-                  <td className="px-2 py-4 text-sm tabular-nums text-[#4b4d52]">{c.term}기</td>
-                  <td className="px-2 py-4 text-sm text-[#4b4d52]">
-                    {getTrackLabel(c.track, c.term)}
-                  </td>
+                  </th>
+                  <th scope="col" className="px-2 py-4 text-left">
+                    이름
+                  </th>
+                  <th scope="col" className="px-2 py-4 text-left">
+                    기수
+                  </th>
+                  <th scope="col" className="px-2 py-4 text-left">
+                    부문
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {candidates.length === 0 && (
+                  <tr className="h-12">
+                    <td colSpan={4} className="px-3 py-4 text-center text-sm text-[#4b4d52]">
+                      더할 수 있는 사람이 없습니다.
+                    </td>
+                  </tr>
+                )}
+                {candidates.map((c, index) => (
+                  // 줄 어디를 눌러도 고른다. Shift를 누른 채 누르면 앞서 누른 줄까지 한꺼번에 고른다.
+                  <tr
+                    key={c.id}
+                    onClick={(event) => toggleRow(index, event.shiftKey)}
+                    className={`h-12 cursor-pointer select-none divide-x divide-slate-200 transition-colors ${checkedIds.has(c.id) ? 'bg-slate-100/70' : 'hover:bg-slate-50'}`}
+                  >
+                    <td className="px-3 py-4 text-sm text-[#4b4d52]">
+                      <input
+                        type="checkbox"
+                        checked={checkedIds.has(c.id)}
+                        // 줄의 onClick이 고르므로 체크박스 자체 클릭은 줄로만 넘긴다(두 번 뒤집히지 않게).
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          toggleRow(index, event.shiftKey);
+                        }}
+                        onChange={() => undefined}
+                        aria-label={`${c.name} 고르기`}
+                        className="size-4 cursor-pointer align-middle accent-slate-700"
+                      />
+                    </td>
+                    <td className="truncate px-2 py-4 text-sm font-semibold text-slate-900">
+                      {c.name}
+                    </td>
+                    <td className="px-2 py-4 text-sm tabular-nums text-[#4b4d52]">{c.term}기</td>
+                    <td className="px-2 py-4 text-sm text-[#4b4d52]">
+                      {getTrackLabel(c.track, c.term)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollTableBox>
         </div>
       )}
     </div>
