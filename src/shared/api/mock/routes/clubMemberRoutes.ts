@@ -54,7 +54,7 @@ import {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const badRequest = (message: string) => new ApiError(400, 'BAD_REQUEST', message);
+const badRequest = (message: string) => new ApiError(400, 'INVALID_INPUT_VALUE', message);
 
 function findMember(db: Database, memberId: string): ClubMember {
   const member = findClubMember(db, memberId);
