@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
+import { MAX_VOID_WEEKS } from '@/entities/cohort/model/schedule';
 
 import {
   cancelEnrollment,
   createEnrollment,
   setWeekVoid,
-  updateEnrollmentParallel,
+  updateEnrollment,
 } from '@/entities/cohort/api/seasonApi';
 import type {
   CommonWeekDto,
@@ -12,14 +13,16 @@ import type {
   RosterKind,
   SemesterHalf,
 } from '@/entities/cohort/model/dto';
-import type { Season } from '@/entities/cohort/model/season';
+import type { Season, SeasonInfo, SeasonWeek } from '@/entities/cohort/model/season';
+import type { MemberSummary } from '@/entities/club-member/model/types';
 import { useSeasonRoster } from '@/entities/cohort/model/useSeasonRoster';
 import { useSeasonSchedule } from '@/entities/cohort/model/useSeasonSchedule';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import { addDaysIso } from '@/shared/lib/calendar';
 import { monthDayOf } from '@/shared/lib/date';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
-import type { Track } from '@/entities/track/model/track';
 
+import { mergeRowDraft, type RosterRowDraft } from './roster';
 import {
   commonWeeksOfForm,
   displayWeekNoOf,
@@ -37,16 +40,15 @@ import {
   type ScheduleForm,
 } from './scheduleForm';
 
-/** 휴강은 반기 전체에서 2주까지다(백엔드 ATT-09). */
-export const MAX_VOID_WEEKS = 2;
+export { MAX_VOID_WEEKS };
 
 /** 진행 예정 반기에서 기간·시작일 말고 더 고치는 값(ATT-04). */
 export interface SeasonBasics {
   name: string;
   half: SemesterHalf;
   scoreRuleSetId: number | null;
-  /** ADV 팀장 입력 시작 주차. null이면 팀장 입력을 열지 않는다. */
-  advLeaderEntryWeekId: number | null;
+  /** ADV 팀장 입력 시작 주차(ADV 활동 주차 번호). null이면 팀장 입력을 열지 않는다. */
+  advLeaderEntryWeekNo: number | null;
 }
 
 /** 지금 보내고 있는 요청. 요청 중에는 입력과 다른 버튼을 막는다(R7-8). */
@@ -70,6 +72,17 @@ export interface ExistingSemesterState {
   isVoidReadOnly: boolean;
   /** 공통 주차 휴강을 넣거나 뺀다: 확인을 받은 뒤 바로 저장한다(ATT-09). */
   handleChangeVoidWeek: (weekNo: number, isVoid: boolean) => void;
+  /** 확인 창 없이 휴강을 바로 저장한다. 화면에서 영향 건수를 보여 주고 확인받은 뒤 부른다(ATT-09). */
+  saveVoidWeek: (weekId: number, isVoid: boolean) => Promise<boolean>;
+  /**
+   * 학기 종료일을 7일 늘려 공통 주차를 맨 뒤에 하나 더하고 바로 저장한다. 기간은 진행 예정 반기만 바꿀 수 있어(ATT-04)
+   * 진행 예정이 아니거나 저장하지 않은 일정 변경이 있으면 null이다.
+   */
+  addTermWeek: (() => Promise<boolean>) | null;
+  /** 저장된 반기 상세(ATT-02). 읽는 중이면 null. */
+  info: SeasonInfo | null;
+  /** 저장된 공통 주차(ATT-08). 읽는 중이면 null. */
+  weeks: SeasonWeek[] | null;
   /** 일정·명단을 고칠 수 있는 반기다(진행 예정·진행). 종료 반기는 저장 버튼을 그리지 않는다. */
   isEditable: boolean;
   isScheduleDirty: boolean;
@@ -78,7 +91,6 @@ export interface ExistingSemesterState {
   rosterError: Error | null;
   reloadRoster: () => void;
   excludedIds: ReadonlySet<string>;
-  added: RosterEntryDto[];
   isRosterReadOnly: boolean;
   /** 진행 반기 명단은 「수정」을 눌러야 고친다. 그 버튼을 보일지(진행 반기이고 아직 고치는 중이 아님). */
   canStartRosterEdit: boolean;
@@ -93,25 +105,19 @@ export interface ExistingSemesterState {
   basics: SeasonBasics | null;
   basicsErrors: { name?: string; half?: string };
   handleChangeBasics: (patch: Partial<SeasonBasics>) => void;
-  /** ADV 팀장 입력 시작 주차로 고를 수 있는 주(저장된 주차 중 ADV 1주차부터). */
-  advEntryWeekOptions: { weekId: number; label: string }[];
-  /** 고른(아직 저장하지 않은) 병행 부문. 명단 줄의 userId별. */
-  parallelDrafts: ReadonlyMap<string, Track | null>;
-  handleChangeParallel: (userId: string, track: Track | null) => void;
+  /** ADV 팀장 입력 시작 주차로 고를 수 있는 ADV 활동 주차 번호와 지금 가리키는 날짜. */
+  advEntryWeekOptions: { weekNo: number; label: string }[];
+  /** 저장된 명단 줄에서 고친(아직 저장하지 않은) 구분·병행·비고. userId별. */
+  rowDrafts: ReadonlyMap<string, RosterRowDraft>;
+  handleChangeRow: (userId: string, patch: RosterRowDraft) => void;
   isDirty: boolean;
   pending: Pending | null;
-  kindOf: (term: number) => RosterKind;
   handleChangeSchedule: (form: ScheduleForm) => void;
   handleBlurScheduleField: (field: ScheduleField) => void;
   handleSaveSchedule: () => void;
   handleToggleExcluded: (userId: string) => void;
-  handleAddMembers: (entries: RosterEntryDto[]) => void;
-  handleRemoveAdded: (userId: string) => void;
-  /** 더한(저장 전) 사람의 멘멘·친바 참여와 비고를 바꾼다. */
-  handleChangeAdded: (
-    userId: string,
-    patch: Partial<Pick<RosterEntryDto, 'menmenJoined' | 'chinbaJoined' | 'note'>>,
-  ) => void;
+  /** 고른 사람을 명단에 바로 저장한다(ATT-19, 한 명씩). 모두 저장했으면 true. */
+  handleAddMembers: (members: readonly MemberSummary[]) => Promise<boolean>;
   handleSaveRoster: () => void;
 }
 
@@ -153,11 +159,8 @@ export function useExistingSemester({
   const saved = scheduleState.data;
   const [draftForm, setDraftForm] = useState<ScheduleForm | null>(null);
   const [draftBasics, setDraftBasics] = useState<SeasonBasics | null>(null);
-  const [parallelDrafts, setParallelDrafts] = useState<ReadonlyMap<string, Track | null>>(
-    new Map(),
-  );
+  const [rowDrafts, setRowDrafts] = useState<ReadonlyMap<string, RosterRowDraft>>(new Map());
   const [draftExcludedIds, setDraftExcludedIds] = useState<ReadonlySet<string>>(new Set());
-  const [draftAdded, setDraftAdded] = useState<RosterEntryDto[]>([]);
   const [pending, setPending] = useState<Pending | null>(null);
   // 진행 반기 명단은 평소에는 보기만 하고, 「수정」을 누른 동안만 고친다(진행 예정 반기는 늘 고친다).
   const [isRosterEditing, setIsRosterEditing] = useState(false);
@@ -166,11 +169,7 @@ export function useExistingSemester({
   const [isAttempted, setIsAttempted] = useState(false);
 
   const isScheduleDirty = draftForm !== null || draftBasics !== null;
-  const isDirty =
-    isScheduleDirty ||
-    parallelDrafts.size > 0 ||
-    draftExcludedIds.size > 0 ||
-    draftAdded.length > 0;
+  const isDirty = isScheduleDirty || rowDrafts.size > 0 || draftExcludedIds.size > 0;
   useEffect(
     () =>
       isDirty
@@ -190,28 +189,25 @@ export function useExistingSemester({
       name: saved.info.name,
       half: saved.info.half,
       scoreRuleSetId: saved.info.scoreRuleSet?.id ?? null,
-      advLeaderEntryWeekId: saved.info.advLeaderEntryWeek?.weekId ?? null,
+      advLeaderEntryWeekNo: saved.info.advLeaderEntryWeekNo,
     });
   const basicsErrors = {
     ...(basics && !SEMESTER_NAME_PATTERN.test(basics.name) && { name: '26-2처럼 입력하세요' }),
     ...(basics && { half: semesterHalfError(basics.half, basics.name) }),
   };
   const hasBasicsError = basicsErrors.name !== undefined || basicsErrors.half !== undefined;
-  // ADV 팀장 입력 시작 주차는 저장된 주차 중 ADV 1주차부터 고른다. 번호는 ADV 1주차부터 센다.
-  const advFirstWeekNo = saved?.weeks.find(
-    (week) =>
-      week.startDate <= saved.info.activityStarts.ADV &&
-      saved.info.activityStarts.ADV <= week.endDate,
-  )?.weekNo;
-  const advEntryWeekOptions =
-    saved && advFirstWeekNo !== undefined
-      ? saved.weeks
-          .filter((week) => week.weekNo >= advFirstWeekNo)
-          .map((week) => ({
-            weekId: week.weekId,
-            label: `${week.weekNo - advFirstWeekNo + 1}주차 (${monthDayOf(week.startDate)} ~ ${monthDayOf(week.endDate)})`,
-          }))
-      : [];
+  // ADV 팀장 입력 시작 주차는 ADV 활동 주차 중에서 고른다. 번호는 휴강을 건너뛴 ADV 주차(ATT-08)다.
+  const advEntryWeekOptions = (saved?.weeks ?? []).flatMap((week) => {
+    const no = week.activityWeekNos.ADV;
+    return no === null
+      ? []
+      : [
+          {
+            weekNo: no,
+            label: `${no}주차 (${monthDayOf(week.startDate)} ~ ${monthDayOf(week.endDate)})`,
+          },
+        ];
+  });
   const weekIdOf = (weekNo: number) => saved?.weeks.find((week) => week.weekNo === weekNo)?.weekId;
   const saveVoid = async (weekNo: number, isVoid: boolean) => {
     const weekId = weekIdOf(weekNo);
@@ -226,6 +222,10 @@ export function useExistingSemester({
     form ? (displayWeekNoOf(form, weekNo) ?? weekNo) : weekNo;
   const commonWeeks = form ? commonWeeksOfForm(form) : [];
   const weekOf = (weekNo: number) => commonWeeks.find((week) => week.weekNo === weekNo);
+
+  // 명단에 더할 사람의 구분: 반기의 BASE·ADV 기수면 그 구분, 그 밖은 수료 기수(ATT-82 자동 명단과 같은 기준).
+  const kindOf = (term: number): RosterKind =>
+    term === season.baseTerm ? 'BASE' : term === season.advTerm ? 'ADV' : 'EXTRA';
 
   const run = async (kind: Pending, work: () => Promise<unknown>): Promise<boolean> => {
     setPending(kind);
@@ -261,24 +261,40 @@ export function useExistingSemester({
         scheduleState.reload();
       });
     },
+    saveVoidWeek: (weekId, isVoid) =>
+      run('void', async () => {
+        await setWeekVoid(weekId, isVoid);
+        scheduleState.reload();
+      }),
+    addTermWeek:
+      season.status === 'DRAFT' && saved && !isScheduleDirty
+        ? () => {
+            const { vacation, term } = formFromSchedule(saved.schedule);
+            return run('schedule', () =>
+              scheduleState.save({
+                vacation,
+                term: { ...term, endDate: addDaysIso(term.endDate, 7) },
+              }),
+            );
+          }
+        : null,
+    info: saved?.info ?? null,
+    weeks: saved?.weeks ?? null,
     isEditable,
     isScheduleDirty,
     savedMembers,
     rosterError: rosterState.error,
     reloadRoster: rosterState.reload,
     excludedIds: draftExcludedIds,
-    added: draftAdded,
     isRosterReadOnly: !isEditable || (isActive && !isRosterEditing),
     canStartRosterEdit: isActive && !isRosterEditing,
     isRosterEditing: isActive && isRosterEditing,
     handleStartRosterEdit: () => setIsRosterEditing(true),
     handleCancelRosterEdit: () => {
-      const hasChanges =
-        draftExcludedIds.size > 0 || draftAdded.length > 0 || parallelDrafts.size > 0;
+      const hasChanges = draftExcludedIds.size > 0 || rowDrafts.size > 0;
       if (hasChanges && !window.confirm('바꾼 명단을 버리고 수정을 끝낼까요?')) return;
       setDraftExcludedIds(new Set());
-      setDraftAdded([]);
-      setParallelDrafts(new Map());
+      setRowDrafts(new Map());
       setIsRosterEditing(false);
     },
     appliedRule: saved?.info.scoreRuleSet ?? null,
@@ -287,18 +303,18 @@ export function useExistingSemester({
     basicsErrors: shownFieldErrors(basicsErrors, touched, isAttempted),
     handleChangeBasics: (patch) => basics && setDraftBasics({ ...basics, ...patch }),
     advEntryWeekOptions,
-    parallelDrafts,
-    handleChangeParallel: (userId, track) => {
-      const next = new Map(parallelDrafts);
-      const savedTrack = savedMembers?.find((m) => m.userId === userId)?.parallelTrack ?? null;
-      if (track === savedTrack) next.delete(userId);
-      else next.set(userId, track);
-      setParallelDrafts(next);
+    rowDrafts,
+    handleChangeRow: (userId, patch) => {
+      const member = savedMembers?.find((m) => m.userId === userId);
+      if (!member) return;
+      const draft = mergeRowDraft(member, rowDrafts.get(userId), patch);
+      const next = new Map(rowDrafts);
+      if (draft) next.set(userId, draft);
+      else next.delete(userId);
+      setRowDrafts(next);
     },
     isDirty,
     pending,
-    kindOf: (term) =>
-      term === season.baseTerm ? 'BASE' : term === season.advTerm ? 'ADV' : 'EXTRA',
     handleChangeSchedule: setDraftForm,
     handleBlurScheduleField: (field) => {
       if (!touched.has(field)) setTouched(new Set([...touched, field]));
@@ -321,7 +337,7 @@ export function useExistingSemester({
           ...(draftBasics && {
             name: draftBasics.name,
             half: draftBasics.half,
-            advLeaderEntryWeekId: draftBasics.advLeaderEntryWeekId,
+            advLeaderEntryWeekNo: draftBasics.advLeaderEntryWeekNo,
             ...(draftBasics.scoreRuleSetId !== null && {
               scoreRuleSetId: draftBasics.scoreRuleSetId,
             }),
@@ -338,10 +354,33 @@ export function useExistingSemester({
       if (!next.delete(userId)) next.add(userId);
       setDraftExcludedIds(next);
     },
-    handleAddMembers: (entries) => setDraftAdded([...draftAdded, ...entries]),
-    handleRemoveAdded: (userId) => setDraftAdded(draftAdded.filter((m) => m.userId !== userId)),
-    handleChangeAdded: (userId, patch) =>
-      setDraftAdded(draftAdded.map((m) => (m.userId === userId ? { ...m, ...patch } : m))),
+    handleAddMembers: (members) =>
+      // shortcut: 등록 API가 한 명씩 받아(ATT-19) 차례로 보낸다. 백엔드가 여러 명을 한 번에 받게 바뀌면 이 반복을 그 요청 하나로 바꾼다.
+      // 한 사람이 실패해도 나머지는 계속 보낸다. 저장된 사람은 명단을 다시 읽으면 체크에서 빠지고, 실패한 사람만 체크가 남는다.
+      // 첫 실패의 오류를 알리고, 한 명이라도 저장됐으면 상위 화면에도 바뀐 것을 알린다. 병행·비고는 저장 뒤 명단 편집(ATT-21)에서 정한다.
+      run('roster', async () => {
+        let firstError: unknown = null;
+        let savedCount = 0;
+        for (const member of members) {
+          const kind = kindOf(member.term);
+          try {
+            await createEnrollment(
+              season.id,
+              member.id,
+              kind === 'EXTRA' ? 'COMPLETED' : kind,
+              null,
+              { menmenJoined: true, note: null },
+            );
+            savedCount += 1;
+          } catch (error) {
+            firstError ??= error;
+          }
+        }
+        rosterState.reload();
+        if (firstError === null) return;
+        if (savedCount > 0) onChanged();
+        throw firstError;
+      }),
     handleSaveRoster: () => {
       if (!savedMembers) return;
       // 명단 API는 한 줄씩 받는다(ATT-19·21·22). 저장한 줄은 바로 초안에서 지워, 중간에 실패해도
@@ -351,27 +390,22 @@ export function useExistingSemester({
           for (const member of savedMembers.filter((m) => draftExcludedIds.has(m.userId))) {
             await cancelEnrollment(member.enrollmentId ?? 0, member.version ?? 0);
             setDraftExcludedIds((ids) => new Set([...ids].filter((id) => id !== member.userId)));
-            // 뺀 사람의 고른 병행 부문은 더 보낼 곳이 없다.
-            setParallelDrafts((drafts) => {
+            // 뺀 사람의 고친 값은 더 보낼 곳이 없다.
+            setRowDrafts((drafts) => {
               const next = new Map(drafts);
               next.delete(member.userId);
               return next;
             });
           }
-          for (const member of draftAdded) {
-            const kind = member.kind === 'EXTRA' ? 'COMPLETED' : member.kind;
-            await createEnrollment(season.id, member.userId, kind, member.parallelTrack, {
-              menmenJoined: member.menmenJoined,
-              chinbaJoined: member.chinbaJoined,
-              note: member.note?.trim() || null,
-            });
-            setDraftAdded((added) => added.filter((m) => m.userId !== member.userId));
-          }
-          for (const [userId, track] of parallelDrafts) {
+          for (const [userId, draft] of rowDrafts) {
             const member = savedMembers.find((m) => m.userId === userId);
             if (!member || draftExcludedIds.has(userId)) continue;
-            await updateEnrollmentParallel(member.enrollmentId ?? 0, member.version ?? 0, track);
-            setParallelDrafts((drafts) => {
+            await updateEnrollment(member.enrollmentId ?? 0, member.version ?? 0, {
+              ...(draft.kind && { seasonRole: draft.kind === 'EXTRA' ? 'COMPLETED' : draft.kind }),
+              ...(draft.parallelTrack !== undefined && { parallelTrack: draft.parallelTrack }),
+              ...(draft.note !== undefined && { note: draft.note?.trim() || null }),
+            });
+            setRowDrafts((drafts) => {
               const next = new Map(drafts);
               next.delete(userId);
               return next;

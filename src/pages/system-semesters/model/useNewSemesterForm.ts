@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import type { RosterKind, SemesterHalf } from '@/entities/cohort/model/dto';
+import type { SemesterHalf } from '@/entities/cohort/model/dto';
 import type { SeasonInput } from '@/entities/cohort/model/season';
 import { alertApiError } from '@/shared/lib/alertApiError';
 
@@ -63,7 +63,6 @@ export interface NewSemesterFormState {
   isRosterOpen: boolean;
   /** 명단 확인 창이 미리보기(ATT-82)에 보낼 입력. 창을 열 때만 있다. */
   seasonInput: SeasonInput | null;
-  kindOf: (term: number) => RosterKind;
   isSaving: boolean;
   handleChangeName: (name: string) => void;
   handleChangeHalf: (half: SemesterHalf) => void;
@@ -175,9 +174,6 @@ export function useNewSemesterForm({
     onApplied(createdId);
   };
 
-  const kindOf = (term: number): RosterKind =>
-    term === draftBaseTerm ? 'BASE' : term === draftAdvTerm ? 'ADV' : 'EXTRA';
-
   return {
     draftName,
     draftHalf,
@@ -192,7 +188,6 @@ export function useNewSemesterForm({
     shownErrors: shownFieldErrors(fieldErrors, touched, isAttempted),
     isRosterOpen,
     seasonInput: isRosterOpen ? seasonInput : null,
-    kindOf,
     isSaving,
     handleChangeName: (name) => setDraftName(name.trim()),
     handleChangeHalf: setDraftHalf,

@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
-import type { RosterKind } from '@/entities/cohort/model/dto';
 import type { SeasonInput } from '@/entities/cohort/model/season';
 import { useDialogKeyboard } from '@/shared/lib/useDialogKeyboard';
 import {
@@ -17,7 +16,6 @@ import { RosterSection } from './RosterSection';
 interface RosterConfirmDialogProps {
   /** 적용할 반기 입력. 이 값으로 서버가 자동 명단을 계산한다(ATT-82). */
   input: SeasonInput;
-  kindOf: (term: number) => RosterKind;
   isSaving: boolean;
   onCancel: () => void;
   /** 진행 예정 반기를 만든다(적용). */
@@ -30,7 +28,6 @@ interface RosterConfirmDialogProps {
  */
 export function RosterConfirmDialog({
   input,
-  kindOf,
   isSaving,
   onCancel,
   onConfirm,
@@ -100,8 +97,6 @@ export function RosterConfirmDialog({
             <RosterSection
               saved={preview.members}
               excludedIds={new Set()}
-              added={[]}
-              kindOf={kindOf}
               isReadOnly
               isSaving={isSaving}
             />

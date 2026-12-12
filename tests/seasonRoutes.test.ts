@@ -45,6 +45,11 @@ const NEW_SEASON: CreateSeasonRequest = {
   vacation_study_start_on: '2027-01-04',
   semester_study_start_on: '2027-03-01',
   void_week_nos: [7],
+  base_weekdays: [
+    { track: 'VISUALIZATION', day_of_week: 'MONDAY' },
+    { track: 'ENGINEERING', day_of_week: 'WEDNESDAY' },
+    { track: 'ANALYSIS', day_of_week: 'THURSDAY' },
+  ],
 };
 
 function expectApiError(work: () => unknown, status: number, code: string) {
@@ -89,20 +94,61 @@ test('ATT-01: 반기 목록은 { status, data }로 감싸고 진행 예정 → �
       ['26-1', 'ARCHIVED', false],
     ],
   );
-  assert.equal(list[1].start_date, '2026-06-29');
+  assert.equal(list[1].start_date, '2026-07-06');
 });
 
-test('ATT-02: 반기 상세에 점수 규칙, 1주차, ADV 팀장 입력 시작 주차(ADV 4주차)가 있다. 없는 반기는 404', async () => {
+test('ATT-02: 반기 상세는 백엔드 응답 예시(26-2)와 같은 값이다. 없는 반기는 404', async () => {
   const { data, call } = await setup();
   const detail = data<SeasonDetail>('GET', `${BASE}/seasons/27`);
 
   assert.equal(detail.score_rule_set.name, 'Version 3');
-  assert.equal(detail.first_weeks.base.week_no, 2);
-  assert.equal(detail.adv_leader_entry_from_week?.activity_week_no, 4);
-  assert.deepEqual(
-    detail.periods.map((period) => period.period_type),
-    ['VACATION', 'SEMESTER'],
-  );
+  assert.equal(detail.base_start_on, '2026-07-06');
+  assert.deepEqual(detail.base_weekdays, [
+    { track: 'VISUALIZATION', day_of_week: 'MONDAY' },
+    { track: 'ENGINEERING', day_of_week: 'WEDNESDAY' },
+    { track: 'ANALYSIS', day_of_week: 'THURSDAY' },
+  ]);
+  assert.deepEqual(detail.first_weeks, {
+    base: { week_id: 101, week_no: 1 },
+    adv: { week_id: 101, week_no: 1 },
+    // 방학 스터디는 최소 7회라 방학 1주차부터 한다(백엔드 응답 예시는 3주차라 5회뿐이다).
+    vacation_study: { week_id: 101, week_no: 1 },
+    semester_study: { week_id: 109, week_no: 9 },
+  });
+  assert.equal(detail.adv_leader_entry_from_week_no, 4);
+  assert.deepEqual(detail.adv_leader_entry_from_week, {
+    week_id: 104,
+    week_no: 4,
+    start_date: '2026-07-27',
+    end_date: '2026-08-02',
+  });
+  assert.deepEqual(detail.periods, [
+    {
+      id: 11,
+      period_type: 'VACATION',
+      start_date: '2026-07-06',
+      end_date: '2026-08-23',
+      week_count: 7,
+    },
+    {
+      id: 12,
+      period_type: 'SEMESTER',
+      start_date: '2026-08-31',
+      end_date: '2026-12-13',
+      week_count: 15,
+    },
+  ]);
+  assert.equal(detail.total_week_count, 22);
+  assert.deepEqual(detail.void_weeks, [
+    {
+      week_id: 112,
+      week_no: 12,
+      period_type: 'SEMESTER',
+      period_week_no: 5,
+      start_date: '2026-09-28',
+      end_date: '2026-10-04',
+    },
+  ]);
   expectApiError(() => call('GET', `${BASE}/seasons/99`), 404, 'SEASON_NOT_FOUND');
 });
 
@@ -117,7 +163,8 @@ test('ATT-82: 미리보기는 저장하지 않고 자동 명단과 중복 여부
   assert.equal(preview.conflicts.duplicate_year_half, false);
   assert.ok(preview.roster_members.length > 0);
   assert.ok(preview.roster_members.every((member) => [28, 27].includes(member.term)));
-  assert.equal(preview.adv_leader_entry_from_week_no, 5);
+  // ADV 활동 주차가 4주 이상이라 기본값 4다(ATT-03).
+  assert.equal(preview.adv_leader_entry_from_week_no, 4);
   assert.equal(data<SeasonListItem[]>('GET', `${BASE}/seasons`).length, 2);
   const duplicate = data<SeasonPreview>('POST', `${BASE}/seasons/preview`, {
     ...input,
@@ -133,7 +180,7 @@ test('ATT-03: 확정하면 DRAFT 반기와 BASE·ADV 기수 활동 회원 명단
 
   assert.equal(created.status, 'DRAFT');
   assert.equal(created.void_weeks[0].week_no, 7);
-  assert.equal(created.adv_leader_entry_from_week?.activity_week_no, 4);
+  assert.equal(created.adv_leader_entry_from_week?.week_no, created.first_weeks.adv.week_no + 3);
   const roster = enrollmentsOf(created.id);
   const activeCount = queryAll<{ n: number }>(
     db,
@@ -172,8 +219,40 @@ test('ATT-03 실패: 이름·반기 불일치, 월~일이 아닌 기간, 겹침,
     400,
     'SEASON_PERIOD_OVERLAP',
   );
-  expectApiError(() => post({ void_week_nos: [3, 4, 5] }), 400, 'SEASON_VOID_WEEK_LIMIT_EXCEEDED');
+  expectApiError(
+    () => post({ void_week_nos: [3, 4, 5, 6, 8] }),
+    400,
+    'SEASON_VOID_WEEK_LIMIT_EXCEEDED',
+  );
+  // 방학 ~02-21, 학기 03-08~ 사이 쉬는 주(03-01 주)는 1주차 시작일이 될 수 없다.
+  expectApiError(
+    () =>
+      post({
+        periods: [
+          { period_type: 'VACATION', start_date: '2026-12-28', end_date: '2027-02-21' },
+          { period_type: 'SEMESTER', start_date: '2027-03-08', end_date: '2027-06-27' },
+        ],
+        base_start_on: '2027-03-02',
+        semester_study_start_on: '2027-03-08',
+      }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
   expectApiError(() => post({ score_rule_set_id: 99 }), 404, 'SCORE_RULE_SET_NOT_FOUND');
+  // base_weekdays는 세 부문을 한 번씩(ATT-03).
+  expectApiError(() => post({ base_weekdays: undefined }), 400, 'INVALID_INPUT_VALUE');
+  expectApiError(
+    () =>
+      post({
+        base_weekdays: [
+          { track: 'ANALYSIS', day_of_week: 'MONDAY' },
+          { track: 'ANALYSIS', day_of_week: 'TUESDAY' },
+          { track: 'ENGINEERING', day_of_week: 'FRIDAY' },
+        ],
+      }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
   expectApiError(() => post({ extra: true }), 400, 'INVALID_INPUT_VALUE');
   expectApiError(() => post({ base_start_on: undefined }), 400, 'INVALID_INPUT_VALUE');
   create();
@@ -187,12 +266,11 @@ test('ATT-04: 진행 예정 반기는 이름·반기·기간을 고치고, 같�
   const voidWeek = before.find((week) => week.is_void);
 
   // 방학을 한 주 앞당기면 주차 번호는 하나씩 밀리지만 같은 주의 id·휴강은 남는다.
-  // ADV 팀장 입력 시작 주차 번호도 바뀌므로 함께 다시 정한다.
+  const entryBefore = data<SeasonDetail>('GET', `${BASE}/seasons/${id}`).adv_leader_entry_from_week;
   data('PATCH', `${BASE}/seasons/${id}`, {
     name: '27-2',
     half: 'H2',
     periods: [{ period_type: 'VACATION', start_date: '2026-12-21', end_date: '2027-02-28' }],
-    adv_leader_entry_from_week_id: null,
   });
   const after = weeksOf(id);
   const moved = after.find((week) => week.week_id === voidWeek?.week_id);
@@ -201,7 +279,13 @@ test('ATT-04: 진행 예정 반기는 이름·반기·기간을 고치고, 같�
   assert.equal(after.length, before.length + 1);
   const detail = data<SeasonDetail>('GET', `${BASE}/seasons/${id}`);
   assert.equal(detail.name, '27-2');
-  assert.equal(detail.adv_leader_entry_from_week, null);
+  // ADV 리더 입력 시작은 ADV 활동 주차 번호로 저장해 번호(4)는 그대로이고, ADV 시작일이 그대로라 같은 날짜 주를 가리킨다.
+  assert.equal(detail.adv_leader_entry_from_week_no, 4);
+  assert.equal(detail.adv_leader_entry_from_week?.week_id, entryBefore?.week_id);
+  assert.equal(detail.adv_leader_entry_from_week?.week_no, (entryBefore?.week_no ?? 0) + 1);
+  // null을 보내면 팀장 입력을 닫는다.
+  data('PATCH', `${BASE}/seasons/${id}`, { adv_leader_entry_from_week_no: null });
+  assert.equal(data<SeasonDetail>('GET', `${BASE}/seasons/${id}`).adv_leader_entry_from_week, null);
   expectApiError(
     () => call('PATCH', `${BASE}/seasons/${id}`, { base_term: 29 }),
     400,
@@ -209,25 +293,22 @@ test('ATT-04: 진행 예정 반기는 이름·반기·기간을 고치고, 같�
   );
 });
 
-test('ATT-04 실패: 진행 반기는 409 SEASON_NOT_DRAFT, 팀장 주차 번호가 바뀌면 409 SEASON_ADV_ENTRY_WEEK_CHANGED', async () => {
-  const { call, create } = await setup();
+test('ATT-04 실패: 진행 반기는 409 SEASON_NOT_DRAFT, 팀장 입력 시작 번호가 1 미만이거나 ADV 주차 수보다 크면 400', async () => {
+  const { call, create, data } = await setup();
   expectApiError(
     () => call('PATCH', `${BASE}/seasons/27`, { name: '26-2' }),
     409,
     'SEASON_NOT_DRAFT',
   );
   const { id } = create();
-  expectApiError(
-    () =>
-      call('PATCH', `${BASE}/seasons/${id}`, {
-        periods: [{ period_type: 'VACATION', start_date: '2026-12-21', end_date: '2027-02-28' }],
-      }),
-    409,
-    'SEASON_ADV_ENTRY_WEEK_CHANGED',
-  );
+  const patch = (body: Record<string, unknown>) => call('PATCH', `${BASE}/seasons/${id}`, body);
+  expectApiError(() => patch({ adv_leader_entry_from_week_no: 0 }), 400, 'INVALID_INPUT_VALUE');
+  expectApiError(() => patch({ adv_leader_entry_from_week_no: 99 }), 400, 'INVALID_INPUT_VALUE');
+  // 실패한 요청은 아무것도 바꾸지 않는다.
+  assert.equal(data<SeasonDetail>('GET', `${BASE}/seasons/${id}`).adv_leader_entry_from_week_no, 4);
 });
 
-test('ATT-09: 휴강은 반기 전체 2주까지이고, dry_run은 저장하지 않으며 감사 기록도 남기지 않는다', async () => {
+test('ATT-09: 휴강은 반기 전체 4주까지이고, dry_run은 저장하지 않으며 감사 기록도 남기지 않는다', async () => {
   const { data, call, weeksOf, db } = await setup();
   const weeks = weeksOf(27);
   const auditCount = () => queryAll<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM audit_log')[0].n;
@@ -242,9 +323,11 @@ test('ATT-09: 휴강은 반기 전체 2주까지이고, dry_run은 저장하지 
 
   data('PATCH', `${BASE}/weeks/${weeks[3].week_id}/void`, { is_void: true });
   data('PATCH', `${BASE}/weeks/${weeks[4].week_id}/void`, { is_void: true });
-  assert.equal(auditCount(), logsBefore + 2);
+  data('PATCH', `${BASE}/weeks/${weeks[5].week_id}/void`, { is_void: true });
+  // 시드의 26-2는 공통 12주차가 이미 휴강이라 3주를 더하면 4주다.
+  assert.equal(auditCount(), logsBefore + 3);
   expectApiError(
-    () => call('PATCH', `${BASE}/weeks/${weeks[5].week_id}/void`, { is_void: true }),
+    () => call('PATCH', `${BASE}/weeks/${weeks[6].week_id}/void`, { is_void: true }),
     400,
     'SEASON_VOID_WEEK_LIMIT_EXCEEDED',
   );
@@ -258,6 +341,25 @@ test('ATT-09: 휴강은 반기 전체 2주까지이고, dry_run은 저장하지 
     409,
     'SEASON_ARCHIVED',
   );
+});
+
+test('ATT-08: BASE·ADV 주차 번호는 휴강 주를 건너뛰고, 스터디는 휴강 없이 그 주도 센다', async () => {
+  const { weeksOf } = await setup();
+  const weeks = weeksOf(27);
+  const byNo = (no: number) => weeks.find((w) => w.week_no === no)!;
+  // 27기 시드: BASE·ADV 1주차가 공통 1주차, 공통 12주차가 휴강.
+  assert.equal(byNo(12).is_void, true);
+  assert.equal(byNo(12).activity_week_nos.base, null);
+  assert.equal(byNo(12).activity_week_nos.adv, null);
+  // 스터디는 휴강이 없어(운영 결정 2026-12-12, 명세 ATT-08과 다름) 휴강 주에도 번호가 있고 하나씩 이어진다.
+  const study11 = byNo(11).activity_week_nos.semester_study;
+  assert.ok(study11 !== null);
+  assert.equal(byNo(12).activity_week_nos.semester_study, study11 + 1);
+  assert.equal(byNo(13).activity_week_nos.semester_study, study11 + 2);
+  assert.equal(byNo(11).activity_week_nos.base, 11);
+  assert.equal(byNo(13).activity_week_nos.base, 12);
+  // 방학 스터디는 학기 주에 번호가 없다.
+  assert.equal(byNo(13).activity_week_nos.vacation_study, null);
 });
 
 test('ATT-10·11·05: 마지막 주차가 끝나야 종료할 수 있고, 진행 반기가 없어야 활성화된다', async () => {
@@ -378,9 +480,9 @@ test('ATT-18·19·21·22: 명단 추가·병행 수정·취소는 행마다 하�
   expectApiError(
     () => call('DELETE', `${BASE}/enrollments/${added.enrollment_id}`),
     400,
-    'MISSING_PARAMETER',
+    'INVALID_INPUT_VALUE',
   );
-  data('DELETE', `${BASE}/enrollments/${added.enrollment_id}?version=0`);
+  data('DELETE', `${BASE}/enrollments/${added.enrollment_id}`, { version: 0 });
   assert.ok(!enrollmentsOf(27).some((row) => row.enrollment_id === added.enrollment_id));
   const rejoined = data<{ is_rejoined: boolean }>('POST', `${BASE}/seasons/27/enrollments`, {
     member_id: completed,
@@ -397,10 +499,14 @@ test('ATT-22: 출결 기록이 있는 회원은 명단에서 뺄 수 없다(409 
        JOIN team_members tm ON tm.id = r.member_id JOIN teams t ON t.id = r.team_id
       WHERE t.semester_cohort = 27 AND r.status <> 'unmarked' AND tm.user_id IS NOT NULL LIMIT 1`,
   )[0]?.user_id;
-  const row = enrollmentsOf(27).find((item) => item.member_id === userId);
+  const rows = enrollmentsOf(27);
+  const row = rows.find((item) => item.member_id === userId);
   assert.ok(row);
+  // 명단 응답의 has_attendance로 화면이 제외 버튼을 미리 막는다.
+  assert.equal(row.has_attendance, true);
+  assert.ok(rows.some((item) => !item.has_attendance));
   expectApiError(
-    () => call('DELETE', `${BASE}/enrollments/${row.enrollment_id}?version=${row.version}`),
+    () => call('DELETE', `${BASE}/enrollments/${row.enrollment_id}`, { version: row.version }),
     409,
     'ENROLLMENT_IN_USE',
   );
@@ -415,4 +521,44 @@ test('반기 쓰기는 반기 이름을 대상으로 감사 기록에 남는다'
   )[0];
   assert.equal(last.action, 'SEMESTER_CREATE');
   assert.deepEqual(JSON.parse(last.target_ids), ['27-1']);
+});
+
+test('ATT-21: 스터디 그룹 소속만으로는 구분 변경을 막지 않고, ADV 팀 소속을 ADV가 아닌 구분으로 바꾸면 409다', async () => {
+  const { db, call, data, enrollmentsOf } = await setup();
+  const teamOf = (groupType: string) =>
+    queryAll<{ id: string }>(
+      db,
+      'SELECT id FROM teams WHERE semester_cohort = 27 AND group_type = ? LIMIT 1',
+      [groupType],
+    )[0]?.id;
+  const studyTeam = teamOf('STUDY');
+  const advTeam = teamOf('ADV');
+  assert.ok(studyTeam && advTeam);
+  // 출결 기록이 없는 BASE 회원 둘.
+  const [studyOnly, inAdv] = enrollmentsOf(27).filter(
+    (row) => row.season_role === 'BASE' && !row.has_attendance,
+  );
+  assert.ok(studyOnly && inAdv);
+  const join = (teamId: string, userId: string) =>
+    db.run('INSERT INTO team_members (id, team_id, user_id) VALUES (?, ?, ?)', [
+      `tm_test_${userId}`,
+      teamId,
+      userId,
+    ]);
+  join(studyTeam, studyOnly.member_id);
+  join(advTeam, inAdv.member_id);
+
+  data('PATCH', `${BASE}/enrollments/${studyOnly.enrollment_id}`, {
+    version: studyOnly.version,
+    season_role: 'COMPLETED',
+  });
+  expectApiError(
+    () =>
+      call('PATCH', `${BASE}/enrollments/${inAdv.enrollment_id}`, {
+        version: inAdv.version,
+        season_role: 'COMPLETED',
+      }),
+    409,
+    'ENROLLMENT_IN_USE',
+  );
 });

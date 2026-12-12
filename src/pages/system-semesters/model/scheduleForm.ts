@@ -11,9 +11,11 @@ import {
   commonWeeksOf,
   isShorterThanWeeks,
   MIN_PERIOD_WEEKS,
+  mondayOf,
   SEMESTER_ACTIVITY_INFO,
   weekCountOf,
 } from '@/entities/cohort/model/schedule';
+import { addDaysIso } from '@/shared/lib/calendar';
 import { isValidIsoDate } from '@/shared/lib/date';
 
 /** 1주차 시작일을 따로 정하는 활동과 화면 이름. */
@@ -61,41 +63,70 @@ export function weekRangeText(weekNos: readonly number[]): string {
 }
 
 /** 휴강 고르기 목록: BASE·ADV 1주차가 든 주부터, 그 주를 1주차로 센 번호를 붙인다. */
-export const voidWeekOptionsOf = (form: ScheduleForm): VoidWeekOption[] =>
-  commonWeeksOfForm(form).flatMap((week) => {
-    const displayNo = displayWeekNoOf(form, week.weekNo);
-    return displayNo === null ? [] : [{ ...week, displayNo }];
+export const voidWeekOptionsOf = (form: ScheduleForm): VoidWeekOption[] => {
+  const weeks = commonWeeksOfForm(form);
+  // displayWeekNoOf와 같은 규칙. 공통 주차를 주마다 다시 만들지 않게 첫 주를 한 번만 찾는다.
+  const first = [form.starts.BASE, form.starts.ADV].filter(Boolean).sort()[0];
+  const firstNo = first
+    ? weeks.find((week) => week.startDate <= first && first <= week.endDate)?.weekNo
+    : undefined;
+  return weeks.flatMap((week) => {
+    const displayNo = firstNo === undefined ? week.weekNo : week.weekNo - firstNo + 1;
+    return displayNo >= 1 ? [{ ...week, displayNo }] : [];
   });
+};
 
 /**
- * 활동별로 1주차 시작일에서 7일씩 더한 주차 날짜: 활동 → 주차 → 날짜. 시작일이 없으면 빈 객체.
- * BASE·ADV는 휴강 공통 주차에 하지 않으므로, 주차 시작일이 휴강 주(월~일) 안이면 그 주를 건너뛰고
- * 다음 주로 미뤄 주차 수(16주차)를 채운다. 스터디 휴강은 스터디장이 출결 입력 탭에서 따로 정하므로 건너뛰지 않는다.
+ * 활동별 주차의 월요일: 활동 → 주차 → 그 주 월요일. 시작일이 없으면 빈 객체.
+ * - 시작일이 든 주(월~일)가 1주차다. 시작일의 요일과 상관없이 그 주를 통째로 1주차로 본다.
+ * - BASE·ADV는 공통 주차로 반기 끝까지 세고, 휴강 주는 번호 없이 건너뛴다(ATT-08). 시작일이 공통 주차 밖이면 빈 객체다.
+ * - 스터디에는 휴강이 없다. 운영 기간의 주를 휴강과 관계없이 이어 센다(ATT-09, 운영 기준 2026-12-12).
+ *   운영 기간은 학기 스터디면 학기 끝까지, 방학 스터디면 학기 스터디 1주차 전 주까지다(ATT-26). 방학과 학기 사이 쉬는 주도 들어간다.
+ * 기간을 아직 정하지 않았으면 시작일이 든 주부터 SEMESTER_ACTIVITY_INFO의 주 수만큼 미리 보인다.
  */
 export function weekDatesByActivity(
   form: ScheduleForm,
 ): Record<SemesterActivity, Record<number, string>> {
-  const voidWeeks = commonWeeksOfForm(form).filter((week) => week.isVoid);
-  const isInVoidWeek = (date: string) =>
-    voidWeeks.some((week) => week.startDate <= date && date <= week.endDate);
-  const datesOf = (activity: SemesterActivity) => {
-    const count = weekCountOf(activity);
-    const isTrack = activity === 'BASE' || activity === 'ADV';
-    // 건너뛸 주만큼 더 만들어 두고, 휴강 주를 뺀 앞에서부터 주차 수만큼 쓴다.
-    const candidates = activityWeekDates(
-      form.starts[activity],
-      isTrack ? count + voidWeeks.length : count,
-    );
-    const dates = (isTrack ? candidates.filter((w) => !isInVoidWeek(w.date)) : candidates)
-      .slice(0, count)
-      .map((w) => w.date);
-    return Object.fromEntries(dates.map((date, index) => [index + 1, date]));
+  const common = commonWeeksOfForm(form);
+  const mondayIsoOf = (date: string) => new Date(mondayOf(date)).toISOString().slice(0, 10);
+  // 스터디 운영 기간의 마지막 날. 방학 스터디는 학기 스터디 1주차 전날, 학기 스터디 시작일을 안 정했으면 방학 끝이다.
+  const studyEndOf = (activity: SemesterActivity): string =>
+    activity === 'STUDY_TERM'
+      ? form.term.endDate
+      : isValidIsoDate(form.starts.STUDY_TERM)
+        ? addDaysIso(mondayIsoOf(form.starts.STUDY_TERM), -1)
+        : form.vacation.endDate;
+  const datesOf = (activity: SemesterActivity): Record<number, string> => {
+    const start = form.starts[activity];
+    if (!isValidIsoDate(start)) return {};
+    if (common.length === 0) {
+      const dates = activityWeekDates(mondayIsoOf(start), weekCountOf(activity));
+      return Object.fromEntries(dates.map(({ weekNum, date }) => [weekNum, date]));
+    }
+    if (!TRACK_ACTIVITY_SET.has(activity)) {
+      const end = studyEndOf(activity);
+      const mondays: string[] = [];
+      for (let monday = mondayIsoOf(start); monday <= end; monday = addDaysIso(monday, 7)) {
+        mondays.push(monday);
+      }
+      return Object.fromEntries(mondays.map((date, index) => [index + 1, date]));
+    }
+    const from = common.findIndex((week) => week.startDate <= start && start <= week.endDate);
+    if (from < 0) return {};
+    const mondays = common
+      .slice(from)
+      .filter((week) => !week.isVoid)
+      .map((week) => week.startDate);
+    return Object.fromEntries(mondays.map((date, index) => [index + 1, date]));
   };
   return Object.fromEntries(ACTIVITIES.map(({ value }) => [value, datesOf(value)])) as Record<
     SemesterActivity,
     Record<number, string>
   >;
 }
+
+/** 공통 주차를 따라 세는 활동(BASE·ADV). 스터디는 자기 운영 기간을 휴강과 관계없이 센다. */
+const TRACK_ACTIVITY_SET: ReadonlySet<SemesterActivity> = new Set(['BASE', 'ADV']);
 
 /** 공통 주차 하나를 휴강으로 넣거나 뺀 새 일정. */
 export function withVoidWeek(form: ScheduleForm, weekNo: number, isVoid: boolean): ScheduleForm {
@@ -192,6 +223,7 @@ export function scheduleFieldErrors(form: ScheduleForm): ScheduleFieldErrors {
   }
   if (errors.vacation || errors.term) return errors;
   // 4개 활동의 1주차 시작일은 모두 정해야 한다. BASE·ADV는 반기 안, 스터디는 그 기간 안이다(백엔드 ATT-03).
+  const commonWeeks = commonWeeksOf(vacation, term);
   const rangeOfStart: Record<SemesterActivity, DateRange> = {
     BASE: { startDate: vacation.startDate, endDate: term.endDate },
     ADV: { startDate: vacation.startDate, endDate: term.endDate },
@@ -210,6 +242,9 @@ export function scheduleFieldErrors(form: ScheduleForm): ScheduleFieldErrors {
           : value === 'STUDY_TERM'
             ? '학기 기간 안의 날짜를 고르세요'
             : '방학 시작일 ~ 학기 종료일 안의 날짜를 고르세요';
+    } else if (!commonWeeks.some((week) => week.startDate <= start && start <= week.endDate)) {
+      // 시작일이 든 공통 주차가 1주차라(ATT-03), 방학과 학기 사이 쉬는 주는 1주차가 될 수 없다.
+      errors[value] = '방학이나 학기 주 안의 날짜를 고르세요';
     }
   }
   return errors;

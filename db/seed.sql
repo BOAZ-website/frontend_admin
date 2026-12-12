@@ -9,36 +9,37 @@ INSERT INTO tracks (code, sort_order) VALUES
   ('VISUALIZATION', 2),
   ('ENGINEERING', 3);
 
--- ── cohorts ────────────────────────────────────────────
+-- ── activity_season ────────────────────────────────────
 -- 26·27기(26-1·26-2 반기)만 둔다. 팀·명단 기록이 있는 반기만 남겼다(2026-11-07). 27기(26-2 반기)가 현재 반기다. 다음 반기(27-1)는 등록하지 않았고,
 -- BASE 출결 생성·ADV 팀 개설을 하면 API가 그때 등록한다.
 -- 반기마다 직전 기수가 ADV를 진행한다(예: 26-2 반기 → 26기 ADV).
--- 지운 반기는 없다(deleted_at은 모두 NULL).
-INSERT INTO cohorts (cohort, semester_label, start_date, end_date, is_current, adv_term) VALUES
-  (26, '26-1', '2026-01-01', '2026-06-30', 0, 25),
-  (27, '26-2', '2026-07-01', '2026-12-31', 1, 26);
+-- 반기 id는 BASE 기수 번호다. 점수 규칙 버전은 score_rules를 넣은 뒤 채운다(아래 score_rules 절).
+INSERT INTO activity_season (id, name, base_term, adv_term, year, half, status, adv_leader_entry_from_week_no, score_rule_set_id) VALUES
+  (26, '26-1', 26, 25, 2026, 'H1', 'ARCHIVED', 4, 0),
+  (27, '26-2', 27, 26, 2026, 'H2', 'ACTIVE', 4, 0);
 
--- 반기별 점수 집계 대상 회원 기수: 그 반기의 기수와 직전 기수.
-INSERT INTO semester_member_terms (cohort, term)
-SELECT cohort, cohort - 1 FROM cohorts
-UNION ALL
-SELECT cohort, cohort FROM cohorts;
-
--- 반기별 방학·학기 기간과 활동별 1주차 시작일. 27(26-2)의 BASE 1~8주차 날짜는 아래 cohort_week_dates와 같다.
+-- 반기별 방학·학기 기간과 활동별 1주차 시작일.
+-- 27(26-2)은 백엔드 ATT-02 응답 예시와 같은 값이다: 방학 7주 + 학기 15주(휴동 4주 포함) = 공통 22주, 기간 id 11·12, 공통 주차 id 101~122.
 -- 26(26-1)은 지난 반기 화면을 보여 주기 위한 예시 일정이다(2026-11-07 추가).
 -- 기간은 월요일에 시작해 일요일에 끝난다(백엔드 ATT-03).
-INSERT INTO season_period (activity_season_id, period_type, start_date, end_date) VALUES
-  (26, 'VACATION', '2025-12-29', '2026-03-01'),
-  (26, 'SEMESTER', '2026-03-02', '2026-06-28'),
-  (27, 'VACATION', '2026-06-29', '2026-08-30'),
-  (27, 'SEMESTER', '2026-08-31', '2026-12-27');
-UPDATE cohorts SET half = CASE WHEN semester_label GLOB '*-1' THEN 'H1' ELSE 'H2' END;
-UPDATE cohorts SET base_start_on = '2026-01-06', adv_start_on = '2026-01-07',
+INSERT INTO season_period (id, activity_season_id, period_type, start_date, end_date) VALUES
+  (1, 26, 'VACATION', '2025-12-29', '2026-03-01'),
+  (2, 26, 'SEMESTER', '2026-03-02', '2026-06-28'),
+  (11, 27, 'VACATION', '2026-07-06', '2026-08-23'),
+  (12, 27, 'SEMESTER', '2026-08-31', '2026-12-13');
+-- BASE·ADV는 모든 부문이 같은 주에 시작한다. 1주차 시작일은 둘 다 그 주 월요일이다.
+UPDATE activity_season SET base_start_on = '2026-01-05', adv_start_on = '2026-01-05',
                    vacation_study_start_on = '2026-01-08', semester_study_start_on = '2026-03-04'
- WHERE cohort = 26;
-UPDATE cohorts SET base_start_on = '2026-07-06', adv_start_on = '2026-07-06',
-                   vacation_study_start_on = '2026-07-06', semester_study_start_on = '2026-09-02'
- WHERE cohort = 27;
+ WHERE id = 26;
+UPDATE activity_season SET base_start_on = '2026-07-06', adv_start_on = '2026-07-06',
+                   vacation_study_start_on = '2026-07-06', semester_study_start_on = '2026-09-07'
+ WHERE id = 27;
+-- BASE 트랙별 세션 요일. 반기 관리 달력(calendarMarks.ts TRACK_SESSION_DAYS)과 같은 값이다.
+INSERT INTO season_base_weekday (activity_season_id, track, day_of_week)
+SELECT c.id, d.track, d.day_of_week FROM activity_season c,
+       (SELECT 'VISUALIZATION' AS track, 'MONDAY' AS day_of_week
+        UNION ALL SELECT 'ENGINEERING', 'WEDNESDAY'
+        UNION ALL SELECT 'ANALYSIS', 'THURSDAY') d;
 
 -- 공통 주차: 기간마다 시작일이 든 주의 월요일부터 종료일이 든 주까지 월~일 주를 만들고 반기 안에서 이어 번호를 매긴다.
 -- 앞 기간과 같은 주는 다시 만들지 않는다. 화면·임시 API가 기간을 저장할 때 쓰는 commonWeeksOf와 같은 규칙이다.
@@ -54,20 +55,18 @@ first_of_monday AS (
   SELECT activity_season_id, monday, MIN(period_id) AS period_id
     FROM weeks_of GROUP BY activity_season_id, monday
 )
-INSERT INTO season_week (activity_season_id, period_id, week_no, start_date, end_date)
-SELECT activity_season_id, period_id,
-       ROW_NUMBER() OVER (PARTITION BY activity_season_id ORDER BY monday),
+-- 27(26-2)의 주차 id는 100 + 주차 번호(ATT-02 예시의 week_id 101~). 다른 반기는 자동 번호다.
+INSERT INTO season_week (id, activity_season_id, period_id, week_no, start_date, end_date)
+SELECT CASE WHEN activity_season_id = 27 THEN 100 + week_no END, activity_season_id, period_id, week_no,
        monday, date(monday, '+6 days')
-  FROM first_of_monday;
+  FROM (SELECT activity_season_id, period_id, monday,
+               ROW_NUMBER() OVER (PARTITION BY activity_season_id ORDER BY monday) AS week_no
+          FROM first_of_monday)
+ ORDER BY activity_season_id, week_no;
 -- 26-1 방학(2025-12-29~)의 공통 8주차(2026-02-16~02-22, 설 연휴).
 UPDATE season_week SET is_void = 1 WHERE activity_season_id = 26 AND week_no = 8;
--- ADV 팀장 입력 시작 주차: ADV 1주차가 든 공통 주차부터 센 4주차(백엔드 ATT-03 기본값).
-UPDATE cohorts SET adv_leader_entry_from_week_id = (
-  SELECT w.id FROM season_week w
-   WHERE w.activity_season_id = cohorts.cohort
-     AND w.week_no = (SELECT a.week_no + 3 FROM season_week a
-                       WHERE a.activity_season_id = cohorts.cohort
-                         AND cohorts.adv_start_on BETWEEN a.start_date AND a.end_date));
+-- 26-2 학기 5주차(공통 12주차, 2026-09-28~10-04).
+UPDATE season_week SET is_void = 1 WHERE activity_season_id = 27 AND week_no = 12;
 
 -- ── users ──────────────────────────────────────────────
 INSERT INTO users (id, name, term, track) VALUES
@@ -204,7 +203,7 @@ INSERT INTO score_rules (id, version, term, name, start_date, end_date, status, 
   ('rule-26', 2, 26, 'Version 2', '2026-01-01', '2026-06-30', 'INACTIVE', '2026-01-01', '26기 대표진',
    '26기 동계 방학 및 1학기 출결 배점 규정 (과거 이력 보존)', 0, -3, -4, -1, -1, -4, -5, 3, 1, 1);
 -- 반기마다 그 기수의 점수 규칙을 점수 규칙 버전으로 둔다(백엔드 activity_season.score_rule_set_id).
-UPDATE cohorts SET score_rule_set_id = (SELECT rowid FROM score_rules WHERE term = cohorts.cohort);
+UPDATE activity_season SET score_rule_set_id = (SELECT rowid FROM score_rules WHERE term = activity_season.id);
 
 -- members: 로그인 계정과 분리된 기수별 동아리원 명단
 INSERT INTO members (id, user_id, term, track, name)
@@ -217,9 +216,10 @@ INSERT INTO teams (id, group_type, track, team_name, study_name, leader_id, sche
   ('study_m2', 'STUDY', 'VISUALIZATION', 'B조', 'B조', 'u_27_06', '매주 수요일 20:00', '방학', 'MENTORING', '시각화 논문 리뷰 및 대시보드 프로젝트', '2026-08-01');
 
 -- 일반 스터디: '테라폼 스터디'처럼 스터디 이름만 쓴다 (kind=GENERAL)
+-- study_c와 ADV 팀 adv_t7의 이름은 그룹 이름 최대 길이(50자, ATT-26)로 둬서 화면이 가장 긴 이름을 어떻게 보이는지 확인한다.
 INSERT INTO teams (id, group_type, track, team_name, study_name, leader_id, schedule, period, kind, description, created_at) VALUES
   ('study_b', 'STUDY', 'ENGINEERING', '테라폼 스터디', '테라폼 스터디', 'u_28_04', '매주 목요일 19:30', '방학', 'GENERAL', '테라폼(IaC) 기반 클라우드 인프라 자동화 실습', '2026-08-01'),
-  ('study_c', 'STUDY', 'VISUALIZATION', '태블로 & D3.js 스터디', '태블로 & D3.js 스터디', 'u_27_01', '매주 수요일 20:00', '학기', 'GENERAL', '인터랙티브 웹 데이터 시각화 & 대시보드', '2026-08-01'),
+  ('study_c', 'STUDY', 'VISUALIZATION', '태블로 & D3.js 스터디: 인터랙티브 웹 데이터 시각화와 대시보드 설계 실습 및 발표회', '태블로 & D3.js 스터디: 인터랙티브 웹 데이터 시각화와 대시보드 설계 실습 및 발표회', 'u_27_01', '매주 수요일 20:00', '학기', 'GENERAL', '인터랙티브 웹 데이터 시각화 & 대시보드', '2026-08-01'),
   ('study_d', 'STUDY', 'ANALYSIS', 'LLM Agent & RAG 스터디', 'LLM Agent & RAG 스터디', 'u_27_02', '매주 토요일 14:00', '학기', 'GENERAL', 'LangChain & LlamaIndex 기반 프로덕션 RAG', '2026-08-01'),
   ('study_e', 'STUDY', 'ENGINEERING', '쿠버네티스 스터디', '쿠버네티스 스터디', 'u_28_04', '매주 금요일 19:00', '방학', 'GENERAL', '컨테이너 오케스트레이션과 쿠버네티스 클러스터 운영 실습', '2026-08-01');
 
@@ -231,7 +231,7 @@ INSERT INTO teams (id, group_type, track, team_name, study_name, leader_id, sche
   ('adv_t4', 'ADV', 'VISUALIZATION', '시각화 1팀', '인터랙티브 웹 시각화 대시보드', 'u_28_08', '매주 수요일 20:00', '방학', 'GENERAL', 'Next.js & D3.js 기반 엔터프라이즈 데이터 시각화', '2026-08-15'),
   ('adv_t5', 'ADV', 'VISUALIZATION', '시각화 2팀', '지리공간 맵핑 & 인포그래픽', 'u_27_06', '매주 목요일 20:00', '방학', 'GENERAL', 'Mapbox & Deck.gl 기반 공간 데이터 시각화', '2026-08-15'),
   ('adv_t6', 'ADV', 'VISUALIZATION', '시각화 3팀', '3D 바이오 메디컬 시각화', 'u_28_19', '매주 금요일 20:00', '방학', 'GENERAL', 'Three.js 기반 인체 장기 3D 렌더링 및 헬스케어 차트', '2026-08-15'),
-  ('adv_t7', 'ADV', 'ENGINEERING', '엔지 1팀', '실시간 분산 스트리밍 추천', 'u_28_04', '매주 목요일 19:30', '방학', 'GENERAL', 'Kafka & Redis 기반 초개인화 실시간 추천 엔진', '2026-08-15'),
+  ('adv_t7', 'ADV', 'ENGINEERING', '엔지 1팀', '실시간 분산 스트리밍 추천: Kafka 기반 초개인화 추천 엔진과 대규모 트래픽 운영 실습', 'u_28_04', '매주 목요일 19:30', '방학', 'GENERAL', 'Kafka & Redis 기반 초개인화 실시간 추천 엔진', '2026-08-15'),
   ('adv_t8', 'ADV', 'ENGINEERING', '엔지 2팀', '멀티모달 헬스케어 AI 솔루션', 'u_28_22', '매주 금요일 19:30', '방학', 'GENERAL', '의료 영상 및 EMR 텍스트 통합 분석 솔루션', '2026-08-15'),
   ('adv_t9', 'ADV', 'ENGINEERING', '엔지 3팀', '엔터프라이즈 RAG MLOps 파이프라인', 'u_28_25', '매주 토요일 14:00', '방학', 'GENERAL', 'vLLM 및 Ray 기반 고성능 분산 서빙 인프라 구축', '2026-08-15');
 
@@ -1601,9 +1601,7 @@ UPDATE teams
      ELSE cohort
    END;
 
--- 과거 반기는 실제 팀 소속 이력으로 복원하고, 현재 반기는 그 반기의 BASE·ADV 기수 회원(활동 기수)만 등록한다.
--- 수료 기수 회원은 반기 관리 「명단」에서 스터디 참여자로 더해 보도록 현재 반기에 넣지 않는다.
--- 이후 생성되는 반기는 이 INSERT 대상이 아니므로 빈 명단으로 시작한다.
+-- 지난 반기는 실제 팀 소속 이력으로 복원한다. 확정한 반기(진행·진행 예정)의 활동 기수 자동 등록은 파일 끝에서 한다.
 -- 구분은 회원 기수로 정한다(반기의 BASE 기수 BASE, ADV 기수 ADV, 그 밖 COMPLETED). 병행 부문은 동아리원 명단 값을 복사한다.
 INSERT OR IGNORE INTO member_enrollment (member_id, activity_season_id, season_role, parallel_track)
 SELECT tm.user_id, ts.semester_cohort,
@@ -1614,12 +1612,6 @@ SELECT tm.user_id, ts.semester_cohort,
   JOIN users u ON u.id = tm.user_id
   JOIN cohorts c ON c.cohort = ts.semester_cohort
  WHERE ts.semester_cohort IS NOT NULL;
-INSERT OR IGNORE INTO member_enrollment (member_id, activity_season_id, season_role, parallel_track)
-SELECT u.id, c.cohort,
-       CASE WHEN u.term = c.cohort THEN 'BASE' WHEN u.term = c.adv_term THEN 'ADV' ELSE 'COMPLETED' END,
-       u.parallel_track
-  FROM users u JOIN cohorts c ON c.is_current = 1
- WHERE u.term IN (c.cohort, c.adv_term);
 
 -- ── 동아리원 관리 화면 예시 값 ─────────────────────────────
 -- 탈동 명단 쪽 넘김(한 쪽 7명)을 볼 수 있게 탈동 회원을 더 넣는다. 팀·반기 명단·출결에는 넣지 않는다.
@@ -1855,3 +1847,12 @@ INSERT INTO review (id, name, track, term, content) VALUES
   (7, '윤지호', 'ANALYSIS', 26, '통계 스터디와 캐글 대회를 병행하며 바쁜 한 학기를 보냈습니다. 매주 발표 준비가 쉽지 않았지만, 덕분에 분석 결과를 설명하는 힘이 많이 늘었습니다. 서로 코드를 리뷰해 주는 문화도 좋았습니다.'),
   (8, '오유나', 'VISUALIZATION', 25, 'Tableau와 Figma를 함께 쓰며 공공데이터 시각화 프로젝트를 진행했습니다. 컨퍼런스에서 받은 질문들이 다음 프로젝트의 출발점이 됐어요.'),
   (9, '강태민', 'ENGINEERING', 28, 'Kafka와 Spark Streaming으로 실시간 지하철 혼잡도 파이프라인을 만들었습니다. 인프라 비용까지 고민하며 설계해 본 경험은 다른 곳에서 얻기 어려웠을 것 같습니다.');
+
+-- ── 반기 확정 때의 명단 자동 등록(ATT-82) ─────────────────────
+-- 확정한 반기(진행 예정 DRAFT·진행 ACTIVE)는 BASE 기수의 활동 회원을 BASE로, ADV 기수의 활동 회원을 ADV로 명단에 넣는다.
+-- 수료 기수 등 그 밖의 사람은 반기 관리 「명단 추가」로 더한다(ATT-19). 병행 부문은 비운다.
+-- 회원 상태를 모두 정한 뒤에 돌리도록 파일 끝에 둔다. seed-dev.sql도 회원을 더한 뒤 같은 문장을 다시 돌린다.
+INSERT OR IGNORE INTO member_enrollment (member_id, activity_season_id, season_role)
+SELECT u.id, s.id, CASE WHEN u.term = s.base_term THEN 'BASE' ELSE 'ADV' END
+  FROM activity_season s JOIN users u ON u.term IN (s.base_term, s.adv_term)
+ WHERE s.status IN ('DRAFT', 'ACTIVE') AND u.club_status = 'ACTIVE' AND u.deleted_at IS NULL;

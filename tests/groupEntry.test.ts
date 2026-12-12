@@ -140,19 +140,18 @@ test('ADV 팀장은 반기의 팀장 입력 시작 주차부터 입력한다(기
 
   expectApiError(() => saveAdv('adv_t1', OPEN_WEEK), 409, 'LEADER_ENTRY_NOT_OPEN');
 
-  execute(db, 'UPDATE cohorts SET adv_leader_entry_from_week = ? WHERE is_current = 1', [
+  execute(db, 'UPDATE cohorts SET adv_leader_entry_from_week_no = ? WHERE is_current = 1', [
     OPEN_WEEK,
   ]);
   assert.doesNotThrow(() => saveAdv('adv_t1', OPEN_WEEK));
 });
 
-test('ADV 팀장 입력 시작 주차는 비워 둘 수 없다', async () => {
-  const { db } = await setup();
+test('ADV 팀장 입력 시작 주차를 비우면(null) 팀장 입력이 열리지 않는다(ATT-04)', async () => {
+  const { db, actAs, saveAdv } = await setup();
+  actAs(HOST_ADV_T1);
 
-  assert.throws(
-    () => execute(db, 'UPDATE cohorts SET adv_leader_entry_from_week = NULL WHERE is_current = 1'),
-    /NOT NULL/,
-  );
+  execute(db, 'UPDATE cohorts SET adv_leader_entry_from_week_no = NULL WHERE is_current = 1');
+  expectApiError(() => saveAdv('adv_t1', OPEN_WEEK), 409, 'LEADER_ENTRY_NOT_OPEN');
 });
 
 // ── 그룹 목록(scope=entry) ────────────────────────────────────────

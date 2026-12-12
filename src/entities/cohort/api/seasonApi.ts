@@ -15,10 +15,12 @@ import {
   type SeasonPreviewResult,
   type SeasonWeek,
   type ScoreRuleSetOption,
+  type WeekVoidImpact,
 } from '../model/season';
 import type {
   ApiEnvelope,
   ArchiveReadiness,
+  BaseWeekday,
   CreateSeasonResult,
   Enrollment,
   EnrollmentList,
@@ -31,6 +33,7 @@ import type {
   SeasonRoleValue,
   SeasonWeek as SeasonWeekResponse,
   UpdateSeasonRequest,
+  WeekVoidResult,
 } from '../model/seasonDto';
 
 const BASE = '/api/v1/admin/attendance';
@@ -69,6 +72,14 @@ const startsOf = (starts: Partial<Record<SemesterActivity, string>>) =>
     ]),
   );
 
+/** ATT-82 화면 기본 요일(시각화 월·엔지니어링 수·분석 목). */
+// shortcut: 반기 만들기 화면에 요일 입력칸이 없어 기본 요일을 보낸다. 요일을 고르게 할 때 SeasonInput에 넣는다.
+const DEFAULT_BASE_WEEKDAYS: BaseWeekday[] = [
+  { track: 'VISUALIZATION', day_of_week: 'MONDAY' },
+  { track: 'ENGINEERING', day_of_week: 'WEDNESDAY' },
+  { track: 'ANALYSIS', day_of_week: 'THURSDAY' },
+];
+
 const toPreviewRequest = (input: SeasonInput): SeasonPreviewRequest => ({
   name: input.name,
   half: input.half,
@@ -80,6 +91,7 @@ const toPreviewRequest = (input: SeasonInput): SeasonPreviewRequest => ({
   vacation_study_start_on: input.activityStarts.STUDY_VACATION,
   semester_study_start_on: input.activityStarts.STUDY_TERM,
   void_week_nos: input.voidWeekNos,
+  base_weekdays: DEFAULT_BASE_WEEKDAYS,
 });
 
 /** 반기 목록(ATT-01). 진행 예정 → 진행 → 종료, 최근 반기부터. */
@@ -111,12 +123,10 @@ export async function fetchSeason(seasonId: number): Promise<SeasonInfo> {
     },
     vacation: rangeOf('VACATION'),
     term: rangeOf('SEMESTER'),
-    advLeaderEntryWeek: entry && {
-      weekId: entry.week_id,
-      weekNo: entry.week_no,
-      activityWeekNo: entry.activity_week_no,
-    },
+    advLeaderEntryWeekNo: detail.adv_leader_entry_from_week_no,
+    advLeaderEntryWeek: entry && { weekId: entry.week_id, weekNo: entry.week_no },
     scoreRuleSet: detail.score_rule_set.id ? detail.score_rule_set : null,
+    baseWeekdays: detail.base_weekdays.map((w) => ({ track: w.track, dayOfWeek: w.day_of_week })),
   };
 }
 
@@ -132,6 +142,16 @@ export async function fetchSeasonWeeks(seasonId: number): Promise<SeasonWeek[]> 
     startDate: week.start_date,
     endDate: week.end_date,
     isVoid: week.is_void,
+    periodWeekNo: week.period_week_no,
+    isCurrent: week.is_current,
+    isClosed: week.is_closed,
+    activityWeekNos: {
+      BASE: week.activity_week_nos.base,
+      ADV: week.activity_week_nos.adv,
+      STUDY_VACATION: week.activity_week_nos.vacation_study,
+      STUDY_TERM: week.activity_week_nos.semester_study,
+    },
+    isAdvLeaderEntryStart: week.is_adv_leader_entry_start,
   }));
 }
 
@@ -178,8 +198,8 @@ export async function updateSeason(seasonId: number, patch: SeasonPatch): Promis
     ...(patch.name !== undefined && { name: patch.name }),
     ...(patch.half !== undefined && { half: patch.half }),
     ...(patch.activityStarts && startsOf(patch.activityStarts)),
-    ...(patch.advLeaderEntryWeekId !== undefined && {
-      adv_leader_entry_from_week_id: patch.advLeaderEntryWeekId,
+    ...(patch.advLeaderEntryWeekNo !== undefined && {
+      adv_leader_entry_from_week_no: patch.advLeaderEntryWeekNo,
     }),
     ...(patch.scoreRuleSetId !== undefined && { score_rule_set_id: patch.scoreRuleSetId }),
     ...(patch.vacation && patch.term && { periods: periodsOf(patch.vacation, patch.term) }),
@@ -223,9 +243,28 @@ export async function archiveSeason(seasonId: number): Promise<void> {
   await api.patch(`${BASE}/seasons/${seasonId}/archive`, { confirm: true });
 }
 
-/** 공통 주차 하나를 휴강으로 지정하거나 푼다(ATT-09). 반기 전체 2주까지. */
+/** 공통 주차 하나를 휴강으로 지정하거나 푼다(ATT-09). 반기 전체 MAX_VOID_WEEKS(4)주까지. */
 export async function setWeekVoid(weekId: number, isVoid: boolean): Promise<void> {
   await api.patch(`${BASE}/weeks/${weekId}/void`, { is_void: isVoid });
+}
+
+/** 휴강을 저장하지 않고 영향 건수만 본다(ATT-09 dry_run). */
+export async function previewWeekVoid(weekId: number, isVoid: boolean): Promise<WeekVoidImpact> {
+  const result = await dataOf(
+    api.patch<ApiEnvelope<WeekVoidResult>>(
+      withQuery(`${BASE}/weeks/${weekId}/void`, { dry_run: true }),
+      {
+        is_void: isVoid,
+      },
+    ),
+  );
+  return {
+    sessionCount: result.impact.session_count,
+    recordCount: result.impact.record_count,
+    pendingSubmissionCount: result.impact.pending_submission_count,
+    confirmedSubmissionCount: result.impact.confirmed_submission_count,
+    studyRoundCount: result.impact.study_round_count,
+  };
 }
 
 /** 점수 규칙 버전 목록(ATT-12). */
@@ -247,8 +286,8 @@ const toRosterEntry = (item: Enrollment): RosterEntryDto => ({
   kind: item.season_role === 'COMPLETED' ? 'EXTRA' : item.season_role,
   memberStatus: item.member_status === 'EXPELLED' ? 'WITHDRAWN' : item.member_status,
   menmenJoined: item.menmen_joined,
-  chinbaJoined: item.chinba_joined,
   isParallelCompleted: item.is_parallel_completed,
+  hasAttendance: item.has_attendance,
   note: item.note,
   groups: item.groups.map((group) => ({
     groupId: group.group_id,
@@ -272,13 +311,13 @@ export async function createEnrollment(
   memberId: string,
   seasonRole: SeasonRoleValue,
   parallelTrack: Track | null,
-  options: { menmenJoined: boolean; chinbaJoined: boolean; note: string | null },
+  options: { menmenJoined: boolean; note: string | null },
 ): Promise<void> {
   await api.post(`${BASE}/seasons/${seasonId}/enrollments`, {
     member_id: memberId,
     season_role: seasonRole,
     menmen_joined: options.menmenJoined,
-    chinba_joined: options.chinbaJoined,
+    // 친바 참여는 보내지 않는다. 멘멘 그룹 구성원이면 모두 친바 대상이다(ATT-19).
     note: options.note,
     // 수료 기수는 병행 부문을 정할 수 없다(ATT-19).
     ...(seasonRole !== 'COMPLETED' && {
@@ -287,19 +326,24 @@ export async function createEnrollment(
   });
 }
 
-/** 명단 한 줄의 병행 부문을 바꾼다(ATT-21, 협의 중). null이면 병행하지 않는다. */
-export async function updateEnrollmentParallel(
+/**
+ * 명단 한 줄의 구분·병행 부문·비고를 바꾼다(ATT-21, 협의 중). 준 칸만 보낸다(생략한 칸은 서버가 그대로 둔다).
+ * parallelTrack·note에 null을 주면 지운다.
+ */
+export async function updateEnrollment(
   enrollmentId: number,
   version: number,
-  parallelTrack: Track | null,
+  patch: { seasonRole?: SeasonRoleValue; parallelTrack?: Track | null; note?: string | null },
 ): Promise<void> {
   await api.patch(`${BASE}/enrollments/${enrollmentId}`, {
     version,
-    parallel_track: parallelTrack,
+    ...(patch.seasonRole !== undefined && { season_role: patch.seasonRole }),
+    ...(patch.parallelTrack !== undefined && { parallel_track: patch.parallelTrack }),
+    ...(patch.note !== undefined && { note: patch.note }),
   });
 }
 
 /** 명단에서 뺀다(ATT-22, 협의 중). */
 export async function cancelEnrollment(enrollmentId: number, version: number): Promise<void> {
-  await api.delete(withQuery(`${BASE}/enrollments/${enrollmentId}`, { version }));
+  await api.delete(`${BASE}/enrollments/${enrollmentId}`, { version });
 }

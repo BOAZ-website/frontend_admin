@@ -88,7 +88,7 @@ GitHub 이슈와 노션 링크는 생성 시 채운다.
 | SYS-ACC | 완료 (임시 API) | M6 | #46 · #92 | 등록 | 실제 API 연동. 운영진 지정과 계정 발급을 한 요청으로 처리하는 방식은 백엔드 확인 필요 |
 | SYS-PERM | 완료 (임시 API) | M6 | #47 | 등록 | 실제 API 연동, 동시 수정 시 덮어쓰기 방지(기대 버전 비교)를 백엔드와 협의 |
 | SYS-MEM | 임시 API | M6 | (#30 닫힘) | 등록 | 승격 일시·처리자·출신 지원서 기수(MEM-02). MEM-03은 ATT-TL(M5) 뒤. 동아리원 API 권한 확인(#59). 탈퇴 명단의 쪽 나눔을 서버에서 할지 백엔드 협의 |
-| SYS-SEM | 임시 API | M4 | #78 | | `ATTENDANCE_ROSTER_READ`·`WRITE` 권한 판정(SYS-GATE 뒤), 무효 주차 변경 이력 표시(RULE-02), 실제 API 연동(계약 초안은 `spec/06-system.md` §4.6, SYS-API-4) |
+| SYS-SEM | 임시 API | M4 | #78 · #181 · #212 | | `ATTENDANCE_ROSTER_READ`·`WRITE` 권한 판정(SYS-GATE 뒤), 무효 주차 변경 이력 표시(RULE-02), 실제 API 연동(계약 초안은 `spec/06-system.md` §4.6, SYS-API-4) |
 | SYS-LOG | 완료 (임시 API) | M7 이후 | #48 | 등록 | 실제 저장·보관 기간(SYS-A-2, BE 몫), 콘텐츠 API 연결 뒤 파일 주소 기록 |
 | CNT-FAQ | 완료 (임시 API) | M0 | #159 | 등록 | 실제 API 연동. 편집 저장을 요청 한 번으로 받는 일괄 저장 API(`PUT /api/v1/admin/faqs`)를 백엔드와 협의. 실데이터 완주는 PLT-PILOT(M0)에서 진행 예정(미착수) |
 | CNT-ARC | 완료 (임시 API) | M7 | #149 | 등록 | 실제 API 연동(요청·응답은 백엔드 아카이빙 API 형식에 맞춤, 인증 머리글은 PLT-CLIENT). 삭제 확인을 브라우저 기본 창 대신 확인 모달로 교체(PLT-CONFIRM) |

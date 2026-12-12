@@ -5,7 +5,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  ChevronsRight,
   Download,
   Edit3,
   Folder,
@@ -2904,18 +2903,6 @@ export function InternalCategoryAttendancePage({
                   title={isFullScreen ? '분할 뷰로 축소' : '전체 화면으로 확장'}
                 >
                   {isFullScreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsPeekOpen(false);
-                    setIsFullScreen(false);
-                  }}
-                  className="p-1.5 rounded-sm text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer flex items-center gap-0.5 text-xs font-semibold"
-                  title="사이드 패널 닫기"
-                >
-                  <ChevronsRight size={16} />
                 </button>
               </div>
             </div>

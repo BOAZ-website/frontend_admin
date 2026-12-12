@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ChevronRight, ChevronsRight, GripVertical, Maximize2, Minimize2 } from 'lucide-react';
+import { ArrowLeft, ChevronRight, GripVertical, Maximize2, Minimize2 } from 'lucide-react';
 import { TrashIcon } from './TrashIcon';
 
 import { useSplitRatio } from '@/shared/lib/useSplitRatio';
@@ -12,10 +12,14 @@ interface SplitViewProps {
   /** 오른쪽 상세 패널을 열었는지. */
   isOpen: boolean;
   panelTitle: string;
-  /** 패널 닫기. 저장하지 않은 변경 확인 같은 판단은 부르는 쪽이 한다. */
-  onClose: () => void;
   /** 오른쪽 상세 패널 내용. */
   children: ReactNode;
+  /** 왼쪽 목록의 처음 비율(%). 없으면 출결 분할 화면과 같은 기본값. */
+  initialListRatio?: number;
+  /** 왼쪽 목록을 줄일 수 있는 가장 좁은 너비(px)와 비율(%). 없으면 200px·15%(출결 분할 화면과 같음). */
+  minList?: { width: number; ratio: number };
+  /** 제목 아래 구분선을 그린다. 패널 내용이 탭 밑줄로 시작하면 꺼서 선이 두 줄로 보이지 않게 한다. */
+  hasTitleDivider?: boolean;
 }
 
 /**
@@ -28,10 +32,15 @@ export function SplitView({
   list,
   isOpen,
   panelTitle,
-  onClose,
   children,
+  initialListRatio,
+  minList = { width: 200, ratio: 15 },
+  hasTitleDivider = true,
 }: SplitViewProps) {
-  const { containerRef, splitRatio, isDragging, startDragging } = useSplitRatio();
+  const { containerRef, splitRatio, isDragging, startDragging } = useSplitRatio(
+    initialListRatio,
+    minList.ratio,
+  );
   const [isFullScreen, setIsFullScreen] = useState(false);
   // 패널이 닫히면 전체 화면도 푼다. 다시 열 때는 분할 화면으로 시작한다.
   const [wasOpen, setWasOpen] = useState(isOpen);
@@ -52,7 +61,7 @@ export function SplitView({
         <aside
           style={{
             width: isOpen ? `${splitRatio}%` : '100%',
-            minWidth: isOpen ? '200px' : undefined,
+            minWidth: isOpen ? `${minList.width}px` : undefined,
           }}
           className={`flex h-full shrink-0 flex-col gap-2 ${isOpen ? 'pr-2' : ''}`}
           aria-label={listLabel}
@@ -104,10 +113,26 @@ export function SplitView({
           className="flex h-full min-w-0 flex-1 flex-col space-y-4 overflow-y-auto *:shrink-0 overscroll-contain rounded-md border border-slate-200/90 bg-white p-6 animate-in slide-in-from-right duration-150 lg:p-7"
           aria-label={panelTitle}
         >
-          <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-3">
-            <h3 className="min-w-0 truncate text-xl font-bold leading-snug tracking-tight text-slate-950 sm:text-2xl">
-              {panelTitle}
-            </h3>
+          <div
+            className={`flex items-center justify-between gap-4 ${hasTitleDivider ? 'border-b border-slate-100 pb-3' : ''}`}
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              {/* 전체 화면에서는 제목 왼쪽에 목록으로 돌아가는 화살표를 둔다(서류 평가 지원자 상세의 ← 와 같은 모양). */}
+              {isFullScreen && (
+                <button
+                  type="button"
+                  onClick={() => setIsFullScreen(false)}
+                  className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                  title="목록으로"
+                  aria-label="목록으로"
+                >
+                  <ArrowLeft size={18} aria-hidden="true" />
+                </button>
+              )}
+              <h3 className="min-w-0 truncate text-xl font-bold leading-snug tracking-tight text-slate-950 sm:text-2xl">
+                {panelTitle}
+              </h3>
+            </div>
             <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
@@ -117,15 +142,6 @@ export function SplitView({
                 aria-label={isFullScreen ? '분할 뷰로 축소' : '전체 화면으로 확장'}
               >
                 {isFullScreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="flex cursor-pointer items-center rounded-sm p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800"
-                title="사이드 패널 닫기"
-                aria-label="사이드 패널 닫기"
-              >
-                <ChevronsRight size={16} />
               </button>
             </div>
           </div>
