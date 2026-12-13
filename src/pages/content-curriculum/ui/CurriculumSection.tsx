@@ -276,6 +276,7 @@ export function CurriculumSection() {
         <LoadFailureNotice
           error={curriculum.error}
           onRetry={curriculum.reload}
+          isRetrying={curriculum.isLoading}
           title="커리큘럼을 불러오지 못했습니다."
         />
       )}

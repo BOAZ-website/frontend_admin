@@ -514,6 +514,7 @@ export function FaqSection() {
           <LoadFailureNotice
             error={loaded.error}
             title="FAQ를 불러오지 못했습니다."
+            isRetrying={loaded.isLoading}
             onRetry={() => {
               setSaved(null);
               loaded.reload();

@@ -170,6 +170,7 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
         <LoadFailureNotice
           error={archives.error}
           onRetry={archives.reload}
+          isRetrying={archives.isLoading}
           title="자료를 불러오지 못했습니다."
         />
       )}

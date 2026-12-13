@@ -18,6 +18,7 @@ export interface ReviewsState {
   /** 읽기 전이거나 읽지 못했으면 빈 배열이다. */
   reviews: Review[];
   error: Error | null;
+  isLoading: boolean;
   reload: () => void;
   /** 화면 목록은 읽기에 실패했거나 오래됐을 수 있어, 등록 직전에 목록을 다시 읽어 같은 이름·기수 후기를 찾는다. */
   findDuplicate: (name: string, term: number) => Promise<Review | undefined>;
@@ -41,6 +42,7 @@ export function useReviews(): ReviewsState {
     // 읽기에 실패했으면 이전 목록을 두지 않는다(실패 안내와 목록을 함께 보이지 않음).
     reviews: loaded.error ? [] : (loaded.data ?? []),
     error: loaded.error,
+    isLoading: loaded.isLoading,
     reload: loaded.reload,
     findDuplicate: async (name, term) => findSameReview(await fetchReviews(), name, term),
     create: (request) => thenReload(createReview(request)),

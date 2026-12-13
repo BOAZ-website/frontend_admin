@@ -196,10 +196,11 @@ export function NotificationsTab({
                   : '등록된 모집 공고가 없어 변수를 채우지 못했습니다.'}
             {hasUnfilledVariable && ' {변수}가 남아 있는 문구는 복사할 수 없습니다.'}
           </p>
-          {recruitmentsState.error && !recruitmentsState.isLoading && (
+          {recruitmentsState.error && (
             <LoadFailureNotice
               error={recruitmentsState.error}
               onRetry={recruitmentsState.reload}
+              isRetrying={recruitmentsState.isLoading}
               title="모집 공고를 불러오지 못했습니다."
             />
           )}

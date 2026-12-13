@@ -163,6 +163,7 @@ export function PostsTab({ state, onToast, onPreview }: PostsTabProps) {
         <LoadFailureNotice
           error={state.error}
           onRetry={state.reload}
+          isRetrying={state.isLoading}
           title="모집 공고를 불러오지 못했습니다."
         />
       )}

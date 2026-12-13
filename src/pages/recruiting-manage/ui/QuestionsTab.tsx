@@ -316,6 +316,7 @@ export function QuestionsTab({
         <LoadFailureNotice
           error={state.error}
           onRetry={state.reload}
+          isRetrying={state.isLoading}
           title="문항을 불러오지 못했습니다."
         />
       )}

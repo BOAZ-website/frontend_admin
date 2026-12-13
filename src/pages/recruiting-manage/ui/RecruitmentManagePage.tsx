@@ -517,6 +517,7 @@ export function RecruitmentManagePage({
             <LoadFailureNotice
               error={recruitmentsState.error ?? csvQuestionsState.error}
               title="CSV 내려받기에 필요한 정보를 불러오지 못했습니다."
+              isRetrying={recruitmentsState.isLoading || csvQuestionsState.isLoading}
               onRetry={() => {
                 if (recruitmentsState.error) recruitmentsState.reload();
                 if (csvQuestionsState.error) csvQuestionsState.reload();

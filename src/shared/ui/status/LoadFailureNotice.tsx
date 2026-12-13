@@ -10,6 +10,8 @@ interface LoadFailureNoticeProps {
   onRetry: () => void;
   /** 무엇을 못 읽었는지. 예: '출결 정보를 불러오지 못했습니다.' */
   title?: string;
+  /** 다시 시도한 요청이 아직 끝나지 않았으면 true. 실패 안내 대신 읽는 중 안내를 보여 다시 누르지 않게 한다. */
+  isRetrying?: boolean;
 }
 
 /**
@@ -20,7 +22,18 @@ export function LoadFailureNotice({
   error,
   onRetry,
   title = '데이터를 불러오지 못했습니다.',
+  isRetrying = false,
 }: LoadFailureNoticeProps) {
+  if (isRetrying) {
+    return (
+      <p
+        role="status"
+        className="mb-4 rounded-md border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500"
+      >
+        다시 불러오는 중입니다.
+      </p>
+    );
+  }
   const isForbidden = isApiError(error, { status: 403 });
   return (
     <div

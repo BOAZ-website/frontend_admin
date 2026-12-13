@@ -58,7 +58,7 @@ const trackSelectOptions = (term: number): { value: ReviewTrack; label: string }
   }));
 
 export function ReviewsSection() {
-  const { reviews, error, reload, findDuplicate, create, update, remove } = useReviews();
+  const { reviews, error, isLoading, reload, findDuplicate, create, update, remove } = useReviews();
   const [selectedTrack, setSelectedTrack] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -191,7 +191,12 @@ export function ReviewsSection() {
       </div>
 
       {error && (
-        <LoadFailureNotice error={error} onRetry={reload} title="후기를 불러오지 못했습니다." />
+        <LoadFailureNotice
+          error={error}
+          onRetry={reload}
+          isRetrying={isLoading}
+          title="후기를 불러오지 못했습니다."
+        />
       )}
 
       {/* ─── Review Cards Grid ─── */}
