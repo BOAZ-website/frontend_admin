@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import { TAB_HIT_AREA } from './tabHitArea';
+
 export interface UnderlineTabItem<T extends string> {
   id: T;
   label: string;
@@ -36,7 +38,7 @@ export function UnderlineTabs<T extends string>({
       <div
         role="group"
         aria-label={label}
-        className="-mx-[10px] -mt-[6px] flex min-w-0 items-center gap-8 overflow-x-auto scroll-px-[10px] px-[10px] pt-[6px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="-mx-[10px] -mt-[6px] flex min-w-0 items-center gap-8 overflow-x-auto scroll-px-[10px] px-[10px] pt-[6px]"
       >
         {items.map(({ id, label: itemLabel }) => {
           const isActive = value === id;
@@ -50,7 +52,7 @@ export function UnderlineTabs<T extends string>({
               onFocus={(e) =>
                 e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
               }
-              className={`underline-tab relative isolate shrink-0 cursor-pointer pb-3 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:before:pointer-events-none focus-visible:before:absolute focus-visible:before:-inset-x-[10px] focus-visible:before:-top-[6px] focus-visible:before:bottom-[calc(--spacing(3)-6px)] focus-visible:before:-z-1 focus-visible:before:rounded-[6px] focus-visible:before:border focus-visible:before:border-slate-400 focus-visible:before:bg-slate-100/70 ${
+              className={`${TAB_HIT_AREA} underline-tab relative isolate shrink-0 cursor-pointer pb-3 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:before:pointer-events-none focus-visible:before:absolute focus-visible:before:-inset-x-[10px] focus-visible:before:-top-[6px] focus-visible:before:bottom-[calc(--spacing(3)-6px)] focus-visible:before:-z-1 focus-visible:before:rounded-[6px] focus-visible:before:border focus-visible:before:border-slate-400 focus-visible:before:bg-slate-100/70 ${
                 isActive ? 'text-slate-900' : 'text-slate-500'
               }`}
             >

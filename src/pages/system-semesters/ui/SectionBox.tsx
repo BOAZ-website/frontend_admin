@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 
 interface SectionBoxProps {
-  title: string;
+  /** 비우면 제목을 그리지 않는다(탭 이름이 이미 제목일 때). */
+  title?: string;
   /** 제목 줄 오른쪽에 둘 버튼(예: 명단 「수정」). */
   action?: ReactNode;
   children: ReactNode;
@@ -14,10 +15,12 @@ interface SectionBoxProps {
 export function SectionBox({ title, action, children }: SectionBoxProps) {
   return (
     <section className="border-t border-slate-200 pt-4 first:border-t-0 first:pt-0">
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <h4 className="text-base font-semibold text-slate-900">{title}</h4>
-        {action}
-      </div>
+      {(title || action) && (
+        <div className="mb-2 flex items-center justify-between gap-3">
+          {title ? <h4 className="text-base font-semibold text-slate-900">{title}</h4> : <span />}
+          {action}
+        </div>
+      )}
       {children}
     </section>
   );

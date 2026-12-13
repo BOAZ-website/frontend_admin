@@ -60,13 +60,6 @@ function termsOf(body: Body, key: string): number[] | undefined {
   return [...new Set(value as number[])];
 }
 
-function writeMemberTerms(db: Database, cohort: number, terms: readonly number[]): void {
-  execute(db, 'DELETE FROM semester_member_terms WHERE cohort = ?', [cohort]);
-  terms.forEach((term) =>
-    execute(db, 'INSERT INTO semester_member_terms (cohort, term) VALUES (?, ?)', [cohort, term]),
-  );
-}
-
 function semesterOrThrow(db: Database, cohort: number): SemesterDto {
   const semester = semesterByCohort(db, cohort);
   if (!semester) throw new ApiError(500, 'INTERNAL', '반기를 다시 읽지 못했습니다.');
@@ -188,8 +181,9 @@ export const commonRoutes: MockRoute[] = [
           semester.cohort,
         ]);
       }
-      const memberTerms = termsOf(input, 'memberTerms');
-      if (memberTerms) writeMemberTerms(db, semester.cohort, memberTerms);
+      // shortcut: 점수 대상 기수(memberTerms)는 반기의 BASE·ADV 기수로 정해져(activity_season) 따로 바꾸지 않는다.
+      // 형식만 검사한다. 출결 화면을 반기 관리 API로 옮기면 이 옛 API를 지운다.
+      termsOf(input, 'memberTerms');
       return semesterOrThrow(db, semester.cohort);
     },
   },

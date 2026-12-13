@@ -46,7 +46,8 @@
 
 ```
 src/shared/ui/
-├── table/            표 (Table.tsx, DataTable.tsx)  ← 2026-11-13 처음 만든 폴더
+├── table/            표 (Table.tsx, DataTable.tsx, ScrollTableBox.tsx, tableStyles.ts)  ← 2026-11-13 처음 만든 폴더
+├── scrollbar/        떠 있는 스크롤 막대 (FloatingScrollbars.tsx, scrollbarStyles.ts의 막대 색·두께)  ← 2026-12-13
 ├── <다음 조각>/        버튼, 팝업 바탕 등을 옮길 때 같은 모양으로 만든다
 ├── Tooltip.tsx       아직 폴더로 옮기지 않은 조각(2절 표)
 └── systemStyles.ts   클래스 이름 묶음. 2절 표의 조각을 다 옮기면 지운다
@@ -70,7 +71,8 @@ src/shared/ui/
 | 조각 | 지금 위치 | 쓰는 파일 | 옮길 곳 | 상태 |
 | --- | --- | --- | --- | --- |
 | 표 | `table/Table.tsx`, `table/DataTable.tsx` | 2 (반기 관리) | 그대로 | 일부 완료. 남은 8개 파일은 3절 |
-| 표 클래스 | `systemStyles.ts`의 `TABLE_BOX`·`TH_CLASS`·`TD_CLASS` | 8 | `table/`로 흡수 후 삭제 | 대기 |
+| 표 클래스 | `table/tableStyles.ts`의 `TABLE_BOX`·`TH_CLASS`·`TD_CLASS`·`ROW_CLASS`(2026-12-13 `systemStyles.ts`에서 옮김) | 11 | `Table` 조각으로 바꾼 뒤 삭제 | 일부 완료. 폴더는 옮김, 쓰는 화면은 `Table`로 바꿀 때 지움 |
+| 스크롤 막대 | `scrollbar/` (`FloatingScrollbars.tsx`, `scrollbarStyles.ts`, `scrollbarGeometry.ts`, `scrollingState.ts`) | 1 (`app/main.tsx`) | 그대로 | 완료(#181). 브라우저 막대는 `app/styles/tailwind.css`에서 모두 숨기고 이 막대를 내용 위에 겹쳐 그림. 규칙은 `04-code-style.md` R12-20 |
 | 버튼 | `CreateButton.tsx`, `systemStyles.ts`의 `MODAL_CONFIRM_BTN`·`MODAL_CANCEL_BTN`·`ICON_BTN`·`FIELD_TEXT_BTN` | 5 / 10 / 8 / 2 / 5 | `button/` | 대기 |
 | 입력칸 | `systemStyles.ts`의 `FIELD_INPUT`, `DateTextInput.tsx`, `DatePickerField.tsx` | 8 / 2 / 1 | `field/` | 대기 |
 | 드롭다운 | `SelectDropdown.tsx`, `FilterDropdown.tsx`(도구 줄 필터, 높이 40px) | 6 / 4 | `dropdown/` | 대기 |

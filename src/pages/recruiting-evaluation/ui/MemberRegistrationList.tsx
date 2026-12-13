@@ -2,9 +2,12 @@ import { useRef, useState } from 'react';
 
 import { centerRowOnKeyboardFocus, openRowOnKey } from '@/shared/lib/rowKeyboard';
 import { useLoaded } from '@/shared/lib/useLoaded';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { RefreshButton } from '@/shared/ui/RefreshButton';
 import { SearchInput } from '@/shared/ui/SearchInput';
+import { ResizableTh } from '@/shared/ui/table/ResizableTh';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 
 import {
   displayValue,
@@ -30,6 +33,7 @@ import {
 } from '../model/types';
 import { ApplicantDetailModal } from './ApplicantDetailModal';
 import { ListLoadError } from './ListLoadError';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 
 interface MemberRegistrationListProps {
   fetchApplicants: () => Promise<ApplicantEvaluationDto[]>;
@@ -73,6 +77,10 @@ export function MemberRegistrationList({
   canRegister,
 }: MemberRegistrationListProps) {
   const list = useLoaded('applicants', fetchApplicants);
+  const resize = useColumnResize({
+    columnIds: COLUMNS.map((column) => column.label),
+    storageKey: 'boaz_table_columns:member-registration',
+  });
   const [track, setTrack] = useState<'ALL' | TrackType>('ALL');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<ReviewSort>('SUBMITTED_DESC');
@@ -180,19 +188,31 @@ export function MemberRegistrationList({
           </p>
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="review-list-table review-register-table w-full min-w-[900px] table-fixed text-xs">
+            <ScrollTableBox>
+              {/* review-register-table은 열 너비를 !important로 정해 끈 너비를 덮으므로, 끈 뒤에는 이 클래스를 뺀다. */}
+              <table
+                className={`review-list-table ${resize.tableStyle ? '' : 'review-register-table'} w-full min-w-[900px] table-fixed text-xs`}
+                style={resize.tableStyle}
+              >
                 <colgroup>
                   {COLUMNS.map((column) => (
-                    <col key={column.label} style={{ width: column.width }} />
+                    <col
+                      key={column.label}
+                      style={{ width: resize.widthOf(column.label) ?? column.width }}
+                    />
                   ))}
                 </colgroup>
                 <thead>
                   <tr>
                     {COLUMNS.map((column) => (
-                      <th key={column.label} scope="col" className="px-4 py-3 text-left">
-                        {column.label}
-                      </th>
+                      <ResizableTh
+                        key={column.label}
+                        scope="col"
+                        resize={resize}
+                        columnId={column.label}
+                        label={column.label}
+                        className="px-4 py-3 text-left"
+                      />
                     ))}
                   </tr>
                 </thead>
@@ -210,10 +230,9 @@ export function MemberRegistrationList({
                         {COLUMNS.map((column, index) => (
                           <td
                             key={column.label}
-                            title={column.value(row)}
-                            className={`px-4 truncate ${index === 0 ? 'font-semibold' : ''}`}
+                            className={`px-4 ${index === 0 ? 'font-semibold' : ''}`}
                           >
-                            {column.value(row)}
+                            <FadeOverflowText text={column.value(row)} />
                           </td>
                         ))}
                       </tr>
@@ -221,7 +240,7 @@ export function MemberRegistrationList({
                   })}
                 </tbody>
               </table>
-            </div>
+            </ScrollTableBox>
 
             {rows.length === 0 && (
               <p role="status" className="border-t border-slate-200 p-8 text-center text-sm">

@@ -64,8 +64,8 @@ GitHub 이슈와 노션 링크는 생성 시 채운다.
 | PLT-PILOT | 없음 | M0 |  |  | 티켓 전체(본문 What·Acceptance 참고) |
 | PLT-TEST | 일부 | M0 |  |  | `package.json`에 테스트 실행 스크립트 추가, PR CI에 테스트 단계 추가. 기존 테스트 실패는 #54에서 정리함(실패 0개). |
 | PLT-MONITOR | 없음 | M0 |  |  | 티켓 전체(본문 What·Acceptance 참고) |
-| REC-POST | 완료 (임시 API) | M1 | #90 | 등록 | 전형 일정 편집(POST-06, 지금은 등록 시 서류 접수 단계 하나만 만듦), 삭제 확인을 공용 확인 모달로 교체(PLT-CONFIRM) |
-| REC-QST | 완료 (임시 API) | M1 | #90 | 등록 | 표 형식 문항 정의 UI 확정(QST-06, REC-API-4), 삭제 확인을 공용 확인 모달로 교체(PLT-CONFIRM) |
+| REC-POST | 완료 (임시 API) | M1 | #90, #182 | 등록 | 삭제 확인을 공용 확인 모달로 교체(PLT-CONFIRM), 전형 단계 가변 여부(REC-API-2) |
+| REC-QST | 완료 (임시 API) | M1 | #90, #215 | 등록 | 표 형식 정의의 백엔드 확정(REC-API-4), 순서 일괄 변경 API(백엔드 요청), 삭제 확인을 공용 확인 모달로 교체(PLT-CONFIRM) |
 | REC-PRV | 완료 (목업) | M1 |  | 등록 | 미리보기에 임시 저장·최종 제출 버튼이 보이는 문제(명세는 제출 버튼 없음), 글자 수 표시(현재 0 고정) |
 | REC-CSV | 완료 (목업) | M3a |  | 등록 | 파일명 한글화(현재 영문), 화면 인원 수와 같은 데이터에서 CSV 생성(현재 고정 2행) |
 | REC-ALM | 일부 (임시 API) | M1 | #90 | 등록 | 개별 삭제·관심 분야 필터·이름 표시·양식 서버 저장(ALM-03)은 백엔드 API·데이터가 없어 보류. 양식은 localStorage 유지 |
@@ -88,7 +88,7 @@ GitHub 이슈와 노션 링크는 생성 시 채운다.
 | SYS-ACC | 완료 (임시 API) | M6 | #46 · #92 | 등록 | 실제 API 연동. 운영진 지정과 계정 발급을 한 요청으로 처리하는 방식은 백엔드 확인 필요 |
 | SYS-PERM | 완료 (임시 API) | M6 | #47 | 등록 | 실제 API 연동, 동시 수정 시 덮어쓰기 방지(기대 버전 비교)를 백엔드와 협의 |
 | SYS-MEM | 임시 API | M6 | (#30 닫힘) | 등록 | 승격 일시·처리자·출신 지원서 기수(MEM-02). MEM-03은 ATT-TL(M5) 뒤. 동아리원 API 권한 확인(#59). 탈퇴 명단의 쪽 나눔을 서버에서 할지 백엔드 협의 |
-| SYS-SEM | 임시 API | M4 | #78 | | `ATTENDANCE_ROSTER_READ`·`WRITE` 권한 판정(SYS-GATE 뒤), 무효 주차 변경 이력 표시(RULE-02), 실제 API 연동(계약 초안은 `spec/06-system.md` §4.6, SYS-API-4) |
+| SYS-SEM | 임시 API | M4 | #78 · #181 · #212 | | `ATTENDANCE_ROSTER_READ`·`WRITE` 권한 판정(SYS-GATE 뒤), 무효 주차 변경 이력 표시(RULE-02), 실제 API 연동(계약 초안은 `spec/06-system.md` §4.6, SYS-API-4) |
 | SYS-LOG | 완료 (임시 API) | M7 이후 | #48 | 등록 | 실제 저장·보관 기간(SYS-A-2, BE 몫), 콘텐츠 API 연결 뒤 파일 주소 기록 |
 | CNT-FAQ | 완료 (임시 API) | M0 | #159 | 등록 | 실제 API 연동. 편집 저장을 요청 한 번으로 받는 일괄 저장 API(`PUT /api/v1/admin/faqs`)를 백엔드와 협의. 실데이터 완주는 PLT-PILOT(M0)에서 진행 예정(미착수) |
 | CNT-ARC | 완료 (임시 API) | M7 | #149 | 등록 | 실제 API 연동(요청·응답은 백엔드 아카이빙 API 형식에 맞춤, 인증 머리글은 PLT-CLIENT). 삭제 확인을 브라우저 기본 창 대신 확인 모달로 교체(PLT-CONFIRM) |
