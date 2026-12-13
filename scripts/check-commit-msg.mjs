@@ -1,0 +1,55 @@
+// 커밋 메시지 검사(lefthook commit-msg). 형식: type: 설명 (#이슈번호)
+// 기준: engineering-playbook 결정 0022(type 11종, 소문자만). backend 등 다른 저장소 훅과 같은 규칙
+import { readFileSync } from 'node:fs';
+
+const ALLOWED = [
+  'feat',
+  'fix',
+  'docs',
+  'style',
+  'refactor',
+  'test',
+  'chore',
+  'ci',
+  'build',
+  'perf',
+  'revert',
+];
+
+const msg = (readFileSync(process.argv[2], 'utf8').split(/\r?\n/)[0] ?? '').trim();
+
+// git이 만드는 메시지는 통과: merge, git revert 기본 메시지, rebase --autosquash용 fixup!·squash!·amend!
+const PASS = [
+  /^Merge pull request #\d+/,
+  /^Merge branch/,
+  /^Merge remote-tracking branch/,
+  /^Revert "/,
+  /^(fixup|squash|amend)! /,
+];
+if (PASS.some((re) => re.test(msg))) process.exit(0);
+
+const fail = (reason) => {
+  console.error(`
+❌ 커밋 실패: 커밋 메시지 양식이 올바르지 않습니다.
+
+   양식) type: 커밋 내용 간단 설명 (#이슈번호)
+   예시) feat: 출석 내보내기 추가 (#12)
+   허용 type (소문자): ${ALLOWED.join(' ')}
+
+   입력한 메시지:
+   > ${msg}
+
+   ${reason}
+`);
+  process.exit(1);
+};
+
+const m = msg.match(/^([a-zA-Z]+):\s+(.+)$/);
+if (!m) fail("→ 'type: 내용' 형태가 아닙니다. type 뒤에 콜론(:)과 공백이 필요합니다.");
+const [, type, rest] = m;
+if (/[A-Z]/.test(type))
+  fail(`→ type '${type}'에 대문자가 있습니다. type은 소문자로 써 주세요. (예: feat)`);
+if (!ALLOWED.includes(type)) fail(`→ '${type}'는 허용되지 않은 type입니다.`);
+if (!/\(#\d+\)\s*$/.test(rest)) fail("→ 끝에 이슈 번호 '(#숫자)'가 없습니다. 예: ... 추가 (#12)");
+if (!rest.replace(/\(#\d+\)\s*$/, '').trim())
+  fail('→ 설명이 비어 있습니다. 이슈 번호 앞에 커밋 설명을 적어 주세요.');
