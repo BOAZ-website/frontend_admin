@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
 import {
   BookOpen,
   Calendar,
@@ -58,6 +59,8 @@ import { buildWeekSubmission, countUnmarked, submissionKey } from '../model/week
 import { BRAND_SELECTED, MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { Tooltip } from '@/shared/ui/Tooltip';
+import { alertApiError } from '@/shared/lib/alertApiError';
+import { useToast } from '@/shared/ui/useToast';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { ColumnResizeHandle } from '@/shared/ui/table/ColumnResizeHandle';
 import type { ColumnResizeHandleProps } from '@/shared/ui/table/ColumnResizeHandle';
@@ -83,8 +86,18 @@ import { BaseAttendanceCreateModal } from './BaseAttendanceCreateModal';
 import { StudyMemberPicker } from './StudyMemberPicker';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 
+import { STUDY_SCORE_VIEW_TITLES, type StudyScoreView } from '../model/studyScoreView';
+import { StudyScoreSummary } from './StudyScoreSummary';
+
 /** 출결 표 위·아래 영역 높이(px, ScrollTableBox). 1440×900에서 잰 패널 안 표 위쪽 위치와 패널 아래 여백이다. */
 const INTERNAL_TABLE_RESERVED_PX = 434;
+/** 확장 때 숨기는 머리 줄·주차 줄·버튼 줄 높이 합(약). */
+const EXPANDED_SAVED_PX = 170;
+/** 점수 표 상자가 패널 아래 여백까지 닿도록 화면 높이에서 빼는 값(1440x683 화면에서 잼). */
+const STUDY_SCORE_SPLIT_RESERVED_PX = 312;
+const STUDY_SCORE_EXPANDED_RESERVED_PX = 204;
+/** 확장 때 패널 안에 다시 넣는 주차 줄 높이(약). */
+const WEEK_BAR_PX = 60;
 
 /** 표에 보이는 부문 이름. 그 사람 기수로 고른다(28기부터 분석은 AI). */
 const trackNameOf = (
@@ -169,7 +182,6 @@ const TERM_PERIOD_ITEMS = [
   { id: 'VACATION', label: '방학' },
   { id: 'SEMESTER', label: '학기' },
 ] as const;
-const SUBMIT_TOAST_DURATION_MS = 3000;
 /** 키보드 ←·→ 한 번에 바뀌는 열 너비(px). 다른 표(useColumnResize)와 같다. */
 const RESIZE_STEP_PX = 16;
 const NO_WEEK_DATES: Readonly<Record<number, string>> = {};
@@ -456,22 +468,16 @@ export function InternalCategoryAttendancePage({
   );
   // 고른 기수는 다른 화면 상태처럼 기억해 두되, 목록에 없는 기수면 현재 기수로 돌아간다.
   const [chosenCohort, setChosenCohort] = useState<number | null>(() => {
-    try {
-      const saved = Number(localStorage.getItem(`boaz_${category}_cohort`));
-      return Number.isInteger(saved) && saved > 0 ? saved : null;
-    } catch {
-      return null;
-    }
+    const saved = Number(readStorage(`boaz_${category}_cohort`));
+    return Number.isInteger(saved) && saved > 0 ? saved : null;
   });
   const viewCohort =
     chosenCohort !== null && cohortOptions.includes(chosenCohort) ? chosenCohort : currentCohort;
 
   // 직접 고른 기수만 저장한다(고르지 않았으면 항상 현재 기수를 따라간다).
   useEffect(() => {
-    try {
-      if (chosenCohort === null) localStorage.removeItem(`boaz_${category}_cohort`);
-      else localStorage.setItem(`boaz_${category}_cohort`, String(chosenCohort));
-    } catch {}
+    if (chosenCohort === null) removeStorage(`boaz_${category}_cohort`);
+    else writeStorage(`boaz_${category}_cohort`, String(chosenCohort));
   }, [category, chosenCohort]);
   const isArchivedView = isPastCohort(viewCohort, currentCohort);
 
@@ -479,15 +485,7 @@ export function InternalCategoryAttendancePage({
   const [isSubmittingWeek, setIsSubmittingWeek] = useState(false);
   // 제출한 주차를 다시 고칠 때 켜지는 수정 모드(비고 옆 수정 아이콘). 수정 완료 시 다시 제출한다.
   const [editingWeekKey, setEditingWeekKey] = useState<string | null>(null);
-  const [submitToast, setSubmitToast] = useState<{ message: string; isError: boolean } | null>(
-    null,
-  );
-
-  useEffect(() => {
-    if (!submitToast) return;
-    const timer = window.setTimeout(() => setSubmitToast(null), SUBMIT_TOAST_DURATION_MS);
-    return () => window.clearTimeout(timer);
-  }, [submitToast]);
+  const { showToast, toastNode } = useToast();
 
   // 주차 진행 상태는 고른 기수의 반기 값(DB)을 따른다. 지난 기수는 모든 주차가 끝난 상태로 보여 주고 수정할 수 없다.
   const viewWeeks = weeksByCohort?.[viewCohort] ?? weeksProp;
@@ -540,26 +538,20 @@ export function InternalCategoryAttendancePage({
       ? apiCurrentWeekNum
       : defaultWeekNum(weekList);
   const [selectedTeamId, setSelectedTeamId] = useState<string>(() => {
-    try {
-      const saved = localStorage.getItem(`boaz_${category}_selected_team`);
-      if (saved) return saved;
-    } catch {}
+    const saved = readStorage(`boaz_${category}_selected_team`);
+    if (saved) return saved;
     return category === 'ADV' || category === 'STUDY' ? 'ALL' : config.teams[0]?.id || '';
   });
 
   // 방학과 학기 주차 선택을 완전히 분리하여 독립 관리 (기본값: 전체 주차 0)
   const [selectedWeekVacation, setSelectedWeekVacation] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem(`boaz_${category}_week_vacation`);
-      if (saved !== null && !isNaN(Number(saved))) return Number(saved);
-    } catch {}
+    const saved = readStorage(`boaz_${category}_week_vacation`);
+    if (saved !== null && !isNaN(Number(saved))) return Number(saved);
     return 0;
   });
   const [selectedWeekSemester, setSelectedWeekSemester] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem(`boaz_${category}_week_semester`);
-      if (saved !== null && !isNaN(Number(saved))) return Number(saved);
-    } catch {}
+    const saved = readStorage(`boaz_${category}_week_semester`);
+    if (saved !== null && !isNaN(Number(saved))) return Number(saved);
     return 0;
   });
   useEffect(() => {
@@ -619,21 +611,15 @@ export function InternalCategoryAttendancePage({
   };
 
   useEffect(() => {
-    try {
-      localStorage.setItem(`boaz_${category}_selected_team`, selectedTeamId);
-    } catch {}
+    writeStorage(`boaz_${category}_selected_team`, selectedTeamId);
   }, [category, selectedTeamId]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(`boaz_${category}_week_vacation`, String(selectedWeekVacation));
-    } catch {}
+    writeStorage(`boaz_${category}_week_vacation`, String(selectedWeekVacation));
   }, [category, selectedWeekVacation]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(`boaz_${category}_week_semester`, String(selectedWeekSemester));
-    } catch {}
+    writeStorage(`boaz_${category}_week_semester`, String(selectedWeekSemester));
   }, [category, selectedWeekSemester]);
 
   const [isPeekOpen, setIsPeekOpen] = useState(true);
@@ -768,10 +754,7 @@ export function InternalCategoryAttendancePage({
   const [showCreateAttendanceModal, setShowCreateAttendanceModal] = useState(false);
   const [showCreateAdvModal, setShowCreateAdvModal] = useState(false);
   const notifyCreated = (cohort: number, what: string) => {
-    setSubmitToast({
-      message: `${cohortLabelOf(cohortLabels, cohort)} 반기에 ${what}을 만들었습니다.`,
-      isError: false,
-    });
+    showToast(`${cohortLabelOf(cohortLabels, cohort)} 반기에 ${what}을 만들었습니다.`);
   };
 
   // 현재(진행 중) 주차 제출: 그 팀·주차의 상태값을 서버로 보내고, 성공하면 제출 완료로 바꾼다.
@@ -798,17 +781,13 @@ export function InternalCategoryAttendancePage({
       const result = await submitWeekAttendance(submission);
       onSubmitWeek?.(selectedTeam.id, selectedWeek, result.submittedAt);
       setEditingWeekKey(null);
-      setSubmitToast({
-        message: wasEditing
+      showToast(
+        wasEditing
           ? `${selectedWeek}주차 수정 내용이 제출되었습니다.`
           : `${selectedWeek}주차 출결이 제출되었습니다.`,
-        isError: false,
-      });
-    } catch {
-      setSubmitToast({
-        message: '출결을 제출하지 못했습니다. 잠시 후 다시 시도해 주세요.',
-        isError: true,
-      });
+      );
+    } catch (error) {
+      alertApiError(error);
     } finally {
       setIsSubmittingWeek(false);
     }
@@ -1205,6 +1184,9 @@ export function InternalCategoryAttendancePage({
   }
 
   const isAllSelected = selectedTeamId === 'ALL';
+  const [studyScoreView, setStudyScoreView] = useState<StudyScoreView>('ALL');
+  // 스터디의 '전체' 선택은 점수 현황 표다. 회차를 고르지 않으므로 주차 줄을 숨긴다.
+  const showStudyScore = category === 'STUDY' && isAllSelected;
   const shouldApplyTrackFilter = category !== 'ADV' || isAllSelected;
   const effectiveTrackFilter = shouldApplyTrackFilter ? selectedTrackFilter : 'ALL';
 
@@ -2438,6 +2420,41 @@ export function InternalCategoryAttendancePage({
     </div>
   );
 
+  // 스터디 점수 현황 항목(전체·멘멘 전체·일반 전체). 고르면 오른쪽에 점수 표가 나오고 주차 줄을 숨긴다.
+  const renderStudyScoreCard = (view: StudyScoreView) => {
+    const isSelected = showStudyScore && studyScoreView === view && isPeekOpen;
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setSelectedTeamId('ALL');
+          setStudyScoreView(view);
+          setIsPeekOpen(true);
+        }}
+        aria-pressed={isSelected}
+        className={`relative w-full text-left rounded-md border transition-all cursor-pointer p-4 group select-none ${
+          isSelected
+            ? 'bg-slate-100/80 border-slate-300 shadow-2xs'
+            : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-2xs'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h4 className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">
+            {STUDY_SCORE_VIEW_TITLES[view]}
+          </h4>
+          <ChevronRight
+            size={16}
+            className={`shrink-0 transition-transform ${
+              isSelected
+                ? 'text-slate-500 translate-x-0.5'
+                : 'text-slate-300 group-hover:text-slate-500'
+            }`}
+          />
+        </div>
+      </button>
+    );
+  };
+
   const renderStudyTeamCard = (team: TeamMeta) => {
     const isSelected = selectedTeamId === team.id && isPeekOpen;
 
@@ -2477,120 +2494,128 @@ export function InternalCategoryAttendancePage({
         ? filteredMatrixRows.length === 0
         : filteredAttendees.length === 0;
 
+  // 확장하면 머리 줄·버튼 줄을 숨기고 표 패널이 화면 위쪽까지 차지한다.
+  const isExpanded = isFullScreen && isPeekOpen;
+  const weekBar = (
+    <div className="relative flex items-center shrink-0 w-full pt-0.5 pb-2.5">
+      {/* Left Scroll Arrow Button */}
+      {canScrollLeft && (
+        <div className="absolute left-0 z-20 flex items-center h-full pr-4 bg-gradient-to-r from-slate-50 via-slate-50/90 to-transparent pointer-events-none">
+          <button
+            type="button"
+            onClick={() => handleScrollWeeks('left')}
+            className="pointer-events-auto w-6 h-6 rounded-full bg-white border border-slate-200 shadow-md flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors cursor-pointer"
+            title="이전 주차 보기"
+          >
+            <ChevronLeft size={13} />
+          </button>
+        </div>
+      )}
+
+      {/* Scrollable Buttons Container: 버튼 너비 및 테두리 완전 고정 */}
+      <div
+        ref={weekScrollRef}
+        onScroll={checkWeekScroll}
+        className="flex items-center gap-1.5 overflow-x-auto py-1 px-1 w-full flex-nowrap"
+      >
+        <button
+          type="button"
+          onClick={() => setSelectedWeek(0)}
+          className={`w-[74px] h-11 rounded-sm text-xs font-bold transition-colors cursor-pointer flex items-center justify-center shrink-0 select-none ${
+            selectedWeek === 0
+              ? BRAND_SELECTED
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 bg-white border border-slate-200/90 shadow-2xs'
+          }`}
+        >
+          <span>전체 주차</span>
+        </button>
+        {weekList.map((w) => {
+          const isActive = selectedWeek === w.weekNum;
+          const isWeekFuture = isFutureWeekNum(w.weekNum);
+          const isDisabledBeforeAdvTeamCreation =
+            category === 'ADV' && !isAllSelected && w.weekNum <= ADV_DIRECT_SELECT_LAST_WEEK;
+          return (
+            <button
+              key={w.id}
+              type="button"
+              onClick={() => handleSelectWeek(w.weekNum)}
+              disabled={isDisabledBeforeAdvTeamCreation}
+              title={
+                isDisabledBeforeAdvTeamCreation
+                  ? 'ADV 팀 개설 전 주차는 팀별 출결을 조회할 수 없습니다.'
+                  : undefined
+              }
+              className={`w-[58px] h-11 rounded-sm text-xs font-bold transition-colors flex flex-col items-center justify-center shrink-0 select-none ${
+                isDisabledBeforeAdvTeamCreation
+                  ? 'cursor-not-allowed border border-slate-200/60 bg-slate-100/60 text-slate-300'
+                  : isActive
+                    ? BRAND_SELECTED
+                    : isWeekFuture
+                      ? 'cursor-pointer text-slate-500 hover:text-slate-700 bg-slate-50/70 border border-slate-200/70'
+                      : 'cursor-pointer text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 bg-white border border-slate-200/90 shadow-2xs'
+              }`}
+            >
+              <span>{w.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Right Scroll Arrow Button */}
+      {canScrollRight && (
+        <div className="absolute right-0 z-20 flex items-center h-full pl-4 bg-gradient-to-l from-slate-50 via-slate-50/90 to-transparent pointer-events-none">
+          <button
+            type="button"
+            onClick={() => handleScrollWeeks('right')}
+            className="pointer-events-auto w-6 h-6 rounded-full bg-white border border-slate-200 shadow-md flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors cursor-pointer"
+            title="다음 주차 보기"
+          >
+            <ChevronRight size={13} />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="flex flex-col flex-1 h-full min-h-0 space-y-3 w-full">
       {/* ─── 1. Top Header & Global Actions ─── */}
-      <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 flex-wrap gap-3 shrink-0">
-        <div className="flex items-center gap-3.5">
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">{config.title}</h2>
+      {!isExpanded && (
+        <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 flex-wrap gap-3 shrink-0">
+          <div className="flex items-center gap-3.5">
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900">{config.title}</h2>
 
-          <SegmentedToggle
-            label="기간"
-            items={TERM_PERIOD_ITEMS}
-            value={termPeriod}
-            onChange={(period) => {
-              if (period === 'SEMESTER') {
-                handleSelectSemesterTab();
-                return;
-              }
-              setTermPeriod('VACATION');
-              setSelectedWeekVacation(0);
-            }}
-          />
-        </div>
-
-        {/* 활동 기수 (맨 오른쪽): 기수를 고르면 그 기수의 출결만 보인다 */}
-        <div className="flex items-center gap-2">
-          <CohortSelect
-            value={viewCohort}
-            cohorts={cohortOptions}
-            labels={cohortLabels}
-            onChange={handleChangeCohort}
-          />
-        </div>
-      </div>
-
-      {/* ─── 2. 주차 선택 토글 바 (수평 스크롤 & 위치 완전 고정) ─── */}
-      <div className="relative flex items-center shrink-0 w-full pt-0.5 pb-2.5">
-        {/* Left Scroll Arrow Button */}
-        {canScrollLeft && (
-          <div className="absolute left-0 z-20 flex items-center h-full pr-4 bg-gradient-to-r from-slate-50 via-slate-50/90 to-transparent pointer-events-none">
-            <button
-              type="button"
-              onClick={() => handleScrollWeeks('left')}
-              className="pointer-events-auto w-6 h-6 rounded-full bg-white border border-slate-200 shadow-md flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors cursor-pointer"
-              title="이전 주차 보기"
-            >
-              <ChevronLeft size={13} />
-            </button>
-          </div>
-        )}
-
-        {/* Scrollable Buttons Container: 버튼 너비 및 테두리 완전 고정 */}
-        <div
-          ref={weekScrollRef}
-          onScroll={checkWeekScroll}
-          className="flex items-center gap-1.5 overflow-x-auto py-1 px-1 w-full flex-nowrap"
-        >
-          <button
-            type="button"
-            onClick={() => setSelectedWeek(0)}
-            className={`w-[74px] h-11 rounded-sm text-xs font-bold transition-colors cursor-pointer flex items-center justify-center shrink-0 select-none ${
-              selectedWeek === 0
-                ? BRAND_SELECTED
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 bg-white border border-slate-200/90 shadow-2xs'
-            }`}
-          >
-            <span>전체 주차</span>
-          </button>
-          {weekList.map((w) => {
-            const isActive = selectedWeek === w.weekNum;
-            const isWeekFuture = isFutureWeekNum(w.weekNum);
-            const isDisabledBeforeAdvTeamCreation =
-              category === 'ADV' && !isAllSelected && w.weekNum <= ADV_DIRECT_SELECT_LAST_WEEK;
-            return (
-              <button
-                key={w.id}
-                type="button"
-                onClick={() => handleSelectWeek(w.weekNum)}
-                disabled={isDisabledBeforeAdvTeamCreation}
-                title={
-                  isDisabledBeforeAdvTeamCreation
-                    ? 'ADV 팀 개설 전 주차는 팀별 출결을 조회할 수 없습니다.'
-                    : undefined
+            <SegmentedToggle
+              label="기간"
+              items={TERM_PERIOD_ITEMS}
+              value={termPeriod}
+              onChange={(period) => {
+                if (period === 'SEMESTER') {
+                  handleSelectSemesterTab();
+                  return;
                 }
-                className={`w-[58px] h-11 rounded-sm text-xs font-bold transition-colors flex flex-col items-center justify-center shrink-0 select-none ${
-                  isDisabledBeforeAdvTeamCreation
-                    ? 'cursor-not-allowed border border-slate-200/60 bg-slate-100/60 text-slate-300'
-                    : isActive
-                      ? BRAND_SELECTED
-                      : isWeekFuture
-                        ? 'cursor-pointer text-slate-500 hover:text-slate-700 bg-slate-50/70 border border-slate-200/70'
-                        : 'cursor-pointer text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 bg-white border border-slate-200/90 shadow-2xs'
-                }`}
-              >
-                <span>{w.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Right Scroll Arrow Button */}
-        {canScrollRight && (
-          <div className="absolute right-0 z-20 flex items-center h-full pl-4 bg-gradient-to-l from-slate-50 via-slate-50/90 to-transparent pointer-events-none">
-            <button
-              type="button"
-              onClick={() => handleScrollWeeks('right')}
-              className="pointer-events-auto w-6 h-6 rounded-full bg-white border border-slate-200 shadow-md flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors cursor-pointer"
-              title="다음 주차 보기"
-            >
-              <ChevronRight size={13} />
-            </button>
+                setTermPeriod('VACATION');
+                setSelectedWeekVacation(0);
+              }}
+            />
           </div>
-        )}
-      </div>
 
-      {category === 'STUDY' && !isArchivedView && (
+          {/* 활동 기수 (맨 오른쪽): 기수를 고르면 그 기수의 출결만 보인다 */}
+          <div className="flex items-center gap-2">
+            <CohortSelect
+              value={viewCohort}
+              cohorts={cohortOptions}
+              labels={cohortLabels}
+              onChange={handleChangeCohort}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* ─── 2. 주차 선택 토글 바 (확장 중에는 표 패널 안에 둔다) ─── */}
+      {!showStudyScore && !isExpanded && weekBar}
+
+      {category === 'STUDY' && !isArchivedView && !isExpanded && (
         <div className="flex shrink-0 items-center justify-end px-1">
           <CreateButton
             label="스터디"
@@ -2600,7 +2625,7 @@ export function InternalCategoryAttendancePage({
         </div>
       )}
 
-      {category === 'SESSION' && !isArchivedView && (
+      {category === 'SESSION' && !isArchivedView && !isExpanded && (
         <div className="flex shrink-0 items-center justify-end px-1">
           <CreateButton
             label="BASE"
@@ -2610,7 +2635,7 @@ export function InternalCategoryAttendancePage({
         </div>
       )}
 
-      {category === 'ADV' && !isArchivedView && (
+      {category === 'ADV' && !isArchivedView && !isExpanded && (
         <div className="flex shrink-0 items-center justify-end px-1">
           <CreateButton
             label="ADV"
@@ -2740,6 +2765,7 @@ export function InternalCategoryAttendancePage({
               </div>
             ) : category === 'STUDY' ? (
               <div className="space-y-5">
+                {renderStudyScoreCard('ALL')}
                 {studyTeamGroups
                   .filter((group) => group.label !== '멘멘 스터디' || termPeriod === 'VACATION')
                   .map((group) => (
@@ -2747,35 +2773,10 @@ export function InternalCategoryAttendancePage({
                       <h3 className="px-1 text-xs font-bold text-slate-500 select-none">
                         {group.label}
                       </h3>
-                      {group.label === '일반 스터디' && (
-                        <div
-                          onClick={() => {
-                            setSelectedTeamId('ALL');
-                            setIsPeekOpen(true);
-                          }}
-                          className={`relative rounded-md border transition-all cursor-pointer p-4 group select-none ${
-                            isAllSelected && isPeekOpen
-                              ? 'bg-slate-100/80 border-slate-300 shadow-2xs'
-                              : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-2xs'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-3">
-                            <h4 className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">
-                              전체 스터디
-                            </h4>
-                            <ChevronRight
-                              size={16}
-                              className={`shrink-0 transition-transform ${
-                                isAllSelected && isPeekOpen
-                                  ? 'text-slate-500 translate-x-0.5'
-                                  : 'text-slate-300 group-hover:text-slate-500'
-                              }`}
-                            />
-                          </div>
-                        </div>
-                      )}
+                      {group.label === '일반 스터디' && renderStudyScoreCard('GENERAL')}
                       {group.label === '멘멘 스터디' ? (
                         <div className="space-y-4 pl-2">
+                          {renderStudyScoreCard('MENTORING')}
                           {mentoringStudyTrackGroups.map((trackGroup) => (
                             <div key={trackGroup.label} className="space-y-2">
                               <h4 className="px-1 text-xs font-bold text-slate-500 select-none">
@@ -2875,14 +2876,56 @@ export function InternalCategoryAttendancePage({
           </div>
         )}
 
-        {/* ─── RIGHT PANE: 인원 목록 & 활동 사진 (Side Peek Detail) ─── */}
-        {isPeekOpen && (
+        {isPeekOpen && showStudyScore && (
           <div
             style={{
               width: isFullScreen ? '100%' : `${100 - splitRatio}%`,
               minWidth: isFullScreen ? undefined : '340px',
             }}
-            className="rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-4 animate-in slide-in-from-right duration-150 min-w-0 flex-1 h-full overflow-y-auto"
+            // 확장·축소 때 key가 바뀌어 다시 그려지며, 확장은 가운데에서 커지고 분할은 오른쪽에서 들어온다.
+            key={isExpanded ? 'expanded' : 'split'}
+            className={`rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-4 animate-in motion-reduce:animate-none ${
+              isExpanded ? 'zoom-in-95 fade-in duration-200' : 'slide-in-from-right duration-150'
+            } min-w-0 flex-1 h-full overflow-y-auto overscroll-x-none`}
+          >
+            <div className="flex items-center justify-between gap-4 pb-3 border-b border-slate-100">
+              <h3 className="min-w-0 truncate text-xl sm:text-2xl font-bold text-slate-950 tracking-tight leading-snug">
+                {STUDY_SCORE_VIEW_TITLES[studyScoreView]}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsFullScreen(!isFullScreen)}
+                className="p-1.5 rounded-sm text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer hidden sm:flex items-center"
+                aria-label={isFullScreen ? '분할 뷰로 축소' : '전체 화면으로 확장'}
+              >
+                {isFullScreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+              </button>
+            </div>
+            <StudyScoreSummary
+              view={studyScoreView}
+              semester={viewSemester?.semester}
+              period={scorePeriod}
+              cohort={viewCohort}
+              refreshKey={attendance}
+              reservedPx={
+                isExpanded ? STUDY_SCORE_EXPANDED_RESERVED_PX : STUDY_SCORE_SPLIT_RESERVED_PX
+              }
+            />
+          </div>
+        )}
+
+        {/* ─── RIGHT PANE: 인원 목록 & 활동 사진 (Side Peek Detail) ─── */}
+        {isPeekOpen && !showStudyScore && (
+          <div
+            style={{
+              width: isFullScreen ? '100%' : `${100 - splitRatio}%`,
+              minWidth: isFullScreen ? undefined : '340px',
+            }}
+            // 확장·축소 때 key가 바뀌어 다시 그려지며, 확장은 가운데에서 커지고 분할은 오른쪽에서 들어온다.
+            key={isExpanded ? 'expanded' : 'split'}
+            className={`rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-4 animate-in motion-reduce:animate-none ${
+              isExpanded ? 'zoom-in-95 fade-in duration-200' : 'slide-in-from-right duration-150'
+            } min-w-0 flex-1 h-full overflow-y-auto overscroll-x-none`}
           >
             {/* Peek Detail Header */}
             <div className="flex items-center justify-between gap-4 pb-3 border-b border-slate-100">
@@ -2903,6 +2946,7 @@ export function InternalCategoryAttendancePage({
                 </button>
               </div>
             </div>
+            {isExpanded && weekBar}
 
             {/* Photo Section: 원래처럼 사진만 깔끔하게 노출 */}
             {(() => {
@@ -3154,7 +3198,9 @@ export function InternalCategoryAttendancePage({
               <div className="rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
                 <ScrollTableBox
                   className="select-none relative"
-                  reservedPx={INTERNAL_TABLE_RESERVED_PX}
+                  reservedPx={
+                    INTERNAL_TABLE_RESERVED_PX - (isExpanded ? EXPANDED_SAVED_PX - WEEK_BAR_PX : 0)
+                  }
                 >
                   {category === 'STUDY' ? (
                     isAllSelected ? (
@@ -4528,22 +4574,7 @@ export function InternalCategoryAttendancePage({
         )}
       </div>
 
-      {submitToast && (
-        <div
-          key={submitToast.isError ? 'error' : 'success'}
-          role={submitToast.isError ? 'alert' : 'status'}
-          className={`fixed right-6 top-20 z-70 flex max-w-sm items-center gap-2 rounded-md border px-4 py-3 text-sm font-normal shadow-xl ${
-            submitToast.isError
-              ? 'border-slate-200 bg-white text-red-600'
-              : 'border-slate-700 bg-slate-900 text-white'
-          }`}
-        >
-          {!submitToast.isError && (
-            <Check size={15} strokeWidth={2.5} className="shrink-0 text-white" aria-hidden="true" />
-          )}
-          <span>{submitToast.message}</span>
-        </div>
-      )}
+      {toastNode}
 
       {/* ─── Modal: BASE 출결 생성 (트랙 선택 → DB 회원 선택) ─── */}
       {showCreateAttendanceModal && category === 'SESSION' && (

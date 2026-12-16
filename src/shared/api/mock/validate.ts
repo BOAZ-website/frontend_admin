@@ -6,7 +6,7 @@ import { ApiError } from './router';
 
 export type Body = Readonly<Record<string, unknown>>;
 
-const badRequest = (message: string) => new ApiError(400, 'BAD_REQUEST', message);
+const badRequest = (message: string) => new ApiError(400, 'INVALID_INPUT_VALUE', message);
 
 export function readBody(body: unknown): Body {
   if (body === undefined || body === null) return {};

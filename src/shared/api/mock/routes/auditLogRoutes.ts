@@ -19,7 +19,7 @@ import { ApiError, type MockRoute } from '../router';
 import { requireAny } from './adminAccountRoutes';
 
 const MAX_PAGE_SIZE = 200;
-const badRequest = (message: string) => new ApiError(400, 'BAD_REQUEST', message);
+const badRequest = (message: string) => new ApiError(400, 'INVALID_INPUT_VALUE', message);
 
 const positiveInt = (value: string | null, key: string): number | undefined => {
   if (value === null || value === '') return undefined;

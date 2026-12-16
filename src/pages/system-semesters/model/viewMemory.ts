@@ -31,7 +31,14 @@ export const loadSelectedSeasonId = (): number | null => {
 export const saveSelectedSeasonId = (id: number | null) =>
   write(SELECTED_SEASON_KEY, id === null ? null : String(id));
 
-/** 마지막으로 연 탭 id. 그 반기에 없는 탭이면 화면이 일정 탭으로 돌린다. */
-export const loadSemesterTab = (): string | null => read(TAB_KEY);
+/**
+ * 그 반기에서 마지막으로 연 탭 id. 다른 반기에서 연 탭이면 null이라, 반기를 바꾸면 그 반기의 첫 탭부터 연다.
+ * 값은 `반기id:탭id`로 둔다.
+ */
+export const loadSemesterTab = (seasonId: number): string | null => {
+  const [savedId, tab] = (read(TAB_KEY) ?? '').split(':');
+  return savedId === String(seasonId) && tab ? tab : null;
+};
 
-export const saveSemesterTab = (tab: string) => write(TAB_KEY, tab);
+export const saveSemesterTab = (seasonId: number, tab: string) =>
+  write(TAB_KEY, `${seasonId}:${tab}`);

@@ -3,7 +3,7 @@ import { Camera } from 'lucide-react';
 
 import { createArchive, deleteArchive, updateArchive } from '@/entities/archive/api/archiveApi';
 import type { ArchiveItem } from '@/entities/archive/model/types';
-import { ApiError } from '@/shared/api/client';
+import { isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { isoDateOf } from '@/shared/lib/date';
 import { DatePickerField } from '@/shared/ui/DatePickerField';
@@ -131,7 +131,7 @@ export function ArchiveEditorDialog({
       onDone(`${config.label}가 저장되었습니다.`);
     } catch (error) {
       alertApiError(error);
-      if (error instanceof ApiError && error.code === 'TIMEOUT') {
+      if (isApiError(error, { code: 'TIMEOUT' })) {
         onResultUnknown();
         return;
       }
@@ -147,7 +147,7 @@ export function ArchiveEditorDialog({
       onDone(`${config.label}가 삭제되었습니다.`);
     } catch (error) {
       alertApiError(error);
-      if (error instanceof ApiError && error.code === 'TIMEOUT') {
+      if (isApiError(error, { code: 'TIMEOUT' })) {
         onResultUnknown();
         return;
       }

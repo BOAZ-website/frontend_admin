@@ -227,6 +227,8 @@ CREATE TABLE teams (
   period      TEXT NOT NULL CHECK (period IN ('방학', '학기')),
   kind        TEXT NOT NULL DEFAULT 'GENERAL' CHECK (kind IN ('GENERAL', 'MENTORING')),
   description TEXT NOT NULL DEFAULT '',
+  -- 스터디 계획서의 총 회차(백엔드 activity_group.planned_sessions). 출석률 분모다. NULL이면 기간 최소 회차(방학 7·학기 10)로 본다.
+  planned_sessions INTEGER CHECK (planned_sessions IS NULL OR planned_sessions > 0),
   created_at  TEXT NOT NULL,
   UNIQUE (cohort, track, team_name),                        -- 기존 기수 키 중복 방지
   CHECK (group_type = 'STUDY' OR kind = 'GENERAL')          -- 멘멘은 스터디에만 있다
@@ -245,6 +247,8 @@ CREATE TABLE team_members (
   member_id  TEXT REFERENCES members (id),
   user_id    TEXT REFERENCES users (id),                    -- 기존 시드 호환용, 이후 member_id 사용
   sort_order INTEGER NOT NULL DEFAULT 0,
+  -- 멘멘 스터디 멘토 여부. 점수 현황 표에서 이름 칸을 노란 바탕으로 보인다. 백엔드 응답에는 아직 없는 값이다.
+  is_mentor  INTEGER NOT NULL DEFAULT 0 CHECK (is_mentor IN (0, 1)),
   UNIQUE (team_id, user_id)
 );
 
@@ -323,10 +327,12 @@ CREATE VIEW team_semesters AS
 
 -- 출결 점수 규칙 버전. 점수 기준이 바뀔 때 새 버전을 만들고 적용 기간으로 사용할 버전을 고른다.
 -- 전체에서 ACTIVE 규칙은 하나뿐이다. term은 기존 API 호환용 값이다.
+-- 백엔드 score_rule_set에는 반기 칸이 없고 반기가 규칙을 가리키므로(activity_season.score_rule_set_id) term에 외래 키를 두지 않는다.
+-- 외래 키가 있으면 규칙이 가리키는 진행 예정 반기를 지울 수 없다(ATT-83).
 CREATE TABLE score_rules (
   id                        TEXT PRIMARY KEY,
   version                   INTEGER NOT NULL,
-  term                      INTEGER NOT NULL REFERENCES activity_season (id) CHECK (term > 0),
+  term                      INTEGER NOT NULL CHECK (term > 0),
   name                      TEXT    NOT NULL,
   start_date                TEXT    NOT NULL,
   end_date                  TEXT,

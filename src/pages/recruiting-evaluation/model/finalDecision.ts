@@ -2,7 +2,7 @@
  * 지원자별 최종 판정 변경(GROUP-08, REC-ADMIN-18). 서류 평가 목록의 행에서 고르고 저장한다.
  * 기수 전체 확정·확정 후 잠금은 백엔드 API가 없어 다루지 않는다.
  */
-import { ApiError } from '@/shared/api/apiError';
+import { isApiError } from '@/shared/api/apiError';
 
 import type { ApplicationStatus, EvaluationDecision } from './types';
 
@@ -25,7 +25,7 @@ export function finalDecisionFailureNoticeOf(
   error: unknown,
   applicantStatus: ApplicationStatus,
 ): FinalDecisionFailureNotice {
-  const code = error instanceof ApiError ? error.code : null;
+  const code = isApiError(error) ? error.code : null;
   if (code === 'ACCESS_DENIED') {
     return { message: '최종 판정을 변경할 권한이 없습니다.' };
   }

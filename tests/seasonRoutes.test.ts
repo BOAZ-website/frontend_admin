@@ -308,6 +308,31 @@ test('ATT-04 실패: 진행 반기는 409 SEASON_NOT_DRAFT, 팀장 입력 시작
   assert.equal(data<SeasonDetail>('GET', `${BASE}/seasons/${id}`).adv_leader_entry_from_week_no, 4);
 });
 
+test('ATT-04: 진행 예정 반기의 BASE 부문별 활동 요일은 세 부문을 통째로 바꾸고, 빠지거나 겹치면 400', async () => {
+  const { call, create, data } = await setup();
+  const { id } = create();
+  const patch = (body: Record<string, unknown>) => call('PATCH', `${BASE}/seasons/${id}`, body);
+  const weekdays = [
+    { track: 'VISUALIZATION', day_of_week: 'TUESDAY' },
+    { track: 'ENGINEERING', day_of_week: 'WEDNESDAY' },
+    { track: 'ANALYSIS', day_of_week: 'FRIDAY' },
+  ];
+  patch({ base_weekdays: weekdays });
+  const saved = data<SeasonDetail>('GET', `${BASE}/seasons/${id}`).base_weekdays;
+  assert.deepEqual(
+    [...saved].sort((a, b) => a.track.localeCompare(b.track)),
+    [...weekdays].sort((a, b) => a.track.localeCompare(b.track)),
+  );
+  expectApiError(() => patch({ base_weekdays: weekdays.slice(0, 2) }), 400, 'INVALID_INPUT_VALUE');
+  expectApiError(
+    () => patch({ base_weekdays: [...weekdays.slice(0, 2), { ...weekdays[0] }] }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+  // 실패한 요청은 저장된 요일을 바꾸지 않는다.
+  assert.equal(data<SeasonDetail>('GET', `${BASE}/seasons/${id}`).base_weekdays.length, 3);
+});
+
 test('ATT-09: 휴강은 반기 전체 4주까지이고, dry_run은 저장하지 않으며 감사 기록도 남기지 않는다', async () => {
   const { data, call, weeksOf, db } = await setup();
   const weeks = weeksOf(27);
@@ -409,6 +434,20 @@ test('ATT-83: 진행 예정 반기는 지울 수 있고 같은 이름으로 다�
   expectApiError(() => call('GET', `${BASE}/seasons/${id}`), 404, 'SEASON_NOT_FOUND');
   create();
   expectApiError(() => call('DELETE', `${BASE}/seasons/27`), 409, 'SEASON_NOT_DELETABLE');
+});
+
+test('ATT-83: 점수 규칙이 term으로 가리키는 진행 예정 반기도 지우고, 점수 규칙 버전은 남긴다', async () => {
+  const { data, db, create } = await setup();
+  const { id } = create();
+  // 개발용 시드(seed-dev.sql)의 rule-28처럼 예정 반기를 term으로 가리키는 점수 규칙 버전.
+  execute(
+    db,
+    `INSERT INTO score_rules (id, version, term, name, start_date, status, created_by)
+     VALUES ('rule-next', 99, ?, 'Version 99', '2027-01-01', 'SCHEDULED', '28기 대표진')`,
+    [id],
+  );
+  data('DELETE', `${BASE}/seasons/${id}`);
+  assert.equal(queryAll(db, "SELECT 1 FROM score_rules WHERE id = 'rule-next'").length, 1);
 });
 
 test('ATT-18·19·21·22: 명단 추가·병행 수정·취소는 행마다 하고, version이 다르면 409', async () => {
@@ -561,4 +600,14 @@ test('ATT-21: 스터디 그룹 소속만으로는 구분 변경을 막지 않고
     409,
     'ENROLLMENT_IN_USE',
   );
+});
+
+test('ATT-12: 점수 규칙 버전 목록은 만든 날짜 내림차순(최신 먼저)이다', async () => {
+  const { data } = await setup();
+  const { rule_sets: ruleSets } = data<{ rule_sets: { name: string; created_at: string }[] }>(
+    'GET',
+    `${BASE}/score-rule-sets`,
+  );
+  const createdAts = ruleSets.map((rule) => rule.created_at);
+  assert.deepEqual(createdAts, [...createdAts].sort().reverse());
 });

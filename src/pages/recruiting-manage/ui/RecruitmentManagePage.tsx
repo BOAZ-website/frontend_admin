@@ -9,7 +9,7 @@ import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
 import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
 import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
-import { Toast, type ToastMessage } from '@/shared/ui/Toast';
+import { useToast } from '@/shared/ui/useToast';
 
 import { NotificationsTab } from './NotificationsTab';
 import { PostsTab } from './PostsTab';
@@ -140,11 +140,7 @@ export function RecruitmentManagePage({
   // 알림 문구 초안. 저장하지 않은 편집은 다른 탭에 다녀와도 남는다(null이면 저장된 양식을 쓴다).
   const [notifyDraft, setNotifyDraft] = useState<string | null>(null);
   const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
-
-  function showToast(message: string) {
-    setToast({ id: Date.now(), message, tone: 'success' });
-  }
+  const { showToast, toastNode } = useToast();
 
   function handleDownloadTrackCsv(track: TrackType) {
     if (csvQuestions === null) return;
@@ -261,7 +257,7 @@ export function RecruitmentManagePage({
 
   return (
     <div className="space-y-6 w-full">
-      <Toast toast={toast} onClose={() => setToast(null)} />
+      {toastNode}
 
       {activeTab === 'posts' && <PostsTab state={recruitmentsState} onToast={showToast} />}
 

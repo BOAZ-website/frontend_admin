@@ -647,6 +647,7 @@ const UPDATE_KEYS = [
   'adv_leader_entry_from_week_no',
   'score_rule_set_id',
   'periods',
+  'base_weekdays',
 ];
 
 export const seasonRoutes: MockRoute[] = [
@@ -772,7 +773,7 @@ export const seasonRoutes: MockRoute[] = [
     method: 'PATCH',
     pattern: `${BASE}/seasons/:seasonId`,
     summary:
-      'ATT-04 진행 예정(DRAFT) 반기 수정. 보낸 칸만 바꾼다. 기간을 바꾸면 같은 달력 주의 주차 id·휴강을 그대로 두고 주차를 다시 만든다',
+      'ATT-04 진행 예정(DRAFT) 반기 수정. 보낸 칸만 바꾼다(BASE 부문별 활동 요일은 세 부문을 통째로). 기간을 바꾸면 같은 달력 주의 주차 id·휴강을 그대로 두고 주차를 다시 만든다',
     audit: seasonAudit('SEMESTER_UPDATE', {
       detail: ({ body }) => ({ fields: Object.keys(readBody(body)) }),
     }),
@@ -832,7 +833,20 @@ export const seasonRoutes: MockRoute[] = [
         throw invalid('adv_leader_entry_from_week_no는 1 이상의 ADV 주차 번호여야 합니다.');
       }
 
+      // 보내면 세 부문을 통째로 바꾼다(ATT-04). 검사는 저장 전에 한다.
+      const baseWeekdays = 'base_weekdays' in input ? baseWeekdaysOf(input.base_weekdays) : null;
+
       plan?.apply();
+      if (baseWeekdays) {
+        execute(db, 'DELETE FROM season_base_weekday WHERE activity_season_id = ?', [id]);
+        baseWeekdays.forEach(({ track, day_of_week }) =>
+          execute(
+            db,
+            'INSERT INTO season_base_weekday (activity_season_id, track, day_of_week) VALUES (?, ?, ?)',
+            [id, track, day_of_week],
+          ),
+        );
+      }
       execute(
         db,
         `UPDATE activity_season SET name = ?, year = ?, half = ?,
@@ -1047,7 +1061,7 @@ export const seasonRoutes: MockRoute[] = [
       const seasons = listSeasonRows(db);
       const ruleSets = queryAll<{ id: number; name: string; created_at: string }>(
         db,
-        'SELECT rowid AS id, name, COALESCE(activated_at, start_date) AS created_at FROM score_rules ORDER BY rowid DESC',
+        'SELECT rowid AS id, name, COALESCE(activated_at, start_date) AS created_at FROM score_rules ORDER BY created_at DESC, rowid DESC',
       ).map((rule) => {
         const users = seasons.filter((season) => season.score_rule_set_id === rule.id);
         return {

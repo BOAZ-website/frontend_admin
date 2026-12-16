@@ -24,6 +24,7 @@ import {
   voidWeekOptionsOf,
   weekRangeText,
   withVoidWeek,
+  withStart,
 } from '../src/pages/system-semesters/model/scheduleForm';
 import { commonWeeksOf } from '../src/entities/cohort/model/schedule';
 import { monthDayOf } from '../src/shared/lib/date';
@@ -160,14 +161,17 @@ test('일정 입력 오류는 칸별로 나온다: 비운 기간, 뒤바뀐 날�
 });
 
 test('반기 이름 오류: 형식이 틀리면 형식 안내, 이미 있으면 중복 안내, 맞으면 없다', () => {
-  assert.equal(semesterNameError('', []), '26-2처럼 입력하세요');
-  assert.equal(semesterNameError('26-3', []), '26-2처럼 입력하세요');
+  assert.equal(semesterNameError('', []), '26-1 또는 26-2 형식으로 입력하세요');
+  assert.equal(semesterNameError('26-3', []), '26-1 또는 26-2 형식으로 입력하세요');
   assert.equal(semesterNameError('26-2', ['26-2']), '이미 있는 반기 이름입니다');
   assert.equal(semesterNameError('27-1', ['26-2']), undefined);
 });
 
 test('칸 오류는 손댄 칸만 보이고, 버튼을 누른 뒤에는 모두 보인다', () => {
-  const errors = { name: '26-2처럼 입력하세요', vacation: '시작일과 종료일을 입력하세요' };
+  const errors = {
+    name: '26-1 또는 26-2 형식으로 입력하세요',
+    vacation: '시작일과 종료일을 입력하세요',
+  };
 
   assert.deepEqual(shownFieldErrors(errors, new Set(), false), {});
   assert.deepEqual(shownFieldErrors(errors, new Set(['vacation']), false), {
@@ -522,4 +526,18 @@ test('방학 스터디는 방학과 학기 사이 쉬는 주와 학기 1주차�
     '2026-08-31',
   ]);
   assert.equal(dates.STUDY_TERM[1], '2026-09-07');
+});
+
+test('withStart sets BASE and ADV to the same date and leaves study starts alone', () => {
+  const starts = { BASE: '', ADV: '2027-01-11', STUDY_VACATION: '2027-01-04', STUDY_TERM: '' };
+  assert.deepEqual(withStart(starts, 'BASE', '2027-01-04'), {
+    BASE: '2027-01-04',
+    ADV: '2027-01-04',
+    STUDY_VACATION: '2027-01-04',
+    STUDY_TERM: '',
+  });
+  assert.deepEqual(withStart(starts, 'STUDY_TERM', '2027-03-03'), {
+    ...starts,
+    STUDY_TERM: '2027-03-03',
+  });
 });

@@ -131,7 +131,7 @@ test('출결 입력 권한이 없는 운영진은 403, 로그인하지 않았으
   expectApiError(() => saveStudy('study_c', OPEN_WEEK), 403, 'ACCESS_DENIED');
 
   clearSession(db);
-  expectApiError(() => saveStudy('study_c', OPEN_WEEK), 401, 'UNAUTHORIZED');
+  expectApiError(() => saveStudy('study_c', OPEN_WEEK), 401, 'TOKEN_NOT_FOUND');
 });
 
 test('ADV 팀장은 반기의 팀장 입력 시작 주차부터 입력한다(기본 4주차)', async () => {

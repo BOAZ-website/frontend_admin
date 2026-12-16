@@ -78,7 +78,11 @@ function weekNumsOf(body: Readonly<Record<string, unknown>>): number[] | undefin
     !Array.isArray(value) ||
     value.some((item) => !Number.isInteger(item) || item < 1 || item > 16)
   ) {
-    throw new ApiError(400, 'BAD_REQUEST', 'weekNums 값은 1~16 주차 번호 배열이어야 합니다.');
+    throw new ApiError(
+      400,
+      'INVALID_INPUT_VALUE',
+      'weekNums 값은 1~16 주차 번호 배열이어야 합니다.',
+    );
   }
   return [...new Set(value as number[])].sort((a, b) => a - b);
 }
@@ -169,7 +173,7 @@ function createAdvTeam({ db, body }: MockRequest) {
   assertTrack(db, track);
   assertLeaderInMembers(leaderId, memberIds);
   if (memberIds.length === 0)
-    throw new ApiError(400, 'BAD_REQUEST', '팀원을 한 명 이상 선택해 주세요.');
+    throw new ApiError(400, 'INVALID_INPUT_VALUE', '팀원을 한 명 이상 선택해 주세요.');
   if (teamName) assertUniqueTeamName(db, semesterCohort, track, teamName);
 
   const members = resolveUsers(db, memberIds, semesterCohort);
@@ -325,7 +329,7 @@ function teamRoutesFor(group: TeamGroup): MockRoute[] {
         const teamName = optionalString(input, 'teamName');
         const studyName = optionalString(input, 'studyName');
         if (teamName !== undefined) {
-          if (!teamName) throw new ApiError(400, 'BAD_REQUEST', '팀 이름을 입력해 주세요.');
+          if (!teamName) throw new ApiError(400, 'INVALID_INPUT_VALUE', '팀 이름을 입력해 주세요.');
           assertUniqueTeamName(
             db,
             resolveSemester(db, team.semester).cohort,

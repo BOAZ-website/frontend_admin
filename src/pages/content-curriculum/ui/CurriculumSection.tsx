@@ -8,14 +8,14 @@ import {
 } from '@/entities/curriculum/api/curriculumApi';
 import type { Curriculum, CurriculumTrack } from '@/entities/curriculum/model/types';
 import { getCurrentTrackLabel } from '@/entities/track/model/track';
-import { ApiError } from '@/shared/api/client';
+import { isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
 import { FIELD_INPUT, PILL_BTN, PILL_DANGER, PILL_OUTLINE } from '@/shared/ui/systemStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { UnderlineTabs } from '@/shared/ui/tabs/UnderlineTabs';
-import { Toast, type ToastMessage } from '@/shared/ui/Toast';
+import { useToast } from '@/shared/ui/useToast';
 
 import {
   stepsFromTitles,
@@ -68,7 +68,7 @@ export function CurriculumSection() {
    */
   const [baseLastWeek, setBaseLastWeek] = useState(BASE_SESSION_MAX_STEP);
   const [isSaving, setIsSaving] = useState(false);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const { showToast, toastNode } = useToast();
 
   const shown =
     (curriculum.isLoading || curriculum.error) && saved?.track === track
@@ -165,10 +165,10 @@ export function CurriculumSection() {
       setSaved({ track, value });
       closeEditor();
       curriculum.reload();
-      setToast({ id: Date.now(), message, tone: 'success' });
+      showToast(message);
     } catch (error) {
       alertApiError(error);
-      if (error instanceof ApiError && STALE_ERROR_CODES.has(error.code)) {
+      if (isApiError(error) && STALE_ERROR_CODES.has(error.code)) {
         setSaved(null);
         closeEditor();
         curriculum.reload();
@@ -354,7 +354,7 @@ export function CurriculumSection() {
         ))}
       </div>
 
-      <Toast toast={toast} onClose={() => setToast(null)} />
+      {toastNode}
     </div>
   );
 }

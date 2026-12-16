@@ -37,6 +37,11 @@ interface DatePickerFieldProps {
   /** 달력을 입력칸 오른쪽 끝에 맞춰 연다. 칸이 창 오른쪽 끝에 붙어 있을 때 쓴다. */
   alignRight?: boolean;
   /**
+   * 입력과 달력 열기를 막는다. 저장하는 동안 쓴다. 칸 모양은 그대로 둬 짧은 저장에 깜빡이지 않게 한다
+   * (입력칸이 글자를 따로 들고 있어, 막지 않으면 저장 중 친 날짜가 화면에만 남는다).
+   */
+  disabled?: boolean;
+  /**
    * 입력칸 글자가 날짜로 맞는지(비었거나 올바른 날짜면 true). 글자가 틀리면 onChange는 ''를 받으므로,
    * 비운 것과 잘못 친 것을 나눠야 하는 화면(저장을 막을 화면)이 쓴다.
    * 사용자가 칸에 치거나 달력에서 고를 때만 알린다. 부모가 value를 바꿔 글자가 바뀔 때는 알리지 않으므로,
@@ -62,6 +67,7 @@ export function DatePickerField({
   max,
   errorId,
   alignRight = false,
+  disabled = false,
   onValidityChange,
 }: DatePickerFieldProps) {
   const [text, setText] = useState(value);
@@ -115,6 +121,7 @@ export function DatePickerField({
             autoComplete="off"
             value={text}
             onChange={(event) => handleTextChange(event.target.value)}
+            disabled={disabled}
             placeholder="yyyy-mm-dd"
             maxLength={ISO_DATE_LENGTH}
             aria-label={ariaLabel}
@@ -127,6 +134,7 @@ export function DatePickerField({
             <button
               type="button"
               aria-label={`${ariaLabel} 달력 열기`}
+              disabled={disabled}
               className="absolute right-1 top-1/2 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
             >
               <Calendar size={16} aria-hidden="true" />
