@@ -9,7 +9,9 @@ import {
 import type { AdminAccount } from '@/entities/admin-account/model/types';
 import type { ClubMember } from '@/entities/club-member/model/types';
 import { useClubMembers } from '@/entities/club-member/model/useClubMembers';
+import { PASSWORD_HINT, validatePassword } from '@/shared/lib/inputFormat';
 import { useDialogKeyboard } from '@/shared/lib/useDialogKeyboard';
+import { FIELD_HINT, FieldError } from '@/shared/ui/field/FieldError';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import {
@@ -131,6 +133,7 @@ export function CredentialIssueModal({
   /** 아이디 칸에 쓴 글자. null이면 아직 고치지 않은 것이고, 운영진을 고른 경우 그 사람의 아이디를 보여 준다. */
   const [username, setUsername] = useState<string | null>(null);
   const [password, setPassword] = useState('');
+  const [passwordError, setPasswordError] = useState<string>();
   /** 팀장 체크. 고르지 않았으면(null) 고른 운영진의 지금 값을 따른다. */
   const [isTeamLeadChoice, setIsTeamLeadChoice] = useState<boolean | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -195,6 +198,7 @@ export function CredentialIssueModal({
   const resetPasswordChoice = () => {
     setUsername(null);
     setPassword('');
+    setPasswordError(undefined);
     setIsTeamLeadChoice(null);
   };
 
@@ -272,6 +276,13 @@ export function CredentialIssueModal({
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!canSave || !selected) return;
+    // 운영진을 옮기면서 비밀번호를 비워 둔 것은 "바꾸지 않음"이라 검사하지 않는다. 입력했다면 앞뒤 공백도 그대로 검사한다.
+    const invalidPassword = password ? validatePassword(password) : null;
+    if (invalidPassword) {
+      setPasswordError(invalidPassword);
+      document.getElementById('issue-password')?.focus();
+      return;
+    }
     // 이름을 직접 써서 운영진을 정한 경우처럼 아직 묻지 않았으면 여기서 묻는다.
     if (
       isTeamChanged &&
@@ -386,7 +397,7 @@ export function CredentialIssueModal({
                     aria-describedby={
                       nameProblem && visibleCandidates.length === 0 ? 'issue-name-help' : undefined
                     }
-                    className={FIELD_INPUT}
+                    className={`${FIELD_INPUT} ${nameProblem !== null ? 'border-red-600!' : ''}`}
                   />
                 </div>
                 {/* 기수·부문도 직접 써서 목록을 거른다. 이름만으로 사람이 정해져 칸이 비어 있으면
@@ -403,7 +414,7 @@ export function CredentialIssueModal({
                     inputMode="numeric"
                     autoComplete="off"
                     aria-invalid={isTermInvalid}
-                    className={`${FIELD_INPUT} tabular-nums ${selected ? 'placeholder:text-slate-900' : ''}`}
+                    className={`${FIELD_INPUT} tabular-nums ${selected ? 'placeholder:text-slate-900' : ''} ${isTermInvalid ? 'border-red-600!' : ''}`}
                   />
                 </div>
                 <div className="min-w-0">
@@ -509,12 +520,21 @@ export function CredentialIssueModal({
                   id="issue-password"
                   type="text"
                   value={password}
-                  onChange={(event) => setPassword(event.target.value)}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    setPasswordError(undefined);
+                  }}
                   placeholder="입력"
                   autoComplete="off"
                   spellCheck={false}
-                  className={`${FIELD_INPUT} font-mono`}
+                  aria-invalid={Boolean(passwordError)}
+                  aria-describedby="issue-password-hint issue-password-error"
+                  className={`${FIELD_INPUT} font-mono ${passwordError ? 'border-red-600!' : ''}`}
                 />
+                <p id="issue-password-hint" className={FIELD_HINT}>
+                  {PASSWORD_HINT}
+                </p>
+                <FieldError id="issue-password-error" error={passwordError} />
               </div>
             </div>
           </div>

@@ -14,6 +14,8 @@ const COHORT_PATTERN = /^\d+$/;
 
 export const PASSWORD_ERROR =
   '비밀번호는 8자 이상이며 영문, 숫자, 특수문자(!@#$%^&*)를 각 1개 이상 포함해야 합니다.';
+/** 새 비밀번호 칸 아래에 늘 보이는 규칙 안내(오류 문구 `PASSWORD_ERROR`의 짧은 말). */
+export const PASSWORD_HINT = '새 비밀번호는 8자 이상, 영문·숫자·특수문자(!@#$%^&*) 포함';
 export const EMAIL_ERROR = '이메일은 name@example.com 형식으로 입력해 주세요.';
 export const PHONE_ERROR = '전화번호 형식이 올바르지 않습니다. (예: 01012345678)';
 export const COHORT_ERROR = '기수는 1 이상의 숫자로 입력해 주세요. 예: 28';
