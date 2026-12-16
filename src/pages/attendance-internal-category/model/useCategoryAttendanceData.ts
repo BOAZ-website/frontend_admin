@@ -77,6 +77,8 @@ export interface CategoryAttendanceData {
   semesterByCohort: Record<number, SemesterDto>;
   changeAttendance: (change: AttendanceChange) => void;
   reloadAfterSubmit: () => void;
+  /** 읽기에 실패했을 때 이 화면의 데이터만 다시 읽는다(다른 화면 데이터는 건드리지 않음). */
+  retry: () => void;
   removeMember: (teamId: string, memberId: string) => Promise<void>;
   /** 팀 삭제. 성공하면 true, 실패하면 사유를 알리고 false. */
   removeTeam: (teamId: string) => Promise<boolean>;
@@ -211,6 +213,11 @@ export function useCategoryAttendanceData(
     onChanged?.();
   }, [onChanged]);
 
+  const retry = useCallback(() => {
+    setState((prev) => ({ ...prev, status: 'loading', error: null }));
+    setVersion((value) => value + 1);
+  }, []);
+
   const { source } = state;
   const view = useMemo(() => {
     const own = splitTeamList(source.own);
@@ -278,6 +285,7 @@ export function useCategoryAttendanceData(
     semesterByCohort: source.semesterByCohort,
     changeAttendance,
     reloadAfterSubmit: reload,
+    retry,
     removeMember: (teamId, memberId) =>
       removeTeamMember(group, teamId, memberId).then(reload).catch(alertApiError),
     removeTeam: (teamId) =>

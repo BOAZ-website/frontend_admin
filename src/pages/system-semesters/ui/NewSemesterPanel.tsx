@@ -1,5 +1,5 @@
 import type { SeasonInput } from '@/entities/cohort/model/season';
-import { MAX_VOID_WEEKS_BEFORE_CONFIRM } from '@/entities/cohort/model/schedule';
+import { MAX_VOID_WEEKS } from '@/entities/cohort/model/schedule';
 import { useScoreRuleSets } from '@/entities/cohort/model/useScoreRuleSets';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import {
@@ -142,7 +142,7 @@ export function NewSemesterPanel({ onCancel, isDraftUnsaved, ...options }: NewSe
         form={form.draftForm}
         onChange={form.handleChangeSchedule}
         isReadOnly={form.isSaving}
-        voidWeekLimit={MAX_VOID_WEEKS_BEFORE_CONFIRM}
+        voidWeekLimit={MAX_VOID_WEEKS}
         errors={form.shownErrors}
         onBlurField={form.handleBlurField}
       />
@@ -170,7 +170,6 @@ export function NewSemesterPanel({ onCancel, isDraftUnsaved, ...options }: NewSe
       {form.seasonInput && (
         <RosterConfirmDialog
           input={form.seasonInput}
-          kindOf={form.kindOf}
           isSaving={form.isSaving}
           onCancel={form.handleCloseRoster}
           onConfirm={form.handleApply}

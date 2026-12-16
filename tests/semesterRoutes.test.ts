@@ -45,6 +45,11 @@ const NEW_SEASON: CreateSeasonRequest = {
   adv_start_on: '2027-01-04',
   vacation_study_start_on: '2027-01-04',
   semester_study_start_on: '2027-03-01',
+  base_weekdays: [
+    { track: 'VISUALIZATION', day_of_week: 'MONDAY' },
+    { track: 'ENGINEERING', day_of_week: 'WEDNESDAY' },
+    { track: 'ANALYSIS', day_of_week: 'THURSDAY' },
+  ],
 };
 
 function expectApiError(work: () => unknown, status: number, code: string) {

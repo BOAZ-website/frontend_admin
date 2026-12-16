@@ -1,16 +1,23 @@
 import { useState } from 'react';
+import { readStorage, writeStorage } from '@/shared/lib/storage';
 import { Copy, RotateCcw, Save } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { useSubscriptions } from '@/entities/recruitment/model/useSubscriptions';
 import type { RecruitmentsState } from '@/entities/recruitment/model/useRecruitments';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { Btn } from '@/shared/ui/Btn';
-import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { SearchInput } from '@/shared/ui/SearchInput';
-import { FIELD_INPUT, ROW_CLASS, TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
+import { FIELD_INPUT } from '@/shared/ui/systemStyles';
+import { ROW_CLASS, TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
+import { ResizableTh } from '@/shared/ui/table/ResizableTh';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 
 import { fillMessageTemplate } from '../model/recruitmentView';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 
 /** 운영진이 저장한 기본 양식. 서버 저장 API가 생기기 전까지 이 브라우저에만 남는다(ALM-03). */
 const TEMPLATE_STORAGE_KEY = 'boaz_custom_notify_template';
@@ -35,12 +42,8 @@ const VARIABLES = [
 const minuteOf = (dateTime: string) => dateTime.slice(0, 16).replace('T', ' ');
 
 function readSavedTemplate(): string {
-  try {
-    // 빈 양식도 저장한 값이다. 키가 없을 때만 기본 문구를 쓴다.
-    return localStorage.getItem(TEMPLATE_STORAGE_KEY) ?? DEFAULT_TEMPLATE;
-  } catch {
-    return DEFAULT_TEMPLATE;
-  }
+  // 빈 양식도 저장한 값이다. 키가 없을 때만 기본 문구를 쓴다.
+  return readStorage(TEMPLATE_STORAGE_KEY) ?? DEFAULT_TEMPLATE;
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -74,6 +77,10 @@ export function NotificationsTab({
   const template = draft ?? savedTemplate;
   const [query, setQuery] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
+  const resize = useColumnResize({
+    columnIds: ['email', 'createdAt', 'copy'],
+    storageKey: 'boaz_table_columns:recruit-subscriptions',
+  });
 
   // 다시 읽는 중이거나 읽지 못했으면 이전 공고 값을 쓰지 않는다.
   const isRecruitmentsStale = recruitmentsState.isLoading || recruitmentsState.error !== null;
@@ -96,9 +103,7 @@ export function NotificationsTab({
     : subscriptions;
 
   const handleSaveTemplate = () => {
-    try {
-      localStorage.setItem(TEMPLATE_STORAGE_KEY, template);
-    } catch {
+    if (!writeStorage(TEMPLATE_STORAGE_KEY, template)) {
       window.alert('양식을 저장하지 못했습니다. 브라우저 저장소 설정을 확인해 주세요.');
       return;
     }
@@ -196,8 +201,13 @@ export function NotificationsTab({
                   : '등록된 모집 공고가 없어 변수를 채우지 못했습니다.'}
             {hasUnfilledVariable && ' {변수}가 남아 있는 문구는 복사할 수 없습니다.'}
           </p>
-          {recruitmentsState.error && !recruitmentsState.isLoading && (
-            <DataLoadFailedNotice onRetry={recruitmentsState.reload} />
+          {recruitmentsState.error && (
+            <LoadFailureNotice
+              error={recruitmentsState.error}
+              onRetry={recruitmentsState.reload}
+              isRetrying={recruitmentsState.isLoading}
+              title="모집 공고를 불러오지 못했습니다."
+            />
           )}
           <div className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded-md bg-slate-50 p-3 text-xs leading-relaxed text-slate-800">
             {message}
@@ -238,7 +248,13 @@ export function NotificationsTab({
           </div>
         </div>
 
-        {state.error && !state.isLoading && <DataLoadFailedNotice onRetry={state.reload} />}
+        {state.error && !state.isLoading && !recruitmentsState.error && (
+          <LoadFailureNotice
+            error={state.error}
+            onRetry={state.reload}
+            title="알림 구독 목록을 불러오지 못했습니다."
+          />
+        )}
         {state.isLoading && (
           <p role="status" className="text-xs text-slate-500">
             명단을 불러오는 중입니다.
@@ -246,43 +262,75 @@ export function NotificationsTab({
         )}
         {state.subscriptions && !isSubscriptionsStale && (
           <div className={TABLE_BOX}>
-            <table className="w-full table-fixed">
-              <thead>
-                <tr className="divide-x divide-slate-200">
-                  <th className={TH_CLASS}>이메일</th>
-                  <th className={`w-48 ${TH_CLASS}`}>신청 일시</th>
-                  <th className={`w-24 ${TH_CLASS}`}>
-                    <span className="sr-only">복사</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {shown.map((item) => (
-                  <tr key={item.id} className={ROW_CLASS}>
-                    <td className={TD_CLASS}>{item.email}</td>
-                    <td className={TD_CLASS}>{item.created_at.replace('T', ' ')}</td>
-                    <td className={TD_CLASS}>
-                      <Btn
-                        size="xs"
-                        variant="ghost"
-                        onClick={async () => {
-                          if (await copyText(item.email)) onToast(`${item.email}을 복사했습니다.`);
-                        }}
-                      >
-                        <Copy size={12} /> 복사
-                      </Btn>
-                    </td>
+            {/* 열을 넓혀 상자보다 길어지면 가로로 넘긴다. */}
+            <ScrollTableBox>
+              <table className="w-full table-fixed" style={resize.tableStyle}>
+                <thead>
+                  <tr className="divide-x divide-slate-200">
+                    <ResizableTh
+                      resize={resize}
+                      columnId="email"
+                      label="이메일"
+                      className={TH_CLASS}
+                    />
+                    <ResizableTh
+                      resize={resize}
+                      columnId="createdAt"
+                      label="신청 일시"
+                      className={`w-48 ${TH_CLASS}`}
+                    />
+                    <ResizableTh
+                      resize={resize}
+                      columnId="copy"
+                      label="복사"
+                      isFixedWidth
+                      className={`w-24 ${TH_CLASS}`}
+                    >
+                      <span className="sr-only">복사</span>
+                    </ResizableTh>
                   </tr>
-                ))}
-                {shown.length === 0 && (
-                  <tr>
-                    <td colSpan={3} className={`${TD_CLASS} py-8`}>
-                      {keyword ? '검색 결과가 없습니다.' : '사전 알림 신청자가 없습니다.'}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {shown.map((item) => (
+                    <tr key={item.id} className={ROW_CLASS}>
+                      <td className={TD_CLASS}>
+                        <FadeOverflowText text={item.email} />
+                      </td>
+                      <td className={TD_CLASS}>
+                        <FadeOverflowText text={item.created_at.replace('T', ' ')} />
+                      </td>
+                      <td className={TD_CLASS}>
+                        <Btn
+                          size="xs"
+                          variant="ghost"
+                          onClick={async () => {
+                            if (await copyText(item.email))
+                              onToast(`${item.email}을 복사했습니다.`);
+                          }}
+                        >
+                          <Copy size={12} /> 복사
+                        </Btn>
+                      </td>
+                    </tr>
+                  ))}
+                  {shown.length === 0 && (
+                    <tr>
+                      <td colSpan={3}>
+                        {keyword ? (
+                          <EmptyState
+                            variant="filtered"
+                            title="조건에 맞는 신청자가 없습니다."
+                            onReset={() => setQuery('')}
+                          />
+                        ) : (
+                          <EmptyState variant="table" title="등록된 사전 알림 신청자가 없습니다." />
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </ScrollTableBox>
           </div>
         )}
       </section>

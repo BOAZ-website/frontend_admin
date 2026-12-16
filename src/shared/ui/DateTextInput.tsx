@@ -13,13 +13,21 @@ interface DateTextInputProps {
   ariaLabel: string;
   /** 입력 칸 id. 검사에 실패한 첫 칸으로 포커스를 옮길 때 쓴다. */
   id?: string;
+  /** 오류가 없어도 칸 아래 한 줄을 비워 둔다. 오류가 떠도 카드 높이와 입력칸 위치가 그대로여야 하는 화면이 쓴다. */
+  reserveErrorLine?: boolean;
 }
 
 /**
  * yyyy-mm-dd를 직접 타이핑하거나(숫자만 쳐도 형식이 자동으로 맞춰진다) 오른쪽 달력 버튼으로 고르는 날짜 입력.
  * 비어 있을 때는 회색 "yyyy-mm-dd" 안내가 보이고, 존재하지 않는 날짜(예: 2026-02-30)는 붉은 테두리와 칸 아래 문구로 알린다.
  */
-export function DateTextInput({ value, onChange, ariaLabel, id }: DateTextInputProps) {
+export function DateTextInput({
+  value,
+  onChange,
+  ariaLabel,
+  id,
+  reserveErrorLine = false,
+}: DateTextInputProps) {
   const errorId = `${useId()}-date-error`;
   const [text, setText] = useState(value);
   const pickerRef = useRef<HTMLInputElement>(null);
@@ -89,7 +97,11 @@ export function DateTextInput({ value, onChange, ariaLabel, id }: DateTextInputP
           className="pointer-events-none absolute inset-0 opacity-0"
         />
       </div>
-      {isInvalid && <FieldError id={errorId} error="존재하지 않는 날짜입니다." />}
+      {isInvalid ? (
+        <FieldError id={errorId} error="존재하지 않는 날짜입니다." />
+      ) : (
+        reserveErrorLine && <FieldError />
+      )}
     </div>
   );
 }
