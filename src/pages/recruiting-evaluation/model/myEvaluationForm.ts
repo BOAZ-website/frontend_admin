@@ -2,7 +2,7 @@
  * 개인 평가 입력 폼의 규칙(EVL-MY, MY-06~08). 검증·변경 여부·저장 실패 안내를 계산하고, 그리기는 하지 않는다.
  * 문구는 FE 기능명세 v1.1 §4.4~4.6, §8.2~8.3을 따른다.
  */
-import { ApiError } from '@/shared/api/apiError';
+import { isApiError } from '@/shared/api/apiError';
 
 import type {
   ApplicationStatus,
@@ -103,7 +103,7 @@ export function saveFailureNoticeOf(
   error: unknown,
   applicantStatus: ApplicationStatus,
 ): SaveFailureNotice {
-  const code = error instanceof ApiError ? error.code : null;
+  const code = isApiError(error) ? error.code : null;
   if (code === 'ACCESS_DENIED') {
     return { message: '해당 지원서를 평가할 권한이 없습니다.', leave: false };
   }

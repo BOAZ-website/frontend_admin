@@ -8,7 +8,7 @@ import {
 } from '@/entities/curriculum/api/curriculumApi';
 import type { Curriculum, CurriculumTrack } from '@/entities/curriculum/model/types';
 import { getCurrentTrackLabel } from '@/entities/track/model/track';
-import { ApiError } from '@/shared/api/client';
+import { isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
@@ -168,7 +168,7 @@ export function CurriculumSection() {
       setToast({ id: Date.now(), message, tone: 'success' });
     } catch (error) {
       alertApiError(error);
-      if (error instanceof ApiError && STALE_ERROR_CODES.has(error.code)) {
+      if (isApiError(error) && STALE_ERROR_CODES.has(error.code)) {
         setSaved(null);
         closeEditor();
         curriculum.reload();

@@ -6,6 +6,7 @@ import {
   archiveBlockMessage,
   confirmAndActivate,
 } from '../src/pages/system-semesters/model/activateSemester';
+import { ApiError } from '../src/shared/api/apiError';
 
 const READY: SeasonArchiveReadiness = {
   blockReason: null,
@@ -107,12 +108,12 @@ test('종료한 뒤 활성화만 실패하면 다시 누르라고 알리고, 반
   const isChanged = await confirmAndActivate(
     NEXT,
     CURRENT,
-    actionsWith(READY, new Error('명단이 비었습니다.')),
+    actionsWith(READY, new ApiError(400, 'INVALID_INPUT_VALUE', '명단이 비었습니다.')),
   );
 
   assert.equal(isChanged, true);
   assert.deepEqual(alerts, [
-    '명단이 비었습니다.',
+    '명단이 비었습니다.\n\n오류: INVALID_INPUT_VALUE (400)',
     '26-2 반기는 종료되었습니다. 활성화 버튼을 다시 눌러 27-1 반기를 활성화해 주세요.',
   ]);
 });

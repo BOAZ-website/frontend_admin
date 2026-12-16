@@ -78,7 +78,7 @@ const conflict = (code: string, message: string) => new ApiError(409, code, mess
 export function actorOf(db: Database): AdminRow {
   const session = currentSession(db);
   const actor = session ? findAdminRow(db, session.adminId) : undefined;
-  if (!actor) throw new ApiError(401, 'UNAUTHORIZED', '로그인해 주세요.');
+  if (!actor) throw new ApiError(401, 'TOKEN_NOT_FOUND', '로그인해 주세요.');
   return actor;
 }
 
@@ -106,7 +106,7 @@ export function requireAny(db: Database, ...keys: string[]): AdminRow {
     const labels = keys
       .map((key) => PERMISSIONS.find((p) => p.key === key)?.label ?? key)
       .join(' 또는 ');
-    throw new ApiError(403, 'FORBIDDEN', `이 작업에는 "${labels}" 권한이 필요합니다.`);
+    throw new ApiError(403, 'ACCESS_DENIED', `이 작업에는 "${labels}" 권한이 필요합니다.`);
   }
   return actor;
 }
@@ -140,7 +140,7 @@ function requirePasswordWrite(db: Database, accountId: string) {
   if (target?.role !== 'HOST') {
     throw new ApiError(
       403,
-      'FORBIDDEN',
+      'ACCESS_DENIED',
       '운영진 계정의 비밀번호는 "타 계정 정보 수정" 권한이 있어야 재설정할 수 있습니다.',
     );
   }
@@ -418,7 +418,7 @@ const mockSessionSwitchRoute: MockRoute = {
     const data = readBody(body);
     if (typeof data.username === 'string') return restoreByUsername(db, data.username.trim());
     if (typeof data.accountId !== 'number') {
-      throw badRequest('BAD_REQUEST', 'username 또는 accountId(정수) 값이 필요합니다.');
+      throw badRequest('INVALID_INPUT_VALUE', 'username 또는 accountId(정수) 값이 필요합니다.');
     }
     const row = findAdminRow(db, data.accountId);
     if (!row) throw notFound('운영진 계정을 찾을 수 없습니다.');

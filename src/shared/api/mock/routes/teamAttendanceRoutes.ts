@@ -85,7 +85,7 @@ function parseRecords(db: Database, team: TeamDto, body: Body): RecordInput[] {
   const raw = body.records;
   if (raw === undefined) return [];
   if (!Array.isArray(raw))
-    throw new ApiError(400, 'BAD_REQUEST', 'records 값은 배열이어야 합니다.');
+    throw new ApiError(400, 'INVALID_INPUT_VALUE', 'records 값은 배열이어야 합니다.');
 
   const memberIds = new Set(listMembers(db, team.id).map((member) => member.id));
   const allowedSubTypes: readonly SubType[] =
@@ -106,7 +106,7 @@ function parseRecords(db: Database, team: TeamDto, body: Body): RecordInput[] {
     }
     const memo = record.memo;
     if (memo !== undefined && memo !== null && typeof memo !== 'string') {
-      throw new ApiError(400, 'BAD_REQUEST', 'memo 값은 문자열이어야 합니다.');
+      throw new ApiError(400, 'INVALID_INPUT_VALUE', 'memo 값은 문자열이어야 합니다.');
     }
     return {
       memberId,

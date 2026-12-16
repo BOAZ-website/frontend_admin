@@ -217,6 +217,6 @@ test('writes need CONTENT_WRITE', async () => {
   expectApiError(
     () => call('DELETE', `/api/v1/admin/archiving/blogs/${BLOG_ID}`),
     403,
-    'FORBIDDEN',
+    'ACCESS_DENIED',
   );
 });
