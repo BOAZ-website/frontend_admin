@@ -8,11 +8,11 @@ import {
   isLeftClubStatus,
 } from '../src/entities/club-member/model/types';
 
-test('활동 상태 코드는 네 가지이고 화면 이름은 활동기수·수료·미수료·탈동이다', () => {
+test('활동 상태 코드는 네 가지이고 화면 이름은 활동기수·수료기수·미수료·탈동이다', () => {
   assert.deepEqual(CLUB_MEMBER_STATUSES, ['ACTIVE', 'COMPLETED', 'NOT_COMPLETED', 'WITHDRAWN']);
   assert.deepEqual(
     CLUB_MEMBER_STATUSES.map((status) => CLUB_MEMBER_STATUS_LABELS[status]),
-    ['활동기수', '수료', '미수료', '탈동'],
+    ['활동기수', '수료기수', '미수료', '탈동'],
   );
 });
 

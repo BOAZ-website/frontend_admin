@@ -5,6 +5,8 @@ import type { SemesterDto, SemesterWeekDto } from '@/entities/cohort/model/dto';
 import type { StudyKind, StudyPeriod, TeamGroup } from '@/entities/study-team/model/dto';
 import type { Track } from '@/entities/track/model/track';
 
+import type { StudyResult } from '@/entities/score-rule/model/studyScore';
+
 import type { AttendanceStatus } from './types';
 import type { WeekInfo } from './week';
 
@@ -199,4 +201,55 @@ export interface ScoreSheetResponse {
   /** 점수표의 주차 열. 이 구분의 팀에 출결 세션이 있는 주차만 담는다. */
   weeks: SemesterWeekDto[];
   members: ScoreSheetMemberDto[];
+}
+
+// ───────────────────────────── 스터디 점수 현황 ─────────────────────────────
+// 백엔드 ATT-72 `rows[].study_groups[]`와 같은 값을 쓰고, 회차별 출결(ATT-48)과 멘토 여부를 함께 준다.
+
+export interface StudyScoreGroupDto {
+  groupId: string;
+  name: string;
+  studyKind: StudyKind;
+  track: Track;
+  plannedSessions: number;
+  /** 진행했거나 진행 중인 회차 수(공식 인정 회차). */
+  confirmedRoundCount: number;
+  presentCount: number;
+  absentCount: number;
+  /** 출석률(%) = presentCount / plannedSessions × 100, 반올림 전 값. */
+  attendanceRate: number;
+  studyResult: StudyResult;
+  /** 판정 점수(개근·이수 가점, 미이수 감점). 판정 전이면 null. */
+  points: number | null;
+  /** 멘멘만. 일반 스터디는 null. */
+  chinbaPresentCount: number | null;
+  chinbaPoints: number | null;
+  isLeader: boolean;
+  leaderBonus: number;
+  isMentor: boolean;
+  /** 1~plannedSessions 회차의 출결. 아직 진행하지 않은 회차는 null. */
+  rounds: (AttendanceStatus | null)[];
+  /** 판정 점수 + 친바 점수 + 팀장 가점. */
+  totalScore: number;
+}
+
+export interface StudyScoreRowDto {
+  userId: string;
+  name: string;
+  term: number;
+  track: Track;
+  /** 소속 스터디가 없으면 NOT_ASSIGNED(0점, 감점 없음). */
+  studyStatus: 'ASSIGNED' | 'NOT_ASSIGNED';
+  studyGroups: StudyScoreGroupDto[];
+  /** 반기 종료 고정본에서 이수한 스터디가 0개일 때만 감점 값, 그 밖은 0. */
+  noneCompletedPenalty: number;
+  totalScore: number;
+}
+
+export interface StudyScoreSummaryResponse {
+  semester: SemesterDto;
+  period: StudyPeriod;
+  /** 반기 종료 고정 값이면 true, 진행 중 예상 값이면 false. */
+  isFinal: boolean;
+  rows: StudyScoreRowDto[];
 }
