@@ -11,6 +11,3 @@
 
 /** 개발용 계정 기능(새로고침 뒤 세션 되살리기, 개발용 시드)을 켤지. */
 export const IS_DEV_ACCOUNTS_ENABLED: boolean = import.meta.env.DEV;
-
-/** 저장한 아이디가 없을 때 처음 여는 운영진 계정 id(시드의 서비스운영팀장). */
-export const DEV_DEFAULT_ACCOUNT_ID = 1;

@@ -168,12 +168,14 @@ export function useEventPageData(): EventPageData {
   /** 저장 요청이 모두 끝난 뒤 기수 목록을 읽어, 방금 바꾼 명단이 반영되게 한다. */
   const loadEventTerms = useCallback(
     (eventId: string) =>
+      // 앞선 저장 실패는 그 저장을 건 쪽이 알리므로 여기서는 끝나기만 기다린다.
       queueRef.current.catch(() => undefined).then(() => fetchEventTerms(eventId)),
     [],
   );
 
   /** 저장 요청이 모두 끝난 뒤 행사를 읽어, 방금 바꾼 컬럼 설정이 반영되게 한다. */
   const loadEvent = useCallback(
+    // 앞선 저장 실패는 그 저장을 건 쪽이 알리므로 여기서는 끝나기만 기다린다.
     (eventId: string) => queueRef.current.catch(() => undefined).then(() => fetchEvent(eventId)),
     [],
   );
