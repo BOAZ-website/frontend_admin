@@ -3,7 +3,12 @@ import { Fragment } from 'react';
 import { isInBaseOf } from '@/entities/admin-account/model/catalog';
 import type { PermissionCatalog } from '@/entities/admin-account/model/types';
 import { Tooltip } from '@/shared/ui/Tooltip';
-import { O_MARK, TABLE_BOX, TH_CLASS } from '@/shared/ui/systemStyles';
+import { O_MARK } from '@/shared/ui/systemStyles';
+import { TABLE_BOX, TH_CLASS } from '@/shared/ui/table/tableStyles';
+import { ResizableTh } from '@/shared/ui/table/ResizableTh';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
+import { ACCOUNT_TABLE_RESERVED_PX } from './accountTableLayout';
 
 import { PermissionLabel } from './PermissionLabel';
 
@@ -27,30 +32,54 @@ export function PermissionMatrix({ catalog }: { catalog: PermissionCatalog }) {
   const totalWeight = labelWeights.reduce((sum, weight) => sum + weight, 0) || 1;
   const baseSetPercent = (index: number) =>
     ((100 - AREA_COLUMN_PERCENT - PERMISSION_COLUMN_PERCENT) * labelWeights[index]) / totalWeight;
+  const resize = useColumnResize({
+    columnIds: ['area', 'permission', ...catalog.baseSets.map((column) => column.key)],
+    storageKey: 'boaz_table_columns:permission-matrix',
+  });
 
   return (
     <div>
       <div className={TABLE_BOX}>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1040px] table-fixed border-collapse text-sm">
+        {/* 표를 화면 높이에 맞추고 머리 줄은 위에 고정한다. */}
+        <ScrollTableBox reservedPx={ACCOUNT_TABLE_RESERVED_PX.plain}>
+          <table
+            className="w-full min-w-[1040px] table-fixed border-collapse text-sm"
+            style={resize.tableStyle}
+          >
             {/* 너비는 비율로 나눈다. 권한 이름 열만 남는 폭을 다 차지하지 않도록, 남는 폭을 기본 권한 세트 열에 고르게 준다. */}
             <colgroup>
-              <col style={{ width: `${AREA_COLUMN_PERCENT}%` }} />
-              <col style={{ width: `${PERMISSION_COLUMN_PERCENT}%` }} />
+              <col style={{ width: resize.widthOf('area') ?? `${AREA_COLUMN_PERCENT}%` }} />
+              <col
+                style={{ width: resize.widthOf('permission') ?? `${PERMISSION_COLUMN_PERCENT}%` }}
+              />
               {catalog.baseSets.map((column, index) => (
-                <col key={column.key} style={{ width: `${baseSetPercent(index)}%` }} />
+                <col
+                  key={column.key}
+                  style={{ width: resize.widthOf(column.key) ?? `${baseSetPercent(index)}%` }}
+                />
               ))}
             </colgroup>
-            <thead className="sticky top-0 z-10 bg-white select-none">
+            <thead className="bg-white select-none">
               <tr className="h-12 divide-x divide-slate-200 border-b border-slate-200">
-                <th className={TH_CLASS}>영역</th>
-                <th className={TH_CLASS}>권한</th>
+                <ResizableTh resize={resize} columnId="area" label="영역" className={TH_CLASS} />
+                <ResizableTh
+                  resize={resize}
+                  columnId="permission"
+                  label="권한"
+                  className={TH_CLASS}
+                />
                 {catalog.baseSets.map((column) => (
-                  <th key={column.key} className={TH_CLASS}>
+                  <ResizableTh
+                    key={column.key}
+                    resize={resize}
+                    columnId={column.key}
+                    label={column.label}
+                    className={TH_CLASS}
+                  >
                     <Tooltip label={column.keyLabel}>
                       <span className="cursor-help">{column.label}</span>
                     </Tooltip>
-                  </th>
+                  </ResizableTh>
                 ))}
               </tr>
             </thead>
@@ -113,7 +142,7 @@ export function PermissionMatrix({ catalog }: { catalog: PermissionCatalog }) {
               )}
             </tbody>
           </table>
-        </div>
+        </ScrollTableBox>
       </div>
     </div>
   );

@@ -89,6 +89,14 @@ async function requestServer<T>(baseUrl: string, { method, path, body }: ApiRequ
   }
 }
 
+/** 임시 API를 다시 켜는 동안 요청을 붙잡아 두는 약속. 켜지기 전 요청이 개발 서버로 새어 404가 나지 않게 한다. */
+let mockApiReady: Promise<unknown> = Promise.resolve();
+
+/** 임시 API가 다시 켜질 때까지(실패해도) 새 요청을 기다리게 한다. 임시 API 쪽(`mock/browser.ts`)만 부른다. */
+export function holdMockRequests(ready: Promise<unknown>): void {
+  mockApiReady = ready.catch(() => undefined);
+}
+
 export async function apiRequest<T = unknown>(request: ApiRequest): Promise<T> {
   const baseUrl = apiBaseUrl();
   if (!baseUrl && !shouldUseMockApi()) {
@@ -98,6 +106,7 @@ export async function apiRequest<T = unknown>(request: ApiRequest): Promise<T> {
       '서버 주소가 설정되지 않아 요청을 보낼 수 없습니다. 서비스운영팀에 문의해 주세요.',
     );
   }
+  if (!baseUrl) await mockApiReady;
   return requestServer<T>(baseUrl ?? '', request);
 }
 
@@ -119,5 +128,5 @@ export const api = {
   post: <T>(path: string, body?: unknown) => apiRequest<T>({ method: 'POST', path, body }),
   put: <T>(path: string, body?: unknown) => apiRequest<T>({ method: 'PUT', path, body }),
   patch: <T>(path: string, body?: unknown) => apiRequest<T>({ method: 'PATCH', path, body }),
-  delete: <T>(path: string) => apiRequest<T>({ method: 'DELETE', path }),
+  delete: <T>(path: string, body?: unknown) => apiRequest<T>({ method: 'DELETE', path, body }),
 };
