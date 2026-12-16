@@ -2,7 +2,7 @@
  * 출결 API 호출: 기준 데이터(반기·주차), 팀 주차 출결 저장·제출, 점수.
  * 화면은 경로를 직접 쓰지 않고 이 함수들을 부른다.
  */
-import type { TeamGroup } from '@/entities/study-team/model/dto';
+import type { StudyPeriod, TeamGroup } from '@/entities/study-team/model/dto';
 import { TEAM_API_PATHS } from '@/entities/study-team/model/dto';
 import { api, withQuery } from '@/shared/api/client';
 
@@ -14,6 +14,7 @@ import type {
   ScoreSheetGroup,
   ScoreSheetResponse,
   SessionDto,
+  StudyScoreSummaryResponse,
   SubmitWeekRequest,
   SubmitWeekResponse,
 } from '../model/dto';
@@ -62,6 +63,14 @@ export function fetchAttendanceScores(
   query: AttendanceScoresQuery = {},
 ): Promise<AttendanceScoresResponse> {
   return api.get(withQuery('/api/v1/attendance/scores', { ...query }));
+}
+
+/** 스터디 점수 현황(전체·멘멘·일반 표). 판정·점수는 API가 계산하고 화면은 표시만 한다. */
+export function fetchStudyScoreSummary(query: {
+  semester?: string;
+  period: StudyPeriod;
+}): Promise<StudyScoreSummaryResponse> {
+  return api.get(withQuery('/api/v1/attendance/study-scores', query));
 }
 
 /** 엑셀 양식 점수표(BASE·ADV 중간·최종 집계용). 계산은 API가 하고 화면은 표시와 CSV 추출만 한다. */
