@@ -25,6 +25,8 @@ interface SelectDropdownProps<T extends string> {
   placeholder?: string;
   /** 버튼 글자를 굵게 하지 않는다. 목록 필터(FilterDropdown)와 같은 글자 굵기로 둘 때 쓴다(예: 명단 표의 병행 칸). */
   isTextRegular?: boolean;
+  /** 버튼 글자를 입력칸(FIELD_INPUT)과 같은 14px·보통 굵기로 둔다. 입력칸과 한 양식에 놓일 때 쓴다(예: 반기 설정). */
+  isFieldText?: boolean;
   /**
    * 목록을 버튼 아래가 아니라 오른쪽 옆에 띄운다(위 끝을 버튼에 맞춤). 표 칸 안 드롭다운이 아래 줄을 가리지 않게 할 때 쓴다.
    * 오른쪽에 자리가 모자라면 보통처럼 아래(또는 위)로 연다.
@@ -64,6 +66,7 @@ export function SelectDropdown<T extends string>({
   disabled = false,
   placeholder,
   isTextRegular = false,
+  isFieldText = false,
   isListBeside = false,
 }: SelectDropdownProps<T>) {
   const [isOpen, setIsOpen] = useState(false);
@@ -182,7 +185,7 @@ export function SelectDropdown<T extends string>({
         disabled={disabled}
         onClick={keyboard.onClick}
         onKeyDown={keyboard.onKeyDown}
-        className={`relative cursor-pointer rounded-sm disabled:cursor-not-allowed disabled:opacity-50 border border-slate-200 bg-white pl-2.5 pr-7 text-xs ${isTextRegular ? 'font-normal' : 'font-semibold'} text-slate-800 shadow-2xs outline-none transition-colors hover:border-slate-300 focus:border-slate-400 ${buttonClassName}`}
+        className={`relative cursor-pointer rounded-sm disabled:cursor-not-allowed disabled:opacity-50 border border-slate-200 bg-white pl-2.5 pr-7 ${isFieldText ? 'text-sm font-normal' : `text-xs ${isTextRegular ? 'font-normal' : 'font-semibold'}`} text-slate-800 shadow-2xs outline-none transition-colors hover:border-slate-300 focus:border-slate-400 ${buttonClassName}`}
       >
         {selectedLabel}
         <ChevronDown

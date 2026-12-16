@@ -990,7 +990,7 @@ function WeekNoCell({
   );
 }
 
-/** 공통 주차 하나에서 챙길 일만 한 줄씩: 기간의 시작·끝, 활동의 시작·마지막, 휴강, ADV 팀장 입력 시작. 평소 주차 번호는 달력에 있으니 다시 쓰지 않는다. */
+/** 공통 주차 하나에서 챙길 일만 한 줄씩: 기간의 시작·끝, 활동의 시작·마지막, 휴강, ADV 출결 제출 시작. 평소 주차 번호는 달력에 있으니 다시 쓰지 않는다. */
 function WeekDetail({
   week,
   weeks,
@@ -1029,7 +1029,7 @@ function WeekDetail({
     else if (no === last) items.push({ text: `${name} 마지막 주`, dot });
   }
   if (week.isAdvLeaderEntryStart)
-    items.push({ text: 'ADV 팀장 출결 입력 시작', dot: SESSION_CHIP_BG.ADV ?? PLAIN_DOT });
+    items.push({ text: 'ADV 출결 제출 시작', dot: SESSION_CHIP_BG.ADV ?? PLAIN_DOT });
   return (
     <section
       ref={boxRef}

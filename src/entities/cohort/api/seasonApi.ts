@@ -203,6 +203,9 @@ export async function updateSeason(seasonId: number, patch: SeasonPatch): Promis
     }),
     ...(patch.scoreRuleSetId !== undefined && { score_rule_set_id: patch.scoreRuleSetId }),
     ...(patch.vacation && patch.term && { periods: periodsOf(patch.vacation, patch.term) }),
+    ...(patch.baseWeekdays && {
+      base_weekdays: patch.baseWeekdays.map((w) => ({ track: w.track, day_of_week: w.dayOfWeek })),
+    }),
   };
   await api.patch(`${BASE}/seasons/${seasonId}`, request);
 }

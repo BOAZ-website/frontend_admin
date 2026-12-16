@@ -69,3 +69,17 @@
   font-size: 0.875rem;
   line-height: 1.45;
 }
+
+/*
+ * 반기 패널: 다른 탭에서 제목을 눌러 반기 이름을 고치기 시작할 때(SeasonOverviewPanel의 slideToSettings)만 쓰는 화면 전환.
+ * 탭 막대만 제자리에서 설정 탭까지 미끄러지고, 나머지 화면(root)은 움직이지 않고 바로 바뀐다.
+ * 이 앱의 다른 화면은 화면 전환을 쓰지 않는다. 움직임 줄이기를 켠 사용자는 전환 자체를 부르지 않는다.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-group(semester-tab-indicator) {
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}

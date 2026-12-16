@@ -1,6 +1,19 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { TAB_HIT_AREA } from './tabHitArea';
+
+/** 스크롤 영역 양옆에 둔 포커스 상자 여백(px-[10px]). */
+const FOCUS_PAD = 10;
+/** 가려진 탭 쪽 끝을 흐리게 지우는 너비(FadeOverflowText와 같은 2.5rem). */
+const FADE = '2.5rem';
+/** 가려진 쪽(왼쪽, 오른쪽)에 따라 탭 줄 끝을 흐리게 하는 mask. 가려진 쪽이 없으면 없음. */
+function fadeMaskOf(isLeftCut: boolean, isRightCut: boolean): string | undefined {
+  if (!isLeftCut && !isRightCut) return undefined;
+  const left = isLeftCut ? `transparent, black ${FADE}` : 'black, black';
+  const right = isRightCut ? `black calc(100% - ${FADE}), transparent` : 'black, black';
+  return `linear-gradient(to right, ${left}, ${right})`;
+}
 
 export interface UnderlineTabItem<T extends string> {
   id: T;
@@ -15,6 +28,8 @@ interface UnderlineTabsProps<T extends string> {
   label: string;
   /** 탭 줄 오른쪽 끝에 함께 두는 것(내려받기 버튼 등). 탭 줄 아래 선은 이것까지 이어진다. */
   trailing?: ReactNode;
+  /** 주면 고른 탭 막대에 이 view-transition-name을 붙여, 부른 쪽이 화면 전환(startViewTransition)으로 탭을 바꿀 때 막대가 미끄러져 옮겨 간다. */
+  indicatorTransitionName?: string;
 }
 
 /**
@@ -25,6 +40,7 @@ interface UnderlineTabsProps<T extends string> {
  * 고대비 모드에서도 같은 상자의 테두리가 시스템 글자색으로 보이고, 막대도 시스템 글자색으로 그린다.
  * 좁은 폭에서는 탭 줄만 가로로 스크롤된다. 포커스 상자가 잘리지 않게 스크롤 영역 안쪽에 위 6px, 양옆 10px 여백을 둔다.
  * 스크롤 막대는 숨긴다. 겹쳐 뜨는 스크롤 막대(macOS)가 탭 아래쪽을 덮어 클릭을 가로채기 때문이다.
+ * 탭이 가려지면 가려진 쪽 끝을 흐리게 지워, 글자가 툭 잘리지 않고 더 있다는 것을 보인다.
  */
 export function UnderlineTabs<T extends string>({
   items,
@@ -32,12 +48,38 @@ export function UnderlineTabs<T extends string>({
   onChange,
   label,
   trailing,
+  indicatorTransitionName,
 }: UnderlineTabsProps<T>) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [cut, setCut] = useState({ left: false, right: false });
+
+  // 패널 폭이 바뀌거나 탭 줄을 밀 때마다 양쪽에 가려진 탭이 있는지 다시 잰다.
+  // 스크롤 영역 양옆 10px는 포커스 상자 여백이라, 그만큼만 가려지면 글자는 다 보여 흐리게 하지 않는다.
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return undefined;
+    const measure = () => {
+      const left = el.scrollLeft > FOCUS_PAD;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - FOCUS_PAD;
+      setCut((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    el.addEventListener('scroll', measure, { passive: true });
+    return () => {
+      observer.disconnect();
+      el.removeEventListener('scroll', measure);
+    };
+  }, [items.length]);
+
   return (
-    <div className="flex items-end justify-between gap-3 border-b border-slate-200 px-1">
+    <div className="flex items-end justify-between gap-6 border-b border-slate-200 px-1">
       <div
+        ref={scrollRef}
         role="group"
         aria-label={label}
+        style={{ maskImage: fadeMaskOf(cut.left, cut.right) }}
         className="-mx-[10px] -mt-[6px] flex min-w-0 items-center gap-8 overflow-x-auto scroll-px-[10px] px-[10px] pt-[6px]"
       >
         {items.map(({ id, label: itemLabel }) => {
@@ -58,7 +100,10 @@ export function UnderlineTabs<T extends string>({
             >
               {itemLabel}
               {isActive && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-slate-500 forced-colors:bg-[CanvasText] forced-colors:forced-color-adjust-none" />
+                <span
+                  className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-slate-500 forced-colors:bg-[CanvasText] forced-colors:forced-color-adjust-none"
+                  style={{ viewTransitionName: indicatorTransitionName }}
+                />
               )}
             </button>
           );

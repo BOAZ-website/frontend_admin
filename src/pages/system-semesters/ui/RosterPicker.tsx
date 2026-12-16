@@ -9,7 +9,7 @@ import { getTrackFilterLabel, getTrackLabel, TRACKS } from '@/entities/track/mod
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
-import { FIELD_TEXT_BTN, PILL_BTN, PILL_OUTLINE } from '@/shared/ui/systemStyles';
+import { PILL_BTN, PILL_OUTLINE } from '@/shared/ui/systemStyles';
 import { TABLE_BOX } from '@/shared/ui/table/tableStyles';
 import { ResizableTh } from '@/shared/ui/table/ResizableTh';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
@@ -47,7 +47,7 @@ const COLUMN_IDS = ['check', 'name', 'term', 'track', 'status'] as const;
  * 탭을 열 때만 그려서 그때만 회원 목록을 읽는다.
  */
 export function RosterPicker({ inRosterIds, isSaving, onAdd, actionSlot }: RosterPickerProps) {
-  const { data, error, reload } = useLoaded('members', loadMembers);
+  const { data, error } = useLoaded('members', loadMembers);
   // 다시 읽다 실패하면 앞서 받은 목록을 지운다. 오류 문구 아래에 낡은 표가 남지 않게 회원 목록 자리만 비운다.
   const members = error ? null : data;
   const [query, setQuery] = useState('');
@@ -164,14 +164,7 @@ export function RosterPicker({ inRosterIds, isSaving, onAdd, actionSlot }: Roste
           />
         </div>
       </div>
-      {error && (
-        <p role="status" className="text-xs text-red-600">
-          동아리원 목록을 불러오지 못했습니다.{' '}
-          <button type="button" className={FIELD_TEXT_BTN} onClick={reload}>
-            다시 불러오기
-          </button>
-        </p>
-      )}
+      {/* 동아리원 목록을 읽지 못하면 오류 문구 없이 표를 비워 둔다. */}
       {/* 더할 사람이 없어도 표 머리는 그대로 두고 빈 줄 문구를 보인다. 고르는 목록이라 세로 줄 없이 가볍게 그린다. */}
       {members && (
         // relative: 숨긴 표 제목(sr-only)이 이 상자 밖으로 나가 화면을 길게 만들지 않게 한다.

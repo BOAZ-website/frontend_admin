@@ -323,10 +323,12 @@ CREATE VIEW team_semesters AS
 
 -- 출결 점수 규칙 버전. 점수 기준이 바뀔 때 새 버전을 만들고 적용 기간으로 사용할 버전을 고른다.
 -- 전체에서 ACTIVE 규칙은 하나뿐이다. term은 기존 API 호환용 값이다.
+-- 백엔드 score_rule_set에는 반기 칸이 없고 반기가 규칙을 가리키므로(activity_season.score_rule_set_id) term에 외래 키를 두지 않는다.
+-- 외래 키가 있으면 규칙이 가리키는 진행 예정 반기를 지울 수 없다(ATT-83).
 CREATE TABLE score_rules (
   id                        TEXT PRIMARY KEY,
   version                   INTEGER NOT NULL,
-  term                      INTEGER NOT NULL REFERENCES activity_season (id) CHECK (term > 0),
+  term                      INTEGER NOT NULL CHECK (term > 0),
   name                      TEXT    NOT NULL,
   start_date                TEXT    NOT NULL,
   end_date                  TEXT,

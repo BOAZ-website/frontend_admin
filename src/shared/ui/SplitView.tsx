@@ -12,6 +12,11 @@ interface SplitViewProps {
   /** 오른쪽 상세 패널을 열었는지. */
   isOpen: boolean;
   panelTitle: string;
+  /**
+   * 있으면 제목 글자 대신 빈 자리를 두고 이 함수로 넘긴다. 패널 내용이 그 자리에 제목을 그려 넣는다(createPortal).
+   * 제목에서 바로 이름을 고칠 때 쓴다(예: 진행 예정 반기). panelTitle은 패널 이름(aria-label)으로 계속 쓴다.
+   */
+  titleSlotRef?: (element: HTMLElement | null) => void;
   /** 오른쪽 상세 패널 내용. */
   children: ReactNode;
   /** 왼쪽 목록의 처음 비율(%). 없으면 출결 분할 화면과 같은 기본값. */
@@ -32,6 +37,7 @@ export function SplitView({
   list,
   isOpen,
   panelTitle,
+  titleSlotRef,
   children,
   initialListRatio,
   minList = { width: 200, ratio: 15 },
@@ -130,7 +136,7 @@ export function SplitView({
                 </button>
               )}
               <h3 className="min-w-0 truncate text-xl font-bold leading-snug tracking-tight text-slate-950 sm:text-2xl">
-                {panelTitle}
+                {titleSlotRef ? <span ref={titleSlotRef} className="contents" /> : panelTitle}
               </h3>
             </div>
             <div className="flex shrink-0 items-center gap-1">
