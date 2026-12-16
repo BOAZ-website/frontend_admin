@@ -330,6 +330,7 @@ export function CredentialIssueModal({
     >
       <form
         ref={panelRef}
+        noValidate
         onSubmit={submit}
         role="dialog"
         aria-modal="true"

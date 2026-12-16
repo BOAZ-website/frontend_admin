@@ -949,6 +949,7 @@ export default function App() {
               <div className="ml-7 pb-4">
                 <form
                   id="my-password-form"
+                  noValidate
                   className="space-y-2"
                   onSubmit={(event) => {
                     event.preventDefault();
