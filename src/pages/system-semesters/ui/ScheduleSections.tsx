@@ -3,6 +3,8 @@ import {
   START_INPUTS,
   voidWeekOptionsOf,
   errorIdOf,
+  type DateTextErrorHandler,
+  periodTextKey,
   type ScheduleField,
   type ScheduleFieldErrors,
   scheduleFieldId,
@@ -36,6 +38,8 @@ interface ScheduleSectionsProps {
   voidWeekLimit?: number;
   /** 칸 아래에 보일 입력 오류(보일 것만 넘긴다). */
   errors?: ScheduleFieldErrors;
+  /** 날짜 칸이 글자를 틀리게 받았을 때 그 이유를 알린다(키는 DateTextErrors 참고). */
+  onDateTextError?: DateTextErrorHandler;
   /** 칸(기간 한 줄 또는 시작일 칸)에서 포커스가 나가면 부른다. */
   onBlurField?: (field: ScheduleField) => void;
   /** false면 휴강 주차를 그리지 않는다(진행·종료 반기는 달력 옆에 따로 둔다). */
@@ -60,6 +64,7 @@ export function ScheduleSections({
   voidWeekLimit,
   errors = {},
   onBlurField,
+  onDateTextError,
   showVoidWeeks = true,
   baseWeekdays,
 }: ScheduleSectionsProps) {
@@ -111,6 +116,9 @@ export function ScheduleSections({
                             isReadOnly={isReadOnly}
                             max={form[field].endDate || undefined}
                             errorId={errorIdFor(field)}
+                            onValidityChange={(_isValid, error) =>
+                              onDateTextError?.(periodTextKey(field, 'startDate'), error)
+                            }
                           />
                           <span aria-hidden="true" className="text-sm text-slate-500">
                             ~
@@ -124,6 +132,9 @@ export function ScheduleSections({
                             isReadOnly={isReadOnly}
                             min={form[field].startDate || undefined}
                             errorId={errorIdFor(field)}
+                            onValidityChange={(_isValid, error) =>
+                              onDateTextError?.(periodTextKey(field, 'endDate'), error)
+                            }
                           />
                         </div>
                       )}
@@ -159,6 +170,7 @@ export function ScheduleSections({
                           min={form.vacation.startDate || undefined}
                           max={form.term.endDate || undefined}
                           errorId={errorIdFor(value)}
+                          onValidityChange={(_isValid, error) => onDateTextError?.(value, error)}
                         />
                       </div>
                     </LabeledRow>

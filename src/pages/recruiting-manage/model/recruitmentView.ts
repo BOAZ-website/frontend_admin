@@ -194,16 +194,18 @@ export function stepDatesErrors(
 }
 
 /**
- * 글자가 날짜로 맞지 않는 칸(document는 서류 모집 기간). 날짜 칸은 잘못 친 글자를 ''로 넘기므로
- * 화면이 따로 들고 있다가 저장을 막는다. 막지 않으면 그 단계가 빈 값으로 저장돼 일정에서 빠진다.
+ * 글자가 날짜로 맞지 않는 칸(document는 서류 모집 기간)과 그 이유 문구(끝까지 입력·없는 날짜, dateTextError).
+ * 날짜 칸은 잘못 친 글자를 ''로 넘기므로 화면이 따로 들고 있다가 저장을 막는다.
+ * 막지 않으면 그 단계가 빈 값으로 저장돼 일정에서 빠진다.
  */
 export type InvalidDates = Partial<
-  Record<'document' | ExtraStep, Partial<Record<RangePart, true>>>
+  Record<'document' | ExtraStep, Partial<Record<RangePart, string>>>
 >;
 
-const INVALID_DATE_ERROR = '올바른 날짜가 아닙니다.';
-
-/** 잘못 친 날짜 칸의 오류. 시작일·종료일이 모두 틀리면 두 칸 모두(both)에 단다. */
+/**
+ * 잘못 친 날짜 칸의 오류. 문구는 칸마다 이유가 달라 그 칸 이유를 쓴다.
+ * 두 칸이 모두 틀렸고 이유가 같으면 두 칸 모두(both)에 달고, 다르면 시작일만 단다(종료일은 시작일을 고친 뒤 알린다).
+ */
 export function invalidDateErrors(
   invalidDates: InvalidDates,
 ): Partial<Record<'document' | ExtraStep, RangeError>> {
@@ -213,8 +215,9 @@ export function invalidDateErrors(
     InvalidDates['document'],
   ][]) {
     if (!parts?.start && !parts?.end) continue;
-    const target = parts.start && parts.end ? 'both' : parts.start ? 'start' : 'end';
-    errors[field] = { message: INVALID_DATE_ERROR, target };
+    const message = parts.start ?? parts.end ?? '';
+    const target = !parts.start ? 'end' : parts.end === parts.start ? 'both' : 'start';
+    errors[field] = { message, target };
   }
   return errors;
 }

@@ -15,6 +15,7 @@ import {
   formFromSchedule,
   requestFromForm,
   firstErrorField,
+  periodTextKey,
   scheduleFieldErrors,
   semesterNameError,
   shownFieldErrors,
@@ -158,6 +159,36 @@ test('일정 입력 오류는 칸별로 나온다: 비운 기간, 뒤바뀐 날�
     }),
     { ADV: '1주차 시작일을 고르세요', STUDY_TERM: '학기 기간 안의 날짜를 고르세요' },
   );
+});
+
+test('날짜 칸 상태별 문구: 비면 기존 문구, 미완성·없는 날짜는 글자 이유, 올바르면 오류 없음', () => {
+  const partial = '날짜를 끝까지 입력해 주세요.';
+  const nonexistent = '존재하지 않는 날짜입니다.';
+  const emptyTerm = { ...VALID_INPUT, term: { startDate: '', endDate: '' } };
+  // 비었음(글자 오류 없음) → 기존 필수 문구
+  assert.deepEqual(scheduleFieldErrors(emptyTerm), { term: '시작일과 종료일을 입력하세요' });
+  // 미완성·없는 날짜 → 글자 이유
+  assert.deepEqual(
+    scheduleFieldErrors(emptyTerm, { [periodTextKey('term', 'startDate')]: partial }),
+    { term: partial },
+  );
+  assert.deepEqual(
+    scheduleFieldErrors(
+      { ...emptyTerm, term: { startDate: '2027-03-01', endDate: '' } },
+      { [periodTextKey('term', 'endDate')]: nonexistent },
+    ),
+    { term: nonexistent },
+  );
+  // 값이 채워지면(부모가 넣은 값 등) 남은 옛 글자 오류는 무시한다.
+  assert.deepEqual(
+    scheduleFieldErrors(VALID_INPUT, { [periodTextKey('term', 'startDate')]: partial }),
+    {},
+  );
+  // 1주차 시작일 칸: 비었음 → 기존 문구, 미완성 → 글자 이유
+  const noAdv = { ...VALID_INPUT, starts: { ...VALID_INPUT.starts, BASE: '' } };
+  assert.deepEqual(scheduleFieldErrors(noAdv).BASE, '1주차 시작일을 고르세요');
+  assert.deepEqual(scheduleFieldErrors(noAdv, { BASE: partial }).BASE, partial);
+  assert.deepEqual(scheduleFieldErrors(VALID_INPUT, { BASE: partial }), {});
 });
 
 test('반기 이름 오류: 형식이 틀리면 형식 안내, 이미 있으면 중복 안내, 맞으면 없다', () => {

@@ -16,6 +16,7 @@ import type { SemesterActivity } from '@/entities/cohort/model/dto';
 import {
   commonWeeksOfForm,
   errorIdOf,
+  periodTextKey,
   type ScheduleField,
   scheduleFieldId,
   START_INPUTS,
@@ -490,6 +491,9 @@ function SettingsForm({ view, season }: SettingsFormProps) {
                       isDisabled={view.pending !== null}
                       max={form[field].endDate || undefined}
                       errorId={errorIdFor(field)}
+                      onValidityChange={(_isValid, error) =>
+                        view.handleDateTextError(periodTextKey(field, 'startDate'), error)
+                      }
                     />
                     <span aria-hidden="true" className="text-sm text-slate-500">
                       ~
@@ -507,6 +511,9 @@ function SettingsForm({ view, season }: SettingsFormProps) {
                       isDisabled={view.pending !== null}
                       min={form[field].startDate || undefined}
                       errorId={errorIdFor(field)}
+                      onValidityChange={(_isValid, error) =>
+                        view.handleDateTextError(periodTextKey(field, 'endDate'), error)
+                      }
                     />
                   </div>
                 </GroupRow>
@@ -579,6 +586,7 @@ function SettingsForm({ view, season }: SettingsFormProps) {
                     min={form.vacation.startDate || undefined}
                     max={form.term.endDate || undefined}
                     errorId={errorIdFor(value)}
+                    onValidityChange={(_isValid, error) => view.handleDateTextError(value, error)}
                   />
                 </div>
               </GroupRow>

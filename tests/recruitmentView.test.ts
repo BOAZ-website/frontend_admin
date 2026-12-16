@@ -21,7 +21,7 @@ import {
   syncDocumentStep,
   toDateTime,
 } from '../src/pages/recruiting-manage/model/recruitmentView';
-import { kstDateTime } from '../src/shared/lib/date';
+import { dateTextError, kstDateTime } from '../src/shared/lib/date';
 
 test('날짜에 시작은 0시, 마감은 23시 59분 59초를 붙인다', () => {
   assert.equal(toDateTime('2026-12-01', 'start'), '2026-12-01T00:00:00');
@@ -363,19 +363,43 @@ test('공고 상태는 서류 모집 시작 전이 예정, 모집 일정 마지�
   );
 });
 
-test('잘못 친 날짜 칸은 그 칸에 오류를 달고, 다시 맞게 고친 칸은 빼고, 두 칸이 모두 틀리면 both로 단다', () => {
+test('잘못 친 날짜 칸은 그 칸 이유(미완성·없는 날짜)를 달고, 다시 맞게 고친 칸은 빼고, 두 칸 이유가 같을 때만 both로 단다', () => {
+  const partial = '날짜를 끝까지 입력해 주세요.';
+  const nonexistent = '존재하지 않는 날짜입니다.';
   assert.deepEqual(
     invalidDateErrors({
-      document: { start: true },
-      OT: { start: true },
-      면접: { start: true, end: true },
+      document: { start: partial },
+      OT: { start: nonexistent },
+      면접: { start: partial, end: partial },
       컨퍼런스: { start: undefined },
     }),
     {
-      document: { message: '올바른 날짜가 아닙니다.', target: 'start' },
-      OT: { message: '올바른 날짜가 아닙니다.', target: 'start' },
-      면접: { message: '올바른 날짜가 아닙니다.', target: 'both' },
+      document: { message: partial, target: 'start' },
+      OT: { message: nonexistent, target: 'start' },
+      면접: { message: partial, target: 'both' },
     },
   );
+  // 이유가 다르면 시작일 이유만, 종료일만 틀리면 종료일 이유를 단다.
+  assert.deepEqual(invalidDateErrors({ 면접: { start: partial, end: nonexistent } }), {
+    면접: { message: partial, target: 'start' },
+  });
+  assert.deepEqual(invalidDateErrors({ document: { end: nonexistent } }), {
+    document: { message: nonexistent, target: 'end' },
+  });
   assert.deepEqual(invalidDateErrors({}), {});
+});
+
+test('날짜 칸 상태별 문구: 비면 필수 문구, 미완성·없는 날짜는 글자 이유, 올바르면 오류 없음', () => {
+  // 비었음 → 필수 문구(rangeError). 글자 오류는 invalidDates에 없다.
+  assert.deepEqual(rangeError('', '', true), { message: '날짜를 입력해 주세요.', target: 'both' });
+  // 미완성·없는 날짜 → dateTextError 문구가 invalidDateErrors로 간다.
+  const text = (value: string) => dateTextError(value) ?? undefined;
+  assert.deepEqual(invalidDateErrors({ document: { start: text('2026-0') } }), {
+    document: { message: '날짜를 끝까지 입력해 주세요.', target: 'start' },
+  });
+  assert.deepEqual(invalidDateErrors({ document: { start: text('2026-02-30') } }), {
+    document: { message: '존재하지 않는 날짜입니다.', target: 'start' },
+  });
+  // 올바른 날짜 → 글자 오류 없음
+  assert.deepEqual(invalidDateErrors({ document: { start: text('2026-02-28') } }), {});
 });

@@ -145,6 +145,7 @@ export function NewSemesterPanel({ onCancel, isDraftUnsaved, ...options }: NewSe
         voidWeekLimit={MAX_VOID_WEEKS}
         errors={form.shownErrors}
         onBlurField={form.handleBlurField}
+        onDateTextError={form.handleDateTextError}
       />
 
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4">

@@ -5,6 +5,8 @@ import type { SeasonInput } from '@/entities/cohort/model/season';
 import { alertApiError } from '@/shared/lib/alertApiError';
 
 import {
+  type DateTextErrorHandler,
+  type DateTextErrors,
   emptyScheduleForm,
   firstErrorField,
   commonWeeksOfForm,
@@ -70,6 +72,8 @@ export interface NewSemesterFormState {
   handleChangeBaseTerm: (term: number) => void;
   handleChangeAdvTerm: (term: number) => void;
   handleChangeSchedule: (form: ScheduleForm) => void;
+  /** 날짜 칸이 글자를 틀리게 받았을 때의 이유를 저장 검사에 쓰려고 받는다. */
+  handleDateTextError: DateTextErrorHandler;
   /** 칸을 벗어나면 그 칸의 오류를 보이기 시작한다. */
   handleBlurField: (field: NewSemesterField) => void;
   /** 입력을 검사하고, 오류가 없으면 명단 확인 창을 연다. */
@@ -107,6 +111,7 @@ export function useNewSemesterForm({
   const [draftBaseTerm, setDraftBaseTerm] = useState(initialDraft.baseTerm);
   const [draftAdvTerm, setDraftAdvTerm] = useState(initialDraft.advTerm);
   const [draftForm, setDraftForm] = useState(initialDraft.form);
+  const [dateTextErrors, setDateTextErrors] = useState<DateTextErrors>({});
   const [isSaving, setIsSaving] = useState(false);
   const [isRosterOpen, setIsRosterOpen] = useState(false);
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
@@ -139,7 +144,7 @@ export function useNewSemesterForm({
     ...(nameError ? { name: nameError } : {}),
     ...(halfError ? { half: halfError } : {}),
     ...(draftScoreRuleSetId === null ? { scoreRule: '점수 규칙을 고르세요' } : {}),
-    ...scheduleFieldErrors(draftForm),
+    ...scheduleFieldErrors(draftForm, dateTextErrors),
   };
 
   // 입력 검사(handleSave)를 지난 뒤에만 쓰이므로 상·하반기는 이미 골라져 있다.
@@ -198,6 +203,8 @@ export function useNewSemesterForm({
     },
     handleChangeAdvTerm: setDraftAdvTerm,
     handleChangeSchedule: setDraftForm,
+    handleDateTextError: (key, error) =>
+      setDateTextErrors((current) => ({ ...current, [key]: error ?? undefined })),
     handleBlurField: (field) => {
       if (!touched.has(field)) setTouched(new Set([...touched, field]));
     },

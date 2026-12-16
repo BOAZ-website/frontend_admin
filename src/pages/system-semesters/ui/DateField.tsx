@@ -13,6 +13,8 @@ interface DateFieldProps {
   max?: string;
   /** 입력 오류 문장의 id. 있으면 칸을 오류로 표시하고 오류 문장과 잇는다. */
   errorId?: string;
+  /** 입력칸 글자가 날짜로 틀린 이유를 알린다(DatePickerField의 onValidityChange). */
+  onValidityChange?: (isValid: boolean, error: string | null) => void;
   /** 저장하는 중이면 입력칸 모양은 둔 채 입력만 막는다. */
   isDisabled?: boolean;
 }
@@ -26,6 +28,7 @@ export function DateField({
   min,
   max,
   errorId,
+  onValidityChange,
   isDisabled = false,
 }: DateFieldProps) {
   if (isReadOnly) {
@@ -43,6 +46,7 @@ export function DateField({
       min={min}
       max={max}
       errorId={errorId}
+      onValidityChange={onValidityChange}
       disabled={isDisabled}
     />
   );

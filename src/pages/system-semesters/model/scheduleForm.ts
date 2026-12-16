@@ -199,6 +199,19 @@ export type ScheduleField = 'vacation' | 'term' | SemesterActivity;
 /** 칸별 입력 오류(그 칸 아래에 보일 짧은 문장). 오류가 없는 칸은 키가 없다. */
 export type ScheduleFieldErrors = Partial<Record<ScheduleField, string>>;
 
+/**
+ * 날짜 칸이 글자를 틀리게 받았을 때의 이유(끝까지 입력·없는 날짜). 칸 값은 ''로 넘어와 비운 것과 구분되지 않아
+ * 따로 모은다. 키는 시작일 칸이면 활동 이름, 기간 칸이면 'vacation.startDate'처럼 '칸.시작일|종료일'이다.
+ */
+export type DateTextErrors = Partial<Record<string, string>>;
+
+/** 날짜 칸이 글자 오류를 알릴 때 쓰는 함수. 오류가 없으면 error는 null. */
+export type DateTextErrorHandler = (key: string, error: string | null) => void;
+
+/** 기간 칸의 DateTextErrors 키. */
+export const periodTextKey = (field: 'vacation' | 'term', part: keyof DateRange): string =>
+  `${field}.${part}`;
+
 /** 칸을 화면에서 찾는 id. 첫 오류 칸으로 포커스를 옮길 때 쓴다. */
 export const scheduleFieldId = (field: ScheduleField | 'name' | 'half' | 'scoreRule'): string =>
   `semester-field-${field}`;
@@ -222,12 +235,22 @@ const SUNDAY = 0;
 const weekdayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
 
 /** 저장 전에 화면에서 먼저 거르는 입력 오류(칸별). 서버도 같은 규칙으로 다시 검사한다. */
-export function scheduleFieldErrors(form: ScheduleForm): ScheduleFieldErrors {
+export function scheduleFieldErrors(
+  form: ScheduleForm,
+  textErrors: DateTextErrors = {},
+): ScheduleFieldErrors {
   const errors: ScheduleFieldErrors = {};
   const { vacation, term } = form;
   for (const field of ['vacation', 'term'] as const) {
     const range = form[field];
-    if (!isValidIsoDate(range.startDate) || !isValidIsoDate(range.endDate)) {
+    // 값이 비어 있을 때만 글자 오류를 본다(부모가 값을 넣은 뒤 남은 옛 오류는 무시).
+    const textError =
+      (range.startDate ? undefined : textErrors[periodTextKey(field, 'startDate')]) ??
+      (range.endDate ? undefined : textErrors[periodTextKey(field, 'endDate')]);
+    if (textError) {
+      // 잘못 친 글자를 그대로 두고 비운 것과 다른 문구를 보인다.
+      errors[field] = textError;
+    } else if (!isValidIsoDate(range.startDate) || !isValidIsoDate(range.endDate)) {
       errors[field] = '시작일과 종료일을 입력하세요';
     } else if (range.startDate > range.endDate) {
       errors[field] = '종료일을 시작일 뒤로 정하세요';
@@ -261,7 +284,7 @@ export function scheduleFieldErrors(form: ScheduleForm): ScheduleFieldErrors {
     const start = form.starts[value];
     const range = rangeOfStart[value];
     if (!start) {
-      errors[value] = '1주차 시작일을 고르세요';
+      errors[value] = textErrors[value] ?? '1주차 시작일을 고르세요';
     } else if (!isValidIsoDate(start) || start < range.startDate || start > range.endDate) {
       errors[value] =
         value === 'STUDY_VACATION'
