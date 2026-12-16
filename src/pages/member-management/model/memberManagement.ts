@@ -5,6 +5,7 @@ import {
   isLeftClubStatus,
 } from '@/entities/club-member/model/types';
 import { getTrackFilterLabel, TRACKS, type Track } from '@/entities/track/model/track';
+import { phoneMatches } from '@/shared/lib/inputFormat';
 
 /** 운영진 필터에서 운영진이 아닌 사람을 고르는 값. 그 밖의 값은 운영진 팀 이름이다. */
 export const NOT_OPERATOR = 'NONE';
@@ -92,7 +93,7 @@ export function filterClubMembers(
       !query ||
       member.name.toLocaleLowerCase('ko').includes(query) ||
       member.email.toLocaleLowerCase('ko').includes(query) ||
-      member.phone.includes(query);
+      phoneMatches(member.phone, query);
     const matchesTerm = filter.term === 'ALL' || member.term === filter.term;
     const matchesTrack = filter.track === 'ALL' || member.track === filter.track;
     const matchesStatus = filter.status === 'ALL' || member.status === filter.status;

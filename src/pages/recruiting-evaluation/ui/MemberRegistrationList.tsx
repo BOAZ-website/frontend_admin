@@ -11,6 +11,7 @@ import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 
 import {
   displayValue,
+  phoneText,
   REVIEW_SORT_LABELS,
   REVIEW_SORT_OPTIONS,
   type ReviewSort,
@@ -54,7 +55,7 @@ const COLUMNS: {
   { label: '이름', width: '96px', value: (row) => displayValue(row.name) },
   { label: '부문', width: '96px', value: (row) => TRACK_LABELS[row.track] },
   { label: '이메일', value: (row) => displayValue(row.email) },
-  { label: '연락처', width: '128px', value: (row) => displayValue(row.phone) },
+  { label: '연락처', width: '128px', value: (row) => phoneText(row.phone) },
   { label: '생년월일', width: '104px', value: (row) => displayValue(row.birth_date) },
   { label: '대학교', value: (row) => displayValue(row.university) },
   { label: '전공', value: (row) => displayValue(row.major) },

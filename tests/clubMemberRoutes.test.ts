@@ -58,7 +58,7 @@ test('동아리원을 추가하면 일반 회원으로 들어가고 활동 명�
   const created = call<ClubMember>('POST', '/api/v1/club-members', {
     name: '홍길동',
     email: 'gildong@example.com',
-    phone: '010-0000-0000',
+    phone: '01000000000',
     university: '',
     major: '',
     term: 20,
@@ -85,7 +85,7 @@ test('추가할 때 필수 값이 없거나 같은 기수에 같은 이름이 �
   const base = {
     name: '홍길동',
     email: 'g@example.com',
-    phone: '010',
+    phone: '01012345678',
     term: 20,
     track: 'ANALYSIS',
   };
@@ -96,6 +96,48 @@ test('추가할 때 필수 값이 없거나 같은 기수에 같은 이름이 �
   expectApiError(post({ ...base, term: 0 }), 400);
   expectApiError(post({ ...base, track: 'AI' }), 400);
   expectApiError(post({ ...base, name: '김서하', term: 27 }), 409);
+});
+
+test('시드의 모든 동아리원 전화번호는 하이픈 없는 숫자다', async () => {
+  const { call } = await setup();
+  const phones = call<ClubMember[]>('GET', '/api/v1/club-members').map((member) => member.phone);
+  assert.ok(phones.length > 0);
+  assert.deepEqual(
+    phones.filter((phone) => !/^01\d{8,9}$/.test(phone)),
+    [],
+  );
+});
+
+test('추가·수정할 때 이메일·전화번호 형식이 틀리면 백엔드 ErrorCode와 같은 400 코드로 거절한다', async () => {
+  const { call } = await setup();
+  const base = {
+    name: '홍길동',
+    email: 'g@example.com',
+    phone: '01012345678',
+    term: 20,
+    track: 'ANALYSIS',
+  };
+  const codeOf = (work: () => unknown) => {
+    try {
+      work();
+    } catch (error) {
+      return error instanceof ApiError ? `${error.status} ${error.code}` : String(error);
+    }
+    return 'ok';
+  };
+  const post = (body: unknown) => codeOf(() => call('POST', '/api/v1/club-members', body));
+
+  assert.equal(post({ ...base, email: 'not-an-email' }), '400 INVALID_EMAIL_FORMAT');
+  // 하이픈이 들어 있거나 자릿수가 모자라면 거절한다(저장되는 전화번호는 숫자만이다).
+  assert.equal(post({ ...base, phone: '010-1234-5678' }), '400 INVALID_PHONE_FORMAT');
+  assert.equal(post({ ...base, phone: '010123456' }), '400 INVALID_PHONE_FORMAT');
+  assert.equal(post({ ...base, phone: '010123456789' }), '400 INVALID_PHONE_FORMAT');
+  assert.equal(post(base), 'ok');
+
+  const patch = (body: unknown) =>
+    codeOf(() => call('PATCH', '/api/v1/club-members/u_28_02', body));
+  assert.equal(patch({ phone: '010-1111-2222' }), '400 INVALID_PHONE_FORMAT');
+  assert.equal(patch({ phone: '01011112222' }), 'ok');
 });
 
 test('수정은 보낸 값만 바꾼다', async () => {
@@ -197,7 +239,7 @@ test('탈동은 정보 수정에서 활동 상태를 탈동으로 바꿔 처리�
       call('POST', '/api/v1/club-members', {
         name: '새회원',
         email: 'new@example.com',
-        phone: '010-0000-0000',
+        phone: '01000000000',
         term: 27,
         track: 'ANALYSIS',
         status: 'WITHDRAWN',
@@ -545,7 +587,7 @@ test('기수별 명단: 동아리원을 추가하면 그 기수 페이지에 나
   const created = call<ClubMember>('POST', '/api/v1/club-members', {
     name: '홍길동',
     email: 'gildong@example.com',
-    phone: '010-0000-0000',
+    phone: '01000000000',
     university: '',
     major: '',
     term: 20,
@@ -627,7 +669,7 @@ test('기수별 명단(track): status 없이 track=ANALYSIS만 보내면 분석 
 test('기수별 명단(track): track만 보내면 terms는 그 부문 활동·수료자가 있는 기수 전체 큰 순, term이 없으면 terms[0] 페이지다', async () => {
   const { db, call } = await setup();
   // 20기 분석 탈동자, 19기 시각화 수료자를 넣는다. 분석 terms에는 둘 다 들어가면 안 된다.
-  const base = { phone: '010-0000-0000', university: '', major: '' };
+  const base = { phone: '01000000000', university: '', major: '' };
   // 탈동으로 바로 추가할 수는 없으므로 추가한 뒤 탈동 처리한다.
   const withdrawnId = call<ClubMember>('POST', '/api/v1/club-members', {
     ...base,
@@ -751,7 +793,7 @@ test('활동 중인 회원의 이름·기수·부문은 고칠 수 없고(400 AC
     );
   }
   // 같은 값을 보내는 것은 바꾸는 것이 아니라 통과한다.
-  call('PATCH', '/api/v1/club-members/u_28_01', { name: before.name, phone: '010-0000-0000' });
+  call('PATCH', '/api/v1/club-members/u_28_01', { name: before.name, phone: '01000000000' });
 });
 
 /** 반기 명단·로그인 계정·팀장 어디에도 걸리지 않은, 잘못 등록한 회원을 하나 만든다. */
@@ -759,7 +801,7 @@ function addMistakenMember(call: Awaited<ReturnType<typeof setup>>['call']): Clu
   return call<ClubMember>('POST', '/api/v1/club-members', {
     name: '잘못등록',
     email: 'wrong@example.com',
-    phone: '010-0000-0000',
+    phone: '01000000000',
     term: 27,
     track: 'ANALYSIS',
   });
@@ -836,7 +878,7 @@ test('생년월일·병행 부문은 추가·수정으로 저장되고, null이�
   const created = call<ClubMember>('POST', '/api/v1/club-members', {
     name: '홍길동',
     email: 'gildong@example.com',
-    phone: '010-0000-0000',
+    phone: '01000000000',
     term: 20,
     track: 'VISUALIZATION',
     status: 'COMPLETED',

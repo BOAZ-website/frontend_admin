@@ -3,7 +3,13 @@
  * 비어 있는 칸은 이름을 빼고 검사하지 않는다(이름만 필수).
  */
 
-import { validateCohort, validateEmail, validatePhone } from '@/shared/lib/inputFormat';
+import {
+  isPhoneLabel,
+  stripHyphens,
+  validateCohort,
+  validateEmail,
+  validatePhone,
+} from '@/shared/lib/inputFormat';
 
 export const NAME_REQUIRED_ERROR = '이름을 입력해 주세요.';
 
@@ -14,8 +20,9 @@ const FORMAT_RULES: readonly {
 }[] = [
   { matches: (label) => label.includes('기수'), errorOf: validateCohort },
   {
-    matches: (label) => ['전화', '연락처', '핸드폰', '휴대폰'].some((word) => label.includes(word)),
-    errorOf: validatePhone,
+    matches: isPhoneLabel,
+    // 빠른 추가는 하이픈이 있어도 받고 저장할 때 지운다(EventAttendanceManagePage).
+    errorOf: (value) => validatePhone(stripHyphens(value)),
   },
   {
     matches: (label) => label.includes('메일') || label.toLowerCase().includes('email'),
