@@ -25,7 +25,7 @@ import { alertApiError } from '@/shared/lib/alertApiError';
 import { finishOnEnter } from '@/shared/lib/finishOnEnter';
 import { dropIndexOf, useDragReorder } from '@/shared/lib/useDragReorder';
 import { CreateButton } from '@/shared/ui/CreateButton';
-import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { FormField } from '@/shared/ui/field/FormField';
@@ -1095,11 +1095,22 @@ export function QuestionsTab({
             모집 공고를 불러오는 중입니다.
           </p>
         ) : recruitmentsState.error ? (
-          <DataLoadFailedNotice onRetry={recruitmentsState.reload} />
+          <LoadFailureNotice
+            error={recruitmentsState.error}
+            onRetry={recruitmentsState.reload}
+            title="모집 공고를 불러오지 못했습니다."
+          />
         ) : (
           <p className={NOTICE_BOX}>문항을 설정하려면 모집 공고를 먼저 등록해 주세요.</p>
         ))}
-      {state.error && <DataLoadFailedNotice onRetry={state.reload} />}
+      {state.error && (
+        <LoadFailureNotice
+          error={state.error}
+          onRetry={state.reload}
+          isRetrying={state.isLoading}
+          title="문항을 불러오지 못했습니다."
+        />
+      )}
       {recruitmentId !== null && state.questions === null && !state.error && (
         <p role="status" className={NOTICE_BOX}>
           문항을 불러오는 중입니다.

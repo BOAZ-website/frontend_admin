@@ -177,7 +177,7 @@ GitHub 이슈와 노션 링크는 생성 시 채운다.
 
 ### PLT-STATUS-UI 로딩·에러·빈 상태 공용 컴포넌트
 
-- 규모 `한 주` · 담당 FE · 현재 상태: 일부 (`src/shared/ui/DataLoadFailedNotice.tsx`만 있음)
+- 규모 `한 주` · 담당 FE · 현재 상태: 일부 (읽기 실패 안내는 `src/shared/ui/status/`에 있음)
 - **Why:** 실제 API로 바꾸면 모든 화면에 로딩·실패·데이터 없음 상태가 생긴다.
 - **What:** 로딩·에러·빈 상태 공용 컴포넌트. 호출 지점: 출결 `ADV-05` 미진행 주차, `STD-01` 미제출 스터디, `LDR-04` 미제출 상태, 서류 평가 `ALL-02` `DRAFT` 판정 공란.
 - **Acceptance:**

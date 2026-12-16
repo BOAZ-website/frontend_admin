@@ -12,7 +12,7 @@ import {
 
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { CreateButton } from '@/shared/ui/CreateButton';
-import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
@@ -58,7 +58,7 @@ const trackSelectOptions = (term: number): { value: ReviewTrack; label: string }
   }));
 
 export function ReviewsSection() {
-  const { reviews, error, reload, findDuplicate, create, update, remove } = useReviews();
+  const { reviews, error, isLoading, reload, findDuplicate, create, update, remove } = useReviews();
   const [selectedTrack, setSelectedTrack] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -190,7 +190,14 @@ export function ReviewsSection() {
         </div>
       </div>
 
-      {error && <DataLoadFailedNotice onRetry={reload} />}
+      {error && (
+        <LoadFailureNotice
+          error={error}
+          onRetry={reload}
+          isRetrying={isLoading}
+          title="후기를 불러오지 못했습니다."
+        />
+      )}
 
       {/* ─── Review Cards Grid ─── */}
       <div className="grid auto-rows-fr grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">

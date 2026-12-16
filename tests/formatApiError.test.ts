@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { ApiError } from '../src/shared/api/apiError';
-import { formatApiError } from '../src/shared/lib/formatApiError';
+import { errorCodeLine, formatApiError } from '../src/shared/lib/formatApiError';
 
 const COMMON = '요청을 처리하지 못했습니다.';
 
@@ -41,4 +41,23 @@ test('Error가 아닌 값은 공통 문구만 보인다', () => {
   assert.equal(formatApiError('문자열'), COMMON);
   assert.equal(formatApiError(undefined), COMMON);
   assert.equal(formatApiError({ message: '객체' }), COMMON);
+});
+
+test('errorCodeLine은 서버 문구와 "오류:" 없이 코드와 HTTP 상태만 보인다', () => {
+  assert.equal(
+    errorCodeLine(new ApiError(500, 'INTERNAL_SERVER_ERROR', '서버 오류가 발생했습니다.')),
+    'INTERNAL_SERVER_ERROR (500)',
+  );
+});
+
+test('errorCodeLine은 상태 0(연결 실패)에 숫자와 구분자를 붙이지 않는다', () => {
+  assert.equal(
+    errorCodeLine(new ApiError(0, 'NETWORK_ERROR', '서버에 연결하지 못했습니다.')),
+    'NETWORK_ERROR',
+  );
+});
+
+test('errorCodeLine은 Error면 이름만, Error가 아니면 null', () => {
+  assert.equal(errorCodeLine(new TypeError('회원 홍길동 정보')), 'TypeError');
+  assert.equal(errorCodeLine('문자열 오류'), null);
 });

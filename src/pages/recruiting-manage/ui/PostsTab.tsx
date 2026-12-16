@@ -9,7 +9,7 @@ import { alertApiError } from '@/shared/lib/alertApiError';
 import { kstDateTime } from '@/shared/lib/date';
 import { finishOnEnter } from '@/shared/lib/finishOnEnter';
 import { CreateButton } from '@/shared/ui/CreateButton';
-import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { DatePickerField } from '@/shared/ui/DatePickerField';
 import { FormField } from '@/shared/ui/field/FormField';
 import { EDIT_BADGE, EDIT_FIELD_LABEL, FIELD_INPUT } from '@/shared/ui/systemStyles';
@@ -293,7 +293,14 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
         />
       </div>
 
-      {state.error && <DataLoadFailedNotice onRetry={state.reload} />}
+      {state.error && (
+        <LoadFailureNotice
+          error={state.error}
+          onRetry={state.reload}
+          isRetrying={state.isLoading}
+          title="모집 공고를 불러오지 못했습니다."
+        />
+      )}
       {state.recruitments === null && !state.error && (
         <p role="status" className="text-xs text-slate-500">
           모집 공고를 불러오는 중입니다.

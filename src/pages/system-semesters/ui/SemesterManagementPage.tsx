@@ -7,7 +7,7 @@ import { confirmLeave } from '@/shared/lib/leaveGuard';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { SplitListItem, SplitView } from '@/shared/ui/SplitView';
-import { PageLoadingState } from '@/widgets/page-loading/ui/PageLoadingState';
+import { PageLoadingState } from '@/shared/ui/status/PageLoadingState';
 
 import { confirmAndActivate } from '../model/activateSemester';
 import { confirmAndRemovePreparing } from '../model/removeSemester';
@@ -83,13 +83,13 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
   }, []);
 
   if (!semesters) {
-    // 반기 목록을 읽지 못하면 오류 문구 없이 제목만 남기고 본문을 비워 둔다.
-    if (error) return <div className={TITLE_ROW_CLASS}>{TITLE}</div>;
     return (
       <PageLoadingState
         header={<div className={TITLE_ROW_CLASS}>{TITLE}</div>}
+        error={error}
         loadingMessage="반기 정보를 불러오는 중입니다."
         errorMessage="반기 정보를 불러오지 못했습니다."
+        onRetry={reload}
       />
     );
   }
