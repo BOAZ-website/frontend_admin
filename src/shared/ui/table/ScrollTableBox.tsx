@@ -30,7 +30,8 @@ export function ScrollTableBox({ children, reservedPx, className = '' }: ScrollT
     <div
       tabIndex={0}
       // 머리 줄 바탕(bg-white)은 머리 칸에 바탕이 없는 표에서도 아래 줄이 비쳐 보이지 않게 한다.
-      className={`overflow-auto [&>table>thead]:sticky [&>table>thead]:top-0 [&>table>thead]:z-10 [&>table>thead]:bg-white ${className}`}
+      // :where()로 우선순위를 0으로 두어 thead에 직접 준 바탕(bg-slate-100, R12-19)이 이기게 한다.
+      className={`overflow-auto [&>table>thead]:sticky [&>table>thead]:top-0 [&>table>thead]:z-10 [:where(&>table>thead)]:bg-white ${className}`}
       style={
         reservedPx === undefined
           ? undefined

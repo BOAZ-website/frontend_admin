@@ -194,6 +194,8 @@ export interface UpdateSeasonRequest {
   adv_leader_entry_from_week_no?: number | null;
   score_rule_set_id?: number;
   periods?: PeriodInput[];
+  /** BASE 부문별 활동 요일. 보내면 세 부문을 모두 보내고 통째로 바꾼다. */
+  base_weekdays?: BaseWeekday[];
 }
 
 /** ATT-05 응답. */

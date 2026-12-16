@@ -6,6 +6,7 @@ import type {
   SemesterHalf,
   SemesterScheduleDto,
 } from '@/entities/cohort/model/dto';
+import type { DayOfWeekValue } from '@/entities/cohort/model/seasonDto';
 import {
   activityWeekDates,
   commonWeeksOf,
@@ -20,6 +21,32 @@ import { isValidIsoDate } from '@/shared/lib/date';
 
 /** 1주차 시작일을 따로 정하는 활동과 화면 이름. */
 export const ACTIVITIES = SEMESTER_ACTIVITY_INFO;
+
+/**
+ * 1주차 시작일 입력칸. BASE와 ADV는 늘 같은 날 시작해 한 칸("BASE/ADV 세션")으로 받는다(2026-12-15 결정).
+ * API에는 두 칸(base_start_on, adv_start_on)에 같은 날을 보낸다(withStart).
+ */
+export const START_INPUTS: readonly {
+  value: SemesterActivity;
+  label: string;
+  ariaLabel: string;
+}[] = [
+  { value: 'BASE', label: 'BASE/ADV 세션', ariaLabel: 'BASE/ADV 세션 1주차 시작일' },
+  ...ACTIVITIES.filter(({ value }) => value !== 'BASE' && value !== 'ADV').map(
+    ({ value, label }) => ({ value, label, ariaLabel: `${label} 1주차 시작일` }),
+  ),
+];
+
+/** 시작일 한 칸을 바꾼 starts. BASE 칸을 바꾸면 ADV도 같은 날로 바꾼다. */
+export function withStart(
+  starts: Record<SemesterActivity, string>,
+  activity: SemesterActivity,
+  date: string,
+): Record<SemesterActivity, string> {
+  return activity === 'BASE'
+    ? { ...starts, BASE: date, ADV: date }
+    : { ...starts, [activity]: date };
+}
 
 /** 입력 중인 일정. 빈 문자열은 아직 정하지 않은 날짜다. */
 export interface ScheduleForm {
@@ -259,13 +286,15 @@ export const SCHEDULE_FIELDS: readonly ScheduleField[] = [
 
 /** 새 반기 이름 규칙: 'YY-1' 또는 'YY-2'. */
 export const SEMESTER_NAME_PATTERN = /^\d{2}-[12]$/;
+/** 반기 이름이 SEMESTER_NAME_PATTERN에 맞지 않을 때의 오류 문구. */
+export const SEMESTER_NAME_FORMAT_ERROR = '26-1 또는 26-2 형식으로 입력하세요';
 
 /** 새 반기 이름의 입력 오류. 없으면 undefined. */
 export function semesterNameError(
   name: string,
   existingNames: readonly string[],
 ): string | undefined {
-  if (!SEMESTER_NAME_PATTERN.test(name)) return '26-2처럼 입력하세요';
+  if (!SEMESTER_NAME_PATTERN.test(name)) return SEMESTER_NAME_FORMAT_ERROR;
   if (existingNames.includes(name)) return '이미 있는 반기 이름입니다';
   return undefined;
 }
@@ -276,8 +305,19 @@ export const SEMESTER_HALF_OPTIONS: readonly { value: SemesterHalf; label: strin
   { value: 'H2', label: '하반기(H2)' },
 ];
 
+/** BASE 부문별 활동 요일 드롭다운(ATT-04 base_weekdays). */
+export const WEEKDAY_OPTIONS: readonly { value: DayOfWeekValue; label: string }[] = [
+  { value: 'MONDAY', label: '월' },
+  { value: 'TUESDAY', label: '화' },
+  { value: 'WEDNESDAY', label: '수' },
+  { value: 'THURSDAY', label: '목' },
+  { value: 'FRIDAY', label: '금' },
+  { value: 'SATURDAY', label: '토' },
+  { value: 'SUNDAY', label: '일' },
+];
+
 /** 반기 이름 'YY-N'의 N이 가리키는 상반기·하반기(1=H1, 2=H2). 형식이 틀리면 null. */
-const halfOfSemesterName = (name: string): SemesterHalf | null =>
+export const halfOfSemesterName = (name: string): SemesterHalf | null =>
   SEMESTER_NAME_PATTERN.test(name) ? (name.endsWith('-1') ? 'H1' : 'H2') : null;
 
 /** 상반기·하반기 입력 오류. 고르지 않았거나 반기 이름의 N과 다르면 오류다(백엔드 ATT-03). 없으면 undefined. */

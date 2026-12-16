@@ -91,6 +91,8 @@ export interface SeasonPatch {
   /** ADV 활동 주차 번호. null이면 팀장 입력을 닫는다. */
   advLeaderEntryWeekNo?: number | null;
   scoreRuleSetId?: number;
+  /** BASE 부문별 활동 요일. 세 부문을 모두 보낸다. */
+  baseWeekdays?: readonly BaseWeekday[];
 }
 
 /** 새 반기 미리보기(ATT-82). 저장하지 않은 값이다. */
