@@ -528,16 +528,16 @@ type AttendanceStatus = 'present' | 'late' | 'absent';
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
 | R10-1 | **반드시** API 실패는 `ApiError`(`shared/api/apiError.ts`)로 판단함. 오류인지·특정 상태나 오류 코드인지 판별할 때는 `isApiError(error, { status, code })`(`shared/api/apiError.ts`)로 씀. 예: `isApiError(error, { code: '...' })`. **금지**: `shared/api` 밖에서 `error instanceof ApiError`를 직접 쓰는 것 | 리뷰 |
-| R10-2 | **반드시** API 오류를 알림창(아래 표 ①)으로 알릴 때는 `alertApiError`(`shared/lib/alertApiError.ts`)를 씀. 불러오기 실패 안내(②)와 로그인·내 계정 비밀번호 변경의 창 안 문구(③ 예외)는 알림창이 아니라 화면 안에 표시하고, 문구는 `formatApiError`로 만듦(R10-11). **금지**: 화면마다 API 오류 문구를 따로 쓰는 것. 알림창은 모두 브라우저 기본 창(`window.alert`·`window.confirm`)이며 R12-16과 같은 창임. 둘의 차이는 문구를 만드는 쪽뿐임: API 오류 문구는 `alertApiError`(내부에서 `formatApiError`)가 만들고, API 오류가 아닌 상황 안내(예: 7절 R7-7 예시의 "저장했습니다. 목록을 새로 불러오지 못했으니…")는 화면이 `window.alert`로 직접 씀 | 리뷰 |
+| R10-2 | **반드시** API 오류를 알림창(아래 표 ①)으로 알릴 때는 `alertApiError`(`shared/lib/alertApiError.ts`)를 씀. 불러오기 실패 안내(②)와 로그인·내 계정 비밀번호 변경의 창 안 문구(③ 예외)는 알림창이 아니라 화면 안에 표시함. 창 안 문구는 `formatApiError`로 만들고(R10-11), 불러오기 실패 안내는 코드·상태만 보임(R10-5). **금지**: 화면마다 API 오류 문구를 따로 쓰는 것. 알림창은 모두 브라우저 기본 창(`window.alert`·`window.confirm`)이며 R12-16과 같은 창임. 둘의 차이는 문구를 만드는 쪽뿐임: API 오류 문구는 `alertApiError`(내부에서 `formatApiError`)가 만들고, API 오류가 아닌 상황 안내(예: 7절 R7-7 예시의 "저장했습니다. 목록을 새로 불러오지 못했으니…")는 화면이 `window.alert`로 직접 씀 | 리뷰 |
 | R10-3 | 에러 코드별 한국어 문구는 공통 메시지 표 한 곳에서 관리함(WBS 티켓 PLT-ERRMSG). 프론트는 서버 에러 코드를 새로 만들지 않고 문구만 붙임. 프론트가 만드는 코드는 `NETWORK_ERROR`, `HTTP_ERROR`, `TIMEOUT` 세 개뿐임. `TIMEOUT`은 쓰기 요청이 제한 시간을 넘긴 경우로(상태 0), 서버가 이미 저장했을 수 있어 다시 누르기 전에 저장 여부를 확인하게 함. 임시 API(`shared/api/mock/`)는 서버 역할이라 코드를 직접 만들되, 공통 오류 코드는 백엔드 `ErrorCode`와 같은 이름을 씀(`ACCESS_DENIED`, `TOKEN_NOT_FOUND`, `INVALID_INPUT_VALUE`, `INTERNAL_SERVER_ERROR`). **금지**: `FORBIDDEN`·`UNAUTHORIZED`·`BAD_REQUEST`·`INTERNAL` 같은 따로 만든 이름 | 리뷰 |
 | R10-4 | **반드시** 저장에 실패하면 실패를 알리고 사용자가 입력한 내용은 지우지 않음 | 리뷰 |
-| R10-5 | **반드시** 데이터를 읽지 못하면 빈 목록처럼 보이게 두지 않고, 읽지 못했다는 안내와 다시 시도할 방법을 보여 줌. 불러오기 실패 안내는 `shared/ui/status/`(#191에서 추가)의 공통 조각을 쓰고(화면에서 새로 만들지 않음), 오류 코드·상태는 `formatApiError`로 보임. 권한이 없어서(403) 못 읽은 경우는 다시 시도 버튼 없이 권한 안내와 오류 코드·상태만 보임 | 리뷰 |
+| R10-5 | **반드시** 데이터를 읽지 못하면 빈 목록처럼 보이게 두지 않고, 읽지 못했다는 안내와 다시 시도할 방법을 보여 줌. 불러오기 실패 안내는 `shared/ui/status/`(#191에서 추가)의 공통 조각을 쓰고(화면에서 새로 만들지 않음), 본문 영역 가운데에 제목 → 오류 코드·HTTP 상태(`errorCodeLine`, 예: `INTERNAL_SERVER_ERROR (500)`) → 다시 시도 버튼 순서로 보임. 서버 문구와 "오류:" 접두어는 넣지 않음. 권한이 없어서(403) 못 읽은 경우는 다시 시도 버튼 없이 권한 안내와 오류 코드·상태만 보임 | 리뷰 |
 | R10-6 | **금지**: 중요한 실패를 빈 `catch`로 숨기는 것. 빈 `catch`에는 실패를 무시해도 되는 이유를 한 줄 주석으로 적음. localStorage 접근 실패는 `shared/lib/storage.ts`(#193에서 추가) 한 곳에서만 무시함(R10-14) | 리뷰 |
 | R10-7 | **금지**: `console.log`를 커밋하는 것 | 리뷰 |
 | R10-8 | `console.error`는 예상하지 못한 오류를 진단할 때만 씀. 오류 종류와 메시지만 남김 | 리뷰 |
 | R10-9 | **금지**: 로그·오류 메시지에 비밀번호, 토큰, 회원 정보, 평가 내용을 넣는 것 | 리뷰 |
 | R10-10 | **반드시** 오류는 아래 "오류 표시 다섯 가지"만 씀. 새 표시 방식을 화면에서 만들지 않음 | 리뷰 |
-| R10-11 | **반드시** API 오류를 사용자에게 보일 때는 `formatApiError`(`shared/lib/formatApiError.ts`)로 만든 문구를 씀. 형식은 서버 문구 + 빈 줄 + `오류: <오류 코드> (<HTTP 상태>)` | 리뷰 |
+| R10-11 | **반드시** API 오류를 사용자에게 보일 때는 `formatApiError`(`shared/lib/formatApiError.ts`)로 만든 문구를 씀. 형식은 서버 문구 + 빈 줄 + `오류: <오류 코드> (<HTTP 상태>)`. 예외: 불러오기 실패 안내(②)는 코드·상태만 보임(R10-5, `errorCodeLine`) | 리뷰 |
 | R10-12 | **금지**: API 실패를 토스트로 알리는 것. 토스트는 금방 사라져 오류 코드·상태를 확인하기 어려움. API 실패를 어디에 보일지는 아래 "오류 표시 다섯 가지"를 따름. 토스트 컴포넌트 자체는 유지함. 성공 안내(저장·복사 등)는 화면이 상태·타이머를 따로 만들지 않고 `useToast`(`shared/ui/useToast.tsx`)로 띄움 | 리뷰 |
 | R10-13 | **반드시** 오류 경계는 오류 이름(`TypeError` 등)만 보이고 오류 메시지는 보이지 않음(R10-9: 회원 정보 등이 섞일 수 있음). 처음 알림창과 되풀이 안내 모두 `boundaryAlertText`(`app/errorBoundaryMessage.ts`)로 만듦 | 리뷰 |
 | R10-14 | **반드시** `localStorage`는 `shared/lib/storage.ts`(#193에서 추가)를 거쳐서만 읽고 씀. 직접 호출하지 않음. 예외: `src/app/errorReload.ts`는 저장소를 못 쓰면 동작이 바뀌어 실패를 알아야 하므로 직접 씀. | 리뷰 |
@@ -552,7 +552,7 @@ type AttendanceStatus = 'present' | 'late' | 'absent';
 | # | 종류 | 언제 | 어떻게 |
 | --- | --- | --- | --- |
 | ① | 알림창 | 누른 동작(저장·삭제·제출)이 실패하거나 진행할 수 없음. API 실패, 동작 전 조건 안내, 고른 파일이 조건에 안 맞음 | `window.alert`. API 오류는 `alertApiError` |
-| ② | 불러오기 실패 안내 | 화면·구역 데이터를 못 읽음 | 화면 안 안내 + 다시 시도 버튼 + 오류 코드·상태. 403은 권한 안내 + 오류 코드·상태, 다시 시도 버튼 없음 |
+| ② | 불러오기 실패 안내 | 화면·구역 데이터를 못 읽음 | 본문 영역 가운데에 제목 + 오류 코드·상태 + 다시 시도 버튼. 403은 권한 안내 + 오류 코드·상태, 다시 시도 버튼 없음 |
 | ③ | 입력 칸 오류 문구 | 칸에 넣은 값의 필수·형식·범위 검사 실패 | 틀린 칸 아래 빨간 문구(`FieldError`) + `aria-invalid`·`aria-describedby`(R10-17). 예외: 로그인·내 계정 비밀번호 변경의 API 오류는 창 안 문구로 띄우고 `formatApiError` 결과를 줄바꿈이 보이게 표시 |
 | ④ | 오류 경계 | 예상하지 못한 화면 오류 | 공통 안내 + 오류 이름만(R10-13) |
 | ⑤ | 무시 | 실패해도 화면을 쓸 수 있음(localStorage 기억 실패, 로그아웃 요청 실패 등) | 표시하지 않음. 이유를 한 줄 주석으로 적은 빈 오류 처리만 허용(R10-6) |

@@ -1,7 +1,6 @@
-import { CircleAlert } from 'lucide-react';
-
 import { isApiError } from '@/shared/api/apiError';
-import { formatApiError } from '@/shared/lib/formatApiError';
+import { errorCodeLine } from '@/shared/lib/formatApiError';
+import { RETRY_BTN } from '@/shared/ui/systemStyles';
 
 interface LoadFailureNoticeProps {
   /** 읽기에 실패한 오류. 403이면 권한 안내를 보이고 다시 시도 버튼을 숨긴다. */
@@ -14,9 +13,13 @@ interface LoadFailureNoticeProps {
   isRetrying?: boolean;
 }
 
+/** 서류 평가 탭의 오류 안내와 같은 자리: 안내가 들어가는 본문 영역 가운데에 세로로 놓는다. */
+const NOTICE_BOX =
+  'flex min-h-[240px] flex-col items-center justify-center gap-3 px-4 text-center text-sm text-slate-800';
+
 /**
- * 데이터를 불러오지 못했을 때 보이는 안내. 빈 상태와 구분되도록 오류색으로 그리고,
- * 오류 코드·상태는 formatApiError로 보인다(R10-5, R10-11).
+ * 데이터를 불러오지 못했을 때 보이는 안내. 제목, 오류 코드·HTTP 상태, 다시 시도 버튼을 차례로 보인다(R10-5).
+ * 서버 문구와 "오류:" 접두어는 빼고 코드·상태만 보인다(errorCodeLine). 서버 문구가 필요한 곳은 formatApiError를 쓴다.
  */
 export function LoadFailureNotice({
   error,
@@ -26,31 +29,21 @@ export function LoadFailureNotice({
 }: LoadFailureNoticeProps) {
   if (isRetrying) {
     return (
-      <p
-        role="status"
-        className="mb-4 rounded-md border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500"
-      >
-        다시 불러오는 중입니다.
-      </p>
+      <div role="status" className={NOTICE_BOX}>
+        <p className="text-slate-500">다시 불러오는 중입니다.</p>
+      </div>
     );
   }
   const isForbidden = isApiError(error, { status: 403 });
+  const codeLine = errorCodeLine(error);
   return (
-    <div
-      role="alert"
-      className="mb-4 flex items-start gap-3 rounded-md border border-[#f8b4bc] bg-[#fce4e6] px-4 py-3 text-[#8a1c32]"
-    >
-      <CircleAlert size={20} strokeWidth={1.6} className="mt-0.5 shrink-0" aria-hidden="true" />
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold">{isForbidden ? '권한이 없습니다' : title}</p>
-        <p className="text-xs whitespace-pre-line">{formatApiError(error)}</p>
+    <div role="alert" className={NOTICE_BOX}>
+      <div className="flex max-w-full flex-col items-center gap-1">
+        <p>{isForbidden ? '권한이 없습니다.' : title}</p>
+        {codeLine && <p className="max-w-full break-all text-xs text-slate-500">{codeLine}</p>}
       </div>
       {!isForbidden && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="shrink-0 cursor-pointer rounded-sm border border-[#f8b4bc] bg-white px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-[#fce4e6]"
-        >
+        <button type="button" onClick={onRetry} data-keep-color className={RETRY_BTN}>
           다시 시도
         </button>
       )}
