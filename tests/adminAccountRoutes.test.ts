@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import test from 'node:test';
+import test, { after, before, mock } from 'node:test';
 
 import initSqlJs from 'sql.js';
 
@@ -13,6 +13,11 @@ import { ApiError } from '../src/shared/api/apiError';
 import { createRouter } from '../src/shared/api/mock/router';
 import { adminAccountRoutes } from '../src/shared/api/mock/routes/adminAccountRoutes';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
+
+// 시드의 26-2 반기(학기 2026-08-31 ~ 12-13)가 아직 진행 중이라는 전제로 쓴 시험이라 기준 시각을 고정한다(#228).
+// 고정하지 않으면 학기가 끝난 뒤 실행할 때 맡은 그룹·종료 가능 여부가 바뀌어 실패한다.
+before(() => mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-01T12:00:00+09:00') }));
+after(() => mock.timers.reset());
 
 const schema = readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8');
 const seed = readFileSync(new URL('../db/seed.sql', import.meta.url), 'utf8');
