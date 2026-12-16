@@ -26,6 +26,8 @@ import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { mergeRowDraft, type RosterRowDraft } from './roster';
 import {
   commonWeeksOfForm,
+  type DateTextErrorHandler,
+  type DateTextErrors,
   displayWeekNoOf,
   formFromSchedule,
   firstErrorField,
@@ -122,6 +124,8 @@ export interface ExistingSemesterState {
   pending: Pending | null;
   handleChangeSchedule: (form: ScheduleForm) => void;
   handleBlurScheduleField: (field: ScheduleField) => void;
+  /** 날짜 칸이 글자를 틀리게 받았을 때의 이유를 저장 검사에 쓰려고 받는다. */
+  handleDateTextError: DateTextErrorHandler;
   handleSaveSchedule: () => void;
   /** 저장하지 않은 설정 수정(기간, 요일, 시작일, 이름, 운영, 휴강)을 버리고 저장된 값으로 되돌린다. */
   handleCancelSchedule: () => void;
@@ -176,6 +180,7 @@ export function useExistingSemester({
   const rosterState = useSeasonRoster(season.id);
   const saved = scheduleState.data;
   const [draftForm, setDraftForm] = useState<ScheduleForm | null>(null);
+  const [dateTextErrors, setDateTextErrors] = useState<DateTextErrors>({});
   const [draftBasics, setDraftBasics] = useState<SeasonBasics | null>(null);
   // 고르는 중인 휴강 주(월요일 날짜). 기간을 바꿔도 같은 달력 주를 가리키도록 번호 대신 날짜로 둔다(ATT-04와 같다).
   const [draftVoidDates, setDraftVoidDates] = useState<readonly string[] | null>(null);
@@ -234,7 +239,7 @@ export function useExistingSemester({
         .filter((week) => week.isVoid)
         .map((week) => week.startDate)
     : [];
-  const fieldErrors = form && !isLocked ? scheduleFieldErrors(form) : {};
+  const fieldErrors = form && !isLocked ? scheduleFieldErrors(form, dateTextErrors) : {};
   const savedBasics: SeasonBasics | null = saved && {
     name: saved.info.name,
     half: saved.info.half,
@@ -498,6 +503,8 @@ export function useExistingSemester({
     handleChangeSchedule: (next) => {
       if (busy === null) setDraftForm(next);
     },
+    handleDateTextError: (key, error) =>
+      setDateTextErrors((current) => ({ ...current, [key]: error ?? undefined })),
     handleBlurScheduleField: (field) => {
       if (!touched.has(field)) setTouched(new Set([...touched, field]));
     },

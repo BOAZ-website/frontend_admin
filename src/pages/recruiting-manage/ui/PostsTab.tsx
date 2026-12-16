@@ -153,10 +153,10 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
   // 저장할 때만 읽으므로 화면을 다시 그릴 필요가 없어 ref에 둔다.
   const lastEdited = useRef<LastEdited>({});
   const invalidDates = useRef<InvalidDates>({});
-  const setValidity = (field: keyof InvalidDates, part: RangePart, isValid: boolean) => {
+  const setValidity = (field: keyof InvalidDates, part: RangePart, error: string | null) => {
     invalidDates.current = {
       ...invalidDates.current,
-      [field]: { ...invalidDates.current[field], [part]: isValid ? undefined : true },
+      [field]: { ...invalidDates.current[field], [part]: error ?? undefined },
     };
   };
   const [isSaving, setIsSaving] = useState(false);
@@ -275,7 +275,7 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
           title={name}
           value={dates.start}
           onChange={(start) => setDate('start', start)}
-          onValidityChange={(isValid) => setValidity(name, 'start', isValid)}
+          onValidityChange={(_isValid, error) => setValidity(name, 'start', error)}
           error={errors[name]?.message}
           errorId={`post-step-${EXTRA_STEPS.indexOf(name)}-error`}
           id={`post-step-${EXTRA_STEPS.indexOf(name)}-start`}
@@ -292,7 +292,7 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
         end={dates.end}
         onStart={(start) => setDate('start', start)}
         onEnd={(end) => setDate('end', end)}
-        onValidityChange={(part, isValid) => setValidity(name, part, isValid)}
+        onValidityChange={(part, error) => setValidity(name, part, error)}
         error={errors[name]}
         // 단계 이름에 띄어쓰기가 있어 id에는 순서 번호를 쓴다.
         idPrefix={`post-step-${EXTRA_STEPS.indexOf(name)}`}
@@ -497,7 +497,7 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
                     lastEdited.current.document = 'end';
                     edit({ endDate }, 'document');
                   }}
-                  onValidityChange={(part, isValid) => setValidity('document', part, isValid)}
+                  onValidityChange={(part, error) => setValidity('document', part, error)}
                   error={errors.document}
                   idPrefix="post-document"
                 />
@@ -546,8 +546,8 @@ interface DateRangeFieldProps {
   end: string;
   onStart: (value: string) => void;
   onEnd: (value: string) => void;
-  /** 칸 글자가 날짜로 맞는지 바뀔 때. */
-  onValidityChange: (part: RangePart, isValid: boolean) => void;
+  /** 칸 글자가 날짜로 틀린 이유가 바뀔 때(맞거나 비었으면 null). */
+  onValidityChange: (part: RangePart, error: string | null) => void;
   /** 이 기간의 오류. target 칸만 빨간 테두리로 표시하고, 문구도 그 칸 바로 아래에 둔다. */
   error?: RangeError;
   /** 오류 문구 id의 앞부분. 시작일·종료일 문구는 각각 -start-error, -end-error를 붙인다. */
@@ -586,7 +586,7 @@ function DateRangeField({
         ariaLabel={`${step} 시작일`}
         value={start}
         onChange={onStart}
-        onValidityChange={(isValid) => onValidityChange('start', isValid)}
+        onValidityChange={(_isValid, error) => onValidityChange('start', error)}
         errorId={startErrorId}
       />
       <span className="text-center text-slate-400" aria-hidden="true">
@@ -599,7 +599,7 @@ function DateRangeField({
         min={start || undefined}
         alignRight
         onChange={onEnd}
-        onValidityChange={(isValid) => onValidityChange('end', isValid)}
+        onValidityChange={(_isValid, error) => onValidityChange('end', error)}
         errorId={endErrorId}
       />
       <FieldError id={startErrorId} error={startError} />
@@ -622,7 +622,7 @@ interface DateFieldProps {
   title: string;
   value: string;
   onChange: (value: string) => void;
-  onValidityChange: (isValid: boolean) => void;
+  onValidityChange: (isValid: boolean, error: string | null) => void;
   /** 잘못 친 날짜 오류. 있을 때만 칸 아래에 한 줄을 둔다. */
   error?: string;
   errorId: string;

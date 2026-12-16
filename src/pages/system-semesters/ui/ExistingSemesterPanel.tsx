@@ -258,6 +258,7 @@ export function ExistingSemesterPanel(props: ExistingSemesterPanelProps) {
             isVoidReadOnly={view.isVoidReadOnly}
             errors={view.scheduleErrors}
             onBlurField={view.handleBlurScheduleField}
+            onDateTextError={view.handleDateTextError}
             showVoidWeeks={!view.isScheduleLocked}
             voidWeekLimit={MAX_VOID_WEEKS}
           />
