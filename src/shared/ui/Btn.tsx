@@ -5,6 +5,7 @@ export function Btn({
   onClick,
   disabled,
   className = '',
+  'aria-describedby': ariaDescribedBy,
 }: {
   children: React.ReactNode;
   variant?: 'default' | 'ghost' | 'danger' | 'outline';
@@ -12,6 +13,7 @@ export function Btn({
   onClick?: () => void;
   disabled?: boolean;
   className?: string;
+  'aria-describedby'?: string;
 }) {
   const base =
     'inline-flex items-center gap-1.5 font-semibold rounded-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer';
@@ -33,6 +35,7 @@ export function Btn({
       className={`${base} ${sz} ${v} ${className}`}
       onClick={onClick}
       disabled={disabled}
+      aria-describedby={ariaDescribedBy}
     >
       {children}
     </button>

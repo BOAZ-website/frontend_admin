@@ -20,13 +20,15 @@ const seed = `${read('seed.sql')}\n${read('event-seed.sql')}`;
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-// 시드: 공고 1번(28기, 문항 6개·지원자 있음), 2번(27기, 문항·지원자 없음).
+// 시드: 공고 1번(28기, 문항 6개·지원자 있음), 2번(27기, 문항·지원자 없음), 3번(29기, 지금 모집 중, 문항 6개·지원자 없음).
+// 3번은 오늘 -10일 ~ +20일이라, 새로 만드는 공고는 이 기간과 겹치지 않게 2099년을 쓴다.
 // 문항 1~3·5·6번은 답변이 있고 4번(분석2)은 답변이 없다.
 const BASE = '/api/v1/admin/recruitment';
 const MASTER_ID = 1;
 const HOST_ID = 101;
 const TERM_28 = 1;
 const TERM_27 = 2;
+const TERM_29 = 3;
 const QUESTION_WITH_ANSWER = 1;
 const QUESTION_WITHOUT_ANSWER = 4;
 
@@ -52,10 +54,10 @@ function expectApiError(work: () => unknown, status: number, code: string) {
 }
 
 const newRecruitment = {
-  term: 29,
-  start_date: '2027-01-04T00:00:00',
-  end_date: '2027-01-27T23:59:59',
-  schedule: [{ step: '서류 접수', startDate: '2027-01-04', endDate: '2027-01-27' }],
+  term: 30,
+  start_date: '2099-01-04T00:00:00',
+  end_date: '2099-01-27T23:59:59',
+  schedule: [{ step: '서류 모집', start: '2099-01-04', end: '2099-01-27', sequence: 1 }],
 };
 
 const textQuestion = {
@@ -77,12 +79,14 @@ test('공고 목록은 기수가 큰 순서이고, 접수 기간이 지난 공�
 
   assert.deepEqual(
     list.map((item) => item.term),
-    [28, 27],
+    [29, 28, 27],
   );
-  assert.equal(list[0].recruitment_id, TERM_28);
-  assert.equal(list[0].is_active, false);
-  assert.equal(list[0].start_date, '2026-08-01T00:00:00');
-  assert.equal(Array.isArray(list[0].schedule), true);
+  assert.equal(list[0].recruitment_id, TERM_29);
+  assert.equal(list[0].is_active, true);
+  const term28 = list.find((item) => item.recruitment_id === TERM_28);
+  assert.equal(term28?.is_active, false);
+  assert.equal(term28?.start_date, '2026-08-01T00:00:00');
+  assert.equal(Array.isArray(term28?.schedule), true);
 });
 
 test('공고를 등록하면 새 ID를 돌려주고 목록에 보인다. 홍보 책자 주소가 없으면 키가 빠진다', async () => {
@@ -91,17 +95,22 @@ test('공고를 등록하면 새 ID를 돌려주고 목록에 보인다. 홍보 
   const created = call<{ recruitment_id: number }>('POST', BASE, newRecruitment);
 
   const found = recruitments().find((item) => item.recruitment_id === created.recruitment_id);
-  assert.equal(found?.term, 29);
+  assert.equal(found?.term, 30);
   assert.deepEqual(found?.schedule, newRecruitment.schedule);
   assert.equal(found && 'brochure_url' in found, false);
 });
 
 test('접수 기간 안에 있는 공고는 is_active가 true다', async () => {
   const { call, recruitments } = await setup();
+  // 시드 29기는 오늘을 포함하는 기간이라, 새 공고와 겹치지 않게 지난 기간으로 옮긴다.
+  call('PATCH', `${BASE}/${TERM_29}`, {
+    start_date: '2026-03-01T00:00:00',
+    end_date: '2026-03-10T23:59:59',
+  });
 
   call('POST', BASE, {
     ...newRecruitment,
-    start_date: '2000-01-01T00:00:00',
+    start_date: '2026-08-26T00:00:00',
     end_date: '2999-12-31T23:59:59',
   });
 
@@ -135,10 +144,10 @@ test('달력에 없는 날짜나 범위를 벗어난 시각은 400 INVALID_INPUT
 
   const invalid = [
     { start_date: '2026-02-30T00:00:00' },
-    { end_date: '2027-13-01T23:59:59' },
-    { end_date: '2027-01-27T24:00:00' },
-    { end_date: '2027-01-27T23:60:00' },
-    { end_date: '2027-01-27T23:59:60' },
+    { end_date: '2099-13-01T23:59:59' },
+    { end_date: '2099-01-27T24:00:00' },
+    { end_date: '2099-01-27T23:60:00' },
+    { end_date: '2099-01-27T23:59:60' },
   ];
   for (const override of invalid) {
     expectApiError(
@@ -154,9 +163,9 @@ test('달력에 없는 날짜나 범위를 벗어난 시각은 400 INVALID_INPUT
   );
   call('POST', BASE, {
     ...newRecruitment,
-    term: 30,
-    start_date: '2028-02-29T00:00:00',
-    end_date: '2028-03-10T23:59:59',
+    term: 31,
+    start_date: '2096-02-29T00:00:00',
+    end_date: '2096-03-10T23:59:59',
   });
 });
 
@@ -181,7 +190,7 @@ test('공고 수정에서 schedule을 보내면 통째로 교체되고, 안 보�
   call('PATCH', `${BASE}/${TERM_27}`, { brochure_url: null });
   assert.deepEqual(scheduleOf(), before);
 
-  const next = [{ step: '서류 접수', startDate: '2026-01-05', endDate: '2026-01-29' }];
+  const next = [{ step: '서류 모집', start: '2026-01-05', end: '2026-01-29', sequence: 1 }];
   call('PATCH', `${BASE}/${TERM_27}`, { schedule: next });
   assert.deepEqual(scheduleOf(), next);
 });
@@ -199,12 +208,13 @@ test('두 사람이 같은 목록에서 시작일과 마감일을 따로 고쳐�
   const after = termOf();
   const documentStep = after?.schedule.find(
     (item) =>
-      typeof item === 'object' && item !== null && Reflect.get(item, 'step') === '서류 접수',
+      typeof item === 'object' && item !== null && Reflect.get(item, 'step') === '서류 모집',
   );
   assert.deepEqual(documentStep, {
-    step: '서류 접수',
-    startDate: after?.start_date.slice(0, 10),
-    endDate: after?.end_date.slice(0, 10),
+    step: '서류 모집',
+    start: after?.start_date.slice(0, 10),
+    end: after?.end_date.slice(0, 10),
+    sequence: 1,
   });
   assert.equal(after?.schedule.length, stale.schedule.length);
 });
@@ -217,7 +227,7 @@ test('문항이나 지원자가 있는 공고는 삭제가 400 RECRUITMENT_HAS_R
 
   assert.deepEqual(
     recruitments().map((item) => item.term),
-    [28],
+    [29, 28],
   );
 });
 
@@ -458,4 +468,79 @@ test('감사 대상 추출은 권한 검사를 앞지르지 않고, 0x2 같은 �
   call('PUT', '/api/v1/mock/admin-session', { accountId: MASTER_ID });
   call('DELETE', `${BASE}/0x${TERM_27.toString(16)}`);
   assert.equal(targetIds(), `["${TERM_27}"]`);
+});
+
+// 기간 겹침: 백엔드 RecruitmentService(#277)와 같다. 시드 28기 2026-08-01~08-25, 27기 2026-01-05~01-28.
+test('다른 공고와 기간이 겹치면 400 RECRUITMENT_PERIOD_OVERLAP이고 저장하지 않는다', async () => {
+  const { call, recruitments } = await setup();
+  const count = recruitments().length;
+
+  expectApiError(
+    () =>
+      call('POST', BASE, {
+        ...newRecruitment,
+        start_date: '2026-08-10T00:00:00',
+        end_date: '2026-09-10T23:59:59',
+      }),
+    400,
+    'RECRUITMENT_PERIOD_OVERLAP',
+  );
+  expectApiError(
+    () => call('PATCH', `${BASE}/${TERM_27}`, { end_date: '2026-08-02T00:00:00' }),
+    400,
+    'RECRUITMENT_PERIOD_OVERLAP',
+  );
+  assert.equal(recruitments().length, count);
+});
+
+test('경계가 맞닿는 기간은 겹침이고, 1초라도 떨어지면 통과한다', async () => {
+  const { call } = await setup();
+  const period = (start_date: string, end_date: string) => ({
+    ...newRecruitment,
+    start_date,
+    end_date,
+  });
+
+  expectApiError(
+    () => call('POST', BASE, period('2026-08-25T23:59:59', '2026-09-30T00:00:00')),
+    400,
+    'RECRUITMENT_PERIOD_OVERLAP',
+  );
+  expectApiError(
+    () => call('POST', BASE, period('2026-07-01T00:00:00', '2026-08-01T00:00:00')),
+    400,
+    'RECRUITMENT_PERIOD_OVERLAP',
+  );
+  call('POST', BASE, period('2026-08-26T00:00:00', '2026-09-30T00:00:00'));
+});
+
+test('공고 수정은 자기 자신과의 겹침은 보지 않는다', async () => {
+  const { call, recruitments } = await setup();
+
+  call('PATCH', `${BASE}/${TERM_28}`, {
+    start_date: '2026-08-02T00:00:00',
+    end_date: '2026-08-20T00:00:00',
+  });
+
+  const after = recruitments().find((item) => item.recruitment_id === TERM_28);
+  assert.equal(after?.start_date, '2026-08-02T00:00:00');
+});
+
+test('날짜 하나만 보낸 수정은 나머지를 지금 값으로 채워 겹침을 본다', async () => {
+  const { call } = await setup();
+
+  // 27기 시작일만 28기 안으로 옮기면 지금 마감(2026-01-28)보다 늦어져 400 INVALID_INPUT_VALUE다.
+  expectApiError(
+    () => call('PATCH', `${BASE}/${TERM_27}`, { start_date: '2026-08-10T00:00:00' }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+  // 마감일만 28기 안으로 옮기면 지금 시작(2026-01-05)과 이어진 기간이 28기와 겹친다.
+  expectApiError(
+    () => call('PATCH', `${BASE}/${TERM_27}`, { end_date: '2026-08-10T00:00:00' }),
+    400,
+    'RECRUITMENT_PERIOD_OVERLAP',
+  );
+  // 겹치지 않으면 통과한다.
+  call('PATCH', `${BASE}/${TERM_27}`, { end_date: '2026-02-10T00:00:00' });
 });

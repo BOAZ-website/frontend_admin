@@ -48,13 +48,18 @@ export function ComboInput({
       }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') setIsOpen(false);
+        // 오류로 포커스가 와서 목록이 닫혀 있어도 키보드로 열 수 있게 한다.
+        if (event.key === 'ArrowDown') setIsOpen(true);
       }}
     >
       <input
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        onFocus={() => setIsOpen(true)}
+        // 저장 실패로 포커스가 오면 목록이 칸 아래 오류 문구를 가리므로, 오류가 있을 때는 목록을 열지 않는다.
+        onFocus={() => {
+          if (!hasError) setIsOpen(true);
+        }}
         aria-label={ariaLabel}
         aria-expanded={isOpen}
         role="combobox"
@@ -62,7 +67,7 @@ export function ComboInput({
         aria-invalid={hasError}
         aria-describedby={hasError ? errorId : undefined}
         className={`h-9 w-full rounded-sm border bg-white pl-3 pr-9 text-left text-xs font-semibold text-slate-800 shadow-2xs outline-none transition-colors placeholder:font-normal placeholder:text-slate-500 ${
-          hasError ? 'border-red-600' : 'border-slate-200 hover:border-slate-300'
+          hasError ? 'border-red-600!' : 'border-slate-200 hover:border-slate-300'
         }`}
       />
       <button

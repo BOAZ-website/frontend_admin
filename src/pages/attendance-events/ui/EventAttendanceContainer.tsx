@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 
-import { PageLoadingState } from '@/widgets/page-loading/ui/PageLoadingState';
+import { PageLoadingState } from '@/shared/ui/status/PageLoadingState';
 
 import { useEventPageData } from '../model/useEventPageData';
 import { EventAttendanceManagePage } from './EventAttendanceManagePage';
@@ -26,6 +26,7 @@ export function EventAttendanceContainer(props: ContainerProps) {
           </div>
         }
         error={data.status === 'error' ? data.error : null}
+        onRetry={data.reload}
         loadingMessage="행사 정보를 불러오는 중입니다."
         errorMessage="행사 정보를 불러오지 못했습니다."
       />

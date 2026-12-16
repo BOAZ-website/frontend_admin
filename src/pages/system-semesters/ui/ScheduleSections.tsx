@@ -1,13 +1,18 @@
 import {
   ACTIVITIES,
+  START_INPUTS,
   voidWeekOptionsOf,
   errorIdOf,
   type ScheduleField,
   type ScheduleFieldErrors,
   scheduleFieldId,
   type ScheduleForm,
+  withStart,
   withVoidWeek,
 } from '../model/scheduleForm';
+import type { BaseWeekday } from '@/entities/cohort/model/season';
+
+import { blurOutside } from './blurOutside';
 import { DateField } from './DateField';
 import { LabeledRow, READONLY_VALUE, SectionBox } from './SectionBox';
 import { SemesterCalendar } from './SemesterCalendar';
@@ -35,19 +40,14 @@ interface ScheduleSectionsProps {
   onBlurField?: (field: ScheduleField) => void;
   /** false면 휴강 주차를 그리지 않는다(진행·종료 반기는 달력 옆에 따로 둔다). */
   showVoidWeeks?: boolean;
+  /** 달력에 그릴 BASE 부문별 활동 요일. 없으면 기본 요일(월·수·목). */
+  baseWeekdays?: readonly BaseWeekday[];
 }
 
 const PERIODS = [
   ['vacation', '방학'],
   ['term', '학기'],
 ] as const;
-
-/** 칸 묶음에서 포커스가 바깥으로 나갈 때만 부른다(달력 버튼 등 안쪽 이동은 무시). */
-const blurOutside =
-  (handler: (() => void) | undefined) =>
-  (event: React.FocusEvent<HTMLDivElement>): void => {
-    if (!event.currentTarget.contains(event.relatedTarget)) handler?.();
-  };
 
 /** 기간, 활동별 1주차 시작일, 달력, 휴강 주차(공통 주차 드롭다운). */
 export function ScheduleSections({
@@ -61,11 +61,12 @@ export function ScheduleSections({
   errors = {},
   onBlurField,
   showVoidWeeks = true,
+  baseWeekdays,
 }: ScheduleSectionsProps) {
   const scheduledActivities = ACTIVITIES.filter(({ value }) => form.starts[value]);
   // 고칠 수 없는 반기는 활동 기간·시작일을 위쪽 요약 표에 보이므로 여기서는 그리지 않는다.
   const periods = isLocked ? [] : PERIODS;
-  const activities = isLocked ? [] : ACTIVITIES;
+  const activities = isLocked ? [] : START_INPUTS;
   const errorIdFor = (field: ScheduleField) =>
     errors[field] ? errorIdOf(scheduleFieldId(field)) : undefined;
 
@@ -135,7 +136,7 @@ export function ScheduleSections({
             {activities.length > 0 && (
               <SectionBox title="시작일">
                 <div className={isReadOnly ? '' : 'space-y-2'}>
-                  {activities.map(({ value, label }) => (
+                  {activities.map(({ value, label, ariaLabel }) => (
                     <LabeledRow
                       key={value}
                       label={label}
@@ -150,9 +151,9 @@ export function ScheduleSections({
                         <DateField
                           value={form.starts[value]}
                           onChange={(start) =>
-                            onChange({ ...form, starts: { ...form.starts, [value]: start } })
+                            onChange({ ...form, starts: withStart(form.starts, value, start) })
                           }
-                          ariaLabel={`${label} 1주차 시작일`}
+                          ariaLabel={ariaLabel}
                           isReadOnly={isReadOnly}
                           // 1주차 시작일은 반기 기간(방학 시작 ~ 학기 종료) 안이어야 한다. 스터디는 그 기간 안(서버도 400).
                           min={form.vacation.startDate || undefined}
@@ -168,7 +169,7 @@ export function ScheduleSections({
           </div>
           {hasCalendar && (
             <SectionBox title="달력">
-              <SemesterCalendar form={form} />
+              <SemesterCalendar form={form} baseWeekdays={baseWeekdays} />
             </SectionBox>
           )}
         </div>

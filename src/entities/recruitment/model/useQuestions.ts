@@ -16,7 +16,7 @@ export interface QuestionChange {
 }
 
 export interface QuestionsState {
-  /** 순서 번호 순. 공고를 고르지 않았거나 읽는 중이면 null. */
+  /** 순서 번호 순. 공고를 고르지 않았거나, 읽는 중이거나, 읽지 못했으면 null. */
   questions: Question[] | null;
   isLoading: boolean;
   error: Error | null;
@@ -38,7 +38,8 @@ export function useQuestions(recruitmentId: number | null): QuestionsState {
     loadQuestions,
   );
   return {
-    questions: data,
+    // 다시 읽다 실패했으면 이전 목록을 두지 않는다. 서버와 다를 수 있는 목록으로 편집하지 않게 한다.
+    questions: error ? null : data,
     isLoading,
     error,
     reload,

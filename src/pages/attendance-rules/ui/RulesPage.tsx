@@ -6,19 +6,21 @@ import { createScoreRule, updateScoreRule } from '@/entities/score-rule/api/scor
 import { formatDateRange, getTodayString } from '@/entities/score-rule/model/lib';
 import type { ScoreRule } from '@/entities/score-rule/model/types';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import { validateCohort } from '@/shared/lib/inputFormat';
+import { FieldError } from '@/shared/ui/field/FieldError';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { CreateButton } from '@/shared/ui/CreateButton';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 
 import {
-  formatScore,
+  RULE_COLUMNS,
   ruleSectionsOf,
   SCORE_FIELDS,
   scoreOf,
-  type RuleSection,
   type ScoreField,
-} from '../model/ruleSections';
-import { ScoreInput } from './ScoreInput';
+} from '@/entities/score-rule/model/ruleSections';
+import { RuleSectionTable, ScoreRuleDetail } from '@/entities/score-rule/ui/ScoreRuleDetail';
 
 interface RulesPageProps {
   /** DB의 점수 규칙(API 응답). */
@@ -32,61 +34,41 @@ function ruleIdOf(rule: ScoreRule): string {
   return rule.id;
 }
 
-function validateRuleInput(
-  term: number,
+type RuleField = 'name' | 'startDate' | 'endDate';
+type RuleFieldErrors = Partial<Record<RuleField, string>>;
+
+/** 오류가 났을 때 포커스를 옮길 칸 순서. 칸 id는 창마다 다르다(settings·new). */
+const RULE_FIELD_ORDER: readonly RuleField[] = ['name', 'startDate', 'endDate'];
+const ruleFieldId = (scope: 'rule-settings' | 'new-rule', field: RuleField) =>
+  `${scope}-${field === 'startDate' ? 'start' : field === 'endDate' ? 'end' : 'name'}`;
+
+/** 칸마다 틀린 곳을 모아 돌려준다. 하나도 없으면 빈 객체다. */
+function ruleErrorsOf(
+  nameError: string,
+  name: string,
   startDate: string,
   endDate: string | null | undefined,
-): boolean {
-  if (!Number.isInteger(term) || term <= 0) {
-    window.alert('기수는 1 이상의 정수로 입력해 주세요.');
-    return false;
+): RuleFieldErrors {
+  const errors: RuleFieldErrors = {};
+  if (!name.trim()) errors.name = nameError;
+  if (!startDate) errors.startDate = '적용 시작일을 입력해 주세요.';
+  else if (endDate && endDate < startDate) {
+    errors.endDate = '적용 종료일은 시작일보다 빠를 수 없습니다.';
   }
-  if (!startDate) {
-    window.alert('적용 시작일을 입력해 주세요.');
-    return false;
-  }
-  if (endDate && endDate < startDate) {
-    window.alert('적용 종료일은 시작일보다 빠를 수 없습니다.');
-    return false;
-  }
-  return true;
+  return errors;
 }
 
-type RuleColumn = 'item' | 'detail' | 'score';
-
-const RULE_COLUMNS: readonly { key: RuleColumn; label: string }[] = [
-  { key: 'item', label: '항목' },
-  { key: 'detail', label: '조건' },
-  { key: 'score', label: '점수' },
-];
-/**
- * 열 너비(px). 표는 세 열 너비의 합까지만 넓어지고, 머리글과 칸 내용은 모두 열 가운데에 둔다.
- * 패널이 그보다 좁으면 열 비율을 지킨 채 함께 줄어들어 가로 스크롤이 생기지 않는다(긴 글자는 줄을 바꾼다).
- * 머리글 오른쪽 끝을 끌어 너비를 바꾼다.
- */
-const DEFAULT_COL_WIDTHS: Record<RuleColumn, number> = {
-  item: 170,
-  detail: 300,
-  score: 200,
-};
-const MIN_COL_WIDTH = 72;
+/** 오류가 있는 첫 칸으로 포커스를 옮긴다. */
+function focusFirstRuleError(scope: 'rule-settings' | 'new-rule', errors: RuleFieldErrors) {
+  const first = RULE_FIELD_ORDER.find((field) => errors[field]);
+  if (first) document.getElementById(ruleFieldId(scope, first))?.focus();
+}
 
 /** 규칙 생성 창의 배점 입력값. 지금 보고 있는 규칙의 배점을 그대로 가져와 고친다. */
 function scoresOf(rule: ScoreRule | undefined): Record<ScoreField, number> {
   return Object.fromEntries(
     SCORE_FIELDS.map((field) => [field.key, rule ? scoreOf(rule, field.key) : field.default]),
   ) as Record<ScoreField, number>;
-}
-
-/**
- * 배점 칸 글자 색. 가점은 초록, 감점은 빨강, 0점은 회색, 처리 방식(글자)은 진한 회색이다.
- * 글씨는 규칙 생성 버튼과 같은 보통 굵기의 본문 글꼴로 쓴다(고정폭 글꼴·굵은 글씨를 쓰지 않는다).
- */
-function scoreClassOf(score: number | string): string {
-  if (typeof score === 'string') return 'text-[#4b4d52]';
-  if (score > 0) return 'text-emerald-600';
-  if (score < 0) return 'text-rose-600';
-  return 'text-slate-500';
 }
 
 // 왼쪽 규칙 목록 너비(px). 가운데 구분선을 끌어 바꾼다.
@@ -136,34 +118,17 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
       document.body.style.userSelect = '';
     };
   }, [isDraggingDivider]);
-  // 점수 규칙 표의 열 너비(px). 머리글 오른쪽 끝을 끌어 바꾼다.
-  const [colWidths, setColWidths] = useState(DEFAULT_COL_WIDTHS);
-  const [resizingCol, setResizingCol] = useState<RuleColumn | null>(null);
-  const startColumnResize = (event: React.MouseEvent<HTMLElement>, column: RuleColumn) => {
-    event.preventDefault();
-    const startX = event.clientX;
-    const startWidth = colWidths[column];
-    setResizingCol(column);
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-    const handleMove = (moveEvent: MouseEvent) => {
-      const width = Math.max(MIN_COL_WIDTH, startWidth + moveEvent.clientX - startX);
-      setColWidths((prev) => ({ ...prev, [column]: width }));
-    };
-    const handleUp = () => {
-      setResizingCol(null);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-      window.removeEventListener('mousemove', handleMove);
-      window.removeEventListener('mouseup', handleUp);
-    };
-    window.addEventListener('mousemove', handleMove);
-    window.addEventListener('mouseup', handleUp);
-  };
+  // 점수 규칙 표의 열 너비. 모든 절의 표(규칙 생성 창 포함)가 같은 너비를 함께 써서 열이 위아래로 맞는다.
+  const columnResize = useColumnResize({
+    columnIds: RULE_COLUMNS.map((column) => column.key),
+    storageKey: 'boaz_table_columns:score-rules',
+  });
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [metadataRule, setMetadataRule] = useState<ScoreRule | null>(null);
   const [metadata, setMetadata] = useState({ name: '', startDate: '', endDate: '' });
   const [isSavingMetadata, setIsSavingMetadata] = useState(false);
+  const [metadataErrors, setMetadataErrors] = useState<RuleFieldErrors>({});
+  const [newRuleErrors, setNewRuleErrors] = useState<RuleFieldErrors>({});
 
   // 현재 선택된 버전의 규칙
   const currentRule = useMemo(() => {
@@ -172,11 +137,17 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
 
   const handleSaveMetadata = () => {
     if (!metadataRule || isSavingMetadata) return;
-    if (!metadata.name.trim()) {
-      window.alert('규칙 제목을 입력해 주세요.');
+    const errors = ruleErrorsOf(
+      '규칙 제목을 입력해 주세요.',
+      metadata.name,
+      metadata.startDate,
+      metadata.endDate,
+    );
+    setMetadataErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      focusFirstRuleError('rule-settings', errors);
       return;
     }
-    if (!validateRuleInput(metadataRule.term, metadata.startDate, metadata.endDate)) return;
     if (!window.confirm('규칙 설정을 정말 변경하시겠습니까?')) return;
 
     setIsSavingMetadata(true);
@@ -213,15 +184,28 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
       description: '',
       scores: scoresOf(currentRule),
     });
+    setNewRuleErrors({});
     setIsAddModalOpen(true);
   };
 
   const handleCreateNewRule = (e: React.FormEvent) => {
     e.preventDefault();
     const termNum = Number(newRuleForm.term);
-    if (!validateRuleInput(termNum, newRuleForm.startDate, null)) return;
-    if (!newRuleForm.name.trim()) {
-      window.alert('규칙명을 입력해 주세요.');
+    // 기수는 입력칸이 아니라 지금 보는 규칙에서 오는 값이라 칸 아래가 아닌 안내창으로 알린다.
+    const termError = validateCohort(String(termNum));
+    if (termError) {
+      window.alert(termError);
+      return;
+    }
+    const errors = ruleErrorsOf(
+      '규칙명을 입력해 주세요.',
+      newRuleForm.name,
+      newRuleForm.startDate,
+      null,
+    );
+    setNewRuleErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      focusFirstRuleError('new-rule', errors);
       return;
     }
     if (!window.confirm('새 점수 규칙을 생성하고 적용하시겠습니까?')) return;
@@ -258,8 +242,8 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
       >
         {/* 좌측: 규칙 목록 패널 */}
         <div
-          className="shrink-0 space-y-2.5 h-full overflow-y-auto [scrollbar-gutter:stable] pr-1"
           style={{ width: listWidth }}
+          className="shrink-0 space-y-2.5 h-full overflow-y-auto pr-1"
         >
           <div className="space-y-2">
             {safeRules.map((rule) => {
@@ -299,6 +283,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                         type="button"
                         onClick={() => {
                           setMetadataRule(rule);
+                          setMetadataErrors({});
                           setMetadata({
                             name: rule.name,
                             startDate: rule.startDate,
@@ -352,7 +337,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
 
         {/* 우측: 선택된 점수 규칙 상세 표 */}
         {currentRule && (
-          <div className="flex-1 min-w-0 bg-white rounded-md border border-slate-200/90 p-5 space-y-4 shadow-2xs h-full overflow-y-auto [scrollbar-gutter:stable]">
+          <div className="flex-1 min-w-0 bg-white rounded-md border border-slate-200/90 p-5 space-y-4 shadow-2xs h-full overflow-y-auto">
             {/* Header / Meta / Actions */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 flex-wrap gap-2">
               <h3 className="text-base font-bold text-slate-900">{currentRule.name}</h3>
@@ -364,29 +349,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
               </div>
             </div>
 
-            {/* 최종 활동점수 계산식(문서 「활동점수 계산 기준」) */}
-            {/* 기본점수는 '+10점'처럼 부호를 붙이면 더하기 기호와 겹쳐 읽히므로 부호 없이 '기본점수 10점'으로 쓴다.
-                항목과 기호 사이를 띄워 식이 붙어 보이지 않게 한다. */}
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
-              <span className="text-slate-900">최종 활동점수</span>
-              <span>=</span>
-              <span>기본점수 {scoreOf(currentRule, 'baseScore')}점</span>
-              <span>+</span>
-              <span>가점 합계</span>
-              <span>−</span>
-              <span>감점 합계</span>
-            </p>
-
-            {/* 「관리자 시스템 관련 현행 운영 방식」 문서의 절 순서대로 표를 둔다 */}
-            {ruleSectionsOf(currentRule).map((section) => (
-              <RuleSectionTable
-                key={section.title}
-                section={section}
-                colWidths={colWidths}
-                resizingCol={resizingCol}
-                onResizeStart={startColumnResize}
-              />
-            ))}
+            <ScoreRuleDetail rule={currentRule} columnResize={columnResize} />
           </div>
         )}
       </div>
@@ -432,37 +395,66 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                     value={metadata.name}
                     onChange={(event) => {
                       setMetadata((prev) => ({ ...prev, name: event.target.value }));
+                      setMetadataErrors((prev) => ({ ...prev, name: undefined }));
                     }}
-                    className="mt-1.5 h-10 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition-colors"
+                    aria-invalid={Boolean(metadataErrors.name)}
+                    aria-describedby="rule-settings-name-error"
+                    className={`mt-1.5 h-10 w-full rounded-sm border bg-white px-3 text-sm text-slate-900 outline-none transition-colors ${metadataErrors.name ? 'border-red-600!' : 'border-slate-200'}`}
                   />
+                  <FieldError id="rule-settings-name-error" error={metadataErrors.name} />
                 </div>
                 <div>
                   <div
                     className={`grid gap-3 ${metadataRule.status === 'ACTIVE' ? 'grid-cols-1' : 'grid-cols-2'}`}
                   >
-                    <label className="block text-xs font-semibold text-slate-500">
-                      시작일
+                    <div>
+                      <label
+                        htmlFor="rule-settings-start"
+                        className="block text-xs font-semibold text-slate-500"
+                      >
+                        시작일
+                      </label>
                       <input
+                        id="rule-settings-start"
                         type="date"
                         value={metadata.startDate}
                         onChange={(event) => {
                           setMetadata((prev) => ({ ...prev, startDate: event.target.value }));
+                          // 종료일이 시작일보다 빠르다는 오류는 시작일을 고치면 사라진다.
+                          setMetadataErrors((prev) => ({
+                            ...prev,
+                            startDate: undefined,
+                            endDate: undefined,
+                          }));
                         }}
-                        className="mt-1.5 h-10 w-full rounded-sm border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none transition-colors"
+                        aria-invalid={Boolean(metadataErrors.startDate)}
+                        aria-describedby="rule-settings-start-error"
+                        className={`mt-1.5 h-10 w-full rounded-sm border bg-white px-2.5 text-sm text-slate-900 outline-none transition-colors ${metadataErrors.startDate ? 'border-red-600!' : 'border-slate-200'}`}
                       />
-                    </label>
+                      <FieldError id="rule-settings-start-error" error={metadataErrors.startDate} />
+                    </div>
                     {metadataRule.status !== 'ACTIVE' && (
-                      <label className="block text-xs font-semibold text-slate-500">
-                        종료일
+                      <div>
+                        <label
+                          htmlFor="rule-settings-end"
+                          className="block text-xs font-semibold text-slate-500"
+                        >
+                          종료일
+                        </label>
                         <input
+                          id="rule-settings-end"
                           type="date"
                           value={metadata.endDate}
                           onChange={(event) => {
                             setMetadata((prev) => ({ ...prev, endDate: event.target.value }));
+                            setMetadataErrors((prev) => ({ ...prev, endDate: undefined }));
                           }}
-                          className="mt-1.5 h-10 w-full rounded-sm border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none transition-colors"
+                          aria-invalid={Boolean(metadataErrors.endDate)}
+                          aria-describedby="rule-settings-end-error"
+                          className={`mt-1.5 h-10 w-full rounded-sm border bg-white px-2.5 text-sm text-slate-900 outline-none transition-colors ${metadataErrors.endDate ? 'border-red-600!' : 'border-slate-200'}`}
                         />
-                      </label>
+                        <FieldError id="rule-settings-end-error" error={metadataErrors.endDate} />
+                      </div>
                     )}
                   </div>
                 </div>
@@ -472,7 +464,6 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                     onClick={handleSaveMetadata}
                     disabled={
                       isSavingMetadata ||
-                      !metadata.name.trim() ||
                       (metadata.name.trim() === metadataRule.name &&
                         metadata.startDate === metadataRule.startDate &&
                         metadata.endDate === (metadataRule.endDate ?? ''))
@@ -518,33 +509,55 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
               </button>
             </div>
 
-            <form onSubmit={handleCreateNewRule} className="flex min-h-0 flex-1 flex-col">
-              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto [scrollbar-gutter:stable] px-6 py-4">
+            <form
+              noValidate
+              onSubmit={handleCreateNewRule}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-4">
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="block text-xs font-semibold text-slate-500">
-                    규칙명 <span className="text-red-600">*</span>
+                  <div>
+                    <label
+                      htmlFor="new-rule-name"
+                      className="block text-xs font-semibold text-slate-500"
+                    >
+                      규칙명 <span className="text-red-600">*</span>
+                    </label>
                     <input
+                      id="new-rule-name"
                       type="text"
-                      required
                       value={newRuleForm.name}
-                      onChange={(event) =>
-                        setNewRuleForm((prev) => ({ ...prev, name: event.target.value }))
-                      }
-                      className="mt-1.5 h-9 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none transition-colors hover:border-slate-300"
+                      onChange={(event) => {
+                        setNewRuleForm((prev) => ({ ...prev, name: event.target.value }));
+                        setNewRuleErrors((prev) => ({ ...prev, name: undefined }));
+                      }}
+                      aria-invalid={Boolean(newRuleErrors.name)}
+                      aria-describedby="new-rule-name-error"
+                      className={`mt-1.5 h-9 w-full rounded-sm border bg-white px-3 text-sm font-normal text-slate-900 outline-none transition-colors ${newRuleErrors.name ? 'border-red-600!' : 'border-slate-200 hover:border-slate-300'}`}
                     />
-                  </label>
-                  <label className="block text-xs font-semibold text-slate-500">
-                    시작일 <span className="text-red-600">*</span>
+                    <FieldError id="new-rule-name-error" error={newRuleErrors.name} />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="new-rule-start"
+                      className="block text-xs font-semibold text-slate-500"
+                    >
+                      시작일 <span className="text-red-600">*</span>
+                    </label>
                     <input
+                      id="new-rule-start"
                       type="date"
-                      required
                       value={newRuleForm.startDate}
-                      onChange={(e) =>
-                        setNewRuleForm((prev) => ({ ...prev, startDate: e.target.value }))
-                      }
-                      className="mt-1.5 h-9 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none transition-colors hover:border-slate-300"
+                      onChange={(e) => {
+                        setNewRuleForm((prev) => ({ ...prev, startDate: e.target.value }));
+                        setNewRuleErrors((prev) => ({ ...prev, startDate: undefined }));
+                      }}
+                      aria-invalid={Boolean(newRuleErrors.startDate)}
+                      aria-describedby="new-rule-start-error"
+                      className={`mt-1.5 h-9 w-full rounded-sm border bg-white px-3 text-sm font-normal text-slate-900 outline-none transition-colors ${newRuleErrors.startDate ? 'border-red-600!' : 'border-slate-200 hover:border-slate-300'}`}
                     />
-                  </label>
+                    <FieldError id="new-rule-start-error" error={newRuleErrors.startDate} />
+                  </div>
                 </div>
 
                 {/* 상세 화면과 같은 표. 배점(과 횟수) 칸만 입력칸이고, 합산 값 등은 고친 값으로 바로 다시 계산된다. */}
@@ -561,9 +574,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                             scores: { ...prev.scores, [field]: value },
                           })),
                       }}
-                      colWidths={colWidths}
-                      resizingCol={resizingCol}
-                      onResizeStart={startColumnResize}
+                      columnResize={columnResize}
                     />
                   ),
                 )}
@@ -589,146 +600,5 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
         </div>
       )}
     </div>
-  );
-}
-
-/** 규칙 생성 창에서 표의 배점·횟수 칸을 입력칸으로 바꿀 때 넘기는 값. */
-interface RuleScoreEditor {
-  values: Record<ScoreField, number>;
-  onChange: (field: ScoreField, value: number) => void;
-}
-
-interface RuleSectionTableProps {
-  section: RuleSection;
-  /** 넘기면 배점(과 횟수) 칸이 입력칸이 된다. 표 모양은 보기와 같다. */
-  editor?: RuleScoreEditor;
-  colWidths: Record<RuleColumn, number>;
-  resizingCol: RuleColumn | null;
-  onResizeStart: (event: React.MouseEvent<HTMLElement>, column: RuleColumn) => void;
-}
-
-/** 규칙 한 절: 제목 · 기준 설명 · 항목/조건/점수 표 · 덧붙임. 열 너비는 모든 절이 함께 쓴다. */
-function RuleSectionTable({
-  section,
-  editor,
-  colWidths,
-  resizingCol,
-  onResizeStart,
-}: RuleSectionTableProps) {
-  const totalWidth = Object.values(colWidths).reduce((sum, width) => sum + width, 0);
-  return (
-    <section className="space-y-2">
-      <div className="flex items-baseline gap-2">
-        <h4 className="text-sm font-normal text-slate-900">{section.title}</h4>
-        {section.scope && <span className="text-xs text-slate-500">{section.scope}</span>}
-      </div>
-      {/* 표와 기준 설명을 나란히 둔다. 패널이 좁으면 설명이 표 아래로 내려간다. */}
-      <div className="flex flex-wrap items-start gap-x-5 gap-y-3">
-        <div
-          className="border border-slate-200/90 rounded-md overflow-hidden bg-white"
-          style={{ width: totalWidth, maxWidth: '100%' }}
-        >
-          <table className="w-full table-fixed text-sm text-center border-collapse">
-            <colgroup>
-              {RULE_COLUMNS.map((column) => (
-                <col
-                  key={column.key}
-                  style={{ width: `${(colWidths[column.key] / totalWidth) * 100}%` }}
-                />
-              ))}
-            </colgroup>
-            <thead className="bg-slate-100 border-b border-slate-200 text-[#4b4d52] font-semibold">
-              <tr className="divide-x divide-slate-200">
-                {RULE_COLUMNS.map((column) => (
-                  <th
-                    key={column.key}
-                    className="relative bg-slate-100 px-3 py-4 text-center text-sm font-semibold text-[#4b4d52]"
-                  >
-                    {column.label}
-                    {/* 열 너비 조절 손잡이: 다른 관리 탭과 같은 방식으로 오른쪽 끝을 끈다. */}
-                    <div
-                      role="separator"
-                      aria-orientation="vertical"
-                      aria-label={`${column.label} 열 너비 조절`}
-                      title="열 너비 조절"
-                      onMouseDown={(event) => onResizeStart(event, column.key)}
-                      className={`absolute -right-2 top-0 bottom-0 z-10 w-4 cursor-col-resize select-none after:absolute after:inset-y-2 after:left-1/2 after:w-px after:-translate-x-1/2 after:transition-colors hover:after:bg-slate-400 ${
-                        resizingCol === column.key ? 'after:bg-slate-500' : ''
-                      }`}
-                    />
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {section.rows.map((row) => {
-                const editableCount =
-                  editor && row.itemCount && row.itemCount.offset === 0 ? row.itemCount : null;
-                const editableField = editor && row.field ? row.field : null;
-                return (
-                  <tr
-                    key={`${row.item}-${row.condition}`}
-                    className="divide-x divide-slate-200 hover:bg-slate-50/40"
-                  >
-                    <td
-                      className={`px-3 text-center text-sm text-[#4b4d52] ${editableCount ? 'py-1.5' : 'py-4'}`}
-                    >
-                      {editableCount ? (
-                        // 항목 이름 안의 횟수(예: 결석 1~N회)도 고칠 수 있다.
-                        <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
-                          {editableCount.before.trim()}
-                          <ScoreInput
-                            value={editor!.values[editableCount.field]}
-                            onChange={(value) => editor!.onChange(editableCount.field, value)}
-                            ariaLabel={`${row.item} 횟수`}
-                            unit={editableCount.after}
-                            min={0}
-                            isSigned={false}
-                          />
-                        </span>
-                      ) : (
-                        row.item
-                      )}
-                    </td>
-                    <td className="px-3 py-4 text-center text-sm text-[#4b4d52]">
-                      {row.condition || '-'}
-                    </td>
-                    <td
-                      className={`px-3 text-center text-sm ${editableField ? 'py-1.5' : `py-4 ${scoreClassOf(row.score)}`}`}
-                    >
-                      {editableField ? (
-                        <ScoreInput
-                          value={editor!.values[editableField]}
-                          onChange={(value) => editor!.onChange(editableField, value)}
-                          ariaLabel={`${row.item} 배점`}
-                        />
-                      ) : typeof row.score === 'number' ? (
-                        formatScore(row.score)
-                      ) : (
-                        row.score
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {section.notes && (
-          <ul className="min-w-[220px] flex-1 list-disc space-y-1 pl-4 pt-1 text-xs leading-relaxed text-slate-500">
-            {section.notes.map((note) => (
-              <li key={note}>{note}</li>
-            ))}
-          </ul>
-        )}
-      </div>
-      {section.footnotes && (
-        <ul className="space-y-0.5 text-xs text-slate-500">
-          {section.footnotes.map((note) => (
-            <li key={note}>· {note}</li>
-          ))}
-        </ul>
-      )}
-    </section>
   );
 }
