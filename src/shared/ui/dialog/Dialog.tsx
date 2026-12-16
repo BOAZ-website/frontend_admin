@@ -10,6 +10,7 @@ const WIDTH_CLASS = {
   sm: 'max-w-sm',
   md: 'max-w-md',
   lg: 'max-w-lg',
+  '2xl': 'max-w-2xl',
   xl: 'max-w-5xl',
 } as const;
 
@@ -83,7 +84,7 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`max-h-full w-full overflow-y-auto outline-none ${WIDTH_CLASS[width]} space-y-5 rounded-lg p-6 font-sans ${MODAL_SURFACE}`}
+        className={`max-h-full w-full outline-none ${WIDTH_CLASS[width]} rounded-lg p-6 font-sans ${MODAL_SURFACE} ${footer ? 'flex flex-col' : 'space-y-5 overflow-y-auto'}`}
       >
         <div
           className={`flex items-start justify-between gap-3 ${headerDivider ? 'border-b border-slate-100 pb-3' : ''}`}
@@ -109,12 +110,26 @@ export function Dialog({
           )}
         </div>
 
-        {/* 패널은 화면 높이(max-h-full)를 넘지 않고, 넘치면 패널 안에서 스크롤한다. 확대해도 제목·닫기 버튼까지 스크롤해 닿는다.
-            본문만 스크롤하게 나누지 않는 이유: 내 계정 창처럼 본문을 머리글 자리로 끌어올리는(-mt) 창이 잘린다. */}
-        {children}
+        {/*
+          패널은 화면 높이(max-h-full)를 넘지 않는다. 넘칠 때:
+            · 바닥글이 있는 창(수정 창 등): 머리글과 바닥글(저장 버튼 줄)은 고정하고 본문만 스크롤한다.
+              본문 좌우를 패널 안쪽 여백만큼 넓혀(-mx-6 px-6) 입력칸 포커스 테두리가 잘리지 않고, 스크롤바는 패널 오른쪽 끝에 붙는다.
+              머리글·바닥글과의 간격(py-5)은 스크롤 상자 안에 둔다. 그래야 본문이 머리글 아래 선과 바닥글 위 선에서 잘려 보이고,
+              선 없는 빈 곳에서 잘려 표 같은 상자의 아래 테두리가 사라진 것처럼 보이지 않는다.
+              data-dialog-body는 본문 스크롤을 맞춰야 하는 화면(지원서 문항의 항목 추가)이 이 상자를 찾는 표시다.
+            · 바닥글이 없는 창(로그인, 내 계정): 지금처럼 패널 전체가 스크롤한다. 내 계정 창은 본문을 머리글 자리로
+              끌어올리는데(-mt), 본문만 스크롤하게 하면 끌어올린 부분이 잘린다.
+        */}
+        {footer ? (
+          <div data-dialog-body className="-mx-6 min-h-0 flex-1 overflow-y-auto px-6 py-5">
+            {children}
+          </div>
+        ) : (
+          children
+        )}
 
         {footer && (
-          <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-100 pt-3">
             {footer}
           </div>
         )}

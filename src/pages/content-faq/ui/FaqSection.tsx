@@ -1,13 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import {
-  Check,
-  ChevronDown,
-  ChevronUp,
-  GripVertical,
-  MoreHorizontal,
-  Plus,
-  Search,
-} from 'lucide-react';
+import { ChevronDown, ChevronUp, GripVertical, MoreHorizontal, Plus } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
@@ -20,6 +13,7 @@ import { createFaq, deleteFaq, fetchAllFaqs, updateFaq } from '@/entities/faq/ap
 import { FAQ_CATEGORIES, type Faq, type FaqCategory } from '@/entities/faq/model/types';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
+import { useToast } from '@/shared/ui/useToast';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
 
 import {
@@ -119,9 +113,7 @@ export function FaqSection() {
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(() => new Set());
   /** 편집 중인 목록. null이면 보기 상태다. */
   const [draft, setDraft] = useState<FaqItem[] | null>(null);
-  // id는 같은 문구를 다시 띄울 때도 표시 시간을 새로 세게 한다.
-  // undo가 있으면 "되돌리기" 단추를 보이고, 누르면 그 FAQ를 편집 목록에 되돌린다.
-  const [toast, setToast] = useState<{ id: number; message: string; undo?: FaqItem } | null>(null);
+  const { showToast, closeToast, toastNode } = useToast();
   /** 저장을 눌렀는데 빈 칸이 있었으면 true. 빈 칸마다 빨간 테두리와 안내 문구를 보인다. */
   const [showErrors, setShowErrors] = useState(false);
   /** 방금 추가한 FAQ. 그 줄만 나타나는 움직임을 준다. */
@@ -162,13 +154,6 @@ export function FaqSection() {
         : undefined,
     [isDirty],
   );
-
-  useEffect(() => {
-    if (!toast) return;
-    // 되돌리기 단추가 있는 알림은 누를 시간을 주려고 더 오래 둔다.
-    const timer = window.setTimeout(() => setToast(null), toast.undo ? 5000 : 2500);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const filteredFaqs = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -231,10 +216,9 @@ export function FaqSection() {
     const neighbor = siblings[at + 1] ?? siblings[at - 1];
     const finish = () => {
       setDraft((current) => current?.filter((item) => item.id !== id) ?? null);
-      setToast({
-        id: Date.now(),
-        message: `${label} FAQ를 삭제했습니다. 저장하면 반영됩니다.`,
-        undo: removed,
+      showToast(`${label} FAQ를 삭제했습니다. 저장하면 반영됩니다.`, {
+        label: '되돌리기',
+        onClick: () => undoRemove(removed),
       });
       window.setTimeout(
         () =>
@@ -268,7 +252,7 @@ export function FaqSection() {
     setDraft((current) =>
       current && !current.some((other) => other.id === item.id) ? [...current, item] : current,
     );
-    setToast(null);
+    closeToast();
     window.setTimeout(() => document.getElementById(`faq-question-${item.id}`)?.focus(), 0);
   }
 
@@ -377,7 +361,7 @@ export function FaqSection() {
     if (isDirty && !window.confirm('고친 내용이 사라집니다. 취소할까요?')) return;
     setDraft(null);
     setShowErrors(false);
-    setToast(null);
+    closeToast();
   }
 
   function save() {
@@ -416,7 +400,7 @@ export function FaqSection() {
       for (const step of saveStepsOf(faqs, next)) await sendStep(step, createdIds);
       setSaved(await loadFaqs());
       setDraft(null);
-      setToast({ id: Date.now(), message: 'FAQ가 저장되었습니다.' });
+      showToast('FAQ가 저장되었습니다.');
     } catch (error) {
       alertApiError(error);
       setDraft(
@@ -703,7 +687,16 @@ export function FaqSection() {
           <div className="overflow-hidden rounded-md border border-slate-200 bg-white">
             {tableHeader}
             {filteredFaqs.length === 0 ? (
-              <EmptyState reset={resetFilters} showReset={hasFilters} />
+              hasFilters ? (
+                <EmptyState
+                  variant="filtered"
+                  title="조건에 맞는 FAQ가 없습니다."
+                  description="검색어나 필터 조건을 변경해 보세요."
+                  onReset={resetFilters}
+                />
+              ) : (
+                <EmptyState variant="table" title="등록된 FAQ가 없습니다." />
+              )
             ) : (
               <div className="divide-y divide-slate-200">
                 {/* 같은 카테고리는 카테고리 칸 하나로 합치고, 그 오른쪽에서 FAQ마다 행을 나눈다. */}
@@ -783,26 +776,7 @@ export function FaqSection() {
         )}
       </section>
 
-      {toast && (
-        <div
-          role="status"
-          className="fixed bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-md bg-slate-800 px-4 py-3 text-xs font-semibold text-white shadow-xl"
-        >
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500">
-            <Check size={12} />
-          </span>
-          {toast.message}
-          {toast.undo && (
-            <button
-              type="button"
-              onClick={() => toast.undo && undoRemove(toast.undo)}
-              className="cursor-pointer rounded-sm px-2 py-1 text-xs font-semibold text-white underline underline-offset-2 hover:bg-white/10"
-            >
-              되돌리기
-            </button>
-          )}
-        </div>
-      )}
+      {toastNode}
     </div>
   );
 }
@@ -984,23 +958,5 @@ function IconButton({
     >
       {children}
     </button>
-  );
-}
-
-function EmptyState({ reset, showReset }: { reset: () => void; showReset: boolean }) {
-  return (
-    <div className="flex flex-col items-center py-14 text-center">
-      <Search size={28} className="text-slate-300" />
-      <p className="mt-3 text-sm font-semibold text-slate-700">조건에 맞는 FAQ가 없습니다.</p>
-      <p className="mt-1 text-xs text-slate-500">검색어나 필터 조건을 변경해 보세요.</p>
-      {showReset && (
-        <button
-          onClick={reset}
-          className="mt-4 rounded-sm border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-        >
-          검색 조건 초기화
-        </button>
-      )}
-    </div>
   );
 }

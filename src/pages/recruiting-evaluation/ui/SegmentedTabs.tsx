@@ -1,3 +1,5 @@
+import { TAB_HIT_AREA } from '@/shared/ui/tabs/tabHitArea';
+
 export interface SegmentedTabItem<T extends string> {
   id: T;
   label: string;
@@ -40,7 +42,7 @@ export function SegmentedTabs<T extends string>({
             aria-pressed={isActive}
             onClick={() => onChange(id)}
             disabled={disabled}
-            className="relative cursor-pointer pb-3 text-sm font-semibold transition-colors disabled:cursor-not-allowed"
+            className={`${TAB_HIT_AREA} relative cursor-pointer pb-3 text-sm font-semibold transition-colors disabled:cursor-not-allowed`}
           >
             {itemLabel}
             {isActive && (

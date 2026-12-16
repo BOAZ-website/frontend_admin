@@ -1,8 +1,12 @@
 import type { ReactNode } from 'react';
 
 import type { AccountHolder } from '@/entities/admin-account/model/types';
-import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
+import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
+import { ResizableTh } from '@/shared/ui/table/ResizableTh';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 import { trackLabelOf } from '@/entities/track/model/track';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 
 /** 값이 없을 때 표시. */
 const EMPTY = '-';
@@ -42,25 +46,39 @@ export function HolderProfileTable({ holder, operatorCell }: HolderProfileTableP
     trackLabelOf(holder.track, holder.term) ?? EMPTY,
     ...(operatorCell ? [] : [holder.adminAccount?.teamName ?? EMPTY]),
   ];
+  const resize = useColumnResize({
+    columnIds: COLUMNS.map((column) => column.label),
+    storageKey: 'boaz_table_columns:holder-profile',
+  });
 
   return (
     <div className={TABLE_BOX}>
-      <div className="overflow-x-auto">
+      <ScrollTableBox>
         <table
           className="w-full min-w-[620px] table-fixed border-collapse text-sm"
+          style={resize.tableStyle}
           aria-label="인적 사항"
         >
           <colgroup>
             {COLUMNS.map((column) => (
-              <col key={column.label} className={column.width} />
+              <col
+                key={column.label}
+                className={column.width}
+                style={{ width: resize.widthOf(column.label) }}
+              />
             ))}
           </colgroup>
           <thead className="select-none">
             <tr className="h-12 divide-x divide-slate-200 border-b border-slate-200">
               {COLUMNS.map((column) => (
-                <th key={column.label} scope="col" className={TH_CLASS}>
-                  {column.label}
-                </th>
+                <ResizableTh
+                  key={column.label}
+                  scope="col"
+                  resize={resize}
+                  columnId={column.label}
+                  label={column.label}
+                  className={TH_CLASS}
+                />
               ))}
             </tr>
           </thead>
@@ -68,7 +86,7 @@ export function HolderProfileTable({ holder, operatorCell }: HolderProfileTableP
             <tr className="h-12 divide-x divide-slate-200">
               {plainCells.map((value, cellIndex) => (
                 <td key={COLUMNS[cellIndex].label} className={`${TD_CLASS}`}>
-                  {value}
+                  <FadeOverflowText text={value} />
                 </td>
               ))}
               {operatorCell && <td className="px-2 py-4 text-sm text-[#4b4d52]">{operatorCell}</td>}
@@ -77,7 +95,7 @@ export function HolderProfileTable({ holder, operatorCell }: HolderProfileTableP
             </tr>
           </tbody>
         </table>
-      </div>
+      </ScrollTableBox>
     </div>
   );
 }

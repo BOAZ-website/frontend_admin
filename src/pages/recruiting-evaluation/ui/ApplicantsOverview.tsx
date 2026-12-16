@@ -4,8 +4,11 @@ import { TRACK_IMAGE } from '@/entities/user/model/trackImage';
 import { dateTimeTextOf } from '@/shared/lib/date';
 import { centerRowOnKeyboardFocus, openRowOnKey } from '@/shared/lib/rowKeyboard';
 import { useLoaded } from '@/shared/lib/useLoaded';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { FilterDropdown, type FilterDropdownOption } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
+import { ResizableTh } from '@/shared/ui/table/ResizableTh';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 
 import {
   APPLICANT_SORT_LABELS,
@@ -66,6 +69,10 @@ export function ApplicantsOverview({
   onEvaluate,
 }: ApplicantsOverviewProps) {
   const list = useLoaded('applicants', fetchApplicants);
+  const resize = useColumnResize({
+    columnIds: COLUMNS,
+    storageKey: 'boaz_table_columns:applicants-overview',
+  });
   const [query, setQuery] = useState<ApplicantListQuery>(DEFAULT_APPLICANT_QUERY);
   const [detail, setDetail] = useState<ApplicantEvaluationDto | null>(null);
 
@@ -172,21 +179,32 @@ export function ApplicantsOverview({
 
         <div className="rounded-md border border-slate-200 bg-white">
           <div className="review-table-scroll">
-            <table className="review-list-table w-full min-w-[880px] table-fixed text-xs">
+            <table
+              className="review-list-table w-full min-w-[880px] table-fixed text-xs"
+              style={resize.tableStyle}
+            >
               <colgroup>
                 {COLUMNS.map((label) => (
                   <col
                     key={label}
-                    style={{ width: `${(COLUMN_WEIGHTS[label] / TOTAL_WEIGHT) * 100}%` }}
+                    style={{
+                      width:
+                        resize.widthOf(label) ?? `${(COLUMN_WEIGHTS[label] / TOTAL_WEIGHT) * 100}%`,
+                    }}
                   />
                 ))}
               </colgroup>
               <thead>
                 <tr>
                   {COLUMNS.map((label) => (
-                    <th key={label} scope="col" className="px-4 py-3 text-left">
-                      {label}
-                    </th>
+                    <ResizableTh
+                      key={label}
+                      scope="col"
+                      resize={resize}
+                      columnId={label}
+                      label={label}
+                      className="px-4 py-3 text-left"
+                    />
                   ))}
                 </tr>
               </thead>
@@ -201,8 +219,8 @@ export function ApplicantsOverview({
                     onFocus={centerRowOnKeyboardFocus}
                     className="cursor-pointer"
                   >
-                    <td className="px-4 font-semibold truncate" title={applicant.name ?? undefined}>
-                      {displayValue(applicant.name)}
+                    <td className="px-4 font-semibold">
+                      <FadeOverflowText text={displayValue(applicant.name)} />
                     </td>
                     <td className="px-4">
                       <ValueText value={applicant.track ? TRACK_LABELS[applicant.track] : '-'} />
