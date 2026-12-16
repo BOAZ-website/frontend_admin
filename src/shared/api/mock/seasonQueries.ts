@@ -1,6 +1,6 @@
 /**
  * 반기 관리 임시 API(routes/seasonRoutes.ts)가 응답을 만드는 읽기 함수. 응답 모양은 백엔드 명세 그대로다(model/seasonDto.ts).
- * 반기 id는 임시 DB의 cohorts.cohort(BASE 기수)다.
+ * 반기 id는 임시 DB의 activity_season.id(BASE 기수 번호와 같은 값)다.
  */
 import type { Database } from 'sql.js';
 
@@ -8,6 +8,7 @@ import { PARALLEL_DONE_SQL } from '@/entities/cohort/api/semesterRepository';
 import type {
   ActivityWeekNos,
   AdvLeaderEntryWeek,
+  BaseWeekday,
   Enrollment,
   EnrollmentList,
   FirstWeeks,
@@ -22,24 +23,26 @@ import type {
   SeasonWeek,
 } from '@/entities/cohort/model/seasonDto';
 import { queryAll } from '@/shared/db/createDatabase';
-import { localDateTime } from '@/shared/lib/date';
+import { kstDateTime } from '@/shared/lib/date';
 import type { Track } from '@/entities/track/model/track';
 
 import { ApiError } from './router';
 
+/** activity_season 한 행(백엔드 ERD와 같은 칸). */
 export interface SeasonRow extends Record<string, unknown> {
-  cohort: number;
-  semester_label: string;
-  half: HalfValue | null;
-  is_current: number;
-  is_preparing: number;
-  adv_term: number | null;
+  id: number;
+  name: string;
+  base_term: number;
+  adv_term: number;
+  year: number;
+  half: HalfValue;
+  status: SeasonStatusValue;
   base_start_on: string | null;
   adv_start_on: string | null;
   vacation_study_start_on: string | null;
   semester_study_start_on: string | null;
-  score_rule_set_id: number | null;
-  adv_leader_entry_from_week_id: number | null;
+  score_rule_set_id: number;
+  adv_leader_entry_from_week_no: number | null;
 }
 
 export interface WeekRow extends Record<string, unknown> {
@@ -52,24 +55,21 @@ export interface WeekRow extends Record<string, unknown> {
   is_void: number;
 }
 
-const SEASON_SELECT = `SELECT cohort, semester_label, half, is_current, is_preparing, adv_term, base_start_on,
-        adv_start_on, vacation_study_start_on, semester_study_start_on, score_rule_set_id,
-        adv_leader_entry_from_week_id
-   FROM cohorts WHERE deleted_at IS NULL`;
-
-export const statusOf = (row: SeasonRow): SeasonStatusValue =>
-  row.is_current === 1 ? 'ACTIVE' : row.is_preparing === 1 ? 'DRAFT' : 'ARCHIVED';
+const SEASON_SELECT = `SELECT id, name, base_term, adv_term, year, half, status, base_start_on, adv_start_on,
+        vacation_study_start_on, semester_study_start_on, score_rule_set_id, adv_leader_entry_from_week_no
+   FROM activity_season WHERE 1 = 1`;
 
 /** 'YY-N'의 YY를 연도로. */
 export const yearOf = (name: string): number => 2000 + Number(name.slice(0, 2));
 
 /** 오늘(이 컴퓨터 시각, 'YYYY-MM-DD'). 주차 마감·현재 판단에 쓴다. */
-export const today = (): string => localDateTime().slice(0, 10);
+/** 오늘(한국 날짜). 백엔드처럼 이 컴퓨터의 시간대와 관계없이 마감·이번 주를 정한다. */
+export const today = (): string => kstDateTime().slice(0, 10);
 
 export const listSeasonRows = (db: Database): SeasonRow[] => queryAll<SeasonRow>(db, SEASON_SELECT);
 
 export const findSeasonRow = (db: Database, id: number): SeasonRow | undefined =>
-  queryAll<SeasonRow>(db, `${SEASON_SELECT} AND cohort = ?`, [id])[0];
+  queryAll<SeasonRow>(db, `${SEASON_SELECT} AND id = ?`, [id])[0];
 
 export function seasonRowOrThrow(db: Database, id: number): SeasonRow {
   const row = findSeasonRow(db, id);
@@ -109,12 +109,31 @@ export const periodWeekNoOf = (weeks: readonly WeekRow[], week: WeekRow): number
   Math.min(...weeks.filter((w) => w.period_id === week.period_id).map((w) => w.week_no)) +
   1;
 
-/** 활동 1주차부터 센 번호. 1주차 앞이거나 스터디가 그 기간이 아니면 null. */
-export function activityWeekNosOf(first: FirstWeeks, week: WeekRow): ActivityWeekNos {
-  const from = (firstNo: number, periodType?: PeriodTypeValue) =>
-    week.week_no >= firstNo && (!periodType || week.period_type === periodType)
-      ? week.week_no - firstNo + 1
-      : null;
+/** 활동 주차 번호를 셀 때 보는 주차 칸. 저장된 주차(WeekRow)와 미리보기 주차가 함께 쓴다. */
+interface WeekNoInput {
+  week_no: number;
+  period_type: PeriodTypeValue;
+  is_void: boolean | number;
+}
+
+/**
+ * 공통 주차 하나의 활동별 주차 번호(ATT-06·08·82). 활동 시작 전 주는 null이다.
+ * BASE·ADV는 활동 1주차부터 그 주까지 휴강이 아닌 주의 수이고, 휴강 주는 null이다(ATT-08, 2026-11-25 결정).
+ * 스터디는 휴강이 없어(운영 결정 2026-12-12, 명세 ATT-08과 다름) 자기 기간(방학·학기) 안의 주를 휴강과 관계없이 센다.
+ */
+export function activityWeekNosOf<W extends WeekNoInput>(
+  first: Record<keyof FirstWeeks, { week_no: number }>,
+  week: W,
+  weeks: readonly W[],
+): ActivityWeekNos {
+  const from = (firstNo: number, periodType?: PeriodTypeValue) => {
+    if (week.week_no < firstNo) return null;
+    // 스터디(periodType 있음)는 휴강 주도 세고, BASE·ADV는 휴강 주를 건너뛴다.
+    if (periodType) return week.period_type === periodType ? week.week_no - firstNo + 1 : null;
+    if (week.is_void) return null;
+    return weeks.filter((w) => w.week_no >= firstNo && w.week_no <= week.week_no && !w.is_void)
+      .length;
+  };
   return {
     base: from(first.base.week_no),
     adv: from(first.adv.week_no),
@@ -123,21 +142,27 @@ export function activityWeekNosOf(first: FirstWeeks, week: WeekRow): ActivityWee
   };
 }
 
+/** ADV 리더 입력 시작 번호(ADV 활동 주차 번호)가 지금 가리키는 공통 주차. 번호가 없거나 그 주차가 반기에 없으면 null(ATT-02). */
 export function advLeaderEntryWeekOf(
   row: SeasonRow,
   weeks: readonly WeekRow[],
   first: FirstWeeks,
 ): AdvLeaderEntryWeek | null {
-  const week = weeks.find((w) => w.id === row.adv_leader_entry_from_week_id);
+  const no = row.adv_leader_entry_from_week_no;
+  const week =
+    no === null ? undefined : weeks.find((w) => activityWeekNosOf(first, w, weeks).adv === no);
   if (!week) return null;
   return {
     week_id: week.id,
     week_no: week.week_no,
-    activity_week_no: week.week_no - first.adv.week_no + 1,
     start_date: week.start_date,
     end_date: week.end_date,
   };
 }
+
+/** 반기의 ADV 활동 주차 수(휴강 주를 뺀 수). ADV 리더 입력 시작 번호의 상한이다(ATT-04). */
+export const advWeekCountOf = (weeks: readonly WeekRow[], first: FirstWeeks): number =>
+  weeks.filter((w) => activityWeekNosOf(first, w, weeks).adv !== null).length;
 
 const ROLE_ORDER_SQL = "CASE e.season_role WHEN 'BASE' THEN 0 WHEN 'ADV' THEN 1 ELSE 2 END";
 
@@ -168,42 +193,49 @@ function periodsOf(db: Database, seasonId: number) {
 }
 
 export function seasonListItemOf(db: Database, row: SeasonRow): SeasonListItem {
-  const periods = periodsOf(db, row.cohort);
+  const periods = periodsOf(db, row.id);
   return {
-    id: row.cohort,
-    name: row.semester_label,
-    year: yearOf(row.semester_label),
+    id: row.id,
+    name: row.name,
+    year: row.year,
     half: row.half ?? 'H1',
-    status: statusOf(row),
-    base_term: row.cohort,
+    status: row.status,
+    base_term: row.base_term,
     adv_term: row.adv_term ?? 0,
     start_date: periods[0]?.start_date ?? '',
     end_date: periods.reduce((last, p) => (p.end_date > last ? p.end_date : last), ''),
-    is_editable: statusOf(row) === 'DRAFT',
+    is_editable: row.status === 'DRAFT',
   };
 }
 
 export function seasonDetailOf(db: Database, row: SeasonRow): SeasonDetail {
-  const weeks = weekRowsOf(db, row.cohort);
+  const weeks = weekRowsOf(db, row.id);
   const first = firstWeeksOf(row, weeks);
   const rule = queryAll<{ id: number; name: string }>(
     db,
     'SELECT rowid AS id, name FROM score_rules WHERE rowid = ?',
     [row.score_rule_set_id ?? -1],
   )[0];
-  const weekNoFrom = (week: WeekRow, firstNo: number) =>
-    week.week_no >= firstNo ? week.week_no - firstNo + 1 : null;
   return {
     ...seasonListItemOf(db, row),
     base_start_on: row.base_start_on ?? '',
     adv_start_on: row.adv_start_on ?? '',
     vacation_study_start_on: row.vacation_study_start_on ?? '',
     semester_study_start_on: row.semester_study_start_on ?? '',
+    base_weekdays: queryAll<BaseWeekday & Record<string, unknown>>(
+      db,
+      `SELECT w.track, w.day_of_week FROM season_base_weekday w JOIN tracks t ON t.code = w.track
+        WHERE w.activity_season_id = ? ORDER BY CASE w.day_of_week
+          WHEN 'MONDAY' THEN 1 WHEN 'TUESDAY' THEN 2 WHEN 'WEDNESDAY' THEN 3 WHEN 'THURSDAY' THEN 4
+          WHEN 'FRIDAY' THEN 5 WHEN 'SATURDAY' THEN 6 ELSE 7 END, t.sort_order`,
+      [row.id],
+    ).map(({ track, day_of_week }) => ({ track, day_of_week })),
     first_weeks: first,
+    adv_leader_entry_from_week_no: row.adv_leader_entry_from_week_no,
     adv_leader_entry_from_week: advLeaderEntryWeekOf(row, weeks, first),
     // shortcut: 점수 규칙 버전이 없는 옛 반기는 id 0으로 둔다. 백엔드는 반기마다 반드시 있다.
     score_rule_set: rule ?? { id: 0, name: '' },
-    periods: periodsOf(db, row.cohort).map((period) => ({
+    periods: periodsOf(db, row.id).map((period) => ({
       ...period,
       week_count: weeks.filter((week) => week.period_id === period.id).length,
     })),
@@ -215,37 +247,41 @@ export function seasonDetailOf(db: Database, row: SeasonRow): SeasonDetail {
         week_no: week.week_no,
         period_type: week.period_type,
         period_week_no: periodWeekNoOf(weeks, week),
-        base_week_no: weekNoFrom(week, first.base.week_no),
-        adv_week_no: weekNoFrom(week, first.adv.week_no),
         start_date: week.start_date,
         end_date: week.end_date,
       })),
-    roster_summary: rosterSummaryOf(db, row.cohort),
+    roster_summary: rosterSummaryOf(db, row.id),
   };
 }
 
 /** ATT-08 주차 목록. 그룹을 주지 않으면 activity_week_no는 null이다. */
 export function seasonWeeksOf(db: Database, row: SeasonRow): SeasonWeek[] {
-  const weeks = weekRowsOf(db, row.cohort);
+  const weeks = weekRowsOf(db, row.id);
   const first = firstWeeksOf(row, weeks);
   const entry = advLeaderEntryWeekOf(row, weeks, first);
   const now = today();
-  return weeks.map((week) => ({
-    week_id: week.id,
-    week_no: week.week_no,
-    period_id: week.period_id,
-    period_type: week.period_type,
-    period_week_no: periodWeekNoOf(weeks, week),
-    start_date: week.start_date,
-    end_date: week.end_date,
-    is_void: week.is_void === 1,
-    is_current: week.start_date <= now && now <= week.end_date,
-    is_closed: now > week.end_date,
-    activity_week_nos: activityWeekNosOf(first, week),
-    activity_week_no: null,
-    is_adv_leader_entry_start: entry?.week_id === week.id,
-    is_adv_leader_entry_open: entry !== null && week.week_no >= entry.week_no,
-  }));
+  const entryNo = row.adv_leader_entry_from_week_no;
+  return weeks.map((week) => {
+    const activityWeekNos = activityWeekNosOf(first, week, weeks);
+    return {
+      week_id: week.id,
+      week_no: week.week_no,
+      period_id: week.period_id,
+      period_type: week.period_type,
+      period_week_no: periodWeekNoOf(weeks, week),
+      start_date: week.start_date,
+      end_date: week.end_date,
+      is_void: week.is_void === 1,
+      is_current: week.start_date <= now && now <= week.end_date,
+      is_closed: now > week.end_date,
+      activity_week_nos: activityWeekNos,
+      activity_week_no: null,
+      is_adv_leader_entry_start: entry?.week_id === week.id,
+      // 그 주의 ADV 활동 주차 번호가 시작 번호 이상이면 리더 입력 구간이다(ATT-08). 휴강 주는 번호가 없어 빠진다.
+      is_adv_leader_entry_open:
+        entryNo !== null && activityWeekNos.adv !== null && activityWeekNos.adv >= entryNo,
+    };
+  });
 }
 
 interface EnrollmentRow extends Record<string, unknown> {
@@ -257,9 +293,9 @@ interface EnrollmentRow extends Record<string, unknown> {
   member_status: MemberStatusValue;
   season_role: SeasonRoleValue;
   menmen_joined: number;
-  chinba_joined: number;
   parallel_track: Track | null;
   is_parallel_completed: number | null;
+  has_attendance: number;
   note: string | null;
   deleted_at: string | null;
   version: number;
@@ -302,13 +338,18 @@ export function enrollmentsOf(
   const rows = queryAll<EnrollmentRow>(
     db,
     `SELECT e.id AS enrollment_id, e.member_id, u.name, u.term, u.track, u.club_status AS member_status,
-            e.season_role, e.menmen_joined, e.chinba_joined, e.parallel_track, e.note, e.deleted_at,
+            e.season_role, e.menmen_joined, e.parallel_track, e.note, e.deleted_at,
             e.version,
             CASE WHEN e.parallel_track IS NULL THEN NULL
                  WHEN u.club_status = 'COMPLETED'
                   AND EXISTS (${PARALLEL_DONE_SQL('BASE')})
                   AND EXISTS (${PARALLEL_DONE_SQL('ADV')}) THEN 1
-                 ELSE 0 END AS is_parallel_completed
+                 ELSE 0 END AS is_parallel_completed,
+            EXISTS (SELECT 1 FROM attendance_records r
+                      JOIN team_members tm ON tm.id = r.member_id
+                      JOIN teams t ON t.id = r.team_id
+                     WHERE t.semester_cohort = e.activity_season_id AND tm.user_id = e.member_id
+                       AND r.status <> 'unmarked') AS has_attendance
        FROM member_enrollment e JOIN users u ON u.id = e.member_id
       WHERE ${where.join(' AND ')}
       ORDER BY ${ROLE_ORDER_SQL}, u.term DESC, u.name`,
@@ -338,10 +379,10 @@ export function enrollmentsOf(
     member_status: row.member_status,
     season_role: row.season_role,
     menmen_joined: row.menmen_joined === 1,
-    chinba_joined: row.chinba_joined === 1,
     parallel_track: row.parallel_track,
     is_parallel_completed:
       row.is_parallel_completed === null ? null : row.is_parallel_completed === 1,
+    has_attendance: row.has_attendance === 1,
     note: row.note,
     groups: groups
       .filter((group) => group.user_id === row.member_id)

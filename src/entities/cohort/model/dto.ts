@@ -27,8 +27,8 @@ export interface SemesterDto {
   status: SemesterStatus;
   /** 이 반기에 ADV를 진행하는 회원 기수(ADV 팀의 기수). */
   advTerm: number | null;
-  /** ADV 팀장이 출결 입력 탭에서 입력을 시작하는 주차(1~16). 그 앞 주차는 운영지원팀이 ADV 출결 관리에서 입력한다. */
-  advLeaderEntryFromWeek: number;
+  /** ADV 팀장이 출결 입력 탭에서 입력을 시작하는 ADV 활동 주차 번호. 그 앞 주차는 운영지원팀이 입력한다. null이면 팀장 입력을 열지 않는다. */
+  advLeaderEntryFromWeek: number | null;
   /** 출결 점수 집계 대상 회원 기수(작은 기수부터). */
   memberTerms: number[];
   /**
@@ -133,11 +133,12 @@ export interface RosterEntryDto {
   kind: RosterKind;
   /** 동아리원 활동 상태(활동·수료·미수료·탈동). */
   memberStatus: ClubMemberStatus;
-  /** 멘멘 스터디의 멘멘·친바에 참여하는지. 점수 계산이 이 명단을 기준으로 한다(백엔드 ATT-18). */
+  /** 멘멘 스터디에 참여하는지. 친바 대상은 멘멘 그룹 구성원 전원이라 따로 두지 않는다(백엔드 ATT-18, 2026-12-03). */
   menmenJoined: boolean;
-  chinbaJoined: boolean;
   /** 병행 수료 여부. 병행하지 않거나 아직 정하지 않았으면 null. */
   isParallelCompleted: boolean | null;
+  /** 이 반기에 출결 기록이 있는지. 있으면 명단에서 뺄 수 없다. */
+  hasAttendance: boolean;
   note: string | null;
   /** 이 반기에 속한 ADV 팀·스터디. */
   groups: RosterGroupDto[];

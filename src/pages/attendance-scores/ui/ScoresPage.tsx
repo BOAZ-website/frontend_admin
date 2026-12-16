@@ -6,6 +6,9 @@ import { fetchActiveAttendanceTerms } from '@/entities/attendance/api/termsApi';
 import type { ScoreSheetMemberDto, ScoreSheetResponse } from '@/entities/attendance/model/dto';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { Tooltip } from '@/shared/ui/Tooltip';
+import { ResizableTh } from '@/shared/ui/table/ResizableTh';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 import { type UnderlineTabItem, UnderlineTabs } from '@/shared/ui/tabs/UnderlineTabs';
 import { withoutKeys } from '@/shared/lib/object';
 import { getTrackFilterLabel, trackLabelOf, type Track } from '@/entities/track/model/track';
@@ -50,6 +53,8 @@ interface ScoreSheetCache {
 }
 
 const SHEET_GROUPS: readonly SheetGroup[] = ['BASE', 'ADV'];
+/** 표 위·아래 영역 높이(px, ScrollTableBox): 1440×900에서 잰 제목·탭·필터 줄(표 위쪽 242px)과 아래 여백. */
+const SCORE_TABLE_RESERVED_PX = 273;
 
 /**
  * 출결 점수 집계 탭. 탭을 열면 BASE·ADV 점수표를 둘 다 API에서 읽어 두고,
@@ -125,6 +130,96 @@ export function ScoresPage() {
   const isLoadingSheet = !sheet && !sheetError;
   const weeks = sheet?.weeks ?? [];
   const weekLabels = weeks.map((week) => week.label);
+  // 표마다 열 너비를 따로 기억한다. 머리가 두 줄인 표(중간 집계)는 아래 줄 칸이 열이고 너비는 colgroup에 준다.
+  const weekColumnIds = weeks.map((w) => `week-${w.weekNum}`);
+  const baseMidColumnIds = [
+    '기수',
+    '부문',
+    '이름',
+    ...weekColumnIds,
+    '기본점수',
+    '지각',
+    '조퇴',
+    '결석',
+    '출석점수',
+    '스터디 점수',
+    '친바 참여점수',
+    '홍보점수',
+    'BASE 과제점수',
+    'MT 참여',
+    '기타',
+    '중간점수',
+  ];
+  const baseMidResize = useColumnResize({
+    columnIds: baseMidColumnIds,
+    storageKey: 'boaz_table_columns:scores-base-mid',
+  });
+  const advMidColumnIds = [
+    '기수',
+    '부문',
+    '이름',
+    ...weekColumnIds,
+    'BASE 최종점수',
+    '지각',
+    '조퇴',
+    '결석',
+    '출석점수',
+    '스터디 점수',
+    '친바 참여점수',
+    '홍보점수',
+    '컨퍼런스 참여',
+    'MT 참여',
+    '기타',
+    '중간점수',
+  ];
+  const advMidResize = useColumnResize({
+    columnIds: advMidColumnIds,
+    storageKey: 'boaz_table_columns:scores-adv-mid',
+  });
+  const baseFinalColumnIds = [
+    '기수',
+    '부문',
+    '이름',
+    '중간점수',
+    '학기세션',
+    '과제점수',
+    '학기스터디',
+    '운영진',
+    '공동세션',
+    '기타점수',
+    '신입모집',
+    '병행',
+    '병행점수',
+    '병행출석',
+    '병행포기',
+    '최종점수',
+  ];
+  const baseFinalResize = useColumnResize({
+    columnIds: baseFinalColumnIds,
+    storageKey: 'boaz_table_columns:scores-base-final',
+  });
+  const advFinalColumnIds = [
+    '기수',
+    '부문',
+    '이름',
+    '중간점수',
+    '학기세션 출석',
+    '학기스터디',
+    '운영진',
+    '공동세션',
+    '기타점수',
+    '병행 중간점수',
+    '병행점수',
+    '병행출석',
+    '병행포기',
+    '신입모집 홍보점수',
+    '최종점수',
+    '상위 5명',
+  ];
+  const advFinalResize = useColumnResize({
+    columnIds: advFinalColumnIds,
+    storageKey: 'boaz_table_columns:scores-adv-final',
+  });
 
   const allMemberRecords: MemberFullRecord[] = useMemo(
     () =>
@@ -458,31 +553,49 @@ export function ScoresPage() {
 
       {/* 3. 디자인 시안(media_1789296457006.png) 레이아웃 + 엑셀 시트 4종 컬럼명 100% 일치 */}
       <div className="rounded-md border border-slate-200/90 bg-white shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* 표를 화면 높이에 맞춰 가로 막대가 늘 화면 안에 보이게 하고, 머리 줄은 위에 고정한다. */}
+        <ScrollTableBox reservedPx={SCORE_TABLE_RESERVED_PX}>
           {/* TAB 1: BASE 방학·중간 집계 표 */}
           {activeTab === 'BASE_MID' && (
-            <table className="w-full border-collapse text-sm whitespace-nowrap min-w-[1550px]">
+            <table
+              className="w-full border-collapse text-sm whitespace-nowrap min-w-[1550px]"
+              style={baseMidResize.tableStyle}
+            >
+              <colgroup>
+                {baseMidColumnIds.map((id) => (
+                  <col key={id} style={{ width: baseMidResize.widthOf(id) }} />
+                ))}
+              </colgroup>
               <thead>
                 {/* 1행: 대분류 및 상단 컬럼명 */}
                 <tr className="bg-slate-100 border-b border-slate-200 text-[#4b4d52] text-sm">
-                  <th
+                  <ResizableTh
+                    resize={baseMidResize}
+                    columnId="기수"
+                    label="기수"
                     rowSpan={2}
                     className="min-w-[72px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
                   >
                     기수
-                  </th>
-                  <th
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseMidResize}
+                    columnId="부문"
+                    label="부문"
                     rowSpan={2}
                     className="min-w-[105px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
                   >
                     부문
-                  </th>
-                  <th
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseMidResize}
+                    columnId="이름"
+                    label="이름"
                     rowSpan={2}
                     className="min-w-[95px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
                   >
                     이름
-                  </th>
+                  </ResizableTh>
 
                   {/* 방학 세션 출결 점수 주차 묶음 헤더 */}
                   <th
@@ -523,66 +636,125 @@ export function ScoresPage() {
                   <th className="min-w-[76px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
                     MT 참여
                   </th>
-                  <th
+                  <ResizableTh
+                    resize={baseMidResize}
+                    columnId="기타"
+                    label="기타"
                     rowSpan={2}
                     className="min-w-[65px] py-2 px-2 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100"
                   >
                     기타
-                  </th>
-                  <th
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseMidResize}
+                    columnId="중간점수"
+                    label="중간점수"
                     rowSpan={2}
                     className="min-w-[88px] py-2 px-2 text-center font-semibold bg-slate-100 text-[#4b4d52] align-middle"
                   >
                     중간점수
-                  </th>
+                  </ResizableTh>
                 </tr>
 
                 {/* 2행: 주차(API가 내려준 주차) 및 각 컬럼 감점/안내 */}
                 <tr className="bg-slate-100 border-b border-slate-200 text-sm">
                   {weeks.map((w) => (
-                    <th
+                    <ResizableTh
+                      resize={baseMidResize}
+                      columnId={`week-${w.weekNum}`}
+                      label={w.label}
                       key={w.weekNum}
                       className="min-w-[70px] py-2 px-1 text-center border-r border-slate-200 bg-slate-100 font-semibold text-[#4b4d52] text-sm"
                     >
                       {w.label}
-                    </th>
+                    </ResizableTh>
                   ))}
 
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
+                  <ResizableTh
+                    resize={baseMidResize}
+                    columnId="기본점수"
+                    label="기본점수"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal"
+                  >
                     10점
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseMidResize}
+                    columnId="지각"
+                    label="지각"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight"
+                  >
                     기본 -1
                     <br />
                     (3회 -4)
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseMidResize}
+                    columnId="조퇴"
+                    label="조퇴"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal"
+                  >
                     기본 -1
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseMidResize}
+                    columnId="결석"
+                    label="결석"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight"
+                  >
                     기본 -3
                     <br />
                     무단 -4
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal bg-slate-100">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseMidResize}
+                    columnId="출석점수"
+                    label="출석점수"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal bg-slate-100"
+                  >
                     지각+조퇴+결석
-                  </th>
+                  </ResizableTh>
 
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
+                  <ResizableTh
+                    resize={baseMidResize}
+                    columnId="스터디 점수"
+                    label="스터디 점수"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal"
+                  >
                     결석 횟수 기준
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseMidResize}
+                    columnId="친바 참여점수"
+                    label="친바 참여점수"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal"
+                  >
                     회당 +0.5
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseMidResize}
+                    columnId="홍보점수"
+                    label="홍보점수"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal"
+                  >
                     컨퍼런스
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseMidResize}
+                    columnId="BASE 과제점수"
+                    label="BASE 과제점수"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal"
+                  >
                     미제출 -0.5
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseMidResize}
+                    columnId="MT 참여"
+                    label="MT 참여"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal"
+                  >
                     정규세션 동일
-                  </th>
+                  </ResizableTh>
                 </tr>
               </thead>
               <tbody>
@@ -656,28 +828,45 @@ export function ScoresPage() {
 
           {/* TAB 2: ADV 방학·중간 집계 표 */}
           {activeTab === 'ADV_MID' && (
-            <table className="w-full border-collapse text-sm whitespace-nowrap min-w-[1550px]">
+            <table
+              className="w-full border-collapse text-sm whitespace-nowrap min-w-[1550px]"
+              style={advMidResize.tableStyle}
+            >
+              <colgroup>
+                {advMidColumnIds.map((id) => (
+                  <col key={id} style={{ width: advMidResize.widthOf(id) }} />
+                ))}
+              </colgroup>
               <thead>
                 {/* 1행: 대분류 및 상단 컬럼명 */}
                 <tr className="bg-slate-100 border-b border-slate-200 text-[#4b4d52] text-sm">
-                  <th
+                  <ResizableTh
+                    resize={advMidResize}
+                    columnId="기수"
+                    label="기수"
                     rowSpan={2}
                     className="min-w-[72px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
                   >
                     기수
-                  </th>
-                  <th
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advMidResize}
+                    columnId="부문"
+                    label="부문"
                     rowSpan={2}
                     className="min-w-[105px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
                   >
                     부문
-                  </th>
-                  <th
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advMidResize}
+                    columnId="이름"
+                    label="이름"
                     rowSpan={2}
                     className="min-w-[95px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
                   >
                     이름
-                  </th>
+                  </ResizableTh>
 
                   {/* 방학 세션 출결 주차 묶음 헤더 */}
                   <th
@@ -718,66 +907,125 @@ export function ScoresPage() {
                   <th className="min-w-[76px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
                     MT 참여
                   </th>
-                  <th
+                  <ResizableTh
+                    resize={advMidResize}
+                    columnId="기타"
+                    label="기타"
                     rowSpan={2}
                     className="min-w-[65px] py-2 px-2 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100"
                   >
                     기타
-                  </th>
-                  <th
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advMidResize}
+                    columnId="중간점수"
+                    label="중간점수"
                     rowSpan={2}
                     className="min-w-[88px] py-2 px-2 text-center font-semibold bg-slate-100 text-[#4b4d52] align-middle"
                   >
                     중간점수
-                  </th>
+                  </ResizableTh>
                 </tr>
 
                 {/* 2행: 주차(API가 내려준 주차) 및 각 컬럼 감점/안내 */}
                 <tr className="bg-slate-100 border-b border-slate-200 text-sm">
                   {weeks.map((w) => (
-                    <th
+                    <ResizableTh
+                      resize={advMidResize}
+                      columnId={`week-${w.weekNum}`}
+                      label={w.label}
                       key={w.weekNum}
                       className="min-w-[70px] py-2 px-1 text-center border-r border-slate-200 bg-slate-100 font-semibold text-[#4b4d52] text-sm"
                     >
                       {w.label}
-                    </th>
+                    </ResizableTh>
                   ))}
 
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
+                  <ResizableTh
+                    resize={advMidResize}
+                    columnId="BASE 최종점수"
+                    label="BASE 최종점수"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal"
+                  >
                     -
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advMidResize}
+                    columnId="지각"
+                    label="지각"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight"
+                  >
                     기본 -1
                     <br />
                     (3회 -4)
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advMidResize}
+                    columnId="조퇴"
+                    label="조퇴"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal"
+                  >
                     기본 -1
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advMidResize}
+                    columnId="결석"
+                    label="결석"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight"
+                  >
                     기본 -3
                     <br />
                     무단 -4
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal bg-slate-100">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advMidResize}
+                    columnId="출석점수"
+                    label="출석점수"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal bg-slate-100"
+                  >
                     SUM
-                  </th>
+                  </ResizableTh>
 
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
+                  <ResizableTh
+                    resize={advMidResize}
+                    columnId="스터디 점수"
+                    label="스터디 점수"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal"
+                  >
                     결석 횟수 기준
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advMidResize}
+                    columnId="친바 참여점수"
+                    label="친바 참여점수"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal"
+                  >
                     회당 +0.5
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advMidResize}
+                    columnId="홍보점수"
+                    label="홍보점수"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal"
+                  >
                     컨퍼런스
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advMidResize}
+                    columnId="컨퍼런스 참여"
+                    label="컨퍼런스 참여"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal"
+                  >
                     출석당 1점
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advMidResize}
+                    columnId="MT 참여"
+                    label="MT 참여"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal"
+                  >
                     정규세션 동일
-                  </th>
+                  </ResizableTh>
                 </tr>
               </thead>
               <tbody>
@@ -851,82 +1099,170 @@ export function ScoresPage() {
 
           {/* TAB 3: BASE 최종점수 집계 표 */}
           {activeTab === 'BASE_FINAL' && (
-            <table className="w-full border-collapse text-sm whitespace-nowrap min-w-[1400px]">
+            <table
+              className="w-full border-collapse text-sm whitespace-nowrap min-w-[1400px]"
+              style={baseFinalResize.tableStyle}
+            >
+              <colgroup>
+                {baseFinalColumnIds.map((id) => (
+                  <col key={id} style={{ width: baseFinalResize.widthOf(id) }} />
+                ))}
+              </colgroup>
               <thead>
                 <tr className="bg-slate-100 border-b border-slate-200 text-[#4b4d52] text-sm">
-                  <th className="min-w-[72px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap">
+                  <ResizableTh
+                    resize={baseFinalResize}
+                    columnId="기수"
+                    label="기수"
+                    className="min-w-[72px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap"
+                  >
                     기수
-                  </th>
-                  <th className="min-w-[105px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseFinalResize}
+                    columnId="부문"
+                    label="부문"
+                    className="min-w-[105px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap"
+                  >
                     부문
-                  </th>
-                  <th className="min-w-[95px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseFinalResize}
+                    columnId="이름"
+                    label="이름"
+                    className="min-w-[95px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap"
+                  >
                     이름
-                  </th>
+                  </ResizableTh>
 
-                  <th className="min-w-[85px] py-4 px-2 text-center border-r border-slate-200 bg-slate-100">
+                  <ResizableTh
+                    resize={baseFinalResize}
+                    columnId="중간점수"
+                    label="중간점수"
+                    className="min-w-[85px] py-4 px-2 text-center border-r border-slate-200 bg-slate-100"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       중간점수
                     </div>
-                  </th>
-                  <th className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseFinalResize}
+                    columnId="학기세션"
+                    label="학기세션"
+                    className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       학기세션
                     </div>
-                  </th>
-                  <th className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseFinalResize}
+                    columnId="과제점수"
+                    label="과제점수"
+                    className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       과제점수
                     </div>
-                  </th>
-                  <th className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseFinalResize}
+                    columnId="학기스터디"
+                    label="학기스터디"
+                    className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       학기스터디
                     </div>
-                  </th>
-                  <th className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseFinalResize}
+                    columnId="운영진"
+                    label="운영진"
+                    className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">운영진</div>
-                  </th>
-                  <th className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseFinalResize}
+                    columnId="공동세션"
+                    label="공동세션"
+                    className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       공동세션
                     </div>
-                  </th>
-                  <th className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseFinalResize}
+                    columnId="기타점수"
+                    label="기타점수"
+                    className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       기타점수
                     </div>
-                  </th>
-                  <th className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseFinalResize}
+                    columnId="신입모집"
+                    label="신입모집"
+                    className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       신입모집
                     </div>
-                  </th>
+                  </ResizableTh>
 
-                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
+                  <ResizableTh
+                    resize={baseFinalResize}
+                    columnId="병행"
+                    label="병행"
+                    className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">병행</div>
-                  </th>
-                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseFinalResize}
+                    columnId="병행점수"
+                    label="병행점수"
+                    className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       병행점수
                     </div>
-                  </th>
-                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseFinalResize}
+                    columnId="병행출석"
+                    label="병행출석"
+                    className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       병행출석
                     </div>
-                  </th>
-                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={baseFinalResize}
+                    columnId="병행포기"
+                    label="병행포기"
+                    className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       병행포기
                     </div>
-                  </th>
+                  </ResizableTh>
 
-                  <th className="min-w-[90px] py-4 px-2 text-center bg-slate-100 font-semibold">
+                  <ResizableTh
+                    resize={baseFinalResize}
+                    columnId="최종점수"
+                    label="최종점수"
+                    className="min-w-[90px] py-4 px-2 text-center bg-slate-100 font-semibold"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       최종점수
                     </div>
-                  </th>
+                  </ResizableTh>
                 </tr>
               </thead>
               <tbody>
@@ -994,84 +1330,172 @@ export function ScoresPage() {
 
           {/* TAB 4: ADV 최종점수 집계 표 */}
           {activeTab === 'ADV_FINAL' && (
-            <table className="w-full border-collapse text-sm whitespace-nowrap min-w-[1450px]">
+            <table
+              className="w-full border-collapse text-sm whitespace-nowrap min-w-[1450px]"
+              style={advFinalResize.tableStyle}
+            >
+              <colgroup>
+                {advFinalColumnIds.map((id) => (
+                  <col key={id} style={{ width: advFinalResize.widthOf(id) }} />
+                ))}
+              </colgroup>
               <thead>
                 <tr className="bg-slate-100 border-b border-slate-200 text-[#4b4d52] text-sm">
-                  <th className="min-w-[72px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap">
+                  <ResizableTh
+                    resize={advFinalResize}
+                    columnId="기수"
+                    label="기수"
+                    className="min-w-[72px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap"
+                  >
                     기수
-                  </th>
-                  <th className="min-w-[105px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advFinalResize}
+                    columnId="부문"
+                    label="부문"
+                    className="min-w-[105px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap"
+                  >
                     부문
-                  </th>
-                  <th className="min-w-[95px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advFinalResize}
+                    columnId="이름"
+                    label="이름"
+                    className="min-w-[95px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap"
+                  >
                     이름
-                  </th>
+                  </ResizableTh>
 
-                  <th className="min-w-[85px] py-4 px-2 text-center border-r border-slate-200 bg-slate-100">
+                  <ResizableTh
+                    resize={advFinalResize}
+                    columnId="중간점수"
+                    label="중간점수"
+                    className="min-w-[85px] py-4 px-2 text-center border-r border-slate-200 bg-slate-100"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       중간점수
                     </div>
-                  </th>
-                  <th className="min-w-[88px] py-4 px-2 text-center border-r border-slate-200">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advFinalResize}
+                    columnId="학기세션 출석"
+                    label="학기세션 출석"
+                    className="min-w-[88px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       학기세션 출석
                     </div>
-                  </th>
-                  <th className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advFinalResize}
+                    columnId="학기스터디"
+                    label="학기스터디"
+                    className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       학기스터디
                     </div>
-                  </th>
-                  <th className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advFinalResize}
+                    columnId="운영진"
+                    label="운영진"
+                    className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">운영진</div>
-                  </th>
-                  <th className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advFinalResize}
+                    columnId="공동세션"
+                    label="공동세션"
+                    className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       공동세션
                     </div>
-                  </th>
-                  <th className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advFinalResize}
+                    columnId="기타점수"
+                    label="기타점수"
+                    className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       기타점수
                     </div>
-                  </th>
+                  </ResizableTh>
 
-                  <th className="min-w-[88px] py-4 px-2 text-center border-r border-slate-200">
+                  <ResizableTh
+                    resize={advFinalResize}
+                    columnId="병행 중간점수"
+                    label="병행 중간점수"
+                    className="min-w-[88px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       병행 중간점수
                     </div>
-                  </th>
-                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advFinalResize}
+                    columnId="병행점수"
+                    label="병행점수"
+                    className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       병행점수
                     </div>
-                  </th>
-                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advFinalResize}
+                    columnId="병행출석"
+                    label="병행출석"
+                    className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       병행출석
                     </div>
-                  </th>
-                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advFinalResize}
+                    columnId="병행포기"
+                    label="병행포기"
+                    className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       병행포기
                     </div>
-                  </th>
+                  </ResizableTh>
 
-                  <th className="min-w-[95px] py-4 px-2 text-center border-r border-slate-200">
+                  <ResizableTh
+                    resize={advFinalResize}
+                    columnId="신입모집 홍보점수"
+                    label="신입모집 홍보점수"
+                    className="min-w-[95px] py-4 px-2 text-center border-r border-slate-200"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       신입모집 홍보점수
                     </div>
-                  </th>
-                  <th className="min-w-[90px] py-4 px-2 text-center border-r border-slate-200 bg-slate-100 font-semibold">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advFinalResize}
+                    columnId="최종점수"
+                    label="최종점수"
+                    className="min-w-[90px] py-4 px-2 text-center border-r border-slate-200 bg-slate-100 font-semibold"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       최종점수
                     </div>
-                  </th>
-                  <th className="min-w-[90px] py-4 px-2 text-center bg-slate-100 font-semibold">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={advFinalResize}
+                    columnId="상위 5명"
+                    label="상위 5명"
+                    className="min-w-[90px] py-4 px-2 text-center bg-slate-100 font-semibold"
+                  >
                     <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
                       상위 5명
                     </div>
-                  </th>
+                  </ResizableTh>
                 </tr>
               </thead>
               <tbody>
@@ -1145,7 +1569,7 @@ export function ScoresPage() {
               </tbody>
             </table>
           )}
-        </div>
+        </ScrollTableBox>
 
         {(sheetError || isLoadingSheet) && (
           <div
