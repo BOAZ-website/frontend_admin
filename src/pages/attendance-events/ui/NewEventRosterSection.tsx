@@ -10,6 +10,7 @@ import {
   type RosterSlot,
   type RosterSlotId,
 } from '../model/eventFormat';
+import type { RosterRowError } from '../model/rosterImport';
 
 const FIELD_LABEL = 'mb-1.5 block text-xs font-semibold text-slate-500';
 
@@ -23,6 +24,8 @@ interface NewEventRosterSectionProps {
   format: EventAttendanceFormat;
   onChangeFormat: (format: EventAttendanceFormat) => void;
   uploads: Partial<Record<RosterSlotId, RosterUpload>>;
+  /** 전화번호 형식이 틀려 가져오지 않은 행(칸별). */
+  rowErrors: Partial<Record<RosterSlotId, RosterRowError[]>>;
   onSelectFile: (slot: RosterSlot, file: File) => void;
   onClearFile: (slot: RosterSlot) => void;
 }
@@ -32,6 +35,7 @@ export function NewEventRosterSection({
   format,
   onChangeFormat,
   uploads,
+  rowErrors,
   onSelectFile,
   onClearFile,
 }: NewEventRosterSectionProps) {
@@ -69,6 +73,7 @@ export function NewEventRosterSection({
             key={slot.id}
             slot={slot}
             upload={uploads[slot.id]}
+            rowErrors={rowErrors[slot.id]}
             onSelectFile={(file) => onSelectFile(slot, file)}
             onClear={() => onClearFile(slot)}
           />
@@ -81,11 +86,18 @@ export function NewEventRosterSection({
 interface RosterUploadSlotProps {
   slot: RosterSlot;
   upload: RosterUpload | undefined;
+  rowErrors: RosterRowError[] | undefined;
   onSelectFile: (file: File) => void;
   onClear: () => void;
 }
 
-function RosterUploadSlot({ slot, upload, onSelectFile, onClear }: RosterUploadSlotProps) {
+function RosterUploadSlot({
+  slot,
+  upload,
+  rowErrors,
+  onSelectFile,
+  onClear,
+}: RosterUploadSlotProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   // 회원 DB에서 찾은 사람 수(이 사람들은 이름·기수·부문을 고칠 수 없다).
   const memberCount = upload?.roster.filter((person) => person.member).length ?? 0;
@@ -162,6 +174,20 @@ function RosterUploadSlot({ slot, upload, onSelectFile, onClear }: RosterUploadS
             파일을 업로드해 주세요
           </span>
         </button>
+      )}
+      {rowErrors && rowErrors.length > 0 && (
+        <div role="alert" className="mt-1.5 max-w-[360px] text-xs text-red-600">
+          <p className="font-semibold">
+            {rowErrors.length}개 행은 가져오지 않았습니다. 고친 뒤 다시 올려 주세요.
+          </p>
+          <ul className="mt-0.5 max-h-24 list-none space-y-0.5 overflow-y-auto">
+            {rowErrors.map((error) => (
+              <li key={error.row}>
+                {error.row}행: {error.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {missingCurrent.length > 0 && (
         <p

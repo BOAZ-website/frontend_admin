@@ -307,6 +307,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 탭 | 밑줄 탭: `text-sm`(14px) semibold, 탭 사이 `gap-8`, 아래 테두리 `slate-200`, 선택된 탭 아래 `slate-500` 막대(기본 탭은 `h-0.5`, 기본 글자 14px에서 1.75px). 지원자 상세의 탭 줄은 탭 사이 12px, 막대 2px, 막대 끝이 각짐. Tab으로 오면 글자 둘레에 위아래 6px, 양옆 10px를 띄운 `slate-400` 1px 선·모서리 6px 상자를 그림(관리자 콘솔 `UnderlineTabs`도 같음) | `src/pages/recruiting-evaluation/ui/SegmentedTabs.tsx:32`, `:43`, `:47`, `review-design.css:972`–`:974`, `:1480`–`:1484`, `:1512`–`:1515` | 알약 모양 탭(회색 상자 안의 흰 버튼) |
 | 글자 버튼 | 테두리·바탕 없음, 글자 버튼 색(6-3절) semibold | `review-design.css:1349`–`:1354` | 테두리 버튼 |
 | 글자 입력칸(`input` 글자형, `textarea`, `select`) | 서류 평가 탭은 6-3절 서류 평가 탭 입력칸 값, `rounded-sm`, 글자 13px 대신 `text-xs`(12px, E1). 그 밖의 화면은 흰 바탕과 `slate-200` 테두리. 오류가 난 입력칸은 테두리 `red-600`와 입력칸 아래 문구, `aria-invalid`로 알림 | `review-design.css:50`–`:56`, `:726` | 안내 글자 `slate-400`, 테두리 `slate-200` |
+| 가져오기 오류 행 목록 | 명단 CSV에서 가져오지 않은 행을 파일 칸 바로 아래에 보여 줌. 첫 줄은 "N개 행은 가져오지 않았습니다…" `text-xs` semibold, 그 아래에 "N행: 이유"를 한 줄씩 `text-xs`로 적고, 글자색은 칸 아래 오류 문구와 같은 `red-600`. 목록은 `role="alert"`라 화면 낭독기가 바로 읽고, 96px(`max-h-24`) 높이를 넘으면 목록만 스크롤됨. 행 번호는 올린 파일의 줄 번호(머리글·빈 줄 포함). 새 파일을 고르거나 파일을 지우면 사라짐(#201) | `src/pages/attendance-events/ui/NewEventRosterSection.tsx`, `FieldError.tsx`의 `FIELD_ERROR` 색과 같음 | 없음(새 조각) |
 | 알림(Toast) | 화면 아래 가운데, `rounded-md`, `text-sm`. 성공은 어두운 바탕(6-3절) 흰 글자, 3초 뒤 사라짐(연속으로 띄우면 시간을 다시 셈. 되돌리기 같은 단추가 있으면 5초). 화면은 `useToast`(`src/shared/ui/useToast.tsx`)로 띄우고 위치·모양을 따로 만들지 않음. 실패는 흰 바탕·`slate-200` 테두리·`red-600` 글자이고 닫기 버튼을 누를 때까지 남음 | `src/shared/ui/Toast.tsx:19`–`:25`, `:53` | 실패는 `rose-700` 바탕 |
 | 말풍선 | 어두운 바탕(6-3절) 흰 글자, `text-xs`(12px, E1. 서류 평가 앱 11px), 4px. 공용 말풍선(`Tooltip.tsx`)은 화면 왼쪽·오른쪽 끝에서 8px 안쪽에 들어오게 가로 위치를 옮기고, 화면 폭에서 16px를 뺀 폭보다 긴 글자는 줄바꿈함(#127). 서류 평가 탭 지원자 이름 말풍선은 서류 평가 앱과 같은 CSS 말풍선(`review-design.css`의 `data-tip`)이라 Esc로 닫히지 않음(6-7절, #110) | `review-design.css:1397`–`:1409` | `Tooltip.tsx` |
 | 드롭다운 목록 | 떠 있는 그림자 `0 12px 32px -14px rgba(15, 23, 42, 0.28)`, 선택지는 모서리 없음. 고른 항목은 `slate-100` 바탕과 아래 1px `slate-100` 선, 키보드·마우스로 가리킨 항목은 `slate-200` 바탕 | `review-design.css:134`–`:152` | 화면마다 다름 |
@@ -454,6 +455,7 @@ npx tsx --test tests/*.test.ts
 
 ## 변경 기록
 
+- 2026-12-12: 6-5절에 명단 가져오기 오류 행 목록(행 번호와 이유, `red-600`, `role="alert"`) 모양을 적음(#201).
 - 2026-12-12: 읽기 실패 안내를 `src/shared/ui/status/`로 합침. `LoadFailureNotice`(오류색, 오류 코드·상태, 403이면 권한 안내)를 만들고 `PageLoadingState`·`PageLoadingBody`를 옮겼으며, `DataLoadFailedNotice`와 `widgets/page-loading`을 지움(#191).
 - 2026-12-12: 항목이 없을 때의 안내를 `shared/ui/empty/EmptyState.tsx` 하나로 모음(#175). 6-5절에 "빈 상태" 4가지(처음부터 없음·검색 결과 없음·묶음이 빔·표 안이 빔)와 문구 형식("등록된 ○○이/가 없습니다.", 마침표)을 적고, 2절 표에 이 조각을 더함. 출결·콘텐츠·시스템 및 계정·리크루팅 공고 화면의 빈 상태 안내를 이 조각으로 바꿈.
 - 2026-12-11: 리크루팅 공고 화면(모집 공고 관리, 지원서 문항 설정, 지원자 화면 미리보기, 지원서 CSV 추출, 사전 알림 명단)의 탭·토글·검색칸·표·팝업·알림을 공용 조각으로 바꾸고, `rounded-xl` 이상 모서리·떠 있지 않은 카드의 그림자·`blue-*`·`red-*` 강조색·직접 적은 hex를 6-3·6-4절 값으로 맞춤(#141). 2절 표에 `Btn.tsx`를 쓰는 곳 3개로 고쳐 적음.
