@@ -10,6 +10,17 @@ export function isValidIsoDate(value: string): boolean {
   );
 }
 
+/**
+ * 입력칸 글자가 날짜로 틀린 이유. 비었거나 올바른 날짜면 null.
+ * 날짜 칸은 틀린 글자를 ''로 넘기므로, 비운 것(필수 오류)과 구분해 화면이 이 문구를 쓴다.
+ */
+export function dateTextError(text: string): string | null {
+  if (text === '' || isValidIsoDate(text)) return null;
+  return text.length === 'YYYY-MM-DD'.length
+    ? '존재하지 않는 날짜입니다.'
+    : '날짜를 끝까지 입력해 주세요.';
+}
+
 const MAX_DATE_DIGITS = 8;
 const YEAR_DIGITS = 4;
 const YEAR_MONTH_DIGITS = 6;

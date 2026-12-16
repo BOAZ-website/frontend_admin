@@ -3,6 +3,7 @@ import { Lock, Minus, Plus, RotateCcw } from 'lucide-react';
 
 import type { PermissionDef, PermissionGroup } from '@/entities/admin-account/model/permissions';
 import type { AdminAccount, PermissionCatalog } from '@/entities/admin-account/model/types';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { MODAL_CANCEL_BTN, MODAL_CONFIRM_BTN } from '@/shared/ui/systemStyles';
 
@@ -216,7 +217,7 @@ function PermissionColumn({ title, groups, filter, renderItem, emptyText }: Perm
         <span className="text-xs font-semibold tabular-nums text-slate-500">{count}개</span>
       </div>
       {visibleGroups.length === 0 ? (
-        <p className="px-4 py-8 text-xs text-slate-500">{emptyText}</p>
+        <EmptyState variant="group" title={emptyText} />
       ) : (
         visibleGroups.map((group) => (
           // 묶음 이름은 왼쪽 칸 가운데에 두고, 그 묶음의 권한 줄들이 오른쪽에 이어진다.

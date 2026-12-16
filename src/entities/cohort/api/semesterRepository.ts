@@ -38,16 +38,12 @@ export function updateSemesterSchedule(
   schedule: SemesterScheduleInput,
 ): void {
   const { vacation, term, starts } = schedule;
-  execute(db, 'UPDATE cohorts SET start_date = ?, end_date = ? WHERE cohort = ?', [
-    vacation.startDate,
-    term.endDate,
-    cohort,
-  ]);
+  // 반기 시작·종료일은 따로 저장하지 않는다(아래 기간에서 구한다).
   execute(
     db,
-    `UPDATE cohorts SET base_start_on = ?, adv_start_on = ?, vacation_study_start_on = ?,
-                        semester_study_start_on = ?
-      WHERE cohort = ?`,
+    `UPDATE activity_season SET base_start_on = ?, adv_start_on = ?, vacation_study_start_on = ?,
+                                semester_study_start_on = ?, updated_at = datetime('now')
+      WHERE id = ?`,
     [
       starts.BASE ?? null,
       starts.ADV ?? null,

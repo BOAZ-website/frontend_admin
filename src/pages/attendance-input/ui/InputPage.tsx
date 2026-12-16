@@ -5,15 +5,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Folder,
-  FolderPlus,
   GripVertical,
   Maximize2,
   Minimize2,
   Pencil,
   Upload,
-  Users,
   Send,
 } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { sessionKey } from '@/entities/attendance/model/lib';
@@ -41,12 +40,29 @@ import { PdfPreviewModal } from '@/shared/ui/PdfPreviewModal';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
+import { useToast } from '@/shared/ui/useToast';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
+import { ColumnResizeHandle } from '@/shared/ui/table/ColumnResizeHandle';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 import {
   getCurrentTrackLabel,
   getTrackLabel,
   TRACKS,
   trackLabelOf,
 } from '@/entities/track/model/track';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+
+/** 팀원 표의 열 id. */
+type MemberColumnId = 'name' | 'year' | 'track' | 'type' | 'status' | 'memo';
+/** 팀원 표를 처음 그릴 때의 열 너비(px). 출결 버튼·비고 입력칸이 깨지지 않는 폭이다. 비고는 최소 폭이다. */
+const DEFAULT_MEMBER_COL_WIDTHS: Record<MemberColumnId, number> = {
+  name: 110,
+  year: 75,
+  track: 85,
+  type: 64,
+  status: 150,
+  memo: 280,
+};
 
 // ─── Page: 출결 입력 (HOST 스터디장 전용 페이지) ───────────────────────────────
 
@@ -135,7 +151,6 @@ const ATTEND_STATUS_STYLES: Record<AttendanceStatus, { active: string; inactive:
 /** 마감된 주차의 출결 수정 버튼에 마우스를 올리면 보이는 이유. */
 const CLOSED_WEEK_REASON =
   '마감된 출결은 수정할 수 없습니다. 수정이 필요하면 운영지원팀에 문의해 주세요.';
-const PDF_TOAST_DURATION_MS = 3000;
 
 /** 비고 머리글 오른쪽에 수정·저장 아이콘 버튼을 놓는 자리. 버튼은 이 안에서 공용 말풍선(Tooltip)으로 감싼다. */
 const EDIT_ICON_SLOT_CLASS = 'absolute right-2 top-1/2 z-10 -translate-y-1/2';
@@ -280,14 +295,7 @@ export function InputPage({
   // 아직 오지 않은(진행 예정) 주차도 미리 입력할 수 있다. 제출은 세션이 열린 뒤에 한다.
   const isInputWeek = isOpenWeek || isFutureWeek;
   const [isEditing, setIsEditing] = useState(false);
-  const [isPdfToastOpen, setIsPdfToastOpen] = useState(false);
-  useEffect(() => {
-    if (!isPdfToastOpen) {
-      return;
-    }
-    const timer = window.setTimeout(() => setIsPdfToastOpen(false), PDF_TOAST_DURATION_MS);
-    return () => window.clearTimeout(timer);
-  }, [isPdfToastOpen]);
+  const { showToast, toastNode } = useToast();
 
   // ADV 탭 전환 또는 방학/학기 변경 시 주차 동기화
   useEffect(() => {
@@ -341,81 +349,6 @@ export function InputPage({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pdfInputRef = useRef<HTMLInputElement>(null);
-
-  // Dynamic Column Resizing for Member Table (like InternalCategoryAttendancePage)
-  const DEFAULT_COL_WIDTHS = {
-    name: 110,
-    year: 75,
-    track: 85,
-    type: 64,
-    status: 150,
-    memo: 280,
-    actions: 45,
-  };
-
-  const statusColWidth = 150;
-
-  const MIN_COL_WIDTHS: Record<string, number> = {
-    name: 80,
-    year: 55,
-    track: 65,
-    type: 52,
-    status: 130,
-    memo: 180,
-    actions: 40,
-  };
-
-  const [colWidths, setColWidths] = useState(DEFAULT_COL_WIDTHS);
-
-  useEffect(() => {
-    setColWidths((prev) => ({
-      ...prev,
-      status: statusColWidth,
-    }));
-  }, [statusColWidth]);
-  const resizingCol = useRef<{
-    key: string;
-    startX: number;
-    startWidth: number;
-  } | null>(null);
-  const [resizingColKey, setResizingColKey] = useState<string | null>(null);
-
-  const handleResizeStart = (e: React.MouseEvent<HTMLElement>, key: string, minWidth = 50) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const cell = (e.currentTarget.closest('th') ||
-      e.currentTarget.closest('td')) as HTMLElement | null;
-    const startX = e.clientX;
-    const startWidth = cell
-      ? cell.offsetWidth
-      : colWidths[key as keyof typeof colWidths] || minWidth;
-    resizingCol.current = { key, startX, startWidth };
-    setResizingColKey(key);
-
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-
-    const handleMouseMove = (moveEvent: MouseEvent) => {
-      if (!resizingCol.current) return;
-      moveEvent.preventDefault();
-      const deltaX = moveEvent.clientX - resizingCol.current.startX;
-      const targetWidth = Math.max(minWidth, resizingCol.current.startWidth + deltaX);
-      const activeKey = resizingCol.current.key;
-      setColWidths((prev) => ({ ...prev, [activeKey]: targetWidth }));
-    };
-
-    const handleMouseUp = () => {
-      resizingCol.current = null;
-      setResizingColKey(null);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
-  };
 
   // Horizontal Week Scroll State
   const weekScrollRef = useRef<HTMLDivElement>(null);
@@ -529,6 +462,23 @@ export function InputPage({
   // 멘멘 스터디는 부원마다 멘멘/친바 두 줄로 출결을 입력한다(스터디 출결 관리와 동일).
   const isMentoringTeam =
     !isAdv && effectiveTeams.find((t) => t.id === selectedTeam)?.studyKind === 'MENTORING';
+
+  // 열 id: 유형 열은 멘멘 스터디만 보인다.
+  const memberColumnIds = [
+    'name',
+    'year',
+    'track',
+    ...(isMentoringTeam ? ['type'] : []),
+    'status',
+    'memo',
+  ];
+  const memberResize = useColumnResize({
+    columnIds: memberColumnIds,
+    storageKey: 'boaz_table_columns:attendance-input-members',
+  });
+  /** 끌기 전 열 너비. 끈 뒤에는 useColumnResize의 너비를 쓴다. */
+  const memberColWidth = (id: MemberColumnId) =>
+    memberResize.widthOf(id) ?? DEFAULT_MEMBER_COL_WIDTHS[id];
   const memberRows = members.flatMap<MemberRow>((m) =>
     isMentoringTeam
       ? MENTORING_TYPE_LABELS.map((typeLabel) => ({ m, rowKey: `${m.id}:${typeLabel}`, typeLabel }))
@@ -834,7 +784,7 @@ export function InputPage({
       name: file.name,
       size: formatFileSize(file.size),
     });
-    setIsPdfToastOpen(true);
+    showToast('PDF 첨부가 완료되었습니다.');
   }
 
   function handleRemovePdf() {
@@ -934,20 +884,13 @@ export function InputPage({
     setIsEditing(false);
   }
 
-  // 보기·수정 모드가 같은 열 너비를 쓴다. 모드를 바꿀 때 열이 다시 배치되며 흔들리지 않게 한다.
-  // 비고 열만 남는 폭을 채우고, 수정 모드에서 관리 열이 생기면 비고 열이 그만큼 줄어든다.
-  const effectiveColWidths = colWidths;
-
-  const tableMinWidth = useMemo(() => {
-    const total =
-      (colWidths.name || 110) +
-      (colWidths.year || 75) +
-      (colWidths.track || 85) +
-      (isMentoringTeam ? colWidths.type || 64 : 0) +
-      (colWidths.status || statusColWidth) +
-      (colWidths.memo || 280);
-    return total;
-  }, [colWidths, isMentoringTeam]);
+  // 끌기 전에는 기본 너비 합을 최소 폭으로 두고(비고 열이 남는 폭을 채움), 끈 뒤에는 열 너비 합으로 고정한다.
+  const memberTableStyle = memberResize.tableStyle ?? {
+    minWidth: memberColumnIds.reduce(
+      (sum, id) => sum + DEFAULT_MEMBER_COL_WIDTHS[id as MemberColumnId],
+      0,
+    ),
+  };
 
   return (
     <div className="flex flex-col flex-1 h-full min-h-0 space-y-3 w-full">
@@ -1007,7 +950,6 @@ export function InputPage({
           ref={weekScrollRef}
           onScroll={checkWeekScroll}
           className="flex items-center gap-1.5 overflow-x-auto py-1 px-1 w-full flex-nowrap"
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
           {visibleWeeks.map((w) => {
             const isActive = w.weekNum === weekNum;
@@ -1071,7 +1013,7 @@ export function InputPage({
               width: `${splitRatio}%`,
               minWidth: '200px',
             }}
-            className="space-y-2.5 shrink-0 h-full overflow-y-auto [scrollbar-gutter:stable] pr-1.5"
+            className="shrink-0 space-y-2.5 h-full overflow-y-auto pr-1.5"
           >
             {/* 사이드바 상단: HOST 계정에만 담당 팀 머리말을 둔다. 스터디는 아래 멘멘 스터디·일반 스터디 구분만 쓴다. */}
             {isHost && (
@@ -1089,21 +1031,10 @@ export function InputPage({
 
             {/* 등록된 팀이 없을 때 (Empty State) */}
             {displayedTeams.length === 0 ? (
-              <div className="p-6 text-center rounded-md border border-dashed border-slate-200 bg-slate-50/50 space-y-3 my-2">
-                <div className="w-10 h-10 rounded-md bg-white border border-slate-200 flex items-center justify-center text-slate-500 mx-auto shadow-2xs">
-                  <FolderPlus size={18} />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-slate-800">
-                    {isAdv ? '개설된 팀이 없습니다' : '등록된 스터디가 없습니다'}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {isAdv
-                      ? 'ADV 출결 관리에서 팀을 개설해 주세요.'
-                      : '스터디 출결 관리에서 스터디를 생성해 주세요.'}
-                  </p>
-                </div>
-              </div>
+              <EmptyState
+                variant="group"
+                title={isAdv ? '등록된 팀이 없습니다.' : '등록된 스터디가 없습니다.'}
+              />
             ) : isAdv ? (
               <div className="space-y-4">
                 {TRACKS.map((track) => {
@@ -1183,9 +1114,7 @@ export function InputPage({
                                 {trackGroup.label}
                               </h4>
                               {trackGroup.teams.length === 0 ? (
-                                <p className="px-1 py-1 text-xs text-slate-500">
-                                  등록된 스터디가 없습니다.
-                                </p>
+                                <EmptyState variant="group" title="등록된 스터디가 없습니다." />
                               ) : (
                                 <div className="space-y-2.5">
                                   {trackGroup.teams.map(renderStudyTeamCard)}
@@ -1195,9 +1124,7 @@ export function InputPage({
                           ))}
                         </div>
                       ) : group.teams.length === 0 ? (
-                        <div className="rounded-md border border-dashed border-slate-200 bg-slate-50/50 px-3 py-4 text-center text-xs text-slate-500">
-                          등록된 {group.label}가 없습니다.
-                        </div>
+                        <EmptyState variant="group" title={`등록된 ${group.label}가 없습니다.`} />
                       ) : (
                         <div className="space-y-2.5">{group.teams.map(renderStudyTeamCard)}</div>
                       )}
@@ -1242,30 +1169,24 @@ export function InputPage({
             width: isFullScreen ? '100%' : `${100 - splitRatio}%`,
             minWidth: isFullScreen ? undefined : '320px',
           }}
-          className={`min-w-0 flex-1 h-full overflow-y-auto [scrollbar-gutter:stable] ${
+          className={`min-w-0 flex-1 h-full overflow-y-auto ${
             displayedTeams.length === 0
               ? ''
               : 'rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-5 animate-in slide-in-from-right duration-150'
           }`}
         >
           {displayedTeams.length === 0 ? (
-            <div className="p-12 text-center rounded-md border border-dashed border-slate-200 bg-white space-y-4 shadow-2xs my-2">
-              <div className="w-12 h-12 rounded-md bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-500 mx-auto shadow-2xs">
-                <FolderPlus size={22} />
-              </div>
-              <div className="space-y-1">
-                <h3 className="text-base font-bold text-slate-900">
-                  {isAdv ? '개설된 팀이 없습니다' : '등록된 스터디가 없습니다'}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {isHost
-                    ? '배정된 담당 팀이 없습니다. 운영지원팀에 문의하세요.'
-                    : isAdv
-                      ? 'ADV 출결 관리에서 팀을 개설하면 출결 입력을 시작할 수 있습니다.'
-                      : '스터디 출결 관리에서 스터디를 생성하면 출결 입력을 시작할 수 있습니다.'}
-                </p>
-              </div>
-            </div>
+            <EmptyState
+              variant="first"
+              title={isAdv ? '등록된 팀이 없습니다.' : '등록된 스터디가 없습니다.'}
+              description={
+                isHost
+                  ? '배정된 담당 팀이 없습니다. 운영지원팀에 문의하세요.'
+                  : isAdv
+                    ? 'ADV 출결 관리에서 팀을 개설하면 출결 입력을 시작할 수 있습니다.'
+                    : '스터디 출결 관리에서 스터디를 생성하면 출결 입력을 시작할 수 있습니다.'
+              }
+            />
           ) : (
             <>
               <input
@@ -1555,159 +1476,83 @@ export function InputPage({
               </div>
 
               {members.length === 0 ? (
-                <div className="py-10 text-center bg-slate-50 rounded-md border border-dashed border-slate-200 space-y-2">
-                  <Users size={28} className="mx-auto text-slate-300" />
-                  <p className="text-xs font-bold text-slate-700">아직 등록된 팀원이 없습니다</p>
-                  <p className="text-xs text-slate-500">
-                    {isAdv
+                <EmptyState
+                  variant="first"
+                  title="등록된 팀원이 없습니다."
+                  description={
+                    isAdv
                       ? '팀 개설 시 등록된 팀원 명단이 표시됩니다.'
-                      : '스터디 생성 시 선택한 스터디원 명단이 표시됩니다.'}
-                  </p>
-                </div>
+                      : '스터디 생성 시 선택한 스터디원 명단이 표시됩니다.'
+                  }
+                />
               ) : (
                 <div className="w-full rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
-                  <div className="overflow-x-auto select-none relative">
+                  <ScrollTableBox className="select-none relative">
                     <table
                       className="w-full text-sm table-fixed border-collapse"
-                      style={tableMinWidth > 0 ? { minWidth: `${tableMinWidth}px` } : undefined}
+                      style={memberTableStyle}
                     >
                       <thead className="bg-slate-100 select-none">
                         <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-12">
                           {/* 이름 */}
                           <th
-                            style={{ width: `${effectiveColWidths.name}px` }}
+                            data-column-id="name"
+                            style={{ width: memberColWidth('name') }}
                             className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
                             <div className="h-5 flex items-center justify-center">이름</div>
-                            {canEdit && (
-                              <div
-                                onMouseDown={(e) =>
-                                  handleResizeStart(e, 'name', MIN_COL_WIDTHS.name)
-                                }
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20 flex items-center justify-center group"
-                                title="열 너비 조절"
-                              >
-                                <div
-                                  className={`w-[2px] transition-all rounded-full ${
-                                    resizingColKey === 'name'
-                                      ? 'bg-slate-700 h-full'
-                                      : 'h-3 bg-slate-200 group-hover:bg-slate-400 group-hover:h-4.5'
-                                  }`}
-                                />
-                              </div>
-                            )}
+                            <ColumnResizeHandle {...memberResize.handleProps('name', '이름')} />
                           </th>
 
                           {/* 기수 */}
                           <th
-                            style={{ width: `${effectiveColWidths.year}px` }}
+                            data-column-id="year"
+                            style={{ width: memberColWidth('year') }}
                             className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
                             <div className="h-5 flex items-center justify-center">기수</div>
-                            {canEdit && (
-                              <div
-                                onMouseDown={(e) =>
-                                  handleResizeStart(e, 'year', MIN_COL_WIDTHS.year)
-                                }
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20 flex items-center justify-center group"
-                                title="열 너비 조절"
-                              >
-                                <div
-                                  className={`w-[2px] transition-all rounded-full ${
-                                    resizingColKey === 'year'
-                                      ? 'bg-slate-700 h-full'
-                                      : 'h-3 bg-slate-200 group-hover:bg-slate-400 group-hover:h-4.5'
-                                  }`}
-                                />
-                              </div>
-                            )}
+                            <ColumnResizeHandle {...memberResize.handleProps('year', '기수')} />
                           </th>
 
                           {/* 부문 */}
                           <th
-                            style={{ width: `${effectiveColWidths.track}px` }}
+                            data-column-id="track"
+                            style={{ width: memberColWidth('track') }}
                             className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
                             <div className="h-5 flex items-center justify-center">부문</div>
-                            {canEdit && (
-                              <div
-                                onMouseDown={(e) =>
-                                  handleResizeStart(e, 'track', MIN_COL_WIDTHS.track)
-                                }
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20 flex items-center justify-center group"
-                                title="열 너비 조절"
-                              >
-                                <div
-                                  className={`w-[2px] transition-all rounded-full ${
-                                    resizingColKey === 'track'
-                                      ? 'bg-slate-700 h-full'
-                                      : 'h-3 bg-slate-200 group-hover:bg-slate-400 group-hover:h-4.5'
-                                  }`}
-                                />
-                              </div>
-                            )}
+                            <ColumnResizeHandle {...memberResize.handleProps('track', '부문')} />
                           </th>
 
                           {/* 유형 (멘멘 스터디: 멘멘/친바) */}
                           {isMentoringTeam && (
                             <th
-                              style={{ width: `${effectiveColWidths.type}px` }}
+                              data-column-id="type"
+                              style={{ width: memberColWidth('type') }}
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">유형</div>
-                              {canEdit && (
-                                <div
-                                  onMouseDown={(e) =>
-                                    handleResizeStart(e, 'type', MIN_COL_WIDTHS.type)
-                                  }
-                                  className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20 flex items-center justify-center group"
-                                  title="열 너비 조절"
-                                >
-                                  <div
-                                    className={`w-[2px] transition-all rounded-full ${
-                                      resizingColKey === 'type'
-                                        ? 'bg-slate-700 h-full'
-                                        : 'h-3 bg-slate-200 group-hover:bg-slate-400 group-hover:h-4.5'
-                                    }`}
-                                  />
-                                </div>
-                              )}
+                              <ColumnResizeHandle {...memberResize.handleProps('type', '유형')} />
                             </th>
                           )}
 
                           {/* 출결 */}
                           <th
-                            style={{
-                              width: `${effectiveColWidths.status}px`,
-                              minWidth: `${MIN_COL_WIDTHS.status}px`,
-                            }}
+                            data-column-id="status"
+                            style={{ width: memberColWidth('status') }}
                             className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
                             <div className="h-5 flex items-center justify-center">출결</div>
-                            {canEdit && (
-                              <div
-                                onMouseDown={(e) =>
-                                  handleResizeStart(e, 'status', MIN_COL_WIDTHS.status)
-                                }
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20 flex items-center justify-center group"
-                                title="열 너비 조절"
-                              >
-                                <div
-                                  className={`w-[2px] transition-all rounded-full ${
-                                    resizingColKey === 'status'
-                                      ? 'bg-slate-700 h-full'
-                                      : 'h-3 bg-slate-200 group-hover:bg-slate-400 group-hover:h-4.5'
-                                  }`}
-                                />
-                              </div>
-                            )}
+                            <ColumnResizeHandle {...memberResize.handleProps('status', '출결')} />
                           </th>
 
                           {/* 비고 */}
                           <th
+                            data-column-id="memo"
+                            // 끌기 전에는 비고가 남는 폭을 채운다(너비를 정하지 않음).
                             style={{
-                              // 비고는 남는 폭을 채운다(너비를 정하지 않음).
-                              minWidth: `${MIN_COL_WIDTHS.memo}px`,
+                              width: memberResize.widthOf('memo'),
+                              minWidth: DEFAULT_MEMBER_COL_WIDTHS.memo,
                             }}
                             className="relative text-center px-3 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
@@ -1757,23 +1602,7 @@ export function InputPage({
                                 </Tooltip>
                               </span>
                             )}
-                            {canEdit && (
-                              <div
-                                onMouseDown={(e) =>
-                                  handleResizeStart(e, 'memo', MIN_COL_WIDTHS.memo)
-                                }
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20 flex items-center justify-center group"
-                                title="열 너비 조절"
-                              >
-                                <div
-                                  className={`w-[2px] transition-all rounded-full ${
-                                    resizingColKey === 'memo'
-                                      ? 'bg-slate-700 h-full'
-                                      : 'h-3 bg-slate-200 group-hover:bg-slate-400 group-hover:h-4.5'
-                                  }`}
-                                />
-                              </div>
-                            )}
+                            <ColumnResizeHandle {...memberResize.handleProps('memo', '비고')} />
                           </th>
                         </tr>
                       </thead>
@@ -1797,9 +1626,9 @@ export function InputPage({
                                 <>
                                   <td
                                     rowSpan={rowSpan}
-                                    className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans truncate"
+                                    className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans"
                                   >
-                                    {m.name}
+                                    <FadeOverflowText text={m.name} />
                                   </td>
                                   <td
                                     rowSpan={rowSpan}
@@ -1871,8 +1700,10 @@ export function InputPage({
                                       />
                                     </div>
                                   ) : (
-                                    <div className="h-8 flex items-center justify-center font-sans text-sm font-normal text-[#4b4d52] truncate px-2">
-                                      {currentMemo || (
+                                    <div className="h-8 leading-8 text-center font-sans text-sm font-normal text-[#4b4d52] px-2">
+                                      {currentMemo ? (
+                                        <FadeOverflowText text={currentMemo} />
+                                      ) : (
                                         <span className="text-slate-500 font-mono">—</span>
                                       )}
                                     </div>
@@ -1893,7 +1724,7 @@ export function InputPage({
                         );
                       })}
                     </table>
-                  </div>
+                  </ScrollTableBox>
                 </div>
               )}
             </>
@@ -1931,15 +1762,7 @@ export function InputPage({
         </div>
       )}
 
-      {isPdfToastOpen && (
-        <div
-          role="status"
-          className="fixed right-6 top-20 z-70 flex max-w-sm items-center gap-2 rounded-md border border-slate-700 bg-slate-900 px-4 py-3 text-sm font-normal text-white shadow-xl"
-        >
-          <Check size={15} strokeWidth={2.5} className="shrink-0 text-white" aria-hidden="true" />
-          <span>PDF 첨부가 완료되었습니다.</span>
-        </div>
-      )}
+      {toastNode}
 
       {pdfPreview && (
         <PdfPreviewModal

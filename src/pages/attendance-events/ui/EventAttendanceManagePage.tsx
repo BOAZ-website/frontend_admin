@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { readStorage, writeStorage } from '@/shared/lib/storage';
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
 import {
   Check,
@@ -14,6 +15,7 @@ import {
   Settings,
   X,
 } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 import type {
   AttendanceEvent,
@@ -38,9 +40,13 @@ import {
   stripHyphens,
 } from '@/shared/lib/inputFormat';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
+import { FieldError } from '@/shared/ui/field/FieldError';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { Tooltip } from '@/shared/ui/Tooltip';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
+import { ColumnResizeHandle } from '@/shared/ui/table/ColumnResizeHandle';
+import type { ColumnResizeHandleProps } from '@/shared/ui/table/ColumnResizeHandle';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { FilterDropdown, type FilterDropdownOption } from '@/shared/ui/FilterDropdown';
 
@@ -112,6 +118,7 @@ import { ComboInput, type ComboInputOption } from './ComboInput';
 import { InlineEditableCell } from './InlineEditableCell';
 import { NewEventRosterSection } from './NewEventRosterSection';
 import { withoutKeys } from '@/shared/lib/object';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 
 // ─── 그룹 계정 관리 화면(HostsPage)과 같은 버튼·입력칸·표 스타일 ───
 /** 부문 필터처럼 여러 값 중 하나를 고르는 묶음 버튼. */
@@ -133,10 +140,9 @@ const MODAL_CONFIRM_BTN =
 const FIELD_LABEL = 'mb-1.5 block text-xs font-semibold text-slate-500';
 const FIELD_INPUT =
   'h-10 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-500 hover:border-slate-300';
-/** 형식이 틀린 입력칸(빨간 테두리)과 그 아래 고치는 방법 안내. */
+/** 형식이 틀린 입력칸(빨간 테두리). 아래 고치는 방법 안내는 FieldError가 보여 준다. */
 const FIELD_INPUT_ERROR =
-  'h-10 w-full rounded-sm border border-red-600 bg-white px-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-500';
-const FIELD_ERROR = 'mt-1 text-xs font-normal text-red-600';
+  'h-10 w-full rounded-sm border border-red-600! bg-white px-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-500';
 
 /** 출결 버튼 하나의 너비(px). 모든 출결 버튼은 값과 상관없이 같은 크기다. */
 const STATUS_BTN_WIDTH = 64;
@@ -151,6 +157,9 @@ const STATUS_BTN =
  * 버튼 폭 64px(`STATUS_BTN`의 `w-[64px] px-1`)·글자 12px(`text-xs`) 기준으로 잰 근사값이라, 둘 중 하나를 바꾸면 이 값도 다시 잰다.
  */
 const OPTION_TOOLTIP_MIN_LENGTH = 9;
+
+/** 키보드 ←·→ 한 번에 바뀌는 열 너비(px). 다른 표(useColumnResize)와 같다. */
+const RESIZE_STEP_PX = 16;
 
 /**
  * 사용자가 정한 출결 이름 버튼. 긴 이름은 두 줄에서 잘릴 수 있으므로,
@@ -181,9 +190,18 @@ function LockedOrPlainCell({
   className: string;
   children: React.ReactNode;
 }) {
-  const base = `w-full h-8 px-2.5 border border-transparent flex items-center justify-center text-sm truncate ${className}`;
+  const base = `w-full h-8 px-2.5 border border-transparent flex items-center justify-center text-sm ${className}`;
+  // 글자는 칸보다 길면 끝을 흐리게 지운다(min-w-0: 줄어들 수 있어야 글자가 잘린다).
+  const content =
+    typeof children === 'string' ? (
+      <span className="min-w-0">
+        <FadeOverflowText text={children} />
+      </span>
+    ) : (
+      children
+    );
   if (!isLocked) {
-    return <div className={base}>{children}</div>;
+    return <div className={base}>{content}</div>;
   }
   return (
     <button
@@ -192,7 +210,7 @@ function LockedOrPlainCell({
       title={MEMBER_LOCK_HINT}
       className={`${base} cursor-not-allowed rounded-md`}
     >
-      {children}
+      {content}
     </button>
   );
 }
@@ -447,17 +465,13 @@ export function EventAttendanceManagePage({
   const [subTab, setSubTab] = useState<'events' | 'live'>('events');
 
   const [selectedEventId, setSelectedEventId] = useState<string>(() => {
-    try {
-      const saved = localStorage.getItem('boaz_event_selected_id');
-      if (saved) return saved;
-    } catch {}
+    const saved = readStorage('boaz_event_selected_id');
+    if (saved) return saved;
     return 'evt_ex_conference';
   });
 
   useEffect(() => {
-    try {
-      localStorage.setItem('boaz_event_selected_id', selectedEventId);
-    } catch {}
+    writeStorage('boaz_event_selected_id', selectedEventId);
   }, [selectedEventId]);
 
   // ─── Browser History: 뒤로가기 시 행사 세부 탭 -> 행사 전체 목록 이동 연동 ───
@@ -574,6 +588,8 @@ export function EventAttendanceManagePage({
   const [showQuickAddDrawer, setShowQuickAddDrawer] = useState(false);
   // 추가를 한 번 눌렀는지. 이름을 비워 둔 안내는 그 뒤부터 보여 준다(형식 오류는 입력하는 대로 보여 준다).
   const [hasTriedQuickAdd, setHasTriedQuickAdd] = useState(false);
+  /** 행사명을 비우고 저장하려 했는지. 행사명을 고치거나 창을 닫으면 지운다. */
+  const [titleError, setTitleError] = useState(false);
   const [quickAdd, setQuickAdd] = useState({
     isExternal: false,
     name: '',
@@ -661,83 +677,70 @@ export function EventAttendanceManagePage({
     memo: 200,
   });
 
-  const tableContainerRef = useRef<HTMLDivElement | null>(null);
-  const resizingCol = useRef<{ key: string; startX: number; startWidth: number } | null>(null);
-  const [activeHoverCol, setActiveHoverCol] = useState<string | null>(null);
   const [resizingColKey, setResizingColKey] = useState<string | null>(null);
-  const [guidelineX, setGuidelineX] = useState<number | null>(null);
-  const activeThRef = useRef<HTMLElement | null>(null);
+  /** 열마다 처음 끌 때 잰 너비. 이보다 좁게는 줄이지 못한다(좁히면 출결 버튼 등 칸 내용이 깨진다). */
+  const minColWidths = useRef<Record<string, number>>({});
 
-  const updateGuidelinePos = (targetEl?: HTMLElement | null) => {
-    const cell = targetEl
-      ? ((targetEl.closest('th') || targetEl.closest('td')) as HTMLElement | null)
-      : activeThRef.current;
-    if (!cell || !tableContainerRef.current) {
-      return;
-    }
-    activeThRef.current = cell;
-    const containerRect = tableContainerRef.current.getBoundingClientRect();
-    const cellRect = cell.getBoundingClientRect();
-    const scrollLeft = tableContainerRef.current.scrollLeft;
-    const x = cellRect.right - containerRect.left + scrollLeft;
-    setGuidelineX(x);
+  /** 손잡이가 든 머리 칸의 지금 너비와, 그 열의 가장 좁은 너비(처음 잰 너비). */
+  const measureColumn = (handle: HTMLElement, key: string) => {
+    const cell = handle.closest('th');
+    if (!cell) return null;
+    minColWidths.current[key] ??= cell.offsetWidth;
+    return { cell, width: cell.offsetWidth, minWidth: minColWidths.current[key] };
   };
 
-  /**
-   * 스크롤하는 동안에는 열 너비 안내선을 숨긴다. 안내선은 마우스를 올린 순간의 자리에 그려지므로,
-   * 스크롤로 열 경계가 커서 아래를 지나가면 엉뚱한 자리에 선이 깜빡여 표가 흔들려 보인다.
-   */
-  const handleTableScroll = () => {
-    if (resizingCol.current || (activeHoverCol === null && guidelineX === null)) {
-      return;
-    }
-    setActiveHoverCol(null);
-    setGuidelineX(null);
-  };
-
-  const handleResizeStart = (e: React.MouseEvent<HTMLElement>, key: string, minWidth = 50) => {
+  // 열 너비는 이 표만의 방식으로 둔다(접는 열·오른쪽 고정 열이 너비에 묶여 있어 useColumnResize를 쓰지 않는다).
+  // 손잡이 모양과 가장 좁은 너비 규칙은 다른 표와 같다.
+  const handleResizeStart = (e: React.PointerEvent<HTMLElement>, key: string) => {
+    const measured = measureColumn(e.currentTarget, key);
+    if (!measured) return;
     e.preventDefault();
-    e.stopPropagation();
-    const cell = (e.currentTarget.closest('th') ||
-      e.currentTarget.closest('td')) as HTMLElement | null;
-    activeThRef.current = cell;
+    const { width: startWidth, minWidth } = measured;
     const startX = e.clientX;
-    const startWidth = cell ? cell.offsetWidth : colWidths[key] || minWidth;
-    resizingCol.current = { key, startX, startWidth };
     setResizingColKey(key);
-    updateGuidelinePos(e.currentTarget);
 
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';
 
-    const handleMouseMove = (moveEvent: MouseEvent) => {
-      if (!resizingCol.current) {
-        return;
-      }
-      moveEvent.preventDefault();
-      const deltaX = moveEvent.clientX - resizingCol.current.startX;
-      const targetWidth = Math.max(minWidth, resizingCol.current.startWidth + deltaX);
-      const activeKey = resizingCol.current.key;
-      setColWidths((prev) => ({ ...prev, [activeKey]: targetWidth }));
-      if (activeThRef.current) {
-        updateGuidelinePos(activeThRef.current);
-      }
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      const targetWidth = Math.max(minWidth, startWidth + moveEvent.clientX - startX);
+      setColWidths((prev) => ({ ...prev, [key]: targetWidth }));
     };
 
-    const handleMouseUp = () => {
-      resizingCol.current = null;
+    const handlePointerUp = () => {
       setResizingColKey(null);
-      setGuidelineX(null);
-      activeThRef.current = null;
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
     };
 
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
   };
+
+  /** 키보드 ←·→로 열 너비를 바꾼다(다른 표와 같은 16px씩). */
+  const handleResizeKey = (e: React.KeyboardEvent<HTMLElement>, key: string) => {
+    const step = { ArrowLeft: -RESIZE_STEP_PX, ArrowRight: RESIZE_STEP_PX }[e.key];
+    const measured = step === undefined ? null : measureColumn(e.currentTarget, key);
+    if (step === undefined || !measured) return;
+    e.preventDefault();
+    setColWidths((prev) => ({
+      ...prev,
+      [key]: Math.max(measured.minWidth, measured.width + step),
+    }));
+  };
+
+  /** 머리 칸 손잡이(ColumnResizeHandle)의 속성. */
+  const resizeHandleProps = (key: string, label: string): ColumnResizeHandleProps => ({
+    label,
+    width: colWidths[key],
+    isActive: resizingColKey === key,
+    onPointerDown: (e) => handleResizeStart(e, key),
+    onKeyDown: (e) => handleResizeKey(e, key),
+  });
 
   // 최신 활동일자순 (날짜 내림차순 -> 생성일 내림차순) 정렬. 일자를 넣지 않은 행사는 만든 날 기준이다.
   const cohortEvents = events.filter((event) => event.targetTerms.includes(selectedCohort));
@@ -887,6 +890,12 @@ export function EventAttendanceManagePage({
     attendStatusFilter !== 'ALL' && availableStatuses.includes(attendStatusFilter)
       ? attendStatusFilter
       : 'ALL';
+
+  const isAttendeeFiltered =
+    attendeeSearch !== '' ||
+    activeTermFilter !== 'ALL' ||
+    activeCategoryFilter !== 'ALL' ||
+    activeStatusFilter !== 'ALL';
 
   const filteredAttendees = currentEventAttendees.filter((a) => {
     if (isConferenceEvent && sheetOf(a) !== conferenceSheet) {
@@ -1617,6 +1626,12 @@ export function EventAttendanceManagePage({
     // 이름이 비었거나 형식이 틀린 칸이 있으면 추가하지 않는다(칸 아래에 빨갛게 고치는 방법을 보여 준다).
     if (!quickAdd.name.trim() || Object.keys(quickAddFieldErrors).length > 0) {
       setHasTriedQuickAdd(true);
+      const firstInvalidField = quickAdd.name.trim()
+        ? quickAddGridFields.find((cf) => quickAddFieldErrors[cf.id])
+        : undefined;
+      document
+        .getElementById(firstInvalidField ? `quick-add-${firstInvalidField.id}` : 'quick-add-name')
+        ?.focus();
       return;
     }
 
@@ -1878,12 +1893,18 @@ export function EventAttendanceManagePage({
     setEditingEvent({ ...e });
   }
 
+  function closeEventDialog() {
+    setTitleError(false);
+    setEditingEvent(null);
+  }
+
   function handleSaveEvent() {
     if (!editingEvent) {
       return;
     }
     if (eventModalType !== 'COLUMNS_ONLY' && !editingEvent.title.trim()) {
-      alert('행사명을 입력하세요.');
+      setTitleError(true);
+      document.getElementById('event-title')?.focus();
       return;
     }
 
@@ -1939,7 +1960,7 @@ export function EventAttendanceManagePage({
         });
       }
     }
-    setEditingEvent(null);
+    closeEventDialog();
   }
 
   function handleDeleteEvent(evtId: string, title: string) {
@@ -2421,11 +2442,7 @@ export function EventAttendanceManagePage({
           {/* Table Container */}
           <div className="rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
             {/* 가로 스크롤 끝에서 튕기거나(트랙패드) 브라우저 뒤로 가기 제스처로 번지지 않게 막는다 */}
-            <div
-              ref={tableContainerRef}
-              onScroll={handleTableScroll}
-              className="overflow-x-auto overscroll-x-contain select-none relative"
-            >
+            <ScrollTableBox className="overscroll-x-contain select-none relative">
               <table className="text-sm min-w-full w-max table-fixed border-collapse">
                 <colgroup>
                   <col style={{ width: `${colWidths.index || 48}px` }} />
@@ -2459,23 +2476,7 @@ export function EventAttendanceManagePage({
                       className="relative text-center px-2 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
                     >
                       #
-                      <div
-                        onMouseDown={(e) => handleResizeStart(e, 'index', 40)}
-                        onMouseEnter={(e) => {
-                          if (!resizingColKey) {
-                            setActiveHoverCol('index');
-                            updateGuidelinePos(e.currentTarget);
-                          }
-                        }}
-                        onMouseLeave={() => {
-                          if (!resizingColKey) {
-                            setActiveHoverCol(null);
-                            setGuidelineX(null);
-                          }
-                        }}
-                        className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                        title="열 너비 조절"
-                      />
+                      <ColumnResizeHandle {...resizeHandleProps('index', '#')} />
                     </th>
                     {(() => {
                       const renderExtraTh = (cf: CustomFormField) => {
@@ -2500,23 +2501,9 @@ export function EventAttendanceManagePage({
                             ) : (
                               cf.label
                             )}
-                            <div
-                              onMouseDown={(e) => handleResizeStart(e, colKey, 70)}
-                              onMouseEnter={(e) => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(colKey);
-                                  updateGuidelinePos(e.currentTarget);
-                                }
-                              }}
-                              onMouseLeave={() => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(null);
-                                  setGuidelineX(null);
-                                }
-                              }}
-                              className={`absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20 ${isCollapsed ? 'hidden' : ''}`}
-                              title="열 너비 조절"
-                            />
+                            {!isCollapsed && (
+                              <ColumnResizeHandle {...resizeHandleProps(colKey, cf.label)} />
+                            )}
                           </th>
                         );
                       };
@@ -2535,25 +2522,9 @@ export function EventAttendanceManagePage({
                             isCollapsed={isColumnCollapsed(column)}
                             onToggle={() => toggleColumnCollapsed(statusToggleKey(column))}
                           />
-                          <div
-                            onMouseDown={(e) =>
-                              handleResizeStart(e, column.key, defaultStatusWidth)
-                            }
-                            onMouseEnter={(e) => {
-                              if (!resizingColKey) {
-                                setActiveHoverCol(column.key);
-                                updateGuidelinePos(e.currentTarget);
-                              }
-                            }}
-                            onMouseLeave={() => {
-                              if (!resizingColKey) {
-                                setActiveHoverCol(null);
-                                setGuidelineX(null);
-                              }
-                            }}
-                            className={`absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20 ${isColumnCollapsed(column) ? 'hidden' : ''}`}
-                            title="열 너비 조절"
-                          />
+                          {!isColumnCollapsed(column) && (
+                            <ColumnResizeHandle {...resizeHandleProps(column.key, column.label)} />
+                          )}
                         </th>
                       ));
                       return (
@@ -2564,23 +2535,7 @@ export function EventAttendanceManagePage({
                             className="relative text-center px-2 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
                           >
                             이름
-                            <div
-                              onMouseDown={(e) => handleResizeStart(e, 'name', 70)}
-                              onMouseEnter={(e) => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol('name');
-                                  updateGuidelinePos(e.currentTarget);
-                                }
-                              }}
-                              onMouseLeave={() => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(null);
-                                  setGuidelineX(null);
-                                }
-                              }}
-                              className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                              title="열 너비 조절"
-                            />
+                            <ColumnResizeHandle {...resizeHandleProps('name', '이름')} />
                           </th>
                           {statusTh}
                           {eventExtraCols.slice(statusColumnAt).map(renderExtraTh)}
@@ -2593,6 +2548,7 @@ export function EventAttendanceManagePage({
                         className="relative text-center px-3 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
                       >
                         비고
+                        <ColumnResizeHandle {...resizeHandleProps('memo', '비고')} />
                       </th>
                     )}
                     {/* Fixed Sticky Right Action Column */}
@@ -2622,9 +2578,22 @@ export function EventAttendanceManagePage({
                         colSpan={
                           (isMemoHidden ? 3 : 4) + statusColumns.length + eventExtraCols.length
                         }
-                        className="py-16 text-center text-sm text-[#4b4d52]"
                       >
-                        해당 조건의 참가자가 없습니다.
+                        {isAttendeeFiltered ? (
+                          <EmptyState
+                            variant="filtered"
+                            title="조건에 맞는 참가자가 없습니다."
+                            onReset={() => {
+                              setAttendeeSearch('');
+                              setTermFilter('ALL');
+                              setAttendeeCategoryFilter('ALL');
+                              setAttendStatusFilter('ALL');
+                              setFocusedIndex(0);
+                            }}
+                          />
+                        ) : (
+                          <EmptyState variant="table" title="등록된 참가자가 없습니다." />
+                        )}
                       </td>
                     </tr>
                   ) : (
@@ -2642,7 +2611,6 @@ export function EventAttendanceManagePage({
 
                       const renderExtraCell = (cf: CustomFormField) => {
                         const val = getAttendeeFieldValue(att, cf.label, cf.id);
-                        const colKey = `custom_${cf.id}`;
                         const isLockedCell = isMember && MEMBER_IDENTITY_LABELS.includes(cf.label);
 
                         return (
@@ -2729,23 +2697,6 @@ export function EventAttendanceManagePage({
                                 )}
                               </LockedOrPlainCell>
                             )}
-                            <div
-                              onMouseDown={(e) => handleResizeStart(e, colKey, 70)}
-                              onMouseEnter={(e) => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(colKey);
-                                  updateGuidelinePos(e.currentTarget);
-                                }
-                              }}
-                              onMouseLeave={() => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(null);
-                                  setGuidelineX(null);
-                                }
-                              }}
-                              className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                              title="열 너비 조절"
-                            />
                           </td>
                         );
                       };
@@ -2876,25 +2827,6 @@ export function EventAttendanceManagePage({
                                 <span className="text-sm text-[#4b4d52]">-</span>
                               )}
                             </div>
-                            <div
-                              onMouseDown={(e) =>
-                                handleResizeStart(e, column.key, defaultStatusWidth)
-                              }
-                              onMouseEnter={(e) => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(column.key);
-                                  updateGuidelinePos(e.currentTarget);
-                                }
-                              }}
-                              onMouseLeave={() => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(null);
-                                  setGuidelineX(null);
-                                }
-                              }}
-                              className={`absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20 ${isCollapsed ? 'hidden' : ''}`}
-                              title="열 너비 조절"
-                            />
                           </td>
                         );
                       });
@@ -2908,23 +2840,6 @@ export function EventAttendanceManagePage({
                         >
                           <td className="relative text-center px-3 py-2 h-[50px] text-[#4b4d52] text-sm">
                             <div className="h-8 flex items-center justify-center">{idx + 1}</div>
-                            <div
-                              onMouseDown={(e) => handleResizeStart(e, 'index', 40)}
-                              onMouseEnter={(e) => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol('index');
-                                  updateGuidelinePos(e.currentTarget);
-                                }
-                              }}
-                              onMouseLeave={() => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(null);
-                                  setGuidelineX(null);
-                                }
-                              }}
-                              className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                              title="열 너비 조절"
-                            />
                           </td>
 
                           {/* 추가 컬럼과 출결 컬럼(CSV로 만든 행사는 CSV의 출결 열 자리) */}
@@ -2957,23 +2872,6 @@ export function EventAttendanceManagePage({
                                 {att.name || '-'}
                               </LockedOrPlainCell>
                             )}
-                            <div
-                              onMouseDown={(e) => handleResizeStart(e, 'name', 70)}
-                              onMouseEnter={(e) => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol('name');
-                                  updateGuidelinePos(e.currentTarget);
-                                }
-                              }}
-                              onMouseLeave={() => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(null);
-                                  setGuidelineX(null);
-                                }
-                              }}
-                              className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                              title="열 너비 조절"
-                            />
                           </td>
                           {statusCell}
                           {extraCols.slice(statusColumnAt).map(renderExtraCell)}
@@ -3000,8 +2898,14 @@ export function EventAttendanceManagePage({
                                   className="w-full text-center h-8 px-2.5 text-xs rounded-sm outline-none bg-white border border-slate-300 text-slate-800 placeholder:text-slate-500 shadow-2xs"
                                 />
                               ) : (
-                                <div className="w-full h-8 px-2.5 border border-transparent flex items-center justify-center text-sm text-[#4b4d52] truncate">
-                                  {att.memo ? att.memo : <span className="text-[#4b4d52]">-</span>}
+                                <div className="w-full h-8 px-2.5 border border-transparent flex items-center justify-center text-sm text-[#4b4d52]">
+                                  {att.memo ? (
+                                    <span className="min-w-0">
+                                      <FadeOverflowText text={att.memo} />
+                                    </span>
+                                  ) : (
+                                    <span className="text-[#4b4d52]">-</span>
+                                  )}
                                 </div>
                               )}
                             </td>
@@ -3069,15 +2973,7 @@ export function EventAttendanceManagePage({
                   )}
                 </tbody>
               </table>
-
-              {/* Seamless Full-Height Guideline Overlay */}
-              {(resizingColKey || activeHoverCol) && guidelineX !== null && (
-                <div
-                  className="absolute top-0 bottom-0 w-[2px] bg-slate-400 pointer-events-none z-30 -translate-x-1/2"
-                  style={{ left: `${guidelineX}px` }}
-                />
-              )}
-            </div>
+            </ScrollTableBox>
           </div>
 
           {/* 컨퍼런스 명단 시트: 엑셀처럼 화면 맨 아래에 고정된 시트 탭으로 참석자 구분마다 따로 관리한다.
@@ -3118,14 +3014,11 @@ export function EventAttendanceManagePage({
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-3">
             {sortedEvents.length === 0 && (
-              <div className="rounded-md border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
-                <p className="text-sm font-bold text-slate-700">
-                  {cohortLabelOf(cohortLabels, selectedCohort)} 반기에 등록된 행사가 없습니다.
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  새 행사를 생성하면 선택한 반기에 등록됩니다.
-                </p>
-              </div>
+              <EmptyState
+                variant="first"
+                title={`${cohortLabelOf(cohortLabels, selectedCohort)} 반기에 등록된 행사가 없습니다.`}
+                description="새 행사를 생성하면 선택한 반기에 등록됩니다."
+              />
             )}
             {sortedEvents.map((evt) => {
               return (
@@ -3213,12 +3106,17 @@ export function EventAttendanceManagePage({
               </button>
             </div>
 
-            <div className="space-y-5 text-xs max-h-[60vh] overflow-y-auto [scrollbar-gutter:stable] pr-1">
+            <div className="space-y-5 text-xs max-h-[60vh] overflow-y-auto pr-1">
               {/* 이름과 활동 TERM을 한 줄에 둔다(활동 TERM 열이 없으면 이름이 한 줄을 다 쓴다). */}
               <div className={quickAddActivityTermField ? 'grid grid-cols-2 gap-x-3' : ''}>
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-semibold text-slate-500">이름 *</label>
+                    <label
+                      htmlFor="quick-add-name"
+                      className="text-xs font-semibold text-slate-500"
+                    >
+                      이름 *
+                    </label>
                     {/* 외부 참석자는 컨퍼런스 1/2차형만 받는다. 외부인을 고르면 외부 참석자 양식(이름·출석·비고)으로 바뀐다. */}
                     {isConferenceEvent && (
                       <div
@@ -3255,13 +3153,17 @@ export function EventAttendanceManagePage({
                     )}
                   </div>
                   <input
+                    id="quick-add-name"
                     value={quickAdd.name}
                     onChange={(e) => setQuickAdd((prev) => ({ ...prev, name: e.target.value }))}
                     placeholder="예: 홍길동"
                     aria-invalid={Boolean(quickAddNameError)}
+                    aria-describedby={quickAddNameError ? 'quick-add-name-error' : undefined}
                     className={quickAddNameError ? FIELD_INPUT_ERROR : FIELD_INPUT}
                   />
-                  {quickAddNameError && <p className={FIELD_ERROR}>{quickAddNameError}</p>}
+                  {quickAddNameError && (
+                    <FieldError id="quick-add-name-error" error={quickAddNameError} />
+                  )}
                 </div>
                 {quickAddActivityTermField && (
                   <div>
@@ -3290,11 +3192,15 @@ export function EventAttendanceManagePage({
 
                     return (
                       <div key={cf.id} className={halfWidthIds.includes(cf.id) ? '' : 'col-span-2'}>
-                        <label className={FIELD_LABEL}>{cf.label}</label>
+                        <label htmlFor={`quick-add-${cf.id}`} className={FIELD_LABEL}>
+                          {cf.label}
+                        </label>
                         {isTermLabel(cf.label) ? (
                           // 기수는 직접 입력하거나, 표 위 기수 필터와 같은 선택지(행사 DB의 참가자 기수)에서 고른다.
                           // 숫자가 아닌 글자가 있으면 칸 아래에 빨갛게 안내하고 추가하지 않는다.
                           <ComboInput
+                            id={`quick-add-${cf.id}`}
+                            errorId={`quick-add-${cf.id}-error`}
                             ariaLabel={cf.label}
                             value={currentVal}
                             options={quickAddTermOptions}
@@ -3314,16 +3220,20 @@ export function EventAttendanceManagePage({
                           />
                         ) : (
                           <input
+                            id={`quick-add-${cf.id}`}
                             value={currentVal}
                             onChange={(e) => changeValue(e.target.value)}
                             placeholder={
                               isPhoneLabel(cf.label) ? '01012345678' : `${cf.label} 입력`
                             }
                             aria-invalid={Boolean(fieldError)}
+                            aria-describedby={fieldError ? `quick-add-${cf.id}-error` : undefined}
                             className={fieldError ? FIELD_INPUT_ERROR : FIELD_INPUT}
                           />
                         )}
-                        {fieldError && <p className={FIELD_ERROR}>{fieldError}</p>}
+                        {fieldError && (
+                          <FieldError id={`quick-add-${cf.id}-error`} error={fieldError} />
+                        )}
                       </div>
                     );
                   })}
@@ -3447,7 +3357,7 @@ export function EventAttendanceManagePage({
               </h3>
               <button
                 type="button"
-                onClick={() => setEditingEvent(null)}
+                onClick={closeEventDialog}
                 className={MODAL_CLOSE_BTN}
                 aria-label="창 닫기"
               >
@@ -3455,21 +3365,30 @@ export function EventAttendanceManagePage({
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto [scrollbar-gutter:stable] space-y-5 pr-1 text-xs">
+            <div className="flex-1 overflow-y-auto space-y-5 pr-1 text-xs">
               {/* 1. 기본 정보 섹션 (BASIC_INFO 또는 CREATE_FULL) */}
               {(eventModalType === 'BASIC_INFO' || eventModalType === 'CREATE_FULL') && (
                 <div className="space-y-5">
                   <div>
-                    <label className={FIELD_LABEL}>행사명 *</label>
+                    <label htmlFor="event-title" className={FIELD_LABEL}>
+                      행사명 *
+                    </label>
                     <input
+                      id="event-title"
                       value={editingEvent.title}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        setTitleError(false);
                         setEditingEvent((prev) =>
                           prev ? { ...prev, title: e.target.value } : null,
-                        )
-                      }
-                      className={FIELD_INPUT}
+                        );
+                      }}
+                      aria-invalid={titleError}
+                      aria-describedby={titleError ? 'event-title-error' : undefined}
+                      className={titleError ? FIELD_INPUT_ERROR : FIELD_INPUT}
                     />
+                    {titleError && (
+                      <FieldError id="event-title-error" error="행사명을 입력해 주세요." />
+                    )}
                   </div>
 
                   {/* 일자·장소는 선택 입력이다. 입력한 것만 행사 목록에 보인다. */}
@@ -3676,59 +3595,61 @@ export function EventAttendanceManagePage({
                   <div className="pt-4 border-t border-slate-100">
                     <label className={FIELD_LABEL}>표 구성 미리보기</label>
                     {/* 컬럼 이름은 줄바꿈하지 않는다. 컬럼이 아주 많으면 미리보기 안에서 가로로 스크롤한다. */}
-                    <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
-                      <table className="min-w-full w-max text-sm text-left whitespace-nowrap">
-                        <thead>
-                          <tr className="bg-slate-100 border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] text-sm font-semibold">
-                            <th className="px-3 py-4 text-center w-10"></th>
-                            {tableColumnsOf(editingEvent, false).map((column) =>
-                              column.kind === 'field' ? (
-                                <th
+                    <div className="overflow-hidden rounded-md border border-slate-200 bg-white">
+                      <ScrollTableBox>
+                        <table className="min-w-full w-max text-sm text-left whitespace-nowrap">
+                          <thead>
+                            <tr className="bg-slate-100 border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] text-sm font-semibold">
+                              <th className="px-3 py-4 text-center w-10"></th>
+                              {tableColumnsOf(editingEvent, false).map((column) =>
+                                column.kind === 'field' ? (
+                                  <th
+                                    key={column.key}
+                                    className="px-3 py-4 whitespace-nowrap text-[#4b4d52] font-semibold"
+                                  >
+                                    <AutoWidthInput
+                                      value={column.field.label}
+                                      onChange={(e) =>
+                                        handleRenameCustomColumn(column.field.id, e.target.value)
+                                      }
+                                      className="text-xs font-bold text-slate-800"
+                                      aria-label={`${column.label} 컬럼명 수정`}
+                                    />
+                                  </th>
+                                ) : (
+                                  <th
+                                    key={column.key}
+                                    className={`px-3 py-4 whitespace-nowrap font-semibold text-[#4b4d52] ${
+                                      column.kind === 'status' ? 'text-center' : ''
+                                    }`}
+                                  >
+                                    {column.label}
+                                  </th>
+                                ),
+                              )}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr className="divide-x divide-slate-200 text-[#4b4d52]">
+                              <td className="px-3 py-4 text-center text-sm">1</td>
+                              {tableColumnsOf(editingEvent, false).map((column) => (
+                                <td
                                   key={column.key}
-                                  className="px-3 py-4 whitespace-nowrap text-[#4b4d52] font-semibold"
-                                >
-                                  <AutoWidthInput
-                                    value={column.field.label}
-                                    onChange={(e) =>
-                                      handleRenameCustomColumn(column.field.id, e.target.value)
-                                    }
-                                    className="text-xs font-bold text-slate-800"
-                                    aria-label={`${column.label} 컬럼명 수정`}
-                                  />
-                                </th>
-                              ) : (
-                                <th
-                                  key={column.key}
-                                  className={`px-3 py-4 whitespace-nowrap font-semibold text-[#4b4d52] ${
-                                    column.kind === 'status' ? 'text-center' : ''
+                                  className={`px-3 py-4 text-sm text-[#4b4d52] ${
+                                    column.kind === 'name'
+                                      ? 'font-semibold'
+                                      : column.kind === 'status'
+                                        ? 'text-center'
+                                        : ''
                                   }`}
                                 >
-                                  {column.label}
-                                </th>
-                              ),
-                            )}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <tr className="divide-x divide-slate-200 text-[#4b4d52]">
-                            <td className="px-3 py-4 text-center text-sm">1</td>
-                            {tableColumnsOf(editingEvent, false).map((column) => (
-                              <td
-                                key={column.key}
-                                className={`px-3 py-4 text-sm text-[#4b4d52] ${
-                                  column.kind === 'name'
-                                    ? 'font-semibold'
-                                    : column.kind === 'status'
-                                      ? 'text-center'
-                                      : ''
-                                }`}
-                              >
-                                {column.kind === 'name' ? '홍길동' : '-'}
-                              </td>
-                            ))}
-                          </tr>
-                        </tbody>
-                      </table>
+                                  {column.kind === 'name' ? '홍길동' : '-'}
+                                </td>
+                              ))}
+                            </tr>
+                          </tbody>
+                        </table>
+                      </ScrollTableBox>
                     </div>
                   </div>
                 </div>
@@ -3736,11 +3657,7 @@ export function EventAttendanceManagePage({
             </div>
 
             <div className="flex justify-end gap-2 pt-3.5 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setEditingEvent(null)}
-                className={MODAL_CANCEL_BTN}
-              >
+              <button type="button" onClick={closeEventDialog} className={MODAL_CANCEL_BTN}>
                 취소
               </button>
               <button type="button" onClick={handleSaveEvent} className={MODAL_CONFIRM_BTN}>

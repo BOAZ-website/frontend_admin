@@ -9,6 +9,7 @@ import { isoDateOf } from '@/shared/lib/date';
 import { DatePickerField } from '@/shared/ui/DatePickerField';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
+import { FieldError } from '@/shared/ui/field/FieldError';
 import { FormField } from '@/shared/ui/field/FormField';
 import {
   EDIT_FIELD_LABEL,
@@ -35,6 +36,17 @@ import {
   type ArchiveFormErrors,
   type ArchiveType,
 } from '../model/archiveForm';
+
+/** 저장할 때 틀린 칸이 여럿이면 위에서 아래 순서로 첫 칸에 포커스를 둔다. [오류 키, 칸 id의 끝 이름] */
+const FOCUS_ORDER = [
+  ['image', 'image'],
+  ['title', 'title'],
+  ['term', 'term'],
+  ['track', 'track'],
+  ['half', 'half'],
+  ['contentDate', 'date'],
+  ['link', 'link'],
+] as const;
 
 const inputClass = (error: string | undefined) =>
   `${FIELD_INPUT} ${error ? 'border-red-600!' : ''}`;
@@ -65,6 +77,8 @@ export function ArchiveEditorDialog({
   const [submitErrors, setSubmitErrors] = useState<ArchiveFormErrors>({});
   const [isSaving, setIsSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // 날짜 칸이 글자를 틀리게 받았을 때의 이유(끝까지 입력·없는 날짜). 저장할 때만 읽으므로 ref에 둔다.
+  const dateTextError = useRef<string | null>(null);
   const idPrefix = useId();
   const today = isoDateOf(new Date());
 
@@ -113,8 +127,14 @@ export function ArchiveEditorDialog({
       initialHalf: initialForm.half,
       initialContentDate: initialForm.contentDate,
     });
+    // 날짜 칸은 틀린 글자를 빈 값으로 넘기므로, 필수 문구 대신 틀린 이유를 보인다(수정 때 날짜를 안 채워도 되는 항목도 막는다).
+    if (dateTextError.current) found.contentDate = dateTextError.current;
     setSubmitErrors(found);
-    if (Object.keys(found).length > 0) return;
+    if (Object.values(found).some(Boolean)) {
+      const firstInvalid = FOCUS_ORDER.find(([key]) => found[key]);
+      if (firstInvalid) document.getElementById(id(firstInvalid[1]))?.focus();
+      return;
+    }
     setIsSaving(true);
     try {
       if (item) {
@@ -213,9 +233,11 @@ export function ArchiveEditorDialog({
               // 백엔드에 이미지만 지우는 요청이 없어 삭제는 두지 않고, 누르면 새 파일을 고른다.
               <button
                 type="button"
+                id={id('image')}
                 onClick={() => fileInputRef.current?.click()}
                 aria-label="대표 이미지 변경"
-                className="group relative block w-full cursor-pointer overflow-hidden rounded-md border border-slate-200 bg-slate-100"
+                aria-describedby={errors.image ? id('image-error') : undefined}
+                className={`group relative block w-full cursor-pointer overflow-hidden rounded-md border bg-slate-100 ${errors.image ? 'border-red-600' : 'border-slate-200'}`}
               >
                 <img
                   src={form.imageUrl}
@@ -230,8 +252,10 @@ export function ArchiveEditorDialog({
             ) : (
               <button
                 type="button"
+                id={id('image')}
                 onClick={() => fileInputRef.current?.click()}
-                className="group flex aspect-video w-full cursor-pointer flex-col items-center justify-center gap-2.5 rounded-md border border-slate-200 bg-slate-100 text-sm text-slate-600 transition-colors hover:border-slate-300"
+                aria-describedby={errors.image ? id('image-error') : undefined}
+                className={`group flex aspect-video w-full cursor-pointer flex-col items-center justify-center gap-2.5 rounded-md border bg-slate-100 text-sm text-slate-600 transition-colors ${errors.image ? 'border-red-600' : 'border-slate-200 hover:border-slate-300'}`}
               >
                 {/* 출결 입력 화면의 사진 등록 영역과 같은 모양. */}
                 <Camera size={26} strokeWidth={1.4} aria-hidden="true" className="text-slate-400" />
@@ -241,11 +265,7 @@ export function ArchiveEditorDialog({
                 <span className="text-xs text-slate-500">{IMAGE_HINT}</span>
               </button>
             )}
-            {errors.image && (
-              <p role="alert" className="mt-1 text-xs text-red-600">
-                {errors.image}
-              </p>
-            )}
+            {errors.image && <FieldError id={id('image-error')} error={errors.image} />}
           </div>
 
           <div className="space-y-1 text-xs">
@@ -300,8 +320,11 @@ export function ArchiveEditorDialog({
                   className={inputClass(errors.term)}
                 />
               </FormField>
-              <FormField label="부문" isRequired error={errors.track}>
+              <FormField label="부문" isRequired error={errors.track} errorId={id('track-error')}>
                 <SelectDropdown<ArchiveForm['track']>
+                  id={id('track')}
+                  isInvalid={Boolean(errors.track)}
+                  errorId={id('track-error')}
                   ariaLabel="부문"
                   placeholder="부문 선택"
                   value={form.track}
@@ -337,9 +360,13 @@ export function ArchiveEditorDialog({
                 errorId={id('date-error')}
               >
                 <DatePickerField
+                  id={id('date')}
                   ariaLabel="날짜"
                   value={form.contentDate}
                   onChange={(contentDate) => change('contentDate', contentDate)}
+                  onValidityChange={(_isValid, error) => {
+                    dateTextError.current = error;
+                  }}
                   max={today}
                   errorId={errors.contentDate ? id('date-error') : undefined}
                 />
