@@ -77,6 +77,8 @@ export function ArchiveEditorDialog({
   const [submitErrors, setSubmitErrors] = useState<ArchiveFormErrors>({});
   const [isSaving, setIsSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // 날짜 칸이 글자를 틀리게 받았을 때의 이유(끝까지 입력·없는 날짜). 저장할 때만 읽으므로 ref에 둔다.
+  const dateTextError = useRef<string | null>(null);
   const idPrefix = useId();
   const today = isoDateOf(new Date());
 
@@ -125,6 +127,8 @@ export function ArchiveEditorDialog({
       initialHalf: initialForm.half,
       initialContentDate: initialForm.contentDate,
     });
+    // 날짜 칸은 틀린 글자를 빈 값으로 넘기므로, 필수 문구 대신 틀린 이유를 보인다(수정 때 날짜를 안 채워도 되는 항목도 막는다).
+    if (dateTextError.current) found.contentDate = dateTextError.current;
     setSubmitErrors(found);
     if (Object.values(found).some(Boolean)) {
       const firstInvalid = FOCUS_ORDER.find(([key]) => found[key]);
@@ -360,6 +364,9 @@ export function ArchiveEditorDialog({
                   ariaLabel="날짜"
                   value={form.contentDate}
                   onChange={(contentDate) => change('contentDate', contentDate)}
+                  onValidityChange={(_isValid, error) => {
+                    dateTextError.current = error;
+                  }}
                   max={today}
                   errorId={errors.contentDate ? id('date-error') : undefined}
                 />

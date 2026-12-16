@@ -1,5 +1,5 @@
 import type { MemberSummary } from '@/entities/club-member/model/types';
-import type { RosterEntryDto, RosterKind } from '@/entities/cohort/model/dto';
+import type { RosterEntryDto } from '@/entities/cohort/model/dto';
 
 /** 명단에 더할 후보를 거르는 조건. */
 export interface RosterCandidateFilter {
@@ -43,27 +43,26 @@ export function withCheckedRange(
   return next;
 }
 
+/** 저장된 명단 줄에서 고친(아직 저장하지 않은) 값. 명단 수정(ATT-21)으로 보낼 수 있는 구분·병행·비고만 둔다. */
+export type RosterRowDraft = Partial<Pick<RosterEntryDto, 'kind' | 'parallelTrack' | 'note'>>;
+
 /**
- * 동아리원을 명단 줄로 바꾼다(저장 전에 더한 사람).
- * 아직 반기에 저장되지 않아 그룹·멘멘·친바 참여·병행 수료·비고는 없다.
+ * 줄 초안에 patch를 합치고, 저장된 값과 같아진 칸은 뺀다. 남은 칸이 없으면 null(고친 것 없음).
+ * 수료 기수로 바꾸면 병행 부문을 지운다(수료 기수는 병행을 정할 수 없다, ATT-21).
  */
-export function rosterEntryOf(
-  member: MemberSummary,
-  kindOf: (term: number) => RosterKind,
-): RosterEntryDto {
-  return {
-    userId: member.id,
-    name: member.name,
-    term: member.term,
-    track: member.track,
-    parallelTrack: member.parallelTrack,
-    kind: kindOf(member.term),
-    memberStatus: member.status,
-    // 백엔드는 생략하면 참여(true)로 등록한다(ATT-19). 화면도 같은 기본값에서 시작한다.
-    menmenJoined: true,
-    chinbaJoined: true,
-    isParallelCompleted: null,
-    note: null,
-    groups: [],
+export function mergeRowDraft(
+  saved: RosterEntryDto,
+  draft: RosterRowDraft | undefined,
+  patch: RosterRowDraft,
+): RosterRowDraft | null {
+  const merged: RosterRowDraft = { ...draft, ...patch };
+  if (merged.kind === 'EXTRA') merged.parallelTrack = null;
+  const next: RosterRowDraft = {
+    ...(merged.kind !== undefined && merged.kind !== saved.kind && { kind: merged.kind }),
+    ...(merged.parallelTrack !== undefined &&
+      merged.parallelTrack !== saved.parallelTrack && { parallelTrack: merged.parallelTrack }),
+    ...(merged.note !== undefined &&
+      (merged.note?.trim() || null) !== (saved.note ?? null) && { note: merged.note }),
   };
+  return Object.keys(next).length > 0 ? next : null;
 }

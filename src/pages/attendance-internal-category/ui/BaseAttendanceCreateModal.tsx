@@ -460,6 +460,7 @@ export function BaseAttendanceCreateModal({
                         value={weekDates[weekNum] ?? ''}
                         onChange={(date) => setWeekDates((prev) => ({ ...prev, [weekNum]: date }))}
                         ariaLabel={`${weekNum}주차 날짜`}
+                        reserveErrorLine
                       />
                     </div>
                   </div>

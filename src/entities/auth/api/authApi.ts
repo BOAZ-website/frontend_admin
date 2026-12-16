@@ -2,9 +2,7 @@
  * 로그인 API 호출. 화면은 경로를 직접 쓰지 않고 이 함수들을 부른다.
  * 비밀번호는 요청에만 쓰고 브라우저에 저장하지 않는다.
  */
-import type { AdminAccount } from '@/entities/admin-account/model/types';
 import { api } from '@/shared/api/client';
-import { DEV_DEFAULT_ACCOUNT_ID } from '@/shared/config/devAccounts';
 
 import type { AuthSession, LoginRequest } from '../model/types';
 
@@ -27,9 +25,4 @@ export function logout(): Promise<void> {
  */
 export function restoreSession(username: string): Promise<AuthSession> {
   return api.put('/api/v1/mock/admin-session', { username });
-}
-
-/** [임시 API 전용·개발 모드] 저장한 아이디가 없을 때 첫 운영진 계정(서비스운영팀장)으로 세션을 연다. */
-export function openDevDefaultSession(): Promise<AdminAccount> {
-  return api.put('/api/v1/mock/admin-session', { accountId: DEV_DEFAULT_ACCOUNT_ID });
 }

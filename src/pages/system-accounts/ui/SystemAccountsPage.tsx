@@ -1,8 +1,10 @@
 import { AccountDeliveryDialog } from '@/features/account-delivery/ui/AccountDeliveryDialog';
 import { PAGE_LABELS } from '@/shared/config/pageLabels';
+import { formatApiError } from '@/shared/lib/formatApiError';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { PasswordResetDialog } from '@/shared/ui/PasswordResetDialog';
-import { PageLoadingState } from '@/widgets/page-loading/ui/PageLoadingState';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
+import { PageLoadingState } from '@/shared/ui/status/PageLoadingState';
 
 import { useAccountsPage } from '../model/useAccountsPage';
 import { AccountPermissionDialog } from './AccountPermissionDialog';
@@ -27,8 +29,8 @@ export function SystemAccountsPage() {
             {PAGE_LABELS['system-accounts']}
           </h1>
         </div>
-        <p className="rounded-md border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500">
-          그룹 리더(HOST) 계정은 권한 관리 화면을 쓸 수 없습니다.
+        <p className="rounded-md border border-slate-200 bg-white px-4 py-3 text-xs whitespace-pre-line text-slate-500">
+          {`그룹 리더(HOST) 계정은 권한 관리 화면을 쓸 수 없습니다.\n\n${formatApiError(error)}`}
         </p>
       </div>
     );
@@ -45,17 +47,7 @@ export function SystemAccountsPage() {
         error={error}
         loadingMessage="계정 정보를 불러오는 중입니다."
         errorMessage="계정 정보를 불러오지 못했습니다."
-        action={
-          error && (
-            <button
-              type="button"
-              onClick={() => void reload()}
-              className="ml-3 cursor-pointer rounded-sm border border-[#f8b4bc] bg-white px-3 py-1 font-semibold hover:bg-[#fce4e6]"
-            >
-              다시 시도
-            </button>
-          )
-        }
+        onRetry={() => void reload()}
       />
     );
   }
@@ -81,21 +73,11 @@ export function SystemAccountsPage() {
 
       {/* 다시 읽기에 실패하면 화면에 남은 값이 최신이 아닐 수 있다. */}
       {error && (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3 rounded-md border border-[#f8b4bc] bg-[#fce4e6] px-4 py-3 text-xs text-[#8a1c32]"
-        >
-          <span>
-            계정 정보를 다시 불러오지 못해 화면이 최신이 아닐 수 있습니다. ({error.message})
-          </span>
-          <button
-            type="button"
-            onClick={() => void reload()}
-            className="shrink-0 cursor-pointer rounded-sm border border-[#f8b4bc] bg-white px-3 py-1 font-semibold hover:bg-[#fce4e6]"
-          >
-            다시 시도
-          </button>
-        </div>
+        <LoadFailureNotice
+          error={error}
+          onRetry={() => void reload()}
+          title="계정 정보를 다시 불러오지 못해 화면이 최신이 아닐 수 있습니다."
+        />
       )}
 
       {/* 계정 목록 조회 권한이 있어야 운영진 표를 본다. 없으면 내 계정 정보만 보인다. */}
