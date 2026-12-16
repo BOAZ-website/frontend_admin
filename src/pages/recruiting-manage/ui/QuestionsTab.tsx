@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { GripHorizontal, GripVertical, Pencil, Plus, X } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 
 import type { QuestionCreateItem } from '@/entities/recruitment/model/dto';
 import type { QuestionsState } from '@/entities/recruitment/model/useQuestions';
@@ -1105,7 +1106,7 @@ export function QuestionsTab({
         </p>
       )}
       {state.questions && groups.length === 0 && (
-        <p className={NOTICE_BOX}>등록된 문항이 없습니다.</p>
+        <EmptyState variant="first" title="등록된 문항이 없습니다." />
       )}
 
       {groups.map(({ category, items }) => (

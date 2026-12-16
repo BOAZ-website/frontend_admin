@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { CircleAlert, ExternalLink, Pencil } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 
 import { useQuestions } from '@/entities/recruitment/model/useQuestions';
 import type { RecruitmentsState } from '@/entities/recruitment/model/useRecruitments';
@@ -12,7 +13,6 @@ import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
 import { DatePickerField } from '@/shared/ui/DatePickerField';
 import { FormField } from '@/shared/ui/field/FormField';
 import { EDIT_BADGE, EDIT_FIELD_LABEL, FIELD_INPUT } from '@/shared/ui/systemStyles';
-import { TABLE_BOX } from '@/shared/ui/table/tableStyles';
 
 import {
   buildSchedule,
@@ -300,10 +300,7 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
         </p>
       )}
       {state.recruitments?.length === 0 && (
-        // 프로젝트 화면의 빈 목록 안내와 같은 상자·글씨다.
-        <p className={`${TABLE_BOX} py-12 text-center text-sm text-[#4b4d52]`}>
-          등록된 모집 공고가 없습니다.
-        </p>
+        <EmptyState variant="first" title="등록된 모집 공고가 없습니다." />
       )}
 
       {state.recruitments?.map((recruitment) => {
