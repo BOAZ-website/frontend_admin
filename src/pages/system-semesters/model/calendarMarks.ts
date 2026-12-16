@@ -1,5 +1,7 @@
 import type { SemesterActivity } from '@/entities/cohort/model/dto';
 import { isoOfLocalDate, localDateOfIso } from '@/shared/lib/calendar';
+import type { BaseWeekday } from '@/entities/cohort/model/season';
+import type { DayOfWeekValue } from '@/entities/cohort/model/seasonDto';
 import type { Track } from '@/entities/track/model/track';
 
 import {
@@ -9,6 +11,9 @@ import {
   weekDatesByActivity,
 } from './scheduleForm';
 
+/** 넓은 달력에서 골라 보는 것: 활동 하나, 또는 휴강(공통 주차를 골라 휴강을 정하는 상태). */
+export type CalendarFocus = SemesterActivity | 'VOID';
+
 /** 달력 한 칸에 찍을 활동 표시 하나. */
 export interface CalendarMark {
   activity: SemesterActivity;
@@ -17,13 +22,12 @@ export interface CalendarMark {
   isInvalid: boolean;
   /** BASE·ADV의 트랙 세션이다. 스터디는 없다. */
   track?: Track;
-  /** 휴강 주라 열리지 않는 BASE·ADV 세션 자리다. 그 주에 무엇을 쉬는지 흐리게 보이려고 둔다. 주차가 없어 weekNum은 0이다. */
-  isBreak?: true;
 }
 
 /**
- * BASE·ADV 트랙 세션 요일(0=일요일). BASE와 ADV가 같다.
- * shortcut: 서버에 트랙 요일 값이 없어 화면 상수로 둔다, 반기마다 바뀌게 되면 반기 일정 API로 옮긴다.
+ * BASE·ADV 트랙 세션 요일의 기본값(0=일요일). 저장된 반기는 ATT-02 base_weekdays를 쓰고,
+ * 아직 저장하지 않은 새 반기 미리보기만 이 값을 쓴다(확정 때 보내는 기본 요일과 같다).
+ * ADV는 명세상 날짜 없이 주차 단위지만, 달력에서는 BASE와 같은 요일에 둔다.
  */
 export const TRACK_SESSION_DAYS: readonly { track: Track; weekday: number }[] = [
   { track: 'VISUALIZATION', weekday: 1 },
@@ -34,8 +38,25 @@ export const TRACK_SESSION_DAYS: readonly { track: Track; weekday: number }[] = 
 const STUDY_SESSION_DAYS: readonly { track?: Track; weekday: number }[] = [{ weekday: 1 }];
 const TRACK_ACTIVITIES: ReadonlySet<SemesterActivity> = new Set(['BASE', 'ADV']);
 const DAYS_PER_WEEK = 7;
+const WEEKDAY_NUMBER: Record<DayOfWeekValue, number> = {
+  SUNDAY: 0,
+  MONDAY: 1,
+  TUESDAY: 2,
+  WEDNESDAY: 3,
+  THURSDAY: 4,
+  FRIDAY: 5,
+  SATURDAY: 6,
+};
 
-/** 주차 시작일부터 7일 안에서 세션 요일에 해당하는 날짜(트랙 세션이면 트랙도). */
+/** ATT-02 base_weekdays를 달력 세션 요일로 바꾼다. 비었으면 기본 요일. */
+export const trackSessionDaysOf = (
+  baseWeekdays: readonly BaseWeekday[] | undefined,
+): readonly { track: Track; weekday: number }[] =>
+  baseWeekdays?.length
+    ? baseWeekdays.map(({ track, dayOfWeek }) => ({ track, weekday: WEEKDAY_NUMBER[dayOfWeek] }))
+    : TRACK_SESSION_DAYS;
+
+/** 주차 월요일부터 일요일까지에서 세션 요일에 해당하는 날짜(트랙 세션이면 트랙도). 같은 요일 트랙이 여럿이면 모두 넣는다. */
 const sessionsOfWeek = (
   weekStart: string,
   sessionDays: readonly { track?: Track; weekday: number }[],
@@ -43,20 +64,26 @@ const sessionsOfWeek = (
   const start = localDateOfIso(weekStart);
   return Array.from({ length: DAYS_PER_WEEK }, (_, offset) => {
     const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset);
-    const session = sessionDays.find(({ weekday }) => weekday === day.getDay());
-    return session && { date: isoOfLocalDate(day), ...(session.track && { track: session.track }) };
-  }).filter((session) => session !== undefined);
+    return sessionDays
+      .filter(({ weekday }) => weekday === day.getDay())
+      .map((session) => ({
+        date: isoOfLocalDate(day),
+        ...(session.track && { track: session.track }),
+      }));
+  }).flat();
 };
 
 /**
- * 활동별 1주차 시작일에서 7일씩 더한 주차를 날짜별로 모은다: 'YYYY-MM-DD' → 표시 목록.
- * 주차 시작일부터 7일 안에서 BASE·ADV는 트랙 세션 요일마다, 스터디는 월요일 하루에 찍는다.
+ * 활동별 주차(weekDatesByActivity)를 날짜별로 모은다: 'YYYY-MM-DD' → 표시 목록.
+ * 그 주(월~일) 안에서 BASE·ADV는 트랙 세션 요일마다, 스터디는 월요일 하루에 찍는다.
  * 시작일을 정하지 않은 활동은 빠진다. 같은 날 여러 활동이면 ACTIVITIES 순서(BASE → ADV → 스터디)로 둔다.
- * 휴강은 공통 주차 단위라, BASE·ADV 세션 날짜가 휴강 주(월~일) 안이면 휴강으로 표시한다.
- * BASE·ADV 기간 안의 휴강 주에는 쉬는 세션 자리를 isBreak 표시로 함께 찍는다(요약 표 범위에는 넣지 않는다).
- * 스터디는 휴강을 스터디장이 출결 입력 탭에서 따로 정하므로 여기서 휴강으로 표시하지 않는다.
+ * 휴강 주는 BASE·ADV 주차 번호가 없어(ATT-08) 찍지 않는다. 스터디는 휴강이 없어 그 주에도 찍는다.
  */
-export function calendarMarksOf(form: ScheduleForm): Record<string, CalendarMark[]> {
+export function calendarMarksOf(
+  form: ScheduleForm,
+  baseWeekdays?: readonly BaseWeekday[],
+): Record<string, CalendarMark[]> {
+  const trackDays = trackSessionDaysOf(baseWeekdays);
   const datesOf = weekDatesByActivity(form);
   const voidWeeks = commonWeeksOfForm(form).filter((week) => week.isVoid);
   const isVoidDate = (date: string) =>
@@ -67,7 +94,7 @@ export function calendarMarksOf(form: ScheduleForm): Record<string, CalendarMark
       const weekNum = Number(week);
       const sessions = sessionsOfWeek(
         date,
-        TRACK_ACTIVITIES.has(activity) ? TRACK_SESSION_DAYS : STUDY_SESSION_DAYS,
+        TRACK_ACTIVITIES.has(activity) ? trackDays : STUDY_SESSION_DAYS,
       );
       for (const { date: sessionDate, ...track } of sessions) {
         const mark = {
@@ -77,21 +104,6 @@ export function calendarMarksOf(form: ScheduleForm): Record<string, CalendarMark
           ...track,
         };
         marks[sessionDate] = [...(marks[sessionDate] ?? []), mark];
-      }
-    }
-    // BASE·ADV는 휴강 주를 건너뛰므로, 활동 기간 안의 휴강 주에는 쉬는 세션 자리를 흐리게 찍는다.
-    const dates = Object.values(datesOf[activity]);
-    if (!TRACK_ACTIVITIES.has(activity) || dates.length === 0) continue;
-    for (const week of voidWeeks.filter(
-      (week) => dates[0] <= week.startDate && week.endDate <= dates[dates.length - 1],
-    )) {
-      for (const { date, ...track } of sessionsOfWeek(week.startDate, TRACK_SESSION_DAYS)) {
-        const isMarked = (marks[date] ?? []).some(
-          (m) => m.activity === activity && m.track === track.track,
-        );
-        if (isMarked) continue;
-        const mark = { activity, weekNum: 0, isInvalid: true, ...track, isBreak: true as const };
-        marks[date] = [...(marks[date] ?? []), mark];
       }
     }
   }
@@ -132,7 +144,7 @@ export function activityRowsOf(
   return ACTIVITIES.flatMap(({ value: activity }) => {
     const sessions = dates.flatMap((date) =>
       marks[date]
-        .filter((mark) => mark.activity === activity && !mark.isBreak)
+        .filter((mark) => mark.activity === activity && !mark.isInvalid)
         .map(({ weekNum }) => ({ date, weekNum })),
     );
     if (sessions.length === 0) return [];

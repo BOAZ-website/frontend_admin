@@ -11,6 +11,8 @@ import { alertApiError } from '@/shared/lib/alertApiError';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { CreateButton } from '@/shared/ui/CreateButton';
+import { ResizableTh } from '@/shared/ui/table/ResizableTh';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 import { PageLoadingBody } from '@/widgets/page-loading/ui/PageLoadingState';
 import {
   getTrackFilterLabel,
@@ -18,6 +20,7 @@ import {
   trackLabelOf,
   type Track,
 } from '@/entities/track/model/track';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 
 export type HostCategory = 'ADV' | 'STUDY';
 
@@ -249,6 +252,14 @@ export function HostsPage({
   };
 
   const columnCount = activeCategory === 'STUDY' ? 7 : 6;
+  const resize = useColumnResize({
+    columnIds: [
+      'team',
+      ...(activeCategory === 'STUDY' ? ['studyKind'] : []),
+      ...['name', 'generation', 'track', 'username', 'passwordReset'],
+    ],
+    storageKey: 'boaz_table_columns:host-accounts',
+  });
 
   return (
     <div className="space-y-6">
@@ -379,7 +390,7 @@ export function HostsPage({
                     onSubmit={handleIssueAccount}
                     className="flex min-h-0 flex-1 flex-col"
                   >
-                    <div className="space-y-5 px-6 pt-4 pb-6 overflow-y-auto [scrollbar-gutter:stable] flex-1 min-h-0">
+                    <div className="space-y-5 px-6 pt-4 pb-6 overflow-y-auto flex-1 min-h-0">
                       {/* 1. 팀: 계정이 없는 팀장의 팀만 */}
                       <div>
                         <label
@@ -552,33 +563,54 @@ export function HostsPage({
 
             {/* 표: 팀 이름, (스터디 유형), 이름, 기수, 부문, 아이디, 비밀번호 재설정 */}
             <div className="w-full rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
-              <div className="overflow-x-auto select-none relative">
-                <table className="w-full text-sm border-collapse">
+              <ScrollTableBox className="select-none relative">
+                <table className="w-full text-sm border-collapse" style={resize.tableStyle}>
                   <thead className="bg-slate-100 select-none">
                     <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap">
-                      <th className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 min-w-[150px]">
-                        팀 이름
-                      </th>
+                      <ResizableTh
+                        resize={resize}
+                        columnId="team"
+                        label="팀 이름"
+                        className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 min-w-[150px]"
+                      />
                       {activeCategory === 'STUDY' && (
-                        <th className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 min-w-[110px]">
-                          스터디 유형
-                        </th>
+                        <ResizableTh
+                          resize={resize}
+                          columnId="studyKind"
+                          label="스터디 유형"
+                          className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 min-w-[110px]"
+                        />
                       )}
-                      <th className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 w-[140px]">
-                        이름
-                      </th>
-                      <th className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 w-[100px]">
-                        기수
-                      </th>
-                      <th className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 w-[110px]">
-                        부문
-                      </th>
-                      <th className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 min-w-[170px]">
-                        아이디
-                      </th>
-                      <th className="text-center px-2 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 min-w-[96px]">
-                        비밀번호 재설정
-                      </th>
+                      <ResizableTh
+                        resize={resize}
+                        columnId="name"
+                        label="이름"
+                        className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 w-[140px]"
+                      />
+                      <ResizableTh
+                        resize={resize}
+                        columnId="generation"
+                        label="기수"
+                        className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 w-[100px]"
+                      />
+                      <ResizableTh
+                        resize={resize}
+                        columnId="track"
+                        label="부문"
+                        className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 w-[110px]"
+                      />
+                      <ResizableTh
+                        resize={resize}
+                        columnId="username"
+                        label="아이디"
+                        className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 min-w-[170px]"
+                      />
+                      <ResizableTh
+                        resize={resize}
+                        columnId="passwordReset"
+                        label="비밀번호 재설정"
+                        className="text-center px-2 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 min-w-[96px]"
+                      />
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 font-sans">
@@ -659,7 +691,7 @@ export function HostsPage({
                     )}
                   </tbody>
                 </table>
-              </div>
+              </ScrollTableBox>
             </div>
           </div>
         </main>

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import type { ErrorInfo, ReactNode } from 'react';
 
 import { shouldUseMockApi } from '@/shared/api/client';
+import { FloatingScrollbars } from '@/shared/ui/scrollbar/FloatingScrollbars';
 
 import App from './App.tsx';
 import { boundaryAlertText } from './errorBoundaryMessage.ts';
@@ -11,6 +12,23 @@ import MockApiStartupFailure from './MockApiStartupFailure.tsx';
 import { waitForStartup } from './startup.ts';
 
 import './styles/index.css';
+
+// 포커스 표시는 Tab으로 옮겼을 때만 보인다. 브라우저 :focus-visible은 마우스로 누른 뒤 Esc 같은 다른 키를 눌러도 켜지기 때문이다.
+// 마우스·터치로 누르면 다시 끈다(index.css, review-design.css의 [data-keyboard-focus] 규칙).
+window.addEventListener(
+  'keydown',
+  (event) => {
+    if (event.key === 'Tab') document.documentElement.dataset.keyboardFocus = '';
+  },
+  true,
+);
+window.addEventListener(
+  'pointerdown',
+  () => {
+    delete document.documentElement.dataset.keyboardFocus;
+  },
+  true,
+);
 
 interface Props {
   children?: ReactNode;
@@ -22,7 +40,8 @@ interface State {
 
 /**
  * 화면에서 처리하지 못한 오류를 브라우저 기본 알림창으로(오류 이름만, 메시지는 보이지 않음) 알리고, 화면 복원용 저장값을 지운 뒤 새로고침한다.
- * 짧은 시간에 오류가 되풀이되면(errorReload.ts의 상한) 새로고침하지 않고 알림창으로만 알린다(빈 화면이 남고, 사용자가 직접 새로고침한다).
+ * 짧은 시간에 오류가 되풀이되면(errorReload.ts의 상한) 저절로 새로고침하지 않고, 알림창의 확인을 누를 때 새로고침한다
+ * (사용자가 누를 때마다 한 번이라 끝없이 새로고침되지 않는다).
  */
 class GlobalErrorBoundary extends Component<Props, State> {
   public state: State = { hasError: false };
@@ -35,13 +54,13 @@ class GlobalErrorBoundary extends Component<Props, State> {
     console.error('Uncaught React Error:', error, errorInfo);
     if (!recordErrorReload()) {
       window.alert(boundaryAlertText(error, true));
-      return;
+    } else {
+      window.alert(boundaryAlertText(error, false));
     }
-    window.alert(boundaryAlertText(error, false));
     void this.clearCachesAndReload();
   }
 
-  /** 캐시를 지우고 새로고침한다. 화면 복원용 저장값은 recordErrorReload가 이미 지웠다. */
+  /** 캐시를 지우고 새로고침한다. 화면 복원용 저장값은 recordErrorReload가 지운다(상한에 걸리면 남긴다). */
   private async clearCachesAndReload() {
     try {
       if ('caches' in window) {
@@ -74,6 +93,7 @@ void waitForStartup(prepareApi).then(
     root.render(
       <GlobalErrorBoundary>
         <App />
+        <FloatingScrollbars />
       </GlobalErrorBoundary>,
     ),
   (error: unknown) => {

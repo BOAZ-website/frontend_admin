@@ -12,9 +12,9 @@ test('처음 알림과 되풀이 알림 모두 오류 이름을 보이고 오류
   }
 });
 
-test('되풀이 알림은 자동 새로고침을 멈췄다고 알린다', () => {
-  assert.ok(boundaryAlertText(new Error('x'), true).includes('자동 새로고침을 멈췄습니다'));
-  assert.ok(!boundaryAlertText(new Error('x'), false).includes('자동 새로고침을 멈췄습니다'));
+test('되풀이 알림은 확인을 누르면 새로고침한다고 알린다', () => {
+  assert.ok(boundaryAlertText(new Error('x'), true).includes('확인을 누르면 새로고침합니다'));
+  assert.ok(!boundaryAlertText(new Error('x'), false).includes('확인을 누르면 새로고침합니다'));
 });
 
 test('Error가 아닌 값이 던져져도 이름만 보인다', () => {

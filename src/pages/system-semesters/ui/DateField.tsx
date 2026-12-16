@@ -13,6 +13,8 @@ interface DateFieldProps {
   max?: string;
   /** 입력 오류 문장의 id. 있으면 칸을 오류로 표시하고 오류 문장과 잇는다. */
   errorId?: string;
+  /** 저장하는 중이면 입력칸 모양은 둔 채 입력만 막는다. */
+  isDisabled?: boolean;
 }
 
 /** 수정할 수 있으면 날짜 입력, 고칠 수 없는 반기면 값만 보여 준다. */
@@ -24,6 +26,7 @@ export function DateField({
   min,
   max,
   errorId,
+  isDisabled = false,
 }: DateFieldProps) {
   if (isReadOnly) {
     return (
@@ -40,6 +43,7 @@ export function DateField({
       min={min}
       max={max}
       errorId={errorId}
+      disabled={isDisabled}
     />
   );
 }

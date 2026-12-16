@@ -128,7 +128,6 @@ export function AccountsTab({
               ? '권한 매트릭스'
               : ''
       }
-      onClose={() => setPeek(null)}
     >
       {peek === 'roster' && (
         // 팀 필터 줄은 늘 자리를 지킨다(목록이 비어도 그대로 둔다).

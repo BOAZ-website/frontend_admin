@@ -672,10 +672,7 @@ export default function App() {
         </header>
 
         {/* Content Main Body */}
-        <main
-          className="flex-1 overflow-y-auto overscroll-y-none px-8 py-7"
-          style={{ scrollbarWidth: 'none' }}
-        >
+        <main className="flex-1 overflow-y-auto overscroll-y-none px-8 py-7">
           {teamDbError && isAttendancePage && (
             <DataLoadFailedNotice onRetry={() => window.location.reload()} />
           )}
@@ -693,7 +690,6 @@ export default function App() {
                         ? 'leads'
                         : 'posts'
               }
-              onTabChange={(pageId) => setActivePage(pageId as ActivePage)}
             />
           )}
 

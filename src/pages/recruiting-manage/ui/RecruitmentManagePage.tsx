@@ -6,33 +6,17 @@ import { useRecruitments } from '@/entities/recruitment/model/useRecruitments';
 import type { Question, QuestionCategory } from '@/entities/recruitment/model/types';
 import { getTrackFullLabel, getTrackLabel } from '@/entities/track/model/track';
 import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
-import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
+import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
 import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
-import { UnderlineTabs } from '@/shared/ui/tabs/UnderlineTabs';
 import { useToast } from '@/shared/ui/useToast';
 
 import { NotificationsTab } from './NotificationsTab';
 import { PostsTab } from './PostsTab';
 import { QuestionsTab } from './QuestionsTab';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 
 type TrackType = Exclude<QuestionCategory, 'COMMON'>;
 type RecruitingTab = 'posts' | 'questions' | 'preview' | 'csv' | 'notifications';
-
-const TAB_PAGE: Record<RecruitingTab, string> = {
-  posts: 'recruiting-posts',
-  questions: 'recruiting-questions',
-  preview: 'recruiting-preview',
-  csv: 'recruiting-csv',
-  notifications: 'recruiting-leads',
-};
-
-const TABS = [
-  { id: 'posts', label: '모집 공고 관리' },
-  { id: 'questions', label: '지원서 문항 설정' },
-  { id: 'preview', label: '지원자 화면 미리보기' },
-  { id: 'csv', label: '지원서 CSV 추출' },
-  { id: 'notifications', label: '사전 알림 명단' },
-] as const satisfies readonly { id: RecruitingTab; label: string }[];
 
 const TRACKS = ['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as const satisfies readonly TrackType[];
 
@@ -119,14 +103,12 @@ function sanitizeCsvValue(val: any): string {
 
 /**
  * 리크루팅 관리 화면. 탭은 사이드바 화면(activePage)과 1:1이라 App이 initialTab으로 정하고,
- * 탭을 누르면 onTabChange로 화면을 바꾼다. 모집 공고와 고른 공고의 문항은 여러 탭이 함께 쓴다.
+ * 화면 바꾸기는 사이드바가 맡는다. 모집 공고와 고른 공고의 문항은 여러 탭이 함께 쓴다.
  */
 export function RecruitmentManagePage({
   initialTab = 'posts',
-  onTabChange,
 }: {
   initialTab?: RecruitingTab | 'leads';
-  onTabChange?: (tab: string) => void;
 }) {
   const activeTab: RecruitingTab = initialTab === 'leads' ? 'notifications' : initialTab;
   const recruitmentsState = useRecruitments();
@@ -276,23 +258,7 @@ export function RecruitmentManagePage({
     <div className="space-y-6 w-full">
       {toastNode}
 
-      <UnderlineTabs<RecruitingTab>
-        label="리크루팅 공고 화면"
-        items={TABS}
-        value={activeTab}
-        onChange={(tab) => onTabChange?.(TAB_PAGE[tab])}
-      />
-
-      {activeTab === 'posts' && (
-        <PostsTab
-          state={recruitmentsState}
-          onToast={showToast}
-          onPreview={(recruitmentId) => {
-            setPickedRecruitmentId(recruitmentId);
-            onTabChange?.(TAB_PAGE.preview);
-          }}
-        />
-      )}
+      {activeTab === 'posts' && <PostsTab state={recruitmentsState} onToast={showToast} />}
 
       {activeTab === 'questions' && (
         <QuestionsTab
@@ -423,40 +389,42 @@ export function RecruitmentManagePage({
                     </p>
 
                     {q.type === 'TABLE' ? (
-                      <div className={`${TABLE_BOX} overflow-x-auto`}>
-                        <table className="w-full">
-                          <thead>
-                            <tr className="divide-x divide-slate-200">
-                              <th className={`w-44 ${TH_CLASS}`}>구분 / 항목</th>
-                              {q.metadata?.columns?.map((c, i) => (
-                                <th key={i} className={TH_CLASS}>
-                                  {c}
-                                </th>
-                              ))}
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-200">
-                            {(q.metadata?.rows && q.metadata.rows.length > 0
-                              ? q.metadata.rows
-                              : ['항목 1']
-                            ).map((rowLabel, rIdx) => (
-                              <tr key={rIdx} className="divide-x divide-slate-200">
-                                <td className={`${TD_CLASS} font-semibold text-slate-900`}>
-                                  {rowLabel}
-                                </td>
-                                {q.metadata?.columns?.map((_, cIdx) => (
-                                  <td key={cIdx} className={TD_CLASS}>
-                                    <input
-                                      placeholder="내용 입력..."
-                                      aria-label={`${rowLabel} ${q.metadata?.columns?.[cIdx] ?? ''}`}
-                                      className="w-full rounded-sm border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 outline-none transition-colors"
-                                    />
-                                  </td>
+                      <div className={TABLE_BOX}>
+                        <ScrollTableBox>
+                          <table className="w-full">
+                            <thead>
+                              <tr className="divide-x divide-slate-200">
+                                <th className={`w-44 ${TH_CLASS}`}>구분 / 항목</th>
+                                {q.metadata?.columns?.map((c, i) => (
+                                  <th key={i} className={TH_CLASS}>
+                                    {c}
+                                  </th>
                                 ))}
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                            </thead>
+                            <tbody className="divide-y divide-slate-200">
+                              {(q.metadata?.rows && q.metadata.rows.length > 0
+                                ? q.metadata.rows
+                                : ['항목 1']
+                              ).map((rowLabel, rIdx) => (
+                                <tr key={rIdx} className="divide-x divide-slate-200">
+                                  <td className={`${TD_CLASS} font-semibold text-slate-900`}>
+                                    {rowLabel}
+                                  </td>
+                                  {q.metadata?.columns?.map((_, cIdx) => (
+                                    <td key={cIdx} className={TD_CLASS}>
+                                      <input
+                                        placeholder="내용 입력..."
+                                        aria-label={`${rowLabel} ${q.metadata?.columns?.[cIdx] ?? ''}`}
+                                        className="w-full rounded-sm border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 outline-none transition-colors"
+                                      />
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </ScrollTableBox>
                       </div>
                     ) : (
                       <textarea
