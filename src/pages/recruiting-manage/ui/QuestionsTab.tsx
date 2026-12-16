@@ -133,6 +133,15 @@ type QuestionErrors = Partial<
   Record<'label' | 'content' | 'limitLength' | 'rows' | 'columns', string>
 >;
 
+/** 오류가 났을 때 포커스를 옮길 칸. 화면 위에서 아래 순서이고, 앞쪽 선택자부터 찾는다: 표는 첫 칸, 칸이 하나도 없으면 추가 버튼. */
+const QUESTION_FIELD_SELECTORS: [keyof QuestionErrors, string[]][] = [
+  ['label', ['#question-label']],
+  ['content', ['#question-content']],
+  ['limitLength', ['#question-limit']],
+  ['rows', ['#question-row-0', 'button[aria-label="항목 추가"]']],
+  ['columns', ['#question-column-0', 'button[aria-label="선택지 추가"]']],
+];
+
 /**
  * 입력값을 검사한다. 필수 칸은 백엔드 요청 검사(QuestionItemRequest)를 따른다:
  * label·content는 @NotBlank, 글자 수 제한은 TEXT일 때, 행·열(metadata)은 TABLE일 때 필수다.
@@ -946,7 +955,18 @@ export function QuestionsTab({
     if (!draft) return;
     const found = draftErrors(draft);
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    const firstInvalid = QUESTION_FIELD_SELECTORS.find(([field]) => found[field]);
+    if (firstInvalid) {
+      // 틀린 칸이 있으면 요청을 보내지 않고 화면 위쪽 첫 칸으로 포커스를 옮긴다.
+      for (const selector of firstInvalid[1]) {
+        const target = document.querySelector<HTMLElement>(selector);
+        if (target) {
+          target.focus();
+          break;
+        }
+      }
+      return;
+    }
     const orderNum =
       draft.original?.category === draft.category
         ? draft.original.orderNum

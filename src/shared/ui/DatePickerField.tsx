@@ -8,7 +8,7 @@ import {
   isWithinRange,
   localDateOfIso,
 } from '@/shared/lib/calendar';
-import { formatDateInput, isValidIsoDate } from '@/shared/lib/date';
+import { dateTextError, formatDateInput, isValidIsoDate } from '@/shared/lib/date';
 
 import { FieldError } from './field/FieldError';
 import { FIELD_INPUT } from './systemStyles';
@@ -47,10 +47,12 @@ interface DatePickerFieldProps {
   /**
    * 입력칸 글자가 날짜로 맞는지(비었거나 올바른 날짜면 true). 글자가 틀리면 onChange는 ''를 받으므로,
    * 비운 것과 잘못 친 것을 나눠야 하는 화면(저장을 막을 화면)이 쓴다.
+   * 두 번째 인자는 틀린 이유 문구(미완성이면 "끝까지 입력", 없는 날짜면 "존재하지 않는 날짜", 맞으면 null)로,
+   * 저장을 막는 화면이 비어 있을 때의 필수 문구 대신 쓴다.
    * 사용자가 칸에 치거나 달력에서 고를 때만 알린다. 부모가 value를 바꿔 글자가 바뀔 때는 알리지 않으므로,
    * 부모가 값을 넣는 화면이면 그때 직접 유효로 기록한다.
    */
-  onValidityChange?: (isValid: boolean) => void;
+  onValidityChange?: (isValid: boolean, error: string | null) => void;
 }
 
 /**
@@ -97,7 +99,7 @@ export function DatePickerField({
     const next = formatDateInput(raw, text);
     setText(next);
     onChange(isValidIsoDate(next) ? next : '');
-    onValidityChange?.(next === '' || isValidIsoDate(next));
+    onValidityChange?.(next === '' || isValidIsoDate(next), dateTextError(next));
   };
   const handleOpenChange = (next: boolean) => {
     const rect = fieldRef.current?.getBoundingClientRect();
@@ -112,7 +114,7 @@ export function DatePickerField({
   const handlePick = (iso: string) => {
     setText(iso);
     onChange(iso);
-    onValidityChange?.(true);
+    onValidityChange?.(true, null);
     if (iso) setShown(localDateOfIso(iso));
   };
 
@@ -134,7 +136,8 @@ export function DatePickerField({
               aria-label={ariaLabel}
               aria-invalid={isInvalid || errorId !== undefined}
               aria-describedby={
-                [errorId, isInvalid && dateErrorId].filter(Boolean).join(' ') || undefined
+                [errorId, isInvalid && !errorId && dateErrorId].filter(Boolean).join(' ') ||
+                undefined
               }
               className={`${FIELD_INPUT} pr-10 tabular-nums ${isInvalid || errorId ? 'border-red-600!' : ''}`}
             />
@@ -237,7 +240,8 @@ export function DatePickerField({
           </div>
         </Popover.Content>
       </Popover.Root>
-      {isInvalid && <FieldError id={dateErrorId} error="존재하지 않는 날짜입니다." />}
+      {/* 바깥이 오류 문장을 보이면(errorId) 그 문장 하나만 남겨 두 문구가 겹치지 않게 한다. */}
+      {isInvalid && !errorId && <FieldError id={dateErrorId} error="존재하지 않는 날짜입니다." />}
     </div>
   );
 }

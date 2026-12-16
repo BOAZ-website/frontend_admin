@@ -11,6 +11,7 @@ import { finishOnEnter } from '@/shared/lib/finishOnEnter';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { DatePickerField } from '@/shared/ui/DatePickerField';
+import { FieldError } from '@/shared/ui/field/FieldError';
 import { FormField } from '@/shared/ui/field/FormField';
 import { EDIT_BADGE, EDIT_FIELD_LABEL, FIELD_INPUT } from '@/shared/ui/systemStyles';
 
@@ -123,6 +124,19 @@ function draftErrors(
   return { ...errors, ...invalidDateErrors(invalidDates) };
 }
 
+/** 화면 위쪽부터 본 첫 오류 칸의 id. 기간 오류는 target 칸(둘 다면 시작일)이다. */
+function firstInvalidField(errors: PostErrors): string | null {
+  if (errors.term) return 'post-term';
+  const fields = [
+    ['post-document', errors.document],
+    ...EXTRA_STEPS.map((name, index) => [`post-step-${index}`, errors[name]] as const),
+  ] as const;
+  for (const [prefix, error] of fields) {
+    if (error) return `${prefix}-${error.target === 'end' ? 'end' : 'start'}`;
+  }
+  return null;
+}
+
 /** 오류가 있는 칸은 테두리를 빨갛게 한다(프로젝트 편집 창과 같음). */
 const inputClass = (error: string | undefined) =>
   `${FIELD_INPUT} ${error ? 'border-red-600!' : ''}`;
@@ -178,7 +192,12 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
     if (!draft) return;
     const found = draftErrors(draft, lastEdited.current, invalidDates.current);
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0) {
+      // 틀린 칸이 있으면 요청을 보내지 않고 화면 위쪽 첫 칸으로 포커스를 옮긴다.
+      const first = firstInvalidField(found);
+      if (first) document.getElementById(first)?.focus();
+      return;
+    }
     const period = {
       term: Number(draft.term),
       start_date: toDateTime(draft.startDate, 'start'),
@@ -259,6 +278,7 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
           onValidityChange={(isValid) => setValidity(name, 'start', isValid)}
           error={errors[name]?.message}
           errorId={`post-step-${EXTRA_STEPS.indexOf(name)}-error`}
+          id={`post-step-${EXTRA_STEPS.indexOf(name)}-start`}
           column={column}
         />
       );
@@ -516,9 +536,6 @@ const STEP_GROUP_TITLE = 'mb-3 text-base font-semibold text-slate-900';
 /** 일정 줄 사이 간격. 기간 칸이 오류 한 줄 높이를 늘 잡아 두므로 좁게 둔다. */
 const STEP_ROWS = `${FORM_GRID} gap-y-1`;
 
-/** 칸 아래 오류 문구 한 줄. FormField와 같게, 문구가 없어도 한 줄 높이를 잡아 둔다. */
-const FIELD_ERROR = 'mt-1 min-h-[1lh] text-xs text-red-600';
-
 interface DateRangeFieldProps {
   /** 칸 이름. 예: '서류 모집 기간' */
   title: string;
@@ -565,6 +582,7 @@ function DateRangeField({
         {title} {isRequired && <span className="font-bold text-slate-400">*</span>}
       </span>
       <DatePickerField
+        id={`${idPrefix}-start`}
         ariaLabel={`${step} 시작일`}
         value={start}
         onChange={onStart}
@@ -575,6 +593,7 @@ function DateRangeField({
         ~
       </span>
       <DatePickerField
+        id={`${idPrefix}-end`}
         ariaLabel={`${step} 종료일`}
         value={end}
         min={start || undefined}
@@ -583,13 +602,9 @@ function DateRangeField({
         onValidityChange={(isValid) => onValidityChange('end', isValid)}
         errorId={endErrorId}
       />
-      <p id={startErrorId} className={FIELD_ERROR}>
-        {startError}
-      </p>
+      <FieldError id={startErrorId} error={startError} />
       <span aria-hidden="true" />
-      <p id={endErrorId} className={FIELD_ERROR}>
-        {endError}
-      </p>
+      <FieldError id={endErrorId} error={endError} />
     </div>
   );
 }
@@ -611,6 +626,8 @@ interface DateFieldProps {
   /** 잘못 친 날짜 오류. 있을 때만 칸 아래에 한 줄을 둔다. */
   error?: string;
   errorId: string;
+  /** 입력칸 id. 저장에 실패하면 이 칸으로 포커스를 옮긴다. */
+  id: string;
   /** 놓을 열. 마지막 열은 창 오른쪽 끝에 붙으므로 달력을 칸 오른쪽에 맞춰 연다. */
   column: DateColumn;
 }
@@ -627,12 +644,14 @@ function DateField({
   onValidityChange,
   error,
   errorId,
+  id,
   column,
 }: DateFieldProps) {
   return (
     <div className={DATE_COLUMN_CLASS[column]}>
       <span className={EDIT_FIELD_LABEL}>{title}</span>
       <DatePickerField
+        id={id}
         ariaLabel={`${title} 날짜`}
         value={value}
         onChange={onChange}
@@ -640,11 +659,7 @@ function DateField({
         errorId={error ? errorId : undefined}
         alignRight={column === 'last'}
       />
-      {error && (
-        <p id={errorId} className="mt-1 text-xs text-red-600">
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={errorId} error={error} />}
     </div>
   );
 }
