@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import { FieldError } from '@/shared/ui/field/FieldError';
+
 interface SectionBoxProps {
   /** 비우면 제목을 그리지 않는다(탭 이름이 이미 제목일 때). */
   title?: string;
@@ -47,9 +49,9 @@ export function LabeledRow({ label, children, error, errorId }: LabeledRowProps)
         <div className="flex min-w-0 flex-1 items-center gap-2">{children}</div>
       </div>
       {error && (
-        <p id={errorId} className="mt-1 pl-28 text-xs text-red-600">
-          {error}
-        </p>
+        <div className="pl-28">
+          <FieldError id={errorId} error={error} />
+        </div>
       )}
     </div>
   );

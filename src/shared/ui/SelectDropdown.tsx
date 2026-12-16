@@ -23,6 +23,12 @@ interface SelectDropdownProps<T extends string> {
   disabled?: boolean;
   /** value가 options에 없을 때(아직 고르지 않음) 버튼에 보일 안내 글자. 예: '부문 선택'. */
   placeholder?: string;
+  /** 버튼 id. 검사에 실패한 첫 칸으로 포커스를 옮길 때 쓴다. */
+  id?: string;
+  /** 고르지 않아 오류인 칸. aria-invalid를 켠다. */
+  isInvalid?: boolean;
+  /** 칸 아래 오류 문구의 id. 오류일 때 버튼의 aria-describedby로 잇는다. */
+  errorId?: string;
   /** 버튼 글자를 굵게 하지 않는다. 목록 필터(FilterDropdown)와 같은 글자 굵기로 둘 때 쓴다(예: 명단 표의 병행 칸). */
   isTextRegular?: boolean;
   /** 버튼 글자를 입력칸(FIELD_INPUT)과 같은 14px·보통 굵기로 둔다. 입력칸과 한 양식에 놓일 때 쓴다(예: 반기 설정). */
@@ -65,6 +71,9 @@ export function SelectDropdown<T extends string>({
   buttonClassName = '',
   disabled = false,
   placeholder,
+  id,
+  isInvalid = false,
+  errorId,
   isTextRegular = false,
   isFieldText = false,
   isListBeside = false,
@@ -177,8 +186,11 @@ export function SelectDropdown<T extends string>({
     <div className="relative">
       <button
         ref={buttonRef}
+        id={id}
         type="button"
         aria-label={ariaLabel}
+        aria-invalid={isInvalid}
+        aria-describedby={isInvalid ? errorId : undefined}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         {...keyboard.buttonProps}
