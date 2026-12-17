@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import type { AccountHolder } from '@/entities/admin-account/model/types';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
+import { FadeTd } from '@/shared/ui/table/FadeTd';
 import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
 import { ResizableTh } from '@/shared/ui/table/ResizableTh';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
@@ -85,9 +86,9 @@ export function HolderProfileTable({ holder, operatorCell }: HolderProfileTableP
           <tbody>
             <tr className="h-12 divide-x divide-slate-200">
               {plainCells.map((value, cellIndex) => (
-                <td key={COLUMNS[cellIndex].label} className={`${TD_CLASS}`}>
+                <FadeTd key={COLUMNS[cellIndex].label} className={`${TD_CLASS}`}>
                   <FadeOverflowText text={value} />
-                </td>
+                </FadeTd>
               ))}
               {operatorCell && <td className="px-2 py-4 text-sm text-[#4b4d52]">{operatorCell}</td>}
               <GroupCell names={advNames} />
@@ -106,7 +107,7 @@ export function HolderProfileTable({ holder, operatorCell }: HolderProfileTableP
  */
 function GroupCell({ names }: { names: readonly string[] }) {
   if (names.length === 0) {
-    return <td className={TD_CLASS}>{EMPTY}</td>;
+    return <FadeTd className={TD_CLASS}>{EMPTY}</FadeTd>;
   }
   return (
     <td className="p-0 align-middle text-sm text-[#4b4d52]">

@@ -1,3 +1,5 @@
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
+import { withFade } from '@/shared/ui/table/withFade';
 import { useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
@@ -473,8 +475,8 @@ export function CredentialIssueModal({
                                 isSelected ? CANDIDATE_SELECTED : CANDIDATE_IDLE
                               }`}
                             >
-                              <span className={`${CANDIDATE_CELL} truncate ${nameText}`}>
-                                {member.name}
+                              <span className={`${CANDIDATE_CELL} ${nameText}`}>
+                                <FadeOverflowText text={member.name} />
                               </span>
                               <span className={`${CANDIDATE_CELL} tabular-nums ${cellText}`}>
                                 {member.term}기
@@ -482,8 +484,8 @@ export function CredentialIssueModal({
                               <span className={`${CANDIDATE_CELL} ${cellText}`}>
                                 {getTrackLabel(member.track, member.term)}
                               </span>
-                              <span className={`${CANDIDATE_CELL} truncate ${cellText}`}>
-                                {member.operatorTeam ?? NOT_OPERATOR_CELL}
+                              <span className={`${CANDIDATE_CELL} ${cellText}`}>
+                                {withFade(member.operatorTeam ?? NOT_OPERATOR_CELL)}
                               </span>
                             </button>
                           </li>

@@ -14,6 +14,7 @@ import {
   FIELD_READONLY,
   LIST_SECTION_TITLE,
 } from '@/shared/ui/systemStyles';
+import { FadeTd } from '@/shared/ui/table/FadeTd';
 import { TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { CreateButton } from '@/shared/ui/CreateButton';
@@ -97,8 +98,6 @@ const EMPTY_FILTER: ClubMemberFilter = {
 };
 /** 방금 운영진 팀이 바뀐 줄을 표시해 두는 시간. */
 const FRESH_BADGE_MS = 2500;
-/** 표 위·아래 영역 높이(px, ScrollTableBox): 1440×900에서 잰 제목·필터 줄(표 위쪽 274px)과 패널 아래 여백. */
-const MEMBER_TABLE_RESERVED_PX = 336;
 /** 탈동 명단 한 쪽에 보이는 사람 수. 탈동 명단은 기수 페이지가 없어 전체 목록을 화면에서 쪽으로 나눈다. */
 const WITHDRAWN_PAGE_SIZE = 7;
 /**
@@ -713,10 +712,11 @@ export function MemberManagementPage() {
         {/* 동아리원 표 */}
         <div
           aria-busy={isTermSwitching || isSheetSwitching}
-          className="overflow-hidden rounded-md border border-slate-200 bg-white"
+          // 패널(SplitView)에 남은 높이까지만 줄어든다(shrink!). 좁은 패널에서 필터 줄이 두 줄이 되어도 패널과 표가 함께 스크롤되지 않는다.
+          className="flex min-h-56 shrink! flex-col overflow-hidden rounded-md border border-slate-200 bg-white"
         >
-          {/* 표를 화면 높이에 맞추고 머리 줄은 위에 고정한다. */}
-          <ScrollTableBox reservedPx={MEMBER_TABLE_RESERVED_PX}>
+          {/* 머리 줄은 위에 고정한다. */}
+          <ScrollTableBox>
             <table
               className="w-full min-w-[1270px] border-collapse text-sm"
               style={resize.tableStyle}
@@ -780,16 +780,16 @@ export function MemberManagementPage() {
                         freshBadgeIds.has(member.id) ? 'bg-slate-100' : 'hover:bg-slate-50/70'
                       }`}
                     >
-                      <td className={`${TD_CLASS} font-semibold text-slate-900`}>
+                      <FadeTd className={`${TD_CLASS} font-semibold text-slate-900`}>
                         <FadeOverflowText text={member.name} />
-                      </td>
-                      <td className={`${TD_CLASS} tabular-nums`}>{member.term}기</td>
+                      </FadeTd>
+                      <FadeTd className={`${TD_CLASS} tabular-nums`}>{member.term}기</FadeTd>
                       {hasTrackColumn && (
-                        <td className={`${TD_CLASS}`}>
+                        <FadeTd className={`${TD_CLASS}`}>
                           <FadeOverflowText text={getTrackLabel(member.track, member.term)} />
-                        </td>
+                        </FadeTd>
                       )}
-                      <td className={`${TD_CLASS}`}>
+                      <FadeTd className={`${TD_CLASS}`}>
                         <FadeOverflowText
                           text={
                             member.parallelTrack
@@ -797,34 +797,34 @@ export function MemberManagementPage() {
                               : EMPTY_CELL
                           }
                         />
-                      </td>
+                      </FadeTd>
                       {hasOperatorColumn && (
-                        <td className={`${TD_CLASS}`}>
+                        <FadeTd className={`${TD_CLASS}`}>
                           <FadeOverflowText text={operatorLabelOf(member)} />
-                        </td>
+                        </FadeTd>
                       )}
                       {hasStatusColumn && (
-                        <td className={`${TD_CLASS} ${STATUS_TEXT[member.status]}`}>
+                        <FadeTd className={`${TD_CLASS} ${STATUS_TEXT[member.status]}`}>
                           <FadeOverflowText text={CLUB_MEMBER_STATUS_LABELS[member.status]} />
-                        </td>
+                        </FadeTd>
                       )}
-                      <td className={`${TD_CLASS}`}>
+                      <FadeTd className={`${TD_CLASS}`}>
                         <FadeOverflowText text={member.email || EMPTY_CELL} />
-                      </td>
-                      <td className={`${TD_CLASS} tabular-nums`}>
+                      </FadeTd>
+                      <FadeTd className={`${TD_CLASS} tabular-nums`}>
                         <FadeOverflowText
                           text={member.phone ? formatPhone(member.phone) : EMPTY_CELL}
                         />
-                      </td>
-                      <td className={`${TD_CLASS} tabular-nums`}>
+                      </FadeTd>
+                      <FadeTd className={`${TD_CLASS} tabular-nums`}>
                         {member.birthDate ?? EMPTY_CELL}
-                      </td>
-                      <td className={`${TD_CLASS}`}>
+                      </FadeTd>
+                      <FadeTd className={`${TD_CLASS}`}>
                         <FadeOverflowText text={member.university || EMPTY_CELL} />
-                      </td>
-                      <td className={`${TD_CLASS}`}>
+                      </FadeTd>
+                      <FadeTd className={`${TD_CLASS}`}>
                         <FadeOverflowText text={member.major || EMPTY_CELL} />
-                      </td>
+                      </FadeTd>
                       <td className="px-2 py-4 text-center">
                         <div className="flex items-center justify-center gap-1">
                           <Tooltip label="정보 수정">

@@ -37,6 +37,7 @@ import {
   FIELD_INPUT,
 } from '@/shared/ui/systemStyles';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+import { FadeTd } from '@/shared/ui/table/FadeTd';
 import { ROW_CLASS, TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
 
 import {
@@ -873,9 +874,9 @@ function AnswerPreview({ question }: { question: Question }) {
                   {row}
                 </th>
                 {columns.map((column) => (
-                  <td key={column} className={`${TD_CLASS} ${compact}`}>
+                  <FadeTd key={column} className={`${TD_CLASS} ${compact}`}>
                     <ChoiceMark isMultiple={isMultiple} />
-                  </td>
+                  </FadeTd>
                 ))}
               </tr>
             ))}

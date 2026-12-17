@@ -11,7 +11,8 @@ export const TH_CLASS =
   'bg-slate-100 px-2 py-4 text-center text-sm font-semibold text-[#4b4d52] truncate';
 
 /** 표 본문 칸. 서류 평가 표와 같은 값이다: 가운데 정렬 14px #4b4d52, 위아래 14px로 행 높이 48px. 열보다 긴 글자는 옆 칸으로 넘치지 않고 말줄임(…)된다. */
-export const TD_CLASS = 'px-2 py-4 text-center text-sm text-[#4b4d52] truncate';
+export const TD_CLASS =
+  'px-2 py-4 text-center text-sm text-[#4b4d52] overflow-hidden whitespace-nowrap';
 
 /** 목록 표의 한 줄: 높이 48px, 칸 사이 세로줄, 마우스를 올리면 연한 바탕. */
 export const ROW_CLASS = 'h-12 divide-x divide-slate-200 transition-colors hover:bg-slate-50/70';

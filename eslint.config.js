@@ -6,7 +6,17 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist/**', 'build/**', 'node_modules/**', 'docs/**', '.codex/**', '.agents/**'] },
+  {
+    ignores: [
+      'dist/**',
+      'build/**',
+      'node_modules/**',
+      'docs/**',
+      '.codex/**',
+      '.agents/**',
+      '.claude/**',
+    ],
+  },
   js.configs.recommended,
   tseslint.configs.recommended,
   {

@@ -1,3 +1,4 @@
+import { measureColumnWidth } from '@/shared/ui/table/measureColumnWidth';
 import { useEffect, useRef, useState } from 'react';
 import { readStorage, writeStorage } from '@/shared/lib/storage';
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
@@ -685,7 +686,7 @@ export function EventAttendanceManagePage({
   const measureColumn = (handle: HTMLElement, key: string) => {
     const cell = handle.closest('th');
     if (!cell) return null;
-    minColWidths.current[key] ??= cell.offsetWidth;
+    minColWidths.current[key] = measureColumnWidth(cell) ?? cell.offsetWidth;
     return { cell, width: cell.offsetWidth, minWidth: minColWidths.current[key] };
   };
 
@@ -739,6 +740,10 @@ export function EventAttendanceManagePage({
     width: colWidths[key],
     isActive: resizingColKey === key,
     onPointerDown: (e) => handleResizeStart(e, key),
+    onAutoFit: (width) => {
+      minColWidths.current[key] = Math.min(minColWidths.current[key] ?? width, width);
+      setColWidths((prev) => ({ ...prev, [key]: width }));
+    },
     onKeyDown: (e) => handleResizeKey(e, key),
   });
 
@@ -2464,9 +2469,7 @@ export function EventAttendanceManagePage({
                       </>
                     );
                   })()}
-                  {!isMemoHidden && (
-                    <col style={{ width: `${colWidths.memo || 240}px`, minWidth: '220px' }} />
-                  )}
+                  {!isMemoHidden && <col style={{ width: `${colWidths.memo || 240}px` }} />}
                   <col style={{ width: '80px', minWidth: '80px', maxWidth: '80px' }} />
                 </colgroup>
                 <thead className="bg-slate-100 select-none">
@@ -2531,7 +2534,7 @@ export function EventAttendanceManagePage({
                         <>
                           {eventExtraCols.slice(0, statusColumnAt).map(renderExtraTh)}
                           <th
-                            style={{ width: `${colWidths.name || 130}px`, minWidth: '110px' }}
+                            style={{ width: `${colWidths.name || 130}px` }}
                             className="relative text-center px-2 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
                           >
                             이름
@@ -2544,7 +2547,7 @@ export function EventAttendanceManagePage({
                     })()}
                     {!isMemoHidden && (
                       <th
-                        style={{ width: `${colWidths.memo || 240}px`, minWidth: '220px' }}
+                        style={{ width: `${colWidths.memo || 240}px` }}
                         className="relative text-center px-3 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
                       >
                         비고

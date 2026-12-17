@@ -12,6 +12,7 @@ import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { FIELD_INPUT } from '@/shared/ui/systemStyles';
+import { FadeTd } from '@/shared/ui/table/FadeTd';
 import { ROW_CLASS, TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
 import { ResizableTh } from '@/shared/ui/table/ResizableTh';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
@@ -293,13 +294,13 @@ export function NotificationsTab({
                 <tbody className="divide-y divide-slate-200">
                   {shown.map((item) => (
                     <tr key={item.id} className={ROW_CLASS}>
-                      <td className={TD_CLASS}>
+                      <FadeTd className={TD_CLASS}>
                         <FadeOverflowText text={item.email} />
-                      </td>
-                      <td className={TD_CLASS}>
+                      </FadeTd>
+                      <FadeTd className={TD_CLASS}>
                         <FadeOverflowText text={item.created_at.replace('T', ' ')} />
-                      </td>
-                      <td className={TD_CLASS}>
+                      </FadeTd>
+                      <FadeTd className={TD_CLASS}>
                         <Btn
                           size="xs"
                           variant="ghost"
@@ -310,7 +311,7 @@ export function NotificationsTab({
                         >
                           <Copy size={12} /> 복사
                         </Btn>
-                      </td>
+                      </FadeTd>
                     </tr>
                   ))}
                   {shown.length === 0 && (

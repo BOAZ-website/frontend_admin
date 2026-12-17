@@ -46,7 +46,7 @@ interface MemberRegistrationListProps {
 }
 
 // 서류 평가 목록 표(MyEvaluationList)와 같은 방식: 짧은 열은 고정 너비, 이메일·대학교·전공은 남는 너비를 나눠 쓴다.
-// 긴 글자는 '…'로 줄이고 마우스를 올리면 전체가 보인다.
+// 긴 글자는 끝을 흐리게 지우고 마우스를 올리면 전체가 보인다.
 const COLUMNS: {
   label: string;
   width?: string;

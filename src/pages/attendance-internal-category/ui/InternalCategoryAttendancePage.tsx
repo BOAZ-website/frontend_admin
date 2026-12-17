@@ -1077,6 +1077,7 @@ export function InternalCategoryAttendancePage({
     width: colWidths[key],
     isActive: resizingColKey === key,
     onPointerDown: (e) => handleResizeStart(e, key),
+    onAutoFit: (width) => setColWidths((prev) => ({ ...prev, [key]: width })),
     onKeyDown: (e) => handleResizeKey(e, key),
   });
 

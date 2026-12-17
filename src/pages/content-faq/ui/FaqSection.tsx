@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, GripVertical, MoreHorizontal, Plus } from 'luci
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { SearchInput } from '@/shared/ui/SearchInput';
@@ -737,8 +738,8 @@ export function FaqSection() {
                                 <span aria-hidden className="text-sm font-semibold text-slate-900">
                                   Q.
                                 </span>
-                                <p className="truncate text-sm font-semibold text-slate-900">
-                                  {faq.question}
+                                <p className="min-w-0 text-sm font-semibold text-slate-900">
+                                  <FadeOverflowText text={faq.question} />
                                 </p>
                                 <div
                                   className="flex justify-end"

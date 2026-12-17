@@ -90,3 +90,12 @@ th:has(> [data-column-resize-handle]) {
     animation: none;
   }
 }
+
+/* 열 너비를 맞춘 표(useColumnResize): 마지막 열만 너비를 풀어 상자에 남는 폭을 채운다. */
+table[style*='--column-fill-last'] tr::after {
+  content: '';
+  display: table-cell;
+}
+table[style*='--column-fill-last'] thead tr::after {
+  background: var(--color-slate-100);
+}
