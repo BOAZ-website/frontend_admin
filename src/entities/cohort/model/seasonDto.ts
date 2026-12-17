@@ -317,21 +317,3 @@ export interface EnrollmentList {
   total_count: number;
   enrollments: Enrollment[];
 }
-
-/** ATT-19 요청. */
-export interface CreateEnrollmentRequest {
-  member_id: string;
-  season_role: SeasonRoleValue;
-  menmen_joined?: boolean;
-  parallel_track?: Track | null;
-  note?: string | null;
-}
-
-/** ATT-21 요청. version 말고는 보낸 칸만 바꾼다. */
-export interface UpdateEnrollmentRequest {
-  version: number;
-  season_role?: SeasonRoleValue;
-  menmen_joined?: boolean;
-  parallel_track?: Track | null;
-  note?: string | null;
-}

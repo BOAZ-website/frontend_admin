@@ -49,7 +49,7 @@ const WEEKDAY_NUMBER: Record<DayOfWeekValue, number> = {
 };
 
 /** ATT-02 base_weekdays를 달력 세션 요일로 바꾼다. 비었으면 기본 요일. */
-export const trackSessionDaysOf = (
+const trackSessionDaysOf = (
   baseWeekdays: readonly BaseWeekday[] | undefined,
 ): readonly { track: Track; weekday: number }[] =>
   baseWeekdays?.length

@@ -11,8 +11,7 @@ import { type Track, trackLabelOf } from '@/entities/track/model/track';
 
 import type { Member, StudyTeamInfo } from './types';
 
-export const MENTORING_TYPE_LABELS = ['멘멘', '친바'] as const;
-export type MentoringTypeLabel = (typeof MENTORING_TYPE_LABELS)[number];
+const MENTORING_TYPE_LABELS = ['멘멘', '친바'] as const;
 
 export interface CreateStudyInput {
   id: string;

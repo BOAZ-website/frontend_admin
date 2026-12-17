@@ -87,18 +87,6 @@ export interface BaseTrackCreateResponse extends TeamDetailResponse {
 /** 주차 번호(1~16) → YYYY-MM-DD. 팀이 진행하는 반기의 주차 날짜로 저장된다. */
 type WeekDates = Record<number, string>;
 
-export interface CreateStudyRequest {
-  name: string;
-  studyKind: StudyKind;
-  track: string;
-  period: StudyPeriod;
-  /** 활동 반기(예: '26-2'). 생략하면 현재 반기. */
-  semester?: string;
-  leaderId?: string;
-  memberIds?: string[];
-  weekDates?: WeekDates;
-}
-
 export interface CreateAdvTeamRequest {
   track: string;
   /** 팀 이름. 생략하면 그 기수·부문의 다음 번호(예: '분석 3팀'). */

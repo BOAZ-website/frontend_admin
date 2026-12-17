@@ -62,7 +62,6 @@ const SEASON_SELECT = `SELECT id, name, base_term, adv_term, year, half, status,
 /** 'YY-N'의 YY를 연도로. */
 export const yearOf = (name: string): number => 2000 + Number(name.slice(0, 2));
 
-/** 오늘(이 컴퓨터 시각, 'YYYY-MM-DD'). 주차 마감·현재 판단에 쓴다. */
 /** 오늘(한국 날짜). 백엔드처럼 이 컴퓨터의 시간대와 관계없이 마감·이번 주를 정한다. */
 export const today = (): string => kstDateTime().slice(0, 10);
 
@@ -143,7 +142,7 @@ export function activityWeekNosOf<W extends WeekNoInput>(
 }
 
 /** ADV 리더 입력 시작 번호(ADV 활동 주차 번호)가 지금 가리키는 공통 주차. 번호가 없거나 그 주차가 반기에 없으면 null(ATT-02). */
-export function advLeaderEntryWeekOf(
+function advLeaderEntryWeekOf(
   row: SeasonRow,
   weeks: readonly WeekRow[],
   first: FirstWeeks,

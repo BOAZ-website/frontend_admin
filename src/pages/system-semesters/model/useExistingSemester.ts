@@ -45,8 +45,6 @@ import {
   type ScheduleForm,
 } from './scheduleForm';
 
-export { MAX_VOID_WEEKS };
-
 /** 진행 예정 반기에서 기간·시작일 말고 더 고치는 값(ATT-04). */
 interface SeasonBasics {
   name: string;

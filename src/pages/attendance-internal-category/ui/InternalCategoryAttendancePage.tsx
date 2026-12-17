@@ -458,7 +458,6 @@ export interface InternalCategoryAttendancePageProps {
   cohortLabels: Readonly<Record<number, string>>;
   /** 부문 목록(반기 API 응답). */
   tracks: readonly Track[];
-  /** 서버가 만든 팀 id 또는 사용자에게 보여줄 실패 사유를 돌려준다. */
   /** 스터디 생성(ATT-26). 서버가 만든 팀 id 또는 사용자에게 보여줄 실패 사유를 돌려준다. */
   onCreateStudy?: (input: CreateStudyGroupInput) => Promise<CreateTeamResult>;
   onStudyAttendanceChange?: (change: AttendanceChange) => void;

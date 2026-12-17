@@ -59,11 +59,6 @@ interface SeasonOverviewPanelProps {
   titleSlot?: HTMLElement | null;
 }
 
-/**
- * 반기 한 개(새 화면). 탭: 설정(진행 예정만, 맨 앞), 일정(달력), 명단. 점수 규칙·활성화는 탭 줄 오른쪽에 둔다.
- * 상태·기수는 따로 보이지 않는다: 상태는 왼쪽 목록 묶음이, 기수는 주차 표 줄 이름이 이미 보여 준다.
- * 처리는 useExistingSemester가 맡고, 옛 화면(ExistingSemesterPanel)과 같은 API를 쓴다.
- */
 /** 페이지가 포커스를 가질 때(확인 창을 닫은 뒤 되찾은 때 포함) 다음 차례에 풀린다. */
 const pageFocused = (): Promise<void> =>
   new Promise((resolve) => {
@@ -75,6 +70,11 @@ const pageFocused = (): Promise<void> =>
 /** useLoaded는 load가 바뀌면 다시 읽으므로 모듈 최상위에 둔다. */
 const loadScoreRules = () => fetchScoreRules();
 
+/**
+ * 반기 한 개. 탭: 설정(진행 예정만, 맨 앞), 일정(달력), 명단. 점수 규칙·활성화는 탭 줄 오른쪽에 둔다.
+ * 상태·기수는 따로 보이지 않는다: 상태는 왼쪽 목록 묶음이, 기수는 주차 표 줄 이름이 이미 보여 준다.
+ * 처리는 useExistingSemester가 맡는다.
+ */
 export function SeasonOverviewPanel(props: SeasonOverviewPanelProps) {
   const { season, onActivate, isActivating = false } = props;
   const view = useExistingSemester(props);

@@ -19,7 +19,6 @@ import {
 } from '../model/semesterDraft';
 import { emptySemesterDraft } from '../model/useNewSemesterForm';
 import { loadSelectedSeasonId, saveSelectedSeasonId } from '../model/viewMemory';
-// 되돌리기: 아래 SeasonOverviewPanel을 ExistingSemesterPanel(옛 화면, 같은 props)로 바꾸면 된다.
 import { SeasonOverviewPanel } from './SeasonOverviewPanel';
 import { NewSemesterPanel } from './NewSemesterPanel';
 
