@@ -1,4 +1,5 @@
 import { measureColumnWidth } from '@/shared/ui/table/measureColumnWidth';
+import { STATUS_SEGMENT_BUTTON, STATUS_SEGMENT_GROUP } from '@/shared/ui/StatusSegment';
 import { useEffect, useRef, useState } from 'react';
 import { readStorage, writeStorage } from '@/shared/lib/storage';
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
@@ -31,7 +32,12 @@ import {
   withMemberIdentity,
 } from '@/entities/event/model/memberIdentity';
 import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
-import { getTrackFilterLabel } from '@/entities/track/model/track';
+import {
+  getTrackEditLabel,
+  getTrackFilterLabel,
+  getTrackLabel,
+  TRACKS,
+} from '@/entities/track/model/track';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import {
   formatPhone,
@@ -148,10 +154,8 @@ const FIELD_INPUT_ERROR =
 /** 출결 버튼 하나의 너비(px). 모든 출결 버튼은 값과 상관없이 같은 크기다. */
 const STATUS_BTN_WIDTH = 64;
 /** 출결 버튼 묶음과 버튼. 출석 표와 빠른 추가 창이 같은 모양을 쓴다. */
-const STATUS_BTN_GROUP =
-  'inline-flex shrink-0 gap-0.5 p-0.5 rounded-md bg-slate-100/90 border border-slate-200/60 shadow-2xs select-none';
-const STATUS_BTN =
-  'inline-flex h-[28px] w-[64px] shrink-0 items-center justify-center gap-1 rounded-md px-1 text-xs leading-none whitespace-nowrap transition-colors cursor-pointer';
+const STATUS_BTN_GROUP = STATUS_SEGMENT_GROUP;
+const STATUS_BTN = STATUS_SEGMENT_BUTTON;
 
 /**
  * 64px 버튼 두 줄에 다 들어가지 않을 수 있는 긴 출결 이름(9자 이상)의 최소 글자 수.
@@ -254,8 +258,8 @@ function EventMeta({ event }: { event: AttendanceEvent }) {
       {parts.map((part, idx) => (
         <span key={part} className="flex min-w-0 items-center gap-2.5">
           {idx > 0 && <span className="h-3 w-px shrink-0 bg-slate-300" aria-hidden="true" />}
-          <span className={idx === 0 && event.date ? 'shrink-0 tabular-nums' : 'truncate'}>
-            {part}
+          <span className={idx === 0 && event.date ? 'shrink-0 tabular-nums' : 'min-w-0'}>
+            <FadeOverflowText text={part} />
           </span>
         </span>
       ))}
@@ -293,11 +297,13 @@ function isTermLabel(label: string): boolean {
   return label.includes('기수');
 }
 
-/** 참가자 추가 창의 부문 선택지. 첫 칸(빈 값)은 고르지 않은 상태다. */
-const TRACK_DROPDOWN_OPTIONS: readonly FilterDropdownOption<string>[] = [
-  { value: '', label: '선택 안 함' },
-  ...['AI', '분석', '시각화', '엔지니어링'].map((track) => ({ value: track, label: track })),
-];
+/** 참가자 추가 도중 기수가 바뀌어도 기존에 고른 부문을 유지한다. */
+function quickAddTrackLabel(value: string, term: number | null): string {
+  const track = TRACKS.find(
+    (code) => value === getTrackLabel(code, null) || value === getTrackFilterLabel(code),
+  );
+  return track ? getTrackEditLabel(track, term) : value;
+}
 
 /** 닫아 둔 열(출결 열·선택 컬럼)의 너비(px). 고른 값을 글자로만 보여 준다. */
 const COLLAPSED_STATUS_WIDTH = 110;
@@ -1088,6 +1094,20 @@ export function EventAttendanceManagePage({
     }));
   }
 
+  const quickAddTermText = quickAddTextFields
+    .filter((field) => isTermLabel(field.label))
+    .map((field) => quickAddValueOf(field).trim())
+    .find(Boolean);
+  const quickAddTerm =
+    quickAddTermText && /^\d+$/.test(quickAddTermText) ? Number(quickAddTermText) : null;
+  const quickAddTrackOptions: readonly FilterDropdownOption<string>[] = [
+    { value: '', label: '선택 안 함' },
+    ...TRACKS.map((track) => {
+      const label = getTrackEditLabel(track, quickAddTerm);
+      return { value: label, label };
+    }),
+  ];
+
   /** 참가자 추가 창에서 형식이 틀린 칸(열 id → 고치는 방법). 입력하는 대로 보여 준다. */
   const quickAddFieldErrors: Record<string, string> = Object.fromEntries(
     quickAddFields.flatMap((cf) => {
@@ -1650,6 +1670,15 @@ export function EventAttendanceManagePage({
         }
       }
     }
+    if (!isQuickAddExternal) {
+      for (const field of quickAddTextFields.filter(({ label }) => isTrackLabel(label))) {
+        const label = quickAddTrackLabel(quickAddValueOf(field), quickAddTerm);
+        if (label) {
+          answers[field.label] = label;
+          answers[field.id] = label;
+        }
+      }
+    }
     if (quickAdd.affiliation && !answers['소속']) {
       answers['소속'] = quickAdd.affiliation.trim();
     }
@@ -2127,8 +2156,8 @@ export function EventAttendanceManagePage({
                   onClick={() => setIsBreadcrumbMenuOpen((prev) => !prev)}
                   className="font-bold text-slate-900 hover:text-slate-700 flex items-center gap-1.5 px-1.5 py-0.5 rounded-sm hover:bg-slate-100 transition-colors cursor-pointer text-xl tracking-tight group"
                 >
-                  <span className="max-w-[320px] sm:max-w-[450px] truncate">
-                    {selectedEvent.title}
+                  <span className="max-w-[320px] sm:max-w-[450px]">
+                    <FadeOverflowText text={selectedEvent.title} />
                   </span>
                   <ChevronDown
                     size={16}
@@ -2168,9 +2197,9 @@ export function EventAttendanceManagePage({
                             }`}
                           >
                             <p
-                              className={`text-sm font-semibold truncate min-w-0 ${isCur ? 'text-slate-900' : 'text-slate-700'}`}
+                              className={`text-sm font-semibold min-w-0 ${isCur ? 'text-slate-900' : 'text-slate-700'}`}
                             >
-                              {evt.title}
+                              <FadeOverflowText text={evt.title} />
                             </p>
                             {evt.date && (
                               <span className="text-sm font-normal tabular-nums text-slate-500 shrink-0">
@@ -2204,11 +2233,6 @@ export function EventAttendanceManagePage({
                 </button>
               </Tooltip>
             </>
-          )}
-
-          {/* 새 행사 생성은 행사 목록 화면에서만 한다 */}
-          {subTab === 'events' && (
-            <CreateButton label="행사" aria-label="새 행사" onClick={handleOpenNewEvent} />
           )}
 
           {/* 반기 선택은 맨 오른쪽에 둔다 */}
@@ -3015,6 +3039,10 @@ export function EventAttendanceManagePage({
       {/* ─── TAB 2: 전체 행사 목록 ─── */}
       {subTab === 'events' && (
         <div className="space-y-4">
+          {/* 새 행사 생성은 행사 목록 화면에서만 한다. 스터디 출결 관리처럼 반기 줄 아래 오른쪽에 둔다. */}
+          <div className="flex shrink-0 items-center justify-end px-1">
+            <CreateButton label="행사" aria-label="새 행사" onClick={handleOpenNewEvent} />
+          </div>
           <div className="grid grid-cols-1 gap-3">
             {sortedEvents.length === 0 && (
               <EmptyState
@@ -3032,8 +3060,8 @@ export function EventAttendanceManagePage({
                 >
                   {/* 일자·장소는 입력한 것만 보여 준다 */}
                   <div className="space-y-1 min-w-0 flex-1 pr-4">
-                    <h3 className="text-base font-bold text-slate-900 group-hover:text-slate-950 transition-colors truncate">
-                      {evt.title}
+                    <h3 className="text-base font-bold text-slate-900 group-hover:text-slate-950 transition-colors">
+                      <FadeOverflowText text={evt.title} />
                     </h3>
                     <EventMeta event={evt} />
                   </div>
@@ -3216,8 +3244,8 @@ export function EventAttendanceManagePage({
                           <FilterDropdown
                             ariaLabel={cf.label}
                             title="선택"
-                            value={currentVal}
-                            options={TRACK_DROPDOWN_OPTIONS}
+                            value={quickAddTrackLabel(currentVal, quickAddTerm)}
+                            options={quickAddTrackOptions}
                             onChange={changeValue}
                             isFullWidth
                           />

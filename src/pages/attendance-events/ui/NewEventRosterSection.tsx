@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { Check, Folder } from 'lucide-react';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 import { Tooltip } from '@/shared/ui/Tooltip';
 
@@ -133,11 +134,12 @@ function RosterUploadSlot({
             className="shrink-0 text-slate-400"
             aria-hidden="true"
           />
-          <span
-            className="min-w-0 flex-1 truncate text-left text-sm text-slate-800"
-            title={`${upload.fileName} (${upload.roster.length}명, 회원 ${memberCount}명)`}
-          >
-            {upload.fileName} · {upload.roster.length}명
+          <span className="min-w-0 flex-1 text-left text-sm text-slate-800">
+            <FadeOverflowText text={upload.fileName} />
+          </span>
+          {/* 사람 수는 파일 이름이 길어도 잘리지 않게 따로 둔다. */}
+          <span className="shrink-0 text-sm text-slate-800">
+            {upload.roster.length}명
             {memberCount > 0 && <span className="text-slate-500"> (회원 {memberCount}명)</span>}
           </span>
           <Check
@@ -170,8 +172,8 @@ function RosterUploadSlot({
             className="shrink-0 text-slate-400"
             aria-hidden="true"
           />
-          <span className="min-w-0 flex-1 truncate text-left text-sm text-slate-500 transition-colors group-hover:text-slate-900 group-hover:underline">
-            파일을 업로드해 주세요
+          <span className="min-w-0 flex-1 text-left text-sm text-slate-500 transition-colors group-hover:text-slate-900 group-hover:underline">
+            <FadeOverflowText text="파일을 업로드해 주세요" />
           </span>
         </button>
       )}
@@ -190,12 +192,10 @@ function RosterUploadSlot({
         </div>
       )}
       {missingCurrent.length > 0 && (
-        <p
-          className="mt-1.5 max-w-[360px] truncate text-xs text-[#7c4a03]"
-          title={missingCurrent.map((person) => person.name).join(', ')}
-        >
-          현재 기수인데 회원 DB에 없는 사람 {missingCurrent.length}명:{' '}
-          {missingCurrent.map((person) => person.name).join(', ')}
+        <p className="mt-1.5 max-w-[360px] text-xs text-[#7c4a03]">
+          <FadeOverflowText
+            text={`현재 기수인데 회원 DB에 없는 사람 ${missingCurrent.length}명: ${missingCurrent.map((person) => person.name).join(', ')}`}
+          />
         </p>
       )}
     </div>
