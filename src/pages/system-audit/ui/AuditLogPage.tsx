@@ -8,6 +8,7 @@ import { SearchInput } from '@/shared/ui/SearchInput';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SplitListItem, SplitView } from '@/shared/ui/SplitView';
 import { FIELD_TEXT_BTN, LIST_SECTION_TITLE, O_MARK } from '@/shared/ui/systemStyles';
+import { FadeTd } from '@/shared/ui/table/FadeTd';
 import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
 import { ResizableTh } from '@/shared/ui/table/ResizableTh';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
@@ -206,10 +207,10 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
                           isOpen ? 'bg-slate-50' : 'hover:bg-slate-50/70'
                         }`}
                       >
-                        <td className={`${TD_CLASS} tabular-nums`}>
+                        <FadeTd className={`${TD_CLASS} tabular-nums`}>
                           {twoDigitYearOf(entry.occurredAt)}
-                        </td>
-                        <td className={`${TD_CLASS} truncate`} title={entry.actorName ?? undefined}>
+                        </FadeTd>
+                        <FadeTd className={TD_CLASS} title={entry.actorName ?? undefined}>
                           {entry.actorName && entry.actorUserId ? (
                             <button
                               type="button"
@@ -217,9 +218,9 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
                                 if (entry.actorUserId) onOpenMember(entry.actorUserId);
                               }}
                               title="동아리원 명단에서 이 사람 보기"
-                              className="max-w-full cursor-pointer truncate align-middle text-sm font-semibold underline-offset-2 hover:underline"
+                              className="max-w-full cursor-pointer align-middle text-sm font-semibold underline-offset-2 hover:underline"
                             >
-                              {entry.actorName}
+                              <FadeOverflowText text={entry.actorName} />
                             </button>
                           ) : entry.actorName ? (
                             <FadeOverflowText
@@ -229,9 +230,11 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
                           ) : (
                             <span>{entry.actorId === null ? EMPTY_CELL : '삭제된 회원'}</span>
                           )}
-                        </td>
-                        <td className={`${TD_CLASS} font-mono`}>{entry.actorRole ?? EMPTY_CELL}</td>
-                        <td
+                        </FadeTd>
+                        <FadeTd className={`${TD_CLASS} font-mono`}>
+                          {entry.actorRole ?? EMPTY_CELL}
+                        </FadeTd>
+                        <FadeTd
                           className={`${TD_CLASS} ${entry.actorHasPermission ? O_MARK : X_MARK}`}
                           title={
                             entry.actorHasPermission
@@ -240,17 +243,17 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
                           }
                         >
                           {entry.actorHasPermission ? 'O' : 'X'}
-                        </td>
-                        <td className={TD_CLASS}>
+                        </FadeTd>
+                        <FadeTd className={TD_CLASS}>
                           <FadeOverflowText text={entry.permission?.label ?? '매트릭스에 없음'} />
-                        </td>
+                        </FadeTd>
                         {/* 실제로 한 행동. 삭제는 되돌릴 수 없어 빨간 글자로 둔다. */}
-                        <td
+                        <FadeTd
                           className={`${TD_CLASS} ${entry.operation === 'DELETE' ? 'text-red-600' : ''}`}
                         >
                           <FadeOverflowText text={AUDIT_ACTIONS[entry.action].label} />
-                        </td>
-                        <td className={TD_CLASS}>
+                        </FadeTd>
+                        <FadeTd className={TD_CLASS}>
                           <button
                             type="button"
                             onClick={() => view.handleOpenEntry(entry.id)}
@@ -263,7 +266,7 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
                           >
                             상세 보기
                           </button>
-                        </td>
+                        </FadeTd>
                       </tr>
                     );
                   })

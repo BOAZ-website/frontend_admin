@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 
 import type { ColumnResizeHandleProps } from './ColumnResizeHandle';
+import { measureColumnWidth } from './measureColumnWidth';
 
 type ColumnWidths = Readonly<Record<string, number>>;
 interface SavedWidths {
@@ -64,8 +65,8 @@ export interface ColumnResize {
 
 /**
  * 표 열 너비를 머리 칸 오른쪽 끝을 끌어(또는 키보드 ←·→로) 바꾼다. 모든 표가 같은 규칙을 쓴다.
- * - 처음에는 브라우저가 내용에 맞춰 너비를 정한다. 처음 끌 때 열마다 그때의 너비를 재어 기본 너비로 두고,
- *   기본 너비보다 좁게는 줄이지 못한다(좁히면 드롭다운 등 칸 내용이 깨진다).
+ * - 처음에는 브라우저가 내용에 맞춰 너비를 정한다. 끌기·더블클릭 모두 제목이 다 보이는 너비까지 줄일 수 있고,
+ *   줄여서 생긴 폭은 오른쪽 빈 칸이 채운다(마지막 열도 줄어든다).
  * - 열의 왼쪽을 두고 오른쪽으로 넓히다가, 열 오른쪽 끝이 표 상자 오른쪽 끝에 닿으면 그때부터는
  *   그 자리에 두고 가로로 넘겨 왼쪽으로 넓힌다.
  * 쓰는 법: 머리 칸마다 data-column-id={id}와 relative를 주고 그 안에 <ColumnResizeHandle {...handleProps(id, 이름)} />,
@@ -111,6 +112,12 @@ export function useColumnResize({
     defaultWidths.current = { ...measured, ...defaultWidths.current };
     return { ...measured, ...widths };
   };
+  /** 가장 좁게 줄일 수 있는 너비는 제목이 다 보이는 너비다. */
+  const limitToTitle = (th: HTMLElement, id: string) => {
+    const width = measureColumnWidth(th as HTMLTableCellElement);
+    if (width && defaultWidths.current)
+      defaultWidths.current = { ...defaultWidths.current, [id]: width };
+  };
   /** 끌기 시작할 때의 표 상자, 그 넘긴 위치, 상자 안에서 이 열의 왼쪽 끝 위치(px). */
   const anchorOf = (th: HTMLElement) => {
     const box = th.closest('table')?.parentElement;
@@ -144,6 +151,7 @@ export function useColumnResize({
     if (!th) return;
     event.preventDefault();
     const base = widthsFrom(th);
+    limitToTitle(th, id);
     const fromX = event.clientX;
     const anchor = anchorOf(th);
     handle.setPointerCapture(event.pointerId);
@@ -169,6 +177,7 @@ export function useColumnResize({
     if (step === undefined || !th) return;
     event.preventDefault();
     const base = widthsFrom(th);
+    limitToTitle(th, id);
     remember(resize(anchorOf(th), base, id, base[id] + step));
   };
 
@@ -178,19 +187,28 @@ export function useColumnResize({
   const isFixed = widths !== null && shownTotal.every((w) => w !== undefined);
   return {
     widthOf,
-    // minWidth 100%: 끈 너비의 합이 상자보다 좁아도(막대 자리를 뺀 너비로 잰 경우 등) 표가 상자 끝까지 차게 한다. 남는 폭은 열마다 나눠진다.
     tableStyle: isFixed
-      ? {
+      ? ({
           tableLayout: 'fixed',
           width: shownTotal.reduce<number>((sum, w) => sum + (w ?? 0), 0),
           minWidth: '100%',
-        }
+          // 줄여서 상자보다 좁아지면 남는 폭은 오른쪽 빈 칸이 채운다(tailwind.css의 같은 이름 규칙).
+          '--column-fill-last': 1,
+        } as CSSProperties)
       : undefined,
     handleProps: (id, label) => ({
       label,
       width: widthOf(id),
       isActive: resizingId === id,
       onPointerDown: startResize(id),
+      onAutoFit: (width, header) => {
+        const base = widthsFrom(header);
+        defaultWidths.current = {
+          ...defaultWidths.current,
+          [id]: Math.min(defaultWidths.current?.[id] ?? width, width),
+        };
+        remember(resize(anchorOf(header), base, id, width));
+      },
       onKeyDown: nudgeWidth(id),
     }),
   };

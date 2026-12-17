@@ -1,6 +1,7 @@
 import type { AccountHolder, LeaderGroup } from '@/entities/admin-account/model/types';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { ID_CHIP } from '@/shared/ui/systemStyles';
+import { FadeTd } from '@/shared/ui/table/FadeTd';
 import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
 import { ResizableTh } from '@/shared/ui/table/ResizableTh';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
@@ -122,7 +123,7 @@ function HolderRows({
         >
           {rowIndex === 0 && (
             <>
-              <td rowSpan={rowCount} className={`${TD_CLASS} font-semibold`}>
+              <FadeTd rowSpan={rowCount} className={`${TD_CLASS} font-semibold`}>
                 <button
                   type="button"
                   onClick={() => onOpen(holder)}
@@ -130,13 +131,13 @@ function HolderRows({
                 >
                   {holder.name}
                 </button>
-              </td>
-              <td rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER}`}>
+              </FadeTd>
+              <FadeTd rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER}`}>
                 {holder.term ? `${holder.term}기` : EMPTY}
-              </td>
-              <td rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER}`}>
+              </FadeTd>
+              <FadeTd rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER}`}>
                 {trackLabelOf(holder.track, holder.term) ?? EMPTY}
-              </td>
+              </FadeTd>
               <td rowSpan={rowCount} className={`${MULTI_CELL} ${CELL_BORDER}`}>
                 {holder.hostLogins.length > 0 ? (
                   <span className="flex flex-wrap justify-center gap-x-2 gap-y-1">
@@ -150,9 +151,9 @@ function HolderRows({
                   <span>{EMPTY}</span>
                 )}
               </td>
-              <td rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER}`}>
+              <FadeTd rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER}`}>
                 {holder.adminAccount?.teamName ?? <span>{EMPTY}</span>}
-              </td>
+              </FadeTd>
             </>
           )}
           <GroupCell names={advNames} rowIndex={rowIndex} rowCount={rowCount} />
@@ -184,8 +185,8 @@ function GroupCell({
   if (rowIndex > lastIndex) return null;
   const rowSpan = rowIndex === lastIndex ? rowCount - lastIndex : 1;
   return (
-    <td rowSpan={rowSpan} className={`${TD_CLASS} ${CELL_BORDER}`}>
+    <FadeTd rowSpan={rowSpan} className={`${TD_CLASS} ${CELL_BORDER}`}>
       {names[rowIndex] ?? <span>{EMPTY}</span>}
-    </td>
+    </FadeTd>
   );
 }

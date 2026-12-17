@@ -9,6 +9,7 @@ import { trackLabelOf } from '@/entities/track/model/track';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { ICON_BTN, ID_CHIP } from '@/shared/ui/systemStyles';
+import { FadeTd } from '@/shared/ui/table/FadeTd';
 import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
 import { ResizableTh } from '@/shared/ui/table/ResizableTh';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
@@ -176,10 +177,10 @@ export function OperatorRosterTable({
                             {teamName}
                           </th>
                         )}
-                        <td className={`${TD_CLASS}`}>
+                        <FadeTd className={`${TD_CLASS}`}>
                           <FadeOverflowText text={seat.label} />
-                        </td>
-                        <td className={`${TD_CLASS} font-semibold`}>
+                        </FadeTd>
+                        <FadeTd className={`${TD_CLASS} font-semibold`}>
                           <button
                             type="button"
                             onClick={() => onPermissions(account)}
@@ -188,17 +189,17 @@ export function OperatorRosterTable({
                           >
                             {account.name}
                           </button>
-                        </td>
-                        <td className={`${TD_CLASS} tabular-nums`}>{account.term}기</td>
-                        <td className={`${TD_CLASS}`}>
+                        </FadeTd>
+                        <FadeTd className={`${TD_CLASS} tabular-nums`}>{account.term}기</FadeTd>
+                        <FadeTd className={`${TD_CLASS}`}>
                           <FadeOverflowText
                             text={trackLabelOf(account.track, account.term) ?? '-'}
                           />
-                        </td>
-                        <td className={TD_CLASS}>
+                        </FadeTd>
+                        <FadeTd className={TD_CLASS}>
                           <span className={ID_CHIP}>{account.username}</span>
-                        </td>
-                        <td className={TD_CLASS}>
+                        </FadeTd>
+                        <FadeTd className={TD_CLASS}>
                           <div className="flex items-center justify-center gap-1">
                             <IconAction
                               label="권한"
@@ -224,7 +225,7 @@ export function OperatorRosterTable({
                               <TrashIcon size={14} aria-hidden="true" />
                             </IconAction>
                           </div>
-                        </td>
+                        </FadeTd>
                       </tr>
                     );
                   })}

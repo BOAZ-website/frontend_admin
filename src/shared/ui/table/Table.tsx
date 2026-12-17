@@ -1,6 +1,7 @@
-import type { ReactNode, TdHTMLAttributes, ThHTMLAttributes } from 'react';
+import type { CSSProperties, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from 'react';
 
 import { FadeOverflowText } from '../FadeOverflowText';
+import { withFade } from './withFade';
 import { ScrollTableBox } from './ScrollTableBox';
 import type { ScrollTableBoxOptions } from './ScrollTableBox';
 
@@ -73,8 +74,13 @@ export function Table({
       style={
         resizedWidth === undefined
           ? { minWidth }
-          : // 끈 너비의 합이 상자보다 좁아도 표가 상자 끝까지 차게 한다(useColumnResize의 tableStyle과 같다).
-            { tableLayout: 'fixed', width: resizedWidth, minWidth: '100%' }
+          : // 끈 너비의 합이 상자보다 좁으면 남는 폭은 마지막 열이 채운다. 없으면 모든 열에 나뉘어 줄인 열이 도로 늘어난다.
+            ({
+              tableLayout: 'fixed',
+              width: resizedWidth,
+              minWidth: '100%',
+              '--column-fill-last': 1,
+            } as CSSProperties)
       }
       className={`w-full border-collapse text-sm text-[#4b4d52] ${tableClassName}`}
     >
@@ -171,11 +177,11 @@ export function Td({
   return (
     <td
       className={`px-2 py-4 text-sm ${ALIGN_CLASS[align]} ${
-        isWrapped ? 'whitespace-normal' : 'truncate'
+        isWrapped ? 'whitespace-normal' : 'overflow-hidden whitespace-nowrap'
       } ${className}`}
       {...rest}
     >
-      {children}
+      {isWrapped ? children : withFade(children)}
     </td>
   );
 }

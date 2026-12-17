@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { ExternalLink, FileText, X } from 'lucide-react';
 
+import { FadeOverflowText } from './FadeOverflowText';
 import { MODAL_SURFACE } from './modalStyles';
 
 interface PdfPreviewModalProps {
@@ -47,7 +48,9 @@ export function PdfPreviewModal({ url, name, onClose }: PdfPreviewModalProps) {
       >
         <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 px-4 py-3">
           <FileText size={16} className="shrink-0 text-slate-500" aria-hidden="true" />
-          <h3 className="min-w-0 flex-1 truncate text-sm font-bold text-slate-900">{name}</h3>
+          <h3 className="min-w-0 flex-1 text-sm font-bold text-slate-900">
+            <FadeOverflowText text={name} />
+          </h3>
           {parsedUrl && (
             <a
               href={parsedUrl}

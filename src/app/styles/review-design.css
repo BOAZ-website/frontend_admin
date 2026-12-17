@@ -1084,9 +1084,6 @@
   width: calc(2.5 * var(--u)) !important;
 }
 /* 합격자 부원 등록 표 열: 이름·부문·이메일·연락처·생년월일·대학교·전공. 이메일·대학교·전공이 남는 너비를 나눠 쓴다. */
-.evaluation-scale .review-register-table col:nth-child(1) {
-  width: calc(5.5 * var(--u)) !important;
-}
 .evaluation-scale .review-register-table col:nth-child(2) {
   width: calc(6.5 * var(--u)) !important;
 }

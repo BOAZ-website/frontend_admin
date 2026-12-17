@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 
 import { AUDIT_ACTIONS, type AuditLogEntry } from '@/entities/audit-log/model/types';
 import { useDialogKeyboard } from '@/shared/lib/useDialogKeyboard';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { MODAL_CLOSE_BTN } from '@/shared/ui/systemStyles';
 
 import { type BodyFile, filesOfBody } from '../model/bodyFiles';
@@ -59,8 +60,8 @@ function Attachments({ title, files }: AttachmentsProps) {
                   className="aspect-4/3 w-full bg-slate-100 object-cover"
                 />
               </a>
-              <p className="mt-1 truncate text-xs text-slate-700" title={file.name}>
-                {file.name}
+              <p className="mt-1 text-xs text-slate-700">
+                <FadeOverflowText text={file.name} />
               </p>
             </li>
           ))}
@@ -69,7 +70,7 @@ function Attachments({ title, files }: AttachmentsProps) {
       {others.length > 0 && (
         <ul className="mt-2 space-y-1 text-xs text-slate-700">
           {others.map((file, index) => (
-            <li key={`${file.name}-${index}`} className="truncate" title={file.name}>
+            <li key={`${file.name}-${index}`}>
               {file.url ? (
                 <a
                   href={file.url}
@@ -77,10 +78,10 @@ function Attachments({ title, files }: AttachmentsProps) {
                   rel="noopener noreferrer"
                   className="underline decoration-slate-300 underline-offset-2 hover:decoration-slate-900"
                 >
-                  {file.name}
+                  <FadeOverflowText text={file.name} />
                 </a>
               ) : (
-                file.name
+                <FadeOverflowText text={file.name} />
               )}
             </li>
           ))}

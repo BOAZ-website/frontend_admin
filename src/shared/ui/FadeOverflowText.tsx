@@ -2,8 +2,9 @@ import { useLayoutEffect, useRef, useState } from 'react';
 
 import { Tooltip } from './Tooltip';
 
-/** 잘린 글자 끝을 흐리게 지우는 너비. */
-const FADE_CLASS = '[mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)]';
+/** 잘린 글자 끝을 흐리게 지우는 너비. 좁은 상자(달력 이름표 등)에서는 글자가 다 지워지지 않게 40%까지만 흐린다. */
+const FADE_CLASS =
+  '[mask-image:linear-gradient(to_right,black_calc(100%-min(2.5rem,40%)),transparent)]';
 
 // 명단처럼 글자가 수십 개인 표에서 관찰자를 하나만 두고 글자 상자마다 재는 함수를 붙인다.
 const measures = new WeakMap<Element, () => void>();

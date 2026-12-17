@@ -8,6 +8,7 @@ import { trackImageOf } from '@/entities/user/model/trackImage';
 import { calendarDaysOf, isoOfLocalDate, localDateOfIso } from '@/shared/lib/calendar';
 import { kstDateTime } from '@/shared/lib/date';
 import { HOVER_CARD_OPEN_DELAY_MS, isPointIn, trackPointerOutside } from '@/shared/lib/hoverCard';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { getTrackFilterLabel, getTrackLabel, type Track } from '@/entities/track/model/track';
 
@@ -114,12 +115,14 @@ function SessionIcon({
           ? 'w-full overflow-hidden whitespace-nowrap px-1 py-0.5 text-xs font-medium'
           : 'size-4'
       } ${SESSION_CHIP_BG[activity] ?? ''} ${
-        // 휴강으로 열리지 않는 세션은 글자에 취소선을 긋는다.
-        isDimmed ? 'opacity-20' : isInvalid ? `opacity-40 ${label ? 'line-through' : ''}` : ''
+        isDimmed ? 'opacity-20' : isInvalid ? 'opacity-40' : ''
       }`}
     >
       {label ? (
-        <span className="min-w-0 truncate">{label}</span>
+        // 휴강으로 열리지 않는 세션은 글자에 취소선을 긋는다.
+        <span className="min-w-0">
+          <FadeOverflowText text={label} className={isInvalid && !isDimmed ? 'line-through' : ''} />
+        </span>
       ) : (
         <img
           src={trackImageOf(track) ?? undefined}
@@ -188,11 +191,10 @@ function DayDetail({
                 }`}
                 aria-hidden="true"
               />
-              <span className="truncate text-slate-900">
-                {m.track
-                  ? `${getTrackLabel(m.track, terms?.[m.activity]).replace('엔지니어링', '엔지')} `
-                  : ''}
-                {ACTIVITY_LABEL[m.activity]}
+              <span className="min-w-0 text-slate-900">
+                <FadeOverflowText
+                  text={`${m.track ? `${getTrackLabel(m.track, terms?.[m.activity]).replace('엔지니어링', '엔지')} ` : ''}${ACTIVITY_LABEL[m.activity]}`}
+                />
               </span>
               <span className="ml-auto tabular-nums text-slate-500">
                 {m.isInvalid ? '휴강' : weekTextOf(m).trim()}

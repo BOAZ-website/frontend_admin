@@ -8,6 +8,7 @@ import { getTrackFullLabel, getTrackLabel } from '@/entities/track/model/track';
 import { formatPhone } from '@/shared/lib/inputFormat';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
+import { FadeTd } from '@/shared/ui/table/FadeTd';
 import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
 import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
 import { useToast } from '@/shared/ui/useToast';
@@ -414,17 +415,17 @@ export function RecruitmentManagePage({
                                 : ['항목 1']
                               ).map((rowLabel, rIdx) => (
                                 <tr key={rIdx} className="divide-x divide-slate-200">
-                                  <td className={`${TD_CLASS} font-semibold text-slate-900`}>
+                                  <FadeTd className={`${TD_CLASS} font-semibold text-slate-900`}>
                                     {rowLabel}
-                                  </td>
+                                  </FadeTd>
                                   {q.metadata?.columns?.map((_, cIdx) => (
-                                    <td key={cIdx} className={TD_CLASS}>
+                                    <FadeTd key={cIdx} className={TD_CLASS}>
                                       <input
                                         placeholder="내용 입력..."
                                         aria-label={`${rowLabel} ${q.metadata?.columns?.[cIdx] ?? ''}`}
                                         className="w-full rounded-sm border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 outline-none transition-colors"
                                       />
-                                    </td>
+                                    </FadeTd>
                                   ))}
                                 </tr>
                               ))}
