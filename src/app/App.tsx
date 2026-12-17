@@ -152,17 +152,6 @@ export default function App() {
   const [listRequest, setListRequest] = useState(0);
 
   useEffect(() => {
-    writeStorage('boaz_active_page', activePage);
-    try {
-      if (pageOfHash() !== activePage) {
-        window.history.replaceState(null, '', `#${activePage}`);
-      }
-    } catch {
-      // 주소 표시줄을 못 바꿔도(history API 차단) 화면 전환에는 영향이 없다.
-    }
-  }, [activePage]);
-
-  useEffect(() => {
     const handleHashChange = () => {
       const hash = pageOfHash();
       if (isActivePage(hash)) setActivePage(hash);
@@ -302,30 +291,30 @@ export default function App() {
   useEffect(() => {
     sessionRef.current = session;
   }, [session]);
-  const [isRestoringSession, setIsRestoringSession] = useState<boolean>(() => {
-    if (!IS_DEV_ACCOUNTS_ENABLED) return false;
+  const [returningUsername, setReturningUsername] = useState(() => {
+    const username = readStorage(USERNAME_KEY);
     return shouldRestoreSession({
       loginMarker: readStorage(LOGIN_MARKER_KEY),
-      username: readStorage(USERNAME_KEY),
+      username,
       tabLoggedOut: readStorage(TAB_LOGGED_OUT_KEY, 'session'),
-    });
+    })
+      ? username
+      : null;
   });
-  // 로그인 화면에서는 주소의 #화면 이름을 지운다(로그인하면 역할별 첫 화면으로 가므로 쓰지 않는다).
-  // 로그인하면 보고 있는 화면 이름을 다시 붙인다. 세션을 되살리는 동안은 결과를 기다린다.
+  const [isRestoringSession, setIsRestoringSession] = useState(
+    () => IS_DEV_ACCOUNTS_ENABLED && returningUsername !== null,
+  );
   useEffect(() => {
-    if (isRestoringSession) return;
+    if (!session) return;
+    writeStorage('boaz_active_page', activePage);
     try {
-      if (!session) {
-        if (window.location.hash) {
-          window.history.replaceState(null, '', window.location.pathname + window.location.search);
-        }
-      } else if (pageOfHash() !== activePage) {
+      if (pageOfHash() !== activePage) {
         window.history.replaceState(null, '', `#${activePage}`);
       }
     } catch {
-      // ignore
+      // 주소 표시줄을 못 바꿔도 화면 전환에는 영향이 없다.
     }
-  }, [session, isRestoringSession, activePage]);
+  }, [session, activePage]);
   // HOST 진입 화면은 로그인 세션이 알려 준 맡은 그룹(현재 반기 팀장인 팀)의 첫 팀으로 정한다.
   const loggedHostTeam = session?.leaderTeamIds[0] ?? '';
   const displayName = session?.name ?? '';
@@ -375,6 +364,12 @@ export default function App() {
       // 임시 API 세션 정리에 실패해도 화면은 로그아웃한다.
     }
     setSession(null);
+    setReturningUsername(null);
+    try {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    } catch {
+      // 주소를 바꾸지 못해도 세션은 종료된다.
+    }
     clearLoginState();
     closeMyProfile();
     setMyAccount(undefined);
@@ -479,6 +474,18 @@ export default function App() {
     removeStorage(TAB_LOGGED_OUT_KEY, 'session');
     writeStorage(LOGIN_MARKER_KEY, 'true');
     writeStorage(USERNAME_KEY, next.username);
+    if (
+      returningUsername === next.username ||
+      (returningUsername === null && isActivePage(pageOfHash()))
+    )
+      return;
+    if (window.location.hash) {
+      try {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      } catch {
+        // 주소를 바꾸지 못해도 로그인은 계속한다.
+      }
+    }
     const role = userRoleOf(next);
     if (role === 'HOST') {
       const isAdvTeam = advTeams.some((team) => team.id === next.leaderTeamIds[0]);
@@ -615,6 +622,13 @@ export default function App() {
     if (page === activePage && !isListPage) return;
     const goToPage = () => {
       setListRequest((count) => count + 1);
+      if (pageOfHash() !== page) {
+        try {
+          window.history.pushState(null, '', `#${page}`);
+        } catch {
+          // 화면 전환은 주소를 기록하지 못해도 계속한다.
+        }
+      }
       setActivePage(page);
     };
     // 저장하지 않은 수정 내용이 있는 화면이면 옮기기 전에 묻는다(취소하면 머문다).
