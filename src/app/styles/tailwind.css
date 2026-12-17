@@ -43,3 +43,37 @@ th:has(> [data-column-resize-handle]) {
 @utility appear-late {
   animation: appear-late 0s 300ms both;
 }
+
+/*
+ * 로그인 화면 캐릭터가 제자리에서 천천히 떠오르는 움직임. 움직임 줄이기 설정을 켠 사람에게는 멈춘다.
+ * 캐릭터마다 animation-delay를 다르게 줘 함께 오르내리지 않게 한다.
+ */
+@keyframes float-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(-2deg);
+  }
+}
+@utility float-bob {
+  animation: float-bob 3.4s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* 아래에서 살짝 떠오르며 나타난다. 차례로 나타나게 하려면 animation-delay를 준다. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@utility rise-in {
+  animation: rise-in 0.7s ease-out both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
