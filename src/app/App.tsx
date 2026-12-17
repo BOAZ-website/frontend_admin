@@ -583,8 +583,9 @@ export default function App() {
 
   if (isRestoringSession || isTeamsInitialLoading) {
     return (
+      // 금방 끝나는 로딩에서 글자가 잠깐 비쳤다 사라지며 깜빡이지 않게, 0.4초 뒤에 서서히 보인다.
       <div className="flex h-screen items-center justify-center text-sm text-slate-500">
-        데이터를 불러오는 중...
+        <span className="appear-fade [animation-delay:400ms]">데이터를 불러오는 중...</span>
       </div>
     );
   }

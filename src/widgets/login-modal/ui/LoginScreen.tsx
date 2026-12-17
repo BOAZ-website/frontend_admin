@@ -15,7 +15,7 @@ interface LoginScreenProps {
  */
 export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   return (
-    <main className="flex min-h-screen bg-white font-sans">
+    <main className="appear-fade flex min-h-screen bg-white font-sans">
       <LoginShowcase />
       <div className="flex flex-1 items-start justify-center px-4 pt-[10vh] pb-12 lg:items-center lg:pt-12">
         <div className="w-full max-w-sm space-y-8 lg:-translate-y-6">
