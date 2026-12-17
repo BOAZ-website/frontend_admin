@@ -12,8 +12,9 @@ import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityBu
  * 입력칸은 밑줄만 있고, 누르면 밑줄 색만 짙어지고 굵기(1px)는 그대로다. 오류가 있는 칸은 누르고 있어도 빨간 밑줄을 유지한다.
  */
 const LOGIN_LABEL = 'block text-sm font-normal text-slate-500';
+// 브라우저 자동 완성이 칠하는 하늘색 바탕은 흰 안쪽 그림자로 덮고, 글자색은 평소와 같게 둔다.
 const LOGIN_INPUT_BASE =
-  'w-full border-0 border-b bg-transparent px-0 py-2 text-sm text-slate-900 outline-none transition-colors';
+  'w-full border-0 border-b bg-transparent px-0 py-2 text-sm text-slate-900 outline-none transition-colors autofill:shadow-[inset_0_0_0_1000px_white] autofill:[-webkit-text-fill-color:var(--color-slate-900)]';
 const LOGIN_INPUT = `${LOGIN_INPUT_BASE} border-slate-500 focus:border-slate-800`;
 const LOGIN_INPUT_ERROR = `${LOGIN_INPUT_BASE} border-red-500`;
 

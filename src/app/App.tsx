@@ -310,6 +310,22 @@ export default function App() {
       tabLoggedOut: readStorage(TAB_LOGGED_OUT_KEY, 'session'),
     });
   });
+  // 로그인 화면에서는 주소의 #화면 이름을 지운다(로그인하면 역할별 첫 화면으로 가므로 쓰지 않는다).
+  // 로그인하면 보고 있는 화면 이름을 다시 붙인다. 세션을 되살리는 동안은 결과를 기다린다.
+  useEffect(() => {
+    if (isRestoringSession) return;
+    try {
+      if (!session) {
+        if (window.location.hash) {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+      } else if (pageOfHash() !== activePage) {
+        window.history.replaceState(null, '', `#${activePage}`);
+      }
+    } catch {
+      // ignore
+    }
+  }, [session, isRestoringSession, activePage]);
   // HOST 진입 화면은 로그인 세션이 알려 준 맡은 그룹(현재 반기 팀장인 팀)의 첫 팀으로 정한다.
   const loggedHostTeam = session?.leaderTeamIds[0] ?? '';
   const displayName = session?.name ?? '';
@@ -583,8 +599,9 @@ export default function App() {
 
   if (isRestoringSession || isTeamsInitialLoading) {
     return (
+      // 금방 끝나는 로딩에서 글자가 잠깐 비쳤다 사라지며 깜빡이지 않게, 0.4초 뒤에 서서히 보인다.
       <div className="flex h-screen items-center justify-center text-sm text-slate-500">
-        데이터를 불러오는 중...
+        <span className="appear-fade [animation-delay:400ms]">데이터를 불러오는 중...</span>
       </div>
     );
   }
