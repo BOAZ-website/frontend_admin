@@ -836,7 +836,9 @@ export default function App() {
                   listRequest={listRequest}
                 />
               )))}
-          {activePage === 'att-scores' && <ScoresPage />}
+          <Activity mode={activePage === 'att-scores' ? 'visible' : 'hidden'}>
+            <ScoresPage semesters={semesters} currentCohort={currentCohort} />
+          </Activity>
           {(activePage === 'att-input' ||
             activePage === 'att-input-adv' ||
             activePage === 'att-input-study') &&
