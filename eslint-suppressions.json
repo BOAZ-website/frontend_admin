@@ -5,9 +5,6 @@
     },
     "react-hooks/exhaustive-deps": {
       "count": 4
-    },
-    "react-refresh/only-export-components": {
-      "count": 2
     }
   },
   "src/pages/recruiting-manage/ui/RecruitmentManagePage.tsx": {

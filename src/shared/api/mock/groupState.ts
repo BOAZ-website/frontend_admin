@@ -14,7 +14,7 @@ import { localDateTime } from '@/shared/lib/date';
 export type GroupState = 'UPCOMING' | 'IN_PROGRESS' | 'ENDED';
 
 /** 오늘 날짜(YYYY-MM-DD, 이 컴퓨터 시각). toISOString은 UTC라 오전에 하루 전 날짜가 된다. */
-export const todayOf = (): string => localDateTime().slice(0, 10);
+const todayOf = (): string => localDateTime().slice(0, 10);
 
 interface GroupRow extends Record<string, unknown> {
   id: string;

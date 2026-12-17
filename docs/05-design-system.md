@@ -76,7 +76,7 @@ src/shared/ui/
 | 버튼 | `CreateButton.tsx`, `systemStyles.ts`의 `MODAL_CONFIRM_BTN`·`MODAL_CANCEL_BTN`·`ICON_BTN`·`FIELD_TEXT_BTN` | 5 / 10 / 8 / 2 / 5 | `button/` | 대기 |
 | 입력칸 | `systemStyles.ts`의 `FIELD_INPUT`, `DateTextInput.tsx`, `DatePickerField.tsx` | 8 / 2 / 1 | `field/` | 일부 완료. 칸 아래 오류 문구 `field/FieldError.tsx`를 추가하고 `FormField`가 씀. `ComboInput`·`DateTextInput`·`DatePickerField`·`SelectDropdown`이 `aria-invalid`·`aria-describedby`를 입력 요소에 붙임(#94). 입력칸 자체는 아직 옮기지 않음. 화면 적용: 행사 출결·스터디 생성·출결 규칙·리크루팅 공고·문항·후기·아카이빙 편집은 오류를 `FieldError`로 칸 아래에 띄우고 입력 요소에 `aria-invalid`·`aria-describedby`를 붙임(#198). 그 밖의 화면은 고칠 때 적용함 |
 | 드롭다운 | `SelectDropdown.tsx`, `FilterDropdown.tsx`(도구 줄 필터, 높이 40px) | 6 / 4 | `dropdown/` | 대기 |
-| 팝업 바탕 | `dialog/Dialog.tsx`·`dialog/dialogStyles.ts`(2026-11-23 추가), `modalStyles.ts`의 `MODAL_SURFACE`·`MODAL_PRIMARY_BTN`, `shared/lib/useDialogKeyboard.ts` | 1 / 10 / 1 / 9 | `dialog/` | 일부 완료. `Dialog` 추가, 내 계정 창과 로그인 창(로그인한 채 다시 여는 창)에 적용(#92). 나머지 팝업은 고칠 때 바꿈(04-code-style 기존 위반 목록). 확인·안내 창은 4절 |
+| 팝업 바탕 | `dialog/Dialog.tsx`(2026-11-23 추가), `modalStyles.ts`의 `MODAL_SURFACE`, `shared/lib/useDialogKeyboard.ts` | 1 / 10 / 9 | `dialog/` | 일부 완료. `Dialog` 추가, 내 계정 창에 적용(#92. 함께 적용한 로그인 창은 #172에서 삭제). 나머지 팝업은 고칠 때 바꿈(04-code-style 기존 위반 목록). 확인·안내 창은 4절 |
 | 여러 개 고르기(체크박스 그룹) | `CheckListPopover.tsx` (Radix Popover + Checkbox) | 1 (반기 관리 휴강) | `checklist/` | 정함: 여러 개 고르는 목록은 이 조각만 씀 |
 | 말풍선 | `Tooltip.tsx` | 14 | `tooltip/` | 대기 |
 | 밑줄 탭 | `tabs/UnderlineTabs.tsx`(2026-12-09 추가) | 1 (출결 점수 집계) | 그대로 | 일부 완료. 출결 점수 집계의 집계 탭에 씀(#124). 서류 평가 탭은 서류 평가 앱과 같은 `SegmentedTabs`를 그대로 씀. 콘텐츠 아카이브 탭(`ArchivingSection.tsx`)도 이 조각을 씀(#140). 리크루팅 공고 화면 위 탭 5개도 이 조각을 씀(#141). 출결 화면의 방학·학기 전환은 알약 모양 토글로 둠(2026-12-09 결정) |
@@ -84,7 +84,7 @@ src/shared/ui/
 | 분할 화면 | `SplitView.tsx` | 8 | `split-view/` | 대기 |
 | 읽기 실패 안내 | `status/LoadFailureNotice.tsx`, `status/PageLoadingState.tsx`(`PageLoadingState`·`PageLoadingBody`) | 15 | 그대로 | 완료(#191). 서류 평가 탭 오류 안내처럼 본문 영역 가운데에 제목·오류 코드와 HTTP 상태(`errorCodeLine`)·다시 시도 버튼을 세로로 둠. 403은 권한 안내만 보이고 다시 시도 버튼을 숨김. 다시 시도는 데이터 훅의 `reload`에 연결 |
 | 빈 상태 안내 | `empty/EmptyState.tsx`(2026-12-12 추가) | 18 | 그대로 | 완료(#175). 6-5절 "빈 상태" |
-| 쓰는 곳 없음 | `SectionCard.tsx`, `CardHeader.tsx`, `Tag.tsx` | 0 | 지울지 결정 | 결정 필요 |
+| 쓰는 곳 없음 | `SectionCard.tsx`, `CardHeader.tsx`, `Tag.tsx` | 0 | 삭제 | 삭제 완료(#172) |
 | 글자 버튼 묶음 | `Btn.tsx` | 3 (리크루팅 공고) | `button/` | 대기. #141에서 모서리를 `rounded-sm`으로, 그림자를 없애고 위험 버튼을 흰 바탕 `red-600` 글자로 맞춤 |
 
 | ID | 규칙 | 검사 |
@@ -106,7 +106,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 ];
 <DataTable columns={columns} data={rows} getRowId={({ entry }) => entry.userId} />
 
-// 칸 합치기처럼 줄마다 모양이 다른 표: Table 조각을 직접 쓴다(src/pages/system-semesters/ui/SemesterSummaryTable.tsx)
+// 칸 합치기처럼 줄마다 모양이 다른 표: Table 조각을 직접 쓴다(src/shared/ui/table/Table.tsx)
 <Table>
   <TableHead><Tr><Th>활동</Th><Th>휴강</Th></Tr></TableHead>
   <TableBody><Tr><Th scope="row">BASE</Th><Td rowSpan={2}>…</Td></Tr></TableBody>
@@ -379,7 +379,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 출결 관리형 | BASE·ADV·스터디 출결 관리(`InternalCategoryAttendancePage.tsx`), 출결 입력(`InputPage.tsx`), 행사 출결(`EventAttendanceManagePage.tsx`), 그룹 계정 관리(`HostsPage.tsx`) | 흰 바탕, `slate-200` 테두리, `rounded-md`(8.5px), `shadow-2xs` | 머리 행 `h-11`, `slate-100` 90% 바탕, 11px bold(화면에 따라 `slate-500`·`slate-700`·`slate-900`, 글자 크기는 #116에서 12px로 올림), 아래 `slate-200` 선 | 칸 사이 `slate-200` 세로선, 가운데 정렬, 출결 상태는 상태 글자색(출석·지각·인정결석 등)으로 표시, 행 46px 안팎 |
 | 점수 집계형 | 출결 점수 집계(`ScoresPage.tsx`) | 상자 없음 | `#f8fafc` 바탕, 12px bold `slate-700`, 묶음 머리글(방학 세션 출결 점수 등)은 `blue-50` 70% 바탕·`blue-900` 글자, 칸 오른쪽 `slate-200` 60% 선 | 12px medium `slate-600`, `px-3 py-3`(행 38px), 칸 오른쪽 `slate-100` 선, 마우스 올림 `slate-50` 70% |
 | 출결 규정형 | 출결 규정 관리(`RulesPage.tsx`) | 표 전용 상자 클래스 없음(추정, 화면에서 확인 못 함) | 굵기 400, `px-3 py-2.5` | `slate-800`, 편집 칸은 `py-1.5`, 마우스 올림 `slate-50` 40% |
-| 공용 표형 | 운영진 계정(`OperatorRosterTable.tsx`, `HolderProfileTable.tsx`, `GroupLeaderTable.tsx`, `PermissionMatrix.tsx`), 감사 로그(`AuditLogPage.tsx`), 반기 관리(`RosterSection.tsx`, `SemesterSummaryTable.tsx`), 회원 관리(`MemberManagementPage.tsx`) | `TABLE_BOX`: 흰 바탕, `slate-200` 테두리, `rounded-md` | `TH_CLASS`: `slate-100` 90% 바탕, `text-xs` bold `slate-700`, `px-2 py-1` | `TD_CLASS`·`ROW_CLASS`: `text-xs`, `px-2 py-2`, 가운데 정렬, 행 `h-11`(반기 명단은 `h-8`), 칸 사이 `slate-200` 세로선, 마우스 올림 `slate-50` 70%. 공용 표 컴포넌트 `src/shared/ui/table/`도 같은 값 |
+| 공용 표형 | 운영진 계정(`OperatorRosterTable.tsx`, `HolderProfileTable.tsx`, `GroupLeaderTable.tsx`, `PermissionMatrix.tsx`), 감사 로그(`AuditLogPage.tsx`), 반기 관리(`RosterSection.tsx`), 회원 관리(`MemberManagementPage.tsx`) | `TABLE_BOX`: 흰 바탕, `slate-200` 테두리, `rounded-md` | `TH_CLASS`: `slate-100` 90% 바탕, `text-xs` bold `slate-700`, `px-2 py-1` | `TD_CLASS`·`ROW_CLASS`: `text-xs`, `px-2 py-2`, 가운데 정렬, 행 `h-11`(반기 명단은 `h-8`), 칸 사이 `slate-200` 세로선, 마우스 올림 `slate-50` 70%. 공용 표 컴포넌트 `src/shared/ui/table/`도 같은 값 |
 
 - 출처: 위 파일(관리자 콘솔)의 `<th>`·`<td>`·`<tr>` 클래스와 `src/shared/ui/systemStyles.ts:9`–`:19`, `src/shared/ui/table/Table.tsx`. BASE Term 출결 관리와 출결 점수 집계는 2026-12-07 개발 서버에서 계산된 스타일로 확인함
 - 2026-12-10 #138 뒤로 위 표의 머리글·본문 글자 값(크기·굵기·색)은 이 절 첫 문단의 값으로 바뀌었고, 표 상자 칸만 지금도 맞다. 묶음 머리글의 색 바탕(점수 집계형)도 `slate-100`으로 바뀌었다
@@ -451,7 +451,7 @@ npx tsx --test tests/*.test.ts
 | [`03-wbs-fe.md`](03-wbs-fe.md) `PLT-CONFIRM`, `REC-POST`, `CNT-ARC` | 완료 기준 "`src/`에 브라우저 `confirm()` 0건", 삭제 확인을 공용 모달로 교체 | 같음 | 합의 필요 |
 | 디자인 시스템 저장소 `docs/wbs/50-adopt.md` ADOPT-07-04 | 관리자 모달도 패키지 `Modal`(COMPONENT-25)을 씀 | 4절: 확인·안내는 기본 창, 입력하는 창만 `shared/ui/dialog/` | #97 "결정" 항목에 올림 |
 | 디자인 시스템 저장소 `docs/wbs/50-adopt.md` ADOPT-07 목적 | 버튼·입력·모달 등은 패키지 컴포넌트를 씀 | 5-1절: 관리자 컴포넌트 코드는 이 저장소 `src/shared/ui/`에 둠 | #97 "ADOPT-07 변경 합의"에서 정함 |
-| 저장소 `CLAUDE.md` "스타일" | `Btn`·`SectionCard`·`Tag`·`CardHeader`는 출결 계열 5개 파일에서 쓴다 | 2절: 2026-11-13 기준 쓰는 곳이 없다 | `CLAUDE.md` 문장 고침 필요 |
+| 저장소 `CLAUDE.md` "스타일" | `Btn`·`SectionCard`·`Tag`·`CardHeader`는 출결 계열 5개 파일에서 쓴다 | 2절: 2026-11-13 기준 쓰는 곳이 없다 | `CLAUDE.md` 문장 고침(#172) |
 
 ## 변경 기록
 

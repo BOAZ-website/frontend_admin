@@ -18,7 +18,7 @@ export function moveToIndex<T extends { id: string; orderNum: number }>(
 }
 
 /** 이웃 줄 높이의 이 비율만큼 끄는 줄이 겹치면 자리를 바꾼다(가운데까지 기다리지 않게). */
-export const SWAP_RATIO = 0.3;
+const SWAP_RATIO = 0.3;
 
 /**
  * 끄는 줄의 위·아래 끝(top·bottom)으로 넣을 자리를 정한다. rows는 끄는 줄을 뺀 나머지 줄(위에서부터),
@@ -79,7 +79,7 @@ export function changesOf<T extends FaqLike>(saved: readonly T[], next: readonly
 }
 
 /** 수정 요청에 담을 항목. 바뀐 것만 넣는다. */
-export type FaqChanges = Partial<Pick<FaqLike, 'category' | 'question' | 'answer' | 'orderNum'>>;
+type FaqChanges = Partial<Pick<FaqLike, 'category' | 'question' | 'answer' | 'orderNum'>>;
 
 /** 저장 때 보낼 요청 하나. 백엔드에는 FAQ 하나씩 등록·수정·삭제하는 API만 있다. */
 export type FaqSaveStep<T extends FaqLike> =

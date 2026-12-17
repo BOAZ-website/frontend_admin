@@ -7,7 +7,7 @@ import { trackLabelOf } from '@/entities/track/model/track';
 import type { AttendeeRecord } from './types';
 
 /** 행사 명단 열 중 회원 DB에서 가져오는 열. */
-export const MEMBER_TERM_LABEL = '기수';
+const MEMBER_TERM_LABEL = '기수';
 export const MEMBER_TRACK_LABEL = '부문';
 export const MEMBER_IDENTITY_LABELS: readonly string[] = [MEMBER_TERM_LABEL, MEMBER_TRACK_LABEL];
 

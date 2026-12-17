@@ -381,7 +381,7 @@ export function listMembers(db: Database, teamId: string): MemberDto[] {
 
 // ───────────────────────────── 출결 ─────────────────────────────
 
-export function countStatuses(records: readonly AttendanceRecordDto[]): StatusCounts {
+function countStatuses(records: readonly AttendanceRecordDto[]): StatusCounts {
   const counts = Object.fromEntries(
     ATTENDANCE_STATUSES.map((status) => [status, 0]),
   ) as StatusCounts;

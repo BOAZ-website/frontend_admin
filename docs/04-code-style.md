@@ -94,7 +94,6 @@
 | ESLint / Prettier | 9 / 3 | `eslint.config.js`, `eslint-suppressions.json`, `.prettierrc.json` |
 - 경로 별칭 `@/`는 `vite.config.ts`, `tsconfig.json`, `tsconfig.app.json` 세 곳에 따로 정의되어 있음. 별칭을 바꾸면 세 파일을 모두 고침
 - Prettier 설정: 작은따옴표, 세미콜론 사용, 끝 쉼표 `all`, 들여쓰기 2칸, 줄 길이 100자, 줄 끝 LF
-- `stylelint`는 설치만 되어 있고 설정 파일이 없어 쓰지 않음
 - `lefthook`은 `commit-msg` 훅으로 커밋 메시지만 검사함(`lefthook.yml`, `scripts/check-commit-msg.mjs`). `npm ci` 때 `prepare` 스크립트로 설치됨
 
 ---
@@ -131,7 +130,7 @@ import type { AuditLogQuery } from '../model/dto';
 ```
 
 - 근거: R1-1은 파일 맨 위만 보고 이 파일이 어느 층에 기대는지 알 수 있게 함. R1-2는 import 문을 쓴 그대로 남기는 설정(`verbatimModuleSyntax`) 때문에 지키지 않으면 타입 체크가 실패함. R1-4는 2026-10-31 기준 테스트 34개가 모두 이렇게 씀
-- 다시 볼 때: ESLint의 import 순서 정렬 규칙(`simple-import-sort`)을 켜면 R1-1 검사를 `ESLint`로 바꿈(플러그인은 설치만 되어 있음)
+- 다시 볼 때: ESLint의 import 순서 정렬 규칙(`simple-import-sort`)을 켜면 R1-1 검사를 `ESLint`로 바꿈
 
 ## 2. 층 사이 import 방향
 
@@ -196,7 +195,7 @@ import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 | --- | --- | --- |
 | R3-1 | **금지**: 다른 화면도 쓸 것 같다는 이유만으로 공통 폴더에 미리 만드는 것. 두 번째 화면이 실제로 쓸 때 옮김 | 리뷰 |
 | R3-2 | **금지**: 업무 데이터·동작에 묶인 코드를 `shared`에 두는 것 | 리뷰 |
-| R3-3 | **반드시** 버튼과, 창 안에서 고르거나 입력하는 팝업은 공통 컴포넌트를 씀. 팝업은 `shared/ui/dialog/Dialog.tsx`(머리글·닫기·바닥글 틀)와 `dialogStyles.ts`(취소·주 버튼, 라벨, 입력칸 클래스)를 씀. 버튼 공통 컴포넌트가 생기기 전까지 팝업 밖 버튼은 `shared/ui/modalStyles.ts`의 클래스를 씀. **금지**: 새 클래스 조합으로 `<button>`·팝업 바탕을 만드는 것. 확인·안내 창은 12-4절 R12-15·R12-16대로 브라우저 기본 창을 씀 | 리뷰 |
+| R3-3 | **반드시** 버튼과, 창 안에서 고르거나 입력하는 팝업은 공통 컴포넌트를 씀. 팝업은 `shared/ui/dialog/Dialog.tsx`(머리글·닫기·바닥글 틀)를 씀. 버튼 공통 컴포넌트가 생기기 전까지 팝업 밖 버튼은 `shared/ui/modalStyles.ts`의 클래스를 씀. **금지**: 새 클래스 조합으로 `<button>`·팝업 바탕을 만드는 것. 확인·안내 창은 12-4절 R12-15·R12-16대로 브라우저 기본 창을 씀 | 리뷰 |
 | R3-4 | 공통 폴더로 옮길 때는 옮기는 PR에서 가져다 쓰는 파일의 import를 모두 고침. 옛 위치에 다시 내보내는 파일을 남기지 않음 | `tsc`(깨진 import)·리뷰(다시 내보내는 파일) |
 | R3-10 | **반드시** 탭(사이드바 메뉴 하나)이 제공하는 기능의 코드는 그 탭의 파일에 둠. 한 탭을 고칠 때 다른 탭의 파일을 고쳐야 하는 구조로 만들지 않음. 감사 로그는 각 탭이 남긴 기록을 읽어 보여 주기만 하고, 어떤 요청을 어떤 동작으로 기록할지는 기능을 가진 탭이 정함(R8-5) | 리뷰 |
 | R3-9 | **반드시** 같은 공통 코드(`shared`·`entities`·`features`)를 고치는 PR이 두 개 열려 있으면, 나중에 머지하는 PR이 최신 `dev`를 받아 먼저 머지된 코드에 맞춰 합침. **금지**: 이미 있는 공통 코드와 같은 일을 하는 파일을 새로 만드는 것, 먼저 머지된 공통 코드를 되돌리는 것 | 리뷰 |
@@ -835,7 +834,7 @@ R0-3에 따라 예외로 두는 위반임. R0-4 범위 안에서 해당 파일�
 | R8-5 | 반기 관리 밖 탭의 감사 규칙이 `shared/api/mock/audit.ts`의 `AUDIT_RULES`·`IGNORED_WRITES`에 모여 있음 (2026-11-20 기준) | 그 탭의 라우트를 고칠 때 규칙을 라우트의 `audit`으로 옮기고 `audit.ts`에서 지움 |
 | R6-11 | `eslint-disable` 2곳(`app/App.tsx`, `EventAttendanceManagePage`) | 의존성을 고쳐 지움 |
 | R6-11 | `InternalCategoryAttendancePage`의 `exhaustive-deps` 5건(`eslint-suppressions.json`) | 의존성을 고치고 억제 파일의 건수를 줄임 |
-| R7-1 | `ui/` 파일 8개: `InternalCategoryAttendancePage`, `BaseAttendanceCreateModal`, `StudyMemberPicker`, `RulesPage`, `ScoresPage`, `MemberManagementPage`, `SystemAccountsPage`, `LoginModal` (회의록 기준) | API 호출을 `model/`의 Hook으로 옮김 |
+| R7-1 | `ui/` 파일 8개(회의록 기준, 지금 7개): `InternalCategoryAttendancePage`, `BaseAttendanceCreateModal`, `StudyMemberPicker`, `RulesPage`, `ScoresPage`, `MemberManagementPage`, `SystemAccountsPage` (`LoginModal`은 #172에서 삭제) | API 호출을 `model/`의 Hook으로 옮김 |
 | R9-1 | `any` 22건: `InternalCategoryAttendancePage` 12, `RecruitmentManagePage` 6, `EvaluationManagePage` 3, `CurriculumSection` 1 (`eslint-suppressions.json` 기준) | 구체 타입으로 바꾸고 억제 파일의 건수를 줄임 |
 | R10-6 | 빈 `catch` 13곳 (회의록 기준) | 무시해도 되는 곳은 주석을 달고, 아니면 `alertApiError`로 바꿈 |
 | R12-1 | `rounded-xl` 이상과 모서리 임의 값 67곳(9개 파일, 2026-12-02 기준): `RecruitmentManagePage.tsx` 39, `ArchivingSection.tsx` 10, `FaqSection.tsx` 6, `CurriculumSection.tsx` 5, `Sidebar.tsx` 2, `ReviewsSection.tsx` 2, `CheckListPopover.tsx`·`SemesterCalendar.tsx`·`InternalCategoryAttendancePage.tsx` 각 1 | 12-1절 표의 클래스로 바꿈. 사이드바·공통 조각은 #114, 출결·반기 관리는 #116. 콘텐츠 화면은 #140, 리크루팅 공고 화면(`RecruitmentManagePage.tsx`)은 #141에서 바꿈 |

@@ -9,7 +9,7 @@ import type { CommonWeekDto, SemesterActivity, SemesterHalf } from './dto';
 import type { DayOfWeekValue, SeasonStatusValue } from './seasonDto';
 
 /** 진행 예정(DRAFT)·진행(ACTIVE)·종료(ARCHIVED). */
-export type SeasonStatus = SeasonStatusValue;
+type SeasonStatus = SeasonStatusValue;
 
 /** 반기 목록의 한 반기(ATT-01). */
 export interface Season {

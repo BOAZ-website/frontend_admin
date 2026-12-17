@@ -29,7 +29,7 @@ export interface CalendarMark {
  * 아직 저장하지 않은 새 반기 미리보기만 이 값을 쓴다(확정 때 보내는 기본 요일과 같다).
  * ADV는 명세상 날짜 없이 주차 단위지만, 달력에서는 BASE와 같은 요일에 둔다.
  */
-export const TRACK_SESSION_DAYS: readonly { track: Track; weekday: number }[] = [
+const TRACK_SESSION_DAYS: readonly { track: Track; weekday: number }[] = [
   { track: 'VISUALIZATION', weekday: 1 },
   { track: 'ENGINEERING', weekday: 3 },
   { track: 'ANALYSIS', weekday: 4 },
@@ -49,7 +49,7 @@ const WEEKDAY_NUMBER: Record<DayOfWeekValue, number> = {
 };
 
 /** ATT-02 base_weekdays를 달력 세션 요일로 바꾼다. 비었으면 기본 요일. */
-export const trackSessionDaysOf = (
+const trackSessionDaysOf = (
   baseWeekdays: readonly BaseWeekday[] | undefined,
 ): readonly { track: Track; weekday: number }[] =>
   baseWeekdays?.length

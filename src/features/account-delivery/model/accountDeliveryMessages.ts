@@ -13,7 +13,7 @@ interface DeliveryTemplate {
   body: string;
 }
 
-export const ACCOUNT_DELIVERY_TEMPLATES = {
+const ACCOUNT_DELIVERY_TEMPLATES = {
   /** 운영진 계정 발급(권한 관리 "+ 계정", 동아리원 정보 수정 팝업). 자리: {name} {username} {password} */
   issue: {
     title: '{name} 계정 발급',

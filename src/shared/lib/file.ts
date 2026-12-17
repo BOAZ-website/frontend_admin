@@ -22,7 +22,7 @@ export async function hasPdfSignature(file: File): Promise<boolean> {
 }
 
 /** blob URL 대신 임시 로컬 DB에 보관할 수 있는 문자열로 파일을 읽는다. */
-export function readBlobAsDataUrl(blob: Blob): Promise<string> {
+function readBlobAsDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));

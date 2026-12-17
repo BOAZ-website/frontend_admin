@@ -5,7 +5,7 @@ import { AUDIT_CATEGORIES, type AuditCategory } from '@/entities/audit-log/model
 export type AuditSheet = AuditCategory | 'ALL';
 
 /** 화면 주소의 감사 로그 화면 이름. */
-export const AUDIT_HASH = 'system-audit';
+const AUDIT_HASH = 'system-audit';
 
 /** 필터 선택지 한 개. */
 export interface AuditFilterOption {

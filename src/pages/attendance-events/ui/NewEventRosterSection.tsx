@@ -15,7 +15,7 @@ import type { RosterRowError } from '../model/rosterImport';
 
 const FIELD_LABEL = 'mb-1.5 block text-xs font-semibold text-slate-500';
 
-export interface RosterUpload {
+interface RosterUpload {
   fileName: string;
   /** 파일에서 읽은 참가자. 화면에는 인원수, 회원 DB에서 찾은 사람 수, 확인이 필요한 사람만 쓴다. */
   roster: readonly { name: string; member?: unknown; memberCheck?: string }[];

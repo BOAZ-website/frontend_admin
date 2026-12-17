@@ -36,7 +36,7 @@ export interface DataTableCellContext<Row> {
   getValue: () => unknown;
 }
 
-export interface DataTableColumnMeta<Row> {
+interface DataTableColumnMeta<Row> {
   /** 칸 내용 정렬. 머리 칸은 늘 가운데다. */
   align?: CellAlign;
   /** 긴 글자를 줄바꿈한다. */

@@ -105,7 +105,7 @@ npx tsx --test tests/*.test.ts  # 테스트 (node:test)
 - ESLint(`eslint.config.js`), Prettier(`.prettierrc.json`), 타입 체크, 빌드: `main`·`dev` 대상 PR에서 CI가 실행합니다(`lint.yml`, `format-check.yml`, `typecheck.yml`, `build-check.yml`). Node 버전은 `.nvmrc`를 따릅니다.
 - 테스트: `tests/*.test.ts`에 `node:test`와 `node:assert/strict`로 작성합니다. 임시 API 라우트, 임시 DB 함수, `model/`의 계산 함수를 검사합니다. **CI가 테스트를 실행하지 않으므로** PR 전에 로컬에서 실행합니다. 화면(컴포넌트) 테스트 도구는 없습니다.
 
-`stylelint`는 devDependencies에 들어 있지만 설정 파일이 없어서 실행되지 않습니다. `lefthook`은 `commit-msg` 훅으로 커밋 메시지만 검사합니다(`lefthook.yml`, `scripts/check-commit-msg.mjs`, `npm ci` 때 `prepare`로 설치).
+`lefthook`은 `commit-msg` 훅으로 커밋 메시지만 검사합니다(`lefthook.yml`, `scripts/check-commit-msg.mjs`, `npm ci` 때 `prepare`로 설치).
 
 ## 아키텍처
 
@@ -115,53 +115,49 @@ react-router를 쓰지 않습니다. `src/app/App.tsx`가 `ActivePage` 문자열
 
 1. `src/shared/config/activePage.ts`의 `ActivePage` 유니온
 2. `src/shared/config/pageLabels.ts`의 `PAGE_LABELS` (`Record<ActivePage, string>`이므로 누락 시 타입 에러가 발생합니다)
-3. `src/widgets/sidebar/ui/Sidebar.tsx`의 `SIDEBAR_NAV`
+3. `src/widgets/sidebar/model/navigation.ts`의 `SIDEBAR_NAV`
 4. `App.tsx`의 조건 렌더링 블록
 
 `activePage` 접두사(`att-`, `content-`, `recruiting`, `evaluation`, `system`)가 상단 breadcrumb 표시와 사이드바 섹션 선택 판정에 그대로 쓰이므로, 새 ID를 정할 때 접두사 규칙을 지켜야 합니다.
 
 ### 전역 상태는 App.tsx의 useState
 
-출결(`attendance`), 스터디팀, HOST 계정, 예외 요청, 점수 규칙, 로그인 역할이 모두 `App.tsx`의 `useState`에 있고 props로 내려갑니다. 상태 관리 라이브러리는 없습니다. 여러 페이지가 공유하는 상태를 추가할 때도 이 패턴을 따르는 것이 일관성 측면에서 유리합니다.
+현재 화면, 사이드바 펼침, 로그인 세션(역할 포함), 내 계정 창 상태가 `App.tsx`의 `useState`에 있고 props로 내려갑니다. 출결·팀·점수 규칙 같은 화면 데이터는 각 화면이 `model/`의 Hook으로 API에서 읽습니다. 상태 관리 라이브러리는 없습니다. 여러 페이지가 공유하는 상태를 추가할 때도 이 패턴을 따르는 것이 일관성 측면에서 유리합니다.
 
-localStorage 키는 `boaz_score_rules`, `boaz_delivery_template`, `boaz_custom_notify_template`입니다. 출결 점수는 화면에서 계산하지 않습니다. 점수 API(`/api/v1/attendance/scores`, `/api/v1/attendance/score-sheet`)가 적용 중인 점수 규칙(DB)으로 계산하고(`src/entities/score-rule/model/attendanceScore.ts`, `studyScore.ts`), `InternalCategoryAttendancePage`와 점수 집계 화면은 그 결과를 보여 주기만 합니다. `App.tsx:55`의 `window.dispatchEvent(new Event("storage"))`는 듣는 리스너가 없고, `InternalCategoryAttendancePage.tsx:1402`의 `boaz_score_rules_changed` 리스너는 발행하는 곳이 없습니다. 이 두 이벤트는 이름이 어긋난 죽은 코드 한 쌍이므로 동기화 수단으로 의존하면 안 되며, 정리 대상입니다.
+localStorage 키는 `boaz_` 접두사를 씁니다. 출결 점수는 화면에서 계산하지 않습니다. 점수 API(`/api/v1/attendance/scores`, `/api/v1/attendance/score-sheet`)가 적용 중인 점수 규칙(DB)으로 계산하고(`src/entities/score-rule/model/attendanceScore.ts`, `studyScore.ts`), `InternalCategoryAttendancePage`와 점수 집계 화면은 그 결과를 보여 주기만 합니다.
 
 ### 역할(Role) 처리
 
-`UserRole`은 `"SUPER" | "TEAM" | "HOST" | "CONTENT_ADMIN"`입니다. 역할은 로그인 후 진입 페이지와 사이드바 메뉴 범위를 정합니다. `src/widgets/sidebar/ui/Sidebar.tsx`의 `filteredNav`가 `HOST`에게는 출결 섹션의 "출결 입력" 그룹만, `CONTENT_ADMIN`에게는 콘텐츠 섹션만 보여 주고, 나머지 역할에는 모든 메뉴를 보여 줍니다. 이 제한은 사이드바에만 걸려 있어 주소 해시로 다른 화면에 들어가는 것은 막지 않습니다. `SIDEBAR_NAV`의 `permission` 필드는 백엔드 권한 이름을 기록해 둔 메타데이터일 뿐, 2026-10-31 기준 필터링에 사용되지 않습니다. permission 기반 게이팅(SYS-GATE)을 구현한다면 이 필드가 출발점입니다.
+`UserRole`은 `"SUPER" | "TEAM" | "HOST" | "CONTENT_ADMIN"`입니다. 역할은 로그인 후 진입 페이지와 사이드바 메뉴 범위를 정합니다. `src/widgets/sidebar/model/navigation.ts`의 `navigationForRole`이 `HOST`에게는 출결 섹션의 "출결 입력" 그룹만, `CONTENT_ADMIN`에게는 콘텐츠 섹션만 보여 주고, 나머지 역할에는 모든 메뉴를 보여 줍니다. 이 제한은 사이드바에만 걸려 있어 주소 해시로 다른 화면에 들어가는 것은 막지 않습니다. `SIDEBAR_NAV`의 `permission` 필드는 백엔드 권한 이름을 기록해 둔 메타데이터일 뿐, 2026-10-31 기준 필터링에 사용되지 않습니다. permission 기반 게이팅(SYS-GATE)을 구현한다면 이 필드가 출발점입니다.
 
 ### FSD 레이어와 경로 별칭
 
 `src/{app,pages,widgets,features,entities,shared}` 구조이며 `@/pages/...`처럼 별칭으로 임포트합니다. 별칭은 `vite.config.ts`와 `tsconfig.json`·`tsconfig.app.json`에 **중복 정의되어 있으므로**, 별칭을 추가하거나 변경할 때 세 파일을 모두 손대야 합니다. `features/`에는 계정 정보 전달(`features/account-delivery/`)만 있습니다.
 
-레이어 규칙이 엄격하게 지켜지지는 않았습니다. 페이지 컴포넌트가 한 파일에 1,000~6,000줄 규모로 몰려 있고, 자체 타입과 상수, 서브 컴포넌트를 파일 안에 함께 정의합니다. `src/shared/ui`의 `Btn`, `SectionCard`, `Tag`, `CardHeader`는 출결 계열 5개 파일에서만 쓰이고, 나머지 페이지는 Tailwind 클래스를 직접 씁니다. 기존 파일을 수정할 때는 그 파일의 지역 관례를 따르고, 전면적인 구조 정리는 별도 요청으로 처리하는 편이 안전합니다.
+레이어 규칙이 엄격하게 지켜지지는 않았습니다. 페이지 컴포넌트가 한 파일에 1,000~6,000줄 규모로 몰려 있고, 자체 타입과 상수, 서브 컴포넌트를 파일 안에 함께 정의합니다. 공용 컴포넌트(`src/shared/ui`)를 쓰는 화면과 Tailwind 클래스를 직접 쓰는 화면이 섞여 있습니다. 기존 파일을 수정할 때는 그 파일의 지역 관례를 따르고, 전면적인 구조 정리는 별도 요청으로 처리하는 편이 안전합니다.
 
 ### 출결 모델이 두 갈래로 나뉘어 있음
 
 이 저장소에서 가장 혼동하기 쉬운 지점입니다.
 
-- `src/entities/attendance/model/types.ts`의 `AttendanceStatus`는 `present | late | absent` 세 가지입니다. `App.tsx`, `InputPage`, `DashboardPage`, `ScoresPage`가 이 모델을 사용하고, 세션 식별자는 `sessionKey(week, activity, team)`으로 만든 `"w1|study|A팀"` 형태의 문자열 키입니다.
-- `src/pages/attendance-internal-category/ui/InternalCategoryAttendancePage.tsx`는 **자체적으로** `AttendStatus`(`earlyLeave`, `excusedAbsent`, `remote`, `unexcusedLate`, `unexcusedAbsent`, `unmarked` 포함 9가지)를 정의하고 독립적인 목 데이터로 동작합니다. BASE/ADV/STUDY 세 페이지가 이 컴포넌트를 `category` prop으로 구분해 공유합니다.
+- `src/entities/attendance/model/types.ts`의 `AttendanceStatus`는 `present`, `late`, `absent`, `earlyLeave`, `excusedAbsent`, `remote`, `unexcusedLate`, `unexcusedAbsent`, `unmarked` 9가지입니다. `InputPage`, `StudyInputPage`, `ScoresPage`가 이 모델을 사용하고, 세션 식별자는 `sessionKey(week, activity, team)`으로 만든 `"w1|study|A팀"` 형태의 문자열 키입니다.
+- `src/pages/attendance-internal-category/ui/InternalCategoryAttendancePage.tsx`는 **자체적으로** 같은 9가지 값의 `AttendStatus`를 정의하고, 데이터는 `model/useCategoryAttendanceData.ts`가 API에서 읽습니다. BASE/ADV/STUDY 세 페이지가 이 컴포넌트를 `category` prop으로 구분해 공유합니다.
 
-출결 상태를 다루는 작업을 할 때는 어느 모델에 속한 화면인지 먼저 확인해야 합니다. 두 모델은 서로 연결되어 있지 않습니다.
-
-`src/pages/attendance-internal-legacy/ui/InternalAttendanceManagePage.tsx`는 어디에서도 임포트되지 않는 구버전 화면입니다.
+출결 상태를 다루는 작업을 할 때는 어느 타입을 쓰는 화면인지 먼저 확인해야 합니다. 두 타입은 값이 같지만 따로 정의되어 있습니다.
 
 ## 스타일
 
 Tailwind CSS v4를 `@tailwindcss/vite` 플러그인으로 사용합니다. `postcss.config.mjs`는 의도적으로 빈 설정입니다.
 
-`src/app/styles/index.css`가 `fonts.css` → `tailwind.css` → `theme.css` 순서로 임포트하는 구조이며, `tailwind.css`는 `source(none)`으로 자동 탐색을 끄고 `@source '../../**/*.{js,ts,jsx,tsx}'`로 스캔 범위를 명시합니다. 클래스가 적용되지 않는다면 이 `@source` 범위를 먼저 확인해야 합니다.
+`src/app/styles/index.css`가 `fonts.css` → `tailwind.css` → `theme.css` → `review-design.css`(서류 평가 탭 전용) 순서로 임포트하는 구조이며, `tailwind.css`는 `source(none)`으로 자동 탐색을 끄고 `@source '../../**/*.{js,ts,jsx,tsx}'`로 스캔 범위를 명시합니다. 클래스가 적용되지 않는다면 이 `@source` 범위를 먼저 확인해야 합니다.
 
 관리자 콘솔의 색·모서리·포커스 표시 등 디자인 값은 서류 평가 앱(`frontend_recruiting_admin`) 배포본에 맞춥니다. 표의 글자·행 높이도 서류 평가 표와 같게 맞추고, 표 상자 모양·칸 좌우 여백·출결 상태 글자 색만 화면마다 지금 값을 둡니다(`docs/05-design-system.md` 예외 E4). 모서리는 종류마다 하나로 맞춥니다: 입력칸·버튼·드롭다운은 `rounded-sm`, 표·카드·목록 상자는 `rounded-md`, 팝업 창과 사이드바 메뉴 항목은 `rounded-lg`이고, 서류 평가 탭 전용 조각은 서류 평가 앱 `review-design.css`의 px 값을 그대로 씁니다. 예외와 실제 크기는 `docs/04-code-style.md` 12-1절, 디자인 기준 값은 `docs/05-design-system.md` 6절을 따릅니다.
 
-`theme.css`에 `:root` CSS 변수(shadcn 계열 토큰과 `--sidebar-*`)가 정의되어 있고 `.dark` 블록도 있지만, 다크 모드 토글은 구현되어 있지 않습니다. 서류 평가 앱과 같게 화면은 Tailwind 클래스(`slate-*` 등, `docs/05-design-system.md` 6-3절)를 직접 쓰고, `theme.css` 역할 변수는 서류 평가 앱과 같은 값으로 그대로 둡니다. `--primary`가 `--destructive`와 같은 빨강이라 `bg-primary` 같은 역할 클래스는 새로 쓰지 않습니다(`docs/04-code-style.md` R12-6). `.dark` 블록은 ADOPT-05-06에 따라 지울 대상입니다. 폰트는 Pretendard(`index.html`과 `fonts.css`에서 CDN으로 이중 로드)입니다. design-system에서 받는 것은 `core/` 글꼴뿐이고 `home/` 토큰은 쓰지 않으며, 관리자 디자인 값은 `docs/05-design-system.md` 6절이 정합니다(engineering-playbook 결정 0017). 서류 평가 앱과 다르게 두는 것은 그 절의 예외 표(E1~E7)뿐입니다.
+`theme.css`에 `:root` CSS 변수(shadcn 계열 토큰과 `--sidebar-*`)가 정의되어 있고 `.dark` 블록도 있지만, 다크 모드 토글은 구현되어 있지 않습니다. 서류 평가 앱과 같게 화면은 Tailwind 클래스(`slate-*` 등, `docs/05-design-system.md` 6-3절)를 직접 쓰고, `theme.css` 역할 변수는 서류 평가 앱과 같은 값으로 그대로 둡니다. `--primary`가 `--destructive`와 같은 빨강이라 `bg-primary` 같은 역할 클래스는 새로 쓰지 않습니다(`docs/04-code-style.md` R12-6). `.dark` 블록은 ADOPT-05-06에 따라 지울 대상입니다. 폰트는 Pretendard(`index.html`에서 CDN으로 로드, `fonts.css`는 기본 글꼴·자간 지정)입니다. design-system에서 받는 것은 `core/` 글꼴뿐이고 `home/` 토큰은 쓰지 않으며, 관리자 디자인 값은 `docs/05-design-system.md` 6절이 정합니다(engineering-playbook 결정 0017). 서류 평가 앱과 다르게 두는 것은 그 절의 예외 표(E1~E7)뿐입니다.
 
 ## 참고 문서
 
 설계·스펙·화면 정의 문서는 `docs/`에 있습니다. 어떤 문서가 무엇에 답하는지와 읽는 순서는 `docs/README.md`의 문서 지도를 따릅니다. 메뉴 구조를 바꿀 때는 `docs/ia/01-ia-strategy.md`, 권한을 다룰 때는 `docs/spec/06-system.md`(권한 정본)를 먼저 확인합니다.
-
-`src/imports/pasted_text/`의 설계 근거 문서는 `docs/`로 옮겨졌습니다. `admin-ia.md`는 `docs/ia/02-ia-tree.md`, `admin-ia-strategy.md`는 `docs/ia/01-ia-strategy.md`, `recruitment-dashboard.md`는 `docs/spec/01-attendance-system.md`의 원본입니다. `recruitment-dashboard-1.md`는 `recruitment-dashboard.md`와 같은 파일입니다. 폴더는 Git에 남아 있지만 판단 근거로는 `docs/`의 문서를 씁니다. `guidelines/Guidelines.md`는 Figma가 넣어 둔 빈 템플릿이므로 참고 가치가 없습니다.
 
 ## 브랜치 관례
 

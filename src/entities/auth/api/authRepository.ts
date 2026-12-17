@@ -29,9 +29,6 @@ const SELECT_ADMIN_LOGIN = `
 export const findAdminLogin = (db: Database, username: string): AdminLoginRow | undefined =>
   queryAll<AdminLoginRow>(db, `${SELECT_ADMIN_LOGIN} WHERE a.username = ?`, [username])[0];
 
-export const findAdminLoginById = (db: Database, id: number): AdminLoginRow | undefined =>
-  queryAll<AdminLoginRow>(db, `${SELECT_ADMIN_LOGIN} WHERE a.id = ?`, [id])[0];
-
 /** 로그인 아이디가 이미 있는지. 운영진 계정과 HOST 계정이 같은 admin 표라 한 번만 본다. */
 export const isLoginUsernameTaken = (db: Database, username: string): boolean =>
   queryAll(db, 'SELECT 1 FROM admin WHERE username = ?', [username]).length > 0;

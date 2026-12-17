@@ -145,7 +145,7 @@ GitHub 이슈와 노션 링크는 생성 시 채운다.
 
 ### PLT-SESSION 로그인·토큰·인증 컨텍스트
 
-- 규모 `한 주` · 담당 FE + BE (FE 몫만) · 현재 상태: 목업 (`src/widgets/login-modal/ui/LoginModal.tsx` 하드코딩 로그인)
+- 규모 `한 주` · 담당 FE + BE (FE 몫만) · 현재 상태: 목업 (`src/widgets/login-modal/ui/LoginScreen.tsx`·`LoginForm.tsx` 하드코딩 로그인)
 - **Why:** 모든 실제 API 호출과 권한 판정(SYS-GATE)은 로그인 토큰과 `/me` 응답을 전제로 한다.
 - **What:** 관리자 로그인 API 연동, 액세스 토큰 보관·재발급, `/me` 응답(유효 permission 목록 포함)을 담는 인증 컨텍스트.
 - **제외(BE 몫):** `/me` 응답 확장 (SYS-AUTH 5단계)

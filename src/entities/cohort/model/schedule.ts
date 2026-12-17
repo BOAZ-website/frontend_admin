@@ -2,9 +2,9 @@
 import type { CommonWeek, DateRange, SemesterActivity } from './dto';
 
 /** activityWeekDates의 기본 주차 수. */
-export const ACTIVITY_WEEK_COUNT = 8;
+const ACTIVITY_WEEK_COUNT = 8;
 /** 기간을 정하기 전 BASE·ADV를 미리 보일 주 수: 방학 7주 + 학기 15주. 기간을 정하면 반기 끝까지 센다. */
-export const TERM_WEEK_COUNT = 22;
+const TERM_WEEK_COUNT = 22;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_DAYS = 7;

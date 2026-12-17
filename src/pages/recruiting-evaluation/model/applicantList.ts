@@ -20,7 +20,7 @@ import {
 } from './types';
 
 /** 부문 표시·필터 순서(분석 → 시각화 → 엔지니어링). */
-export const TRACK_ORDER: readonly TrackType[] = ['ANALYSIS', 'VISUALIZATION', 'ENGINEERING'];
+const TRACK_ORDER: readonly TrackType[] = ['ANALYSIS', 'VISUALIZATION', 'ENGINEERING'];
 
 /** 부문 필터 선택지(전체 / 분석 / 시각화 / 엔지니어링). 전체 지원 현황과 합격자 부원 등록이 쓴다. */
 export const TRACK_FILTER_OPTIONS: readonly { value: 'ALL' | TrackType; label: string }[] = [
@@ -205,14 +205,6 @@ export function applicantInfoFields(
     ['제출일', applicant.submitted_at ? dateTimeTextOf(applicant.submitted_at) : '-'],
   ];
 }
-
-/**
- * 평가자별 기록이 하나도 없어 집계가 모두 0인지. 목록에서 "미평가"로 구분한다.
- * shortcut: 목록 응답(REC-ADMIN-14)에 미결(PENDING) 수가 없어 미결만 남긴 지원자도 미평가로 보인다, 응답에 평가 수가 생기면 그 값으로 바꾼다
- */
-export const hasNoEvaluations = (applicant: ApplicantEvaluationDto): boolean =>
-  applicant.pass_count + applicant.hold_count + applicant.fail_count === 0 &&
-  applicant.total_score === 0;
 
 /**
  * 서류 평가 목록의 개인 평가 필터(MY-02). 화면에서 아직 평가하지 않은 것(null)과 미정(PENDING)으로 저장한 것을

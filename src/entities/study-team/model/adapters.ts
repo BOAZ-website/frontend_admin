@@ -32,7 +32,7 @@ export function toStudyTeamInfo(team: TeamDto): StudyTeamInfo {
   };
 }
 
-export function toMember(member: MemberDto): Member {
+function toMember(member: MemberDto): Member {
   return {
     id: member.id,
     userId: member.userId,
@@ -54,15 +54,12 @@ export function splitTeamList(teams: readonly TeamListItemDto[]): {
 }
 
 /** 출결 기록 키. 멘멘 스터디는 "팀원id:멘멘" / "팀원id:친바", 그 외에는 팀원 id. */
-export function memberKeyOf(memberId: string, subType: string): string {
+function memberKeyOf(memberId: string, subType: string): string {
   return subType ? `${memberId}:${subType}` : memberId;
 }
 
 /** 팀 하나의 주차별 출결 응답을 화면의 출결 상태(sessionKey → 기록)로 바꾼다. */
-export function toAttendanceState(
-  teamId: string,
-  sessions: readonly SessionDto[],
-): AttendanceState {
+function toAttendanceState(teamId: string, sessions: readonly SessionDto[]): AttendanceState {
   return Object.fromEntries(
     sessions.map((session) => {
       const statuses: Record<string, AttendanceStatus> = {};

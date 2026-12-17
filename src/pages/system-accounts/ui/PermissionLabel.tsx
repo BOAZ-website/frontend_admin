@@ -4,7 +4,7 @@ import type { PermissionDef } from '@/entities/admin-account/model/permissions';
 import { Tooltip } from '@/shared/ui/Tooltip';
 
 /** 설명이 필요한 곳에만 두는 ⓘ 말풍선. 화면에는 아이콘만 보인다. */
-export function InfoTip({ label, align = 'center' }: { label: string; align?: 'center' | 'end' }) {
+function InfoTip({ label, align = 'center' }: { label: string; align?: 'center' | 'end' }) {
   return (
     <Tooltip label={label} align={align}>
       <span

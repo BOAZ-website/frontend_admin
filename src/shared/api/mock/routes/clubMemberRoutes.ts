@@ -2,9 +2,9 @@
  * 동아리원 관리 API. 동아리원 한 명은 임시 DB users 테이블의 한 행이며,
  * 추가·수정 시 그 기수·부문의 활동 명단(members) 행이 없으면 함께 만든다.
  * 새 기수는 보통 서류 평가의 합격자 부원 등록으로 들어오고, 추가 API는 그 밖의 사람(예: 예전 수료 기수)을 넣을 때 쓴다.
- * 삭제(DELETE)는 행을 지우지 않고 탈동 처리(활동 상태 WITHDRAWN)다. 반기 명단·팀 소속·출결 기록은 그대로 남고,
- * 로그인 계정이 있는 사람(운영진·HOST)과 현재 반기 팀장은 먼저 해지해야 탈동할 수 있다(이미 탈동한 사람은 다시 처리하지 않는다).
- * 탈동은 이 경로로만 한다. 정보 수정(PATCH)으로 활동 상태를 탈동으로 바꾸면 400이다.
+ * 탈동은 정보 수정(PATCH)에서 활동 상태를 WITHDRAWN으로 바꾸는 것이다. 로그인 계정이 있는 사람(운영진·HOST)과
+ * 현재 반기 팀장은 먼저 해지해야 탈동할 수 있다(409).
+ * 삭제(DELETE)는 잘못 등록한 회원을 지우는 soft delete다. 팀에서 활동한 기록이 있거나 계정이 있으면 409다.
  */
 import type { Database } from 'sql.js';
 
@@ -148,7 +148,6 @@ function applyMemberBody(db: Database, base: ClubMember, body: Body): ClubMember
   };
 }
 
-/** 추가 요청을 동아리원 한 명으로 만든다. 활동 상태를 보내지 않으면 활동(ACTIVE)이다. */
 /** 추가할 때의 활동 상태. 없으면 활동기수다. 처음부터 탈동으로 만들 수는 없다. */
 function newMemberStatusOf(body: Body): ClubMember['status'] {
   const status = oneOf(optionalString(body, 'status'), CLUB_MEMBER_STATUSES, 'status') ?? 'ACTIVE';
@@ -162,6 +161,7 @@ function newMemberStatusOf(body: Body): ClubMember['status'] {
   return status;
 }
 
+/** 추가 요청을 동아리원 한 명으로 만든다. 활동 상태를 보내지 않으면 활동(ACTIVE)이다. */
 function newMemberOf(body: Body): ClubMember {
   const term = optionalNumber(body, 'term');
   if (term === undefined || !Number.isInteger(term) || term <= 0) {
@@ -261,7 +261,7 @@ export const clubMemberRoutes: MockRoute[] = [
     method: 'PATCH',
     pattern: '/api/v1/club-members/:memberId',
     summary:
-      '동아리원 정보 수정(보낸 값만 바뀐다). 탈동으로 바꾸면 400 WITHDRAW_BY_DELETE(탈동은 DELETE로만), role은 PRESIDENT이거나 운영진 계정 여부와 맞을 때만 받는다(아니면 400 ROLE_FOLLOWS_OPERATOR)',
+      '동아리원 정보 수정(보낸 값만 바뀐다). 탈동으로 바꿀 때 운영진·HOST 계정이 있거나 현재 반기 팀장이면 409, role은 PRESIDENT이거나 운영진 계정 여부와 맞을 때만 받는다(아니면 400 ROLE_FOLLOWS_OPERATOR)',
     handler: ({ db, params, body }) => {
       const current = findMember(db, params.memberId);
       const member = applyMemberBody(db, current, readBody(body));

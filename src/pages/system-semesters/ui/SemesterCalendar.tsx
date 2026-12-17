@@ -55,15 +55,14 @@ const SESSION_CHIP_BG: Partial<Record<SemesterActivity, string>> = {
   ADV: 'bg-violet-100 text-violet-900',
 };
 
-/** 넓은 달력 한 줄의 가장 작은 높이: 날짜·스터디 띠·칩 2개(약 93px) 아래에 약 12px 여백을 남긴다. 화면이 낮으면 달력 안에서 스크롤된다. */
 /** 날짜에서 n주 뒤(음수면 앞) 날짜. 달 경계 줄도 날짜로 비교해 '반기 전'·'반기 종료'가 빠지지 않게 한다. */
 const weekAfter = (date: string, n: number): string => {
   const day = localDateOfIso(date);
   return isoOfLocalDate(new Date(day.getFullYear(), day.getMonth(), day.getDate() + n * 7));
 };
+/** 넓은 달력 한 줄의 가장 작은 높이: 날짜·스터디 띠·칩 2개(약 93px) 아래에 약 12px 여백을 남긴다. 화면이 낮으면 달력 안에서 스크롤된다. */
 const FLUID_ROW_MIN = '7.5rem';
 
-// 달력 막대 길은 요일 머리 줄(32px) 아래에서 시작한다.
 /** 요일 줄 높이(px, 2rem). 세로 막대를 그 아래에서 시작한다. */
 const WEEKDAY_ROW_PX = 28;
 

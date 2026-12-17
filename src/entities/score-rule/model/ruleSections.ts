@@ -96,7 +96,7 @@ export function formatScore(score: number, suffix = ''): string {
 }
 
 /** 표 한 줄. score가 숫자면 배점(색을 입힌다), 글자면 처리 방식이다. */
-export interface RuleRow {
+interface RuleRow {
   item: string;
   condition: string;
   score: number | string;

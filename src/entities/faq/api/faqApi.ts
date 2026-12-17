@@ -20,7 +20,7 @@ interface Envelope<T> {
 }
 
 /** 카테고리 하나의 FAQ(order_num 순). 백엔드는 category가 필수다. */
-export async function fetchFaqs(category: FaqCategory): Promise<Faq[]> {
+async function fetchFaqs(category: FaqCategory): Promise<Faq[]> {
   const { data } = await api.get<Envelope<Faq[]>>(withQuery(PUBLIC_BASE, { category }));
   return data;
 }

@@ -55,8 +55,7 @@ const TRACK_FILTER_OPTIONS = [
   ...REVIEW_TRACKS.map((track) => ({ value: track, label: getTrackFilterLabel(track) })),
 ];
 
-/** 수정 창의 트랙 선택지. 입력한 수료 기수로 이름을 고른다. */
-/** 편집 창 부문 목록. 후기 기수는 1 이상이라 0은 아직 입력하지 않은 값이다. */
+/** 편집 창 부문 목록. 입력한 수료 기수로 이름을 고른다. 후기 기수는 1 이상이라 0은 아직 입력하지 않은 값이다. */
 const trackSelectOptions = (term: number): { value: ReviewTrack; label: string }[] =>
   REVIEW_TRACKS.map((track) => ({
     value: track,

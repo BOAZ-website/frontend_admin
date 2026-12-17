@@ -19,7 +19,7 @@ import { resolveSemester } from './queries';
 import { ApiError } from './router';
 import { actorOf, hasPermission } from './routes/adminAccountRoutes';
 
-export type EntryAction = 'READ' | 'WRITE';
+type EntryAction = 'READ' | 'WRITE';
 type EntryGroup = 'ADV' | 'STUDY';
 
 const ENTRY_PERMISSIONS: Record<

@@ -10,7 +10,6 @@ interface LoginScreenProps {
 
 /**
  * 로그인 전·로그아웃 뒤의 첫 화면. 팝업이 아니라 화면 전체를 쓰므로 닫을 수 없다.
- * 로그인한 채 다른 계정으로 들어갈 때는 팝업(LoginModal)을 쓴다.
  * 넓은 화면(lg 이상)에서는 화면을 반으로 나눠 왼쪽에 홈페이지 슬로건과 캐릭터를 두고, 좁은 화면에서는 로그인 칸만 둔다.
  */
 export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {

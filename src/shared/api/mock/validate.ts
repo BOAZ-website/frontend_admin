@@ -63,7 +63,7 @@ export function requiredPassword(body: Body, key: string): string {
 }
 
 /** 로그인 아이디 길이 상한(백엔드 컬럼과 같다). */
-export const USERNAME_MAX_LENGTH = 255;
+const USERNAME_MAX_LENGTH = 255;
 
 /**
  * 새로 정하는 로그인 아이디(이미 앞뒤 공백을 지운 값). 글자 종류는 제한하지 않지만 255자를 넘거나

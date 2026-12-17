@@ -79,7 +79,7 @@ export function overridesOf(db: Database, adminId: number): PermissionOverrides 
  * 맡은 그룹의 종류(ADV·STUDY). 그룹이 몇 개든 종류별로 한 번씩만 나온다.
  * 진행 중인 그룹만 센다(설계 4.1). 시작 전·종료된 그룹의 팀장에게는 담당 그룹 권한(_OWN_GROUP_)이 생기지 않는다.
  */
-export function leadershipOf(db: Database, adminId: number): LeadershipGroup[] {
+function leadershipOf(db: Database, adminId: number): LeadershipGroup[] {
   const states = groupStates(db);
   const types = queryAll<{ group_id: string; group_type: LeadershipGroup }>(
     db,
@@ -122,7 +122,7 @@ export function toAdminAccount(db: Database, row: AdminRow): AdminAccount {
   };
 }
 
-export const nowText = (): string => localDateTime();
+const nowText = (): string => localDateTime();
 
 export function insertAdmin(
   db: Database,

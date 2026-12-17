@@ -9,7 +9,6 @@ import {
   type BaseTrackCreateResponse,
   type CreateAdvTeamRequest,
   type CreateBaseTrackRequest,
-  type CreateStudyRequest,
   type RemoveTeamMemberResponse,
   TEAM_API_PATHS,
   type TeamDetailResponse,
@@ -35,11 +34,6 @@ export function fetchTeamDetail(
   weekNum?: number,
 ): Promise<TeamDetailResponse> {
   return api.get(withQuery(teamPath(group, teamId), { weekNum }));
-}
-
-/** 스터디 생성(유형·부문·팀장·팀원 + 1~8주차 미정 출결 + 주차 날짜). */
-export function createStudy(request: CreateStudyRequest): Promise<TeamDetailResponse> {
-  return api.post(TEAM_API_PATHS.STUDY, request);
 }
 
 /** ADV 팀 생성(기수 생략 시 다음 기수, 부문별 다음 번호 팀). */

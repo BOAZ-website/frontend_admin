@@ -6,7 +6,7 @@
  */
 import { ApiError, type HttpMethod } from './apiError';
 
-export { ApiError, type HttpMethod };
+export { ApiError };
 
 const REQUEST_TIMEOUT_MS = 10_000;
 /** 파일을 올리는 요청(FormData)의 제한 시간. 5MB 이미지는 느린 망에서 10초를 넘기므로 길게 둔다. */
@@ -97,7 +97,7 @@ export function holdMockRequests(ready: Promise<unknown>): void {
   mockApiReady = ready.catch(() => undefined);
 }
 
-export async function apiRequest<T = unknown>(request: ApiRequest): Promise<T> {
+async function apiRequest<T = unknown>(request: ApiRequest): Promise<T> {
   const baseUrl = apiBaseUrl();
   if (!baseUrl && !shouldUseMockApi()) {
     throw new ApiError(

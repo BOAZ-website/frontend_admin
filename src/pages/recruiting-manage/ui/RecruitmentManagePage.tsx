@@ -24,7 +24,7 @@ type RecruitingTab = 'posts' | 'questions' | 'preview' | 'csv' | 'notifications'
 const TRACKS = ['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as const satisfies readonly TrackType[];
 
 // 지원서 CSV 추출(REC-CSV)은 백엔드가 파일을 돌려주지 않아 아직 고정 예시 지원자로 동작한다(#90 범위 밖).
-export interface LocalApplicant {
+interface LocalApplicant {
   id: number;
   term: number;
   status: 'DRAFT' | 'SUBMITTED';

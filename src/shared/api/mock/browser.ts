@@ -11,7 +11,7 @@ import { handleMockRequest } from './requestHandler';
 const PING_PATH = '/api/v1/__mock-ping';
 const PING_TIMEOUT_MS = 2000;
 
-export const worker = setupWorker(
+const worker = setupWorker(
   http.get(PING_PATH, () => new HttpResponse(null, { status: 204 })),
   http.all('/api/v1/*', ({ request }) => handleMockRequest(request, mockRequest)),
 );

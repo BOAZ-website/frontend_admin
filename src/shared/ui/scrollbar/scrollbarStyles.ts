@@ -4,7 +4,7 @@
  */
 
 /** 막대 색: slate-200(#e2e8f0). 반기 관리 캘린더에서 정한 연한 회색이다. */
-export const SCROLLBAR_THUMB_COLOR = 'bg-slate-200';
+const SCROLLBAR_THUMB_COLOR = 'bg-slate-200';
 
 /** 막대 두께(px). */
 export const SCROLLBAR_THUMB_PX = 7;

@@ -263,7 +263,7 @@ export const BASE_SET_RULES: readonly BaseSetRule[] = [
  * (role, teamName)의 기본 권한 세트 키. 조회 순서는 명시 키 → 역할 폴백 → 없음(null, 권한 0)이다.
  * 규칙을 인자로 받아, 화면은 API로 받은 규칙으로 같은 계산을 한다.
  */
-export const resolveBaseSetKey = (
+const resolveBaseSetKey = (
   rules: readonly BaseSetRule[],
   role: string,
   teamName: string,

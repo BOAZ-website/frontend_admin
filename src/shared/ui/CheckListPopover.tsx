@@ -3,7 +3,7 @@ import * as Popover from '@radix-ui/react-popover';
 import * as Checkbox from '@radix-ui/react-checkbox';
 import { Check } from 'lucide-react';
 
-export interface CheckListOption {
+interface CheckListOption {
   value: string;
   /** 줄에 보일 내용. 화면 낭독기에만 읽힐 설명은 sr-only로 함께 넣는다. */
   label: ReactNode;

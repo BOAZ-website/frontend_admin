@@ -65,7 +65,7 @@ export function statusColumnsOf(
 }
 
 /** 한 참가자가 기록하는 출결 열. 컨퍼런스 외부 참석자는 1차·2차를 나누지 않는다. */
-export function statusColumnsOfAttendee(
+function statusColumnsOfAttendee(
   event: EventColumnSource,
   attendee: Pick<AttendeeRecord, 'isExternal'>,
 ): StatusColumn[] {
