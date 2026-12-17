@@ -17,6 +17,7 @@ import {
   isStudyAttended,
   STUDY_CHINBA_POINTS,
   STUDY_MIN_SESSIONS,
+  isStudyPeriodEnded,
   studyResultOf,
   studyResultPoints,
   studyRuleValue,
@@ -32,6 +33,8 @@ import { listTeams, loadSessions, resolveSemester, STUDY_PERIODS, type TeamDto }
 import { ApiError, type MockRoute } from '../router';
 import { oneOf } from '../validate';
 import { listScoreRules } from './scoreRuleRoutes';
+import { studyGroupScoresByUser } from './seasonScoreRoutes';
+import { studyGroupIdOf } from '../studyStorage';
 
 interface GroupMemberRow extends Record<string, unknown> {
   id: string;
@@ -49,22 +52,42 @@ interface MemberInfo {
   track: Track;
 }
 
+/** 이 스터디의 운영 기간이 끝났는지(ATT-72). 반기·기간 정보가 없으면 끝나지 않은 것으로 본다. */
+function isTeamPeriodEnded(db: Database, team: TeamDto): boolean {
+  const periodType = team.period === '학기' ? 'SEMESTER' : 'VACATION';
+  const row = queryAll<{ semester_study_start_on: string | null; end_date: string }>(
+    db,
+    `SELECT s.semester_study_start_on, p.end_date
+       FROM activity_season s JOIN season_period p ON p.activity_season_id = s.id
+      WHERE s.id = ? AND p.period_type = ?`,
+    [team.cohort, periodType],
+  )[0];
+  if (!row) return false;
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+  return isStudyPeriodEnded(periodType, row.semester_study_start_on, row.end_date, today);
+}
+
 export function groupScores(
   db: Database,
   team: TeamDto,
   rule: ScoreRule,
-  isFinal: boolean,
+  isSeasonFinal: boolean,
 ): { member: MemberInfo; group: StudyScoreGroupDto }[] {
-  const planned =
-    queryAll<{ planned_sessions: number | null }>(
-      db,
-      'SELECT planned_sessions FROM teams WHERE id = ?',
-      [team.id],
-    )[0]?.planned_sessions ?? STUDY_MIN_SESSIONS[team.period];
-  // shortcut: 임시 DB는 회차를 주차 출석부로 기록하므로 진행한 주차를 순서대로 1회차부터 센다. 회차 API(#176)가 생기면 study_round로 바꾼다.
-  const sessions = loadSessions(db, team.id)
-    .filter((session) => session.weekStatus !== 'UPCOMING')
-    .slice(0, planned);
+  // 반기 종료가 아니라 스터디 운영 기간 종료로 최종 판정한다(ATT-72).
+  const isFinal = isSeasonFinal || isTeamPeriodEnded(db, team);
+  const planned = team.plannedSessions ?? STUDY_MIN_SESSIONS[team.period];
+  // ponytail: 주차 출석부의 기간 내 번호를 쓴다. ATT-48 연결 시 그룹의 회차 번호로 바꾼다.
+  const weekOffset = team.period === '학기' ? 8 : 0;
+  const sessions = new Map(
+    loadSessions(db, team.id)
+      .filter(
+        (session) =>
+          session.period === team.period &&
+          session.weekStatus !== 'UPCOMING' &&
+          session.weekNum - weekOffset <= planned,
+      )
+      .map((session) => [session.weekNum - weekOffset, session]),
+  );
   const isMentoring = team.kind === 'MENTORING';
   const members = queryAll<GroupMemberRow>(
     db,
@@ -78,25 +101,37 @@ export function groupScores(
     [team.id],
   );
 
+  const storedGroupId = studyGroupIdOf(db, team.id);
+  const storedScores =
+    storedGroupId === undefined
+      ? null
+      : studyGroupScoresByUser(db, team.cohort, storedGroupId, rule, isSeasonFinal);
+
   return members.map((member) => {
-    const statusOf = (index: number, subType: '' | '멘멘' | '친바') =>
-      sessions[index]?.records.find(
-        (record) => record.memberId === member.id && record.subType === subType,
-      )?.status ?? null;
+    const statusOf = (round: number, subType: '' | '멘멘' | '친바') =>
+      sessions
+        .get(round)
+        ?.records.find((record) => record.memberId === member.id && record.subType === subType)
+        ?.status ?? null;
     const rounds = Array.from({ length: planned }, (_, index) =>
-      index < sessions.length ? (statusOf(index, isMentoring ? '멘멘' : '') ?? 'unmarked') : null,
+      sessions.has(index + 1)
+        ? (statusOf(index + 1, isMentoring ? '멘멘' : '') ?? 'unmarked')
+        : null,
     );
     const presentCount = rounds.filter(isStudyAttended).length;
     const absentCount = isFinal
       ? Math.max(0, planned - presentCount)
-      : sessions.length - presentCount;
+      : sessions.size - presentCount;
     const chinbaPresentCount = isMentoring
-      ? sessions.filter((_, index) => statusOf(index, '친바') === 'present').length
+      ? [...sessions.keys()].filter((round) => statusOf(round, '친바') === 'present').length
       : null;
     const chinbaPoints =
       chinbaPresentCount === null ? null : chinbaPresentCount * STUDY_CHINBA_POINTS;
-    const studyResult = studyResultOf(presentCount, planned, sessions.length, isFinal);
-    const points = studyResultPoints(rule, studyResult);
+    const stored = storedScores?.get(member.user_id);
+    // 새 출결 저장소에 그룹이 있으면 그 판정(반기 점수 집계와 같은 계산)을 쓴다.
+    const studyResult =
+      stored?.study_result ?? studyResultOf(presentCount, planned, sessions.size, isFinal);
+    const points = stored ? stored.points : studyResultPoints(rule, studyResult);
     const isLeader = team.leaderId === member.user_id;
     const leaderBonus = isLeader ? studyRuleValue(rule, 'studyLeaderBonus') : 0;
 
@@ -105,22 +140,23 @@ export function groupScores(
       group: {
         groupId: team.id,
         name: team.teamName,
-        studyKind: team.kind,
+        study_kind: isMentoring ? 'MENMEN' : 'GENERAL',
         track: team.track as Track,
         plannedSessions: planned,
-        confirmedRoundCount: sessions.length,
-        presentCount,
-        absentCount,
-        attendanceRate: (presentCount / planned) * 100,
+        confirmedRoundCount: stored?.confirmed_round_count ?? sessions.size,
+        presentCount: stored?.present_count ?? presentCount,
+        absentCount: stored?.absent_count ?? absentCount,
+        attendanceRate: stored?.attendance_rate ?? (presentCount / planned) * 100,
         studyResult,
         points,
-        chinbaPresentCount,
-        chinbaPoints,
+        chinbaPresentCount: stored ? stored.chinba_present_count : chinbaPresentCount,
+        chinbaPoints: stored ? stored.chinba_points : chinbaPoints,
         isLeader,
         leaderBonus,
         isMentor: member.is_mentor === 1,
         rounds,
-        totalScore: (points ?? 0) + (chinbaPoints ?? 0) + leaderBonus,
+        totalScore:
+          (points ?? 0) + ((stored ? stored.chinba_points : chinbaPoints) ?? 0) + leaderBonus,
       },
     };
   });
@@ -128,7 +164,7 @@ export function groupScores(
 
 /**
  * 반기(와 기간)의 회원별 스터디 점수. 점수 현황 API와 출결 점수 집계·점수표 API가 같이 쓴다(점수가 화면마다 달라지지 않게).
- * period를 빼면 방학·학기 스터디를 모두 센다.
+ * period를 빼면 방학·학기 스터디를 모두 세고 반기 감점을 적용한다.
  */
 export function studyScoreSummary(
   db: Database,
@@ -179,7 +215,7 @@ export function studyScoreSummary(
           (group) => group.studyResult === 'PERFECT' || group.studyResult === 'COMPLETE',
         );
         const noneCompletedPenalty =
-          isFinal && row.studyStatus === 'ASSIGNED' && !hasCompleted
+          period === undefined && isFinal && row.studyStatus === 'ASSIGNED' && !hasCompleted
             ? studyRuleValue(rule, 'studyNoneCompletedPenalty')
             : 0;
         return {

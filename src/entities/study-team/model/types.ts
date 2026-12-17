@@ -25,6 +25,7 @@ export interface StudyTeamInfo {
   track?: string;
   description?: string;
   createdAt: string;
+  plannedSessions?: number | null;
   /** 활동 기수. 없으면 기본(현재) 기수로 본다. */
   cohort?: number;
 }

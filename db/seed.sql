@@ -1865,3 +1865,13 @@ INSERT OR IGNORE INTO member_enrollment (member_id, activity_season_id, season_r
 SELECT u.id, s.id, CASE WHEN u.term = s.base_term THEN 'BASE' ELSE 'ADV' END
   FROM activity_season s JOIN users u ON u.term IN (s.base_term, s.adv_term)
  WHERE s.status IN ('DRAFT', 'ACTIVE') AND u.club_status = 'ACTIVE' AND u.deleted_at IS NULL;
+
+-- 스터디 계획 회차 예시. 기간 최소(방학 7, 학기 10) 이상에서 스터디마다 다르게 둔다.
+-- 27기 방학 스터디는 모든 회차 확정이 끝난 예시라 7회차 그대로 둔다.
+UPDATE teams SET planned_sessions = CASE id
+    WHEN 'study_c' THEN 16
+    WHEN 'study_d' THEN 12
+    WHEN 'study_26b' THEN 14
+    WHEN 'study_26c' THEN 10
+  END
+WHERE kind = 'GENERAL' AND id IN ('study_c', 'study_d', 'study_26b', 'study_26c');

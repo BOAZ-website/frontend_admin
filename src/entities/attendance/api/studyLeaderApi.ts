@@ -1,0 +1,94 @@
+import { api } from '@/shared/api/client';
+
+const groupsPath = '/api/v1/admin/attendance/leader/groups';
+type StudyKind = 'MENMEN' | 'GENERAL';
+type Scope = 'VACATION' | 'SEMESTER';
+export type StudyEntryRow = 'MENMEN' | 'CHINBA' | 'GENERAL';
+export type StudyEntryStatus = 'PRESENT' | 'ABSENT_STUDY';
+
+export interface LeaderStudyGroup {
+  group_id: number;
+  name: string;
+  group_type: 'STUDY';
+  study_kind: StudyKind;
+  planned_sessions: number;
+  period_type: Scope;
+  season: { season_id: number; name: string };
+  suggested_round_no: number | null;
+}
+
+interface LeaderAdvGroup {
+  group_type: 'ADV_TEAM';
+}
+
+interface StudySubmissionItem {
+  enrollment_id: number;
+  study_row: StudyEntryRow;
+  status: StudyEntryStatus;
+}
+
+interface StudyEvidence {
+  evidence_id: number;
+  content_type: string;
+  url: string;
+}
+
+export interface LeaderStudyRound {
+  group: {
+    group_id: number;
+    name: string;
+    study_kind: StudyKind;
+    planned_sessions: number;
+  };
+  round_no: number;
+  suggested_held_on: string | null;
+  can_submit: boolean;
+  blocked_reason: string | null;
+  allowed_statuses: StudyEntryStatus[];
+  pdf_required: boolean;
+  submission: { version: number | null; status: 'PENDING' | 'CONFIRMED' | null };
+  members: {
+    enrollment_id: number;
+    name: string;
+    name_suffix: string | null;
+    term: number;
+    study_rows: StudyEntryRow[];
+    items: Pick<StudySubmissionItem, 'study_row' | 'status'>[];
+    present_count: number;
+  }[];
+  evidences: { photo: StudyEvidence | null; pdf: StudyEvidence | null };
+}
+
+export async function fetchLeaderStudyGroups(): Promise<LeaderStudyGroup[]> {
+  const { data } = await api.get<{ data: (LeaderStudyGroup | LeaderAdvGroup)[] }>(groupsPath);
+  return data.filter((group): group is LeaderStudyGroup => group.group_type === 'STUDY');
+}
+
+const submissionPath = (groupId: number, roundNo: number) =>
+  `${groupsPath}/${groupId}/rounds/${roundNo}/submission`;
+
+export async function fetchLeaderStudyRound(
+  groupId: number,
+  roundNo: number,
+): Promise<LeaderStudyRound> {
+  const { data } = await api.get<{ data: LeaderStudyRound }>(submissionPath(groupId, roundNo));
+  return data;
+}
+
+export async function submitLeaderStudyRound(
+  groupId: number,
+  roundNo: number,
+  input: {
+    version: number | null;
+    held_on?: string;
+    items: StudySubmissionItem[];
+  },
+  photo: File | null,
+  pdf: File | null,
+): Promise<void> {
+  const body = new FormData();
+  body.append('data', new Blob([JSON.stringify(input)], { type: 'application/json' }));
+  if (photo) body.append('photo', photo);
+  if (pdf) body.append('pdf', pdf);
+  await api.put(submissionPath(groupId, roundNo), body);
+}

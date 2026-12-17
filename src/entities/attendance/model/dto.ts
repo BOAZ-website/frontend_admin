@@ -3,6 +3,7 @@
  */
 import type { SemesterDto, SemesterWeekDto } from '@/entities/cohort/model/dto';
 import type { StudyKind, StudyPeriod, TeamGroup } from '@/entities/study-team/model/dto';
+import type { GroupStudyKind } from '@/entities/study-team/model/groupDto';
 import type { Track } from '@/entities/track/model/track';
 
 import type { StudyResult } from '@/entities/score-rule/model/studyScore';
@@ -117,6 +118,10 @@ export interface MemberScoreDto {
   isLeader: boolean;
   weeks: { weekNum: number; status: AttendanceStatus; points: number }[];
   attendedCount: number;
+  /** 스터디만. 이 줄에 배정된 판정 점수·친바 가점·팀장 가점. */
+  points?: number | null;
+  chinba_points?: number | null;
+  leader_bonus?: number;
   totalScore: number;
 }
 
@@ -178,6 +183,12 @@ export interface ScoreSheetMemberDto {
   advStudyScore: number;
   confScore: number;
   advMidScore: number;
+  /** 학기 주차만 집계한 감점. */
+  termAttendance?: {
+    lateDeduction: number;
+    earlyLeaveDeduction: number;
+    absentDeduction: number;
+  };
   termSessionScore: number;
   finalTaskScore: number;
   termStudyScore: number;
@@ -209,7 +220,7 @@ export interface ScoreSheetResponse {
 export interface StudyScoreGroupDto {
   groupId: string;
   name: string;
-  studyKind: StudyKind;
+  study_kind: GroupStudyKind;
   track: Track;
   plannedSessions: number;
   /** 진행했거나 진행 중인 회차 수(공식 인정 회차). */
@@ -226,7 +237,7 @@ export interface StudyScoreGroupDto {
   chinbaPoints: number | null;
   isLeader: boolean;
   leaderBonus: number;
-  isMentor: boolean;
+  isMentor?: boolean;
   /** 1~plannedSessions 회차의 출결. 아직 진행하지 않은 회차는 null. */
   rounds: (AttendanceStatus | null)[];
   /** 판정 점수 + 친바 점수 + 팀장 가점. */

@@ -47,6 +47,7 @@ import {
 } from '../seasonQueries';
 import { semesterRecordCounts, voidImpactOf } from '../semesterOps';
 import { type Body, readBody } from '../validate';
+import { freezeSeasonScores } from './seasonScoreRoutes';
 
 const BASE = '/api/v1/admin/attendance';
 const NAME_PATTERN = /^\d{2}-[12]$/;
@@ -1039,15 +1040,15 @@ export const seasonRoutes: MockRoute[] = [
         "UPDATE activity_season SET status = 'ARCHIVED', updated_at = datetime('now') WHERE id = ?",
         [id],
       );
+      const snapshotCount = freezeSeasonScores(db, id);
       execute(db, 'DELETE FROM admin_group_leader');
       const removed = cleanupHostAccounts(db);
       return ok({
         id,
         name: row.name,
         status: 'ARCHIVED',
-        // shortcut: 임시 DB는 점수 고정본을 만들지 않는다.
-        snapshot_count: 0,
-        scored_enrollment_count: enrollmentsOf(db, id).length,
+        snapshot_count: snapshotCount,
+        scored_enrollment_count: snapshotCount / 9,
         removed_host_account_count: removed.length,
       });
     },

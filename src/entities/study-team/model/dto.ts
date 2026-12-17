@@ -33,6 +33,7 @@ export interface TeamDto {
   schedule: string;
   description: string;
   createdAt: string;
+  plannedSessions?: number | null;
 }
 
 export interface MemberDto {

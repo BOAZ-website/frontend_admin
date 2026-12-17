@@ -1,0 +1,108 @@
+import { api } from '@/shared/api/client';
+
+export type StudyRow = 'MENMEN' | 'CHINBA' | 'GENERAL';
+export type StudyStatus = 'PRESENT' | 'ABSENT_STUDY';
+
+export interface StudyCell {
+  enrollment_id: number;
+  study_row: StudyRow;
+  record: { record_id: number; status: StudyStatus; version: number } | null;
+  reason: string | null;
+  effective_status: StudyStatus | null;
+}
+
+export interface StudySheetRound {
+  round_no: number;
+  held_on: string | null;
+  can_direct_edit: boolean;
+  is_closed: boolean;
+  display_status: string;
+  submission: { submission_id: number | null };
+  cells: StudyCell[];
+}
+
+export interface StudySheetMember {
+  enrollment_id: number;
+  member_id: number;
+  name: string;
+  term: number;
+}
+
+export interface StudySheet {
+  allowed_statuses: StudyStatus[];
+  /** 이 스터디의 구성원. 출결표 행은 이 명단으로 그린다. */
+  members: StudySheetMember[];
+  rounds: StudySheetRound[];
+  pending_submissions: {
+    submission_id: number;
+    round_no: number;
+    version: number;
+    submitted_at: string;
+    submitted_by: { admin_id: number; name: string };
+  }[];
+}
+
+/** ATT-49 회차 하나. 회차 버튼의 상태를 정한다. */
+export interface StudyRoundItem {
+  round_no: number;
+  study_round_id: number | null;
+  held_on: string | null;
+  week: { week_id: number; week_no: number; activity_week_no: number | null } | null;
+  is_closed: boolean;
+  display_status:
+    'PLANNED' | 'NOT_SUBMITTED' | 'PENDING' | 'CONFIRMED' | 'DIRECT_COMPLETED' | 'DIRECT_PARTIAL';
+  submission: {
+    submission_id: number | null;
+    status: 'PENDING' | 'CONFIRMED' | null;
+    version: number | null;
+  };
+}
+
+/** ATT-49 응답. */
+export interface StudyRoundList {
+  group_id: number;
+  study_kind: 'MENMEN' | 'GENERAL';
+  period_type: 'VACATION' | 'SEMESTER';
+  summary: { planned_sessions: number; confirmed_round_count: number };
+  rounds: StudyRoundItem[];
+}
+
+const BASE = '/api/v1/admin/attendance';
+
+export async function fetchStudySheet(groupId: number): Promise<StudySheet> {
+  const response = await api.get<{ data: StudySheet }>(`${BASE}/study/groups/${groupId}/sheet`);
+  return response.data;
+}
+
+/** 스터디 회차 목록(ATT-49). 회차 버튼과 회차별 상태를 그린다. */
+export async function fetchStudyRounds(groupId: number): Promise<StudyRoundList> {
+  const response = await api.get<{ data: StudyRoundList }>(
+    `${BASE}/study/groups/${groupId}/rounds`,
+  );
+  return response.data;
+}
+
+export async function saveStudyCell(request: {
+  group_id: number;
+  round_no: number;
+  study_row: StudyRow;
+  held_on?: string;
+  cells: {
+    enrollment_id: number;
+    status: StudyStatus | null;
+    version: number | null;
+    reason?: string;
+  }[];
+}): Promise<void> {
+  const { data } = await api.put<{
+    data: { results: { result: string; error_code: string | null }[] };
+  }>(`${BASE}/study/records`, request);
+  const failure = data.results.find(({ result }) => result === 'CONFLICT' || result === 'INVALID');
+  if (failure) {
+    throw new Error(
+      failure.result === 'CONFLICT'
+        ? '다른 운영진이 먼저 출결을 변경했습니다. 최신 출결을 다시 불러옵니다.'
+        : `출결을 저장하지 못했습니다. (${failure.error_code ?? 'INVALID_INPUT_VALUE'})`,
+    );
+  }
+}

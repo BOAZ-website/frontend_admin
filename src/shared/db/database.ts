@@ -40,7 +40,11 @@ export function getDatabase(): Promise<Database> {
           const { default: devSeedSql } = await import('../../../db/seed-dev.sql?raw');
 
           db.run(devSeedSql);
+          const { seedStudySubmissions } = await import('../api/mock/studyStorage');
+          seedStudySubmissions(db);
         }
+        const { seedArchivedSeasonScores } = await import('../api/mock/routes/seasonScoreRoutes');
+        seedArchivedSeasonScores(db);
 
         return db;
       })
