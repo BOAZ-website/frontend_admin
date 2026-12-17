@@ -10,7 +10,6 @@ import {
   ChevronRight,
   Info,
   Lock,
-  Plus,
   Download,
   Edit3,
   GripVertical,
@@ -50,6 +49,7 @@ import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { FieldError } from '@/shared/ui/field/FieldError';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { CreateButton } from '@/shared/ui/CreateButton';
+import { PILL_OUTLINE } from '@/shared/ui/systemStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { ColumnResizeHandle } from '@/shared/ui/table/ColumnResizeHandle';
@@ -128,13 +128,6 @@ import { withoutKeys } from '@/shared/lib/object';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 
 // ─── 그룹 계정 관리 화면(HostsPage)과 같은 버튼·입력칸·표 스타일 ───
-/** 부문 필터처럼 여러 값 중 하나를 고르는 묶음 버튼. */
-const SEGMENT_WRAP =
-  'flex items-center gap-1.5 p-1 rounded-sm bg-slate-100 border border-slate-200/80';
-const segmentItemClass = (isActive: boolean) =>
-  `px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-    isActive ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'
-  }`;
 /** 팝업 제목 옆 닫기 버튼. */
 const MODAL_CLOSE_BTN =
   'p-1.5 rounded-sm text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer';
@@ -889,6 +882,14 @@ export function EventAttendanceManagePage({
     isExternalSheet || !termFilterOptions.some((option) => option.value === termFilter)
       ? 'ALL'
       : termFilter;
+  /** 부문 필터. 컨퍼런스는 외부 참석자를 시트로 나누므로 '외부'가 없다. 여러 기수 참가자를 함께 거르므로 부문 이름에 기수를 붙이지 않는다. */
+  const categoryFilterOptions: readonly FilterDropdownOption<typeof attendeeCategoryFilter>[] = [
+    { value: 'ALL', label: '전체' },
+    { value: 'ANALYSIS', label: getTrackFilterLabel('ANALYSIS') },
+    { value: 'VISUALIZATION', label: getTrackFilterLabel('VISUALIZATION') },
+    { value: 'ENGINEERING', label: getTrackFilterLabel('ENGINEERING') },
+    ...(isConferenceEvent ? [] : [{ value: 'EXTERNAL' as const, label: '외부' }]),
+  ];
   const activeCategoryFilter =
     isExternalSheet || (isConferenceEvent && attendeeCategoryFilter === 'EXTERNAL')
       ? 'ALL'
@@ -2344,128 +2345,89 @@ export function EventAttendanceManagePage({
                 </div>
               </>
             )}
-          </div>
 
-          {/* Filter Toolbar */}
-          <div className="flex items-center justify-between flex-wrap gap-2 pt-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* 기수 드롭다운 (API 연동 드롭다운). 외부 참석자 시트는 기수를 받지 않는다. */}
-              {!isExternalSheet && (
-                <FilterDropdown
-                  ariaLabel="기수 필터"
-                  title="기수"
-                  value={activeTermFilter}
-                  options={termFilterOptions}
-                  onChange={(next) => {
-                    setTermFilter(next);
-                    setFocusedIndex(0);
-                  }}
-                />
-              )}
+            {/* 생성·편집 버튼: 다른 탭처럼 통계 줄 오른쪽 끝에 둔다. */}
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              {/* 참가자 추가 버튼(현장에서 명단에 없는 사람을 한 명씩 추가). 다른 탭의 생성 버튼과 같은 알약 버튼이다. */}
+              <CreateButton
+                label="참가자"
+                aria-label="참가자 추가"
+                onClick={() => {
+                  // 외부 참석자는 컨퍼런스만 받는다. 컨퍼런스는 보고 있는 시트에 맞춰 정해 둔다.
+                  setQuickAdd((prev) => ({ ...prev, isExternal: isExternalSheet }));
+                  setHasTriedQuickAdd(false);
+                  setShowQuickAddDrawer(true);
+                }}
+              />
 
-              {/* 출결 상태 필터 드롭다운 (기수 바로 옆 배치). 출결 열이 없는 기타 방식에는 없다. */}
-              {hasStatusColumns && (
-                <FilterDropdown
-                  ariaLabel="출결 필터"
-                  title="출결"
-                  value={activeStatusFilter}
-                  options={attendStatusFilterOptions}
-                  onChange={(next) => {
-                    setAttendStatusFilter(next);
-                    setFocusedIndex(0);
-                  }}
-                />
-              )}
-
-              {/* 트랙 및 구분 필터 캡슐. 컨퍼런스는 외부 참석자를 시트로 나누므로 '외부'가 없고, 외부 참석자 시트에는 부문이 없다. */}
-              {!isExternalSheet && (
-                <div className={SEGMENT_WRAP}>
-                  {(isConferenceEvent
-                    ? (['ALL', 'ANALYSIS', 'VISUALIZATION', 'ENGINEERING'] as const)
-                    : (['ALL', 'ANALYSIS', 'VISUALIZATION', 'ENGINEERING', 'EXTERNAL'] as const)
-                  ).map((cat) => {
-                    const labelMap: Record<string, string> = {
-                      ALL: '전체',
-                      // 여러 기수 참가자를 함께 거르므로 분석은 기수와 상관없이 "AI"다.
-                      ANALYSIS: getTrackFilterLabel('ANALYSIS'),
-                      VISUALIZATION: getTrackFilterLabel('VISUALIZATION'),
-                      // 버튼 칸이 좁아 엔지니어링은 줄여 쓴다(출결 화면 필터와 같은 약칭).
-                      ENGINEERING: '엔지',
-                      EXTERNAL: '외부',
-                    };
-                    return (
-                      <button
-                        key={cat}
-                        onClick={() => {
-                          setAttendeeCategoryFilter(cat);
-                          setFocusedIndex(0);
-                        }}
-                        type="button"
-                        className={segmentItemClass(attendeeCategoryFilter === cat)}
-                      >
-                        {labelMap[cat]}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* 참가자 추가 버튼(현장에서 명단에 없는 사람을 한 명씩 추가). 옆의 연필 버튼과 같은 아이콘 버튼이다. */}
-              <Tooltip label="참가자 추가">
+              {/* 수정 모드 전환 버튼. 평소 '편집', 수정 중 '적용'(두 글자라 상태가 바뀌어도 너비가 같다). */}
+              {/* 기타 방식은 칸을 눌러 바로 입력하므로 일괄 수정이 없다. */}
+              {!usesFreeformColumns(eventFormat) && (
                 <button
                   type="button"
                   onClick={() => {
-                    // 외부 참석자는 컨퍼런스만 받는다. 컨퍼런스는 보고 있는 시트에 맞춰 정해 둔다.
-                    setQuickAdd((prev) => ({ ...prev, isExternal: isExternalSheet }));
-                    setHasTriedQuickAdd(false);
-                    setShowQuickAddDrawer(true);
+                    toggleTableEditMode();
                   }}
-                  aria-label="참가자 추가"
-                  className="inline-flex size-9 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800"
+                  aria-pressed={isTableEditMode}
+                  className={PILL_OUTLINE}
                 >
-                  <Plus size={16} strokeWidth={2.25} aria-hidden="true" />
+                  {isTableEditMode ? '적용' : '편집'}
                 </button>
-              </Tooltip>
-
-              {/* 수정 모드 전환 버튼 (고정 너비/높이로 상태 전환 시 크기 완벽 일치) */}
-              {/* 기타 방식은 칸을 눌러 바로 입력하므로 일괄 수정이 없다. */}
-              {!usesFreeformColumns(eventFormat) && (
-                <Tooltip label={isTableEditMode ? '적용' : '전체 수정'}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      toggleTableEditMode();
-                    }}
-                    aria-pressed={isTableEditMode}
-                    // 아이콘만 있는 버튼: 평소에는 연필(전체 수정), 수정 중에는 체크(적용).
-                    // 마우스를 올리면 하는 일이 바로 글자로 뜬다. 두 상태의 크기는 같다.
-                    aria-label={isTableEditMode ? '적용' : '전체 수정'}
-                    className={`inline-flex size-9 cursor-pointer items-center justify-center rounded-sm transition-colors ${
-                      isTableEditMode
-                        ? 'bg-slate-100 text-slate-800 hover:bg-slate-200/70'
-                        : 'text-slate-400 hover:bg-slate-100 hover:text-slate-800'
-                    }`}
-                  >
-                    {isTableEditMode ? (
-                      <Check size={15} strokeWidth={2} aria-hidden="true" />
-                    ) : (
-                      <Edit3 size={14} aria-hidden="true" />
-                    )}
-                  </button>
-                </Tooltip>
               )}
+            </div>
+          </div>
 
-              <SearchInput
-                ariaLabel="참가자 검색"
-                value={attendeeSearch}
-                onChange={(value) => {
-                  setAttendeeSearch(value);
+          {/* 필터 줄: 필터와 검색칸을 표 바로 위 오른쪽에 모은다. */}
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+            {/* 기수 드롭다운 (API 연동 드롭다운). 외부 참석자 시트는 기수를 받지 않는다. */}
+            {!isExternalSheet && (
+              <FilterDropdown
+                ariaLabel="기수 필터"
+                title="기수"
+                value={activeTermFilter}
+                options={termFilterOptions}
+                onChange={(next) => {
+                  setTermFilter(next);
                   setFocusedIndex(0);
                 }}
               />
-            </div>
+            )}
+
+            {/* 출결 상태 필터 드롭다운 (기수 바로 옆 배치). 출결 열이 없는 기타 방식에는 없다. */}
+            {hasStatusColumns && (
+              <FilterDropdown
+                ariaLabel="출결 필터"
+                title="출결"
+                value={activeStatusFilter}
+                options={attendStatusFilterOptions}
+                onChange={(next) => {
+                  setAttendStatusFilter(next);
+                  setFocusedIndex(0);
+                }}
+              />
+            )}
+
+            {/* 부문 필터 드롭다운. 외부 참석자 시트에는 부문이 없다. */}
+            {!isExternalSheet && (
+              <FilterDropdown
+                ariaLabel="부문 필터"
+                title="부문"
+                value={activeCategoryFilter}
+                options={categoryFilterOptions}
+                onChange={(next) => {
+                  setAttendeeCategoryFilter(next);
+                  setFocusedIndex(0);
+                }}
+              />
+            )}
+            <SearchInput
+              ariaLabel="참가자 검색"
+              value={attendeeSearch}
+              onChange={(value) => {
+                setAttendeeSearch(value);
+                setFocusedIndex(0);
+              }}
+            />
           </div>
 
           {/* Table Container */}
