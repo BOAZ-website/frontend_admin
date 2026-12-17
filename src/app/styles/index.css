@@ -64,12 +64,6 @@
   }
 }
 
-/* HOST 권한 모달은 상단 사용자명과 같은 14px Pretendard 텍스트로 통일한다. */
-.host-issue-modal :is(label, input, select, p, span, code, button) {
-  font-size: 0.875rem;
-  line-height: 1.45;
-}
-
 /*
  * 반기 패널: 다른 탭에서 제목을 눌러 반기 이름을 고치기 시작할 때(SeasonOverviewPanel의 slideToSettings)만 쓰는 화면 전환.
  * 탭 막대만 제자리에서 설정 탭까지 미끄러지고, 나머지 화면(root)은 움직이지 않고 바로 바뀐다.

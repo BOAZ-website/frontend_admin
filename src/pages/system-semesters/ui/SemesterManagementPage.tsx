@@ -215,8 +215,6 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
         listLabel="반기 목록"
         // 반기 이름만 보이는 목록이라 좁게 시작한다. 표·달력에 자리를 더 준다.
         initialListRatio={15}
-        // 반기 이름(26-2)과 아이콘 하나가 들어가는 너비까지 줄일 수 있다.
-        minList={{ width: 120, ratio: 10 }}
         // 반기 패널은 탭 밑줄로 시작해 제목 아래 선을 뺀다(새 반기 작성 화면은 그대로).
         hasTitleDivider={selection?.kind !== 'semester'}
         list={list}

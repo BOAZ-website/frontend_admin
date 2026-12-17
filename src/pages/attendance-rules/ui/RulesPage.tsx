@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { GripVertical, Settings, X } from 'lucide-react';
+import { Settings, X } from 'lucide-react';
 
 import { createScoreRule, updateScoreRule } from '@/entities/score-rule/api/scoreRuleApi';
 import { formatDateRange, getTodayString } from '@/entities/score-rule/model/lib';
@@ -9,6 +9,8 @@ import { alertApiError } from '@/shared/lib/alertApiError';
 import { validateCohort } from '@/shared/lib/inputFormat';
 import { FieldError } from '@/shared/ui/field/FieldError';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
+import { PILL_BTN, PILL_OUTLINE } from '@/shared/ui/systemStyles';
+import { SplitListItem, SplitView } from '@/shared/ui/SplitView';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
@@ -71,11 +73,6 @@ function scoresOf(rule: ScoreRule | undefined): Record<ScoreField, number> {
   ) as Record<ScoreField, number>;
 }
 
-// 왼쪽 규칙 목록 너비(px). 가운데 구분선을 끌어 바꾼다.
-const DEFAULT_LIST_WIDTH = 256;
-const MIN_LIST_WIDTH = 180;
-const MAX_LIST_WIDTH = 480;
-
 export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
   const todayStr = useMemo(() => getTodayString(), []);
 
@@ -89,35 +86,6 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
   }, [safeRules]);
 
   const [selectedRuleId, setSelectedRuleId] = useState(defaultSelectedRuleId);
-  // 규칙 목록과 상세 표 사이 구분선: 다른 관리 탭처럼 끌어서 목록 너비를 바꾼다.
-  const splitContainerRef = useRef<HTMLDivElement>(null);
-  const [listWidth, setListWidth] = useState(DEFAULT_LIST_WIDTH);
-  const [isDraggingDivider, setIsDraggingDivider] = useState(false);
-  useEffect(() => {
-    if (!isDraggingDivider) return;
-    const handleMove = (event: MouseEvent | TouchEvent) => {
-      const container = splitContainerRef.current;
-      if (!container) return;
-      const clientX = 'touches' in event ? event.touches[0].clientX : event.clientX;
-      const width = clientX - container.getBoundingClientRect().left;
-      setListWidth(Math.min(Math.max(width, MIN_LIST_WIDTH), MAX_LIST_WIDTH));
-    };
-    const handleUp = () => setIsDraggingDivider(false);
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-    window.addEventListener('mousemove', handleMove);
-    window.addEventListener('mouseup', handleUp);
-    window.addEventListener('touchmove', handleMove);
-    window.addEventListener('touchend', handleUp);
-    return () => {
-      window.removeEventListener('mousemove', handleMove);
-      window.removeEventListener('mouseup', handleUp);
-      window.removeEventListener('touchmove', handleMove);
-      window.removeEventListener('touchend', handleUp);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    };
-  }, [isDraggingDivider]);
   // 점수 규칙 표의 열 너비. 모든 절의 표(규칙 생성 창 포함)가 같은 너비를 함께 써서 열이 위아래로 맞는다.
   const columnResize = useColumnResize({
     columnIds: RULE_COLUMNS.map((column) => column.key),
@@ -226,133 +194,61 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
   };
 
   return (
-    <div className="flex flex-col flex-1 h-full min-h-0 space-y-3 w-full">
+    <div className="space-y-6">
       {/* ─── 1. Top Header ─── */}
-      <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 flex-wrap gap-3 shrink-0">
-        <div className="flex items-center gap-3.5">
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">출결 점수 규칙</h2>
-        </div>
+      <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-2 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">출결 점수 규칙</h1>
         <CreateButton label="규칙" aria-label="새 규칙" onClick={() => handleOpenAddModal()} />
       </div>
 
-      {/* ─── 2. Two-Pane Layout (좌측: 기수 목록 카드 / 우측: 선택 기수 상세 표) ─── */}
-      <div
-        ref={splitContainerRef}
-        className="relative w-full flex-1 min-h-0 flex flex-row h-full min-w-0 items-start"
-      >
-        {/* 좌측: 규칙 목록 패널 */}
-        <div
-          style={{ width: listWidth }}
-          className="shrink-0 space-y-2.5 h-full overflow-y-auto pr-1"
-        >
+      {/* ─── 2. 왼쪽: 규칙 목록 / 오른쪽: 고른 규칙의 상세 표 ─── */}
+      <SplitView
+        listLabel="점수 규칙 목록"
+        list={
           <div className="space-y-2">
-            {safeRules.map((rule) => {
-              const isSelected = rule.id === selectedRuleId;
-
-              return (
-                <div
-                  key={rule.id}
-                  className={`relative flex items-center gap-2 rounded-md border transition-all select-none ${
-                    isSelected
-                      ? 'bg-slate-100/80 border-slate-300 shadow-2xs'
-                      : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-2xs'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => {
-                      setSelectedRuleId(ruleIdOf(rule));
-                    }}
-                    className="min-w-0 flex-1 p-3.5 pr-0 text-left cursor-pointer"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <h4
-                        className={`text-sm font-bold truncate ${
-                          isSelected ? 'text-slate-950' : 'text-slate-800'
-                        }`}
-                      >
-                        {rule.name}
-                      </h4>
-                    </div>
-                  </button>
-                  <div className="mr-2.5 flex shrink-0 items-center">
-                    {/* 목록 오른쪽 끝에 붙은 버튼이라 말풍선을 버튼 오른쪽 끝에 맞춘다. */}
-                    <Tooltip label="규칙 정보 수정" align="end">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMetadataRule(rule);
-                          setMetadataErrors({});
-                          setMetadata({
-                            name: rule.name,
-                            startDate: rule.startDate,
-                            endDate: rule.status === 'ACTIVE' ? '' : (rule.endDate ?? ''),
-                          });
-                        }}
-                        aria-label={`Version ${rule.version} 규칙 정보 수정`}
-                        className="shrink-0 rounded-sm p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
-                      >
-                        <Settings size={14} aria-hidden="true" />
-                      </button>
-                    </Tooltip>
-                  </div>
-                </div>
-              );
-            })}
+            {safeRules.map((rule) => (
+              <SplitListItem
+                key={rule.id}
+                label={rule.name}
+                isSelected={rule.id === selectedRuleId}
+                onSelect={() => setSelectedRuleId(ruleIdOf(rule))}
+                action={
+                  // 목록 오른쪽 끝에 붙은 버튼이라 말풍선을 버튼 오른쪽 끝에 맞춘다.
+                  <Tooltip label="규칙 정보 수정" align="end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMetadataRule(rule);
+                        setMetadataErrors({});
+                        setMetadata({
+                          name: rule.name,
+                          startDate: rule.startDate,
+                          endDate: rule.status === 'ACTIVE' ? '' : (rule.endDate ?? ''),
+                        });
+                      }}
+                      aria-label={`Version ${rule.version} 규칙 정보 수정`}
+                      className="shrink-0 rounded-sm p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
+                    >
+                      <Settings size={14} aria-hidden="true" />
+                    </button>
+                  </Tooltip>
+                }
+              />
+            ))}
           </div>
-        </div>
-
-        {/* 목록과 상세 표 사이 구분선(다른 관리 탭과 같은 손잡이) */}
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="규칙 목록 너비 조절"
-          onMouseDown={(event) => {
-            event.preventDefault();
-            setIsDraggingDivider(true);
-          }}
-          onTouchStart={(event) => {
-            event.preventDefault();
-            setIsDraggingDivider(true);
-          }}
-          className={`group mx-1 flex w-4 shrink-0 cursor-col-resize select-none items-center justify-center self-stretch py-12 transition-colors ${
-            isDraggingDivider ? 'bg-slate-200/50' : 'hover:bg-slate-100/80'
-          }`}
-          title="마우스로 드래그하여 패널 너비 조절"
-        >
-          <div
-            className={`flex w-1 flex-col items-center justify-center rounded-full transition-all ${
-              isDraggingDivider
-                ? 'h-20 bg-slate-700'
-                : 'h-14 bg-slate-300 group-hover:h-16 group-hover:bg-slate-500'
-            }`}
-          >
-            <GripVertical
-              size={10}
-              className="text-white opacity-0 transition-opacity group-hover:opacity-100"
-            />
-          </div>
-        </div>
-
-        {/* 우측: 선택된 점수 규칙 상세 표 */}
+        }
+        isOpen={currentRule !== undefined}
+        panelTitle={currentRule?.name ?? ''}
+      >
         {currentRule && (
-          <div className="flex-1 min-w-0 bg-white rounded-md border border-slate-200/90 p-5 space-y-4 shadow-2xs h-full overflow-y-auto">
-            {/* Header / Meta / Actions */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 flex-wrap gap-2">
-              <h3 className="text-base font-bold text-slate-900">{currentRule.name}</h3>
-
-              <div className="flex items-center gap-2">
-                <p className="text-xs text-slate-500">
-                  {formatDateRange(currentRule.startDate, currentRule.endDate)}
-                </p>
-              </div>
-            </div>
-
+          <>
+            <p className="text-xs text-slate-500">
+              {formatDateRange(currentRule.startDate, currentRule.endDate)}
+            </p>
             <ScoreRuleDetail rule={currentRule} columnResize={columnResize} />
-          </div>
+          </>
         )}
-      </div>
+      </SplitView>
 
       {metadataRule &&
         createPortal(
@@ -468,7 +364,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                         metadata.startDate === metadataRule.startDate &&
                         metadata.endDate === (metadataRule.endDate ?? ''))
                     }
-                    className="h-9 rounded-sm border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-50 cursor-pointer disabled:cursor-default disabled:border-slate-200 disabled:text-slate-300 disabled:hover:bg-white"
+                    className={PILL_OUTLINE}
                   >
                     적용
                   </button>
@@ -584,14 +480,11 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 rounded-sm border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold cursor-pointer"
+                  className={`${PILL_BTN} text-slate-600 hover:bg-slate-100 hover:text-slate-900`}
                 >
                   취소
                 </button>
-                <button
-                  type="submit"
-                  className="rounded-sm border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-50 cursor-pointer"
-                >
+                <button type="submit" className={PILL_OUTLINE}>
                   등록 완료
                 </button>
               </div>
