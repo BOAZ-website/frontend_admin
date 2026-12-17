@@ -846,6 +846,9 @@ export default function App() {
                 pageTitle={
                   activePage === 'att-input-study' ? '스터디 출결 입력' : 'ADV Term 출결 입력'
                 }
+                canWriteStudyEntry={
+                  myPermissions?.includes('ATTENDANCE_STUDY_ENTRY_OWN_GROUP_WRITE') ?? false
+                }
                 currentHostTeam={resolveHostTeamFor(activePage !== 'att-input-study')}
                 currentRole={currentRole}
                 weeks={weeks}

@@ -1,19 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Camera,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Folder,
-  GripVertical,
-  Maximize2,
-  Minimize2,
-  Pencil,
-  Upload,
-  Send,
-} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
-import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { sessionKey } from '@/entities/attendance/model/lib';
 import { defaultWeekNum, weekStatusOf, type WeekInfo } from '@/entities/attendance/model/week';
@@ -22,60 +8,52 @@ import type {
   AttendanceStatus,
   SessionRecord,
 } from '@/entities/attendance/model/types';
-import {
-  MENTORING_TYPE_LABELS,
-  studyDisplayName,
-  type MentoringTypeLabel,
-} from '@/entities/study-team/model/db';
+import { studyDisplayName } from '@/entities/study-team/model/db';
 import type { Member, StudyTeamInfo } from '@/entities/study-team/model/types';
 import type { UserRole } from '@/entities/user/model/types';
-import {
-  formatFileSize,
-  hasPdfSignature,
-  uploadFile,
-  MAX_IMAGE_SIZE_BYTES,
-  MAX_PDF_SIZE_BYTES,
-} from '@/shared/lib/file';
-import { PdfPreviewModal } from '@/shared/ui/PdfPreviewModal';
+import { uploadFile } from '@/shared/lib/file';
 import { alertApiError } from '@/shared/lib/alertApiError';
-import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
-import { Tooltip } from '@/shared/ui/Tooltip';
-import { useToast } from '@/shared/ui/useToast';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
-import { ColumnResizeHandle } from '@/shared/ui/table/ColumnResizeHandle';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
-import {
-  getCurrentTrackLabel,
-  getTrackLabel,
-  TRACKS,
-  trackLabelOf,
-} from '@/entities/track/model/track';
+import { getTrackLabel, TRACKS, trackLabelOf } from '@/entities/track/model/track';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 
+import { PhotoLightbox, PhotoSlot } from './EvidenceSlots';
+import {
+  CancelEditButton,
+  HeaderIconButton,
+  HostListHeader,
+  InputPageHeader,
+  InputSplitLayout,
+  MemberTh,
+  NumberTabBar,
+  PanelHeader,
+  StatusButtons,
+  StatusText,
+  SubmissionLabel,
+  SubmitIconButton,
+  TeamCard,
+} from './InputPageParts';
+
 /** 팀원 표의 열 id. */
-type MemberColumnId = 'name' | 'year' | 'track' | 'type' | 'status' | 'memo';
+type MemberColumnId = 'name' | 'year' | 'track' | 'status' | 'memo';
 /** 팀원 표를 처음 그릴 때의 열 너비(px). 출결 버튼·비고 입력칸이 깨지지 않는 폭이다. 비고는 최소 폭이다. */
 const DEFAULT_MEMBER_COL_WIDTHS: Record<MemberColumnId, number> = {
   name: 110,
   year: 75,
   track: 85,
-  type: 64,
   status: 150,
   memo: 280,
 };
+const MEMBER_COLUMN_IDS: readonly MemberColumnId[] = ['name', 'year', 'track', 'status', 'memo'];
 
-// ─── Page: 출결 입력 (HOST 스터디장 전용 페이지) ───────────────────────────────
-
-interface MemberRow {
-  m: Member;
-  rowKey: string;
-  typeLabel: MentoringTypeLabel | null;
-}
+// ─── Page: ADV Term 출결 입력 (HOST 팀장 전용 페이지) ───────────────────────────
+// 스터디 출결 입력은 StudyInputPage가 맡는다.
 
 // 출결 입력은 출석/결석만 고른다(미정 버튼 없음).
-const STATUS_BTNS: { id: AttendanceStatus; label: string }[] = [
-  { id: 'present', label: '출석' },
-  { id: 'absent', label: '결석' },
+const STATUS_OPTIONS: { value: AttendanceStatus; label: string; tone: AttendanceStatus }[] = [
+  { value: 'present', label: '출석', tone: 'present' },
+  { value: 'absent', label: '결석', tone: 'absent' },
 ];
 
 const padDatePart = (value: string | number) => String(value).padStart(2, '0');
@@ -100,69 +78,15 @@ function formatSubmittedAt(value: string) {
   return `${padDatePart(month)}-${padDatePart(day)} ${padDatePart(hour)}:${padDatePart(minute)}`;
 }
 
-const ATTEND_STATUS_STYLES: Record<AttendanceStatus, { active: string; inactive: string }> = {
-  present: {
-    active: 'bg-[#def2e6] text-[#0f5132] font-bold border border-[#b6e3c9] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#0f5132] hover:bg-white/60 border border-transparent font-normal',
-  },
-  late: {
-    active: 'bg-[#fceed2] text-[#7c4a03] font-bold border border-[#f5d5a4] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-normal',
-  },
-  earlyLeave: {
-    active: 'bg-[#fef3c7] text-[#7c4a03] font-bold border border-[#fde68a] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-normal',
-  },
-  absent: {
-    active: 'bg-[#fce4e6] text-[#8a1c32] font-bold border border-[#f8b4bc] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#8a1c32] hover:bg-white/60 border border-transparent font-normal',
-  },
-  excusedAbsent: {
-    active: 'bg-[#eff6ff] text-[#1e40af] font-bold border border-[#bfdbfe] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#1e40af] hover:bg-white/60 border border-transparent font-normal',
-  },
-  remote: {
-    active: 'bg-[#eef2ff] text-[#4338ca] font-bold border border-[#c7d2fe] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#4338ca] hover:bg-white/60 border border-transparent font-normal',
-  },
-  unexcusedLate: {
-    active: 'bg-[#fff7ed] text-[#c2410c] font-bold border border-[#fed7aa] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#c2410c] hover:bg-white/60 border border-transparent font-normal',
-  },
-  unexcusedAbsent: {
-    active: 'bg-[#fee2e2] text-[#991b1b] font-bold border border-[#fca5a5] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#991b1b] hover:bg-white/60 border border-transparent font-normal',
-  },
-  unmarked: {
-    active: 'bg-[#e9eef4] text-slate-800 font-bold border border-slate-300 shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-slate-700 hover:bg-white/60 border border-transparent font-normal',
-  },
-};
-
 /** 마감된 주차의 출결 수정 버튼에 마우스를 올리면 보이는 이유. */
 const CLOSED_WEEK_REASON =
   '마감된 출결은 수정할 수 없습니다. 수정이 필요하면 운영지원팀에 문의해 주세요.';
-
-/** 비고 머리글 오른쪽에 수정·저장 아이콘 버튼을 놓는 자리. 버튼은 이 안에서 공용 말풍선(Tooltip)으로 감싼다. */
-const EDIT_ICON_SLOT_CLASS = 'absolute right-2 top-1/2 z-10 -translate-y-1/2';
-const EDIT_ICON_BUTTON_CLASS =
-  'inline-flex size-8 items-center justify-center rounded-sm border border-slate-200 bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-800 cursor-pointer';
 
 export function InputPage({
   attendance,
   setAttendance,
   currentHostTeam,
-  advTeams: propAdvTeams,
-  studyTeams,
+  advTeams = [],
   membersMap,
   currentRole,
   onSubmitWeek,
@@ -171,15 +95,13 @@ export function InputPage({
   currentWeekNum = null,
   currentPeriod = null,
   advLeaderEntryFromWeek = null,
-  currentCohort = null,
 }: {
   attendance: AttendanceState;
   setAttendance: React.Dispatch<React.SetStateAction<AttendanceState>>;
   currentHostTeam: string;
   advTeams?: StudyTeamInfo[];
-  studyTeams: StudyTeamInfo[];
   membersMap: Record<string, Member[]>;
-  /** 주차 출결(출결·비고·사진·PDF)을 제출 API로 보낸다. 실패하면 오류를 던진다. */
+  /** 주차 출결(출결·비고·사진)을 제출 API로 보낸다. 실패하면 오류를 던진다. */
   onSubmitWeek: (teamId: string, weekNum: number, record: SessionRecord) => Promise<void>;
   currentRole: UserRole;
   pageTitle?: string;
@@ -187,100 +109,58 @@ export function InputPage({
   weeks: WeekInfo[];
   /** 현재 반기의 지금 주차(반기 API). 반기 시작 전이면 null. */
   currentWeekNum?: number | null;
-  /** 현재 반기의 지금 기간(반기 API). 처음 여는 탭과 학기 전환 경고에 쓴다. */
+  /** 현재 반기의 지금 기간(반기 API). 처음 여는 탭에 쓴다. */
   currentPeriod?: '방학' | '학기' | null;
   /** ADV 팀장 입력 시작 주차(반기 설정). 그 앞 주차는 ADV 출결 관리 탭에서 입력한다. null이면 팀장 입력을 열지 않는다. */
   advLeaderEntryFromWeek?: number | null;
-  /** 현재 반기의 기수(반기 API). 팀이 없는 부문 묶음의 이름을 정할 때 쓴다. */
-  currentCohort?: number | null;
 }) {
   const [termPeriod, setTermPeriod] = useState<'방학' | '학기'>(currentPeriod ?? '방학');
 
-  const isAdv = pageTitle?.includes('ADV') ?? false;
   const isHost = currentRole === 'HOST';
 
-  // ADV는 팀장 입력 시작 주차(반기 설정) 전 주차를 ADV 출결 관리 탭에서 입력·제출하므로 이 탭에서는 그 주차에 접근할 수 없다.
+  // 팀장 입력 시작 주차(반기 설정) 전 주차는 ADV 출결 관리 탭에서 입력·제출하므로 이 탭에서는 그 주차에 접근할 수 없다.
   const isBlockedWeek = (targetWeek: number) =>
-    isAdv && (advLeaderEntryFromWeek === null || targetWeek < advLeaderEntryFromWeek);
-
-  const effectiveTeams = useMemo(
-    () => (isAdv ? (propAdvTeams ?? []) : studyTeams),
-    [isAdv, propAdvTeams, studyTeams],
-  );
+    advLeaderEntryFromWeek === null || targetWeek < advLeaderEntryFromWeek;
 
   // 선택한 팀의 id
   const [selectedTeam, setSelectedTeam] = useState<string>(() => {
     if (currentRole === 'HOST' && currentHostTeam) return currentHostTeam;
-    return (isAdv ? (propAdvTeams ?? []) : studyTeams)[0]?.id ?? '';
+    return advTeams[0]?.id ?? '';
   });
 
-  // 볼 수 있는 팀은 서버가 거른다(HOST는 본인이 팀장인 진행 중 그룹만). HOST는 방학/학기 구분 없이 맡은 그룹을 모두 본다.
-  const displayedTeams = useMemo(() => {
-    if (isHost) return effectiveTeams;
-    // 스터디는 스터디 출결 관리와 같이 방학/학기별로 나눠 보여준다.
-    if (isAdv) return effectiveTeams;
-    const periodType = termPeriod === '방학' ? '방학 스터디' : '학기 스터디';
-    return effectiveTeams.filter((t) => t.studyType === periodType);
-  }, [isHost, isAdv, termPeriod, effectiveTeams]);
-
+  // 볼 수 있는 팀은 서버가 거른다(HOST는 본인이 팀장인 진행 중 그룹만).
   useEffect(() => {
     // 선택한 팀이 이 탭의 목록에 없으면(탭 전환, 진행 중이 아닌 그룹) HOST는 맡은 팀, 그 밖에는 목록의 첫 팀을 고른다.
     // HOST가 그룹을 여럿 맡았으면 목록에서 다른 팀을 고를 수 있다.
-    if (!effectiveTeams.some((t) => t.id === selectedTeam)) {
-      const hostTeam = isHost ? effectiveTeams.find((t) => t.id === currentHostTeam) : undefined;
-      setSelectedTeam((hostTeam ?? effectiveTeams[0])?.id ?? '');
+    if (!advTeams.some((t) => t.id === selectedTeam)) {
+      const hostTeam = isHost ? advTeams.find((t) => t.id === currentHostTeam) : undefined;
+      setSelectedTeam((hostTeam ?? advTeams[0])?.id ?? '');
     }
-  }, [effectiveTeams, isHost, currentHostTeam, selectedTeam]);
-
-  const applyPeriodChange = (period: '방학' | '학기') => {
-    setTermPeriod(period);
-    if (!isAdv) {
-      const periodTarget = period === '방학' ? '방학 스터디' : '학기 스터디';
-      const available = (studyTeams || []).filter((s) => s.studyType === periodTarget);
-      if (available.length > 0 && currentRole !== 'HOST') {
-        setSelectedTeam(available[0].id);
-      }
-    } else {
-      // ADV는 방학 1~8주차, 학기 9~16주차. 접근할 수 있는 주차 중 기본 주차(진행 중 → 마지막 종료 → 첫 주차)로 옮긴다.
-      setWeekNum(
-        defaultWeekNum(
-          weeks.filter(
-            (w) =>
-              (period === '학기' ? w.weekNum >= 9 : w.weekNum <= 8) && !isBlockedWeek(w.weekNum),
-          ),
-        ),
-      );
-    }
-    if (weekScrollRef.current) {
-      weekScrollRef.current.scrollTo({ left: 0, behavior: 'smooth' });
-    }
-  };
+  }, [advTeams, isHost, currentHostTeam, selectedTeam]);
 
   const handlePeriodChange = (period: '방학' | '학기') => {
-    if (period === termPeriod) return;
-    // 지금이 방학이면 브라우저 확인 창으로 한 번 묻는다(학기 주차는 아직 시작 전).
-    // 스터디도 방학 동안에는 학기 출결 데이터가 없으므로 ADV와 같이 묻는다.
-    if (
-      period === '학기' &&
-      currentPeriod !== '학기' &&
-      !window.confirm(
-        '학기는 아직 시작 전입니다\n아직 방학 기간이라 학기 출결 데이터가 없습니다. 학기로 이동할까요?',
-      )
-    ) {
-      return;
-    }
-    applyPeriodChange(period);
+    setTermPeriod(period);
+    // ADV는 방학 1~8주차, 학기 9~16주차. 접근할 수 있는 주차 중 기본 주차(진행 중 → 마지막 종료 → 첫 주차)로 옮긴다.
+    setWeekNum(
+      defaultWeekNum(
+        weeks.filter(
+          (w) => (period === '학기' ? w.weekNum >= 9 : w.weekNum <= 8) && !isBlockedWeek(w.weekNum),
+        ),
+      ),
+    );
   };
 
-  // 화면에 보이는 주차 표: ADV 학기는 9~16주차, 그 외에는 1~8주차
+  // 화면에 보이는 주차 표: 학기는 9~16주차, 방학은 1~8주차
   const visibleWeeks = useMemo(
-    () => weeks.filter((w) => (isAdv && termPeriod === '학기' ? w.weekNum >= 9 : w.weekNum <= 8)),
-    [weeks, isAdv, termPeriod],
+    () => weeks.filter((w) => (termPeriod === '학기' ? w.weekNum >= 9 : w.weekNum <= 8)),
+    [weeks, termPeriod],
   );
   const accessibleWeeks = useMemo(
-    () => visibleWeeks.filter((w) => !isBlockedWeek(w.weekNum)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- isBlockedWeek는 isAdv·advLeaderEntryFromWeek로만 정해진다
-    [visibleWeeks, isAdv, advLeaderEntryFromWeek],
+    () =>
+      visibleWeeks.filter(
+        (w) => advLeaderEntryFromWeek !== null && w.weekNum >= advLeaderEntryFromWeek,
+      ),
+    [visibleWeeks, advLeaderEntryFromWeek],
   );
   // 처음 여는 주차: 반기 API의 지금 주차. 이 탭에서 다룰 수 없는 주차면 보이는 주차 중 기본 주차.
   const [weekNum, setWeekNum] = useState(() =>
@@ -295,9 +175,8 @@ export function InputPage({
   // 아직 오지 않은(진행 예정) 주차도 미리 입력할 수 있다. 제출은 세션이 열린 뒤에 한다.
   const isInputWeek = isOpenWeek || isFutureWeek;
   const [isEditing, setIsEditing] = useState(false);
-  const { showToast, toastNode } = useToast();
 
-  // ADV 탭 전환 또는 방학/학기 변경 시 주차 동기화
+  // 방학/학기 변경 시 주차 동기화
   useEffect(() => {
     if (!accessibleWeeks.some((w) => w.weekNum === weekNum)) {
       setWeekNum(defaultWeekNum(accessibleWeeks));
@@ -335,98 +214,8 @@ export function InputPage({
     size: null,
   });
 
-  // 멘멘 스터디 PDF 첨부 초안. 제출 전까지는 여기에만 담고, 제출할 때 출결 기록에 합친다.
-  // url이 null이면 기존 첨부를 지운 상태이고, 초안이 없으면(null) 기존 기록을 그대로 쓴다.
-  const [pdfDraft, setPdfDraft] = useState<{
-    key: string;
-    url: string | null;
-    name: string | null;
-    size: string | null;
-  } | null>(null);
-
-  const [pdfPreview, setPdfPreview] = useState<{ url: string; name: string } | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
-
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const pdfInputRef = useRef<HTMLInputElement>(null);
-
-  // Horizontal Week Scroll State
-  const weekScrollRef = useRef<HTMLDivElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
-
-  const checkWeekScroll = () => {
-    if (weekScrollRef.current) {
-      const { scrollLeft, scrollWidth, clientWidth } = weekScrollRef.current;
-      setCanScrollLeft(scrollLeft > 4);
-      setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 4);
-    }
-  };
-
-  useEffect(() => {
-    checkWeekScroll();
-    const handleResize = () => checkWeekScroll();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  const handleScrollWeeks = (direction: 'left' | 'right') => {
-    if (weekScrollRef.current) {
-      const offset = direction === 'left' ? -240 : 240;
-      weekScrollRef.current.scrollBy({ left: offset, behavior: 'smooth' });
-      setTimeout(checkWeekScroll, 300);
-    }
-  };
-
-  // Split Panel & Fullscreen state (InternalCategoryAttendancePage 스타일)
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [splitRatio, setSplitRatio] = useState<number>(24);
-  const [isDragging, setIsDragging] = useState<boolean>(false);
   const [isFullScreen, setIsFullScreen] = useState<boolean>(false);
-
-  useEffect(() => {
-    if (!isDragging) {
-      return;
-    }
-
-    function handlePointerMove(e: MouseEvent | TouchEvent) {
-      if (!containerRef.current) {
-        return;
-      }
-      const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-      const rect = containerRef.current.getBoundingClientRect();
-      const rawRatio = ((clientX - rect.left) / rect.width) * 100;
-      const clampedRatio = Math.min(Math.max(rawRatio, 15), 65);
-      setSplitRatio(clampedRatio);
-    }
-
-    function handlePointerUp() {
-      setIsDragging(false);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    }
-
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-    window.addEventListener('mousemove', handlePointerMove);
-    window.addEventListener('mouseup', handlePointerUp);
-    window.addEventListener('touchmove', handlePointerMove);
-    window.addEventListener('touchend', handlePointerUp);
-
-    return () => {
-      window.removeEventListener('mousemove', handlePointerMove);
-      window.removeEventListener('mouseup', handlePointerUp);
-      window.removeEventListener('touchmove', handlePointerMove);
-      window.removeEventListener('touchend', handlePointerUp);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    };
-  }, [isDragging]);
-
-  function handleDividerMouseDown(e: React.MouseEvent) {
-    e.preventDefault();
-    setIsDragging(true);
-  }
 
   const weekId = `w${weekNum}`;
   const key = sessionKey(weekId, 'study', selectedTeam);
@@ -445,11 +234,9 @@ export function InputPage({
 
   const isSubmitted = Boolean(rec?.submitted);
   // 열려있는 주차에서는 미제출 상태이거나, 사용자가 [수정] 버튼을 눌렀을 때만 수정 가능
-  // 볼 수 있는 ADV 주차가 없으면(시작 주차가 그 기간 뒤) 기본 주차가 막힌 주차일 수 있어 입력을 잠근다.
+  // 볼 수 있는 주차가 없으면(시작 주차가 그 기간 뒤) 기본 주차가 막힌 주차일 수 있어 입력을 잠근다.
   const canEdit = isInputWeek && !isBlockedWeek(weekNum) && (!isSubmitted || isEditing);
-  // 파일(PDF)은 출결과 같은 규칙이다: 제출 전이거나, 제출 후에는 수정 모드(연필 버튼)에서만 올리고 지울 수 있다.
-  const canEditPdf = canEdit && !isFutureWeek;
-  // 활동 사진도 파일과 같은 규칙이다: 제출 전이거나, 제출 후에는 수정 모드(연필 버튼)에서만 바꾼다.
+  // 활동 사진은 출결과 같은 규칙이다: 제출 전이거나, 제출 후에는 수정 모드(연필 버튼)에서만 바꾼다.
   const canEditPhoto = canEdit && !isFutureWeek;
 
   // 팀이나 주차 변경 시 수정 모드 자동 해제
@@ -459,152 +246,20 @@ export function InputPage({
 
   const members = membersMap[selectedTeam] ?? [];
 
-  // 멘멘 스터디는 부원마다 멘멘/친바 두 줄로 출결을 입력한다(스터디 출결 관리와 동일).
-  const isMentoringTeam =
-    !isAdv && effectiveTeams.find((t) => t.id === selectedTeam)?.studyKind === 'MENTORING';
-
-  // 열 id: 유형 열은 멘멘 스터디만 보인다.
-  const memberColumnIds = [
-    'name',
-    'year',
-    'track',
-    ...(isMentoringTeam ? ['type'] : []),
-    'status',
-    'memo',
-  ];
   const memberResize = useColumnResize({
-    columnIds: memberColumnIds,
+    columnIds: MEMBER_COLUMN_IDS,
     storageKey: 'boaz_table_columns:attendance-input-members',
   });
   /** 끌기 전 열 너비. 끈 뒤에는 useColumnResize의 너비를 쓴다. */
   const memberColWidth = (id: MemberColumnId) =>
     memberResize.widthOf(id) ?? DEFAULT_MEMBER_COL_WIDTHS[id];
-  const memberRows = members.flatMap<MemberRow>((m) =>
-    isMentoringTeam
-      ? MENTORING_TYPE_LABELS.map((typeLabel) => ({ m, rowKey: `${m.id}:${typeLabel}`, typeLabel }))
-      : [{ m, rowKey: m.id, typeLabel: null }],
-  );
 
-  // 스터디 출결 관리의 목록과 같은 구성: 멘멘(방학 전용, 부문별) / 일반.
-  const studyTeamGroups = [
-    {
-      label: '멘멘 스터디',
-      teams: displayedTeams.filter((t) => termPeriod === '방학' && t.studyKind === 'MENTORING'),
-    },
-    {
-      label: '일반 스터디',
-      teams: displayedTeams.filter((t) => termPeriod === '학기' || t.studyKind !== 'MENTORING'),
-    },
-  ];
-  // 멘멘 스터디 부문 묶음. 이름은 그 팀 기수의 부문 이름이고, 엔지니어링은 칸이 좁아 '엔지'로 줄인다.
-  const mentoringTrackGroups = TRACKS.map((track) => {
-    const teams = studyTeamGroups[0].teams.filter((t) => t.track === track);
-    // 팀이 없는 묶음은 현재 반기 기수의 이름을 쓴다.
-    const cohort = teams[0]?.cohort ?? currentCohort;
-    const label = cohort === null ? getCurrentTrackLabel(track) : getTrackLabel(track, cohort);
-    return { label: track === 'ENGINEERING' ? '엔지' : label, teams };
-  });
-
-  const renderStudyTeamCard = (team: StudyTeamInfo) => {
-    const isSelected = selectedTeam === team.id;
-    return (
-      <div
-        key={team.id || team.teamName}
-        onClick={() => setSelectedTeam(team.id)}
-        className={`relative rounded-md border transition-all cursor-pointer p-4 group select-none ${
-          isSelected
-            ? 'bg-slate-100/80 border-slate-300 shadow-2xs'
-            : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-2xs'
-        }`}
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div className="space-y-1 min-w-0 flex-1">
-            <h4
-              className={`text-sm font-bold truncate ${
-                isSelected
-                  ? 'text-slate-950 font-bold'
-                  : 'text-slate-900 group-hover:text-slate-950'
-              }`}
-            >
-              {studyDisplayName(team)}
-            </h4>
-            {team.leaderName && (
-              <p className="text-xs text-slate-500 font-normal">스터디장: {team.leaderName}</p>
-            )}
-          </div>
-          <ChevronRight
-            size={16}
-            className={`shrink-0 transition-transform ${
-              isSelected
-                ? 'text-slate-500 translate-x-0.5'
-                : 'text-slate-300 group-hover:text-slate-500'
-            }`}
-          />
-        </div>
-      </div>
-    );
-  };
-
-  const currentStudy =
-    effectiveTeams.find((s) => s.id === selectedTeam) ||
-    studyTeams.find((s) => s.id === selectedTeam);
+  const currentStudy = advTeams.find((s) => s.id === selectedTeam);
   const selectedTeamName = currentStudy?.teamName ?? '';
 
   const currentPhotoUrl = uploadedImage?.url || rec?.photoUrl || null;
   const currentPhotoName = uploadedImage?.name || rec?.photoName || rec?.photo || null;
   const currentPhotoSize = uploadedImage?.size || rec?.photoSize || null;
-
-  const activePdfDraft = pdfDraft?.key === key ? pdfDraft : null;
-  const currentPdfUrl = activePdfDraft ? activePdfDraft.url : (rec?.pdfUrl ?? null);
-  const currentPdfName = activePdfDraft ? activePdfDraft.name : (rec?.pdfName ?? null);
-  const currentPdfSize = activePdfDraft ? activePdfDraft.size : (rec?.pdfSize ?? null);
-
-  const [photoDimensions, setPhotoDimensions] = useState<{ width: number; height: number } | null>(
-    null,
-  );
-
-  useEffect(() => {
-    if (!currentPhotoUrl) {
-      setPhotoDimensions(null);
-      return;
-    }
-    const img = new Image();
-    img.src = currentPhotoUrl;
-    const update = () => {
-      if (img.naturalWidth && img.naturalHeight) {
-        setPhotoDimensions({
-          width: img.naturalWidth,
-          height: img.naturalHeight,
-        });
-      }
-    };
-    if (img.complete && img.naturalWidth) {
-      update();
-    } else {
-      img.onload = update;
-    }
-  }, [currentPhotoUrl]);
-
-  const photoDisplaySize = useMemo(() => {
-    if (!photoDimensions || photoDimensions.width === 0 || photoDimensions.height === 0) {
-      return null;
-    }
-    const { width, height } = photoDimensions;
-    const ratio = width / height;
-    const maxW = 360;
-    const maxH = 240;
-    let w = maxW;
-    let h = maxW / ratio;
-    if (h > maxH) {
-      h = maxH;
-      w = maxH * ratio;
-    }
-    return {
-      width: Math.round(w),
-      height: Math.round(h),
-      aspectRatio: ratio,
-    };
-  }, [photoDimensions]);
 
   function getStatus(memberId: string): AttendanceStatus {
     // DB에 없는 값은 미정으로 보인다.
@@ -621,30 +276,6 @@ export function InputPage({
     }
     return rawStatus;
   }
-
-  const renderStatusText = (st: AttendanceStatus) => {
-    switch (st) {
-      case 'present':
-        return <span className="text-emerald-600 font-semibold">출석</span>;
-      case 'remote':
-        return <span className="text-indigo-600 font-semibold">비대면</span>;
-      case 'late':
-        return <span className="text-amber-600 font-semibold">지각</span>;
-      case 'earlyLeave':
-        return <span className="text-amber-700 font-semibold">조퇴</span>;
-      case 'absent':
-        return <span className="text-rose-600 font-semibold">결석</span>;
-      case 'excusedAbsent':
-        return <span className="text-blue-600 font-semibold">인정결석</span>;
-      case 'unexcusedLate':
-        return <span className="text-orange-600 font-semibold">무단지각</span>;
-      case 'unexcusedAbsent':
-        return <span className="text-red-700 font-semibold">무단결석</span>;
-      case 'unmarked':
-      default:
-        return <span className="text-slate-500 font-normal">미정</span>;
-    }
-  };
 
   function setStatus(memberId: string, val: AttendanceStatus) {
     // 세션 오픈 전에는 버튼만 보이고 선택할 수 없다.
@@ -670,23 +301,10 @@ export function InputPage({
     setMemos((prev) => ({ ...prev, [memoKey]: val }));
   }
 
-  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handlePhotoSelect(file: File) {
     if (!canEditPhoto) {
       return;
     }
-    const file = e.target.files?.[0];
-    if (!file) {
-      return;
-    }
-    if (!file.type.startsWith('image/')) {
-      window.alert('이미지 파일만 첨부할 수 있습니다.');
-      return;
-    }
-    if (file.size > MAX_IMAGE_SIZE_BYTES) {
-      window.alert(`사진은 ${MAX_IMAGE_SIZE_BYTES / (1024 * 1024)}MB 이하만 첨부할 수 있습니다.`);
-      return;
-    }
-
     let url: string;
     try {
       ({ url } = await uploadFile(file));
@@ -730,9 +348,6 @@ export function InputPage({
     }
     if (uploadedImage.url?.startsWith('blob:')) URL.revokeObjectURL(uploadedImage.url);
     setUploadedImage({ file: null, url: null, name: null, size: null });
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
     if (key) {
       setAttendance((prev) => {
         const curRec = prev?.[key];
@@ -751,74 +366,7 @@ export function InputPage({
     }
   }
 
-  async function handlePdfChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = ''; // 같은 파일을 다시 골라도 change 이벤트가 나게 한다.
-    if (!canEditPdf || !file) {
-      return;
-    }
-    let validPdf: boolean;
-    try {
-      validPdf = await hasPdfSignature(file);
-    } catch {
-      window.alert('PDF 파일을 읽지 못했습니다. 다시 선택해 주세요.');
-      return;
-    }
-    if (!validPdf) {
-      alert('PDF 파일만 첨부할 수 있습니다.');
-      return;
-    }
-    if (file.size > MAX_PDF_SIZE_BYTES) {
-      alert(`PDF는 ${MAX_PDF_SIZE_BYTES / (1024 * 1024)}MB 이하만 첨부할 수 있습니다.`);
-      return;
-    }
-    let url: string;
-    try {
-      ({ url } = await uploadFile(new Blob([file], { type: 'application/pdf' })));
-    } catch {
-      window.alert('PDF를 저장하지 못했습니다. 다시 선택해 주세요.');
-      return;
-    }
-    applyPdf({
-      url,
-      name: file.name,
-      size: formatFileSize(file.size),
-    });
-    showToast('PDF 첨부가 완료되었습니다.');
-  }
-
-  function handleRemovePdf() {
-    if (!canEditPdf) {
-      return;
-    }
-    applyPdf({ url: null, name: null, size: null });
-  }
-
-  /** 초안에 담아 두었다가 제출(수정 모드에서는 저장 체크)할 때 출결 기록에 합친다. */
-  function applyPdf(next: { url: string | null; name: string | null; size: string | null }) {
-    if (pdfDraft?.url?.startsWith('blob:') && pdfDraft.url !== next.url) {
-      URL.revokeObjectURL(pdfDraft.url);
-    }
-    setPdfDraft({ key, ...next });
-  }
-
   function handleCancelEdit() {
-    if (pdfDraft?.url?.startsWith('blob:')) URL.revokeObjectURL(pdfDraft.url);
-    setPdfDraft(null);
-    setExtStatuses((prev) => {
-      const next = { ...prev };
-      delete next[draftKey];
-      return next;
-    });
-    setMemos((prev) =>
-      Object.fromEntries(
-        Object.entries(prev).filter(([memoKey]) => !memoKey.startsWith(`${draftKey}-`)),
-      ),
-    );
-    setUploadedImage({ file: null, url: null, name: null, size: null });
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
     // 저장하지 않은 출결·비고 초안을 버리고 제출된 값으로 돌아간다.
     setExtStatuses((prev) => {
       const next = { ...prev };
@@ -830,6 +378,7 @@ export function InputPage({
         Object.entries(prev).filter(([memoKey]) => !memoKey.startsWith(`${draftKey}-`)),
       ),
     );
+    setUploadedImage({ file: null, url: null, name: null, size: null });
     setIsEditing(false);
   }
 
@@ -857,11 +406,6 @@ export function InputPage({
         currentMemos[m.id] = memo;
       }
     });
-    memberRows.forEach(({ rowKey }) => {
-      if (rowKey.includes(':')) {
-        currentStatuses[rowKey] = getStatus(rowKey);
-      }
-    });
 
     const nextRecord: SessionRecord = {
       statuses: currentStatuses,
@@ -871,174 +415,68 @@ export function InputPage({
       photoUrl: currentPhotoUrl,
       photoName: currentPhotoName || `스터디_${selectedTeamName}_${weekNum}주차.jpg`,
       photoSize: currentPhotoSize || '2.1 MB',
-      // PDF는 멘멘 스터디만 첨부한다.
-      pdfUrl: isMentoringTeam ? currentPdfUrl : null,
-      pdfName: isMentoringTeam ? currentPdfName : null,
-      pdfSize: isMentoringTeam ? currentPdfSize : null,
+      pdfUrl: null,
+      pdfName: null,
+      pdfSize: null,
       submittedAt: toLocalDateTimeValue(new Date()),
     };
     // 화면에 먼저 반영하고 제출 API로 보낸다. 실패하면 사유를 알리고, 다시 읽은 값으로 돌아간다.
     setAttendance((prev) => ({ ...prev, [key]: nextRecord }));
     onSubmitWeek(selectedTeam, weekNum, nextRecord).catch(alertApiError);
-    setPdfDraft(null);
     setIsEditing(false);
   }
 
   // 끌기 전에는 기본 너비 합을 최소 폭으로 두고(비고 열이 남는 폭을 채움), 끈 뒤에는 열 너비 합으로 고정한다.
   const memberTableStyle = memberResize.tableStyle ?? {
-    minWidth: memberColumnIds.reduce(
-      (sum, id) => sum + DEFAULT_MEMBER_COL_WIDTHS[id as MemberColumnId],
-      0,
-    ),
+    minWidth: MEMBER_COLUMN_IDS.reduce((sum, id) => sum + DEFAULT_MEMBER_COL_WIDTHS[id], 0),
   };
+
+  const pastWeekSubmittedAt =
+    rec?.submittedAt || (weekNum === 1 ? '2026-08-04 21:15' : '2026-08-11 20:47');
 
   return (
     <div className="flex flex-col flex-1 h-full min-h-0 space-y-3 w-full">
-      {/* ─── 1. Top Header & Global Actions (InternalCategoryAttendancePage 스타일 통일) ─── */}
-      <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 flex-wrap gap-3 shrink-0">
-        <div className="flex items-center gap-3.5">
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-            {pageTitle || 'ADV Term 출결 입력'}
-          </h2>
+      <InputPageHeader
+        title={pageTitle || 'ADV Term 출결 입력'}
+        period={termPeriod}
+        onPeriodChange={handlePeriodChange}
+      />
 
-          {/* 방학 / 학기 토글 버튼 (Segmented Control) */}
-          <div className="flex items-center p-0.5 rounded-md bg-slate-100/90 border border-slate-200/80 text-xs font-semibold select-none">
-            <button
-              type="button"
-              onClick={() => handlePeriodChange('방학')}
-              className={`px-3 py-1 rounded-sm transition-all cursor-pointer font-bold ${
-                termPeriod === '방학'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              방학
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePeriodChange('학기')}
-              className={`px-3 py-1 rounded-sm transition-all cursor-pointer font-bold ${
-                termPeriod === '학기'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              학기
-            </button>
-          </div>
-        </div>
-      </div>
+      <NumberTabBar
+        unit="주차"
+        resetKey={termPeriod}
+        activeId={weekNum}
+        onSelect={handleSelectWeek}
+        items={visibleWeeks.map((w) => {
+          const isBlocked = isBlockedWeek(w.weekNum);
+          const isFuture = w.status === 'UPCOMING';
+          return {
+            id: w.weekNum,
+            label: w.label,
+            isBlocked,
+            isFuture,
+            title: isBlocked
+              ? `${w.weekNum}주차는 ADV 출결 관리 탭에서 입력합니다`
+              : isFuture
+                ? `${w.weekNum}주차 (진행 예정)`
+                : `${w.weekNum}주차`,
+          };
+        })}
+      />
 
-      {/* ─── 주차 선택 토글 바 (수평 스크롤 & 위치 완전 고정) ─── */}
-      <div className="relative flex items-center shrink-0 w-full pt-0.5 pb-2.5">
-        {/* Left Scroll Arrow Button */}
-        {canScrollLeft && (
-          <div className="absolute left-0 z-20 flex items-center h-full pr-4 bg-gradient-to-r from-slate-50 via-slate-50/90 to-transparent pointer-events-none">
-            <button
-              type="button"
-              onClick={() => handleScrollWeeks('left')}
-              className="pointer-events-auto w-6 h-6 rounded-full bg-white border border-slate-200 shadow-md flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors cursor-pointer"
-              title="이전 주차 보기"
-            >
-              <ChevronLeft size={13} />
-            </button>
-          </div>
-        )}
+      <InputSplitLayout
+        isFullScreen={isFullScreen}
+        isPanelBoxed={advTeams.length > 0}
+        list={
+          <>
+            {isHost && <HostListHeader />}
 
-        {/* Scrollable Buttons Container: 버튼 너비 및 테두리 완전 고정 */}
-        <div
-          ref={weekScrollRef}
-          onScroll={checkWeekScroll}
-          className="flex items-center gap-1.5 overflow-x-auto py-1 px-1 w-full flex-nowrap"
-        >
-          {visibleWeeks.map((w) => {
-            const isActive = w.weekNum === weekNum;
-            const isWeekFuture = w.status === 'UPCOMING';
-            const isBlocked = isBlockedWeek(w.weekNum);
-
-            return (
-              <button
-                key={w.id}
-                type="button"
-                disabled={isBlocked}
-                onClick={() => handleSelectWeek(w.weekNum)}
-                title={
-                  isBlocked
-                    ? `${w.weekNum}주차는 ADV 출결 관리 탭에서 입력합니다`
-                    : isWeekFuture
-                      ? `${w.weekNum}주차 (진행 예정)`
-                      : `${w.weekNum}주차`
-                }
-                className={`w-[58px] h-[34px] rounded-sm text-xs font-bold transition-colors flex items-center justify-center shrink-0 select-none relative ${
-                  isBlocked
-                    ? 'cursor-not-allowed border border-slate-200/60 bg-slate-100/60 text-slate-300'
-                    : isActive
-                      ? BRAND_SELECTED + ' cursor-pointer'
-                      : isWeekFuture
-                        ? 'text-slate-500 hover:text-slate-700 bg-slate-50/70 border border-slate-200/70 cursor-pointer'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 bg-white border border-slate-200/90 shadow-2xs cursor-pointer'
-                }`}
-              >
-                <span>{w.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Right Scroll Arrow Button */}
-        {canScrollRight && (
-          <div className="absolute right-0 z-20 flex items-center h-full pl-4 bg-gradient-to-l from-slate-50 via-slate-50/90 to-transparent pointer-events-none">
-            <button
-              type="button"
-              onClick={() => handleScrollWeeks('right')}
-              className="pointer-events-auto w-6 h-6 rounded-full bg-white border border-slate-200 shadow-md flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors cursor-pointer"
-              title="다음 주차 보기"
-            >
-              <ChevronRight size={13} />
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div
-        ref={containerRef}
-        className={`relative w-full flex-1 min-h-0 transition-all ${
-          isFullScreen ? 'block h-full' : 'flex flex-row gap-0 h-full min-w-0'
-        }`}
-      >
-        {/* ─── 좌측: 팀 목록 패널 (두번째 사진 스타일) ─── */}
-        {!isFullScreen && (
-          <div
-            style={{
-              width: `${splitRatio}%`,
-              minWidth: '200px',
-            }}
-            className="shrink-0 space-y-2.5 h-full overflow-y-auto pr-1.5"
-          >
-            {/* 사이드바 상단: HOST 계정에만 담당 팀 머리말을 둔다. 스터디는 아래 멘멘 스터디·일반 스터디 구분만 쓴다. */}
-            {isHost && (
-              <div className="flex items-center justify-between px-1 pb-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    내 담당 팀
-                  </span>
-                  <span className="px-1.5 py-0.2 rounded text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                    HOST 전용
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* 등록된 팀이 없을 때 (Empty State) */}
-            {displayedTeams.length === 0 ? (
-              <EmptyState
-                variant="group"
-                title={isAdv ? '등록된 팀이 없습니다.' : '등록된 스터디가 없습니다.'}
-              />
-            ) : isAdv ? (
+            {advTeams.length === 0 ? (
+              <EmptyState variant="group" title="등록된 팀이 없습니다." />
+            ) : (
               <div className="space-y-4">
                 {TRACKS.map((track) => {
-                  const trackTeams = displayedTeams.filter((t) => t.track === track);
+                  const trackTeams = advTeams.filter((t) => t.track === track);
                   if (trackTeams.length === 0) return null;
 
                   return (
@@ -1050,725 +488,221 @@ export function InputPage({
                       </div>
 
                       <div className="space-y-2">
-                        {trackTeams.map((team) => {
-                          const isSelected = selectedTeam === team.id;
-                          return (
-                            <div
-                              key={team.id || team.teamName}
-                              onClick={() => setSelectedTeam(team.id)}
-                              className={`relative rounded-md border transition-all cursor-pointer p-3.5 group select-none ${
-                                isSelected
-                                  ? 'bg-slate-100/80 border-slate-300 shadow-2xs'
-                                  : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-2xs'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-3">
-                                <div className="space-y-0.5 min-w-0 flex-1">
-                                  <h4
-                                    className={`text-sm font-bold truncate ${
-                                      isSelected
-                                        ? 'text-slate-950 font-bold'
-                                        : 'text-slate-900 group-hover:text-slate-950'
-                                    }`}
-                                  >
-                                    {studyDisplayName(team)}
-                                  </h4>
-                                  {team.leaderName && (
-                                    <p className="text-xs text-slate-500 font-normal">
-                                      팀장: {team.leaderName}
-                                    </p>
-                                  )}
-                                </div>
-
-                                <ChevronRight
-                                  size={16}
-                                  className={`shrink-0 transition-transform ${
-                                    isSelected
-                                      ? 'text-slate-500 translate-x-0.5'
-                                      : 'text-slate-300 group-hover:text-slate-500'
-                                  }`}
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
+                        {trackTeams.map((team) => (
+                          <TeamCard
+                            key={team.id || team.teamName}
+                            isCompact
+                            title={studyDisplayName(team)}
+                            subtitle={team.leaderName ? `팀장: ${team.leaderName}` : undefined}
+                            isSelected={selectedTeam === team.id}
+                            onSelect={() => setSelectedTeam(team.id)}
+                          />
+                        ))}
                       </div>
                     </div>
                   );
                 })}
               </div>
+            )}
+          </>
+        }
+      >
+        {advTeams.length === 0 ? (
+          <EmptyState
+            variant="first"
+            title="등록된 팀이 없습니다."
+            description={
+              isHost
+                ? '배정된 담당 팀이 없습니다. 운영지원팀에 문의하세요.'
+                : 'ADV 출결 관리에서 팀을 개설하면 출결 입력을 시작할 수 있습니다.'
+            }
+          />
+        ) : (
+          <>
+            <PanelHeader
+              title={currentStudy ? studyDisplayName(currentStudy) : selectedTeamName}
+              isHost={isHost}
+              isFullScreen={isFullScreen}
+              onToggleFullScreen={() => setIsFullScreen(!isFullScreen)}
+            >
+              {isPastWeek ? (
+                <div className="flex items-center gap-2 select-none">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
+                    <span>제출 완료</span>
+                    <span className="text-xs font-normal tabular-nums text-slate-500">
+                      {formatSubmittedAt(pastWeekSubmittedAt)}
+                    </span>
+                  </div>
+                </div>
+              ) : isSubmitted ? (
+                isEditing ? (
+                  <CancelEditButton onClick={handleCancelEdit} />
+                ) : (
+                  <SubmissionLabel
+                    label="제출 완료"
+                    time={rec?.submittedAt ? formatSubmittedAt(rec.submittedAt) : null}
+                  />
+                )
+              ) : (
+                // 아직 열리지 않은 주차는 쓸 수 없고, 마우스를 올리면 금지 표시와 이유가 뜬다.
+                <SubmitIconButton
+                  blockedReason={isFutureWeek ? '세션이 열린 뒤에 제출할 수 있습니다' : null}
+                  onClick={submit}
+                />
+              )}
+            </PanelHeader>
+
+            {/* contents: 패널의 줄 간격(space-y)이 사진 칸 아래에 붙지 않게 해 표 위치를 전과 같게 둔다. */}
+            <div className="contents">
+              <PhotoSlot
+                url={currentPhotoUrl}
+                alt={`${selectedTeamName} ${termPeriod} ${weekNum}주차 인증 사진`}
+                isEditMode={canEdit}
+                canChange={canEditPhoto}
+                emptyMessage={
+                  isFutureWeek
+                    ? '세션 오픈 후 사진을 등록할 수 있습니다'
+                    : isPastWeek
+                      ? '등록된 사진이 없습니다 (마감)'
+                      : isSubmitted && !isEditing
+                        ? '등록된 사진이 없습니다'
+                        : '사진을 등록해 주세요'
+                }
+                onSelect={(file) => void handlePhotoSelect(file)}
+                onRemove={handleRemovePhoto}
+                onZoom={() => setLightboxOpen(true)}
+              />
+            </div>
+
+            {members.length === 0 ? (
+              <EmptyState
+                variant="first"
+                title="등록된 팀원이 없습니다."
+                description="팀 개설 시 등록된 팀원 명단이 표시됩니다."
+              />
             ) : (
-              <div className="space-y-5">
-                {studyTeamGroups
-                  .filter((group) => group.label !== '멘멘 스터디' || termPeriod === '방학')
-                  .map((group) => (
-                    <section key={group.label} className="space-y-2.5">
-                      <h3 className="px-1 text-xs font-bold text-slate-500 select-none">
-                        {group.label}
-                      </h3>
-                      {group.label === '멘멘 스터디' ? (
-                        <div className="space-y-4 pl-2">
-                          {mentoringTrackGroups.map((trackGroup) => (
-                            <div key={trackGroup.label} className="space-y-2">
-                              <h4 className="px-1 text-xs font-bold text-slate-500 select-none">
-                                {trackGroup.label}
-                              </h4>
-                              {trackGroup.teams.length === 0 ? (
-                                <EmptyState variant="group" title="등록된 스터디가 없습니다." />
+              <div className="w-full rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
+                <ScrollTableBox className="select-none relative">
+                  <table
+                    className="w-full text-sm table-fixed border-collapse"
+                    style={memberTableStyle}
+                  >
+                    <thead className="bg-slate-100 select-none">
+                      <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-12">
+                        <MemberTh
+                          id="name"
+                          label="이름"
+                          resize={memberResize}
+                          width={memberColWidth('name')}
+                        />
+                        <MemberTh
+                          id="year"
+                          label="기수"
+                          resize={memberResize}
+                          width={memberColWidth('year')}
+                        />
+                        <MemberTh
+                          id="track"
+                          label="부문"
+                          resize={memberResize}
+                          width={memberColWidth('track')}
+                        />
+                        <MemberTh
+                          id="status"
+                          label="출결"
+                          resize={memberResize}
+                          width={memberColWidth('status')}
+                        />
+                        {/* 끌기 전에는 비고가 남는 폭을 채운다(너비를 정하지 않음). */}
+                        <MemberTh
+                          id="memo"
+                          label="비고"
+                          isWide
+                          resize={memberResize}
+                          width={memberResize.widthOf('memo')}
+                          minWidth={DEFAULT_MEMBER_COL_WIDTHS.memo}
+                        >
+                          {isSubmitted && !isEditing && isInputWeek && (
+                            <HeaderIconButton kind="edit" onClick={() => setIsEditing(true)} />
+                          )}
+                          {/* 수정 중에는 연필 자리에 저장(체크) 버튼을 둔다. */}
+                          {isEditing && <HeaderIconButton kind="save" onClick={submit} />}
+                          {/* 마감된 주차: 수정할 수 없으므로 연필을 흐리게 두고, 마우스를 올리면 금지 표시와 이유가 뜬다. */}
+                          {isPastWeek && (
+                            <HeaderIconButton kind="edit" blockedReason={CLOSED_WEEK_REASON} />
+                          )}
+                        </MemberTh>
+                      </tr>
+                    </thead>
+                    {members.map((m) => {
+                      const s = getStatus(m.id);
+                      const currentMemo = getMemo(m.id);
+                      return (
+                        <tbody
+                          key={m.id}
+                          className="border-b border-slate-200 last:border-b-0 font-mono [&>tr+tr]:border-t [&>tr+tr]:border-slate-200"
+                        >
+                          <tr className="hover:bg-slate-50/70 transition-colors divide-x divide-slate-200 h-12">
+                            <td className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans">
+                              <FadeOverflowText text={m.name} />
+                            </td>
+                            <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm whitespace-nowrap">
+                              {m.year ? `${m.year}기` : '—'}
+                            </td>
+                            <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans whitespace-nowrap">
+                              {trackLabelOf(m.track, Number(m.year)) ?? '-'}
+                            </td>
+                            <td className="relative px-2 py-1.5 text-center">
+                              {canEdit ? (
+                                <StatusButtons
+                                  value={s}
+                                  options={STATUS_OPTIONS}
+                                  disabled={isFutureWeek}
+                                  onSelect={(value) => setStatus(m.id, value)}
+                                />
                               ) : (
-                                <div className="space-y-2.5">
-                                  {trackGroup.teams.map(renderStudyTeamCard)}
+                                <StatusText status={s} />
+                              )}
+                            </td>
+                            <td className="relative border-l border-slate-200 px-3 py-2 text-center">
+                              {canEdit ? (
+                                <div className="h-8 flex items-center justify-center">
+                                  <input
+                                    type="text"
+                                    value={currentMemo}
+                                    onChange={(e) => setMemo(m.id, e.target.value)}
+                                    placeholder="—"
+                                    aria-label={`${m.name} 비고`}
+                                    className="w-full h-8 text-center px-3 text-xs font-sans text-slate-700 placeholder:text-slate-500 placeholder:font-mono rounded-sm bg-white border border-slate-200 hover:border-slate-300 outline-none transition-all shadow-2xs"
+                                  />
+                                </div>
+                              ) : (
+                                <div className="h-8 leading-8 text-center font-sans text-sm font-normal text-[#4b4d52] px-2">
+                                  {currentMemo ? (
+                                    <FadeOverflowText text={currentMemo} />
+                                  ) : (
+                                    <span className="text-slate-500 font-mono">—</span>
+                                  )}
                                 </div>
                               )}
-                            </div>
-                          ))}
-                        </div>
-                      ) : group.teams.length === 0 ? (
-                        <EmptyState variant="group" title={`등록된 ${group.label}가 없습니다.`} />
-                      ) : (
-                        <div className="space-y-2.5">{group.teams.map(renderStudyTeamCard)}</div>
-                      )}
-                    </section>
-                  ))}
+                            </td>
+                          </tr>
+                        </tbody>
+                      );
+                    })}
+                  </table>
+                </ScrollTableBox>
               </div>
             )}
-          </div>
+          </>
         )}
+      </InputSplitLayout>
 
-        {/* ─── RESIZABLE DRAGGER / DIVIDER BAR ─── */}
-        {!isFullScreen && (
-          <div
-            onMouseDown={handleDividerMouseDown}
-            onTouchStart={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            className={`flex w-4 shrink-0 -mx-0.5 items-center justify-center cursor-col-resize group self-stretch z-20 select-none py-12 transition-colors ${
-              isDragging ? 'bg-slate-200/50' : 'hover:bg-slate-100/80'
-            }`}
-            title="마우스로 드래그하여 패널 너비 조절"
-          >
-            <div
-              className={`w-1 h-14 rounded-full transition-all flex flex-col items-center justify-center ${
-                isDragging
-                  ? 'bg-slate-700 h-20'
-                  : 'bg-slate-300 group-hover:bg-slate-500 group-hover:h-16'
-              }`}
-            >
-              <GripVertical
-                size={10}
-                className="text-white opacity-0 group-hover:opacity-100 transition-opacity"
-              />
-            </div>
-          </div>
-        )}
-
-        {/* ─── 우측: 사진 & 출결 입력 영역 (두번째 사진 스타일) ─── */}
-        <div
-          style={{
-            width: isFullScreen ? '100%' : `${100 - splitRatio}%`,
-            minWidth: isFullScreen ? undefined : '320px',
-          }}
-          className={`min-w-0 flex-1 h-full overflow-y-auto ${
-            displayedTeams.length === 0
-              ? ''
-              : 'rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-5 animate-in slide-in-from-right duration-150'
-          }`}
-        >
-          {displayedTeams.length === 0 ? (
-            <EmptyState
-              variant="first"
-              title={isAdv ? '등록된 팀이 없습니다.' : '등록된 스터디가 없습니다.'}
-              description={
-                isHost
-                  ? '배정된 담당 팀이 없습니다. 운영지원팀에 문의하세요.'
-                  : isAdv
-                    ? 'ADV 출결 관리에서 팀을 개설하면 출결 입력을 시작할 수 있습니다.'
-                    : '스터디 출결 관리에서 스터디를 생성하면 출결 입력을 시작할 수 있습니다.'
-              }
-            />
-          ) : (
-            <>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleFileChange}
-                disabled={!canEditPhoto}
-                className="hidden"
-              />
-
-              {/* 우측 상단 헤더: 선택된 팀 이름 & 제출 상태/버튼 & 전체화면 토글 */}
-              <div className="flex items-center justify-between gap-4 pb-3 border-b border-slate-100 flex-wrap">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <h3 className="text-xl sm:text-2xl font-bold text-slate-950 tracking-tight leading-snug truncate">
-                      {currentStudy ? studyDisplayName(currentStudy) : selectedTeamName}
-                    </h3>
-                    {isHost && (
-                      <span className="shrink-0 px-2.5 py-0.5 rounded-md text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 shadow-2xs">
-                        HOST 담당 팀
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {isPastWeek ? (
-                    <div className="flex items-center gap-2 select-none">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                        <span>제출 완료</span>
-                        {(rec?.submittedAt ||
-                          (weekNum === 1 ? '2026-08-04 21:15' : '2026-08-11 20:47')) && (
-                          <span className="text-xs font-normal tabular-nums text-slate-500">
-                            {formatSubmittedAt(
-                              rec?.submittedAt ||
-                                (weekNum === 1 ? '2026-08-04 21:15' : '2026-08-11 20:47'),
-                            )}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ) : isSubmitted ? (
-                    isEditing ? (
-                      /* 수정 모드 활성화 상태 */
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={handleCancelEdit}
-                          className="px-3 py-1.5 rounded-sm text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 shadow-2xs transition-all cursor-pointer"
-                        >
-                          취소
-                        </button>
-                      </div>
-                    ) : (
-                      /* 기본 보기 상태: 제출 상태 */
-                      <div className="flex items-center">
-                        <div className="inline-flex h-8 items-center gap-2 text-xs text-slate-700 select-none">
-                          <span className="font-semibold">제출 완료</span>
-                          {rec?.submittedAt && (
-                            <span className="border-l border-slate-200 pl-2 text-xs font-normal tabular-nums text-slate-500">
-                              {formatSubmittedAt(rec.submittedAt)}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    )
-                  ) : (
-                    // 제출: 종이비행기 아이콘 버튼(다른 아이콘 버튼처럼 배경 없음, 아이콘은 조금 더 진하게).
-                    // 아직 열리지 않은 주차는 쓸 수 없고, 마우스를 올리면 금지 표시와 이유가 뜬다.
-                    <Tooltip
-                      label={isFutureWeek ? '세션이 열린 뒤에 제출할 수 있습니다' : '제출'}
-                      align="end"
-                      isBlocked={isFutureWeek}
-                    >
-                      <button
-                        type="button"
-                        onClick={submit}
-                        disabled={isFutureWeek}
-                        aria-label={
-                          isFutureWeek ? '제출 (세션이 열린 뒤에 제출할 수 있습니다)' : '제출'
-                        }
-                        className={`inline-flex size-8 items-center justify-center rounded-sm transition-colors ${
-                          isFutureWeek
-                            ? 'pointer-events-none text-slate-300'
-                            : 'cursor-pointer text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                        }`}
-                      >
-                        <Send size={14} aria-hidden="true" />
-                      </button>
-                    </Tooltip>
-                  )}
-
-                  {/* 전체화면 확장 / 분할 뷰 축소 버튼 */}
-                  <div className="flex items-center gap-1 shrink-0 ml-1 border-l border-slate-200 pl-2">
-                    <button
-                      type="button"
-                      onClick={() => setIsFullScreen(!isFullScreen)}
-                      className="p-1.5 rounded-sm text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer flex items-center gap-0.5 text-xs font-semibold"
-                      title={isFullScreen ? '분할 뷰로 축소' : '전체 화면으로 확장'}
-                    >
-                      {isFullScreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* 활동 사진은 가운데, 멘멘 스터디는 그 아래에 파일 업로드 줄을 둔다 */}
-              <div
-                className={
-                  isMentoringTeam ? 'flex w-full flex-col items-center gap-3 py-2' : 'contents'
-                }
-              >
-                {/* 활동 인증 사진 섹션 (중앙 배치 & 모던 카드 디자인) */}
-                <div className="flex flex-col items-center justify-center w-full py-2">
-                  {currentPhotoUrl ? (
-                    <div className="flex flex-col items-center gap-2.5 w-full">
-                      <div
-                        onClick={() => {
-                          if (canEdit) {
-                            fileInputRef.current?.click();
-                          } else {
-                            setLightboxOpen(true);
-                          }
-                        }}
-                        style={
-                          photoDisplaySize
-                            ? {
-                                width: `${photoDisplaySize.width}px`,
-                                maxWidth: '100%',
-                                aspectRatio: `${photoDisplaySize.aspectRatio}`,
-                              }
-                            : undefined
-                        }
-                        className={`relative group rounded-md overflow-hidden border border-slate-200/90 shadow-2xs select-none transition-all duration-300 hover:border-slate-300 mx-auto max-w-[360px] max-h-[240px] ${
-                          canEdit ? 'cursor-pointer ring-2 ring-slate-200' : 'cursor-zoom-in'
-                        }`}
-                        title={canEdit ? '클릭하여 사진 변경' : '클릭하여 원본 사진 크게 보기'}
-                      >
-                        <img
-                          src={currentPhotoUrl}
-                          alt={`${selectedTeamName} ${termPeriod} ${weekNum}주차 인증 사진`}
-                          onLoad={(e) => {
-                            const { naturalWidth, naturalHeight } = e.currentTarget;
-                            if (naturalWidth && naturalHeight) {
-                              setPhotoDimensions({ width: naturalWidth, height: naturalHeight });
-                            }
-                          }}
-                          className="w-full h-full object-cover block transition-transform duration-300 ease-out group-hover:scale-[1.03]"
-                        />
-
-                        {/* 수정 모드일 때 사진 우측 상단 플로팅 액션 컨트롤 */}
-                        {canEditPhoto && (
-                          <div className="absolute top-1.5 right-1.5 z-10 flex items-center gap-0.5 rounded-md bg-white/70 p-0.5 backdrop-blur-sm">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                fileInputRef.current?.click();
-                              }}
-                              className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-normal text-slate-600 transition-colors hover:bg-white hover:text-slate-900"
-                              title="사진 변경"
-                            >
-                              <Upload size={11} aria-hidden="true" />
-                              <span>변경</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleRemovePhoto();
-                              }}
-                              className="cursor-pointer rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
-                              title="사진 삭제"
-                              aria-label="사진 삭제"
-                            >
-                              <TrashIcon size={12} aria-hidden="true" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <div
-                      onClick={() => canEditPhoto && fileInputRef.current?.click()}
-                      className={`group w-full max-w-[360px] h-36 sm:h-40 rounded-md border border-dashed flex flex-col items-center justify-center gap-2.5 transition-colors select-none border-slate-300 hover:border-slate-400 bg-white hover:bg-slate-50/60 ${
-                        canEditPhoto ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'
-                      }`}
-                    >
-                      <div className="flex flex-col items-center gap-2">
-                        <Camera size={26} strokeWidth={1.4} className="text-slate-400" />
-                        <p
-                          className={`text-xs sm:text-sm text-slate-600 font-normal transition-colors ${
-                            canEditPhoto ? 'group-hover:text-slate-900 group-hover:underline' : ''
-                          }`}
-                        >
-                          {isFutureWeek
-                            ? '세션 오픈 후 사진을 등록할 수 있습니다'
-                            : isPastWeek
-                              ? '등록된 사진이 없습니다 (마감)'
-                              : isSubmitted && !isEditing
-                                ? '등록된 사진이 없습니다'
-                                : '사진을 등록해 주세요'}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-                {/* 멘멘 스터디 파일(PDF) 업로드 줄: 폴더 아이콘 · 파일명 · 초록 체크 · 삭제(회색 아이콘) */}
-                {isMentoringTeam && (
-                  <div className="w-full max-w-[360px]">
-                    <input
-                      ref={pdfInputRef}
-                      type="file"
-                      accept="application/pdf,.pdf"
-                      onChange={handlePdfChange}
-                      disabled={!canEditPdf}
-                      className="hidden"
-                    />
-                    {currentPdfUrl ? (
-                      <div className="flex h-14 items-center gap-3 rounded-sm border border-slate-200 bg-white px-4 shadow-2xs">
-                        <Folder
-                          size={20}
-                          strokeWidth={1.3}
-                          className="shrink-0 text-slate-400"
-                          aria-hidden="true"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPdfPreview({
-                              url: currentPdfUrl,
-                              name: currentPdfName ?? 'PDF 자료',
-                            })
-                          }
-                          className="min-w-0 flex-1 cursor-pointer truncate text-left text-sm text-slate-800 hover:underline"
-                          title={`${currentPdfName ?? 'PDF 자료'}${currentPdfSize ? ` (${currentPdfSize})` : ''} 미리보기`}
-                        >
-                          {currentPdfName ?? 'PDF 자료'}
-                        </button>
-                        <Check
-                          size={20}
-                          strokeWidth={2.4}
-                          className="shrink-0 text-[#0f5132]"
-                          aria-label="업로드 완료"
-                        />
-                        {canEditPdf && (
-                          <button
-                            type="button"
-                            onClick={handleRemovePdf}
-                            className="shrink-0 cursor-pointer rounded p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                            title="파일 삭제"
-                            aria-label="파일 삭제"
-                          >
-                            <TrashIcon size={14} aria-hidden="true" />
-                          </button>
-                        )}
-                      </div>
-                    ) : (
-                      <div
-                        onClick={() => canEditPdf && pdfInputRef.current?.click()}
-                        className={`group flex h-14 select-none items-center gap-3 rounded-sm border border-dashed border-slate-300 bg-white px-4 transition-colors hover:border-slate-400 hover:bg-slate-50/60 ${
-                          canEditPdf ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'
-                        }`}
-                      >
-                        <Folder
-                          size={20}
-                          strokeWidth={1.3}
-                          className="shrink-0 text-slate-400"
-                          aria-hidden="true"
-                        />
-                        <span
-                          className={`min-w-0 flex-1 truncate text-sm text-slate-500 transition-colors ${
-                            canEditPdf ? 'group-hover:text-slate-900 group-hover:underline' : ''
-                          }`}
-                        >
-                          {isFutureWeek
-                            ? '세션 오픈 후 파일을 등록할 수 있습니다'
-                            : canEditPdf
-                              ? '파일을 업로드해 주세요'
-                              : '등록된 파일이 없습니다'}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {members.length === 0 ? (
-                <EmptyState
-                  variant="first"
-                  title="등록된 팀원이 없습니다."
-                  description={
-                    isAdv
-                      ? '팀 개설 시 등록된 팀원 명단이 표시됩니다.'
-                      : '스터디 생성 시 선택한 스터디원 명단이 표시됩니다.'
-                  }
-                />
-              ) : (
-                <div className="w-full rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
-                  <ScrollTableBox className="select-none relative">
-                    <table
-                      className="w-full text-sm table-fixed border-collapse"
-                      style={memberTableStyle}
-                    >
-                      <thead className="bg-slate-100 select-none">
-                        <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-12">
-                          {/* 이름 */}
-                          <th
-                            data-column-id="name"
-                            style={{ width: memberColWidth('name') }}
-                            className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                          >
-                            <div className="h-5 flex items-center justify-center">이름</div>
-                            <ColumnResizeHandle {...memberResize.handleProps('name', '이름')} />
-                          </th>
-
-                          {/* 기수 */}
-                          <th
-                            data-column-id="year"
-                            style={{ width: memberColWidth('year') }}
-                            className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                          >
-                            <div className="h-5 flex items-center justify-center">기수</div>
-                            <ColumnResizeHandle {...memberResize.handleProps('year', '기수')} />
-                          </th>
-
-                          {/* 부문 */}
-                          <th
-                            data-column-id="track"
-                            style={{ width: memberColWidth('track') }}
-                            className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                          >
-                            <div className="h-5 flex items-center justify-center">부문</div>
-                            <ColumnResizeHandle {...memberResize.handleProps('track', '부문')} />
-                          </th>
-
-                          {/* 유형 (멘멘 스터디: 멘멘/친바) */}
-                          {isMentoringTeam && (
-                            <th
-                              data-column-id="type"
-                              style={{ width: memberColWidth('type') }}
-                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                            >
-                              <div className="h-5 flex items-center justify-center">유형</div>
-                              <ColumnResizeHandle {...memberResize.handleProps('type', '유형')} />
-                            </th>
-                          )}
-
-                          {/* 출결 */}
-                          <th
-                            data-column-id="status"
-                            style={{ width: memberColWidth('status') }}
-                            className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                          >
-                            <div className="h-5 flex items-center justify-center">출결</div>
-                            <ColumnResizeHandle {...memberResize.handleProps('status', '출결')} />
-                          </th>
-
-                          {/* 비고 */}
-                          <th
-                            data-column-id="memo"
-                            // 끌기 전에는 비고가 남는 폭을 채운다(너비를 정하지 않음).
-                            style={{
-                              width: memberResize.widthOf('memo'),
-                              minWidth: DEFAULT_MEMBER_COL_WIDTHS.memo,
-                            }}
-                            className="relative text-center px-3 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                          >
-                            <div className="h-5 flex items-center justify-center">비고</div>
-                            {isSubmitted && !isEditing && isInputWeek && (
-                              <span className={EDIT_ICON_SLOT_CLASS}>
-                                <Tooltip label="출결 수정" align="end">
-                                  <button
-                                    type="button"
-                                    onClick={() => setIsEditing(true)}
-                                    className={EDIT_ICON_BUTTON_CLASS}
-                                    aria-label="출결 수정"
-                                  >
-                                    <Pencil size={14} aria-hidden="true" />
-                                  </button>
-                                </Tooltip>
-                              </span>
-                            )}
-                            {/* 수정 중에는 연필 자리에 저장(체크) 버튼을 둔다. */}
-                            {isEditing && (
-                              <span className={EDIT_ICON_SLOT_CLASS}>
-                                <Tooltip label="수정 사항 저장" align="end">
-                                  <button
-                                    type="button"
-                                    onClick={submit}
-                                    className={EDIT_ICON_BUTTON_CLASS}
-                                    aria-label="수정 사항 저장"
-                                  >
-                                    <Check size={15} strokeWidth={2} aria-hidden="true" />
-                                  </button>
-                                </Tooltip>
-                              </span>
-                            )}
-                            {/* 마감된 주차: 수정할 수 없으므로 연필을 흐리게 두고, 마우스를 올리면 금지 표시와 이유가 뜬다. */}
-                            {isPastWeek && (
-                              <span className={EDIT_ICON_SLOT_CLASS}>
-                                <Tooltip label={CLOSED_WEEK_REASON} align="end" isBlocked>
-                                  <button
-                                    type="button"
-                                    disabled
-                                    aria-label={`출결 수정 (${CLOSED_WEEK_REASON})`}
-                                    // 쓸 수 없는 버튼은 마우스 동작을 감싼 칸(말풍선)에 넘긴다.
-                                    className="pointer-events-none inline-flex size-8 items-center justify-center rounded-sm border border-slate-200 bg-slate-50 text-slate-300"
-                                  >
-                                    <Pencil size={14} aria-hidden="true" />
-                                  </button>
-                                </Tooltip>
-                              </span>
-                            )}
-                            <ColumnResizeHandle {...memberResize.handleProps('memo', '비고')} />
-                          </th>
-                        </tr>
-                      </thead>
-                      {members.map((m) => {
-                        // 멘멘 스터디는 유형(멘멘/친바)마다 출결 한 줄, 그 외에는 한 줄.
-                        const types = isMentoringTeam ? MENTORING_TYPE_LABELS : [null];
-                        const rowSpan = types.length;
-                        const currentMemo = getMemo(m.id); // 비고는 팀원 한 명에 하나
-
-                        const memberRowsJsx = types.map((typeLabel, typeIndex) => {
-                          const rowKey = typeLabel ? `${m.id}:${typeLabel}` : m.id;
-                          const s = getStatus(rowKey);
-                          const isFirstRow = typeIndex === 0;
-
-                          return (
-                            <tr
-                              key={rowKey}
-                              className="hover:bg-slate-50/70 transition-colors divide-x divide-slate-200 h-12"
-                            >
-                              {isFirstRow && (
-                                <>
-                                  <td
-                                    rowSpan={rowSpan}
-                                    className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans"
-                                  >
-                                    <FadeOverflowText text={m.name} />
-                                  </td>
-                                  <td
-                                    rowSpan={rowSpan}
-                                    className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm whitespace-nowrap"
-                                  >
-                                    {m.year ? `${m.year}기` : '—'}
-                                  </td>
-                                  <td
-                                    rowSpan={rowSpan}
-                                    className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans whitespace-nowrap"
-                                  >
-                                    {trackLabelOf(m.track, Number(m.year)) ?? '-'}
-                                  </td>
-                                </>
-                              )}
-                              {isMentoringTeam && (
-                                <td className="relative px-2 py-4 text-center text-[#4b4d52] text-sm font-sans font-normal whitespace-nowrap">
-                                  {typeLabel}
-                                </td>
-                              )}
-                              <td className="relative px-2 py-1.5 text-center">
-                                {canEdit ? (
-                                  <div className="flex items-center justify-center w-full px-1">
-                                    <div className="grid w-full p-0.5 rounded-md bg-slate-100/90 border border-slate-200/60 font-sans select-none gap-0.5 shadow-2xs grid-cols-2 max-w-[140px] min-w-[130px]">
-                                      {STATUS_BTNS.map((btn) => {
-                                        const active = s === btn.id;
-                                        const styleCfg =
-                                          ATTEND_STATUS_STYLES[btn.id] ||
-                                          ATTEND_STATUS_STYLES.unmarked;
-                                        return (
-                                          <button
-                                            key={btn.id}
-                                            type="button"
-                                            onClick={() => setStatus(rowKey, btn.id)}
-                                            disabled={isFutureWeek}
-                                            className={`py-1 text-xs font-semibold rounded transition-all text-center whitespace-nowrap px-0.5 ${
-                                              isFutureWeek
-                                                ? 'cursor-not-allowed opacity-50 ' +
-                                                  styleCfg.inactive
-                                                : 'cursor-pointer ' +
-                                                  (active ? styleCfg.active : styleCfg.inactive)
-                                            }`}
-                                          >
-                                            {btn.label}
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <div className="flex items-center justify-center h-8 font-sans text-sm">
-                                    {renderStatusText(s)}
-                                  </div>
-                                )}
-                              </td>
-                              {isFirstRow && (
-                                <td
-                                  rowSpan={rowSpan}
-                                  className="relative border-l border-slate-200 px-3 py-2 text-center"
-                                >
-                                  {canEdit ? (
-                                    <div className="h-8 flex items-center justify-center">
-                                      <input
-                                        type="text"
-                                        value={currentMemo}
-                                        onChange={(e) => setMemo(m.id, e.target.value)}
-                                        placeholder="—"
-                                        className="w-full h-8 text-center px-3 text-xs font-sans text-slate-700 placeholder:text-slate-500 placeholder:font-mono rounded-sm bg-white border border-slate-200 hover:border-slate-300 outline-none transition-all shadow-2xs"
-                                      />
-                                    </div>
-                                  ) : (
-                                    <div className="h-8 leading-8 text-center font-sans text-sm font-normal text-[#4b4d52] px-2">
-                                      {currentMemo ? (
-                                        <FadeOverflowText text={currentMemo} />
-                                      ) : (
-                                        <span className="text-slate-500 font-mono">—</span>
-                                      )}
-                                    </div>
-                                  )}
-                                </td>
-                              )}
-                            </tr>
-                          );
-                        });
-
-                        return (
-                          <tbody
-                            key={m.id}
-                            className="border-b border-slate-200 last:border-b-0 font-mono [&>tr+tr]:border-t [&>tr+tr]:border-slate-200"
-                          >
-                            {memberRowsJsx}
-                          </tbody>
-                        );
-                      })}
-                    </table>
-                  </ScrollTableBox>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Lightbox Modal */}
       {lightboxOpen && currentPhotoUrl && (
-        <div
-          className="fixed inset-0 bg-black/90 z-60 flex flex-col items-center justify-center p-4 cursor-pointer"
-          onClick={() => setLightboxOpen(false)}
-        >
-          <div
-            className="relative max-w-4xl max-h-[85vh] flex flex-col items-center"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <img
-              src={currentPhotoUrl}
-              alt="출석 인증 사진"
-              className="max-w-full max-h-[80vh] rounded-md shadow-2xl object-contain border border-slate-300"
-            />
-            <div className="mt-3 flex items-center justify-between w-full text-xs text-slate-700">
-              <span>
-                {selectedTeamName} · {weekNum}주차 출석 인증 사진 ({currentPhotoName})
-              </span>
-              <button
-                onClick={() => setLightboxOpen(false)}
-                className="px-3 py-1 rounded bg-white/20 hover:bg-white/30 text-white font-normal cursor-pointer"
-              >
-                닫기
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {toastNode}
-
-      {pdfPreview && (
-        <PdfPreviewModal
-          url={pdfPreview.url}
-          name={pdfPreview.name}
-          onClose={() => setPdfPreview(null)}
+        <PhotoLightbox
+          url={currentPhotoUrl}
+          caption={`${selectedTeamName} · ${weekNum}주차 출석 인증 사진 (${currentPhotoName})`}
+          onClose={() => setLightboxOpen(false)}
         />
       )}
     </div>

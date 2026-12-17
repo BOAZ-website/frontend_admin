@@ -48,8 +48,8 @@ function toRecords(record: SessionRecord): AttendanceRecordInput[] {
   });
 }
 
-export function useInputPageData(isAdv: boolean, onChanged?: () => void): InputPageData {
-  const group = isAdv ? 'ADV' : 'STUDY';
+export function useInputPageData(onChanged?: () => void): InputPageData {
+  const group = 'ADV';
   const [version, setVersion] = useState(0);
   const [state, setState] = useState<{
     teams: TeamListItemDto[];

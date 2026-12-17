@@ -1,0 +1,598 @@
+import { useState } from 'react';
+
+import type {
+  LeaderStudyGroup,
+  LeaderStudyRound,
+  StudyEntryRow,
+  StudyEntryStatus,
+} from '@/entities/attendance/api/studyLeaderApi';
+import type { AttendanceStatus } from '@/entities/attendance/model/types';
+import { isApiError } from '@/shared/api/apiError';
+import { alertApiError } from '@/shared/lib/alertApiError';
+import { formatFileSize } from '@/shared/lib/file';
+import { DatePickerField } from '@/shared/ui/DatePickerField';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
+import { PdfPreviewModal } from '@/shared/ui/PdfPreviewModal';
+import { PageLoadingBody, PageLoadingState } from '@/shared/ui/status/PageLoadingState';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
+import { useToast } from '@/shared/ui/useToast';
+
+import { useStudyInputData, type StudyInputState } from '../model/useStudyInputData';
+import { PdfSlot, PhotoLightbox, PhotoSlot } from './EvidenceSlots';
+import {
+  CancelEditButton,
+  HeaderIconButton,
+  HostListHeader,
+  InputPageHeader,
+  InputSplitLayout,
+  MemberTh,
+  NumberTabBar,
+  PanelHeader,
+  StatusButtons,
+  StatusText,
+  SubmissionLabel,
+  SubmitIconButton,
+  TeamCard,
+} from './InputPageParts';
+
+/** 출결 선택지(서버의 allowed_statuses)의 글자와 버튼 색. */
+const STUDY_STATUS: Record<StudyEntryStatus, { label: string; tone: AttendanceStatus }> = {
+  PRESENT: { label: '출석', tone: 'present' },
+  ABSENT_STUDY: { label: '결석', tone: 'absent' },
+};
+const ROW_LABEL: Record<StudyEntryRow, string> = {
+  MENMEN: '멘멘',
+  CHINBA: '친바',
+  GENERAL: '일반',
+};
+const BLOCKED_LABEL: Record<string, string> = {
+  WEEK_NOT_STARTED: '아직 시작하지 않은 주차입니다.',
+  SEASON_WEEK_VOIDED: '휴강 주차입니다.',
+  SUBMISSION_ALREADY_CONFIRMED: '이미 승인된 출결입니다.',
+  SEASON_NOT_ACTIVE: '진행 중인 반기가 아닙니다.',
+  PERIOD_ENDED: '스터디 진행 기간이 끝났습니다.',
+};
+
+type MemberColumnId = 'name' | 'year' | 'type' | 'status' | 'count';
+/** 팀원 표를 처음 그릴 때의 열 너비(px). 누적 출석은 최소 폭이고 남는 폭을 채운다. */
+const DEFAULT_COL_WIDTHS: Record<MemberColumnId, number> = {
+  name: 110,
+  year: 75,
+  type: 64,
+  status: 150,
+  count: 120,
+};
+
+interface FileDraft {
+  file: File;
+  /** 미리 보기용 주소(URL.createObjectURL). 바꾸거나 지울 때 풀어 준다. */
+  url: string;
+}
+
+const draftOf = (file: File): FileDraft => ({ file, url: URL.createObjectURL(file) });
+const releaseDraft = (draft: FileDraft | null) => {
+  if (draft) URL.revokeObjectURL(draft.url);
+};
+
+interface StudyInputPageProps {
+  title: string;
+  /** 스터디 출결 입력 권한(ATTENDANCE_STUDY_ENTRY_OWN_GROUP_WRITE). 없으면 읽기만 한다. */
+  canWrite: boolean;
+  isHost: boolean;
+  /** 현재 반기의 지금 기간. 처음 여는 방학/학기 탭에 쓴다. */
+  currentPeriod: '방학' | '학기' | null;
+  onDataChanged?: () => void;
+}
+
+/** 스터디 출결 입력 탭. ADV 출결 입력과 같은 모양으로 담당 스터디의 회차별 출결을 제출한다. */
+export function StudyInputPage({
+  title,
+  canWrite,
+  isHost,
+  currentPeriod,
+  onDataChanged,
+}: StudyInputPageProps) {
+  const data = useStudyInputData(currentPeriod, onDataChanged);
+  const [isFullScreen, setIsFullScreen] = useState(false);
+  const { groupsState, group, roundNo, roundState } = data;
+
+  const header = (
+    <InputPageHeader title={title} period={data.period} onPeriodChange={data.selectPeriod} />
+  );
+
+  if (!groupsState.data) {
+    return (
+      <PageLoadingState
+        className="flex flex-col flex-1 h-full min-h-0 space-y-3 w-full"
+        header={header}
+        error={groupsState.error}
+        onRetry={groupsState.reload}
+        loadingMessage="담당 스터디를 불러오는 중입니다."
+        errorMessage="담당 스터디를 불러오지 못했습니다."
+      />
+    );
+  }
+
+  const round = roundState.data;
+
+  return (
+    <div className="flex flex-col flex-1 h-full min-h-0 space-y-3 w-full">
+      {header}
+
+      <NumberTabBar
+        unit="회차"
+        resetKey={`${data.period}:${group?.group_id ?? ''}`}
+        activeId={roundNo ?? 0}
+        onSelect={data.selectRound}
+        items={Array.from({ length: group?.planned_sessions ?? 0 }, (_, index) => ({
+          id: index + 1,
+          label: `${index + 1}회차`,
+          title: `${index + 1}회차`,
+        }))}
+      />
+
+      <InputSplitLayout
+        isFullScreen={isFullScreen}
+        isPanelBoxed={group !== null}
+        list={<StudyGroupList data={data} isHost={isHost} />}
+      >
+        {group === null ? (
+          <EmptyState
+            variant="first"
+            title="등록된 스터디가 없습니다."
+            description={
+              isHost
+                ? '배정된 담당 팀이 없습니다. 운영지원팀에 문의하세요.'
+                : '스터디 출결 관리에서 스터디를 생성하면 출결 입력을 시작할 수 있습니다.'
+            }
+          />
+        ) : round && !roundState.isLoading ? (
+          <StudyRoundPanel
+            // 회차·제출 판이 바뀌면 입력 초안을 새로 시작한다.
+            key={`${round.group.group_id}:${round.round_no}:${round.submission.version}`}
+            round={round}
+            canWrite={canWrite}
+            isHost={isHost}
+            isFullScreen={isFullScreen}
+            onToggleFullScreen={() => setIsFullScreen(!isFullScreen)}
+            onSubmit={data.submit}
+            onConflict={roundState.reload}
+          />
+        ) : (
+          <>
+            <PanelHeader
+              title={group.name}
+              isHost={isHost}
+              isFullScreen={isFullScreen}
+              onToggleFullScreen={() => setIsFullScreen(!isFullScreen)}
+            />
+            <PageLoadingBody
+              error={roundState.isLoading ? null : roundState.error}
+              onRetry={roundState.reload}
+              loadingMessage="회차 출결을 불러오는 중입니다."
+              errorMessage="회차 출결을 불러오지 못했습니다."
+            />
+          </>
+        )}
+      </InputSplitLayout>
+    </div>
+  );
+}
+
+/** 왼쪽 목록: 멘멘 스터디(방학만), 일반 스터디. */
+function StudyGroupList({ data, isHost }: { data: StudyInputState; isHost: boolean }) {
+  const { visibleGroups, group: selected, period } = data;
+  const sections = [
+    ...(period === '방학'
+      ? [
+          {
+            label: '멘멘 스터디',
+            groups: visibleGroups.filter((item) => item.study_kind === 'MENMEN'),
+          },
+        ]
+      : []),
+    {
+      label: '일반 스터디',
+      groups: visibleGroups.filter((item) => period === '학기' || item.study_kind !== 'MENMEN'),
+    },
+  ];
+  const renderCard = (item: LeaderStudyGroup) => (
+    <TeamCard
+      key={item.group_id}
+      title={item.name}
+      isSelected={selected?.group_id === item.group_id}
+      onSelect={() => data.selectGroup(item)}
+    />
+  );
+
+  return (
+    <>
+      {isHost && <HostListHeader />}
+      {visibleGroups.length === 0 ? (
+        <EmptyState variant="group" title="등록된 스터디가 없습니다." />
+      ) : (
+        <div className="space-y-5">
+          {sections.map((section) => (
+            <section key={section.label} className="space-y-2.5">
+              <h3 className="px-1 text-xs font-bold text-slate-500 select-none">{section.label}</h3>
+              {section.groups.length === 0 ? (
+                <EmptyState variant="group" title={`등록된 ${section.label}가 없습니다.`} />
+              ) : (
+                <div className="space-y-2.5">{section.groups.map(renderCard)}</div>
+              )}
+            </section>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+interface StudyRoundPanelProps {
+  round: LeaderStudyRound;
+  canWrite: boolean;
+  isHost: boolean;
+  isFullScreen: boolean;
+  onToggleFullScreen: () => void;
+  onSubmit: StudyInputState['submit'];
+  /** 다른 사람이 먼저 제출해 409로 실패했을 때 최신 내용을 다시 읽는다. */
+  onConflict: () => void;
+}
+
+/** 오른쪽 패널: 제출 상태, 활동 사진·PDF, 진행일, 출결 표. */
+function StudyRoundPanel({
+  round,
+  canWrite,
+  isHost,
+  isFullScreen,
+  onToggleFullScreen,
+  onSubmit,
+  onConflict,
+}: StudyRoundPanelProps) {
+  const initialStatuses = (): Partial<Record<string, StudyEntryStatus>> =>
+    Object.fromEntries(
+      round.members.flatMap((member) =>
+        member.items.map(
+          (item) => [`${member.enrollment_id}:${item.study_row}`, item.status] as const,
+        ),
+      ),
+    );
+  const [statusDraft, setStatusDraft] = useState(initialStatuses);
+  const [heldOnDraft, setHeldOnDraft] = useState(round.suggested_held_on ?? '');
+  const [photoDraft, setPhotoDraft] = useState<FileDraft | null>(null);
+  const [pdfDraft, setPdfDraft] = useState<FileDraft | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  const [isPdfPreviewOpen, setIsPdfPreviewOpen] = useState(false);
+  const { showToast, toastNode } = useToast();
+
+  const groupName = round.group.name;
+  const isMenmen = round.group.study_kind === 'MENMEN';
+  const isGeneral = round.group.study_kind === 'GENERAL';
+  const status = round.submission.status;
+  const isWritable = canWrite && round.can_submit;
+  // 처음 제출하기 전에는 바로 입력하고, 제출한 뒤에는 수정 모드(연필 버튼)에서만 고친다.
+  const canEdit = isWritable && (status === null || isEditing);
+  const blockedText = round.blocked_reason
+    ? (BLOCKED_LABEL[round.blocked_reason] ?? round.blocked_reason)
+    : null;
+  const slots = round.members.flatMap((member) =>
+    member.study_rows.map((row) => ({ key: `${member.enrollment_id}:${row}`, member, row })),
+  );
+
+  const photoUrl = photoDraft?.url ?? round.evidences.photo?.url ?? null;
+  const pdfUrl = pdfDraft?.url ?? round.evidences.pdf?.url ?? null;
+  const pdfName = pdfDraft?.file.name ?? (round.evidences.pdf ? 'PDF 자료' : null);
+  const showPdf = isMenmen || round.pdf_required || round.evidences.pdf !== null;
+  const showHeldOn = isGeneral || round.suggested_held_on !== null;
+
+  // 제출할 수 없는 이유. 없으면(null) 제출할 수 있다. 재제출 때는 이미 낸 사진·PDF를 그대로 쓴다.
+  const submitBlock = !isWritable
+    ? (blockedText ?? '제출할 수 없는 회차입니다.')
+    : isSubmitting
+      ? '제출 중입니다.'
+      : slots.length === 0
+        ? '제출할 스터디원이 없습니다.'
+        : !slots.every(({ key }) => statusDraft[key])
+          ? '모든 스터디원의 출결을 골라 주세요.'
+          : isGeneral && !heldOnDraft
+            ? '진행일을 입력해 주세요.'
+            : !photoUrl
+              ? '활동 사진을 등록해 주세요.'
+              : round.pdf_required && !pdfUrl
+                ? 'PDF 파일을 등록해 주세요.'
+                : null;
+
+  async function submit(): Promise<void> {
+    if (submitBlock !== null) return;
+    setIsSubmitting(true);
+    try {
+      await onSubmit(
+        {
+          version: round.submission.version,
+          ...(isGeneral ? { held_on: heldOnDraft } : {}),
+          // submitBlock이 모든 칸을 골랐는지 확인했으므로 빠지는 칸은 없다.
+          items: slots.flatMap(({ key, member, row }) => {
+            const value = statusDraft[key];
+            return value
+              ? [{ enrollment_id: member.enrollment_id, study_row: row, status: value }]
+              : [];
+          }),
+        },
+        photoDraft?.file ?? null,
+        pdfDraft?.file ?? null,
+      );
+    } catch (cause) {
+      alertApiError(cause);
+      if (isApiError(cause, { status: 409 })) onConflict();
+      // 그 밖의 실패는 입력한 값을 그대로 둔다(R10-4).
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  function cancelEdit() {
+    releaseDraft(photoDraft);
+    releaseDraft(pdfDraft);
+    setPhotoDraft(null);
+    setPdfDraft(null);
+    setStatusDraft(initialStatuses());
+    setHeldOnDraft(round.suggested_held_on ?? '');
+    setIsEditing(false);
+  }
+
+  const columnIds: MemberColumnId[] = isMenmen
+    ? ['name', 'year', 'type', 'status', 'count']
+    : ['name', 'year', 'status', 'count'];
+  const resize = useColumnResize({
+    columnIds,
+    storageKey: 'boaz_table_columns:attendance-input-study-members',
+  });
+  const colWidth = (id: MemberColumnId) => resize.widthOf(id) ?? DEFAULT_COL_WIDTHS[id];
+  const tableStyle = resize.tableStyle ?? {
+    minWidth: columnIds.reduce((sum, id) => sum + DEFAULT_COL_WIDTHS[id], 0),
+  };
+
+  return (
+    <>
+      <PanelHeader
+        title={groupName}
+        isHost={isHost}
+        isFullScreen={isFullScreen}
+        onToggleFullScreen={onToggleFullScreen}
+      >
+        {isEditing ? (
+          <CancelEditButton onClick={cancelEdit} />
+        ) : (
+          <>
+            <SubmissionLabel
+              label={
+                status === 'CONFIRMED' ? '승인' : status === 'PENDING' ? '검토 대기' : '미제출'
+              }
+            />
+            {status === null && canWrite && (
+              <SubmitIconButton blockedReason={submitBlock} onClick={() => void submit()} />
+            )}
+          </>
+        )}
+      </PanelHeader>
+
+      <div
+        className={
+          showPdf || showHeldOn ? 'flex w-full flex-col items-center gap-3 py-2' : 'contents'
+        }
+      >
+        <PhotoSlot
+          url={photoUrl}
+          alt={`${groupName} ${round.round_no}회차 인증 사진`}
+          isEditMode={canEdit && !isSubmitting}
+          canChange={canEdit && !isSubmitting}
+          emptyMessage={
+            canEdit
+              ? '사진을 등록해 주세요'
+              : status === null && blockedText
+                ? blockedText
+                : '등록된 사진이 없습니다'
+          }
+          onSelect={(file) => {
+            releaseDraft(photoDraft);
+            setPhotoDraft(draftOf(file));
+          }}
+          // 이미 제출한 사진은 지울 수 없고 바꾸기만 한다(재제출 때 사진을 빼면 그대로 둔다).
+          onRemove={
+            photoDraft
+              ? () => {
+                  releaseDraft(photoDraft);
+                  setPhotoDraft(null);
+                }
+              : undefined
+          }
+          onZoom={() => setIsLightboxOpen(true)}
+        />
+
+        {showPdf && (
+          <PdfSlot
+            url={pdfUrl}
+            name={pdfName}
+            size={pdfDraft ? formatFileSize(pdfDraft.file.size) : null}
+            canChange={canEdit && !isSubmitting}
+            emptyMessage={canEdit ? '파일을 업로드해 주세요' : '등록된 파일이 없습니다'}
+            onSelect={(file) => {
+              releaseDraft(pdfDraft);
+              setPdfDraft(draftOf(file));
+              showToast('PDF 첨부가 완료되었습니다.');
+            }}
+            onRemove={
+              pdfDraft
+                ? () => {
+                    releaseDraft(pdfDraft);
+                    setPdfDraft(null);
+                  }
+                : undefined
+            }
+            onPreview={() => setIsPdfPreviewOpen(true)}
+          />
+        )}
+
+        {showHeldOn && (
+          <div className="flex w-full max-w-[360px] items-center gap-3">
+            <span className="shrink-0 text-sm text-slate-700">진행일</span>
+            {isGeneral && canEdit ? (
+              <DatePickerField
+                ariaLabel="진행일"
+                value={heldOnDraft}
+                onChange={setHeldOnDraft}
+                disabled={isSubmitting}
+              />
+            ) : (
+              <span className="text-sm tabular-nums text-slate-900">
+                {round.suggested_held_on ?? '—'}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      {round.members.length === 0 ? (
+        <EmptyState
+          variant="first"
+          title="등록된 팀원이 없습니다."
+          description="스터디 생성 시 선택한 스터디원 명단이 표시됩니다."
+        />
+      ) : (
+        <div className="w-full rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
+          <ScrollTableBox className="select-none relative">
+            <table className="w-full text-sm table-fixed border-collapse" style={tableStyle}>
+              <thead className="bg-slate-100 select-none">
+                <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-12">
+                  <MemberTh id="name" label="이름" resize={resize} width={colWidth('name')} />
+                  <MemberTh id="year" label="기수" resize={resize} width={colWidth('year')} />
+                  {isMenmen && (
+                    <MemberTh id="type" label="유형" resize={resize} width={colWidth('type')} />
+                  )}
+                  <MemberTh id="status" label="출결" resize={resize} width={colWidth('status')} />
+                  {/* 끌기 전에는 누적 출석이 남는 폭을 채운다(너비를 정하지 않음). */}
+                  <MemberTh
+                    id="count"
+                    label="누적 출석"
+                    isWide
+                    resize={resize}
+                    width={resize.widthOf('count')}
+                    minWidth={DEFAULT_COL_WIDTHS.count}
+                  >
+                    {status !== null && !isEditing && isWritable && (
+                      <HeaderIconButton kind="edit" onClick={() => setIsEditing(true)} />
+                    )}
+                    {/* 수정 중에는 연필 자리에 저장(체크) 버튼을 둔다. */}
+                    {isEditing && (
+                      <HeaderIconButton
+                        kind="save"
+                        blockedReason={submitBlock}
+                        onClick={() => void submit()}
+                      />
+                    )}
+                    {/* 승인됐거나 기간이 지나 고칠 수 없으면 연필을 흐리게 두고 이유를 보인다. */}
+                    {status !== null && canWrite && !isWritable && (
+                      <HeaderIconButton
+                        kind="edit"
+                        blockedReason={blockedText ?? '수정할 수 없는 회차입니다.'}
+                      />
+                    )}
+                  </MemberTh>
+                </tr>
+              </thead>
+              {round.members.map((member) => {
+                const name = `${member.name}${member.name_suffix ? ` (${member.name_suffix})` : ''}`;
+                const rowSpan = member.study_rows.length;
+                return (
+                  <tbody
+                    key={member.enrollment_id}
+                    className="border-b border-slate-200 last:border-b-0 font-mono [&>tr+tr]:border-t [&>tr+tr]:border-slate-200"
+                  >
+                    {member.study_rows.map((row, rowIndex) => {
+                      const key = `${member.enrollment_id}:${row}`;
+                      const value = statusDraft[key];
+                      const isFirstRow = rowIndex === 0;
+                      return (
+                        <tr
+                          key={key}
+                          className="hover:bg-slate-50/70 transition-colors divide-x divide-slate-200 h-12"
+                        >
+                          {isFirstRow && (
+                            <>
+                              <td
+                                rowSpan={rowSpan}
+                                className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans"
+                              >
+                                <FadeOverflowText text={name} />
+                              </td>
+                              <td
+                                rowSpan={rowSpan}
+                                className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm whitespace-nowrap"
+                              >
+                                {member.term}기
+                              </td>
+                            </>
+                          )}
+                          {isMenmen && (
+                            <td className="relative px-2 py-4 text-center text-[#4b4d52] text-sm font-sans font-normal whitespace-nowrap">
+                              {ROW_LABEL[row]}
+                            </td>
+                          )}
+                          <td className="relative px-2 py-1.5 text-center">
+                            {canEdit ? (
+                              <StatusButtons
+                                value={value}
+                                options={round.allowed_statuses.map((item) => ({
+                                  value: item,
+                                  ...STUDY_STATUS[item],
+                                }))}
+                                disabled={isSubmitting}
+                                onSelect={(next) =>
+                                  setStatusDraft((current) => ({ ...current, [key]: next }))
+                                }
+                              />
+                            ) : (
+                              <StatusText status={value ? STUDY_STATUS[value].tone : 'unmarked'} />
+                            )}
+                          </td>
+                          {isFirstRow && (
+                            <td
+                              rowSpan={rowSpan}
+                              className="relative border-l border-slate-200 px-3 py-2 text-center font-normal text-[#4b4d52] text-sm font-sans tabular-nums whitespace-nowrap"
+                            >
+                              {member.present_count}회
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                );
+              })}
+            </table>
+          </ScrollTableBox>
+        </div>
+      )}
+
+      {isLightboxOpen && photoUrl && (
+        <PhotoLightbox
+          url={photoUrl}
+          caption={`${groupName} ${round.round_no}회차 출석 인증 사진`}
+          onClose={() => setIsLightboxOpen(false)}
+        />
+      )}
+      {isPdfPreviewOpen && pdfUrl && (
+        <PdfPreviewModal
+          url={pdfUrl}
+          name={pdfName ?? 'PDF 자료'}
+          onClose={() => setIsPdfPreviewOpen(false)}
+        />
+      )}
+      {toastNode}
+    </>
+  );
+}
