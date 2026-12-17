@@ -14,7 +14,11 @@ export interface SeasonRosterState {
 const loadMembers = (key: string): Promise<RosterEntryDto[]> => fetchEnrollments(Number(key));
 
 /** 반기 하나의 출결·점수 명단(ATT-18). 고치기는 행마다 API를 부른다(useExistingSemester). */
-export function useSeasonRoster(seasonId: number): SeasonRosterState {
-  const { data, isLoading, error, reload } = useLoaded(String(seasonId), loadMembers);
+export function useSeasonRoster(seasonId: number | null): SeasonRosterState {
+  // seasonId가 null이면 읽지 않는다(명단이 필요 없는 화면).
+  const { data, isLoading, error, reload } = useLoaded(
+    seasonId === null ? null : String(seasonId),
+    loadMembers,
+  );
   return { members: data, isLoading, error, reload };
 }
