@@ -64,6 +64,22 @@ export function studyResultOf(
   return 'FAIL';
 }
 
+/**
+ * 스터디 운영 기간이 끝났는지(ATT-72 비즈니스 규칙). 끝나면 출석 0회여도 70%·100% 판정을 한다.
+ * 방학 스터디는 학기 스터디 시작일(`semester_study_start_on`) 00:00, 학기 스터디는 기간 끝 날짜 다음 날 00:00에 끝난다.
+ * 날짜는 모두 Asia/Seoul의 YYYY-MM-DD 글자다.
+ */
+export function isStudyPeriodEnded(
+  periodType: 'VACATION' | 'SEMESTER',
+  semesterStudyStartOn: string | null,
+  periodEndDate: string,
+  today: string,
+): boolean {
+  return periodType === 'VACATION' && semesterStudyStartOn !== null
+    ? today >= semesterStudyStartOn
+    : today > periodEndDate;
+}
+
 /** 판정 점수(개근·이수 가점 또는 미이수 감점). 판정 전이면 null(미부여)이다. 개근은 이수 점수를 더하지 않는다. */
 export function studyResultPoints(
   rule: Pick<ScoreRule, StudyScoreKey>,

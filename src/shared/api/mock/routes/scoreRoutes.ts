@@ -42,13 +42,10 @@ function teamScores(
   isFinal: boolean,
 ): TeamScoreDto {
   // 스터디 점수는 주차를 골라도 스터디 전체 회차로 매긴다(판정이 계획 회차 대비 출석률이라서).
-  const studyTotals =
+  const studyScores =
     team.group === 'STUDY'
       ? new Map(
-          groupScores(db, team, rule, isFinal).map(({ member, group }) => [
-            member.userId,
-            group.totalScore,
-          ]),
+          groupScores(db, team, rule, isFinal).map(({ member, group }) => [member.userId, group]),
         )
       : undefined;
   const sessions = loadSessions(db, team.id).filter(
@@ -68,8 +65,17 @@ function teamScores(
           )?.status ?? 'unmarked';
         return { weekNum: session.weekNum, status, points: regularWeekPoints(rule, status) };
       });
-      const attendedCount = weeks.filter((week) => week.status === 'present').length;
-      const isLeader = team.leaderId === member.userId;
+      const study = studyScores?.get(member.userId);
+      const isChinba = subType === '친바';
+      const points = isChinba ? null : (study?.points ?? null);
+      const chinbaPoints = isChinba ? (study?.chinbaPoints ?? null) : null;
+      const leaderBonus = isChinba ? 0 : (study?.leaderBonus ?? 0);
+      const attendedCount = study
+        ? isChinba
+          ? (study.chinbaPresentCount ?? 0)
+          : study.presentCount
+        : weeks.filter((week) => week.status === 'present').length;
+      const isLeader = !isChinba && team.leaderId === member.userId;
       return {
         memberId: member.id,
         userId: member.userId,
@@ -80,8 +86,9 @@ function teamScores(
         isLeader,
         weeks,
         attendedCount,
-        totalScore: studyTotals
-          ? (studyTotals.get(member.userId) ?? 0)
+        ...(study && { points, chinba_points: chinbaPoints, leader_bonus: leaderBonus }),
+        totalScore: study
+          ? (points ?? 0) + (chinbaPoints ?? 0) + leaderBonus
           : regularAttendanceSummary(
               rule,
               weeks.map((week) => week.status),

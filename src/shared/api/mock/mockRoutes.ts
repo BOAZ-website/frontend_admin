@@ -16,10 +16,13 @@ import { archiveRoutes } from './routes/archiveRoutes';
 import { curriculumRoutes } from './routes/curriculumRoutes';
 import { faqRoutes } from './routes/faqRoutes';
 import { reviewRoutes } from './routes/reviewRoutes';
+import { groupRoutes } from './routes/groupRoutes';
 import { seasonRoutes } from './routes/seasonRoutes';
 import { scoreRoutes } from './routes/scoreRoutes';
 import { scoreRuleRoutes } from './routes/scoreRuleRoutes';
+import { seasonScoreRoutes } from './routes/seasonScoreRoutes';
 import { scoreSheetRoutes } from './routes/scoreSheetRoutes';
+import { studyAttendanceRoutes } from './routes/studyAttendanceRoutes';
 import { studyScoreRoutes } from './routes/studyScoreRoutes';
 import { teamAttendanceRoutes } from './routes/teamAttendanceRoutes';
 import { teamRoutes } from './routes/teamRoutes';
@@ -29,10 +32,13 @@ export const MOCK_ROUTES: readonly MockRoute[] = [
   ...authRoutes,
   ...commonRoutes,
   ...seasonRoutes,
+  ...groupRoutes,
+  ...studyAttendanceRoutes,
   ...userRoutes,
   ...teamRoutes,
   ...teamAttendanceRoutes,
   ...scoreRoutes,
+  ...seasonScoreRoutes,
   ...scoreRuleRoutes,
   ...scoreSheetRoutes,
   ...studyScoreRoutes,

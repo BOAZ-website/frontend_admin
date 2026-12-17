@@ -287,16 +287,20 @@ interface TeamRow extends Record<string, unknown> {
   created_at: string;
   semester_cohort: number | null;
   semester_label: string | null;
+  planned_sessions: number | null;
 }
 
 const TEAM_SELECT = `SELECT t.id, t.group_type, t.cohort, t.track, t.team_name, t.study_name, t.kind, t.period,
                             t.leader_id, u.name AS leader_name, t.schedule, t.description, t.created_at,
-                            ts.semester_cohort, c.semester_label
+                            ts.semester_cohort, c.semester_label, t.planned_sessions
                        FROM teams t
                        JOIN team_semesters ts ON ts.team_id = t.id
                        LEFT JOIN cohorts c ON c.cohort = ts.semester_cohort
                        LEFT JOIN users u ON u.id = t.leader_id
                        LEFT JOIN tracks tr ON tr.code = t.track`;
+/** ATT-28로 지운 스터디(activity_group.deleted_at)는 옛 팀 조회에서 뺀다. 뒤에 AND로 잇는다. */
+const LIVE_TEAM = `NOT EXISTS (SELECT 1 FROM study_legacy_group lg JOIN activity_group g ON g.id = lg.group_id
+                                 WHERE lg.legacy_team_id = t.id AND g.deleted_at IS NOT NULL)`;
 
 const toTeamDto = (row: TeamRow): TeamDto => ({
   id: row.id,
@@ -313,6 +317,7 @@ const toTeamDto = (row: TeamRow): TeamDto => ({
   schedule: row.schedule,
   description: row.description,
   createdAt: row.created_at,
+  ...(row.group_type === 'STUDY' && { plannedSessions: row.planned_sessions }),
 });
 
 export interface TeamFilter {
@@ -331,7 +336,8 @@ export function listTeams(db: Database, filter: TeamFilter): TeamDto[] {
   return queryAll<TeamRow>(
     db,
     `${TEAM_SELECT}
-      WHERE (?1 IS NULL OR t.group_type = ?1)
+      WHERE ${LIVE_TEAM}
+        AND (?1 IS NULL OR t.group_type = ?1)
         AND (?2 IS NULL OR ts.semester_cohort = ?2)
         AND (?3 IS NULL OR t.period = ?3)
         AND (?4 IS NULL OR t.kind = ?4)
@@ -351,7 +357,7 @@ export function listTeams(db: Database, filter: TeamFilter): TeamDto[] {
 
 /** 팀을 찾는다. group을 주면 그 구분의 팀이 아닐 때도 404로 본다(다른 경로로 접근한 경우). */
 export function findTeam(db: Database, teamId: string, group?: TeamGroup): TeamDto {
-  const row = queryAll<TeamRow>(db, `${TEAM_SELECT} WHERE t.id = ?`, [teamId])[0];
+  const row = queryAll<TeamRow>(db, `${TEAM_SELECT} WHERE ${LIVE_TEAM} AND t.id = ?`, [teamId])[0];
   if (!row || (group && row.group_type !== group)) throw notFound('팀을 찾을 수 없습니다.');
   return toTeamDto(row);
 }

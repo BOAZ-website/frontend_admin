@@ -119,6 +119,7 @@
 | ADV Term 출결 관리 조회 (R) | O | O | O | X | O | X | X | X |
 | 스터디 출결 관리 CUD | O | X | X | X | O | X | X | X |
 | 스터디 출결 관리 조회 (R) | O | O | O | X | O | X | X | X |
+| 출결 그룹 관리 CUD | O | X | X | X | O | X | X | X |
 | 행사 출결 관리 CUD | O | X | X | X | O | X | X | X |
 | 행사 출결 관리 조회 (R) | O | O | O | X | O | X | X | X |
 | 출석 점수 집계 CUD | O | X | X | X | O | X | X | X |

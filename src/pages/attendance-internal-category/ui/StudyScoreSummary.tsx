@@ -81,13 +81,13 @@ const splitPoints = (points: number | null) => ({
   penalty: points === null ? null : Math.min(points, 0),
 });
 
-const linesOf = (rows: readonly StudyScoreRowDto[], kind: StudyScoreGroupDto['studyKind']) =>
+const linesOf = (rows: readonly StudyScoreRowDto[], kind: StudyScoreGroupDto['study_kind']) =>
   rows.flatMap((row) =>
-    row.studyGroups.filter((group) => group.studyKind === kind).map((group) => ({ row, group })),
+    row.studyGroups.filter((group) => group.study_kind === kind).map((group) => ({ row, group })),
   );
 
 function MentoringTable({ rows, cohort }: { rows: StudyScoreRowDto[]; cohort: number }) {
-  const lines = linesOf(rows, 'MENTORING').sort(
+  const lines = linesOf(rows, 'MENMEN').sort(
     (a, b) =>
       TRACKS.indexOf(a.group.track) - TRACKS.indexOf(b.group.track) ||
       a.group.name.localeCompare(b.group.name, 'ko'),
@@ -254,7 +254,7 @@ function OverallTable({
             )}
             <td className={`${TD} text-slate-900`}>{row.name}</td>
             {hasMentoring && (
-              <td className={TD}>{totalOf(row, (group) => group.studyKind === 'MENTORING')}</td>
+              <td className={TD}>{totalOf(row, (group) => group.study_kind === 'MENMEN')}</td>
             )}
             {generalStudies.map((study) => (
               <td key={study.groupId} className={TD}>
@@ -304,9 +304,9 @@ export function StudyScoreSummary({
 
   const rows =
     view === 'MENTORING'
-      ? data.rows.filter((row) => row.studyGroups.some((g) => g.studyKind === 'MENTORING'))
+      ? data.rows.filter((row) => row.studyGroups.some((g) => g.study_kind === 'MENMEN'))
       : view === 'GENERAL'
-        ? data.rows.filter((row) => row.studyGroups.some((g) => g.studyKind === 'GENERAL'))
+        ? data.rows.filter((row) => row.studyGroups.some((g) => g.study_kind === 'GENERAL'))
         : data.rows;
 
   return (
