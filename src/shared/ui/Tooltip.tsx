@@ -9,10 +9,11 @@ interface TooltipProps {
   /**
    * 말풍선 가로 위치. 'center'는 버튼 가운데, 'end'는 버튼 오른쪽 끝에 맞춘다.
    * 화면 오른쪽 끝에 붙은 버튼은 'end'로 두면 말풍선이 화면 밖으로 나가지 않는다.
+   * 'start'는 버튼 왼쪽 끝에 맞춰 오른쪽으로 펼친다(이웃 줄 글자를 덜 가리게).
    */
-  align?: 'center' | 'end';
+  align?: 'center' | 'end' | 'start';
   /** 말풍선 위치. 기본은 버튼 아래(bottom), 'top'은 버튼 위다. 'left'는 흰 상자(card)만: 버튼 왼쪽에 위를 맞춰 띄워 아래 줄을 가리지 않는다. */
-  side?: 'bottom' | 'top' | 'left';
+  side?: 'bottom' | 'top' | 'left' | 'right';
   /**
    * true면 버튼을 지금 쓸 수 없다는 뜻으로, 말풍선 앞에 금지 표시를 붙이고 label에 그 이유를 쓴다.
    * 쓸 수 없는(disabled) 버튼은 마우스 동작을 받지 않으므로, 말풍선은 버튼을 감싼 칸에서 띄운다.
@@ -29,6 +30,11 @@ interface TooltipProps {
   isPinnable?: boolean;
   /** true면 말풍선을 띄우지 않는다. 감싸는 상자는 그대로 두어, 켜고 끌 때 안쪽 요소가 다시 만들어지지 않는다. */
   isDisabled?: boolean;
+  /**
+   * true면 검은 말풍선이 마우스를 받지 않고, 버튼에서 벗어나거나 누르거나 스크롤하면 닫는다.
+   * 말풍선이 이웃 줄을 가리는 촘촘한 목록에서 쓴다(예: 스터디장 별). 말풍선 글자를 마우스로 짚을 일은 없을 때만 쓴다.
+   */
+  closesOnLeave?: boolean;
   children: ReactNode;
 }
 
@@ -74,6 +80,7 @@ export function Tooltip({
   card,
   className = '',
   isDisabled = false,
+  closesOnLeave = false,
   isPinnable = false,
   children,
 }: TooltipProps) {
@@ -165,6 +172,7 @@ export function Tooltip({
   const closeUnlessPinned = (event: React.MouseEvent<HTMLSpanElement>) => {
     if (isPinned) return;
     if (card) closeCard(event);
+    else if (closesOnLeave) close();
     else closeLater();
   };
   const togglePinned = () => {
@@ -230,14 +238,27 @@ export function Tooltip({
         return;
       }
       setPosition({
-        top: side === 'top' ? rect.top - GAP : rect.bottom + GAP,
-        left: align === 'end' ? rect.right : rect.left + rect.width / 2,
+        top:
+          side === 'right'
+            ? rect.top + rect.height / 2
+            : side === 'top'
+              ? rect.top - GAP
+              : rect.bottom + GAP,
+        left:
+          side === 'right'
+            ? rect.right + GAP
+            : align === 'end'
+              ? rect.right
+              : align === 'start'
+                ? rect.left
+                : rect.left + rect.width / 2,
       });
     };
     measure();
-    document.addEventListener('scroll', measure, true);
-    return () => document.removeEventListener('scroll', measure, true);
-  }, [isOpen, align, side, label, isBlocked, isCard]);
+    const onScroll = !isCard && closesOnLeave ? closeNow : measure;
+    document.addEventListener('scroll', onScroll, true);
+    return () => document.removeEventListener('scroll', onScroll, true);
+  }, [isOpen, align, side, label, isBlocked, isCard, closesOnLeave, closeNow]);
 
   // 흰 상자가 스크롤 영역(예: 달력) 아래로 잘리면, 잘린 만큼만 부드럽게 스크롤해 보이게 한다. 열릴 때 한 번만 한다.
   const hasScrolledForCardRef = useRef(false);
@@ -275,8 +296,18 @@ export function Tooltip({
     if (Math.abs(shift) > 0.5) setPosition({ ...position, left: position.left + shift });
   }, [position]);
 
-  const translateX = card ? (side === 'left' ? '-100%' : '0') : align === 'end' ? '-100%' : '-50%';
-  const translateY = !card && side === 'top' ? '-100%' : '0';
+  const translateX = card
+    ? side === 'left'
+      ? '-100%'
+      : '0'
+    : side === 'right'
+      ? '0'
+      : align === 'end'
+        ? '-100%'
+        : align === 'start'
+          ? '0'
+          : '-50%';
+  const translateY = card ? '0' : side === 'right' ? '-50%' : side === 'top' ? '-100%' : '0';
 
   return (
     <span
@@ -290,7 +321,7 @@ export function Tooltip({
       onBlur={() => !isPinned && close()}
       // 누르면 닫아, 버튼이 다른 화면을 열 때 말풍선이 남지 않게 한다. 고정할 수 있는 상자는 누르면 고정한다.
       onMouseDown={isPinnable && card ? undefined : close}
-      onClick={isPinnable && card ? togglePinned : undefined}
+      onClick={isPinnable && card ? togglePinned : !card && closesOnLeave ? close : undefined}
     >
       {children}
       {isOpen &&
@@ -313,7 +344,7 @@ export function Tooltip({
             className={
               card
                 ? `${isPinned ? 'pr-7' : 'pointer-events-none'} fixed z-[10000] w-48 rounded-md border border-slate-200 bg-white px-2.5 py-2 text-left text-xs font-normal text-slate-900 shadow-md`
-                : 'fixed z-[10000] inline-flex w-max max-w-[calc(100%-16px)] items-center gap-1 wrap-anywhere rounded-sm bg-slate-800 px-2 py-1 text-xs font-normal text-white'
+                : `${closesOnLeave ? 'pointer-events-none' : ''} fixed z-[10000] inline-flex w-max max-w-[calc(100%-16px)] items-center gap-1 wrap-anywhere rounded-sm bg-slate-800 px-2 py-1 text-xs font-normal text-white`
             }
           >
             {isPinned && (
