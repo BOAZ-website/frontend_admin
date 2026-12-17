@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 
 import { login } from '@/entities/auth/api/authApi';
 import type { AuthSession } from '@/entities/auth/model/types';
-import { ApiError } from '@/shared/api/apiError';
+import { isApiError } from '@/shared/api/apiError';
+import { formatApiError } from '@/shared/lib/formatApiError';
 import { ClearFieldButton } from '@/shared/ui/field/ClearFieldButton';
 import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityButton';
 
@@ -11,8 +12,9 @@ import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityBu
  * 입력칸은 밑줄만 있고, 누르면 밑줄 색만 짙어지고 굵기(1px)는 그대로다. 오류가 있는 칸은 누르고 있어도 빨간 밑줄을 유지한다.
  */
 const LOGIN_LABEL = 'block text-sm font-normal text-slate-500';
+// 브라우저 자동 완성이 칠하는 하늘색 바탕은 흰 안쪽 그림자로 덮고, 글자색은 평소와 같게 둔다.
 const LOGIN_INPUT_BASE =
-  'w-full border-0 border-b bg-transparent px-0 py-2 text-sm text-slate-900 outline-none transition-colors';
+  'w-full border-0 border-b bg-transparent px-0 py-2 text-sm text-slate-900 outline-none transition-colors autofill:shadow-[inset_0_0_0_1000px_white] autofill:[-webkit-text-fill-color:var(--color-slate-900)]';
 const LOGIN_INPUT = `${LOGIN_INPUT_BASE} border-slate-500 focus:border-slate-800`;
 const LOGIN_INPUT_ERROR = `${LOGIN_INPUT_BASE} border-red-500`;
 
@@ -74,13 +76,9 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps) {
       const session = await login({ username: trimmedUsername, password });
       onLoginSuccess(session);
     } catch (error) {
-      // 서버에 닿지 못한 실패는 아이디·비밀번호 문제가 아니므로, 입력칸 오류 대신 알림창으로 알린다.
-      if (error instanceof ApiError && error.code === 'NETWORK_ERROR') {
-        window.alert(error.message);
-      } else {
-        setErrorMessage(error instanceof Error ? error.message : '로그인하지 못했습니다.');
-        setErrorKind('rejected');
-      }
+      // 오류 코드·상태까지 창 안에 보인다(R10-11). 서버에 닿지 못한 실패는 아이디·비밀번호 문제가 아니므로 비밀번호 칸은 빨갛게 하지 않는다.
+      setErrorMessage(formatApiError(error));
+      setErrorKind(isApiError(error, { code: 'NETWORK_ERROR' }) ? null : 'rejected');
       // 제출 중 잠긴 버튼에서 포커스가 빠져 body로 떨어지므로 비밀번호 칸으로 돌린다.
       setIsSubmitting(false);
       passwordRef.current?.focus();
@@ -166,7 +164,11 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps) {
           </div>
         </div>
         {/* 오류 문구는 비밀번호 칸 바로 아래에 둔다. 자리를 늘 비워 두어 문구가 나타나도 아래 버튼이 움직이지 않는다. */}
-        <p id="login-error" role="alert" className="mt-2 min-h-5 text-xs leading-5 text-red-600">
+        <p
+          id="login-error"
+          role="alert"
+          className="mt-2 min-h-5 text-xs leading-5 whitespace-pre-line text-red-600"
+        >
           {errorMessage}
         </p>
       </div>

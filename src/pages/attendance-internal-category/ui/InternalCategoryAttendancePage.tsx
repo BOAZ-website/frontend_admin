@@ -1,24 +1,25 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { fetchSeasonWeeks } from '@/entities/cohort/api/seasonApi';
+import * as Popover from '@radix-ui/react-popover';
+import { Activity, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
 import {
   BookOpen,
   Calendar,
   Check,
-  ChevronLeft,
   ChevronRight,
-  ChevronsRight,
   Download,
   Edit3,
   Folder,
-  GripVertical,
   Maximize2,
   Minimize2,
-  Plus,
+  MoreHorizontal,
   Rocket,
   RotateCcw,
   Settings,
   X,
   Send,
 } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { sessionKey } from '@/entities/attendance/model/lib';
@@ -37,17 +38,16 @@ import {
   type AttendanceChange,
   type CreateAdvTeamInput,
   type CreateBaseAttendanceInput,
-  type CreateStudyInput,
 } from '@/entities/study-team/model/db';
 import type { Member, StudyTeamInfo } from '@/entities/study-team/model/types';
-import { isConcurrentBaseMember } from '@/entities/attendance/model/concurrent';
 import {
-  getTrackFilterLabel,
-  getTrackLabel,
-  TRACKS,
-  trackLabelOf,
-  type Track,
-} from '@/entities/track/model/track';
+  PLANNED_SESSIONS_MAX,
+  PLANNED_SESSIONS_MIN,
+  type CreateStudyGroupInput,
+} from '@/entities/study-team/model/groupDto';
+import { useSeasonRoster } from '@/entities/cohort/model/useSeasonRoster';
+import { isConcurrentBaseMember } from '@/entities/attendance/model/concurrent';
+import { getTrackLabel, TRACKS, trackLabelOf, type Track } from '@/entities/track/model/track';
 
 import {
   shouldShowConcurrentColumn,
@@ -55,29 +55,89 @@ import {
   sortConcurrentMembersLast,
 } from '../model/baseAttendanceConcurrent';
 import { buildWeekSubmission, countUnmarked, submissionKey } from '../model/weekSubmission';
-import { BRAND_SELECTED, MODAL_SURFACE } from '@/shared/ui/modalStyles';
+import { useLoaded } from '@/shared/lib/useLoaded';
+import { useSplitRatio } from '@/shared/lib/useSplitRatio';
+import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
+import { Dialog } from '@/shared/ui/dialog/Dialog';
+import { StatusSegment } from '@/shared/ui/StatusSegment';
+import { nameColumnWidth } from '@/shared/ui/table/nameColumn';
+import { measureColumnWidth } from '@/shared/ui/table/measureColumnWidth';
+import {
+  STUDY_REASON_MIN_WIDTH,
+  STUDY_ROUND_WIDTH,
+  studyColWidth,
+} from '@/shared/ui/table/studyRoundColumns';
+import { StudyReasonDialog } from './StudyReasonDialog';
+import {
+  EDIT_FIELD_LABEL,
+  FIELD_INPUT,
+  PILL_BTN,
+  PILL_DANGER,
+  PILL_OUTLINE,
+} from '@/shared/ui/systemStyles';
+import { StepperInput } from '@/shared/ui/field/StepperInput';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { Tooltip } from '@/shared/ui/Tooltip';
+import { alertApiError } from '@/shared/lib/alertApiError';
+import { useToast } from '@/shared/ui/useToast';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
+import { SplitDivider } from '@/shared/ui/SplitView';
+import { ColumnResizeHandle } from '@/shared/ui/table/ColumnResizeHandle';
+import type { ColumnResizeHandleProps } from '@/shared/ui/table/ColumnResizeHandle';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { PdfPreviewModal } from '@/shared/ui/PdfPreviewModal';
-import { DateTextInput } from '@/shared/ui/DateTextInput';
-import {
-  EMPTY_MEMBER_SELECTION,
-  findLeader,
-  type MemberSelection,
-} from '@/entities/user/model/lib';
+import { EMPTY_MEMBER_SELECTION, type MemberSelection } from '@/entities/user/model/lib';
+import { FieldError } from '@/shared/ui/field/FieldError';
 import type { UserProfile } from '@/entities/user/model/types';
+import { fetchSeasonScores } from '@/entities/attendance/api/seasonScoreApi';
+import { fetchStudySubmissionDetail } from '@/entities/attendance/api/studySubmissionReviewApi';
+import { saveStudyCell, type StudyRow } from '@/entities/attendance/api/studyAttendanceApi';
 import { submitWeekAttendance } from '@/entities/attendance/api/submitWeekApi';
 import { fetchAttendanceScores } from '@/entities/attendance/api/attendanceApi';
 import type { MemberScoreDto } from '@/entities/attendance/model/dto';
 import { cohortLabelOf, cohortsOf, isPastCohort } from '@/entities/cohort/model/lib';
 import type { SemesterDto } from '@/entities/cohort/model/dto';
 import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
-import { buildStudyView } from '../model/studyView';
+import { useStudySheet } from '../model/useStudySheet';
+import { buildStudyAttendance, buildStudyView } from '../model/studyView';
 import { buildBaseTrackTeams } from '../model/baseAttendanceCreate';
 import { CATEGORY_TITLES } from '../model/categoryTitles';
+import { AttendancePeriodTabs } from './AttendancePeriodTabs';
 import { BaseAttendanceCreateModal } from './BaseAttendanceCreateModal';
+import { SelectedStudyMembers } from './SelectedStudyMembers';
 import { StudyMemberPicker } from './StudyMemberPicker';
+import { useGroupSettings } from '../model/useGroupSettings';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+
+import {
+  STUDY_SCORE_VIEW_TITLES,
+  studyMemberScore,
+  type StudyScoreView,
+} from '../model/studyScoreView';
+import { StudyScoreSummary } from './StudyScoreSummary';
+import { StudySubmissionReview } from './StudySubmissionReview';
+
+/** 생성 창의 종류·부문 선택 칸. 회색 바탕 안에서 고른 칸만 흰색으로 떠 보인다(화면 위 ADV 부문 필터와 같은 모양). */
+const SEGMENT_BUTTON =
+  'whitespace-nowrap rounded-md border px-2 py-1 text-xs font-bold transition-all';
+const SEGMENT_ON = 'border-slate-300 bg-slate-100 text-slate-950';
+const SEGMENT_OFF =
+  'cursor-pointer border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800';
+
+async function loadMenmenPlannedSessions(seasonKey: string): Promise<number> {
+  const weeks = await fetchSeasonWeeks(Number(seasonKey));
+  return weeks.filter(
+    (week) =>
+      week.periodType === 'VACATION' && !week.isVoid && week.activityWeekNos.STUDY_VACATION != null,
+  ).length;
+}
+
+/** 출결 표 위·아래 영역 높이(px, ScrollTableBox). 만들기 버튼을 주차 줄로 옮긴 뒤, 표 아래 끝이 패널 안쪽 여백에 닿도록 다시 쟀다. */
+const INTERNAL_TABLE_RESERVED_PX = 390;
+/** 확장 때 숨기는 머리 줄·주차 줄·버튼 줄 높이 합(약). */
+const EXPANDED_SAVED_PX = 170;
+/** 확장 때 패널 안에 다시 넣는 주차 줄 높이(약). */
+const WEEK_BAR_PX = 60;
 
 /** 표에 보이는 부문 이름. 그 사람 기수로 고른다(28기부터 분석은 AI). */
 const trackNameOf = (
@@ -135,6 +195,7 @@ export interface TeamMeta {
   track?: string;
   studyKind?: 'MENTORING' | 'GENERAL';
   termPeriod?: 'VACATION' | 'SEMESTER';
+  plannedSessions?: number | null;
   /** 활동 기수. 없으면 기본(현재) 기수의 목 데이터로 본다. */
   cohort?: number;
 }
@@ -162,7 +223,8 @@ const TERM_PERIOD_ITEMS = [
   { id: 'VACATION', label: '방학' },
   { id: 'SEMESTER', label: '학기' },
 ] as const;
-const SUBMIT_TOAST_DURATION_MS = 3000;
+/** 키보드 ←·→ 한 번에 바뀌는 열 너비(px). 다른 표(useColumnResize)와 같다. */
+const RESIZE_STEP_PX = 16;
 const NO_WEEK_DATES: Readonly<Record<number, string>> = {};
 
 const CATEGORY_CONFIG: Record<
@@ -193,7 +255,7 @@ const CATEGORY_CONFIG: Record<
   },
   STUDY: {
     title: CATEGORY_TITLES.STUDY,
-    subTitle: '멘멘 스터디와 일반 스터디의 주차별 출석 및 인증 내역을 관리합니다.',
+    subTitle: '멘멘 스터디와 일반 스터디의 회차별 출석 및 인증 내역을 관리합니다.',
     icon: BookOpen,
     themeColor: '#0f172a',
     badgeBg: '#f8fafc',
@@ -249,6 +311,20 @@ const ATTEND_STATUS_CFG: Record<
   },
   unmarked: { label: '미정', code: '-', color: '#334155', bg: '#e9eef4', border: '#cbd5e1' },
 };
+
+/** 스터디 관리(…) 버튼에 마우스를 이만큼 올려 두면 메뉴가 열린다. 지나가기만 할 때는 열리지 않는다. */
+const STUDY_MENU_HOVER_OPEN_MS = 300;
+const ADV_SCORE_SUMMARY_TITLE = 'ADV 총점수 집계';
+/** 출결 관리 화면마다 처음 열었을 때 왼쪽 목록의 기본 비율(%). 항목 길이에 맞추고 가운데 막대로 다시 조절할 수 있다. */
+const INITIAL_SPLIT_RATIO: Record<InternalCategory, number> = {
+  SESSION: 13.5,
+  ADV: 19.4,
+  STUDY: 18,
+};
+
+const STUDY_MENU_WIDTH = 128;
+const STUDY_MENU_GAP = 6;
+const STUDY_MENU_EDGE_PADDING = 8;
 
 const ATTEND_STATUS_STYLES: Record<AttendStatus, { active: string; inactive: string }> = {
   present: {
@@ -383,7 +459,8 @@ export interface InternalCategoryAttendancePageProps {
   /** 부문 목록(반기 API 응답). */
   tracks: readonly Track[];
   /** 서버가 만든 팀 id 또는 사용자에게 보여줄 실패 사유를 돌려준다. */
-  onCreateStudy?: (input: CreateStudyInput) => Promise<CreateTeamResult>;
+  /** 스터디 생성(ATT-26). 서버가 만든 팀 id 또는 사용자에게 보여줄 실패 사유를 돌려준다. */
+  onCreateStudy?: (input: CreateStudyGroupInput) => Promise<CreateTeamResult>;
   onStudyAttendanceChange?: (change: AttendanceChange) => void;
   /** 기수별 주차 날짜 매핑(DB). 출결 생성 창에서 정한 날짜를 BASE 표 머리와 CSV가 읽어서 쓴다. */
   weekDates?: Readonly<Record<number, Readonly<Record<number, string>>>>;
@@ -401,9 +478,17 @@ export interface InternalCategoryAttendancePageProps {
   onRemoveStudyMember?: (teamId: string, memberId: string) => void;
   /** 팀 삭제(팀 카드의 휴지통 아이콘). 성공하면 true. */
   onDeleteTeam?: (teamId: string) => Promise<boolean>;
-  /** 팀 설정 변경 창의 팀명·팀장 변경. 누르는 즉시 API로 저장한다. 성공하면 true. */
-  onUpdateStudyTeam?: (teamId: string, changes: TeamInfoChanges) => Promise<boolean>;
-  onAddStudyMember?: (teamId: string, userId: string) => void | Promise<void>;
+  onSaveAdvSettings?: (
+    teamId: string,
+    changes: TeamInfoChanges,
+    add: readonly string[],
+    remove: readonly string[],
+  ) => Promise<boolean>;
+  /** 출결 그룹 관리 권한(ATTENDANCE_GROUP_WRITE). 없으면 스터디 생성·설정·삭제 버튼을 숨긴다. */
+  canWriteGroups?: boolean;
+  canWriteStudy?: boolean;
+  /** 스터디 설정 창에서 그룹 API로 바꾼 뒤 출결 표를 다시 읽는다. */
+  onGroupChanged?: () => void;
 }
 
 /** 팀 설정 창에서 저장하는 값. 바뀐 항목만 보낸다. leaderId는 팀원의 users.id이며 null이면 팀장 해제. */
@@ -416,7 +501,7 @@ export interface TeamInfoChanges {
 
 export function InternalCategoryAttendancePage({
   category,
-  attendance,
+  attendance: attendanceProp,
   studyTeams,
   studyMembers,
   users = [],
@@ -431,8 +516,10 @@ export function InternalCategoryAttendancePage({
   onStudyAttendanceChange,
   onRemoveStudyMember,
   onDeleteTeam,
-  onUpdateStudyTeam,
-  onAddStudyMember,
+  onSaveAdvSettings,
+  canWriteGroups = true,
+  canWriteStudy = true,
+  onGroupChanged,
   weekDates: weekDatesProp,
   weeksByCohort,
   semesterByCohort,
@@ -447,22 +534,16 @@ export function InternalCategoryAttendancePage({
   );
   // 고른 기수는 다른 화면 상태처럼 기억해 두되, 목록에 없는 기수면 현재 기수로 돌아간다.
   const [chosenCohort, setChosenCohort] = useState<number | null>(() => {
-    try {
-      const saved = Number(localStorage.getItem(`boaz_${category}_cohort`));
-      return Number.isInteger(saved) && saved > 0 ? saved : null;
-    } catch {
-      return null;
-    }
+    const saved = Number(readStorage(`boaz_${category}_cohort`));
+    return Number.isInteger(saved) && saved > 0 ? saved : null;
   });
   const viewCohort =
     chosenCohort !== null && cohortOptions.includes(chosenCohort) ? chosenCohort : currentCohort;
 
   // 직접 고른 기수만 저장한다(고르지 않았으면 항상 현재 기수를 따라간다).
   useEffect(() => {
-    try {
-      if (chosenCohort === null) localStorage.removeItem(`boaz_${category}_cohort`);
-      else localStorage.setItem(`boaz_${category}_cohort`, String(chosenCohort));
-    } catch {}
+    if (chosenCohort === null) removeStorage(`boaz_${category}_cohort`);
+    else writeStorage(`boaz_${category}_cohort`, String(chosenCohort));
   }, [category, chosenCohort]);
   const isArchivedView = isPastCohort(viewCohort, currentCohort);
 
@@ -470,15 +551,7 @@ export function InternalCategoryAttendancePage({
   const [isSubmittingWeek, setIsSubmittingWeek] = useState(false);
   // 제출한 주차를 다시 고칠 때 켜지는 수정 모드(비고 옆 수정 아이콘). 수정 완료 시 다시 제출한다.
   const [editingWeekKey, setEditingWeekKey] = useState<string | null>(null);
-  const [submitToast, setSubmitToast] = useState<{ message: string; isError: boolean } | null>(
-    null,
-  );
-
-  useEffect(() => {
-    if (!submitToast) return;
-    const timer = window.setTimeout(() => setSubmitToast(null), SUBMIT_TOAST_DURATION_MS);
-    return () => window.clearTimeout(timer);
-  }, [submitToast]);
+  const { showToast, toastNode } = useToast();
 
   // 주차 진행 상태는 고른 기수의 반기 값(DB)을 따른다. 지난 기수는 모든 주차가 끝난 상태로 보여 주고 수정할 수 없다.
   const viewWeeks = weeksByCohort?.[viewCohort] ?? weeksProp;
@@ -517,9 +590,14 @@ export function InternalCategoryAttendancePage({
 
   // 스터디는 방학/학기 모두 1~8주차, 그 외 카테고리는 학기에 9~16주차를 사용.
   // 처음 여는 탭은 반기 API가 알려 주는 지금 기간이다.
-  const [termPeriod, setTermPeriod] = useState<'VACATION' | 'SEMESTER'>(() =>
-    viewSemester?.currentPeriod === '학기' ? 'SEMESTER' : 'VACATION',
-  );
+  const [termPeriod, setTermPeriod] = useState<'VACATION' | 'SEMESTER'>(() => {
+    const saved = readStorage(`boaz_${category}_period`, 'session');
+    if (saved === 'VACATION' || saved === 'SEMESTER') return saved;
+    return viewSemester?.currentPeriod === '학기' ? 'SEMESTER' : 'VACATION';
+  });
+  useEffect(() => {
+    writeStorage(`boaz_${category}_period`, termPeriod, 'session');
+  }, [category, termPeriod]);
   const usesOneToEightWeeks = termPeriod === 'VACATION';
   const vacationWeeks = useMemo(() => weeks.filter((w) => w.weekNum <= 8), [weeks]);
   const semesterWeeks = useMemo(() => weeks.filter((w) => w.weekNum > 8), [weeks]);
@@ -531,35 +609,120 @@ export function InternalCategoryAttendancePage({
       ? apiCurrentWeekNum
       : defaultWeekNum(weekList);
   const [selectedTeamId, setSelectedTeamId] = useState<string>(() => {
-    try {
-      const saved = localStorage.getItem(`boaz_${category}_selected_team`);
-      if (saved) return saved;
-    } catch {}
+    const saved = readStorage(`boaz_${category}_selected_team`);
+    if (saved) return saved;
     return category === 'ADV' || category === 'STUDY' ? 'ALL' : config.teams[0]?.id || '';
   });
 
+  const availableTeams = useMemo(
+    () =>
+      category === 'STUDY'
+        ? config.teams.filter((team) => team.termPeriod === termPeriod)
+        : category === 'ADV'
+          ? config.teams
+          : buildBaseTrackTeams(config.teams, viewCohort, tracks),
+    [category, config.teams, termPeriod, viewCohort, tracks],
+  );
+  const activeStudyId =
+    category === 'STUDY' && selectedTeamId !== 'ALL'
+      ? Number(
+          (availableTeams.find((team) => team.id === selectedTeamId) ?? availableTeams[0])?.id,
+        ) || null
+      : null;
+  const {
+    sheet: studySheet,
+    error: studySheetError,
+    isLoading: isLoadingStudySheet,
+    reload: reloadStudySheet,
+  } = useStudySheet(activeStudyId, studyTeams);
+  // 다른 스터디의 출결표를 읽는 동안은 앞 회차 탭을 그대로 둔다. 비웠다 다시 그리면 탭이 깜빡인다.
+  const lastStudySheetRef = useRef(studySheet);
+  if (studySheet) lastStudySheetRef.current = studySheet;
+  const shownStudySheet =
+    studySheet ?? (isLoadingStudySheet ? lastStudySheetRef.current : undefined);
+  // 앞 스터디 값을 잠시 보여 주는 중이면 표를 흐리게 해 아직 새 값이 아님을 알린다.
+  const isStudySheetStale = shownStudySheet !== undefined && shownStudySheet !== studySheet;
+  const roundColumns = useMemo<readonly WeekInfo[]>(
+    () =>
+      category === 'STUDY'
+        ? // 회차 버튼은 회차 목록 API(ATT-49)로 그린다. 표는 출결표(ATT-48)를 쓴다.
+          (shownStudySheet?.roundList.rounds ?? []).map((round) => ({
+            id: `round-${round.round_no}`,
+            weekNum: round.round_no,
+            label: `${round.round_no}회차`,
+            period: termPeriod === 'VACATION' ? '방학' : '학기',
+            status: round.is_closed ? 'CLOSED' : 'OPEN',
+          }))
+        : weekList,
+    [category, shownStudySheet, termPeriod, weekList],
+  );
+  const attendance = useMemo<AttendanceState | undefined>(() => {
+    if (!shownStudySheet || activeStudyId === null) return attendanceProp;
+    return buildStudyAttendance(shownStudySheet, activeStudyId);
+  }, [activeStudyId, attendanceProp, shownStudySheet]);
+
   // 방학과 학기 주차 선택을 완전히 분리하여 독립 관리 (기본값: 전체 주차 0)
   const [selectedWeekVacation, setSelectedWeekVacation] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem(`boaz_${category}_week_vacation`);
-      if (saved !== null && !isNaN(Number(saved))) return Number(saved);
-    } catch {}
+    const saved = readStorage(`boaz_${category}_week_vacation`);
+    if (saved !== null && !isNaN(Number(saved))) return Number(saved);
     return 0;
   });
   const [selectedWeekSemester, setSelectedWeekSemester] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem(`boaz_${category}_week_semester`);
-      if (saved !== null && !isNaN(Number(saved))) return Number(saved);
-    } catch {}
+    const saved = readStorage(`boaz_${category}_week_semester`);
+    if (saved !== null && !isNaN(Number(saved))) return Number(saved);
     return 0;
   });
   useEffect(() => {
-    if (category === 'STUDY' && selectedWeekSemester > 8) {
-      setSelectedWeekSemester(0);
+    const restoreWeek = () => {
+      const entry = window.history.state?.attendanceWeek;
+      if (entry?.category !== category) return;
+      if (!Number.isSafeInteger(entry.week) || entry.week < 0) return;
+      if (entry.period === 'VACATION') setSelectedWeekVacation(entry.week);
+      else if (entry.period === 'SEMESTER') setSelectedWeekSemester(entry.week);
+      else return;
+      setTermPeriod(entry.period);
+    };
+    restoreWeek();
+    window.addEventListener('popstate', restoreWeek);
+    return () => window.removeEventListener('popstate', restoreWeek);
+  }, [category]);
+
+  const rememberWeekInHistory = (period: typeof termPeriod, week: number) => {
+    try {
+      window.history.replaceState(
+        {
+          ...window.history.state,
+          attendanceWeek: { category, period, week },
+        },
+        '',
+      );
+    } catch {
+      // 브라우저 기록을 쓸 수 없어도 저장된 마지막 주차로 돌아갈 수 있다.
     }
-  }, [category, selectedWeekSemester]);
-  const selectedWeek = termPeriod === 'VACATION' ? selectedWeekVacation : selectedWeekSemester;
+  };
+  const storedWeek = termPeriod === 'VACATION' ? selectedWeekVacation : selectedWeekSemester;
+  const selectedWeek =
+    category === 'STUDY' &&
+    !isLoadingStudySheet &&
+    !roundColumns.some((column) => column.weekNum === storedWeek)
+      ? 0
+      : storedWeek;
+  const evidenceSubmissionId = studySheet?.rounds.find((round) => round.round_no === selectedWeek)
+    ?.submission.submission_id;
+  const {
+    data: studySubmission,
+    isLoading: isLoadingStudySubmission,
+    error: studySubmissionError,
+  } = useLoaded(
+    evidenceSubmissionId == null ? null : String(evidenceSubmissionId),
+    fetchStudySubmissionDetail,
+    true,
+  );
+  const studyEvidenceLoading =
+    isLoadingStudySheet || (isLoadingStudySubmission && !studySubmission);
+  const studyRoundLabel = roundColumns.find((column) => column.weekNum === selectedWeek)?.label;
   const setSelectedWeek = (week: number) => {
+    rememberWeekInHistory(termPeriod, week);
     if (week !== 0) {
       setIsTableEditMode(false);
     }
@@ -572,109 +735,51 @@ export function InternalCategoryAttendancePage({
 
   const moveToSemester = () => {
     setTermPeriod('SEMESTER');
-    setSelectedWeekSemester(0);
+    rememberWeekInHistory('SEMESTER', selectedWeekSemester);
   };
 
-  const handleSelectSemesterTab = () => {
-    if (termPeriod === 'SEMESTER') return;
-    // 스터디도 방학 동안에는 학기 출결 데이터가 없으므로 같은 확인을 받는다.
-    // 지금이 방학이면 브라우저 확인 창으로 한 번 묻는다(학기 주차는 아직 시작 전).
-    if (
-      viewSemester?.currentPeriod !== '학기' &&
-      !window.confirm(
-        '학기는 아직 시작 전입니다\n아직 방학 기간이라 학기 출결 데이터가 없습니다. 학기로 이동할까요?',
-      )
-    ) {
-      return;
-    }
-    moveToSemester();
-  };
-
-  // 미래 주차(진행 예정)로 옮기기 전에 브라우저 확인 창으로 한 번 묻는다.
-  const confirmFutureWeek = (targetWeek: number) =>
-    window.confirm(
-      `${targetWeek}주차 세션 미오픈\n아직 진행되지 않은 주차입니다. 해당 주차 화면으로 이동하시겠습니까?`,
-    );
-
-  const isFutureWeekNum = (wNum: number) => {
-    if (wNum === 0) return false;
-    return weekStatusOf(weeks, wNum) === 'UPCOMING';
-  };
+  const isUpcomingAdvWeek = (weekNum: number) =>
+    category === 'ADV' && weekNum !== 0 && weekStatusOf(weeks, weekNum) === 'UPCOMING';
 
   const handleSelectWeek = (targetWeek: number) => {
     if (targetWeek === selectedWeek) return;
-    if (targetWeek !== 0 && isFutureWeekNum(targetWeek)) {
-      if (!confirmFutureWeek(targetWeek)) return;
-    }
     setSelectedWeek(targetWeek);
   };
 
   useEffect(() => {
-    try {
-      localStorage.setItem(`boaz_${category}_selected_team`, selectedTeamId);
-    } catch {}
+    writeStorage(`boaz_${category}_selected_team`, selectedTeamId);
   }, [category, selectedTeamId]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(`boaz_${category}_week_vacation`, String(selectedWeekVacation));
-    } catch {}
+    writeStorage(`boaz_${category}_week_vacation`, String(selectedWeekVacation));
   }, [category, selectedWeekVacation]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(`boaz_${category}_week_semester`, String(selectedWeekSemester));
-    } catch {}
+    writeStorage(`boaz_${category}_week_semester`, String(selectedWeekSemester));
   }, [category, selectedWeekSemester]);
 
   const [isPeekOpen, setIsPeekOpen] = useState(true);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
-  // Horizontal Week Scroll State
-  const weekScrollRef = useRef<HTMLDivElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
-
-  const checkWeekScroll = () => {
-    if (weekScrollRef.current) {
-      const { scrollLeft, scrollWidth, clientWidth } = weekScrollRef.current;
-      setCanScrollLeft(scrollLeft > 4);
-      setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 4);
-    }
-  };
-
-  useEffect(() => {
-    checkWeekScroll();
-    const handleResize = () => checkWeekScroll();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [category, weekList]);
-
-  const handleScrollWeeks = (direction: 'left' | 'right') => {
-    if (weekScrollRef.current) {
-      const offset = direction === 'left' ? -240 : 240;
-      weekScrollRef.current.scrollBy({ left: offset, behavior: 'smooth' });
-      setTimeout(checkWeekScroll, 300);
-    }
-  };
-
   // Draggable Split Pane State
-  const [splitRatio, setSplitRatio] = useState<number>(23); // 23% left, 77% right
-  const [isDragging, setIsDragging] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const { containerRef, listStyle, divider } = useSplitRatio(INITIAL_SPLIT_RATIO[category]);
 
   // Events and Attendees
   // 명단은 DB에서 기수별로 이미 걸러진 값을 그대로 쓴다.
-  const attendees = studyView.attendees;
-  const availableTeams = useMemo(
-    () =>
-      category === 'STUDY'
-        ? config.teams.filter((team) => team.termPeriod === termPeriod)
-        : category === 'ADV'
-          ? config.teams
-          : buildBaseTrackTeams(config.teams, viewCohort, tracks),
-    [category, config.teams, termPeriod, viewCohort, tracks],
-  );
+  // 스터디 목록(ATT-24)에는 구성원이 없다. 고른 스터디의 행은 출결표(ATT-48)의 구성원으로 그린다.
+  const attendees = useMemo(() => {
+    if (category !== 'STUDY') return studyView.attendees;
+    const team = (studyTeams ?? []).find((info) => info.id === String(activeStudyId));
+    if (!team || !shownStudySheet) return [];
+    const members = shownStudySheet.members.map<Member>((member) => ({
+      id: String(member.enrollment_id),
+      userId: String(member.member_id),
+      name: member.name,
+      year: String(member.term),
+      track: team.track,
+    }));
+    return buildStudyView([team], { [team.id]: members }, '').attendees;
+  }, [activeStudyId, category, shownStudySheet, studyTeams, studyView.attendees]);
   const studyTeamGroups = [
     {
       label: '멘멘 스터디',
@@ -700,10 +805,15 @@ export function InternalCategoryAttendancePage({
   const [isTableEditMode, setIsTableEditMode] = useState(false);
   // 단일 팀 표의 관리(삭제) 열. 수정 모드가 아니어도 자리를 잡아 둔다(ADV는 삭제가 없다).
   const showsManageColumn = category !== 'ADV' && !isArchivedView;
-  const [activeStudyEditCell, setActiveStudyEditCell] = useState<{
+  /** 사유를 받는 중인 스터디 상태 변경. */
+  const [pendingStudyChange, setPendingStudyChange] = useState<{
     rowId: string;
     weekNum: number;
+    status: AttendStatus;
+    description: string;
   } | null>(null);
+  /** 스터디 칸을 저장하는 중이면 다른 칸 저장과 사유 창 저장을 막는다(R7-8). */
+  const [isSavingStudyCell, setIsSavingStudyCell] = useState(false);
 
   // Modals
   /** 크게 보기 창에 띄울 사진. 썸네일과 같은 사진(그 팀·주차의 DB 사진)과 그 주차 이름을 담는다. */
@@ -719,50 +829,55 @@ export function InternalCategoryAttendancePage({
   const teamSettingsNameKey = category === 'ADV' ? 'studyName' : 'teamName';
   const teamSettingsSavedName =
     (studyTeams ?? []).find((info) => info.id === teamSettingsTeamId)?.[teamSettingsNameKey] ?? '';
+  // 스터디 설정 창은 그룹 API(ATT-25·27·29~32)를 쓴다. ADV는 아직 팀 API를 쓴다.
+  const isGroupSettings = category === 'STUDY';
+  const groupSettings = useGroupSettings(isGroupSettings ? teamSettingsTeamId : null, () =>
+    onGroupChanged?.(),
+  );
+  // 스터디 설정 창의 팀원과 스터디장은 창을 열 때 읽은 그룹 상세(ATT-25)로 그린다.
+  const settingsDetail = groupSettings.detail;
   const isTeamNameChanged =
-    teamNameDraft.trim() !== '' && teamNameDraft.trim() !== teamSettingsSavedName;
-  const saveTeamName = () => {
-    if (!teamSettingsTeamId || !isTeamNameChanged) return;
-    if (!window.confirm('팀 이름을 바꾸시겠습니까?')) return;
-    void onUpdateStudyTeam?.(teamSettingsTeamId, {
-      [teamSettingsNameKey]: teamNameDraft.trim(),
-    });
-  };
-  // 팀장 지정. 이미 팀장이 있으면(팀장 변경) 예전 팀장은 팀원으로 남고, 예전 팀장 계정의 이 팀 출결 권한은
-  // 회수되어 이 팀에 연결된 계정이 없어진다. 새 팀장 계정은 그룹 계정 관리에서 발급한다(BASE는 HOST 계정이 없다).
-  const handleChangeLeader = async (teamId: string, userId: string, name: string) => {
-    const isLeaderChange = category !== 'SESSION' && teamSettingsLeaderId !== null;
-    const confirmMessage = isLeaderChange
-      ? `${name}님을 팀장으로 바꿀까요?\n예전 팀장은 팀원으로 바뀌고, 예전 팀장 계정의 이 팀 출결 권한은 회수됩니다.\n${name}님의 계정은 그룹 계정 관리에서 발급해 주세요.`
-      : `${name}님을 팀장으로 바꿀까요?`;
-    if (!window.confirm(confirmMessage)) return;
-    await onUpdateStudyTeam?.(teamId, { leaderId: userId });
-  };
-  // 팀장 해제. 팀장은 팀원으로 남고, 팀장 변경과 같이 그 계정의 이 팀 출결 권한은 회수된다(BASE는 HOST 계정이 없다).
-  const handleReleaseLeader = async (teamId: string, name: string) => {
-    const confirmMessage =
-      category === 'SESSION'
-        ? `${name}님의 팀장 지정을 해제할까요?`
-        : `${name}님의 팀장 지정을 해제할까요?\n${name}님은 팀원으로 바뀌고, ${name}님 계정의 이 팀 출결 권한은 회수됩니다.`;
-    if (!window.confirm(confirmMessage)) return;
-    await onUpdateStudyTeam?.(teamId, { leaderId: null });
-  };
-  const [newMemberName, setNewMemberName] = useState('');
-  const [teamSettingsMessage, setTeamSettingsMessage] = useState('');
-
-  useEffect(() => {
-    if (!teamSettingsMessage) return;
-    const timer = window.setTimeout(() => setTeamSettingsMessage(''), 2500);
-    return () => window.clearTimeout(timer);
-  }, [teamSettingsMessage]);
+    teamNameDraft.trim() !== '' &&
+    teamNameDraft.trim() !== (settingsDetail?.name ?? teamSettingsSavedName);
+  const settingsMembers =
+    isGroupSettings && settingsDetail
+      ? settingsDetail.members.map((member) => ({
+          id: String(member.enrollment_id ?? member.membership_id),
+          userId: String(member.member_id),
+          name: member.name,
+          year: member.term,
+          track: settingsDetail.track ?? '',
+        }))
+      : isGroupSettings
+        ? []
+        : (studyMembers?.[teamSettingsTeamId ?? ''] ?? []);
+  const settingsLeaderId =
+    isGroupSettings && settingsDetail
+      ? settingsDetail.leader
+        ? String(settingsDetail.leader.member_id)
+        : null
+      : teamSettingsLeaderId;
+  // 스터디 팀원 후보는 이 반기 명단(ATT-18)이다.
+  const { members: seasonRoster, error: seasonRosterError } = useSeasonRoster(
+    category === 'STUDY' ? currentCohort : null,
+  );
+  // null이면 손대지 않음(저장된 값을 보임), ''이면 칸을 비운 상태다.
+  const [plannedDraft, setPlannedDraft] = useState<string | null>(null);
+  const plannedMin = settingsDetail?.min_allowed ?? 1;
+  const plannedValue = Number(plannedDraft);
+  const plannedDraftError =
+    plannedDraft === null
+      ? ''
+      : plannedDraft === '' || plannedValue < plannedMin
+        ? `${plannedMin}회차 이상으로 입력해주세요`
+        : plannedValue > PLANNED_SESSIONS_MAX
+          ? `${PLANNED_SESSIONS_MAX}회차 이하로 입력해주세요`
+          : '';
   const [showCreateStudyModal, setShowCreateStudyModal] = useState(false);
   const [showCreateAttendanceModal, setShowCreateAttendanceModal] = useState(false);
   const [showCreateAdvModal, setShowCreateAdvModal] = useState(false);
   const notifyCreated = (cohort: number, what: string) => {
-    setSubmitToast({
-      message: `${cohortLabelOf(cohortLabels, cohort)} 반기에 ${what}을 만들었습니다.`,
-      isError: false,
-    });
+    showToast(`${cohortLabelOf(cohortLabels, cohort)} 반기에 ${what}을 만들었습니다.`);
   };
 
   // 현재(진행 중) 주차 제출: 그 팀·주차의 상태값을 서버로 보내고, 성공하면 제출 완료로 바꾼다.
@@ -789,17 +904,13 @@ export function InternalCategoryAttendancePage({
       const result = await submitWeekAttendance(submission);
       onSubmitWeek?.(selectedTeam.id, selectedWeek, result.submittedAt);
       setEditingWeekKey(null);
-      setSubmitToast({
-        message: wasEditing
+      showToast(
+        wasEditing
           ? `${selectedWeek}주차 수정 내용이 제출되었습니다.`
           : `${selectedWeek}주차 출결이 제출되었습니다.`,
-        isError: false,
-      });
-    } catch {
-      setSubmitToast({
-        message: '출결을 제출하지 못했습니다. 잠시 후 다시 시도해 주세요.',
-        isError: true,
-      });
+      );
+    } catch (error) {
+      alertApiError(error);
     } finally {
       setIsSubmittingWeek(false);
     }
@@ -822,6 +933,7 @@ export function InternalCategoryAttendancePage({
       weekDates: dates,
       weekNums: weekList.map((week) => week.weekNum),
       leaderName,
+      leaderId,
       teamName,
     });
     if (!result) return;
@@ -837,9 +949,11 @@ export function InternalCategoryAttendancePage({
   const handleChangeCohort = (next: number) => {
     setEditingWeekKey(null);
     setChosenCohort(next);
-    // BASE는 트랙 팀이 기수마다 따로 있어서, 비워 두면 그 기수의 첫 트랙이 자동으로 선택된다.
-    setSelectedTeamId(category === 'ADV' || category === 'STUDY' ? 'ALL' : '');
-    setIsPeekOpen(false);
+    const nextTeamId =
+      category === 'SESSION' ? (buildBaseTrackTeams([], next, tracks)[0]?.id ?? '') : 'ALL';
+    setSelectedTeamId(nextTeamId);
+    if (category === 'STUDY') setStudyScoreView('ALL');
+    setIsPeekOpen(true);
   };
 
   const handleCreateBaseAttendance = async (
@@ -864,73 +978,249 @@ export function InternalCategoryAttendancePage({
     notifyCreated(cohort, `${getTrackLabel(track, cohort)} BASE 출결`);
   };
   const [newStudyName, setNewStudyName] = useState('');
+  const [newStudyNameError, setNewStudyNameError] = useState<string>();
   const [newStudySelection, setNewStudySelection] =
     useState<MemberSelection>(EMPTY_MEMBER_SELECTION);
   const [newStudyKind, setNewStudyKind] = useState<'MENTORING' | 'GENERAL'>('GENERAL');
-  const [newStudyTrack, setNewStudyTrack] = useState<Track>('ANALYSIS');
-  const [newStudyWeekDates, setNewStudyWeekDates] = useState<Record<number, string>>({});
+  const [newStudyTrack, setNewStudyTrack] = useState<Track | null>(null);
   const canSelectStudyTrack = termPeriod === 'VACATION' && newStudyKind === 'MENTORING';
+  const newStudyPlannedMin =
+    PLANNED_SESSIONS_MIN[termPeriod === 'VACATION' ? 'VACATION' : 'SEMESTER'];
+  // 입력 중에는 글자로 둔다(숫자로 바로 바꾸면 지운 칸이 0이 되어 '099'처럼 보인다). 처음엔 비워 두어 직접 넣게 한다.
+  const [newStudyPlannedDrafts, setNewStudyPlannedDrafts] = useState<
+    Partial<Record<'GENERAL' | 'MENTORING', string>>
+  >({});
+  const { data: menmenPlannedSessions } = useLoaded(
+    showCreateStudyModal && canSelectStudyTrack ? String(viewCohort) : null,
+    loadMenmenPlannedSessions,
+    true,
+  );
+  const newStudyPlanned =
+    newStudyPlannedDrafts[newStudyKind] ??
+    (menmenPlannedSessions === null ? '' : String(menmenPlannedSessions));
+  const setNewStudyPlanned = (value: string) =>
+    setNewStudyPlannedDrafts((drafts) => ({ ...drafts, [newStudyKind]: value }));
+  const [newStudyPlannedInputError, setNewStudyPlannedError] = useState('');
+  const newStudyPlannedError =
+    newStudyPlannedInputError ||
+    (newStudyPlanned && Number(newStudyPlanned) < newStudyPlannedMin
+      ? `${newStudyPlannedMin}회차 이상으로 입력해주세요`
+      : '');
+  // 스터디원은 이 반기 명단(ATT-18)에 등록된 회원만 고를 수 있다.
+  const rosterCandidates = useMemo(
+    () =>
+      seasonRoster?.map((entry) => ({
+        id: entry.userId,
+        name: entry.name,
+        term: entry.term,
+        track: entry.track,
+      })) ?? null,
+    [seasonRoster],
+  );
+  // 스터디 팀 설정 창은 스터디 만들기 창과 같은 표로 팀원을 고르고, 저장을 누를 때 한 번에 반영한다.
+  // 그룹 상세(ATT-25)와 반기 명단(ATT-18)은 회원 id 체계가 달라 반기 등록 id(enrollment_id)로 맞춘다.
+  const rosterUserOf = (enrollmentId: string | undefined) => {
+    const userId = seasonRoster?.find(
+      (entry) => String(entry.enrollmentId) === enrollmentId,
+    )?.userId;
+    return rosterCandidates?.find((candidate) => candidate.id === userId);
+  };
+  const savedLeaderId = isGroupSettings
+    ? (rosterUserOf(settingsMembers.find((member) => member.userId === settingsLeaderId)?.id)?.id ??
+      null)
+    : settingsLeaderId;
+  const savedSelection: MemberSelection = {
+    members: settingsMembers.flatMap(
+      (member) =>
+        (isGroupSettings
+          ? rosterUserOf(member.id)
+          : users.find((user) => user.id === member.userId)) ?? [],
+    ),
+    leaderId: savedLeaderId,
+  };
+  const [selectionDraft, setSelectionDraft] = useState<MemberSelection | null>(null);
+  const settingsSelection = selectionDraft ?? savedSelection;
+  const savedIds = new Set(savedSelection.members.map((user) => user.id));
+  const draftIds = new Set(settingsSelection.members.map((user) => user.id));
+  const addedMembers = settingsSelection.members.filter((user) => !savedIds.has(user.id));
+  const removedMembers = savedSelection.members.filter((user) => !draftIds.has(user.id));
+  const isLeaderChanged =
+    settingsSelection.leaderId !== null && settingsSelection.leaderId !== savedLeaderId;
+  const isSelectionChanged = addedMembers.length + removedMembers.length > 0 || isLeaderChanged;
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
+  const isPlannedChanged =
+    plannedDraft !== null && plannedValue !== settingsDetail?.planned_sessions;
+  const hasSettingsChanges = isTeamNameChanged || isPlannedChanged || isSelectionChanged;
+  const canSaveSettings =
+    (isGroupSettings ? Boolean(settingsDetail) : Boolean(onSaveAdvSettings)) &&
+    hasSettingsChanges &&
+    !plannedDraftError &&
+    teamNameDraft.trim() !== '' &&
+    settingsSelection.leaderId !== null &&
+    !isSavingSettings;
+  const saveSettingsSelection = async () => {
+    if (!canSaveSettings || settingsSelection.leaderId === null) return;
+    if (!isGroupSettings) {
+      if (!teamSettingsTeamId || !onSaveAdvSettings) return;
+      if (!window.confirm('팀 설정 변경을 적용할까요?')) return;
+      setIsSavingSettings(true);
+      try {
+        const saved = await onSaveAdvSettings(
+          teamSettingsTeamId,
+          {
+            studyName: isTeamNameChanged ? teamNameDraft.trim() : undefined,
+            leaderId: isLeaderChanged ? settingsSelection.leaderId : undefined,
+          },
+          addedMembers.map((user) => user.id),
+          settingsMembers
+            .filter((member) => removedMembers.some((user) => user.id === member.userId))
+            .map((member) => member.id),
+        );
+        if (saved) setSelectionDraft(null);
+      } finally {
+        setIsSavingSettings(false);
+      }
+      return;
+    }
+    const enrollmentOfUser = (userId: string) =>
+      seasonRoster?.find((entry) => entry.userId === userId)?.enrollmentId;
+    // 해제할 팀원은 이미 이 팀 구성원이므로 그룹 상세(ATT-25)의 등록 id를 쓴다.
+    const memberEnrollmentOf = (userId: string) => {
+      const id = settingsMembers.find((member) => rosterUserOf(member.id)?.id === userId)?.id;
+      return id === undefined ? undefined : Number(id);
+    };
+    const leaderUser = settingsSelection.members.find(
+      (user) => user.id === settingsSelection.leaderId,
+    );
+    const add = addedMembers.map((user) => enrollmentOfUser(user.id));
+    const remove = removedMembers.map((user) => memberEnrollmentOf(user.id));
+    const leader = isLeaderChanged ? enrollmentOfUser(settingsSelection.leaderId) : null;
+    // 등록 id를 못 찾은 회원이 있으면 일부만 저장되지 않게 요청을 보내지 않는다.
+    const missingNames = [
+      ...addedMembers.filter((_user, index) => add[index] === undefined),
+      ...removedMembers.filter((_user, index) => remove[index] === undefined),
+      ...(leader === undefined && leaderUser ? [leaderUser] : []),
+    ].map((user) => user.name);
+    if (missingNames.length > 0) {
+      alert(`반기 명단에서 찾지 못한 회원이 있어 저장하지 않았습니다: ${missingNames.join(', ')}`);
+      return;
+    }
+    if (!window.confirm('팀 설정 변경을 적용할까요?')) return;
+    setIsSavingSettings(true);
+    try {
+      const saved = await groupSettings.saveSettings({
+        name: isTeamNameChanged ? teamNameDraft.trim() : null,
+        plannedSessions: isPlannedChanged ? plannedValue : null,
+        add: add.flatMap((id) => id ?? []),
+        remove: remove.flatMap((id) => id ?? []),
+        leader: leader ?? null,
+      });
+      if (saved) {
+        setSelectionDraft(null);
+        setPlannedDraft(null);
+      }
+    } finally {
+      setIsSavingSettings(false);
+    }
+  };
+  const canCreateStudy =
+    newStudySelection.members.length >= 2 &&
+    (!canSelectStudyTrack || newStudyTrack !== null) &&
+    Number(newStudyPlanned) >= newStudyPlannedMin &&
+    Number(newStudyPlanned) <= PLANNED_SESSIONS_MAX;
 
   const openCreateStudyModal = () => {
     setNewStudyName('');
+    setNewStudyNameError(undefined);
     setNewStudySelection(EMPTY_MEMBER_SELECTION);
     setNewStudyKind('GENERAL');
-    setNewStudyTrack('ANALYSIS');
-    setNewStudyWeekDates({});
+    setNewStudyTrack(null);
+    setNewStudyPlannedDrafts({});
+    setNewStudyPlannedError('');
     setShowCreateStudyModal(true);
   };
 
+  const [pendingCreatedTeamId, setPendingCreatedTeamId] = useState<string | null>(null);
+  const [isCreatingStudy, setIsCreatingStudy] = useState(false);
   const handleCreateStudy = async () => {
+    if (isCreatingStudy) return;
     const name = newStudyName.trim();
     if (!name) {
-      alert('스터디명을 입력해 주세요.');
+      setNewStudyNameError('스터디명을 입력해 주세요.');
+      document.getElementById('new-study-name')?.focus();
       return;
     }
-
-    const leader = findLeader(newStudySelection);
-    const id = `study_${Date.now()}`;
+    const enrollmentOf = (userId: string) =>
+      seasonRoster?.find((entry) => entry.userId === userId)?.enrollmentId;
+    const leaderEnrollmentId = newStudySelection.leaderId
+      ? enrollmentOf(newStudySelection.leaderId)
+      : undefined;
+    if (leaderEnrollmentId === undefined) {
+      alert('스터디장을 골라 주세요.');
+      return;
+    }
+    // 등록 id를 못 찾은 회원이 있으면 그 회원이 빠진 채 만들어지지 않게 멈춘다.
+    const missingNames = newStudySelection.members
+      .filter((member) => enrollmentOf(member.id) === undefined)
+      .map((member) => member.name);
+    if (missingNames.length > 0) {
+      alert(
+        `반기 명단에서 찾지 못한 회원이 있어 스터디를 만들지 않았습니다: ${missingNames.join(', ')}`,
+      );
+      return;
+    }
     const isVacation = termPeriod === 'VACATION';
-
+    const studyKind = isVacation ? newStudyKind : 'GENERAL';
+    setIsCreatingStudy(true);
     const result = await onCreateStudy?.({
-      id,
-      name,
-      studyKind: isVacation ? newStudyKind : 'GENERAL',
-      track: newStudyTrack,
-      isVacation,
-      cohort: currentCohort,
-      leaderName: leader?.name ?? null,
-      members: newStudySelection.members,
-      // 주차별 날짜는 멘멘스터디에서만 입력받는다. 일반 스터디는 날짜를 보내지 않는다.
-      weekDates: canSelectStudyTrack
-        ? Object.fromEntries(Object.entries(newStudyWeekDates).filter(([, date]) => date))
-        : undefined,
-    });
+      seasonId: currentCohort,
+      periodType: isVacation ? 'VACATION' : 'SEMESTER',
+      request: {
+        group_type: 'STUDY',
+        study_kind: studyKind === 'MENTORING' ? 'MENMEN' : 'GENERAL',
+        ...(studyKind === 'MENTORING' && newStudyTrack ? { track: newStudyTrack } : {}),
+        name,
+        planned_sessions: Number(newStudyPlanned),
+        leader_enrollment_id: leaderEnrollmentId,
+        member_enrollment_ids: newStudySelection.members.flatMap(
+          (member) => enrollmentOf(member.id) ?? [],
+        ),
+      },
+    }).finally(() => setIsCreatingStudy(false));
     if (!result) return;
     if ('error' in result) {
       alert(result.error);
       return;
     }
-    setSelectedTeamId(result.teamId);
-    setIsPeekOpen(true);
+    // 새 스터디가 목록에 들어온 뒤에 고른다. 먼저 고르면 목록의 첫 스터디로 잠깐 바뀌었다가 돌아와 화면이 깜빡인다.
+    setPendingCreatedTeamId(result.teamId);
     setShowCreateStudyModal(false);
   };
+  useEffect(() => {
+    if (pendingCreatedTeamId === null) return;
+    if (!availableTeams.some((team) => team.id === pendingCreatedTeamId)) return;
+    setSelectedTeamId(pendingCreatedTeamId);
+    setIsPeekOpen(true);
+    setPendingCreatedTeamId(null);
+  }, [availableTeams, pendingCreatedTeamId]);
 
-  // Track Filter State
-  const TRACK_FILTER_OPTIONS = [
-    { id: 'ALL', label: '전체' },
-    // ADV 팀에는 여러 기수가 섞여 있어 기수와 상관없는 이름(분석은 AI)을 쓴다.
-    ...TRACKS.map((track) => ({
-      id: track,
-      label: track === 'ENGINEERING' ? '엔지' : getTrackFilterLabel(track),
-    })),
-  ];
-  const [selectedTrackFilter, setSelectedTrackFilter] = useState<string>('ALL');
   const [termFilter] = useState<string>('ALL'); // "ALL" | "28" | "27" | "26"
   const [sortOption] = useState<'DEFAULT' | 'TERM_ASC' | 'TERM_DESC' | 'NAME_ASC'>('TERM_ASC');
 
   // Settings: Committed/Saved State vs Modal Draft State
   // 주차 날짜는 DB 값(weekDates)으로 채운다. 아래 효과가 기수별 DB 매핑을 넣기 전까지는 비어 있다.
-  const [savedWeekDateMapping, setSavedWeekDateMapping] = useState<Record<number, string>>({});
+  const [legacyWeekDates, setSavedWeekDateMapping] = useState<Record<number, string>>({});
+  const savedWeekDateMapping = useMemo(
+    () =>
+      category === 'STUDY'
+        ? Object.fromEntries(
+            (shownStudySheet?.rounds ?? []).flatMap((round) =>
+              round.held_on ? [[round.round_no, round.held_on]] : [],
+            ),
+          )
+        : legacyWeekDates,
+    [category, legacyWeekDates, shownStudySheet],
+  );
   const [savedExportColumns, setSavedExportColumns] =
     useState<ExportColumnConfig[]>(DEFAULT_EXPORT_COLUMNS);
   const [savedCustomColOrder, setSavedCustomColOrder] = useState<string[] | null>(null);
@@ -978,13 +1268,15 @@ export function InternalCategoryAttendancePage({
   };
 
   // Table Column Resizing State
+  /** 열마다 처음 끌 때 잰 너비. 이보다 좁게는 줄이지 못한다(좁히면 출결 버튼 등 칸 내용이 깨진다). */
+  const minColWidths = useRef<Record<string, number>>({});
   const [colWidths, setColWidths] = useState<Record<string, number>>({
     week: 80,
     track: 80,
     teamName: 160,
     name: 100,
     term: 70,
-    status: 445,
+    status: 564,
     memo: 240,
     matrix_index: 42,
     matrix_term: 52,
@@ -1019,73 +1311,80 @@ export function InternalCategoryAttendancePage({
       ...prev,
       status: category === 'SESSION' ? 360 : 110,
     }));
+    // 표 구성이 바뀌면 가장 좁은 너비도 새 표에서 다시 잰다.
+    minColWidths.current = {};
   }, [category, config.teams]);
 
-  const tableContainerRef = useRef<HTMLDivElement | null>(null);
-  const resizingCol = useRef<{ key: string; startX: number; startWidth: number } | null>(null);
-  const [activeHoverCol, setActiveHoverCol] = useState<string | null>(null);
   const [resizingColKey, setResizingColKey] = useState<string | null>(null);
-  const [guidelineX, setGuidelineX] = useState<number | null>(null);
-  const activeThRef = useRef<HTMLElement | null>(null);
+  // 한 번이라도 열을 조절했으면, 줄여서 남는 폭은 다른 열에 나누지 않고 오른쪽 빈 칸이 채운다.
+  const [hasResized, setHasResized] = useState(false);
+  const fillStyle = hasResized ? { '--column-fill-last': 1 } : null;
 
-  const updateGuidelinePos = (targetEl?: HTMLElement | null) => {
-    const cell = targetEl
-      ? ((targetEl.closest('th') || targetEl.closest('td')) as HTMLElement | null)
-      : activeThRef.current;
-    if (!cell || !tableContainerRef.current) {
-      return;
-    }
-    activeThRef.current = cell;
-    const containerRect = tableContainerRef.current.getBoundingClientRect();
-    const cellRect = cell.getBoundingClientRect();
-    const scrollLeft = tableContainerRef.current.scrollLeft;
-    const x = cellRect.right - containerRect.left + scrollLeft;
-    setGuidelineX(x);
+  /** 손잡이가 든 머리 칸의 지금 너비와, 그 열의 가장 좁은 너비(처음 잰 너비). */
+  const measureColumn = (handle: HTMLElement, key: string) => {
+    const cell = handle.closest('th');
+    if (!cell) return null;
+    minColWidths.current[key] = measureColumnWidth(cell) ?? cell.offsetWidth;
+    setHasResized(true);
+    return { cell, width: cell.offsetWidth, minWidth: minColWidths.current[key] };
   };
 
-  const handleResizeStart = (e: React.MouseEvent<HTMLElement>, key: string, minWidth = 50) => {
+  // 열 너비는 이 표들만의 방식으로 둔다(주차·팀 열의 기본·최소 너비, 표 최소 폭 계산이 너비에 묶여 있어
+  // useColumnResize를 쓰지 않는다). 손잡이 모양과 가장 좁은 너비 규칙은 다른 표와 같다.
+  const handleResizeStart = (e: React.PointerEvent<HTMLElement>, key: string) => {
+    const measured = measureColumn(e.currentTarget, key);
+    if (!measured) return;
     e.preventDefault();
-    e.stopPropagation();
-    const cell = (e.currentTarget.closest('th') ||
-      e.currentTarget.closest('td')) as HTMLElement | null;
-    activeThRef.current = cell;
+    const { width: startWidth, minWidth } = measured;
     const startX = e.clientX;
-    const startWidth = cell ? cell.offsetWidth : colWidths[key] || minWidth;
-    resizingCol.current = { key, startX, startWidth };
     setResizingColKey(key);
-    updateGuidelinePos(e.currentTarget);
 
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';
 
-    const handleMouseMove = (moveEvent: MouseEvent) => {
-      if (!resizingCol.current) {
-        return;
-      }
-      moveEvent.preventDefault();
-      const deltaX = moveEvent.clientX - resizingCol.current.startX;
-      const targetWidth = Math.max(minWidth, resizingCol.current.startWidth + deltaX);
-      const activeKey = resizingCol.current.key;
-      setColWidths((prev) => ({ ...prev, [activeKey]: targetWidth }));
-      if (activeThRef.current) {
-        updateGuidelinePos(activeThRef.current);
-      }
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      const targetWidth = Math.max(minWidth, startWidth + moveEvent.clientX - startX);
+      setColWidths((prev) => ({ ...prev, [key]: targetWidth }));
     };
 
-    const handleMouseUp = () => {
-      resizingCol.current = null;
+    const handlePointerUp = () => {
       setResizingColKey(null);
-      setGuidelineX(null);
-      activeThRef.current = null;
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
     };
 
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
   };
+
+  /** 키보드 ←·→로 열 너비를 바꾼다(다른 표와 같은 16px씩). */
+  const handleResizeKey = (e: React.KeyboardEvent<HTMLElement>, key: string) => {
+    const step = { ArrowLeft: -RESIZE_STEP_PX, ArrowRight: RESIZE_STEP_PX }[e.key];
+    const measured = step === undefined ? null : measureColumn(e.currentTarget, key);
+    if (step === undefined || !measured) return;
+    e.preventDefault();
+    setColWidths((prev) => ({
+      ...prev,
+      [key]: Math.max(measured.minWidth, measured.width + step),
+    }));
+  };
+
+  /** 머리 칸 손잡이(ColumnResizeHandle)의 속성. */
+  const resizeHandleProps = (key: string, label: string): ColumnResizeHandleProps => ({
+    label,
+    width: colWidths[key],
+    isActive: resizingColKey === key,
+    onPointerDown: (e) => handleResizeStart(e, key),
+    onAutoFit: (width) => {
+      setHasResized(true);
+      setColWidths((prev) => ({ ...prev, [key]: width }));
+    },
+    onKeyDown: (e) => handleResizeKey(e, key),
+  });
 
   // Column Drag & Drop State with | indicator between columns
   const [draggedColIdx, setDraggedColIdx] = useState<number | null>(null);
@@ -1140,81 +1439,23 @@ export function InternalCategoryAttendancePage({
     setDropTarget(null);
   };
 
-  // Keep state synced when switching category prop
-  useEffect(() => {
-    setSelectedTeamId(
-      category === 'ADV' || category === 'STUDY' ? 'ALL' : config.teams[0]?.id || '',
-    );
-    setIsPeekOpen(true);
-    setIsFullScreen(false);
-  }, [category]);
-
-  // Drag handler
-  useEffect(() => {
-    if (!isDragging) {
-      return;
-    }
-
-    function handlePointerMove(e: MouseEvent | TouchEvent) {
-      if (!containerRef.current) {
-        return;
-      }
-      const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-      const rect = containerRef.current.getBoundingClientRect();
-      const rawRatio = ((clientX - rect.left) / rect.width) * 100;
-      const clampedRatio = Math.min(Math.max(rawRatio, 15), 65);
-      setSplitRatio(clampedRatio);
-    }
-
-    function handlePointerUp() {
-      setIsDragging(false);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    }
-
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-    window.addEventListener('mousemove', handlePointerMove);
-    window.addEventListener('mouseup', handlePointerUp);
-    window.addEventListener('touchmove', handlePointerMove);
-    window.addEventListener('touchend', handlePointerUp);
-
-    return () => {
-      window.removeEventListener('mousemove', handlePointerMove);
-      window.removeEventListener('mouseup', handlePointerUp);
-      window.removeEventListener('touchmove', handlePointerMove);
-      window.removeEventListener('touchend', handlePointerUp);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    };
-  }, [isDragging]);
-
-  function handleDividerMouseDown(e: React.MouseEvent) {
-    e.preventDefault();
-    setIsDragging(true);
-  }
-
   const isAllSelected = selectedTeamId === 'ALL';
-  const shouldApplyTrackFilter = category !== 'ADV' || isAllSelected;
-  const effectiveTrackFilter = shouldApplyTrackFilter ? selectedTrackFilter : 'ALL';
-
+  const [studyScoreView, setStudyScoreView] = useState<StudyScoreView>(() => {
+    const saved = readStorage('boaz_study_score_view', 'session');
+    return saved === 'MENTORING' || saved === 'GENERAL' ? saved : 'ALL';
+  });
   useEffect(() => {
-    if (
-      category === 'ADV' &&
-      !isAllSelected &&
-      termPeriod === 'VACATION' &&
-      selectedWeekVacation >= 1 &&
-      selectedWeekVacation <= ADV_DIRECT_SELECT_LAST_WEEK
-    ) {
-      setSelectedWeekVacation(ADV_DIRECT_SELECT_LAST_WEEK + 1);
-    }
-  }, [category, isAllSelected, selectedWeekVacation, termPeriod]);
+    if (category === 'STUDY') writeStorage('boaz_study_score_view', studyScoreView, 'session');
+  }, [category, studyScoreView]);
+  // 스터디의 '전체' 선택은 점수 현황 표다. 회차를 고르지 않으므로 주차 줄을 숨긴다.
+  const showStudyScore = category === 'STUDY' && isAllSelected;
+
   const selectedTeam: TeamMeta = useMemo(
     () =>
       isAllSelected
         ? {
             id: 'ALL',
-            name: '전체 통합 출결 현황',
+            name: category === 'ADV' ? ADV_SCORE_SUMMARY_TITLE : '전체 통합 출결 현황',
             leader: '',
             description: '전체 트랙 및 소속 팀 통합 명단',
             memberCount: attendees.length,
@@ -1227,7 +1468,7 @@ export function InternalCategoryAttendancePage({
             description: '',
             memberCount: 0,
           },
-    [attendees, availableTeams, isAllSelected, selectedTeamId],
+    [attendees, availableTeams, category, isAllSelected, selectedTeamId],
   );
   const isMentoringStudy =
     category === 'STUDY' && termPeriod === 'VACATION' && selectedTeam.studyKind === 'MENTORING';
@@ -1243,29 +1484,50 @@ export function InternalCategoryAttendancePage({
   // 출결 기록(attendance)이 바뀌면 다시 읽어, 저장한 출결이 점수에 바로 반영된다.
   const scoreGroup = category === 'STUDY' ? 'STUDY' : category === 'ADV' ? 'ADV' : 'BASE';
   const scorePeriod = usesOneToEightWeeks ? '방학' : '학기';
-  const [memberScores, setMemberScores] = useState<ReadonlyMap<string, MemberScoreDto>>(
-    () => new Map(),
-  );
+  const [memberScores, setMemberScores] = useState<
+    ReadonlyMap<string, MemberScoreDto & { hasAllStudyRounds?: boolean }>
+  >(() => new Map());
   useEffect(() => {
     if (!isDbCategory) return;
     let isCancelled = false;
-    fetchAttendanceScores({
-      semester: viewSemester?.semester,
-      group: scoreGroup,
-      period: scorePeriod,
-    })
-      .then((response) => {
-        if (isCancelled) return;
-        setMemberScores(
-          new Map(
-            response.teams.flatMap((team) =>
-              team.members.map((row) => [
-                memberScoreKey(team.teamId, row.memberId, row.subType),
-                row,
-              ]),
-            ),
+    const load = async (): Promise<
+      Map<string, MemberScoreDto & { hasAllStudyRounds?: boolean }>
+    > => {
+      if (scoreGroup !== 'STUDY') {
+        const response = await fetchAttendanceScores({
+          semester: viewSemester?.semester,
+          group: scoreGroup,
+          period: scorePeriod,
+        });
+        return new Map(
+          response.teams.flatMap((team) =>
+            team.members.map((row) => [
+              memberScoreKey(team.teamId, row.memberId, row.subType),
+              row,
+            ]),
           ),
         );
+      }
+      const response = await fetchSeasonScores(viewCohort, termPeriod);
+      return new Map(
+        response.rows.flatMap((row) =>
+          row.study_groups.flatMap((group) => {
+            const subTypes =
+              group.study_kind === 'MENMEN' ? (['멘멘', '친바'] as const) : ([''] as const);
+            return subTypes.map((subType) => {
+              const memberId = String(row.enrollment_id);
+              return [
+                memberScoreKey(String(group.group_id), memberId, subType),
+                studyMemberScore(row, group, subType),
+              ];
+            });
+          }),
+        ),
+      );
+    };
+    load()
+      .then((result) => {
+        if (!isCancelled) setMemberScores(result);
       })
       .catch(() => {
         if (!isCancelled) setMemberScores(new Map());
@@ -1273,7 +1535,15 @@ export function InternalCategoryAttendancePage({
     return () => {
       isCancelled = true;
     };
-  }, [attendance, isDbCategory, scoreGroup, scorePeriod, viewSemester?.semester]);
+  }, [
+    attendance,
+    isDbCategory,
+    scoreGroup,
+    scorePeriod,
+    termPeriod,
+    viewCohort,
+    viewSemester?.semester,
+  ]);
   /** 회원 한 줄의 API 점수. 멘멘 스터디는 줄 구분(멘멘·친바)이 있고, 구분을 모르면 멘멘 줄을 쓴다. */
   const apiScoreOf = useCallback(
     (teamId: string, memberId: string, subType?: '멘멘' | '친바' | null) =>
@@ -1339,12 +1609,6 @@ export function InternalCategoryAttendancePage({
 
   const filteredAttendees = useMemo(() => {
     let list = currentTeamAttendees.filter((a) => {
-      if (effectiveTrackFilter !== 'ALL') {
-        const matchesTrack = (t: string) => t === effectiveTrackFilter;
-        if (!matchesTrack(a.track || '')) {
-          return false;
-        }
-      }
       if (termFilter !== 'ALL') {
         if (`${a.term}` !== termFilter) {
           return false;
@@ -1379,14 +1643,7 @@ export function InternalCategoryAttendancePage({
     }
 
     return list;
-  }, [
-    currentTeamAttendees,
-    effectiveTrackFilter,
-    termFilter,
-    attendStatusFilter,
-    attendeeSearch,
-    sortOption,
-  ]);
+  }, [currentTeamAttendees, termFilter, attendStatusFilter, attendeeSearch, sortOption]);
 
   // ADV Overall Matrix Rows calculation & BASE Term (전체 주차) Matrix calculation
   const isMatrixMode =
@@ -1405,7 +1662,7 @@ export function InternalCategoryAttendancePage({
     return Array.from(map.values());
   }, [baseAttendees]);
 
-  const currentTermWeeks = weekList;
+  const currentTermWeeks = roundColumns;
 
   // 주차 선택 시 매트릭스 표에서 해당 주차 컬럼만 필터링 (0주차는 전체 8주차 표시)
   const displayedMatrixWeeks = useMemo(() => {
@@ -1484,7 +1741,7 @@ export function InternalCategoryAttendancePage({
       (colWidths.matrix_index || 42) +
       (colWidths.matrix_term || 52) +
       (colWidths.matrix_name || 80) +
-      (shouldShowMatrixTrack(category, effectiveTrackFilter) ? colWidths.matrix_track || 72 : 0) +
+      (shouldShowMatrixTrack(category, 'ALL') ? colWidths.matrix_track || 72 : 0) +
       (colWidths.matrix_total || 75) +
       (shouldShowConcurrentColumn(category) ? colWidths.matrix_concurrent || 82 : 0);
 
@@ -1499,28 +1756,18 @@ export function InternalCategoryAttendancePage({
     displayedMatrixWeeks.forEach((w) => {
       const isEditable = isWeekDirectEditable(w.weekNum) && selectedWeek !== 0;
       const colKey = `matrix_w_${w.weekNum}`;
-      const minColWidth = isEditable ? 435 : 92;
-      const defaultColWidth = isEditable ? 445 : 92;
+      const minColWidth = isEditable ? 556 : 0;
+      const defaultColWidth = isEditable ? 564 : 92;
       const effectiveWidth = Math.max(colWidths[colKey] || defaultColWidth, minColWidth);
       sum += effectiveWidth;
     });
 
-    return Math.max(
-      sum,
-      selectedWeek === 0
-        ? effectiveTrackFilter === 'ALL'
-          ? 850
-          : 750
-        : effectiveTrackFilter === 'ALL'
-          ? 550
-          : 490,
-    );
+    return Math.max(sum, selectedWeek === 0 ? 850 : 550);
   }, [
     category,
     colWidths,
     displayedMatrixWeeks,
     selectedWeek,
-    effectiveTrackFilter,
     termPeriod,
     savedWeekDateMapping,
     isWeekDirectEditable,
@@ -1533,8 +1780,8 @@ export function InternalCategoryAttendancePage({
         (selectedWeek === 0 || weekStatusOf(weeks, selectedWeek) !== 'CLOSED')) ||
       (category === 'ADV' && isWeekDirectEditable(selectedWeek) && selectedWeek !== 0);
     // 좁은 출결 열도 수정 모드의 드롭다운(76px)이 들어가는 폭이다(보기·수정 모드 너비가 같다).
-    const statusMinWidth = isSingleTeamEditable ? 435 : 92;
-    const statusDefaultWidth = isSingleTeamEditable ? 445 : 92;
+    const statusMinWidth = isSingleTeamEditable ? 556 : 92;
+    const statusDefaultWidth = isSingleTeamEditable ? 564 : 92;
     const statusEffectiveWidth = isSingleTeamEditable
       ? Math.max(colWidths.status || statusDefaultWidth, statusMinWidth)
       : colWidths.status && colWidths.status < 200
@@ -1586,35 +1833,12 @@ export function InternalCategoryAttendancePage({
     config.teams.forEach((team) => {
       const colKey = `study_all_col_${team.id}`;
       const defaultWidth = 160;
-      const minWidth = 100;
+      const minWidth = 0;
       sum += Math.max(colWidths[colKey] || defaultWidth, minWidth);
     });
 
     return Math.max(sum, 780);
   }, [colWidths, config.teams]);
-
-  // 각 스터디별 표 최소 너비 계산 (각 컬럼이 정확히 합산되어 테이블 우측 여백이 남지 않도록)
-  const studyTeamTableMinWidth = useMemo(() => {
-    let sum =
-      (colWidths.study_team_index || 42) +
-      (colWidths.study_team_term || 55) +
-      (colWidths.study_team_name || 80) +
-      (isMentoringStudy ? colWidths.study_team_type || 72 : 0) +
-      (colWidths.study_team_attended || 85) +
-      (colWidths.study_team_leader || 85) +
-      (colWidths.study_team_score || 80);
-
-    displayedMatrixWeeks.forEach((w) => {
-      const rawDate = savedWeekDateMapping[w.weekNum]?.trim();
-      const hasDate = Boolean(rawDate && rawDate !== '-');
-      const colKey = `study_w_${w.weekNum}`;
-      const minColWidth = hasDate ? 92 : 55;
-      const defaultColWidth = hasDate ? 92 : 72;
-      sum += Math.max(colWidths[colKey] || defaultColWidth, minColWidth);
-    });
-
-    return Math.max(sum, 720);
-  }, [colWidths, displayedMatrixWeeks, savedWeekDateMapping, isMentoringStudy]);
 
   const matrixRows = useMemo(() => {
     return distinctMembers.map((member) => {
@@ -1696,12 +1920,6 @@ export function InternalCategoryAttendancePage({
 
   const filteredMatrixRows = useMemo(() => {
     let rows = matrixRows.filter((row) => {
-      if (category !== 'STUDY' && effectiveTrackFilter !== 'ALL') {
-        const matchesTrack = (t: string) => t === effectiveTrackFilter;
-        if (!matchesTrack(row.track || '')) {
-          return false;
-        }
-      }
       if (termFilter !== 'ALL') {
         if (`${row.term}` !== termFilter) {
           return false;
@@ -1758,7 +1976,6 @@ export function InternalCategoryAttendancePage({
   }, [
     category,
     matrixRows,
-    effectiveTrackFilter,
     termFilter,
     attendeeSearch,
     attendStatusFilter,
@@ -1782,12 +1999,46 @@ export function InternalCategoryAttendancePage({
     });
   }, [category, isAllSelected, filteredMatrixRows, selectedTeam]);
 
+  // 개별 회차 표의 이름 열 너비는 고른 팀이 아니라 탭 전체의 이름으로 정한다. 팀을 옮겨도 비율이 그대로다.
+  const studyName = useMemo(
+    () => nameColumnWidth(category === 'STUDY' ? attendees.map((row) => row.name) : []),
+    [attendees, category],
+  );
+  const studyColView = useMemo(
+    () => ({
+      isRoundView: selectedWeek !== 0,
+      isMentoring: isMentoringStudy,
+      nameWidth: studyName.width,
+    }),
+    [selectedWeek, isMentoringStudy, studyName.width],
+  );
+
+  // 각 스터디별 표 최소 너비 계산 (각 컬럼이 정확히 합산되어 테이블 우측 여백이 남지 않도록)
+  const studyTeamTableMinWidth = useMemo(() => {
+    let sum =
+      studyColWidth(studyColView, colWidths, 'study_team_index', 42) +
+      studyColWidth(studyColView, colWidths, 'study_team_term', 55) +
+      studyColWidth(studyColView, colWidths, 'study_team_name', 80) +
+      (isMentoringStudy ? studyColWidth(studyColView, colWidths, 'study_team_type', 72) : 0) +
+      (selectedWeek === 0
+        ? (colWidths.study_team_attended || 85) +
+          (colWidths.study_team_leader || 85) +
+          (colWidths.study_team_score || 80)
+        : colWidths.study_team_memo || STUDY_REASON_MIN_WIDTH);
+
+    sum += displayedMatrixWeeks.length * STUDY_ROUND_WIDTH;
+
+    return selectedWeek === 0 ? Math.max(sum, 720) : sum;
+  }, [colWidths, displayedMatrixWeeks, isMentoringStudy, selectedWeek, studyColView]);
+
   const displayedStudyTeamRows = useMemo(() => {
     if (!isMentoringStudy) {
       return studyTeamRows.map((row) => ({
         ...row,
         studyTypeLabel: null as '멘멘' | '친바' | null,
         studyTypeIndex: 0,
+        attendedCount: apiScoreOf(row.teamId, row.id)?.attendedCount ?? 0,
+        hasAllStudyRounds: apiScoreOf(row.teamId, row.id)?.hasAllStudyRounds ?? false,
       }));
     }
 
@@ -1804,13 +2055,16 @@ export function InternalCategoryAttendancePage({
           }
         });
 
+        const score = apiScoreOf(row.teamId, row.id, studyTypeLabel);
         return {
           ...row,
           id: typedRowId,
           weekData,
           studyTypeLabel,
           studyTypeIndex,
-          totalScore: apiScoreOf(row.teamId, row.id, studyTypeLabel)?.totalScore ?? row.totalScore,
+          totalScore: score?.totalScore ?? 0,
+          attendedCount: score?.attendedCount ?? 0,
+          hasAllStudyRounds: score?.hasAllStudyRounds ?? false,
         };
       }),
     );
@@ -1827,12 +2081,80 @@ export function InternalCategoryAttendancePage({
   ]);
 
   /** 이 화면에서 바꾼 상태·비고를 공용 저장소(DB)에 저장한다. rawId는 멤버ID 또는 "멤버ID:멘멘"/"멤버ID:친바". */
-  function reportStudyChange(rawId: string, weekNum: number, change: Partial<AttendanceChange>) {
+  function reportStudyChange(
+    rawId: string,
+    weekNum: number,
+    change: Partial<AttendanceChange>,
+    reason?: string,
+  ) {
     if (!isDbCategory || isArchivedView) return;
     const [memberId] = rawId.split(':');
     const teamId = attendees.find((a) => a.id === memberId)?.teamId;
     const team = studyTeams?.find((t) => t.id === teamId);
     if (!team) return;
+    if (category === 'STUDY') {
+      if (
+        isSavingStudyCell ||
+        !canWriteStudy ||
+        !activeStudyId ||
+        !change.status ||
+        team.id !== String(activeStudyId)
+      )
+        return;
+      const subType = rawId.split(':')[1];
+      const studyRow: StudyRow =
+        subType === '멘멘' ? 'MENMEN' : subType === '친바' ? 'CHINBA' : 'GENERAL';
+      const round = studySheet?.rounds.find((item) => item.round_no === weekNum);
+      const cell = round?.cells.find(
+        (item) => item.enrollment_id === Number(memberId) && item.study_row === studyRow,
+      );
+      // 저장할 것이 없으면 사유 창도 닫는다(열려 있지 않으면 아무 일 없음).
+      if (!round?.can_direct_edit || !cell) {
+        setPendingStudyChange(null);
+        return;
+      }
+      const status =
+        change.status === 'present'
+          ? 'PRESENT'
+          : change.status === 'absent'
+            ? 'ABSENT_STUDY'
+            : null;
+      if (cell.record?.status === status) {
+        setPendingStudyChange(null);
+        return;
+      }
+      if (cell.record && !reason) return;
+      const heldOn =
+        studyRow === 'GENERAL' && !round.held_on
+          ? window.prompt('스터디 실제 진행일을 입력해 주세요. (YYYY-MM-DD)')
+          : undefined;
+      if (heldOn === null || heldOn === '') return;
+      setIsSavingStudyCell(true);
+      void saveStudyCell({
+        group_id: activeStudyId,
+        round_no: round.round_no,
+        study_row: studyRow,
+        ...(heldOn ? { held_on: heldOn } : {}),
+        cells: [
+          {
+            enrollment_id: cell.enrollment_id,
+            status,
+            version: cell.record?.version ?? null,
+            ...(reason ? { reason } : {}),
+          },
+        ],
+      })
+        // 사유 창은 저장에 성공했을 때만 닫는다. 실패하면 입력한 사유를 두고 다시 저장하게 한다.
+        .then(() => setPendingStudyChange(null))
+        .catch((error: unknown) =>
+          alert(error instanceof Error ? error.message : '출결을 저장하지 못했습니다.'),
+        )
+        .finally(() => {
+          setIsSavingStudyCell(false);
+          reloadStudySheet();
+        });
+      return;
+    }
     // 비고는 유형(멘멘/친바)과 관계없이 팀원 ID 하나에 저장한다.
     const isMemoOnly = change.memo !== undefined && change.status === undefined;
     onStudyAttendanceChange?.({
@@ -1848,6 +2170,40 @@ export function InternalCategoryAttendancePage({
     const rawId = attendeeId.includes('_w') ? attendeeId.split('_w')[0] : attendeeId;
     const targetWeek = targetWeekNum || (selectedWeek === 0 ? latestWeekNum : selectedWeek);
     reportStudyChange(rawId, targetWeek, { status: newStatus });
+  }
+
+  /** 스터디 칸의 상태를 고르면: 기록이 있으면 사유 창을 띄우고, 첫 입력이면 바로 저장한다(ATT-50). */
+  function requestStudyStatus(
+    row: { id: string; name: string; studyTypeLabel: '멘멘' | '친바' | null },
+    week: { weekNum: number; label: string },
+    from: AttendStatus,
+    to: AttendStatus,
+  ) {
+    const [memberId] = row.id.split(':');
+    const studyRow: StudyRow =
+      row.studyTypeLabel === '멘멘'
+        ? 'MENMEN'
+        : row.studyTypeLabel === '친바'
+          ? 'CHINBA'
+          : 'GENERAL';
+    const cell = studySheet?.rounds
+      .find((round) => round.round_no === week.weekNum)
+      ?.cells.find(
+        (item) => item.enrollment_id === Number(memberId) && item.study_row === studyRow,
+      );
+    if (!cell?.record) {
+      if (confirmStatusEdit(`${row.name} ${week.label}`, from, to))
+        handleStatusChange(row.id, to, week.weekNum);
+      return;
+    }
+    if (cell.record.status === (to === 'present' ? 'PRESENT' : 'ABSENT_STUDY')) return;
+    const type = row.studyTypeLabel ? ` ${row.studyTypeLabel} 스터디` : '';
+    setPendingStudyChange({
+      rowId: row.id,
+      weekNum: week.weekNum,
+      status: to,
+      description: `${row.name}${type} ${week.label} ${ATTEND_STATUS_CFG[to].label}으로 변경`,
+    });
   }
 
   function handleMemoChange(attendeeId: string, memo: string, targetWeekNum?: number) {
@@ -1891,12 +2247,23 @@ export function InternalCategoryAttendancePage({
             ),
             exportValue: (row) => row?.name ?? '',
           },
+          ...(isMentoringStudy
+            ? [
+                {
+                  id: 'studyType',
+                  label: '유형',
+                  renderCell: (row: (typeof displayedStudyTeamRows)[number]) => row.studyTypeLabel,
+                  exportValue: (row: (typeof displayedStudyTeamRows)[number]) =>
+                    row.studyTypeLabel ?? '',
+                },
+              ]
+            : []),
           ...displayedMatrixWeeks.map((w) => {
             const rawDate = (savedWeekDateMapping[w.weekNum] || '')?.trim();
             const hasDate = Boolean(rawDate && rawDate !== '-');
             return {
               id: `w_${w.weekNum}`,
-              label: hasDate ? rawDate : w.label,
+              label: hasDate ? `${rawDate} (${w.label})` : w.label,
               renderCell: (row: any) => {
                 const cell = row?.weekData ? row.weekData[w.weekNum] : undefined;
                 const st: AttendStatus = cell?.status || 'unmarked';
@@ -1914,59 +2281,79 @@ export function InternalCategoryAttendancePage({
               },
             };
           }),
-          {
-            id: 'attendedCount',
-            label: '참여 횟수',
-            renderCell: (row) => (
-              <span className="font-mono text-sm text-[#4b4d52] font-normal whitespace-nowrap">
-                {row?.attendedCount ?? 0}회
-              </span>
-            ),
-            exportValue: (row) => `${row?.attendedCount ?? 0}회`,
-          },
-          {
-            id: 'isLeader',
-            label: '스터디장',
-            renderCell: (row) => {
-              const isLeader = row?.isLeader || row?.name === selectedTeam?.leader;
-              return (
-                <span
-                  className={`text-sm font-semibold font-mono whitespace-nowrap ${isLeader ? 'text-slate-900' : 'text-slate-500 font-normal'}`}
-                >
-                  {isLeader ? '1' : '-'}
-                </span>
-              );
-            },
-            exportValue: (row) => {
-              const isLeader = row?.isLeader || row?.name === selectedTeam?.leader;
-              return isLeader ? '1' : '-';
-            },
-          },
-          {
-            id: 'totalScore',
-            label: '점수',
-            renderCell: (row) => {
-              const score = row?.totalScore ?? 0;
-              return (
-                <span
-                  className={`font-semibold font-mono whitespace-nowrap ${
-                    score === 0
-                      ? 'text-slate-500 font-normal'
-                      : score < 0
-                        ? 'text-rose-600'
-                        : 'text-emerald-700'
-                  }`}
-                >
-                  {score}
-                </span>
-              );
-            },
-            exportValue: (row) => String(row?.totalScore ?? 0),
-          },
+          ...(selectedWeek !== 0
+            ? [
+                {
+                  id: 'memo',
+                  label: '사유',
+                  renderCell: (row: (typeof displayedStudyTeamRows)[number]) =>
+                    row.weekData[selectedWeek]?.memo || '-',
+                  exportValue: (row: (typeof displayedStudyTeamRows)[number]) =>
+                    row.weekData[selectedWeek]?.memo ?? '',
+                },
+              ]
+            : [
+                {
+                  id: 'attendedCount',
+                  label: '참여 횟수',
+                  renderCell: (row: (typeof displayedStudyTeamRows)[number]) => (
+                    <span className="font-mono text-sm text-[#4b4d52] font-normal whitespace-nowrap">
+                      {row?.attendedCount ?? 0}회
+                    </span>
+                  ),
+                  exportValue: (row: (typeof displayedStudyTeamRows)[number]) =>
+                    `${row?.attendedCount ?? 0}회`,
+                },
+                {
+                  id: 'isLeader',
+                  label: '스터디장',
+                  renderCell: (row: (typeof displayedStudyTeamRows)[number]) => {
+                    const isLeader =
+                      apiScoreOf(row.teamId, row.id.split(':')[0], row.studyTypeLabel ?? undefined)
+                        ?.isLeader ?? false;
+                    return (
+                      <span
+                        className={`text-sm font-semibold font-mono whitespace-nowrap ${isLeader ? 'text-slate-900' : 'text-slate-500 font-normal'}`}
+                      >
+                        {isLeader ? '1' : '-'}
+                      </span>
+                    );
+                  },
+                  exportValue: (row: (typeof displayedStudyTeamRows)[number]) => {
+                    const isLeader =
+                      apiScoreOf(row.teamId, row.id.split(':')[0], row.studyTypeLabel ?? undefined)
+                        ?.isLeader ?? false;
+                    return isLeader ? '1' : '-';
+                  },
+                },
+                {
+                  id: 'totalScore',
+                  label: '점수',
+                  renderCell: (row: (typeof displayedStudyTeamRows)[number]) => {
+                    if (!row.hasAllStudyRounds) return null;
+                    const score = row?.totalScore ?? 0;
+                    return (
+                      <span
+                        className={`font-semibold font-mono whitespace-nowrap ${
+                          score === 0
+                            ? 'text-slate-500 font-normal'
+                            : score < 0
+                              ? 'text-rose-600'
+                              : 'text-emerald-700'
+                        }`}
+                      >
+                        {score}
+                      </span>
+                    );
+                  },
+                  exportValue: (row: (typeof displayedStudyTeamRows)[number]) =>
+                    row.hasAllStudyRounds ? String(row.totalScore) : '',
+                },
+              ]),
         ];
         return {
           defaultModalCols: cols,
-          previewRows: studyTeamRows || [],
+          previewRows: displayedStudyTeamRows,
           defaultExportFilename: `BOAZ_스터디_${teamNameClean}_출결_${periodLabel}.csv`,
         };
       } else {
@@ -2191,7 +2578,10 @@ export function InternalCategoryAttendancePage({
         defaultExportFilename: `BOAZ_ADV_출결통합집계_${periodLabel}.csv`,
       };
     } else {
-      const trackNameClean = (selectedTeam?.name || '분석').replace(/[^\w가-힣]/g, '_');
+      const trackNameClean = (selectedTeam?.name || getTrackLabel('ANALYSIS', viewCohort)).replace(
+        /[^\w가-힣]/g,
+        '_',
+      );
       const cols: ModalColItem[] = [
         {
           id: 'term',
@@ -2324,10 +2714,14 @@ export function InternalCategoryAttendancePage({
     isAllSelected,
     displayedMatrixWeeks,
     savedWeekDateMapping,
-    studyTeamRows,
+    displayedStudyTeamRows,
+    selectedWeek,
+    apiScoreOf,
+    isMentoringStudy,
     filteredMatrixRows,
     selectedTeam,
     termPeriod,
+    viewCohort,
     config.teams,
   ]);
 
@@ -2377,56 +2771,170 @@ export function InternalCategoryAttendancePage({
     const info = (studyTeams ?? []).find((item) => item.id === teamId);
     setTeamSettingsTeamId(teamId);
     setTeamNameDraft((category === 'ADV' ? info?.studyName : info?.teamName) ?? '');
-    setTeamSettingsMessage('');
+    setSelectionDraft(null);
+    setPlannedDraft(null);
   };
 
   /** 팀 카드의 휴지통 아이콘: 브라우저 확인 창으로 한 번 더 묻고 팀을 지운다. */
-  const confirmAndDeleteTeam = async (teamId: string) => {
-    if (!onDeleteTeam) return;
+  const confirmAndDeleteTeam = async (teamId: string): Promise<boolean> => {
+    if (!onDeleteTeam) return false;
     const team = (studyTeams ?? []).find((info) => info.id === teamId);
     const confirmed = window.confirm(
-      `${team ? `'${studyDisplayName(team)}'` : '이'} 팀을 정말 삭제할까요?
-` + '출결 기록과 팀장 계정도 함께 삭제되며 되돌릴 수 없습니다.',
+      category === 'STUDY'
+        ? `${team ? studyDisplayName(team) + ' ' : ''}스터디를 삭제할까요?`
+        : `${team ? `'${studyDisplayName(team)}'` : '이'} 팀을 정말 삭제할까요?\n출결 기록과 팀장 계정도 함께 삭제되며 되돌릴 수 없습니다.`,
     );
-    if (!confirmed || !(await onDeleteTeam(teamId))) return;
+    if (!confirmed || !(await onDeleteTeam(teamId))) return false;
     if (selectedTeamId === teamId) {
       setSelectedTeamId('ALL');
       setIsPeekOpen(false);
     }
+    return true;
   };
 
-  const teamSettingsButton = (team: TeamMeta) => (
-    <div className="flex shrink-0 items-center">
-      <Tooltip label="팀 설정" align="end">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            openTeamSettings(team.id);
-          }}
-          className="rounded-sm p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
-          aria-label={`${team.name} 팀 설정`}
-        >
-          <Settings size={14} />
-        </button>
-      </Tooltip>
-      {onDeleteTeam && (
-        <Tooltip label="팀 삭제" align="end">
+  const [openStudyMenuId, setOpenStudyMenuId] = useState<string | null>(null);
+  const studyMenuHoverTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const isStudyMenuHoverOpenRef = useRef(false);
+  useEffect(() => () => clearTimeout(studyMenuHoverTimerRef.current), []);
+  const isInStudyMenu = (target: EventTarget | null) =>
+    target instanceof Element && target.closest('[data-study-menu]') !== null;
+  const studyMenuTriggerOf = (teamId: string) =>
+    document.querySelector(`[data-study-menu-trigger="${CSS.escape(teamId)}"]`);
+  const [studyMenuSide, setStudyMenuSide] = useState<'right' | 'bottom'>('right');
+  const positionStudyMenu = (trigger: HTMLButtonElement) => {
+    const rightSpace = document.documentElement.clientWidth - trigger.getBoundingClientRect().right;
+    setStudyMenuSide(
+      rightSpace >= STUDY_MENU_WIDTH + STUDY_MENU_GAP + STUDY_MENU_EDGE_PADDING
+        ? 'right'
+        : 'bottom',
+    );
+  };
+  useEffect(() => {
+    if (openStudyMenuId === null) return;
+    const closeOnScroll = () => setOpenStudyMenuId(null);
+    window.addEventListener('scroll', closeOnScroll, true);
+    return () => window.removeEventListener('scroll', closeOnScroll, true);
+  }, [openStudyMenuId]);
+
+  const teamSettingsButton = (team: TeamMeta) => {
+    if (category === 'STUDY' && !canWriteGroups) return null;
+    return (
+      <Popover.Root
+        open={openStudyMenuId === team.id}
+        onOpenChange={(open) => setOpenStudyMenuId(open ? team.id : null)}
+      >
+        <Popover.Trigger asChild>
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              void confirmAndDeleteTeam(team.id);
+            aria-label={`${team.name} ${category === 'STUDY' ? '스터디' : '팀'} 관리`}
+            data-study-menu-trigger={team.id}
+            onClick={(event) => {
+              clearTimeout(studyMenuHoverTimerRef.current);
+              isStudyMenuHoverOpenRef.current = false;
+              event.stopPropagation();
+              positionStudyMenu(event.currentTarget);
             }}
-            className="rounded-sm p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
-            aria-label={`${team.name} 팀 삭제`}
+            onMouseEnter={(event) => {
+              const trigger = event.currentTarget;
+              clearTimeout(studyMenuHoverTimerRef.current);
+              studyMenuHoverTimerRef.current = setTimeout(() => {
+                isStudyMenuHoverOpenRef.current = true;
+                positionStudyMenu(trigger);
+                setOpenStudyMenuId(team.id);
+              }, STUDY_MENU_HOVER_OPEN_MS);
+            }}
+            onMouseLeave={(event) => {
+              clearTimeout(studyMenuHoverTimerRef.current);
+              // 메뉴로 옮겨 가는 중이 아니면 바로 닫는다.
+              if (!isInStudyMenu(event.relatedTarget)) setOpenStudyMenuId(null);
+            }}
+            className="shrink-0 cursor-pointer rounded-sm p-1.5 text-slate-500 transition-colors hover:bg-slate-300/30 hover:text-slate-700 focus-visible:bg-slate-300/30 data-[state=open]:bg-slate-200/70 data-[state=open]:text-slate-900"
           >
-            <TrashIcon size={14} />
+            <MoreHorizontal size={16} aria-hidden="true" />
           </button>
-        </Tooltip>
-      )}
-    </div>
-  );
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content
+            aria-label={`${team.name} ${category === 'STUDY' ? '스터디' : '팀'} 관리`}
+            side={studyMenuSide}
+            align={studyMenuSide === 'right' ? 'start' : 'end'}
+            sideOffset={STUDY_MENU_GAP}
+            collisionPadding={STUDY_MENU_EDGE_PADDING}
+            style={{ width: STUDY_MENU_WIDTH }}
+            data-study-menu=""
+            // 마우스를 올려 연 메뉴는 포커스를 가져가지 않는다. 키보드로 열면 지금처럼 메뉴로 들어간다.
+            onOpenAutoFocus={(event) => {
+              if (isStudyMenuHoverOpenRef.current) event.preventDefault();
+            }}
+            onMouseLeave={(event) => {
+              const next = event.relatedTarget;
+              const isBackToTrigger =
+                next instanceof Node && Boolean(studyMenuTriggerOf(team.id)?.contains(next));
+              if (!isBackToTrigger) setOpenStudyMenuId(null);
+            }}
+            onClick={(event) => event.stopPropagation()}
+            className="z-50 rounded-md border border-slate-200 bg-white p-1 shadow-lg before:absolute before:-inset-1.5 before:-z-10 before:content-['']"
+          >
+            <Popover.Close asChild>
+              <button
+                type="button"
+                onClick={() => openTeamSettings(team.id)}
+                className="block w-full cursor-pointer rounded-sm px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-100"
+              >
+                팀 설정 변경
+              </button>
+            </Popover.Close>
+            {onDeleteTeam && (
+              <Popover.Close asChild>
+                <button
+                  type="button"
+                  onClick={() => void confirmAndDeleteTeam(team.id)}
+                  className="block w-full cursor-pointer rounded-sm px-3 py-2 text-left text-xs text-red-600 hover:bg-red-50"
+                >
+                  팀 삭제
+                </button>
+              </Popover.Close>
+            )}
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
+    );
+  };
+
+  // 스터디 점수 현황 항목(전체·멘멘 전체·일반 전체). 고르면 오른쪽에 점수 표가 나오고 주차 줄을 숨긴다.
+  const renderStudyScoreCard = (view: StudyScoreView) => {
+    const isSelected = showStudyScore && studyScoreView === view && isPeekOpen;
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setSelectedTeamId('ALL');
+          setStudyScoreView(view);
+          setIsPeekOpen(true);
+        }}
+        aria-pressed={isSelected}
+        className={`relative w-full text-left rounded-md border transition-all cursor-pointer p-4 group select-none ${
+          isSelected
+            ? 'bg-slate-100/80 border-slate-300 shadow-2xs'
+            : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-2xs'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h4 className="min-w-0 flex-1 text-sm font-semibold text-slate-900">
+            <FadeOverflowText text={STUDY_SCORE_VIEW_TITLES[view]} />
+          </h4>
+          <ChevronRight
+            size={16}
+            className={`shrink-0 transition-transform ${
+              isSelected
+                ? 'text-slate-500 translate-x-0.5'
+                : 'text-slate-300 group-hover:text-slate-500'
+            }`}
+          />
+        </div>
+      </button>
+    );
+  };
 
   const renderStudyTeamCard = (team: TeamMeta) => {
     const isSelected = selectedTeamId === team.id && isPeekOpen;
@@ -2446,9 +2954,13 @@ export function InternalCategoryAttendancePage({
       >
         <div className="flex items-center justify-between gap-3">
           <div className="space-y-1 min-w-0 flex-1">
-            <h4 className="text-sm font-semibold truncate text-slate-900">{team.name}</h4>
+            <h4 className="text-sm font-semibold text-slate-900">
+              <FadeOverflowText text={team.name} />
+            </h4>
             {team.leader && (
-              <p className="text-xs text-slate-500 font-normal">스터디장: {team.leader}</p>
+              <p className="text-xs text-slate-500 font-normal">
+                <FadeOverflowText text={`스터디장: ${team.leader}`} />
+              </p>
             )}
           </div>
           {category === 'STUDY' && !isArchivedView && teamSettingsButton(team)}
@@ -2457,7 +2969,23 @@ export function InternalCategoryAttendancePage({
     );
   };
 
+  const csvExportButton = (
+    <Tooltip label="CSV 추출">
+      <button
+        type="button"
+        onClick={category === 'SESSION' ? handleExportCsv : handleOpenSettingsModal}
+        className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800"
+        aria-label="CSV 추출"
+      >
+        <Download size={14} aria-hidden="true" />
+      </button>
+    </Tooltip>
+  );
+
   // 보여줄 출결 기록이 하나도 없으면 표 없이 안내 글자만 보여 준다.
+  const fillAvailableTableHeight =
+    (category === 'STUDY' && selectedWeek === 0) || (category === 'ADV' && isAllSelected);
+
   const isTableEmpty =
     category === 'STUDY'
       ? isAllSelected
@@ -2467,149 +2995,98 @@ export function InternalCategoryAttendancePage({
         ? filteredMatrixRows.length === 0
         : filteredAttendees.length === 0;
 
+  // 확장하면 머리 줄·버튼 줄을 숨기고 표 패널이 화면 위쪽까지 차지한다.
+  const isExpanded = isFullScreen && isPeekOpen;
+  const createButton = isArchivedView ? null : category === 'ADV' ? (
+    <CreateButton
+      label="ADV"
+      aria-label="ADV 팀 개설"
+      onClick={() => setShowCreateAdvModal(true)}
+    />
+  ) : category === 'SESSION' ? (
+    <CreateButton
+      label="BASE"
+      aria-label="BASE 출결 생성"
+      onClick={() => setShowCreateAttendanceModal(true)}
+    />
+  ) : category === 'STUDY' && canWriteGroups ? (
+    <CreateButton
+      label="스터디"
+      aria-label={`${termPeriod === 'VACATION' ? '방학' : '학기'} 스터디 생성`}
+      onClick={openCreateStudyModal}
+    />
+  ) : null;
+
+  const weekBar = (
+    <AttendancePeriodTabs
+      unit={category === 'STUDY' ? '회차' : '주차'}
+      entries={roundColumns.map((week) => ({
+        id: week.id,
+        weekNum: week.weekNum,
+        label: week.label,
+        upcoming: isUpcomingAdvWeek(week.weekNum),
+      }))}
+      selectedWeek={selectedWeek}
+      onSelect={handleSelectWeek}
+    />
+  );
+
   return (
     <div className="flex flex-col flex-1 h-full min-h-0 space-y-3 w-full">
       {/* ─── 1. Top Header & Global Actions ─── */}
-      <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 flex-wrap gap-3 shrink-0">
-        <div className="flex items-center gap-3.5">
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">{config.title}</h2>
+      {!isExpanded && (
+        <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 flex-wrap gap-3 shrink-0">
+          <div className="flex items-center gap-3.5">
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900">{config.title}</h2>
 
-          <SegmentedToggle
-            label="기간"
-            items={TERM_PERIOD_ITEMS}
-            value={termPeriod}
-            onChange={(period) => {
-              if (period === 'SEMESTER') {
-                handleSelectSemesterTab();
-                return;
-              }
-              setTermPeriod('VACATION');
-              setSelectedWeekVacation(0);
-            }}
-          />
-        </div>
-
-        {/* 활동 기수 (맨 오른쪽): 기수를 고르면 그 기수의 출결만 보인다 */}
-        <div className="flex items-center gap-2">
-          <CohortSelect
-            value={viewCohort}
-            cohorts={cohortOptions}
-            labels={cohortLabels}
-            onChange={handleChangeCohort}
-          />
-        </div>
-      </div>
-
-      {/* ─── 2. 주차 선택 토글 바 (수평 스크롤 & 위치 완전 고정) ─── */}
-      <div className="relative flex items-center shrink-0 w-full pt-0.5 pb-2.5">
-        {/* Left Scroll Arrow Button */}
-        {canScrollLeft && (
-          <div className="absolute left-0 z-20 flex items-center h-full pr-4 bg-gradient-to-r from-slate-50 via-slate-50/90 to-transparent pointer-events-none">
-            <button
-              type="button"
-              onClick={() => handleScrollWeeks('left')}
-              className="pointer-events-auto w-6 h-6 rounded-full bg-white border border-slate-200 shadow-md flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors cursor-pointer"
-              title="이전 주차 보기"
-            >
-              <ChevronLeft size={13} />
-            </button>
-          </div>
-        )}
-
-        {/* Scrollable Buttons Container: 버튼 너비 및 테두리 완전 고정 */}
-        <div
-          ref={weekScrollRef}
-          onScroll={checkWeekScroll}
-          className="flex items-center gap-1.5 overflow-x-auto py-1 px-1 w-full flex-nowrap"
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-        >
-          <button
-            type="button"
-            onClick={() => setSelectedWeek(0)}
-            className={`w-[74px] h-11 rounded-sm text-xs font-bold transition-colors cursor-pointer flex items-center justify-center shrink-0 select-none ${
-              selectedWeek === 0
-                ? BRAND_SELECTED
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 bg-white border border-slate-200/90 shadow-2xs'
-            }`}
-          >
-            <span>전체 주차</span>
-          </button>
-          {weekList.map((w) => {
-            const isActive = selectedWeek === w.weekNum;
-            const isWeekFuture = isFutureWeekNum(w.weekNum);
-            const isDisabledBeforeAdvTeamCreation =
-              category === 'ADV' && !isAllSelected && w.weekNum <= ADV_DIRECT_SELECT_LAST_WEEK;
-            return (
-              <button
-                key={w.id}
-                type="button"
-                onClick={() => handleSelectWeek(w.weekNum)}
-                disabled={isDisabledBeforeAdvTeamCreation}
-                title={
-                  isDisabledBeforeAdvTeamCreation
-                    ? 'ADV 팀 개설 전 주차는 팀별 출결을 조회할 수 없습니다.'
-                    : undefined
+            <SegmentedToggle
+              label="기간"
+              items={TERM_PERIOD_ITEMS}
+              value={termPeriod}
+              onChange={(period) => {
+                if (period === 'SEMESTER') {
+                  moveToSemester();
+                  return;
                 }
-                className={`w-[58px] h-11 rounded-sm text-xs font-bold transition-colors flex flex-col items-center justify-center shrink-0 select-none ${
-                  isDisabledBeforeAdvTeamCreation
-                    ? 'cursor-not-allowed border border-slate-200/60 bg-slate-100/60 text-slate-300'
-                    : isActive
-                      ? BRAND_SELECTED
-                      : isWeekFuture
-                        ? 'cursor-pointer text-slate-500 hover:text-slate-700 bg-slate-50/70 border border-slate-200/70'
-                        : 'cursor-pointer text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 bg-white border border-slate-200/90 shadow-2xs'
-                }`}
-              >
-                <span>{w.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Right Scroll Arrow Button */}
-        {canScrollRight && (
-          <div className="absolute right-0 z-20 flex items-center h-full pl-4 bg-gradient-to-l from-slate-50 via-slate-50/90 to-transparent pointer-events-none">
-            <button
-              type="button"
-              onClick={() => handleScrollWeeks('right')}
-              className="pointer-events-auto w-6 h-6 rounded-full bg-white border border-slate-200 shadow-md flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors cursor-pointer"
-              title="다음 주차 보기"
-            >
-              <ChevronRight size={13} />
-            </button>
+                setTermPeriod('VACATION');
+                rememberWeekInHistory('VACATION', selectedWeekVacation);
+              }}
+            />
           </div>
-        )}
-      </div>
 
-      {category === 'STUDY' && !isArchivedView && (
-        <div className="flex shrink-0 items-center justify-end px-1">
-          <CreateButton
-            label="스터디"
-            aria-label={`${termPeriod === 'VACATION' ? '방학' : '학기'} 스터디 생성`}
-            onClick={openCreateStudyModal}
-          />
+          {/* 활동 기수 (맨 오른쪽): 기수를 고르면 그 기수의 출결만 보인다 */}
+          <div className="flex items-center gap-2">
+            <CohortSelect
+              value={viewCohort}
+              cohorts={cohortOptions}
+              labels={cohortLabels}
+              onChange={handleChangeCohort}
+            />
+          </div>
         </div>
       )}
 
-      {category === 'SESSION' && !isArchivedView && (
-        <div className="flex shrink-0 items-center justify-end px-1">
-          <CreateButton
-            label="BASE"
-            aria-label="BASE 출결 생성"
-            onClick={() => setShowCreateAttendanceModal(true)}
-          />
-        </div>
-      )}
-
-      {category === 'ADV' && !isArchivedView && (
-        <div className="flex shrink-0 items-center justify-end px-1">
-          <CreateButton
-            label="ADV"
-            aria-label="ADV 팀 개설"
-            onClick={() => setShowCreateAdvModal(true)}
-          />
-        </div>
-      )}
+      {/* ─── 2. 주차 선택 토글 바 (확장 중에는 표 패널 안에 둔다) ─── */}
+      {!isExpanded &&
+        (() => {
+          // 점수 집계를 볼 때도 주차 막대 자리를 비워 둬, 아래 화면이 위아래로 튀지 않게 한다.
+          const bar = showStudyScore ? (
+            <div className="invisible" aria-hidden="true" inert>
+              {weekBar}
+            </div>
+          ) : (
+            weekBar
+          );
+          return createButton ? (
+            // 만들기 버튼(BASE·ADV·스터디)은 주차 막대와 같은 줄 오른쪽 끝에 둔다.
+            <div className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">{bar}</div>
+              <div className="shrink-0 pb-2.5">{createButton}</div>
+            </div>
+          ) : (
+            bar
+          );
+        })()}
 
       {/* ─── 3. Team-Centric Notion Split View ─── */}
       <div
@@ -2625,11 +3102,8 @@ export function InternalCategoryAttendancePage({
         {/* ─── LEFT PANE: 팀별 목록 (Team List) ─── */}
         {(!isFullScreen || !isPeekOpen) && (
           <div
-            style={{
-              width: isPeekOpen ? `${splitRatio}%` : '100%',
-              minWidth: isPeekOpen ? '200px' : undefined,
-            }}
-            className={`space-y-2.5 shrink-0 h-full overflow-y-auto [scrollbar-gutter:stable] ${isPeekOpen ? 'pr-1.5' : 'w-full'}`}
+            style={isPeekOpen ? listStyle : undefined}
+            className={`shrink-0 space-y-2.5 h-full overflow-y-auto ${isPeekOpen ? 'pr-2' : 'w-full'}`}
           >
             {/* Master '전체' 통합 Card (ADV 전용, STUDY는 일반 스터디 그룹에 표시) */}
             {category === 'ADV' && (
@@ -2646,7 +3120,11 @@ export function InternalCategoryAttendancePage({
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="space-y-0.5 min-w-0 flex-1">
-                    <h4 className="text-sm font-semibold truncate text-slate-900">전체</h4>
+                    <h4 className="text-sm font-semibold text-slate-900">
+                      <FadeOverflowText
+                        text={category === 'ADV' ? ADV_SCORE_SUMMARY_TITLE : '전체'}
+                      />
+                    </h4>
                   </div>
 
                   <ChevronRight
@@ -2674,7 +3152,7 @@ export function InternalCategoryAttendancePage({
                       </div>
 
                       {trackTeams.length === 0 ? (
-                        <p className="px-1 py-1 text-xs text-slate-500">등록된 팀이 없습니다.</p>
+                        <EmptyState variant="group" title="등록된 팀이 없습니다." />
                       ) : (
                         <div className="space-y-2">
                           {trackTeams.map((team) => {
@@ -2695,13 +3173,13 @@ export function InternalCategoryAttendancePage({
                               >
                                 <div className="flex items-center justify-between gap-3">
                                   <div className="space-y-1 min-w-0 flex-1">
-                                    <h4 className="text-sm font-semibold truncate text-slate-900">
-                                      {team.name}
+                                    <h4 className="text-sm font-semibold text-slate-900">
+                                      <FadeOverflowText text={team.name} />
                                     </h4>
 
                                     {team.leader && (
                                       <p className="text-xs text-slate-500 font-normal">
-                                        팀장: {team.leader}
+                                        <FadeOverflowText text={`팀장: ${team.leader}`} />
                                       </p>
                                     )}
                                   </div>
@@ -2731,6 +3209,7 @@ export function InternalCategoryAttendancePage({
               </div>
             ) : category === 'STUDY' ? (
               <div className="space-y-5">
+                {renderStudyScoreCard('ALL')}
                 {studyTeamGroups
                   .filter((group) => group.label !== '멘멘 스터디' || termPeriod === 'VACATION')
                   .map((group) => (
@@ -2738,44 +3217,17 @@ export function InternalCategoryAttendancePage({
                       <h3 className="px-1 text-xs font-bold text-slate-500 select-none">
                         {group.label}
                       </h3>
-                      {group.label === '일반 스터디' && (
-                        <div
-                          onClick={() => {
-                            setSelectedTeamId('ALL');
-                            setIsPeekOpen(true);
-                          }}
-                          className={`relative rounded-md border transition-all cursor-pointer p-4 group select-none ${
-                            isAllSelected && isPeekOpen
-                              ? 'bg-slate-100/80 border-slate-300 shadow-2xs'
-                              : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-2xs'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-3">
-                            <h4 className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">
-                              전체 스터디
-                            </h4>
-                            <ChevronRight
-                              size={16}
-                              className={`shrink-0 transition-transform ${
-                                isAllSelected && isPeekOpen
-                                  ? 'text-slate-500 translate-x-0.5'
-                                  : 'text-slate-300 group-hover:text-slate-500'
-                              }`}
-                            />
-                          </div>
-                        </div>
-                      )}
+                      {group.label === '일반 스터디' && renderStudyScoreCard('GENERAL')}
                       {group.label === '멘멘 스터디' ? (
                         <div className="space-y-4 pl-2">
+                          {renderStudyScoreCard('MENTORING')}
                           {mentoringStudyTrackGroups.map((trackGroup) => (
                             <div key={trackGroup.label} className="space-y-2">
                               <h4 className="px-1 text-xs font-bold text-slate-500 select-none">
                                 {trackGroup.label}
                               </h4>
                               {trackGroup.teams.length === 0 ? (
-                                <p className="px-1 py-1 text-xs text-slate-500">
-                                  등록된 스터디가 없습니다.
-                                </p>
+                                <EmptyState variant="group" title="등록된 스터디가 없습니다." />
                               ) : (
                                 <div className="space-y-2.5">
                                   {trackGroup.teams.map(renderStudyTeamCard)}
@@ -2785,9 +3237,7 @@ export function InternalCategoryAttendancePage({
                           ))}
                         </div>
                       ) : group.teams.length === 0 ? (
-                        <div className="rounded-md border border-dashed border-slate-200 bg-slate-50/50 px-3 py-4 text-center text-xs text-slate-500">
-                          등록된 {group.label}가 없습니다.
-                        </div>
+                        <EmptyState variant="group" title={`등록된 ${group.label}가 없습니다.`} />
                       ) : (
                         <div className="space-y-2.5">{group.teams.map(renderStudyTeamCard)}</div>
                       )}
@@ -2814,13 +3264,15 @@ export function InternalCategoryAttendancePage({
                     >
                       <div className="flex items-center justify-between gap-3">
                         <div className="space-y-1 min-w-0 flex-1">
-                          <h4 className="text-sm font-semibold truncate text-slate-900">
-                            {team.name}
+                          <h4 className="text-sm font-semibold text-slate-900">
+                            <FadeOverflowText text={team.name} />
                           </h4>
 
                           {category !== 'SESSION' && team.leader && (
                             <p className="text-xs text-slate-500 font-normal">
-                              {category === 'STUDY' ? '스터디장' : '팀장'}: {team.leader}
+                              <FadeOverflowText
+                                text={`${category === 'STUDY' ? '스터디장' : '팀장'}: ${team.leader}`}
+                              />
                             </p>
                           )}
                         </div>
@@ -2842,49 +3294,57 @@ export function InternalCategoryAttendancePage({
           </div>
         )}
 
-        {/* ─── RESIZABLE DRAGGER / DIVIDER BAR ─── */}
-        {isPeekOpen && !isFullScreen && (
-          <div
-            onMouseDown={handleDividerMouseDown}
-            onTouchStart={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            className={`flex w-4 shrink-0 -mx-0.5 items-center justify-center cursor-col-resize group self-stretch z-20 select-none py-12 transition-colors ${
-              isDragging ? 'bg-slate-200/50' : 'hover:bg-slate-100/80'
-            }`}
-            title="마우스로 드래그하여 패널 너비 조절"
-          >
+        {isPeekOpen && !isFullScreen && <SplitDivider {...divider} />}
+
+        {category === 'STUDY' && (
+          <Activity mode={isPeekOpen && showStudyScore ? 'visible' : 'hidden'}>
             <div
-              className={`w-1 h-14 rounded-full transition-all flex flex-col items-center justify-center ${
-                isDragging
-                  ? 'bg-slate-700 h-20'
-                  : 'bg-slate-300 group-hover:bg-slate-500 group-hover:h-16'
-              }`}
+              // 확장·축소 때 key가 바뀌어 다시 그려지며, 확장은 가운데에서 커지고 분할은 오른쪽에서 들어온다.
+              key={isExpanded ? 'expanded' : 'split'}
+              className={`rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 pb-4! flex flex-col gap-4 motion-reduce:animate-none ${
+                isExpanded ? 'animate-in zoom-in-95 fade-in duration-200' : ''
+              } min-w-0 flex-1 h-full overflow-y-auto overscroll-x-none`}
             >
-              <GripVertical
-                size={10}
-                className="text-white opacity-0 group-hover:opacity-100 transition-opacity"
+              <StudyScoreSummary
+                view={studyScoreView}
+                semester={viewSemester?.semester}
+                period={scorePeriod}
+                cohort={viewCohort}
+                refreshKey={attendance}
+                headerAction={
+                  <button
+                    type="button"
+                    onClick={() => setIsFullScreen(!isFullScreen)}
+                    className="p-1.5 rounded-sm text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer hidden sm:flex items-center"
+                    aria-label={isFullScreen ? '분할 뷰로 축소' : '전체 화면으로 확장'}
+                  >
+                    {isFullScreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                  </button>
+                }
               />
             </div>
-          </div>
+          </Activity>
         )}
 
         {/* ─── RIGHT PANE: 인원 목록 & 활동 사진 (Side Peek Detail) ─── */}
-        {isPeekOpen && (
+        {isPeekOpen && !showStudyScore && (
           <div
-            style={{
-              width: isFullScreen ? '100%' : `${100 - splitRatio}%`,
-              minWidth: isFullScreen ? undefined : '340px',
-            }}
-            className="rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-4 animate-in slide-in-from-right duration-150 min-w-0 flex-1 h-full overflow-y-auto [scrollbar-gutter:stable]"
+            // 확장·축소 때 key가 바뀌어 다시 그려지며, 확장은 가운데에서 커지고 분할은 오른쪽에서 들어온다.
+            key={isExpanded ? 'expanded' : 'split'}
+            className={`rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-4 animate-in motion-reduce:animate-none ${
+              isExpanded ? 'zoom-in-95 fade-in duration-200' : 'slide-in-from-right duration-150'
+            } min-w-0 flex-1 h-full overflow-y-auto overscroll-x-none ${fillAvailableTableHeight ? 'flex flex-col [&>*]:shrink-0' : ''}`}
           >
             {/* Peek Detail Header */}
             <div className="flex items-center justify-between gap-4 pb-3 border-b border-slate-100">
-              <div className="min-w-0">
-                <h3 className="text-xl sm:text-2xl font-bold text-slate-950 tracking-tight leading-snug truncate">
-                  {selectedTeam.name}
+              <div className="flex min-w-0 items-center gap-2">
+                <h3 className="min-w-0 text-xl sm:text-2xl font-bold text-slate-950 tracking-tight leading-snug">
+                  <FadeOverflowText text={selectedTeam.name} />
                 </h3>
+                {selectedWeek === 0 &&
+                  !isTableEmpty &&
+                  !(category === 'ADV' && !isAllSelected) &&
+                  csvExportButton}
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
@@ -2896,29 +3356,44 @@ export function InternalCategoryAttendancePage({
                 >
                   {isFullScreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
                 </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsPeekOpen(false);
-                    setIsFullScreen(false);
-                  }}
-                  className="p-1.5 rounded-sm text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer flex items-center gap-0.5 text-xs font-semibold"
-                  title="사이드 패널 닫기"
-                >
-                  <ChevronsRight size={16} />
-                </button>
               </div>
             </div>
+            {isExpanded && weekBar}
+            {studySheetError && (
+              <div role="alert" className="px-2 text-sm text-rose-700">
+                {studySheetError}{' '}
+                <button type="button" onClick={reloadStudySheet} className="underline">
+                  다시 불러오기
+                </button>
+              </div>
+            )}
+
+            {/* 검토·승인은 지금 조의 시트로만 한다. 다른 조를 읽는 동안 앞 조 제출이 눌리지 않게 자리만 남긴다. */}
+            {shownStudySheet && (
+              <div
+                aria-busy={isStudySheetStale}
+                className={isStudySheetStale ? 'pointer-events-none opacity-50' : ''}
+                inert={isStudySheetStale}
+              >
+                <StudySubmissionReview
+                  key={activeStudyId ?? 'none'}
+                  pendingSubmissions={shownStudySheet.pending_submissions}
+                  canWrite={canWriteStudy && !isStudySheetStale}
+                  onChanged={reloadStudySheet}
+                />
+              </div>
+            )}
 
             {/* Photo Section: 원래처럼 사진만 깔끔하게 노출 */}
             {(() => {
               const studyTeamId = selectedTeam.id;
               const currentWeekKey = selectedWeek === 0 ? latestWeekNum : selectedWeek;
               const teamUploadedPhoto =
-                category === 'STUDY' || category === 'ADV'
-                  ? attendance?.[sessionKey(`w${currentWeekKey}`, 'study', studyTeamId)]?.photoUrl
-                  : undefined;
+                category === 'STUDY'
+                  ? studySubmission?.evidences.photo?.url
+                  : category === 'ADV'
+                    ? attendance?.[sessionKey(`w${currentWeekKey}`, 'study', studyTeamId)]?.photoUrl
+                    : undefined;
               const currentDisplayPhoto = teamUploadedPhoto || '';
 
               if (selectedWeek === 0 || isAllSelected || category === 'SESSION') {
@@ -2928,8 +3403,15 @@ export function InternalCategoryAttendancePage({
               if (!currentDisplayPhoto) {
                 return (
                   <div className="flex w-full justify-center py-1">
-                    <div className="flex h-24 w-full max-w-[540px] items-center justify-center rounded-md border border-dashed border-slate-200 bg-slate-50/70 text-sm font-normal text-slate-500">
-                      등록된 사진이 없습니다.
+                    <div
+                      className={`flex ${category === 'STUDY' ? 'h-56 sm:h-64' : 'h-24'} w-full max-w-[540px] items-center justify-center rounded-md border border-dashed border-slate-200 bg-slate-50/70 text-sm font-normal text-slate-500`}
+                      aria-busy={category === 'STUDY' && studyEvidenceLoading}
+                    >
+                      {category === 'STUDY' && studyEvidenceLoading
+                        ? '사진을 불러오는 중입니다.'
+                        : category === 'STUDY' && studySubmissionError
+                          ? '사진을 불러오지 못했습니다.'
+                          : '등록된 사진이 없습니다.'}
                     </div>
                   </div>
                 );
@@ -2939,15 +3421,20 @@ export function InternalCategoryAttendancePage({
                 <div className="flex justify-center w-full py-1">
                   <div
                     onClick={() =>
-                      setZoomPhoto({ url: currentDisplayPhoto, weekLabel: `${currentWeekKey}주차` })
+                      setZoomPhoto({
+                        url: currentDisplayPhoto,
+                        weekLabel:
+                          roundColumns.find((column) => column.weekNum === currentWeekKey)?.label ??
+                          `${currentWeekKey}주차`,
+                      })
                     }
                     className="relative group w-fit max-w-[480px] sm:max-w-[540px] rounded-md overflow-hidden border border-slate-200/90 bg-white shadow-2xs hover:border-slate-300 transition-all duration-300 cursor-zoom-in select-none"
                     title="클릭하여 원본 사진 크게 보기"
                   >
                     <img
                       src={currentDisplayPhoto}
-                      alt={`${selectedTeam.name} ${selectedWeek === 0 ? '활동' : `${selectedWeek}주차`} 사진`}
-                      className="w-full h-auto max-h-56 sm:max-h-64 object-contain block transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+                      alt={`${selectedTeam.name} ${selectedWeek === 0 ? '활동' : (studyRoundLabel ?? `${selectedWeek}주차`)} 사진`}
+                      className={`block w-full object-contain transition-transform duration-300 ease-out group-hover:scale-[1.03] ${category === 'STUDY' ? 'h-56 sm:h-64' : 'h-auto max-h-56 sm:max-h-64'}`}
                     />
                   </div>
                 </div>
@@ -2964,10 +3451,10 @@ export function InternalCategoryAttendancePage({
               ) {
                 return null;
               }
-              const record = attendance?.[sessionKey(`w${selectedWeek}`, 'study', selectedTeam.id)];
+              const pdfUrl = studySubmission?.evidences.pdf?.url;
               return (
                 <div className="flex w-full justify-center py-1">
-                  {record?.pdfUrl ? (
+                  {pdfUrl ? (
                     <div className="flex h-14 w-full max-w-[540px] items-center gap-3 rounded-sm border border-slate-200 bg-white px-4 shadow-2xs">
                       <Folder
                         size={20}
@@ -2979,14 +3466,14 @@ export function InternalCategoryAttendancePage({
                         type="button"
                         onClick={() =>
                           setPdfPreview({
-                            url: record.pdfUrl ?? '',
-                            name: record.pdfName ?? 'PDF 자료',
+                            url: pdfUrl,
+                            name: '활동 PDF',
                           })
                         }
-                        className="min-w-0 flex-1 cursor-pointer truncate text-left text-sm text-slate-800 hover:underline"
-                        title={`${record.pdfName ?? 'PDF 자료'}${record.pdfSize ? ` (${record.pdfSize})` : ''} 미리보기`}
+                        className="min-w-0 flex-1 cursor-pointer text-left text-sm text-slate-800 hover:underline"
+                        title="활동 PDF 미리보기"
                       >
-                        {record.pdfName ?? 'PDF 자료'}
+                        <FadeOverflowText text="활동 PDF" />
                       </button>
                       <Check
                         size={20}
@@ -3003,8 +3490,18 @@ export function InternalCategoryAttendancePage({
                         className="shrink-0 text-slate-400"
                         aria-hidden="true"
                       />
-                      <span className="min-w-0 flex-1 truncate text-sm text-slate-500">
-                        등록된 파일이 없습니다
+                      <span className="min-w-0 flex-1 text-sm text-slate-500">
+                        <FadeOverflowText
+                          text={
+                            studyEvidenceLoading
+                              ? 'PDF를 불러오는 중입니다.'
+                              : studySubmissionError
+                                ? 'PDF를 불러오지 못했습니다.'
+                                : selectedWeek === selectedTeam.plannedSessions
+                                  ? '마지막 회차는 PDF 첨부가 선택입니다.'
+                                  : '등록된 파일이 없습니다.'
+                          }
+                        />
                       </span>
                     </div>
                   )}
@@ -3012,160 +3509,122 @@ export function InternalCategoryAttendancePage({
               );
             })()}
 
-            {/* 출결 기록이 없으면 제목·필터·CSV 버튼도 함께 숨긴다 */}
-            {!isTableEmpty && (
-              <>
-                {/* Table Header Summary: 자연스러운 여백 및 트랙 필터 / 기수 필터 / 정렬 / CSV 추출 버튼 */}
-                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1.5 pb-1 px-0.5">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h4 className="text-xs font-bold text-slate-900 tracking-tight whitespace-nowrap">
-                      {category === 'STUDY'
-                        ? isAllSelected
-                          ? termPeriod === 'VACATION'
+            {/* ADV 총점수 집계는 제목 아래에 표를 바로 표시한다. */}
+            {!isTableEmpty &&
+              !(category === 'ADV' && isAllSelected) &&
+              (category !== 'STUDY' || selectedWeek !== 0) && (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1.5 pb-1 px-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {category !== 'STUDY' && (
+                        <h4 className="text-xs font-bold text-slate-900 tracking-tight whitespace-nowrap">
+                          {termPeriod === 'VACATION'
                             ? selectedWeek === 0
-                              ? '방학 전체 스터디 명단'
-                              : `방학 ${selectedWeek}주차 스터디 명단`
+                              ? '방학 전체 (1~8주차)'
+                              : `방학 ${selectedWeek}주차`
                             : selectedWeek === 0
-                              ? '학기 전체 스터디 명단'
-                              : `학기 ${selectedWeek}주차 스터디 명단`
-                          : `${selectedTeam?.name || '스터디'} (${
-                              termPeriod === 'VACATION'
-                                ? selectedWeek === 0
-                                  ? '방학 전체'
-                                  : `방학 ${selectedWeek}주차`
-                                : selectedWeek === 0
-                                  ? '학기 전체'
-                                  : `학기 ${selectedWeek}주차`
-                            }) 출결 명단`
-                        : termPeriod === 'VACATION'
-                          ? selectedWeek === 0
-                            ? '방학 전체 (1~8주차)'
-                            : `방학 ${selectedWeek}주차`
-                          : selectedWeek === 0
-                            ? '학기 전체 (9~16주차)'
-                            : `학기 ${selectedWeek}주차`}{' '}
-                      {category !== 'STUDY' && '출결 명단'}
-                      {selectedWeek !== 0 && dbWeekDates?.[selectedWeek] && (
-                        <span className="ml-2 font-normal tabular-nums text-slate-500">
-                          {dbWeekDates[selectedWeek]}
-                        </span>
+                              ? '학기 전체 (9~16주차)'
+                              : `학기 ${selectedWeek}주차`}{' '}
+                          출결 명단
+                          {selectedWeek !== 0 && savedWeekDateMapping[selectedWeek] && (
+                            <span className="ml-2 font-normal tabular-nums text-slate-500">
+                              {savedWeekDateMapping[selectedWeek]}
+                            </span>
+                          )}
+                        </h4>
                       )}
-                    </h4>
+                    </div>
 
-                    {/* Track Filter Pill Buttons (스터디 및 BASE 출결에서는 숨김) */}
-                    {category !== 'STUDY' && category !== 'SESSION' && shouldApplyTrackFilter && (
-                      <div className="flex items-center p-0.5 rounded-md bg-slate-100 border border-slate-200 text-xs font-semibold select-none shadow-2xs">
-                        {TRACK_FILTER_OPTIONS.map((tf) => {
-                          const isSelected = selectedTrackFilter === tf.id;
-                          return (
+                    <div className="flex items-center gap-2">
+                      {/* 스터디는 개별 회차에서만 수정 버튼을 표시한다. */}
+                      {!isAllSelected &&
+                        !isArchivedView &&
+                        (category === 'STUDY'
+                          ? selectedWeek !== 0
+                          : selectedWeek === 0 &&
+                            (category === 'SESSION' || category === 'ADV')) && (
+                          <Tooltip label={isTableEditMode ? '적용' : '전체 수정'}>
                             <button
-                              key={tf.id}
                               type="button"
-                              onClick={() => setSelectedTrackFilter(tf.id)}
-                              className={`px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
-                                isSelected
-                                  ? 'bg-white text-slate-950 shadow-xs border border-slate-200/60'
-                                  : 'text-slate-500 hover:text-slate-800'
+                              onClick={() => setIsTableEditMode((prev) => !prev)}
+                              // 아이콘만 있는 버튼: 평소에는 연필(전체 수정), 수정 중에는 체크(적용).
+                              // 마우스를 올리면 하는 일이 바로 글자로 뜬다. 두 상태의 크기는 같다.
+                              aria-pressed={isTableEditMode}
+                              aria-label={isTableEditMode ? '적용' : '전체 수정'}
+                              className={`inline-flex size-8 cursor-pointer items-center justify-center rounded-sm transition-colors ${
+                                isTableEditMode
+                                  ? 'bg-slate-100 text-slate-800 hover:bg-slate-200/70'
+                                  : 'text-slate-400 hover:bg-slate-100 hover:text-slate-800'
                               }`}
                             >
-                              {tf.label}
+                              {isTableEditMode ? (
+                                <Check size={15} strokeWidth={2} aria-hidden="true" />
+                              ) : (
+                                <Edit3 size={14} aria-hidden="true" />
+                              )}
                             </button>
-                          );
-                        })}
-                      </div>
-                    )}
+                          </Tooltip>
+                        )}
+
+                      {/* 주차 제출 버튼: BASE는 진행 중인 주차, ADV는 3주차까지(지난 주차는 제출 완료 표시)의 팀별 화면 */}
+                      {!isAllSelected &&
+                        showsSubmitControl(selectedWeek) &&
+                        (isWeekSubmittedInDb(selectedTeam.id, selectedWeek) ? (
+                          <span className="text-xs font-normal text-slate-500 select-none">
+                            {editingWeekKey ===
+                            submissionKey(viewCohort, selectedTeam.id, selectedWeek)
+                              ? '수정 중'
+                              : '제출 완료'}
+                          </span>
+                        ) : (
+                          // 제출: 종이비행기 아이콘 버튼(다른 아이콘 버튼처럼 배경 없음, 아이콘은 조금 더 진하게).
+                          <Tooltip label={isSubmittingWeek ? '제출 중' : '제출'} align="end">
+                            <button
+                              type="button"
+                              disabled={isSubmittingWeek}
+                              onClick={handleSubmitWeek}
+                              aria-label={isSubmittingWeek ? '제출 중' : '제출'}
+                              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-wait disabled:opacity-60"
+                            >
+                              <Send size={14} aria-hidden="true" />
+                            </button>
+                          </Tooltip>
+                        ))}
+                    </div>
                   </div>
-
-                  <div className="flex items-center gap-2">
-                    {/* CSV 추출 버튼: 전체 주차일 때 표시 (단, ADV 팀별 탭은 제외) */}
-                    {selectedWeek === 0 && !(category === 'ADV' && !isAllSelected) && (
-                      // 아이콘만 있는 버튼(옆의 연필 버튼과 같은 모양). 마우스를 올리면 바로 'CSV 추출'이 뜬다.
-                      <Tooltip label="CSV 추출">
-                        <button
-                          type="button"
-                          onClick={handleOpenSettingsModal}
-                          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800"
-                          aria-label="CSV 추출"
-                        >
-                          <Download size={14} aria-hidden="true" />
-                        </button>
-                      </Tooltip>
-                    )}
-
-                    {/* 수정 버튼: BASE·ADV 팀별 탭 & 스터디 개별 탭에서 전체 주차일 때 표시 */}
-                    {!isAllSelected &&
-                      !isArchivedView &&
-                      selectedWeek === 0 &&
-                      (category === 'SESSION' || category === 'ADV' || category === 'STUDY') && (
-                        <Tooltip label={isTableEditMode ? '적용' : '전체 수정'}>
-                          <button
-                            type="button"
-                            onClick={() => setIsTableEditMode((prev) => !prev)}
-                            // 아이콘만 있는 버튼: 평소에는 연필(전체 수정), 수정 중에는 체크(적용).
-                            // 마우스를 올리면 하는 일이 바로 글자로 뜬다. 두 상태의 크기는 같다.
-                            aria-pressed={isTableEditMode}
-                            aria-label={isTableEditMode ? '적용' : '전체 수정'}
-                            className={`inline-flex size-8 cursor-pointer items-center justify-center rounded-sm transition-colors ${
-                              isTableEditMode
-                                ? 'bg-slate-100 text-slate-800 hover:bg-slate-200/70'
-                                : 'text-slate-400 hover:bg-slate-100 hover:text-slate-800'
-                            }`}
-                          >
-                            {isTableEditMode ? (
-                              <Check size={15} strokeWidth={2} aria-hidden="true" />
-                            ) : (
-                              <Edit3 size={14} aria-hidden="true" />
-                            )}
-                          </button>
-                        </Tooltip>
-                      )}
-
-                    {/* 주차 제출 버튼: BASE는 진행 중인 주차, ADV는 3주차까지(지난 주차는 제출 완료 표시)의 팀별 화면 */}
-                    {!isAllSelected &&
-                      showsSubmitControl(selectedWeek) &&
-                      (isWeekSubmittedInDb(selectedTeam.id, selectedWeek) ? (
-                        <span className="text-xs font-normal text-slate-500 select-none">
-                          {editingWeekKey ===
-                          submissionKey(viewCohort, selectedTeam.id, selectedWeek)
-                            ? '수정 중'
-                            : '제출 완료'}
-                        </span>
-                      ) : (
-                        // 제출: 종이비행기 아이콘 버튼(다른 아이콘 버튼처럼 배경 없음, 아이콘은 조금 더 진하게).
-                        <Tooltip label={isSubmittingWeek ? '제출 중' : '제출'} align="end">
-                          <button
-                            type="button"
-                            disabled={isSubmittingWeek}
-                            onClick={handleSubmitWeek}
-                            aria-label={isSubmittingWeek ? '제출 중' : '제출'}
-                            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-wait disabled:opacity-60"
-                          >
-                            <Send size={14} aria-hidden="true" />
-                          </button>
-                        </Tooltip>
-                      ))}
-                  </div>
-                </div>
-              </>
-            )}
+                </>
+              )}
 
             {/* Table Container: 상단 모서리 깨짐 없는 깔끔한 솔리드 라운드 박스 */}
             {isTableEmpty ? (
-              <div className="flex min-h-[50vh] items-center justify-center">
-                <p className="text-center text-sm font-normal text-slate-500">
-                  등록된 출결 기록이 없습니다
-                </p>
+              <div className="flex min-h-[50vh] flex-col justify-center">
+                <EmptyState variant="first" title="등록된 출결 기록이 없습니다." />
               </div>
             ) : (
-              <div className="rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
-                <div ref={tableContainerRef} className="overflow-x-auto select-none relative">
+              <div
+                aria-busy={isStudySheetStale}
+                inert={isStudySheetStale}
+                className={`rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs transition-opacity ${fillAvailableTableHeight ? 'min-h-56 flex-1' : ''} ${isStudySheetStale ? 'pointer-events-none opacity-50' : ''}`}
+              >
+                <ScrollTableBox
+                  className={`select-none relative ${fillAvailableTableHeight ? 'h-full' : ''}`}
+                  reservedPx={
+                    fillAvailableTableHeight
+                      ? undefined
+                      : INTERNAL_TABLE_RESERVED_PX -
+                        (isExpanded ? EXPANDED_SAVED_PX - WEEK_BAR_PX : 0)
+                  }
+                >
                   {category === 'STUDY' ? (
                     isAllSelected ? (
                       /* ─── 전체 스터디 테이블 ─── */
                       /* 컬럼: 기수, 부문, 이름, 각 스터디명 컬럼들 (누적 점수 표시), 총점 */
                       <table
                         className="w-full text-sm table-fixed border-collapse"
-                        style={{ minWidth: `${studyAllTableMinWidth}px` }}
+                        style={{
+                          ...fillStyle,
+                          minWidth: hasResized ? '100%' : `${studyAllTableMinWidth}px`,
+                        }}
                       >
                         <thead className="bg-slate-100 select-none">
                           <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-12">
@@ -3174,45 +3633,15 @@ export function InternalCategoryAttendancePage({
                               className="relative text-center px-1 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">#</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_all_index', 35)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_all_index');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
-                              />
+                              <ColumnResizeHandle {...resizeHandleProps('study_all_index', '#')} />
                             </th>
                             <th
                               style={{ width: `${colWidths.study_all_term || 55}px` }}
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">기수</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_all_term', 45)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_all_term');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
+                              <ColumnResizeHandle
+                                {...resizeHandleProps('study_all_term', '기수')}
                               />
                             </th>
                             <th
@@ -3220,22 +3649,8 @@ export function InternalCategoryAttendancePage({
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">부문</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_all_track', 55)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_all_track');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
+                              <ColumnResizeHandle
+                                {...resizeHandleProps('study_all_track', '부문')}
                               />
                             </th>
                             <th
@@ -3243,28 +3658,14 @@ export function InternalCategoryAttendancePage({
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">이름</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_all_name', 60)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_all_name');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
+                              <ColumnResizeHandle
+                                {...resizeHandleProps('study_all_name', '이름')}
                               />
                             </th>
                             {config.teams.map((team) => {
                               const colKey = `study_all_col_${team.id}`;
                               const defaultWidth = 160;
-                              const minWidth = 100;
+                              const minWidth = 0;
                               const effectiveWidth = Math.max(
                                 colWidths[colKey] || defaultWidth,
                                 minWidth,
@@ -3277,30 +3678,12 @@ export function InternalCategoryAttendancePage({
                                   className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                                 >
                                   <div className="h-5 flex flex-col items-center justify-center px-1">
-                                    <span
-                                      className="font-semibold text-sm truncate max-w-full"
-                                      title={team.name}
-                                    >
-                                      {team.name}
-                                    </span>
+                                    <FadeOverflowText
+                                      text={team.name}
+                                      className="font-semibold text-sm"
+                                    />
                                   </div>
-                                  <div
-                                    onMouseDown={(e) => handleResizeStart(e, colKey, minWidth)}
-                                    onMouseEnter={(e) => {
-                                      if (!resizingColKey) {
-                                        setActiveHoverCol(colKey);
-                                        updateGuidelinePos(e.currentTarget);
-                                      }
-                                    }}
-                                    onMouseLeave={() => {
-                                      if (!resizingColKey) {
-                                        setActiveHoverCol(null);
-                                        setGuidelineX(null);
-                                      }
-                                    }}
-                                    className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                    title="열 너비 조절"
-                                  />
+                                  <ColumnResizeHandle {...resizeHandleProps(colKey, team.name)} />
                                 </th>
                               );
                             })}
@@ -3309,22 +3692,8 @@ export function InternalCategoryAttendancePage({
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">총점</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_all_score', 55)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_all_score');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute right-0 top-0 bottom-0 w-3 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
+                              <ColumnResizeHandle
+                                {...resizeHandleProps('study_all_score', '총점')}
                               />
                             </th>
                           </tr>
@@ -3350,8 +3719,8 @@ export function InternalCategoryAttendancePage({
                                   {trackNameOf(row.track, row.term)}
                                 </div>
                               </td>
-                              <td className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans truncate">
-                                <div className="truncate">{row.name}</div>
+                              <td className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans">
+                                <FadeOverflowText text={row.name} />
                               </td>
                               {config.teams.map((team) => {
                                 const isMember = row.teamId === team.id;
@@ -3409,116 +3778,112 @@ export function InternalCategoryAttendancePage({
                       /* 컬럼: 기수, 이름, 1주차~8주차, 참여 횟수, 스터디장, 점수 */
                       <table
                         className="w-full text-sm table-fixed border-collapse"
-                        style={{ minWidth: `${studyTeamTableMinWidth}px` }}
+                        style={
+                          // 개별 회차 표는 사유 열(또는 사유를 끈 뒤의 빈 칸)이 남는 폭을 받으므로 오른쪽 빈 칸 규칙을 쓰지 않는다.
+                          selectedWeek !== 0
+                            ? { minWidth: `${studyTeamTableMinWidth}px` }
+                            : {
+                                ...fillStyle,
+                                minWidth: hasResized ? '100%' : `${studyTeamTableMinWidth}px`,
+                              }
+                        }
                       >
                         <thead className="bg-slate-100 select-none">
                           <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-12">
                             <th
-                              style={{ width: `${colWidths.study_team_index || 42}px` }}
+                              style={{
+                                width: studyColWidth(
+                                  studyColView,
+                                  colWidths,
+                                  'study_team_index',
+                                  42,
+                                ),
+                              }}
                               className="relative text-center px-1 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">#</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_team_index', 35)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_team_index');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
-                              />
+                              {selectedWeek === 0 && (
+                                <ColumnResizeHandle
+                                  {...resizeHandleProps('study_team_index', '#')}
+                                />
+                              )}
                             </th>
                             <th
-                              style={{ width: `${colWidths.study_team_term || 55}px` }}
+                              style={{
+                                width: studyColWidth(
+                                  studyColView,
+                                  colWidths,
+                                  'study_team_term',
+                                  55,
+                                ),
+                              }}
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">기수</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_team_term', 45)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_team_term');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
-                              />
+                              {selectedWeek === 0 && (
+                                <ColumnResizeHandle
+                                  {...resizeHandleProps('study_team_term', '기수')}
+                                />
+                              )}
                             </th>
                             <th
-                              style={{ width: `${colWidths.study_team_name || 80}px` }}
+                              style={{
+                                width: studyColWidth(
+                                  studyColView,
+                                  colWidths,
+                                  'study_team_name',
+                                  80,
+                                ),
+                              }}
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">이름</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_team_name', 60)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_team_name');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
-                              />
+                              {(selectedWeek === 0 || studyName.isOver) && (
+                                <ColumnResizeHandle
+                                  {...resizeHandleProps(
+                                    selectedWeek === 0 ? 'study_team_name' : 'study_round_name',
+                                    '이름',
+                                  )}
+                                />
+                              )}
                             </th>
                             {isMentoringStudy && (
                               <th
-                                style={{ width: `${colWidths.study_team_type || 72}px` }}
+                                style={{
+                                  width: studyColWidth(
+                                    studyColView,
+                                    colWidths,
+                                    'study_team_type',
+                                    72,
+                                  ),
+                                }}
                                 className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                               >
                                 <div className="h-5 flex items-center justify-center">유형</div>
-                                <div
-                                  onMouseDown={(e) => handleResizeStart(e, 'study_team_type', 60)}
-                                  className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                  title="열 너비 조절"
-                                />
+                                {selectedWeek === 0 && (
+                                  <ColumnResizeHandle
+                                    {...resizeHandleProps('study_team_type', '유형')}
+                                  />
+                                )}
                               </th>
                             )}
                             {displayedMatrixWeeks.map((w) => {
                               const rawDate = savedWeekDateMapping[w.weekNum]?.trim();
                               const hasDate = Boolean(rawDate && rawDate !== '-');
-                              const colKey = `study_w_${w.weekNum}`;
-                              const minColWidth = hasDate ? 92 : 55;
-                              const defaultColWidth = hasDate ? 92 : 72;
-                              const effectiveColWidth = Math.max(
-                                colWidths[colKey] || defaultColWidth,
-                                minColWidth,
-                              );
                               return (
                                 <th
                                   key={w.id}
-                                  style={{ width: `${effectiveColWidth}px` }}
+                                  style={{ width: STUDY_ROUND_WIDTH }}
                                   className="relative text-center px-1.5 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                                 >
                                   <div className="h-9 flex flex-col items-center justify-center">
                                     {hasDate ? (
                                       <>
-                                        <div className="font-mono font-semibold text-[#4b4d52] text-sm leading-none">
-                                          {rawDate}
-                                        </div>
-                                        <div className="text-xs text-[#73757b] font-normal leading-tight mt-0.5">
+                                        <div className="font-semibold text-slate-900 text-sm leading-none">
                                           {w.label}
+                                        </div>
+                                        <div className="font-mono text-xs text-[#73757b] font-normal leading-tight mt-1">
+                                          {rawDate}
                                         </div>
                                       </>
                                     ) : (
@@ -3527,115 +3892,71 @@ export function InternalCategoryAttendancePage({
                                       </div>
                                     )}
                                   </div>
-                                  <div
-                                    onMouseDown={(e) => handleResizeStart(e, colKey, minColWidth)}
-                                    onMouseEnter={(e) => {
-                                      if (!resizingColKey) {
-                                        setActiveHoverCol(colKey);
-                                        updateGuidelinePos(e.currentTarget);
-                                      }
-                                    }}
-                                    onMouseLeave={() => {
-                                      if (!resizingColKey) {
-                                        setActiveHoverCol(null);
-                                        setGuidelineX(null);
-                                      }
-                                    }}
-                                    className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                    title="열 너비 조절"
-                                  />
                                 </th>
                               );
                             })}
-                            <th
-                              style={{ width: `${colWidths.study_team_attended || 85}px` }}
-                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                            >
-                              <div className="h-5 flex items-center justify-center">참여 횟수</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_team_attended', 60)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_team_attended');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
-                              />
-                            </th>
-                            <th
-                              style={{ width: `${colWidths.study_team_leader || 85}px` }}
-                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                            >
-                              <div className="h-5 flex items-center justify-center">스터디장</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_team_leader', 60)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_team_leader');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
-                              />
-                            </th>
-                            <th
-                              style={{ width: `${colWidths.study_team_score || 80}px` }}
-                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                            >
-                              <div className="h-5 flex items-center justify-center">점수</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'study_team_score', 60)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('study_team_score');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute right-0 top-0 bottom-0 w-3 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
-                              />
-                            </th>
+                            {selectedWeek !== 0 ? (
+                              <>
+                                <th
+                                  style={{ width: colWidths.study_team_memo }}
+                                  className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
+                                >
+                                  <div className="h-5 flex items-center justify-center">사유</div>
+                                  <ColumnResizeHandle
+                                    {...resizeHandleProps('study_team_memo', '사유')}
+                                  />
+                                </th>
+                                {/* 상자에 남는 폭을 받는 빈 칸. 없으면 사유 열이 화면 끝까지 늘어나 끌 수 없다. */}
+                                {colWidths.study_team_memo !== undefined && (
+                                  <th aria-hidden="true" className="bg-slate-100 p-0" />
+                                )}
+                              </>
+                            ) : (
+                              <>
+                                <th
+                                  style={{ width: `${colWidths.study_team_attended || 85}px` }}
+                                  className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
+                                >
+                                  <div className="h-5 flex items-center justify-center">
+                                    참여 횟수
+                                  </div>
+                                  <ColumnResizeHandle
+                                    {...resizeHandleProps('study_team_attended', '참여 횟수')}
+                                  />
+                                </th>
+                                <th
+                                  style={{ width: `${colWidths.study_team_leader || 85}px` }}
+                                  className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
+                                >
+                                  <div className="h-5 flex items-center justify-center">
+                                    스터디장
+                                  </div>
+                                  <ColumnResizeHandle
+                                    {...resizeHandleProps('study_team_leader', '스터디장')}
+                                  />
+                                </th>
+                                <th
+                                  style={{ width: `${colWidths.study_team_score || 80}px` }}
+                                  className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
+                                >
+                                  <div className="h-5 flex items-center justify-center">점수</div>
+                                  <ColumnResizeHandle
+                                    {...resizeHandleProps('study_team_score', '점수')}
+                                  />
+                                </th>{' '}
+                              </>
+                            )}
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200 font-mono">
                           {displayedStudyTeamRows.map((row, idx) => {
                             const isLeader =
-                              row.name === selectedTeam?.leader &&
-                              (!isMentoringStudy || row.studyTypeIndex === 0);
-                            const attendedCount = currentTermWeeks.filter(
-                              (w) => row.weekData[w.weekNum]?.status === 'present',
-                            ).length;
-                            // 주차를 고르면 그 주차의 점수(점수 API의 주차별 점수)를 보여 준다.
-                            const effectiveScore =
-                              selectedWeek === 0
-                                ? row.totalScore
-                                : (apiScoreOf(
-                                    row.teamId,
-                                    row.id.split(':')[0],
-                                    row.studyTypeLabel,
-                                  )?.weeks.find((week) => week.weekNum === selectedWeek)?.points ??
-                                  0);
+                              apiScoreOf(
+                                row.teamId,
+                                row.id.split(':')[0],
+                                row.studyTypeLabel ?? undefined,
+                              )?.isLeader ?? false;
+                            const effectiveScore = row.totalScore;
 
                             const isFirstTypeRow = !isMentoringStudy || row.studyTypeIndex === 0;
                             const isLastTypeRow = isMentoringStudy && row.studyTypeIndex === 1;
@@ -3671,11 +3992,11 @@ export function InternalCategoryAttendancePage({
                                     </td>
                                     <td
                                       rowSpan={isMentoringStudy ? 2 : 1}
-                                      className={`relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans truncate bg-white ${
+                                      className={`relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans bg-white ${
                                         isMentoringStudy ? 'border-b border-b-slate-200' : ''
                                       }`}
                                     >
-                                      <div className="truncate">{row.name}</div>
+                                      <FadeOverflowText text={row.name} />
                                     </td>
                                   </>
                                 )}
@@ -3690,151 +4011,39 @@ export function InternalCategoryAttendancePage({
                                   const cfg = ATTEND_STATUS_CFG[st] || ATTEND_STATUS_CFG.unmarked;
                                   const rawDate = savedWeekDateMapping[w.weekNum]?.trim();
                                   const hasDate = Boolean(rawDate && rawDate !== '-');
+                                  const canEditRound = studySheet?.rounds.find(
+                                    (round) => round.round_no === w.weekNum,
+                                  )?.can_direct_edit;
 
                                   return (
                                     <td
                                       key={w.id}
-                                      className="relative text-center px-1 py-1.5 font-sans"
+                                      className="relative text-center px-2.5 py-2 font-sans"
                                     >
-                                      <div className="h-8 flex items-center justify-center w-full">
-                                        {isTableEditMode && st !== 'unmarked' ? (
-                                          (() => {
-                                            const isOpen =
-                                              activeStudyEditCell?.rowId === row.id &&
-                                              activeStudyEditCell?.weekNum === w.weekNum;
-                                            const isRightEdge = w.weekNum >= 7;
-                                            const isLastRow =
-                                              idx >= displayedStudyTeamRows.length - 1;
-                                            const isFirstRow = idx === 0;
-                                            const vAlignClass = isLastRow
-                                              ? 'bottom-0'
-                                              : isFirstRow
-                                                ? 'top-0'
-                                                : 'top-1/2 -translate-y-1/2';
-
-                                            return (
-                                              <div className="relative flex items-center justify-center">
-                                                <button
-                                                  type="button"
-                                                  onClick={() =>
-                                                    setActiveStudyEditCell(
-                                                      isOpen
-                                                        ? null
-                                                        : { rowId: row.id, weekNum: w.weekNum },
-                                                    )
-                                                  }
-                                                  className={`w-[56px] h-[26px] rounded-md text-xs font-bold transition-all cursor-pointer shadow-2xs flex items-center justify-between px-1.5 border ${
-                                                    isOpen
-                                                      ? 'bg-white border-slate-800 ring-2 ring-slate-200 shadow-xs'
-                                                      : 'bg-white border-slate-300 hover:border-slate-400 hover:bg-slate-50'
-                                                  }`}
-                                                >
-                                                  <span
-                                                    className={
-                                                      st === 'present'
-                                                        ? 'text-emerald-700'
-                                                        : 'text-rose-600'
-                                                    }
-                                                  >
-                                                    {st === 'present' ? '출석' : '결석'}
-                                                  </span>
-                                                  <ChevronRight
-                                                    size={10}
-                                                    className={`text-slate-400 transition-transform duration-150 ${isOpen ? 'text-slate-800' : ''}`}
-                                                  />
-                                                </button>
-
-                                                {isOpen && (
-                                                  <>
-                                                    {/* Backdrop to close on click outside */}
-                                                    <div
-                                                      className="fixed inset-0 z-40"
-                                                      onClick={() => setActiveStudyEditCell(null)}
-                                                    />
-                                                    {/* Modern Compact Popover Dropdown (Right-aligned) */}
-                                                    <div
-                                                      className={`absolute ${isRightEdge ? 'right-full mr-1' : 'left-full ml-1'} ${vAlignClass} w-[78px] bg-white rounded-md shadow-lg border border-slate-200 p-0.5 z-50 animate-in fade-in zoom-in-95 duration-100 font-sans`}
-                                                    >
-                                                      <div className="space-y-0.5">
-                                                        <button
-                                                          type="button"
-                                                          onClick={() => {
-                                                            if (
-                                                              confirmStatusEdit(
-                                                                `${row.name} ${w.label}`,
-                                                                st,
-                                                                'present',
-                                                              )
-                                                            ) {
-                                                              handleStatusChange(
-                                                                row.id,
-                                                                'present',
-                                                                w.weekNum,
-                                                              );
-                                                            }
-                                                            setActiveStudyEditCell(null);
-                                                          }}
-                                                          className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-xs transition-colors cursor-pointer ${
-                                                            st === 'present'
-                                                              ? 'bg-emerald-50 text-emerald-700 font-bold'
-                                                              : 'text-slate-700 font-normal hover:bg-slate-50 hover:text-emerald-700'
-                                                          }`}
-                                                        >
-                                                          <span>출석</span>
-                                                          {st === 'present' && (
-                                                            <Check
-                                                              size={11}
-                                                              className="text-emerald-600 stroke-[2.5]"
-                                                            />
-                                                          )}
-                                                        </button>
-
-                                                        <button
-                                                          type="button"
-                                                          onClick={() => {
-                                                            if (
-                                                              confirmStatusEdit(
-                                                                `${row.name} ${w.label}`,
-                                                                st,
-                                                                'absent',
-                                                              )
-                                                            ) {
-                                                              handleStatusChange(
-                                                                row.id,
-                                                                'absent',
-                                                                w.weekNum,
-                                                              );
-                                                            }
-                                                            setActiveStudyEditCell(null);
-                                                          }}
-                                                          className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-xs transition-colors cursor-pointer ${
-                                                            st === 'absent'
-                                                              ? 'bg-rose-50 text-rose-600 font-bold'
-                                                              : 'text-slate-700 font-normal hover:bg-slate-50 hover:text-rose-600'
-                                                          }`}
-                                                        >
-                                                          <span>결석</span>
-                                                          {st === 'absent' && (
-                                                            <Check
-                                                              size={11}
-                                                              className="text-rose-600 stroke-[2.5]"
-                                                            />
-                                                          )}
-                                                        </button>
-                                                      </div>
-                                                    </div>
-                                                  </>
-                                                )}
-                                              </div>
-                                            );
-                                          })()
+                                      <div className="h-[34px] flex items-center justify-center w-full">
+                                        {selectedWeek !== 0 && isTableEditMode && canWriteStudy ? (
+                                          <StatusSegment
+                                            ariaLabel={`${row.name} ${row.studyTypeLabel ?? ''} ${w.label} 출결`}
+                                            value={st}
+                                            options={(['present', 'absent'] as const).map(
+                                              (value) => ({
+                                                value,
+                                                label: ATTEND_STATUS_CFG[value].label,
+                                              }),
+                                            )}
+                                            styles={ATTEND_STATUS_STYLES}
+                                            disabled={!canEditRound}
+                                            onChange={(next) =>
+                                              requestStudyStatus(row, w, st, next)
+                                            }
+                                          />
                                         ) : (
                                           <div className="relative w-[66px] h-[30px] flex items-center justify-center">
                                             <span
-                                              title={`${row.name} - ${w.label}${hasDate ? ` (${rawDate})` : ''}: ${cfg.label}${cell?.memo ? `\n비고: ${cell.memo}` : ''}`}
-                                              className={`text-sm whitespace-nowrap select-none font-semibold ${
+                                              title={`${row.name} - ${w.label}${hasDate ? ` (${rawDate})` : ''}: ${cfg.label}${cell?.memo ? `\n사유: ${cell.memo}` : ''}`}
+                                              className={`text-sm whitespace-nowrap select-none font-normal ${
                                                 st === 'present'
-                                                  ? 'text-emerald-700'
+                                                  ? 'text-[#4b4d52]'
                                                   : st === 'late' || st === 'earlyLeave'
                                                     ? 'text-amber-700'
                                                     : st === 'absent'
@@ -3847,7 +4056,7 @@ export function InternalCategoryAttendancePage({
                                                             ? 'text-orange-700'
                                                             : st === 'unexcusedAbsent'
                                                               ? 'text-red-700'
-                                                              : 'text-slate-500 font-normal'
+                                                              : 'text-slate-500'
                                               }`}
                                             >
                                               {cfg.label}
@@ -3858,51 +4067,61 @@ export function InternalCategoryAttendancePage({
                                     </td>
                                   );
                                 })}
-                                <td className="relative px-2 py-4 text-center text-sm font-sans font-normal text-[#4b4d52]">
-                                  <div className="h-5 flex items-center justify-center font-mono">
-                                    {attendedCount}회
-                                  </div>
-                                </td>
-                                {isFirstTypeRow && (
+                                {selectedWeek !== 0 ? (
                                   <>
-                                    <td
-                                      rowSpan={isMentoringStudy ? 2 : 1}
-                                      className={`relative border-l border-slate-200 px-2 py-4 text-sm font-normal text-[#4b4d52] text-center font-sans bg-white ${
-                                        isMentoringStudy ? 'border-b border-b-slate-200' : ''
-                                      }`}
-                                    >
+                                    <td className="px-3 py-4 text-sm font-sans font-normal text-[#4b4d52] whitespace-pre-wrap break-words">
+                                      {row.weekData[selectedWeek]?.memo || (
+                                        <span className="block text-center text-slate-200">-</span>
+                                      )}
+                                    </td>
+                                    {colWidths.study_team_memo !== undefined && (
+                                      <td aria-hidden="true" className="p-0" />
+                                    )}
+                                  </>
+                                ) : (
+                                  <>
+                                    <td className="relative px-2 py-4 text-center text-sm font-sans font-normal text-[#4b4d52]">
                                       <div className="h-5 flex items-center justify-center font-mono">
-                                        {isLeader ? (
-                                          <span className="text-xs font-bold text-slate-900">
-                                            O
+                                        {row.attendedCount}회
+                                      </div>
+                                    </td>
+                                    {isFirstTypeRow && (
+                                      <td
+                                        rowSpan={isMentoringStudy ? 2 : 1}
+                                        className={`relative border-l border-slate-200 px-2 py-4 text-sm font-normal text-[#4b4d52] text-center font-sans bg-white ${
+                                          isMentoringStudy ? 'border-b border-b-slate-200' : ''
+                                        }`}
+                                      >
+                                        <div className="h-5 flex items-center justify-center font-mono">
+                                          {isLeader ? (
+                                            <span className="text-xs font-bold text-slate-900">
+                                              O
+                                            </span>
+                                          ) : (
+                                            <span className="text-slate-200">-</span>
+                                          )}
+                                        </div>
+                                      </td>
+                                    )}
+                                    <td className="relative border-l border-slate-200 text-center px-1.5 py-4 text-sm font-normal text-[#4b4d52] font-mono bg-slate-50/60">
+                                      <div className="h-5 flex items-center justify-center">
+                                        {row.hasAllStudyRounds && (
+                                          <span
+                                            className={`text-sm font-semibold ${
+                                              effectiveScore === 0
+                                                ? 'text-slate-500 font-normal'
+                                                : effectiveScore < 0
+                                                  ? 'text-rose-600 font-semibold'
+                                                  : 'text-emerald-700 font-semibold'
+                                            }`}
+                                          >
+                                            {effectiveScore > 0
+                                              ? `+${effectiveScore}점`
+                                              : `${effectiveScore}점`}
                                           </span>
-                                        ) : (
-                                          <span className="text-slate-200">-</span>
                                         )}
                                       </div>
-                                    </td>
-                                    <td
-                                      rowSpan={isMentoringStudy ? 2 : 1}
-                                      className={`relative border-l border-slate-200 text-center px-1.5 py-4 text-sm font-normal text-[#4b4d52] font-mono bg-slate-50/60 ${
-                                        isMentoringStudy ? 'border-b border-b-slate-200' : ''
-                                      }`}
-                                    >
-                                      <div className="h-5 flex items-center justify-center">
-                                        <span
-                                          className={`text-sm font-semibold ${
-                                            effectiveScore === 0
-                                              ? 'text-slate-500 font-normal'
-                                              : effectiveScore < 0
-                                                ? 'text-rose-600 font-semibold'
-                                                : 'text-emerald-700 font-semibold'
-                                          }`}
-                                        >
-                                          {effectiveScore > 0
-                                            ? `+${effectiveScore}점`
-                                            : `${effectiveScore}점`}
-                                        </span>
-                                      </div>
-                                    </td>
+                                    </td>{' '}
                                   </>
                                 )}
                               </tr>
@@ -3914,7 +4133,10 @@ export function InternalCategoryAttendancePage({
                   ) : isMatrixMode ? (
                     <table
                       className="w-full text-sm table-fixed border-collapse"
-                      style={{ minWidth: `${matrixTableMinWidth}px` }}
+                      style={{
+                        ...fillStyle,
+                        minWidth: hasResized ? '100%' : `${matrixTableMinWidth}px`,
+                      }}
                     >
                       <thead className="bg-slate-100 select-none">
                         <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-12">
@@ -3923,46 +4145,14 @@ export function InternalCategoryAttendancePage({
                             className="relative text-center px-1 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
                             <div className="h-5 flex items-center justify-center">#</div>
-                            <div
-                              onMouseDown={(e) => handleResizeStart(e, 'matrix_index', 35)}
-                              onMouseEnter={(e) => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol('matrix_index');
-                                  updateGuidelinePos(e.currentTarget);
-                                }
-                              }}
-                              onMouseLeave={() => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(null);
-                                  setGuidelineX(null);
-                                }
-                              }}
-                              className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                              title="열 너비 조절"
-                            />
+                            <ColumnResizeHandle {...resizeHandleProps('matrix_index', '#')} />
                           </th>
                           <th
                             style={{ width: `${colWidths.matrix_term || 52}px` }}
                             className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
                             <div className="h-5 flex items-center justify-center">기수</div>
-                            <div
-                              onMouseDown={(e) => handleResizeStart(e, 'matrix_term', 45)}
-                              onMouseEnter={(e) => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol('matrix_term');
-                                  updateGuidelinePos(e.currentTarget);
-                                }
-                              }}
-                              onMouseLeave={() => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(null);
-                                  setGuidelineX(null);
-                                }
-                              }}
-                              className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                              title="열 너비 조절"
-                            />
+                            <ColumnResizeHandle {...resizeHandleProps('matrix_term', '기수')} />
                           </th>
                           {shouldShowConcurrentColumn(category) && (
                             <th
@@ -3970,23 +4160,7 @@ export function InternalCategoryAttendancePage({
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">부문</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'matrix_track', 72)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('matrix_track');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
-                              />
+                              <ColumnResizeHandle {...resizeHandleProps('matrix_track', '부문')} />
                             </th>
                           )}
                           <th
@@ -3994,58 +4168,25 @@ export function InternalCategoryAttendancePage({
                             className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
                             <div className="h-5 flex items-center justify-center">이름</div>
-                            <div
-                              onMouseDown={(e) => handleResizeStart(e, 'matrix_name', 60)}
-                              onMouseEnter={(e) => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol('matrix_name');
-                                  updateGuidelinePos(e.currentTarget);
-                                }
-                              }}
-                              onMouseLeave={() => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(null);
-                                  setGuidelineX(null);
-                                }
-                              }}
-                              className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                              title="열 너비 조절"
-                            />
+                            <ColumnResizeHandle {...resizeHandleProps('matrix_name', '이름')} />
                           </th>
-                          {category !== 'SESSION' &&
-                            shouldShowMatrixTrack(category, effectiveTrackFilter) && (
-                              <th
-                                style={{ width: `${colWidths.matrix_track || 72}px` }}
-                                className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                              >
-                                <div className="h-5 flex items-center justify-center">부문</div>
-                                <div
-                                  onMouseDown={(e) => handleResizeStart(e, 'matrix_track', 72)}
-                                  onMouseEnter={(e) => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol('matrix_track');
-                                      updateGuidelinePos(e.currentTarget);
-                                    }
-                                  }}
-                                  onMouseLeave={() => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol(null);
-                                      setGuidelineX(null);
-                                    }
-                                  }}
-                                  className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                  title="열 너비 조절"
-                                />
-                              </th>
-                            )}
+                          {category !== 'SESSION' && shouldShowMatrixTrack(category, 'ALL') && (
+                            <th
+                              style={{ width: `${colWidths.matrix_track || 72}px` }}
+                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
+                            >
+                              <div className="h-5 flex items-center justify-center">부문</div>
+                              <ColumnResizeHandle {...resizeHandleProps('matrix_track', '부문')} />
+                            </th>
+                          )}
                           {displayedMatrixWeeks.map((w) => {
                             const isEditable =
                               isWeekDirectEditable(w.weekNum) && selectedWeek !== 0;
                             const rawDate = savedWeekDateMapping[w.weekNum]?.trim();
                             const hasDate = Boolean(rawDate && rawDate !== '-');
                             const colKey = `matrix_w_${w.weekNum}`;
-                            const minColWidth = isEditable ? 435 : 92;
-                            const defaultColWidth = isEditable ? 445 : 92;
+                            const minColWidth = isEditable ? 556 : 0;
+                            const defaultColWidth = isEditable ? 564 : 92;
                             const effectiveColWidth = Math.max(
                               colWidths[colKey] || defaultColWidth,
                               minColWidth,
@@ -4059,11 +4200,11 @@ export function InternalCategoryAttendancePage({
                                 <div className="h-9 flex flex-col items-center justify-center">
                                   {hasDate ? (
                                     <>
-                                      <div className="font-mono font-semibold text-[#4b4d52] text-sm leading-none">
-                                        {rawDate}
-                                      </div>
-                                      <div className="text-xs text-[#73757b] font-normal leading-tight mt-0.5">
+                                      <div className="font-semibold text-slate-900 text-sm leading-none">
                                         {w.label}
+                                      </div>
+                                      <div className="font-mono text-xs text-[#73757b] font-normal leading-tight mt-1">
+                                        {rawDate}
                                       </div>
                                     </>
                                   ) : (
@@ -4072,23 +4213,7 @@ export function InternalCategoryAttendancePage({
                                     </div>
                                   )}
                                 </div>
-                                <div
-                                  onMouseDown={(e) => handleResizeStart(e, colKey, minColWidth)}
-                                  onMouseEnter={(e) => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol(colKey);
-                                      updateGuidelinePos(e.currentTarget);
-                                    }
-                                  }}
-                                  onMouseLeave={() => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol(null);
-                                      setGuidelineX(null);
-                                    }
-                                  }}
-                                  className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                  title="열 너비 조절"
-                                />
+                                <ColumnResizeHandle {...resizeHandleProps(colKey, w.label)} />
                               </th>
                             );
                           })}
@@ -4099,22 +4224,8 @@ export function InternalCategoryAttendancePage({
                                 className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                               >
                                 <div className="h-5 flex items-center justify-center">결석</div>
-                                <div
-                                  onMouseDown={(e) => handleResizeStart(e, 'matrix_absence', 48)}
-                                  onMouseEnter={(e) => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol('matrix_absence');
-                                      updateGuidelinePos(e.currentTarget);
-                                    }
-                                  }}
-                                  onMouseLeave={() => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol(null);
-                                      setGuidelineX(null);
-                                    }
-                                  }}
-                                  className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                  title="열 너비 조절"
+                                <ColumnResizeHandle
+                                  {...resizeHandleProps('matrix_absence', '결석')}
                                 />
                               </th>
                               <th
@@ -4122,24 +4233,8 @@ export function InternalCategoryAttendancePage({
                                 className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                               >
                                 <div className="h-5 flex items-center justify-center">무단결석</div>
-                                <div
-                                  onMouseDown={(e) =>
-                                    handleResizeStart(e, 'matrix_unexcusedAbsence', 68)
-                                  }
-                                  onMouseEnter={(e) => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol('matrix_unexcusedAbsence');
-                                      updateGuidelinePos(e.currentTarget);
-                                    }
-                                  }}
-                                  onMouseLeave={() => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol(null);
-                                      setGuidelineX(null);
-                                    }
-                                  }}
-                                  className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                  title="열 너비 조절"
+                                <ColumnResizeHandle
+                                  {...resizeHandleProps('matrix_unexcusedAbsence', '무단결석')}
                                 />
                               </th>
                               <th
@@ -4147,22 +4242,8 @@ export function InternalCategoryAttendancePage({
                                 className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                               >
                                 <div className="h-5 flex items-center justify-center">지각조퇴</div>
-                                <div
-                                  onMouseDown={(e) => handleResizeStart(e, 'matrix_late', 68)}
-                                  onMouseEnter={(e) => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol('matrix_late');
-                                      updateGuidelinePos(e.currentTarget);
-                                    }
-                                  }}
-                                  onMouseLeave={() => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol(null);
-                                      setGuidelineX(null);
-                                    }
-                                  }}
-                                  className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                  title="열 너비 조절"
+                                <ColumnResizeHandle
+                                  {...resizeHandleProps('matrix_late', '지각조퇴')}
                                 />
                               </th>
                               {category === 'ADV' && (
@@ -4173,22 +4254,8 @@ export function InternalCategoryAttendancePage({
                                   <div className="h-5 flex items-center justify-center">
                                     비대면 횟수
                                   </div>
-                                  <div
-                                    onMouseDown={(e) => handleResizeStart(e, 'matrix_remote', 80)}
-                                    onMouseEnter={(e) => {
-                                      if (!resizingColKey) {
-                                        setActiveHoverCol('matrix_remote');
-                                        updateGuidelinePos(e.currentTarget);
-                                      }
-                                    }}
-                                    onMouseLeave={() => {
-                                      if (!resizingColKey) {
-                                        setActiveHoverCol(null);
-                                        setGuidelineX(null);
-                                      }
-                                    }}
-                                    className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                    title="열 너비 조절"
+                                  <ColumnResizeHandle
+                                    {...resizeHandleProps('matrix_remote', '비대면 횟수')}
                                   />
                                 </th>
                               )}
@@ -4201,22 +4268,11 @@ export function InternalCategoryAttendancePage({
                             <div className="h-5 flex items-center justify-center">
                               {selectedWeek === 0 ? '총점' : '점수'}
                             </div>
-                            <div
-                              onMouseDown={(e) => handleResizeStart(e, 'matrix_total', 55)}
-                              onMouseEnter={(e) => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol('matrix_total');
-                                  updateGuidelinePos(e.currentTarget);
-                                }
-                              }}
-                              onMouseLeave={() => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(null);
-                                  setGuidelineX(null);
-                                }
-                              }}
-                              className="absolute right-0 top-0 bottom-0 w-3 cursor-col-resize select-none touch-none z-20"
-                              title="열 너비 조절"
+                            <ColumnResizeHandle
+                              {...resizeHandleProps(
+                                'matrix_total',
+                                selectedWeek === 0 ? '총점' : '점수',
+                              )}
                             />
                           </th>
                           {shouldShowConcurrentColumn(category) && (
@@ -4225,6 +4281,9 @@ export function InternalCategoryAttendancePage({
                               className="relative bg-slate-100 px-2 py-4 text-center font-semibold text-[#4b4d52]"
                             >
                               <div className="flex h-5 items-center justify-center">병행 여부</div>
+                              <ColumnResizeHandle
+                                {...resizeHandleProps('matrix_concurrent', '병행 여부')}
+                              />
                             </th>
                           )}
                         </tr>
@@ -4291,17 +4350,16 @@ export function InternalCategoryAttendancePage({
                                   </div>
                                 </td>
                               )}
-                              <td className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans truncate">
-                                <div className="truncate">{row.name}</div>
+                              <td className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans">
+                                <FadeOverflowText text={row.name} />
                               </td>
-                              {category !== 'SESSION' &&
-                                shouldShowMatrixTrack(category, effectiveTrackFilter) && (
-                                  <td className="relative px-1.5 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans">
-                                    <div className="h-5 flex items-center justify-center font-normal">
-                                      {trackNameOf(row.track, row.term)}
-                                    </div>
-                                  </td>
-                                )}
+                              {category !== 'SESSION' && shouldShowMatrixTrack(category, 'ALL') && (
+                                <td className="relative px-1.5 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans">
+                                  <div className="h-5 flex items-center justify-center font-normal">
+                                    {trackNameOf(row.track, row.term)}
+                                  </div>
+                                </td>
+                              )}
                               {displayedMatrixWeeks.map((w) => {
                                 const isEditableDirect =
                                   isWeekDirectEditable(w.weekNum) && selectedWeek !== 0;
@@ -4315,27 +4373,18 @@ export function InternalCategoryAttendancePage({
                                   return (
                                     <td key={w.id} className="relative px-2 py-1.5 text-center">
                                       <div className="flex items-center justify-center w-full px-1">
-                                        <div className="grid grid-cols-8 w-full max-w-[445px] min-w-[425px] p-0.5 rounded-md bg-slate-100/90 border border-slate-200/60 font-sans select-none gap-0.5 shadow-2xs">
-                                          {availableStatuses.map((s) => {
-                                            const active = st === s;
-                                            return (
-                                              <button
-                                                key={s}
-                                                type="button"
-                                                onClick={() =>
-                                                  handleStatusChange(row.id, s, w.weekNum)
-                                                }
-                                                className={`py-1 text-xs font-semibold rounded transition-all cursor-pointer text-center whitespace-nowrap px-0.5 ${
-                                                  active
-                                                    ? ATTEND_STATUS_STYLES[s].active
-                                                    : ATTEND_STATUS_STYLES[s].inactive
-                                                }`}
-                                              >
-                                                {ATTEND_STATUS_CFG[s].label}
-                                              </button>
-                                            );
-                                          })}
-                                        </div>
+                                        <StatusSegment
+                                          ariaLabel="출결 상태"
+                                          value={st}
+                                          options={availableStatuses.map((value) => ({
+                                            value,
+                                            label: ATTEND_STATUS_CFG[value].label,
+                                          }))}
+                                          styles={ATTEND_STATUS_STYLES}
+                                          onChange={(next) =>
+                                            handleStatusChange(row.id, next, w.weekNum)
+                                          }
+                                        />
                                       </div>
                                     </td>
                                   );
@@ -4491,7 +4540,10 @@ export function InternalCategoryAttendancePage({
                   ) : (
                     <table
                       className="w-full text-sm table-fixed border-collapse"
-                      style={{ minWidth: `${singleTeamTableMinWidth}px` }}
+                      style={{
+                        ...fillStyle,
+                        minWidth: hasResized ? '100%' : `${singleTeamTableMinWidth}px`,
+                      }}
                     >
                       <thead className="bg-slate-100 select-none">
                         <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-12">
@@ -4501,75 +4553,25 @@ export function InternalCategoryAttendancePage({
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">주차</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'week', 60)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('week');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
-                              />
+                              <ColumnResizeHandle {...resizeHandleProps('week', '주차')} />
                             </th>
                           )}
-                          {category !== 'SESSION' &&
-                            isAllSelected &&
-                            effectiveTrackFilter === 'ALL' && (
-                              <th
-                                style={{ width: `${colWidths.track}px` }}
-                                className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                              >
-                                <div className="h-5 flex items-center justify-center">부문</div>
-                                <div
-                                  onMouseDown={(e) => handleResizeStart(e, 'track', 72)}
-                                  onMouseEnter={(e) => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol('track');
-                                      updateGuidelinePos(e.currentTarget);
-                                    }
-                                  }}
-                                  onMouseLeave={() => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol(null);
-                                      setGuidelineX(null);
-                                    }
-                                  }}
-                                  className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                  title="열 너비 조절"
-                                />
-                              </th>
-                            )}
+                          {category !== 'SESSION' && isAllSelected && (
+                            <th
+                              style={{ width: `${colWidths.track}px` }}
+                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
+                            >
+                              <div className="h-5 flex items-center justify-center">부문</div>
+                              <ColumnResizeHandle {...resizeHandleProps('track', '부문')} />
+                            </th>
+                          )}
                           {isAllSelected && category !== 'SESSION' && (
                             <th
                               style={{ width: `${colWidths.teamName}px` }}
                               className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                             >
                               <div className="h-5 flex items-center justify-center">소속 팀</div>
-                              <div
-                                onMouseDown={(e) => handleResizeStart(e, 'teamName', 90)}
-                                onMouseEnter={(e) => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol('teamName');
-                                    updateGuidelinePos(e.currentTarget);
-                                  }
-                                }}
-                                onMouseLeave={() => {
-                                  if (!resizingColKey) {
-                                    setActiveHoverCol(null);
-                                    setGuidelineX(null);
-                                  }
-                                }}
-                                className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                title="열 너비 조절"
-                              />
+                              <ColumnResizeHandle {...resizeHandleProps('teamName', '소속 팀')} />
                             </th>
                           )}
                           <th
@@ -4577,78 +4579,28 @@ export function InternalCategoryAttendancePage({
                             className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
                             <div className="h-5 flex items-center justify-center">이름</div>
-                            <div
-                              onMouseDown={(e) => handleResizeStart(e, 'name', 70)}
-                              onMouseEnter={(e) => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol('name');
-                                  updateGuidelinePos(e.currentTarget);
-                                }
-                              }}
-                              onMouseLeave={() => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(null);
-                                  setGuidelineX(null);
-                                }
-                              }}
-                              className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                              title="열 너비 조절"
-                            />
+                            <ColumnResizeHandle {...resizeHandleProps('name', '이름')} />
                           </th>
                           <th
                             style={{ width: `${colWidths.term}px` }}
                             className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
                             <div className="h-5 flex items-center justify-center">기수</div>
-                            <div
-                              onMouseDown={(e) => handleResizeStart(e, 'term', 50)}
-                              onMouseEnter={(e) => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol('term');
-                                  updateGuidelinePos(e.currentTarget);
-                                }
-                              }}
-                              onMouseLeave={() => {
-                                if (!resizingColKey) {
-                                  setActiveHoverCol(null);
-                                  setGuidelineX(null);
-                                }
-                              }}
-                              className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                              title="열 너비 조절"
-                            />
+                            <ColumnResizeHandle {...resizeHandleProps('term', '기수')} />
                           </th>
-                          {category !== 'SESSION' &&
-                            !isAllSelected &&
-                            effectiveTrackFilter === 'ALL' && (
-                              <th
-                                style={{ width: `${colWidths.track}px` }}
-                                className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                              >
-                                <div className="h-5 flex items-center justify-center">부문</div>
-                                <div
-                                  onMouseDown={(e) => handleResizeStart(e, 'track', 72)}
-                                  onMouseEnter={(e) => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol('track');
-                                      updateGuidelinePos(e.currentTarget);
-                                    }
-                                  }}
-                                  onMouseLeave={() => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol(null);
-                                      setGuidelineX(null);
-                                    }
-                                  }}
-                                  className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                  title="열 너비 조절"
-                                />
-                              </th>
-                            )}
+                          {category !== 'SESSION' && !isAllSelected && (
+                            <th
+                              style={{ width: `${colWidths.track}px` }}
+                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
+                            >
+                              <div className="h-5 flex items-center justify-center">부문</div>
+                              <ColumnResizeHandle {...resizeHandleProps('track', '부문')} />
+                            </th>
+                          )}
                           {(() => {
                             const isSingleTeamEditable = isBaseStatusColumnWide;
-                            const statusMinWidth = isSingleTeamEditable ? 435 : 92;
-                            const statusDefaultWidth = isSingleTeamEditable ? 445 : 92;
+                            const statusMinWidth = isSingleTeamEditable ? 556 : 92;
+                            const statusDefaultWidth = isSingleTeamEditable ? 564 : 92;
                             const effectiveStatusWidth = isSingleTeamEditable
                               ? Math.max(colWidths.status || statusDefaultWidth, statusMinWidth)
                               : colWidths.status && colWidths.status < 200
@@ -4664,33 +4616,16 @@ export function InternalCategoryAttendancePage({
                                 className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                               >
                                 <div className="h-5 flex items-center justify-center">출결</div>
-                                <div
-                                  onMouseDown={(e) =>
-                                    handleResizeStart(e, 'status', statusMinWidth)
-                                  }
-                                  onMouseEnter={(e) => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol('status');
-                                      updateGuidelinePos(e.currentTarget);
-                                    }
-                                  }}
-                                  onMouseLeave={() => {
-                                    if (!resizingColKey) {
-                                      setActiveHoverCol(null);
-                                      setGuidelineX(null);
-                                    }
-                                  }}
-                                  className="absolute -right-2 top-0 bottom-0 w-4 cursor-col-resize select-none touch-none z-20"
-                                  title="열 너비 조절"
-                                />
+                                <ColumnResizeHandle {...resizeHandleProps('status', '출결')} />
                               </th>
                             );
                           })()}
                           <th
-                            style={{ width: `${colWidths.memo || 240}px`, minWidth: '220px' }}
+                            style={{ width: `${colWidths.memo || 240}px` }}
                             className="relative text-center px-3 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                           >
                             <div className="h-5 flex items-center justify-center">비고</div>
+                            <ColumnResizeHandle {...resizeHandleProps('memo', '비고')} />
                             {!isAllSelected &&
                               selectedWeek !== 0 &&
                               !isArchivedView &&
@@ -4819,60 +4754,47 @@ export function InternalCategoryAttendancePage({
                                   </span>
                                 </td>
                               )}
-                              {category !== 'SESSION' &&
-                                isAllSelected &&
-                                effectiveTrackFilter === 'ALL' && (
-                                  <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans whitespace-nowrap">
-                                    {trackNameOf(att.track, att.term) || '-'}
-                                  </td>
-                                )}
-                              {isAllSelected && category !== 'SESSION' && (
-                                <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans truncate whitespace-nowrap">
-                                  {att.teamName || '-'}
+                              {category !== 'SESSION' && isAllSelected && (
+                                <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans whitespace-nowrap">
+                                  {trackNameOf(att.track, att.term) || '-'}
                                 </td>
                               )}
-                              <td className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans truncate">
-                                {att.name}
+                              {isAllSelected && category !== 'SESSION' && (
+                                <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans whitespace-nowrap">
+                                  <FadeOverflowText text={att.teamName || '-'} />
+                                </td>
+                              )}
+                              <td className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans">
+                                <FadeOverflowText text={att.name} />
                               </td>
                               <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm whitespace-nowrap">
                                 {att.term}기
                               </td>
-                              {category !== 'SESSION' &&
-                                !isAllSelected &&
-                                effectiveTrackFilter === 'ALL' && (
-                                  <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans whitespace-nowrap">
-                                    {trackNameOf(att.track, att.term) || '-'}
-                                  </td>
-                                )}
+                              {category !== 'SESSION' && !isAllSelected && (
+                                <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans whitespace-nowrap">
+                                  {trackNameOf(att.track, att.term) || '-'}
+                                </td>
+                              )}
 
                               {isDirectEditable && !isTableEditMode ? (
                                 <td className="relative px-2 py-1.5 text-center">
                                   <div className="flex items-center justify-center w-full px-1">
-                                    <div className="grid grid-cols-8 w-full max-w-[445px] min-w-[425px] p-0.5 rounded-md bg-slate-100/90 border border-slate-200/60 font-sans select-none gap-0.5 shadow-2xs">
-                                      {availableStatuses.map((s) => {
-                                        const active = att.status === s;
-                                        return (
-                                          <button
-                                            key={s}
-                                            type="button"
-                                            onClick={() =>
-                                              handleStatusChange(
-                                                att.originalId || att.id,
-                                                s,
-                                                att.weekNum,
-                                              )
-                                            }
-                                            className={`py-1 text-xs font-semibold rounded transition-all cursor-pointer text-center whitespace-nowrap px-0.5 ${
-                                              active
-                                                ? ATTEND_STATUS_STYLES[s].active
-                                                : ATTEND_STATUS_STYLES[s].inactive
-                                            }`}
-                                          >
-                                            {ATTEND_STATUS_CFG[s].label}
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
+                                    <StatusSegment
+                                      ariaLabel="출결 상태"
+                                      value={att.status}
+                                      options={availableStatuses.map((value) => ({
+                                        value,
+                                        label: ATTEND_STATUS_CFG[value].label,
+                                      }))}
+                                      styles={ATTEND_STATUS_STYLES}
+                                      onChange={(next) =>
+                                        handleStatusChange(
+                                          att.originalId || att.id,
+                                          next,
+                                          att.weekNum,
+                                        )
+                                      }
+                                    />
                                   </div>
                                 </td>
                               ) : isTableEditMode ? (
@@ -4959,12 +4881,14 @@ export function InternalCategoryAttendancePage({
                                   </div>
                                 </td>
                               ) : (
-                                <td
-                                  className="relative px-3 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans truncate"
-                                  title={att.memo}
-                                >
+                                <td className="relative px-3 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans">
                                   <div className="h-5 flex items-center justify-center">
-                                    {att.memo || (
+                                    {att.memo ? (
+                                      // 줄어들 수 있어야(min-w-0) 긴 비고의 끝이 흐려진다.
+                                      <span className="min-w-0">
+                                        <FadeOverflowText text={att.memo} />
+                                      </span>
+                                    ) : (
                                       <span className="text-slate-500 font-mono">-</span>
                                     )}
                                   </div>
@@ -4989,37 +4913,14 @@ export function InternalCategoryAttendancePage({
                       </tbody>
                     </table>
                   )}
-
-                  {/* Seamless Full-Height Guideline Overlay */}
-                  {(resizingColKey || activeHoverCol) && guidelineX !== null && (
-                    <div
-                      className="absolute top-0 bottom-0 w-[2px] bg-slate-400 pointer-events-none z-30 -translate-x-1/2"
-                      style={{ left: `${guidelineX}px` }}
-                    />
-                  )}
-                </div>
+                </ScrollTableBox>
               </div>
             )}
           </div>
         )}
       </div>
 
-      {submitToast && (
-        <div
-          key={submitToast.isError ? 'error' : 'success'}
-          role={submitToast.isError ? 'alert' : 'status'}
-          className={`fixed right-6 top-20 z-70 flex max-w-sm items-center gap-2 rounded-md border px-4 py-3 text-sm font-normal shadow-xl ${
-            submitToast.isError
-              ? 'border-slate-200 bg-white text-red-600'
-              : 'border-slate-700 bg-slate-900 text-white'
-          }`}
-        >
-          {!submitToast.isError && (
-            <Check size={15} strokeWidth={2.5} className="shrink-0 text-white" aria-hidden="true" />
-          )}
-          <span>{submitToast.message}</span>
-        </div>
-      )}
+      {toastNode}
 
       {/* ─── Modal: BASE 출결 생성 (트랙 선택 → DB 회원 선택) ─── */}
       {showCreateAttendanceModal && category === 'SESSION' && (
@@ -5044,7 +4945,6 @@ export function InternalCategoryAttendancePage({
           cohortLabel={cohortLabelOf(cohortLabels, currentCohort)}
           tracks={tracks}
           weekNums={weekList.map((week) => week.weekNum)}
-          withLeader
           withTeamName
           onClose={() => setShowCreateAdvModal(false)}
           onCreate={handleCreateAdvTeam}
@@ -5052,157 +4952,191 @@ export function InternalCategoryAttendancePage({
       )}
 
       {/* ─── Modal: 스터디 생성 ─── */}
+      {pendingStudyChange && (
+        <StudyReasonDialog
+          description={pendingStudyChange.description}
+          isSaving={isSavingStudyCell}
+          onCancel={() => {
+            if (!isSavingStudyCell) setPendingStudyChange(null);
+          }}
+          onSave={(reason) => {
+            const { rowId, weekNum, status } = pendingStudyChange;
+            reportStudyChange(rowId, weekNum, { status }, reason);
+          }}
+        />
+      )}
+
       {showCreateStudyModal && category === 'STUDY' && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 px-4 pb-4 pt-[15vh] backdrop-blur-xs">
-          <div
-            className={`w-full ${canSelectStudyTrack ? 'max-w-5xl' : 'max-w-lg'} space-y-5 overflow-hidden rounded-lg p-6 animate-in fade-in zoom-in-95 duration-150 ${MODAL_SURFACE}`}
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-slate-900">
-                  {termPeriod === 'VACATION' ? '방학' : '학기'} 스터디 생성
-                </h3>
-              </div>
+        <Dialog
+          title={`${termPeriod === 'VACATION' ? '방학' : '학기'} 스터디 생성`}
+          width="xl"
+          onClose={() => setShowCreateStudyModal(false)}
+          footer={
+            <>
               <button
                 type="button"
                 onClick={() => setShowCreateStudyModal(false)}
-                className="cursor-pointer rounded-sm p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                aria-label="스터디 생성 창 닫기"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div
-              className={`grid gap-5 text-xs ${canSelectStudyTrack ? 'lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]' : ''}`}
-            >
-              <div className="space-y-4">
-                <div>
-                  <div className="mb-1.5 flex items-center justify-between">
-                    <label className="text-sm font-semibold text-slate-700">
-                      스터디명 <span className="text-red-600">*</span>
-                    </label>
-                    {termPeriod === 'VACATION' && (
-                      <button
-                        type="button"
-                        role="checkbox"
-                        aria-checked={newStudyKind === 'MENTORING'}
-                        onClick={() =>
-                          setNewStudyKind((kind) =>
-                            kind === 'MENTORING' ? 'GENERAL' : 'MENTORING',
-                          )
-                        }
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-sm text-xs font-semibold text-slate-600 outline-none"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={`flex h-3.5 w-3.5 items-center justify-center rounded-sm border ${
-                            newStudyKind === 'MENTORING'
-                              ? 'border-slate-400 bg-slate-300 text-slate-900'
-                              : 'border-slate-300 bg-white'
-                          }`}
-                        >
-                          {newStudyKind === 'MENTORING' && (
-                            <Check size={10} strokeWidth={3} aria-hidden="true" />
-                          )}
-                        </span>
-                        멘멘스터디
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    value={newStudyName}
-                    onChange={(event) => setNewStudyName(event.target.value)}
-                    placeholder="예: 추천 시스템 논문 스터디"
-                    autoFocus
-                    className="w-full rounded-sm border border-slate-200 bg-slate-50 px-3 py-2 font-normal text-slate-900 outline-none transition-colors focus:bg-white"
-                  />
-                </div>
-
-                <StudyMemberPicker
-                  value={newStudySelection}
-                  onChange={setNewStudySelection}
-                  trackOptions={tracks}
-                />
-              </div>
-
-              {/* 부문과 주차별 날짜는 멘멘스터디일 때만 보인다(일반 스터디는 둘 다 받지 않는다) */}
-              {canSelectStudyTrack && (
-                <div className="flex min-w-0 flex-col">
-                  <div className="mb-4">
-                    <span className="mb-1.5 block text-sm font-semibold text-slate-700">부문</span>
-                    <div
-                      role="radiogroup"
-                      aria-label="멘멘스터디 배치 부문"
-                      className="grid grid-cols-3 overflow-hidden rounded-sm bg-slate-100"
-                    >
-                      {TRACKS.map((track) => (
-                        <button
-                          key={track}
-                          type="button"
-                          role="radio"
-                          aria-checked={newStudyTrack === track}
-                          onClick={() => setNewStudyTrack(track)}
-                          className={`px-2 py-2.5 text-xs font-semibold transition-colors ${
-                            newStudyTrack === track
-                              ? 'bg-slate-700 text-white'
-                              : 'cursor-pointer text-slate-700 hover:bg-slate-200'
-                          }`}
-                        >
-                          {getTrackLabel(track, viewCohort)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <span className="mb-1.5 block text-sm font-semibold text-slate-700">
-                    주차별 날짜
-                  </span>
-                  <div className="grid flex-1 auto-rows-fr grid-cols-2 gap-2 rounded-sm border border-slate-200 bg-slate-50 p-2.5">
-                    {weekList.map((week) => (
-                      <div
-                        key={week.id}
-                        className="flex flex-col gap-1 rounded-md border border-slate-200/90 bg-white px-2 pb-2 pt-3"
-                      >
-                        <span className="px-0.5 text-xs font-bold text-slate-700">
-                          {week.label}
-                        </span>
-                        <div className="flex flex-1 items-center">
-                          <DateTextInput
-                            value={newStudyWeekDates[week.weekNum] ?? ''}
-                            onChange={(date) =>
-                              setNewStudyWeekDates((prev) => ({
-                                ...prev,
-                                [week.weekNum]: date,
-                              }))
-                            }
-                            ariaLabel={`${week.label} 날짜`}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
-              <button
-                type="button"
-                onClick={() => setShowCreateStudyModal(false)}
-                className="cursor-pointer rounded-sm px-4 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100"
+                className={`${PILL_BTN} text-slate-600 hover:bg-slate-100 hover:text-slate-900`}
               >
                 취소
               </button>
               <button
                 type="button"
                 onClick={handleCreateStudy}
-                className="cursor-pointer rounded-sm border border-slate-300 bg-transparent px-4 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100"
+                disabled={!canCreateStudy || isCreatingStudy}
+                className={PILL_OUTLINE}
               >
-                스터디 생성
+                생성
               </button>
+            </>
+          }
+        >
+          <div className="grid gap-5 text-xs lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] lg:gap-6">
+            <div className="flex min-w-0 flex-col gap-6">
+              {termPeriod === 'VACATION' && (
+                // 멘멘 스터디를 고르면 배치 부문을 스터디 종류 오른쪽 칸에 제목과 함께 보인다.
+                <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+                  <div className="shrink-0">
+                    <span className={`mb-1.5 block ${EDIT_FIELD_LABEL}`}>
+                      스터디 종류 <span className="text-slate-400">*</span>
+                    </span>
+                    <div
+                      role="radiogroup"
+                      aria-label="스터디 종류"
+                      className="flex h-[30px] items-center gap-4"
+                    >
+                      {(
+                        [
+                          ['GENERAL', '일반 스터디'],
+                          ['MENTORING', '멘멘 스터디'],
+                        ] as const
+                      ).map(([kind, label]) => (
+                        <label
+                          key={kind}
+                          className="inline-flex cursor-pointer items-center gap-1.5 text-sm text-slate-800"
+                        >
+                          <input
+                            type="radio"
+                            name="new-study-kind"
+                            checked={newStudyKind === kind}
+                            onChange={() => {
+                              setNewStudyKind(kind);
+                              setNewStudyPlannedError('');
+                            }}
+                            className="size-4 cursor-pointer accent-slate-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600"
+                          />
+                          {label}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  {canSelectStudyTrack && (
+                    <div className="min-w-0 flex-1 basis-52">
+                      <span className={`mb-1.5 block ${EDIT_FIELD_LABEL}`}>
+                        멘멘스터디 부문 <span className="text-slate-400">*</span>
+                      </span>
+                      <div
+                        role="group"
+                        aria-label="멘멘스터디 배치 부문"
+                        className="grid w-full max-w-64 grid-cols-3 gap-1.5"
+                      >
+                        {TRACKS.map((track) => (
+                          <button
+                            key={track}
+                            type="button"
+                            aria-pressed={newStudyTrack === track}
+                            onClick={() =>
+                              setNewStudyTrack((current) => (current === track ? null : track))
+                            }
+                            className={`${SEGMENT_BUTTON} h-[30px] min-w-0 px-1! text-center ${newStudyTrack === track ? SEGMENT_ON : SEGMENT_OFF}`}
+                          >
+                            {getTrackLabel(track, currentCohort)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* 스터디명과 계획 회차는 한 줄에 둔다. */}
+              <div className="flex items-start gap-3">
+                <div className="min-w-0 flex-1">
+                  <label htmlFor="new-study-name" className={`mb-1.5 block ${EDIT_FIELD_LABEL}`}>
+                    스터디명 <span className="text-slate-400">*</span>
+                  </label>
+                  <input
+                    id="new-study-name"
+                    value={newStudyName}
+                    onChange={(event) => {
+                      setNewStudyName(event.target.value);
+                      setNewStudyNameError(undefined);
+                    }}
+                    placeholder="스터디명 입력"
+                    aria-required="true"
+                    aria-invalid={Boolean(newStudyNameError)}
+                    aria-describedby="new-study-name-error"
+                    className={`${FIELD_INPUT} ${newStudyNameError ? 'border-red-600!' : ''}`}
+                  />
+                  <FieldError id="new-study-name-error" error={newStudyNameError} />
+                </div>
+
+                <div className="shrink-0">
+                  <label htmlFor="new-study-planned" className={`mb-1.5 block ${EDIT_FIELD_LABEL}`}>
+                    계획 회차 <span className="text-slate-400">*</span>
+                  </label>
+                  <StepperInput
+                    id="new-study-planned"
+                    value={newStudyPlanned}
+                    min={newStudyPlannedMin}
+                    stepMin={0}
+                    max={PLANNED_SESSIONS_MAX}
+                    onStep={(next) => {
+                      setNewStudyPlanned(next);
+                      setNewStudyPlannedError('');
+                    }}
+                    placeholder={`회차 입력 (${newStudyPlannedMin} 이상)`}
+                    onChange={(event) => {
+                      const raw = event.target.value;
+                      const next = raw.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+                      if (/\D/.test(raw)) {
+                        setNewStudyPlannedError('숫자만 입력해주세요');
+                      } else if (Number(next) > PLANNED_SESSIONS_MAX) {
+                        setNewStudyPlannedError(`${PLANNED_SESSIONS_MAX}회차 이하로 입력해주세요`);
+                        return;
+                      } else {
+                        setNewStudyPlannedError('');
+                      }
+                      if (Number(next) <= PLANNED_SESSIONS_MAX) setNewStudyPlanned(next);
+                    }}
+                    aria-invalid={newStudyPlannedError !== ''}
+                    aria-describedby="new-study-planned-error"
+                    className={`${FIELD_INPUT} w-48! ${newStudyPlannedError ? 'border-rose-500!' : ''}`}
+                  />
+                  <p
+                    id="new-study-planned-error"
+                    role="alert"
+                    className="mt-1 text-xs text-rose-600"
+                  >
+                    {newStudyPlannedError}
+                  </p>
+                </div>
+              </div>
+
+              <SelectedStudyMembers value={newStudySelection} onChange={setNewStudySelection} />
+            </div>
+            {/* 왼쪽 스터디 정보와 오른쪽 스터디원 고르기를 세로 선으로 나눈다. */}
+            <div className="min-w-0 space-y-3 lg:border-l lg:border-slate-200 lg:pl-6">
+              <StudyMemberPicker
+                value={newStudySelection}
+                onChange={setNewStudySelection}
+                trackOptions={tracks}
+                candidates={rosterCandidates}
+                hasLoadError={seasonRosterError !== null}
+              />
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {/* ─── Modal: 새 회차 생성 ─── */}
@@ -5238,218 +5172,139 @@ export function InternalCategoryAttendancePage({
 
       {/* ─── Modal: 주차 매핑 및 CSV 열 순서 드래그 설정 (Settings Modal) ─── */}
       {teamSettingsTeamId && (category === 'STUDY' || category === 'ADV') && (
-        <div
-          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4"
-          onClick={() => setTeamSettingsTeamId(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="팀 설정 변경"
-            className={`relative w-full max-w-md rounded-lg p-6 space-y-5 ${MODAL_SURFACE}`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">팀 설정 변경</h3>
-              <button
-                type="button"
-                onClick={() => setTeamSettingsTeamId(null)}
-                aria-label="팀 설정 변경 닫기"
-                className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="team-settings-name"
-                  className="text-xs font-semibold text-slate-500"
-                >
-                  팀 이름
-                </label>
-              </div>
-              <div className="mt-1.5 flex gap-2">
-                <input
-                  id="team-settings-name"
-                  value={teamNameDraft}
-                  onChange={(e) => setTeamNameDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') saveTeamName();
-                  }}
-                  className="h-10 min-w-0 flex-1 rounded-sm border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition-colors"
-                />
-                <button
-                  type="button"
-                  onClick={saveTeamName}
-                  disabled={!isTeamNameChanged}
-                  className="h-10 shrink-0 rounded-sm border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-50 disabled:cursor-default disabled:border-slate-200 disabled:text-slate-300 disabled:hover:bg-white cursor-pointer"
-                >
-                  저장
-                </button>
-              </div>
-            </div>
-
-            <section aria-label="팀원">
-              <p className="mb-1.5 text-xs font-semibold text-slate-500">
-                팀원{' '}
-                <span className="font-normal text-slate-500">
-                  {(studyMembers?.[teamSettingsTeamId] ?? []).length}명
-                </span>
-              </p>
-              <div className="overflow-hidden rounded-md border border-slate-200">
-                <form
-                  className="flex items-center gap-2 border-b border-slate-100 bg-slate-50/60 px-3"
-                  onSubmit={async (event) => {
-                    event.preventDefault();
-                    const name = newMemberName.trim();
-                    if (!name || !onAddStudyMember) return;
-                    const user = users.find((candidate) => candidate.name === name);
-                    if (!user) {
-                      setTeamSettingsMessage('명단에 없는 이름입니다.');
-                      return;
-                    }
-                    if (
-                      !window.confirm(
-                        `${user.name}님(${user.term}기 ${trackNameOf(user.track, user.term)})을 팀원으로 추가할까요?`,
-                      )
-                    ) {
-                      return;
-                    }
-                    await onAddStudyMember(teamSettingsTeamId, user.id);
-                    setNewMemberName('');
-                    setTeamSettingsMessage('');
-                  }}
-                >
-                  <Plus size={14} className="shrink-0 text-slate-400" aria-hidden />
-                  <input
-                    value={newMemberName}
-                    onChange={(e) => setNewMemberName(e.target.value)}
-                    placeholder="이름을 입력해 팀원 추가"
-                    aria-label="추가할 팀원 이름"
-                    className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-500"
-                  />
+        <Dialog
+          title="팀 설정 변경"
+          width="xl"
+          onClose={() => {
+            if (!isSavingSettings) setTeamSettingsTeamId(null);
+          }}
+          closeLabel="팀 설정 변경 닫기"
+          footer={
+            <>
+              {/* 창 전체 아래 줄: 삭제는 왼쪽 끝, 취소와 저장은 오른쪽(아카이빙 편집 창과 같은 모양). */}
+              <div className="mr-auto flex min-w-0 items-center gap-2">
+                {onDeleteTeam && teamSettingsTeamId !== null && (
                   <button
-                    type="submit"
-                    disabled={!newMemberName.trim()}
-                    className="rounded-md px-2 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200/70 disabled:cursor-default disabled:text-slate-300 disabled:hover:bg-transparent cursor-pointer"
+                    type="button"
+                    disabled={isSavingSettings}
+                    onClick={async () => {
+                      if (await confirmAndDeleteTeam(teamSettingsTeamId))
+                        setTeamSettingsTeamId(null);
+                    }}
+                    className={PILL_DANGER}
                   >
-                    추가
+                    삭제
                   </button>
-                </form>
-                {teamSettingsMessage && (
-                  <p
-                    role="alert"
-                    className="border-b border-slate-100 px-3 py-1.5 text-xs text-red-600"
-                  >
-                    {teamSettingsMessage}
-                  </p>
                 )}
-                <ul className="max-h-56 divide-y divide-slate-100 overflow-y-auto">
-                  {(studyMembers?.[teamSettingsTeamId] ?? []).length === 0 && (
-                    <li className="px-3 py-6 text-center text-xs text-slate-500">
-                      팀원이 없습니다.
-                    </li>
-                  )}
-                  {/* 팀장은 맨 위에 두고 글자를 진하게 한다. 창 안에서 팀장을 바꾸면 바로 올라간다. */}
-                  {[...(studyMembers?.[teamSettingsTeamId] ?? [])]
-                    .sort(
-                      (a, b) =>
-                        Number(b.userId === teamSettingsLeaderId) -
-                        Number(a.userId === teamSettingsLeaderId),
-                    )
-                    .map((member) => {
-                      const isLeader =
-                        member.userId !== undefined && member.userId === teamSettingsLeaderId;
-                      return (
-                        <li
-                          key={member.id}
-                          className="group flex items-center justify-between gap-2 px-3 py-2.5 transition-colors hover:bg-slate-50"
-                        >
-                          <div className="flex min-w-0 items-center gap-2">
-                            <span
-                              className={`truncate text-sm ${isLeader ? 'font-bold text-slate-900' : 'font-normal text-slate-800'}`}
-                            >
-                              {member.name}
-                            </span>
-                            <span
-                              className={`shrink-0 text-xs ${isLeader ? 'text-slate-600' : 'text-slate-500'}`}
-                            >
-                              {member.year}기 {trackNameOf(member.track, member.year)}
-                            </span>
-                            {isLeader && <span className="sr-only">팀장</span>}
-                          </div>
-                          <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-                            {/* 팀장 줄에는 팀장 해제, 다른 팀원 줄에는 팀장 지정 버튼을 둔다. */}
-                            {isLeader && (
-                              <button
-                                type="button"
-                                aria-label={`${member.name} 팀장 해제`}
-                                onClick={() =>
-                                  void handleReleaseLeader(teamSettingsTeamId, member.name)
-                                }
-                                className="rounded-md px-2 py-1 text-xs font-semibold text-slate-500 transition-colors hover:text-black cursor-pointer"
-                              >
-                                팀장 해제
-                              </button>
-                            )}
-                            {member.userId && !isLeader && (
-                              <button
-                                type="button"
-                                aria-label={`${member.name} 팀장 지정`}
-                                onClick={() => {
-                                  if (member.userId) {
-                                    void handleChangeLeader(
-                                      teamSettingsTeamId,
-                                      member.userId,
-                                      member.name,
-                                    );
-                                  }
-                                }}
-                                className="rounded-md px-2 py-1 text-xs font-semibold text-slate-500 transition-colors hover:text-black cursor-pointer"
-                              >
-                                팀장 지정
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={async (event) => {
-                                event.stopPropagation();
-                                if (
-                                  !window.confirm(
-                                    `${member.name}님을 팀에서 정말 삭제할까요?\n이 팀원의 출결 기록도 함께 삭제되며 되돌릴 수 없습니다.`,
-                                  )
-                                ) {
-                                  return;
-                                }
-                                await onRemoveStudyMember?.(teamSettingsTeamId, member.id);
-                              }}
-                              aria-label={`${member.name} 삭제`}
-                              className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
-                            >
-                              <TrashIcon size={13} />
-                            </button>
-                          </div>
-                        </li>
-                      );
-                    })}
-                </ul>
+                {groupSettings.message ? (
+                  <p role="alert" className="text-xs text-red-600">
+                    {groupSettings.message}
+                  </p>
+                ) : (isGroupSettings ? settingsDetail && rosterCandidates : true) &&
+                  settingsSelection.leaderId === null ? (
+                  <p className="text-xs text-slate-600">
+                    저장하려면 {isGroupSettings ? '스터디장' : '팀장'}을 지정해 주세요.
+                  </p>
+                ) : null}
               </div>
-            </section>
-
-            {/* 팀장 지정·팀원 추가·삭제·이름 변경은 그때그때 저장되므로 완료는 창만 닫는다. */}
-            <div className="flex items-center justify-end">
               <button
                 type="button"
-                onClick={() => setTeamSettingsTeamId(null)}
-                className="h-9 rounded-sm border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-50 cursor-pointer"
+                disabled={!hasSettingsChanges || isSavingSettings}
+                onClick={() => {
+                  setSelectionDraft(null);
+                  setTeamNameDraft(settingsDetail?.name ?? teamSettingsSavedName);
+                  setPlannedDraft(null);
+                }}
+                className={`${PILL_BTN} text-slate-600 hover:bg-slate-100 hover:text-slate-900`}
               >
-                완료
+                취소
               </button>
+              <button
+                type="button"
+                disabled={!canSaveSettings}
+                onClick={() => void saveSettingsSelection()}
+                className={PILL_OUTLINE}
+              >
+                저장
+              </button>
+            </>
+          }
+        >
+          {/* 왼쪽은 팀 정보(이름, 계획 회차), 오른쪽은 팀원 명단이다. */}
+          <div className="grid gap-5 text-xs lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] lg:gap-6">
+            <div className="flex min-w-0 flex-col gap-6">
+              <div className={isGroupSettings ? 'flex items-start gap-3' : 'grid gap-4'}>
+                <div className="min-w-0 flex-1">
+                  <label htmlFor="team-settings-name" className={`block ${EDIT_FIELD_LABEL}`}>
+                    {isGroupSettings ? (
+                      <>
+                        스터디명 <span className="text-slate-400">*</span>
+                      </>
+                    ) : (
+                      '팀 이름'
+                    )}
+                  </label>
+                  <div className="mt-1.5 flex gap-2">
+                    <input
+                      id="team-settings-name"
+                      value={teamNameDraft}
+                      onChange={(e) => setTeamNameDraft(e.target.value)}
+                      className={`${FIELD_INPUT} min-w-0 flex-1`}
+                    />
+                  </div>
+                </div>
+
+                {isGroupSettings && groupSettings.detail?.planned_sessions != null && (
+                  <div className="shrink-0">
+                    <label htmlFor="team-settings-planned" className={`block ${EDIT_FIELD_LABEL}`}>
+                      계획 회차 <span className="text-slate-400">*</span>
+                    </label>
+                    <div className="mt-1.5">
+                      <StepperInput
+                        id="team-settings-planned"
+                        value={plannedDraft ?? String(groupSettings.detail.planned_sessions)}
+                        onChange={(e) => setPlannedDraft(e.target.value.replace(/\D/g, ''))}
+                        min={plannedMin}
+                        stepMin={0}
+                        max={PLANNED_SESSIONS_MAX}
+                        onStep={setPlannedDraft}
+                        aria-invalid={Boolean(plannedDraftError)}
+                        aria-describedby="team-settings-planned-error"
+                        placeholder={`회차 입력 (${plannedMin} 이상)`}
+                        className={`${FIELD_INPUT} w-48! ${plannedDraftError ? 'border-rose-500!' : ''}`}
+                      />
+                    </div>
+                    <p
+                      id="team-settings-planned-error"
+                      role="alert"
+                      className="mt-1 text-xs text-rose-600"
+                    >
+                      {plannedDraftError}
+                    </p>
+                  </div>
+                )}
+              </div>
+              <SelectedStudyMembers
+                leaderLabel={isGroupSettings ? '스터디장' : '팀장'}
+                value={settingsSelection}
+                canClearLeader={false}
+                onChange={setSelectionDraft}
+                canClearAll={false}
+              />
+            </div>
+            <div className="min-w-0 space-y-3 lg:border-l lg:border-slate-200 lg:pl-6">
+              <StudyMemberPicker
+                label={isGroupSettings ? undefined : '팀원'}
+                savedMemberIds={savedIds}
+                value={settingsSelection}
+                onChange={setSelectionDraft}
+                trackOptions={tracks}
+                candidates={isGroupSettings ? rosterCandidates : users}
+                hasLoadError={isGroupSettings && seasonRosterError !== null}
+              />
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {showSettingsModal && (
@@ -5476,7 +5331,7 @@ export function InternalCategoryAttendancePage({
             </div>
 
             {/* Modal Body */}
-            <div className="p-6 overflow-y-auto [scrollbar-gutter:stable] space-y-5 flex-1 min-h-0 text-xs">
+            <div className="p-6 overflow-y-auto space-y-5 flex-1 min-h-0 text-xs">
               {/* 표 구성 미리보기 */}
               <div className="space-y-2.5 pt-2">
                 <div className="flex items-center justify-between">
@@ -5527,86 +5382,88 @@ export function InternalCategoryAttendancePage({
                 </div>
 
                 {/* Table Container with Horizontal Scroll and min-width */}
-                <div className="rounded-md border border-slate-200 bg-white overflow-x-auto shadow-2xs">
-                  <table
-                    className="w-full text-sm border-collapse table-auto whitespace-nowrap"
-                    style={{ minWidth: '1150px' }}
-                  >
-                    <thead className="select-none divide-x divide-slate-200 border-b border-slate-200">
-                      <tr className="h-12 divide-x divide-slate-200">
-                        <th className="w-10 text-center py-4 px-1 text-sm text-[#4b4d52] font-mono font-semibold bg-slate-100">
-                          #
-                        </th>
-                        {activeModalCols.map((col, idx) => {
-                          const isBeingDragged = draggedColIdx === idx;
-                          const isDropLeft =
-                            dropTarget?.index === idx && dropTarget?.position === 'left';
-                          const isDropRight =
-                            dropTarget?.index === idx && dropTarget?.position === 'right';
+                <div className="rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
+                  <ScrollTableBox>
+                    <table
+                      className="w-full text-sm border-collapse table-auto whitespace-nowrap"
+                      style={{ minWidth: '1150px' }}
+                    >
+                      <thead className="select-none divide-x divide-slate-200 border-b border-slate-200">
+                        <tr className="h-12 divide-x divide-slate-200">
+                          <th className="w-10 text-center py-4 px-1 text-sm text-[#4b4d52] font-mono font-semibold bg-slate-100">
+                            #
+                          </th>
+                          {activeModalCols.map((col, idx) => {
+                            const isBeingDragged = draggedColIdx === idx;
+                            const isDropLeft =
+                              dropTarget?.index === idx && dropTarget?.position === 'left';
+                            const isDropRight =
+                              dropTarget?.index === idx && dropTarget?.position === 'right';
 
-                          const headerBg =
-                            col.id === 'absence'
-                              ? 'bg-pink-100/90 text-[#4b4d52]'
-                              : col.id === 'unexcusedAbsence'
-                                ? 'bg-red-200/90 text-[#4b4d52]'
-                                : col.id === 'lateEarlyLeave'
-                                  ? 'bg-amber-100 text-[#4b4d52]'
-                                  : col.id === 'remote'
-                                    ? 'bg-indigo-100 text-[#4b4d52]'
-                                    : col.id === 'totalScore'
-                                      ? 'bg-slate-100 text-[#4b4d52]'
-                                      : 'bg-slate-100 text-[#4b4d52]';
+                            const headerBg =
+                              col.id === 'absence'
+                                ? 'bg-pink-100/90 text-[#4b4d52]'
+                                : col.id === 'unexcusedAbsence'
+                                  ? 'bg-red-200/90 text-[#4b4d52]'
+                                  : col.id === 'lateEarlyLeave'
+                                    ? 'bg-amber-100 text-[#4b4d52]'
+                                    : col.id === 'remote'
+                                      ? 'bg-indigo-100 text-[#4b4d52]'
+                                      : col.id === 'totalScore'
+                                        ? 'bg-slate-100 text-[#4b4d52]'
+                                        : 'bg-slate-100 text-[#4b4d52]';
 
-                          return (
-                            <th
-                              key={col.id}
-                              draggable={true}
-                              onDragStart={(e) => handleColDragStart(e, idx)}
-                              onDragOver={(e) => handleColDragOver(e, idx)}
-                              onDrop={handleColDrop}
-                              onDragEnd={handleColDragEnd}
-                              className={`relative px-2.5 py-4 text-center text-sm font-semibold transition-all select-none cursor-grab active:cursor-grabbing ${headerBg} ${
-                                isBeingDragged ? 'opacity-20 bg-slate-200' : 'hover:brightness-95'
-                              }`}
-                              title="마우스로 드래그하여 순서 변경"
-                            >
-                              {isDropLeft && (
-                                <div className="absolute top-0 bottom-0 left-0 w-1 bg-slate-800 z-30 pointer-events-none rounded-full -ml-0.5" />
-                              )}
-                              {isDropRight && (
-                                <div className="absolute top-0 bottom-0 right-0 w-1 bg-slate-800 z-30 pointer-events-none rounded-full -mr-0.5" />
-                              )}
-                              <div className="flex items-center justify-center">
-                                <span className="font-semibold text-sm leading-none whitespace-nowrap">
-                                  {col.label}
-                                </span>
-                              </div>
-                            </th>
-                          );
-                        })}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200 font-sans text-sm text-[#4b4d52]">
-                      {previewRows.slice(0, 5).map((row: any, rIdx: number) => (
-                        <tr
-                          key={row.id || rIdx}
-                          className="h-12 hover:bg-slate-50/70 transition-colors divide-x divide-slate-200"
-                        >
-                          <td className="text-center text-[#4b4d52] font-mono text-sm font-normal px-1 py-4">
-                            {rIdx + 1}
-                          </td>
-                          {activeModalCols.map((col) => (
-                            <td
-                              key={col.id}
-                              className={`text-center px-2.5 py-4 whitespace-nowrap ${col.id === 'totalScore' ? 'bg-slate-50/50 font-semibold' : ''}`}
-                            >
-                              {col.renderCell(row)}
-                            </td>
-                          ))}
+                            return (
+                              <th
+                                key={col.id}
+                                draggable={true}
+                                onDragStart={(e) => handleColDragStart(e, idx)}
+                                onDragOver={(e) => handleColDragOver(e, idx)}
+                                onDrop={handleColDrop}
+                                onDragEnd={handleColDragEnd}
+                                className={`relative px-2.5 py-4 text-center text-sm font-semibold transition-all select-none cursor-grab active:cursor-grabbing ${headerBg} ${
+                                  isBeingDragged ? 'opacity-20 bg-slate-200' : 'hover:brightness-95'
+                                }`}
+                                title="마우스로 드래그하여 순서 변경"
+                              >
+                                {isDropLeft && (
+                                  <div className="absolute top-0 bottom-0 left-0 w-1 bg-slate-800 z-30 pointer-events-none rounded-full -ml-0.5" />
+                                )}
+                                {isDropRight && (
+                                  <div className="absolute top-0 bottom-0 right-0 w-1 bg-slate-800 z-30 pointer-events-none rounded-full -mr-0.5" />
+                                )}
+                                <div className="flex items-center justify-center">
+                                  <span className="font-semibold text-sm leading-none whitespace-nowrap">
+                                    {col.label}
+                                  </span>
+                                </div>
+                              </th>
+                            );
+                          })}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 font-sans text-sm text-[#4b4d52]">
+                        {previewRows.slice(0, 5).map((row: any, rIdx: number) => (
+                          <tr
+                            key={row.id || rIdx}
+                            className="h-12 hover:bg-slate-50/70 transition-colors divide-x divide-slate-200"
+                          >
+                            <td className="text-center text-[#4b4d52] font-mono text-sm font-normal px-1 py-4">
+                              {rIdx + 1}
+                            </td>
+                            {activeModalCols.map((col) => (
+                              <td
+                                key={col.id}
+                                className={`text-center px-2.5 py-4 whitespace-nowrap ${col.id === 'totalScore' ? 'bg-slate-50/50 font-semibold' : ''}`}
+                              >
+                                {col.renderCell(row)}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </ScrollTableBox>
                 </div>
               </div>
             </div>

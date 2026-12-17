@@ -123,6 +123,8 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
       { key: 'ATTENDANCE_ADV_READ', label: 'ADV Term 출결 관리 조회', base: 'OOOXOXX' },
       { key: 'ATTENDANCE_STUDY_WRITE', label: '스터디 출결 관리 CUD', base: 'OXXXOXX' },
       { key: 'ATTENDANCE_STUDY_READ', label: '스터디 출결 관리 조회', base: 'OOOXOXX' },
+      // 표시 이름·기본 세트는 백엔드 미확정(backend-docs conventions/permissions.md 79줄). MASTER·운영지원팀 안을 따름
+      { key: 'ATTENDANCE_GROUP_WRITE', label: '출결 그룹 관리 CUD', base: 'OXXXOXX' },
       { key: 'ATTENDANCE_EVENT_WRITE', label: '행사 출결 관리 CUD', base: 'OXXXOXX' },
       { key: 'ATTENDANCE_EVENT_READ', label: '행사 출결 관리 조회', base: 'OOOXOXX' },
       { key: 'ATTENDANCE_SCORE_WRITE', label: '출석 점수 집계 CUD', base: 'OXXXOXX' },

@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 
-import { PageLoadingState } from '@/widgets/page-loading/ui/PageLoadingState';
+import { PageLoadingState } from '@/shared/ui/status/PageLoadingState';
 
 import type { SemesterDto } from '@/entities/cohort/model/dto';
 
@@ -13,7 +13,14 @@ type PageProps = ComponentProps<typeof InternalCategoryAttendancePage>;
 /** 화면이 API로 직접 읽는 값은 빼고, 반기 기준 데이터와 화면 설정만 위에서 받는다. */
 type ContainerProps = Pick<
   PageProps,
-  'category' | 'weeks' | 'cohorts' | 'currentCohort' | 'cohortLabels' | 'tracks'
+  | 'category'
+  | 'weeks'
+  | 'cohorts'
+  | 'currentCohort'
+  | 'cohortLabels'
+  | 'tracks'
+  | 'canWriteGroups'
+  | 'canWriteStudy'
 > & {
   /** 반기 목록(반기 API). 주차 날짜와 생성 요청의 반기 표기를 찾는 데 쓴다. */
   semesters: readonly SemesterDto[];
@@ -44,6 +51,7 @@ export function InternalCategoryAttendanceContainer({
           </div>
         }
         error={data.status === 'error' ? data.error : null}
+        onRetry={data.retry}
         loadingMessage="출결 정보를 불러오는 중입니다."
         errorMessage="출결 정보를 불러오지 못했습니다."
       />
@@ -66,9 +74,9 @@ export function InternalCategoryAttendanceContainer({
       onSubmitWeek={data.reloadAfterSubmit}
       onRemoveStudyMember={data.removeMember}
       onDeleteTeam={data.removeTeam}
-      onUpdateStudyTeam={data.updateTeamInfo}
-      onAddStudyMember={data.addMember}
+      onSaveAdvSettings={data.saveAdvSettings}
       onCreateStudy={data.createStudyTeam}
+      onGroupChanged={data.reloadAfterSubmit}
       onCreateAdvTeam={data.createAdv}
       onCreateBaseAttendance={data.createBase}
     />

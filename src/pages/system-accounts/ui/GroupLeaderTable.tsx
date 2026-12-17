@@ -1,5 +1,12 @@
 import type { AccountHolder, LeaderGroup } from '@/entities/admin-account/model/types';
-import { ID_CHIP, TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
+import { ID_CHIP } from '@/shared/ui/systemStyles';
+import { FadeTd } from '@/shared/ui/table/FadeTd';
+import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
+import { ResizableTh } from '@/shared/ui/table/ResizableTh';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
+import { ACCOUNT_TABLE_RESERVED_PX } from './accountTableLayout';
 import { trackLabelOf } from '@/entities/track/model/track';
 
 /** 값이 없을 때 표시. */
@@ -36,29 +43,46 @@ interface GroupLeaderTableProps {
  * HOST 계정의 비밀번호 재설정·삭제·발급은 출결의 그룹 계정 관리에서 한다.
  */
 export function GroupLeaderTable({ holders, onOpen }: GroupLeaderTableProps) {
+  const resize = useColumnResize({
+    columnIds: COLUMNS.map((column) => column.key),
+    storageKey: 'boaz_table_columns:group-leaders',
+  });
   return (
     <div className={TABLE_BOX}>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] table-fixed border-collapse text-sm">
+      {/* 표를 화면 높이에 맞추고 머리 줄은 위에 고정한다. */}
+      <ScrollTableBox reservedPx={ACCOUNT_TABLE_RESERVED_PX.plain}>
+        <table
+          className="w-full min-w-[760px] table-fixed border-collapse text-sm"
+          style={resize.tableStyle}
+        >
           <colgroup>
             {COLUMNS.map((column) => (
-              <col key={column.key} style={{ width: `${(column.share / TOTAL_SHARE) * 100}%` }} />
+              <col
+                key={column.key}
+                style={{
+                  width: resize.widthOf(column.key) ?? `${(column.share / TOTAL_SHARE) * 100}%`,
+                }}
+              />
             ))}
           </colgroup>
           <thead className="select-none">
             <tr className="h-11 divide-x divide-slate-200 border-b border-slate-200">
               {COLUMNS.map((column) => (
-                <th key={column.key} className={TH_CLASS}>
-                  {column.label}
-                </th>
+                <ResizableTh
+                  key={column.key}
+                  resize={resize}
+                  columnId={column.key}
+                  label={column.label}
+                  className={TH_CLASS}
+                />
               ))}
             </tr>
           </thead>
           {holders.length === 0 ? (
             <tbody>
               <tr>
-                <td colSpan={COLUMNS.length} className="py-10 text-center text-sm text-[#4b4d52]">
-                  그룹을 맡은 사람이 없습니다.
+                <td colSpan={COLUMNS.length}>
+                  <EmptyState variant="table" title="그룹을 맡은 사람이 없습니다." />
                 </td>
               </tr>
             </tbody>
@@ -66,7 +90,7 @@ export function GroupLeaderTable({ holders, onOpen }: GroupLeaderTableProps) {
             holders.map((holder) => <HolderRows key={holder.key} holder={holder} onOpen={onOpen} />)
           )}
         </table>
-      </div>
+      </ScrollTableBox>
     </div>
   );
 }
@@ -99,7 +123,7 @@ function HolderRows({
         >
           {rowIndex === 0 && (
             <>
-              <td rowSpan={rowCount} className={`${TD_CLASS} font-semibold`}>
+              <FadeTd rowSpan={rowCount} className={`${TD_CLASS} font-semibold`}>
                 <button
                   type="button"
                   onClick={() => onOpen(holder)}
@@ -107,13 +131,13 @@ function HolderRows({
                 >
                   {holder.name}
                 </button>
-              </td>
-              <td rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER}`}>
+              </FadeTd>
+              <FadeTd rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER}`}>
                 {holder.term ? `${holder.term}기` : EMPTY}
-              </td>
-              <td rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER}`}>
+              </FadeTd>
+              <FadeTd rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER}`}>
                 {trackLabelOf(holder.track, holder.term) ?? EMPTY}
-              </td>
+              </FadeTd>
               <td rowSpan={rowCount} className={`${MULTI_CELL} ${CELL_BORDER}`}>
                 {holder.hostLogins.length > 0 ? (
                   <span className="flex flex-wrap justify-center gap-x-2 gap-y-1">
@@ -127,9 +151,9 @@ function HolderRows({
                   <span>{EMPTY}</span>
                 )}
               </td>
-              <td rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER}`}>
+              <FadeTd rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER}`}>
                 {holder.adminAccount?.teamName ?? <span>{EMPTY}</span>}
-              </td>
+              </FadeTd>
             </>
           )}
           <GroupCell names={advNames} rowIndex={rowIndex} rowCount={rowCount} />
@@ -161,8 +185,8 @@ function GroupCell({
   if (rowIndex > lastIndex) return null;
   const rowSpan = rowIndex === lastIndex ? rowCount - lastIndex : 1;
   return (
-    <td rowSpan={rowSpan} className={`${TD_CLASS} ${CELL_BORDER}`}>
+    <FadeTd rowSpan={rowSpan} className={`${TD_CLASS} ${CELL_BORDER}`}>
       {names[rowIndex] ?? <span>{EMPTY}</span>}
-    </td>
+    </FadeTd>
   );
 }

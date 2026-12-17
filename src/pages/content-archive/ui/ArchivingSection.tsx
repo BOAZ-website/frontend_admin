@@ -9,13 +9,14 @@ import type {
   ArchiveTrack,
 } from '@/entities/archive/model/types';
 import { useLoaded } from '@/shared/lib/useLoaded';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { CreateButton } from '@/shared/ui/CreateButton';
-import { DataLoadFailedNotice } from '@/shared/ui/DataLoadFailedNotice';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { Pagination } from '@/shared/ui/Pagination';
-import { TABLE_BOX } from '@/shared/ui/systemStyles';
-import { Toast, type ToastMessage } from '@/shared/ui/Toast';
+import { TABLE_BOX } from '@/shared/ui/table/tableStyles';
+import { useToast } from '@/shared/ui/useToast';
 
 import { ARCHIVE_TYPES, TRACK_FILTER_OPTIONS, type ArchiveType } from '../model/archiveForm';
 import { ArchiveCard } from './ArchiveCard';
@@ -50,9 +51,17 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
   const [editor, setEditor] = useState<EditorState>(null);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const { showToast, closeToast, toastNode } = useToast();
   const [shownType, setShownType] = useState(type);
   const [shown, setShown] = useState<ArchivePage | null>(null);
+
+  const hasFilters = track !== 'ALL' || term !== ALL_TERMS || keyword.trim() !== '';
+  function resetFilters() {
+    setTrack('ALL');
+    setTerm(ALL_TERMS);
+    setKeyword('');
+    setPage(1);
+  }
 
   // 종류를 바꾸면 화면을 다시 만들지 않고 조건만 되돌린다. 다시 만들면 카드가 한 번 비어 깜빡인다.
   if (type !== shownType) {
@@ -80,7 +89,8 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
   ];
   // 새 목록이 올 때까지 이전 목록을 둔다(시스템 화면 표와 같다).
   if (archives.data && archives.data !== shown) setShown(archives.data);
-  const result = archives.data ?? shown;
+  // 읽기에 실패했으면 이전 목록을 두지 않고 실패 안내만 보인다.
+  const result = archives.error ? null : (archives.data ?? shown);
   const totalPages = Math.max(1, result?.total_pages ?? 1);
 
   // 마지막 쪽의 마지막 항목을 지워 쪽이 줄었으면 마지막 쪽으로 옮긴다.
@@ -96,13 +106,13 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
 
   /** 다른 항목을 열면 앞 저장 알림을 지운다. 남아 있으면 지금 연 항목이 저장된 것처럼 읽힌다. */
   function openEditor(item: ArchiveItem | null) {
-    setToast(null);
+    closeToast();
     setEditor({ item });
   }
 
   function handleEditorDone(message: string) {
     setEditor(null);
-    setToast({ id: Date.now(), message, tone: 'success' });
+    showToast(message);
     archives.reload();
     terms.reload();
   }
@@ -165,12 +175,27 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
           </button>
         </p>
       )}
-      {archives.error && <DataLoadFailedNotice onRetry={archives.reload} />}
+      {archives.error && (
+        <LoadFailureNotice
+          error={archives.error}
+          onRetry={archives.reload}
+          isRetrying={archives.isLoading}
+          title="자료를 불러오지 못했습니다."
+        />
+      )}
 
       {result?.posts.length === 0 ? (
-        <p className={`${TABLE_BOX} py-12 text-center text-sm text-[#4b4d52]`}>
-          조건에 맞는 아카이빙 항목이 없습니다.
-        </p>
+        <div className={TABLE_BOX}>
+          {hasFilters ? (
+            <EmptyState
+              variant="filtered"
+              title="조건에 맞는 아카이빙 항목이 없습니다."
+              onReset={resetFilters}
+            />
+          ) : (
+            <EmptyState variant="table" title="등록된 아카이빙 항목이 없습니다." />
+          )}
+        </div>
       ) : (
         <ul
           aria-busy={archives.isLoading}
@@ -199,7 +224,7 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
         />
       )}
 
-      <Toast toast={toast} onClose={() => setToast(null)} />
+      {toastNode}
     </div>
   );
 }

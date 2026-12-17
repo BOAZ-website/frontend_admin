@@ -117,6 +117,6 @@ test('writes need CONTENT_WRITE', async () => {
   expectApiError(
     () => call('PUT', `/api/v1/admin/curriculums/${id}`, { curriculum_steps: [STEP] }),
     403,
-    'FORBIDDEN',
+    'ACCESS_DENIED',
   );
 });

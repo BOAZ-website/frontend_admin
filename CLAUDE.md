@@ -74,7 +74,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 이 저장소에만 있는 규칙이다. 공통 규칙은 위 "작업별로 먼저 읽을 playbook 문서"를 따른다.
 
-- 커밋: `type: 설명 (#이슈번호)`(type은 feat fix docs style refactor test chore ci build perf revert), 훅 없음
+- 커밋: `type: 설명 (#이슈번호)`(type은 feat fix docs style refactor test chore ci build perf revert, 소문자만), lefthook `commit-msg` 훅 있음(`scripts/check-commit-msg.mjs`)
 - PR 저장소별 확인: lint·format·check-types·build 4종 통과, UI 변경 시 전후 화면
 - 이 저장소 고유 규칙은 이 절 말고도 아래 "브랜치 관례"(리뷰 반영·`dev` 반영·사용자 확인이 필요한 작업, 이슈·PR 제목의 작업 이름)와 "작성 관례"(WBS 진행 현황표 갱신) 절에 있다. 작업 전에 함께 읽는다
 
@@ -82,7 +82,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 BOAZ 빅데이터 동아리 관리자 콘솔(`admin.bigdataboaz.com`)의 프론트엔드입니다. Figma Make로 생성된 코드 번들에서 출발했고, 2026-10-31 기준 **백엔드가 연결되지 않은 UI 프로토타입**입니다.
 
-화면은 API 함수(`src/entities/*/api/*Api.ts`)로 데이터를 요청하고, API 함수는 `src/shared/api/client.ts`를 거칩니다. 서버 주소(`VITE_API_BASE_URL`)가 없으면 임시 API(`src/shared/api/mock/`)가 백엔드와 같은 경로(`/api/v1/...`)로 응답합니다. 임시 API는 브라우저 안에서 도는 SQLite(sql.js) 임시 DB를 읽고 씁니다. 스키마는 `db/schema.sql`, 초기 데이터는 `db/seed.sql`입니다.
+화면은 API 함수(`src/entities/*/api/*Api.ts`)로 데이터를 요청하고, API 함수는 `src/shared/api/client.ts`를 거칩니다. 개발 모드이고 서버 주소(`VITE_API_BASE_URL`)가 없으면 MSW를 거쳐 임시 API(`src/shared/api/mock/`)가 백엔드와 같은 경로(`/api/v1/...`)로 응답합니다. 임시 API는 브라우저 안에서 도는 SQLite(sql.js) 임시 DB를 읽고 씁니다. 스키마는 `db/schema.sql`, 초기 데이터는 `db/seed.sql`입니다.
 
 로그인 상태, 마지막으로 연 화면, 사이드바 펼침 상태 같은 일부 설정은 localStorage에 저장됩니다.
 
@@ -104,6 +104,8 @@ npx tsx --test tests/*.test.ts  # 테스트 (node:test)
 
 - ESLint(`eslint.config.js`), Prettier(`.prettierrc.json`), 타입 체크, 빌드: `main`·`dev` 대상 PR에서 CI가 실행합니다(`lint.yml`, `format-check.yml`, `typecheck.yml`, `build-check.yml`). Node 버전은 `.nvmrc`를 따릅니다.
 - 테스트: `tests/*.test.ts`에 `node:test`와 `node:assert/strict`로 작성합니다. 임시 API 라우트, 임시 DB 함수, `model/`의 계산 함수를 검사합니다. **CI가 테스트를 실행하지 않으므로** PR 전에 로컬에서 실행합니다. 화면(컴포넌트) 테스트 도구는 없습니다.
+
+`lefthook`은 `commit-msg` 훅으로 커밋 메시지만 검사합니다(`lefthook.yml`, `scripts/check-commit-msg.mjs`, `npm ci` 때 `prepare`로 설치).
 
 ## 아키텍처
 

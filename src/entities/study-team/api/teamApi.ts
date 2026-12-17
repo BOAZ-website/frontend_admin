@@ -28,6 +28,15 @@ export function fetchTeams(group: TeamGroup, query: TeamListQuery = {}): Promise
   return api.get(withQuery(TEAM_API_PATHS[group], { ...query }));
 }
 
+/** 팀 상세: 팀원과 주차별 출결 상태·사진·PDF·제출 여부. weekNum을 주면 그 주차만. */
+export function fetchTeamDetail(
+  group: TeamGroup,
+  teamId: string,
+  weekNum?: number,
+): Promise<TeamDetailResponse> {
+  return api.get(withQuery(teamPath(group, teamId), { weekNum }));
+}
+
 /** 스터디 생성(유형·부문·팀장·팀원 + 1~8주차 미정 출결 + 주차 날짜). */
 export function createStudy(request: CreateStudyRequest): Promise<TeamDetailResponse> {
   return api.post(TEAM_API_PATHS.STUDY, request);

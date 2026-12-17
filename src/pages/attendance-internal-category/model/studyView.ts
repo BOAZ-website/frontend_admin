@@ -1,3 +1,6 @@
+import type { StudySheet } from '@/entities/attendance/api/studyAttendanceApi';
+import { sessionKey } from '@/entities/attendance/model/lib';
+import type { AttendanceState } from '@/entities/attendance/model/types';
 import { studyDisplayName } from '@/entities/study-team/model/db';
 import type { Member, StudyTeamInfo } from '@/entities/study-team/model/types';
 
@@ -28,6 +31,7 @@ export function buildStudyView(
       memberCount: members.length,
       studyKind: team.studyKind ?? 'GENERAL',
       track: team.track,
+      plannedSessions: team.plannedSessions,
       termPeriod: team.studyType === '방학 스터디' ? 'VACATION' : 'SEMESTER',
     };
   });
@@ -47,4 +51,38 @@ export function buildStudyView(
   );
 
   return { teams: metaTeams, attendees };
+}
+
+export function buildStudyAttendance(
+  sheet: Pick<StudySheet, 'rounds'>,
+  groupId: number,
+): AttendanceState {
+  return Object.fromEntries(
+    sheet.rounds.map((round) => {
+      const cells = round.cells.map((cell) => {
+        const suffix =
+          cell.study_row === 'MENMEN' ? ':멘멘' : cell.study_row === 'CHINBA' ? ':친바' : '';
+        return { ...cell, key: `${cell.enrollment_id}${suffix}` };
+      });
+      return [
+        sessionKey(`w${round.round_no}`, 'study', String(groupId)),
+        {
+          statuses: Object.fromEntries(
+            cells.map((cell) => [
+              cell.key,
+              cell.effective_status === 'PRESENT'
+                ? 'present'
+                : cell.effective_status === 'ABSENT_STUDY'
+                  ? 'absent'
+                  : 'unmarked',
+            ]),
+          ),
+          memos: Object.fromEntries(cells.map((cell) => [cell.key, cell.reason ?? ''])),
+          photo: null,
+          submitted: round.display_status === 'CONFIRMED',
+          submittedAt: null,
+        },
+      ];
+    }),
+  );
 }

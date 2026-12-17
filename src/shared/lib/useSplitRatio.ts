@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 
-/** 왼쪽 목록이 차지하는 비율(%). 출결(BASE·ADV·스터디) 분할 화면과 같은 값이다. */
-const SPLIT_RATIO = { initial: 23, min: 15, max: 65 } as const;
+/** 왼쪽 목록이 차지하는 비율(%). */
+const SPLIT_RATIO = { initial: 23, max: 65 } as const;
+/** 왼쪽 목록의 최소 너비(px). 짧은 이름과 아이콘 하나가 들어가는 크기까지 줄여 오른쪽 자리를 넓힌다. */
+const LIST_MIN_WIDTH_PX = 120;
+/** 오른쪽 패널에 남길 최소 너비(px). 목록을 끝까지 넓혀도 패널이 화면 밖으로 밀리지 않는다. */
+const PANEL_MIN_WIDTH_PX = 340;
 
 /**
- * 목록 | 상세 분할 화면의 왼쪽 비율. 가운데 막대를 끄는 동안 마우스 위치로 비율을 다시 잡는다.
- * 출결 분할 화면(InternalCategoryAttendancePage)의 드래그 처리와 같다.
+ * 목록 | 상세 분할 화면의 너비. 가운데 손잡이(SplitDivider)를 끄는 동안 마우스 위치로 왼쪽 비율을 다시 잡는다.
+ * 목록에는 listStyle을 주고, 오른쪽 패널은 `min-w-0 flex-1`로 남는 너비를 채운다.
  */
-export function useSplitRatio() {
+export function useSplitRatio(initialRatio: number = SPLIT_RATIO.initial) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [splitRatio, setSplitRatio] = useState<number>(SPLIT_RATIO.initial);
+  const [splitRatio, setSplitRatio] = useState<number>(initialRatio);
   const [isDragging, setIsDragging] = useState(false);
 
   useEffect(() => {
@@ -20,7 +24,7 @@ export function useSplitRatio() {
       if (!rect) return;
       const clientX = 'touches' in event ? event.touches[0].clientX : event.clientX;
       const ratio = ((clientX - rect.left) / rect.width) * 100;
-      setSplitRatio(Math.min(Math.max(ratio, SPLIT_RATIO.min), SPLIT_RATIO.max));
+      setSplitRatio(Math.min(Math.max(ratio, 0), SPLIT_RATIO.max));
     };
     const handlePointerUp = () => setIsDragging(false);
 
@@ -40,5 +44,13 @@ export function useSplitRatio() {
     };
   }, [isDragging]);
 
-  return { containerRef, splitRatio, isDragging, startDragging: () => setIsDragging(true) };
+  return {
+    containerRef,
+    listStyle: {
+      width: `${splitRatio}%`,
+      minWidth: LIST_MIN_WIDTH_PX,
+      maxWidth: `calc(100% - ${PANEL_MIN_WIDTH_PX}px)`,
+    },
+    divider: { isDragging, onDragStart: () => setIsDragging(true) },
+  };
 }

@@ -1,12 +1,20 @@
 import { Fragment, type ReactNode } from 'react';
 import { KeyRound, ShieldCheck } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { TEAMS_WITHOUT_LEAD } from '@/entities/admin-account/model/teams';
 import type { AdminAccount } from '@/entities/admin-account/model/types';
 import { trackLabelOf } from '@/entities/track/model/track';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { Tooltip } from '@/shared/ui/Tooltip';
-import { ICON_BTN, ID_CHIP, TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/systemStyles';
+import { ICON_BTN, ID_CHIP } from '@/shared/ui/systemStyles';
+import { FadeTd } from '@/shared/ui/table/FadeTd';
+import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
+import { ResizableTh } from '@/shared/ui/table/ResizableTh';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
+import { ACCOUNT_TABLE_RESERVED_PX } from './accountTableLayout';
 
 /**
  * 운영진 행의 관리 버튼(비밀번호 재설정·삭제)을 쓸 수 없는 사유. null이면 쓸 수 있다.
@@ -103,28 +111,41 @@ export function OperatorRosterTable({
   onResetPassword,
   onDelete,
 }: OperatorRosterTableProps) {
+  const resize = useColumnResize({
+    columnIds: COLUMNS.map((column) => column.label),
+    storageKey: 'boaz_table_columns:operator-roster',
+  });
   if (teamGroups.length === 0) {
-    return <p className="py-8 text-center text-sm text-[#4b4d52]">운영진 계정이 없습니다.</p>;
+    return <EmptyState variant="first" title="등록된 운영진 계정이 없습니다." />;
   }
 
   return (
     <div className={TABLE_BOX}>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] table-fixed border-collapse text-sm">
+      {/* 표를 화면 높이에 맞추고 머리 줄은 위에 고정한다. */}
+      <ScrollTableBox reservedPx={ACCOUNT_TABLE_RESERVED_PX.withFilter}>
+        <table
+          className="w-full min-w-[760px] table-fixed border-collapse text-sm"
+          style={resize.tableStyle}
+        >
           <colgroup>
             {COLUMNS.map((column) => (
-              <col key={column.label} className={column.width} />
+              <col
+                key={column.label}
+                className={column.width}
+                style={{ width: resize.widthOf(column.label) }}
+              />
             ))}
           </colgroup>
           <thead className="select-none">
             <tr className="h-12 divide-x divide-slate-200 border-b border-slate-200">
               {COLUMNS.map((column) => (
-                <th
+                <ResizableTh
                   key={column.label}
+                  resize={resize}
+                  columnId={column.label}
+                  label={column.label}
                   className={`${TH_CLASS} ${column.label === '팀' ? DIVIDER_RIGHT : ''}`}
-                >
-                  {column.label}
-                </th>
+                />
               ))}
             </tr>
           </thead>
@@ -156,8 +177,10 @@ export function OperatorRosterTable({
                             {teamName}
                           </th>
                         )}
-                        <td className={`${TD_CLASS}`}>{seat.label}</td>
-                        <td className={`${TD_CLASS} font-semibold`}>
+                        <FadeTd className={`${TD_CLASS}`}>
+                          <FadeOverflowText text={seat.label} />
+                        </FadeTd>
+                        <FadeTd className={`${TD_CLASS} font-semibold`}>
                           <button
                             type="button"
                             onClick={() => onPermissions(account)}
@@ -166,15 +189,17 @@ export function OperatorRosterTable({
                           >
                             {account.name}
                           </button>
-                        </td>
-                        <td className={`${TD_CLASS} tabular-nums`}>{account.term}기</td>
-                        <td className={`${TD_CLASS}`}>
-                          {trackLabelOf(account.track, account.term) ?? '-'}
-                        </td>
-                        <td className={TD_CLASS}>
+                        </FadeTd>
+                        <FadeTd className={`${TD_CLASS} tabular-nums`}>{account.term}기</FadeTd>
+                        <FadeTd className={`${TD_CLASS}`}>
+                          <FadeOverflowText
+                            text={trackLabelOf(account.track, account.term) ?? '-'}
+                          />
+                        </FadeTd>
+                        <FadeTd className={TD_CLASS}>
                           <span className={ID_CHIP}>{account.username}</span>
-                        </td>
-                        <td className={TD_CLASS}>
+                        </FadeTd>
+                        <FadeTd className={TD_CLASS}>
                           <div className="flex items-center justify-center gap-1">
                             <IconAction
                               label="권한"
@@ -200,7 +225,7 @@ export function OperatorRosterTable({
                               <TrashIcon size={14} aria-hidden="true" />
                             </IconAction>
                           </div>
-                        </td>
+                        </FadeTd>
                       </tr>
                     );
                   })}
@@ -209,7 +234,7 @@ export function OperatorRosterTable({
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollTableBox>
     </div>
   );
 }

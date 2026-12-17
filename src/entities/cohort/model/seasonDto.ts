@@ -45,9 +45,17 @@ export interface FirstWeeks {
 }
 
 export interface AdvLeaderEntryWeek extends WeekRef {
-  activity_week_no: number;
   start_date: string;
   end_date: string;
+}
+
+export type DayOfWeekValue =
+  'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
+
+/** BASE 트랙별 세션 요일. */
+export interface BaseWeekday {
+  track: Track;
+  day_of_week: DayOfWeekValue;
 }
 
 export interface RosterSummaryItem {
@@ -70,7 +78,11 @@ export interface SeasonDetail {
   adv_start_on: string;
   vacation_study_start_on: string;
   semester_study_start_on: string;
+  base_weekdays: BaseWeekday[];
   first_weeks: FirstWeeks;
+  /** ADV 팀장 입력 시작 주차를 ADV 활동 주차 번호(휴강 주 제외)로 센 값. 팀장 입력을 닫았으면 null. */
+  adv_leader_entry_from_week_no: number | null;
+  /** 위 번호가 가리키는 공통 주차. */
   adv_leader_entry_from_week: AdvLeaderEntryWeek | null;
   score_rule_set: { id: number; name: string };
   periods: {
@@ -86,8 +98,6 @@ export interface SeasonDetail {
     week_no: number;
     period_type: PeriodTypeValue;
     period_week_no: number;
-    base_week_no: number | null;
-    adv_week_no: number | null;
     start_date: string;
     end_date: string;
   }[];
@@ -113,6 +123,8 @@ export interface CreateSeasonRequest {
   vacation_study_start_on: string;
   semester_study_start_on: string;
   void_week_nos?: number[];
+  /** BASE 부문별 활동 요일. 세 부문을 한 번씩(필수). */
+  base_weekdays: BaseWeekday[];
 }
 
 /** ATT-03 응답. */
@@ -123,7 +135,7 @@ export interface CreateSeasonResult {
   half: HalfValue;
   status: 'DRAFT';
   total_week_count: number;
-  void_weeks: Omit<SeasonDetail['void_weeks'][number], 'base_week_no' | 'adv_week_no'>[];
+  void_weeks: SeasonDetail['void_weeks'];
   first_weeks: FirstWeeks;
   adv_leader_entry_from_week: AdvLeaderEntryWeek | null;
   roster_summary: RosterSummaryItem[];
@@ -175,9 +187,12 @@ export interface UpdateSeasonRequest {
   adv_start_on?: string;
   vacation_study_start_on?: string;
   semester_study_start_on?: string;
-  adv_leader_entry_from_week_id?: number | null;
+  /** ADV 활동 주차 번호(휴강을 건너뛴 번호). null이면 팀장 입력을 닫는다(ATT-04). */
+  adv_leader_entry_from_week_no?: number | null;
   score_rule_set_id?: number;
   periods?: PeriodInput[];
+  /** BASE 부문별 활동 요일. 보내면 세 부문을 모두 보내고 통째로 바꾼다. */
+  base_weekdays?: BaseWeekday[];
 }
 
 /** ATT-08 주차 한 줄. */
@@ -281,9 +296,10 @@ export interface Enrollment {
   member_status: MemberStatusValue;
   season_role: SeasonRoleValue;
   menmen_joined: boolean;
-  chinba_joined: boolean;
   parallel_track: Track | null;
   is_parallel_completed: boolean | null;
+  /** 이 반기에 출결 기록이 있는지. 있으면 명단에서 뺄 수 없다(ATT-22 409 ENROLLMENT_IN_USE). 협의 중인 필드. */
+  has_attendance: boolean;
   note: string | null;
   groups: {
     group_id: string;
@@ -300,4 +316,22 @@ export interface EnrollmentList {
   summary: RosterSummaryItem[];
   total_count: number;
   enrollments: Enrollment[];
+}
+
+/** ATT-19 요청. */
+export interface CreateEnrollmentRequest {
+  member_id: string;
+  season_role: SeasonRoleValue;
+  menmen_joined?: boolean;
+  parallel_track?: Track | null;
+  note?: string | null;
+}
+
+/** ATT-21 요청. version 말고는 보낸 칸만 바꾼다. */
+export interface UpdateEnrollmentRequest {
+  version: number;
+  season_role?: SeasonRoleValue;
+  menmen_joined?: boolean;
+  parallel_track?: Track | null;
+  note?: string | null;
 }

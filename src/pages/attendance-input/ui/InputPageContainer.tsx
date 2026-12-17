@@ -1,9 +1,10 @@
 import type { ComponentProps } from 'react';
 
-import { PageLoadingState } from '@/widgets/page-loading/ui/PageLoadingState';
+import { PageLoadingState } from '@/shared/ui/status/PageLoadingState';
 
 import { useInputPageData } from '../model/useInputPageData';
 import { InputPage } from './InputPage';
+import { StudyInputPage } from './StudyInputPage';
 
 type PageProps = ComponentProps<typeof InputPage>;
 
@@ -17,19 +18,42 @@ type ContainerProps = Pick<
   | 'currentWeekNum'
   | 'currentPeriod'
   | 'advLeaderEntryFromWeek'
-  | 'currentCohort'
 > & {
+  /** 앱이 함께 넘기는 기수. 지금은 두 탭 모두 쓰지 않는다. */
+  currentCohort?: number | null;
   /** 제출·삭제한 뒤 아직 API로 옮기지 않은 다른 화면 데이터도 다시 읽게 한다. */
   onDataChanged?: () => void;
+  canWriteStudyEntry?: boolean;
 };
 
 /**
  * 스터디·ADV 출결 입력 탭. 탭을 열면 팀·팀원·출결을 API로 읽어 표를 그리고,
  * 제출(출결·비고·사진·PDF)과 팀원 삭제를 API로 처리한다.
  */
-export function InputPageContainer({ onDataChanged, ...pageProps }: ContainerProps) {
-  const isAdv = pageProps.pageTitle?.includes('ADV') ?? false;
-  const data = useInputPageData(isAdv, onDataChanged);
+export function InputPageContainer({
+  canWriteStudyEntry = false,
+  onDataChanged,
+  ...pageProps
+}: ContainerProps) {
+  if (pageProps.pageTitle?.includes('ADV')) {
+    return <AdvInputPageContainer {...pageProps} onDataChanged={onDataChanged} />;
+  }
+  return (
+    <StudyInputPage
+      title={pageProps.pageTitle || '스터디 출결 입력'}
+      canWrite={canWriteStudyEntry}
+      isHost={pageProps.currentRole === 'HOST'}
+      currentPeriod={pageProps.currentPeriod ?? null}
+      onDataChanged={onDataChanged}
+    />
+  );
+}
+
+function AdvInputPageContainer({
+  onDataChanged,
+  ...pageProps
+}: Omit<ContainerProps, 'canWriteStudyEntry'>) {
+  const data = useInputPageData(onDataChanged);
 
   if (data.status !== 'ready') {
     return (
@@ -43,6 +67,7 @@ export function InputPageContainer({ onDataChanged, ...pageProps }: ContainerPro
           </div>
         }
         error={data.status === 'error' ? data.error : null}
+        onRetry={data.retry}
         loadingMessage="출결 정보를 불러오는 중입니다."
         errorMessage="출결 정보를 불러오지 못했습니다."
       />
@@ -54,8 +79,7 @@ export function InputPageContainer({ onDataChanged, ...pageProps }: ContainerPro
       {...pageProps}
       attendance={data.attendance}
       setAttendance={data.setAttendance}
-      advTeams={isAdv ? data.teams : []}
-      studyTeams={isAdv ? [] : data.teams}
+      advTeams={data.teams}
       membersMap={data.membersMap}
       onSubmitWeek={data.submitWeek}
     />

@@ -16,15 +16,12 @@ import { queryAll } from '@/shared/db/createDatabase';
 import { groupStates } from '../groupState';
 import { notFound } from '../queries';
 import { ApiError, type MockRoute } from '../router';
-import { readBody, requiredString } from '../validate';
+import { readBody, requiredNewPassword, requiredString } from '../validate';
 import { requireAny } from './adminAccountRoutes';
 import { requireUnusedLoginUsername } from './authRoutes';
 
 /** HOST 계정의 기본 권한 세트를 정하는 운영진 자리 이름(설계 3.2: role = HOST, team_name = 그룹리더). */
 const HOST_TEAM_NAME = '그룹리더';
-/** 아이디 형식: 4~20자, 영문 소문자·숫자·밑줄(설계 3.2 발급 검증, 운영진 계정과 같은 규칙). */
-const USERNAME_PATTERN = /^[a-z0-9_]{4,20}$/;
-
 const conflict = (code: string, message: string) => new ApiError(409, code, message);
 
 /** 진행 중인 그룹(ADV 팀·스터디) id. 그룹 계정 관리 표와 발급 대상이 이 그룹만 다룬다(설계 2.1·3.2). */
@@ -71,23 +68,13 @@ export const hostRoutes: MockRoute[] = [
     method: 'POST',
     pattern: '/api/v1/hosts',
     summary:
-      'HOST 계정 발급 { teamId, username, password }. 계정 주인은 그 팀의 현재 팀장이다. 아이디 형식 400, 진행 중이 아닌 그룹·팀장 없음·아이디 중복·탈퇴 회원·이미 계정이 있는 회원 409',
+      'HOST 계정 발급 { teamId, username, password }. 계정 주인은 그 팀의 현재 팀장이다. 비밀번호 규칙 400, 진행 중이 아닌 그룹·팀장 없음·아이디 중복·탈퇴 회원·이미 계정이 있는 회원 409',
     handler: ({ db, body }): HostIssueResponse => {
       const actor = requireAny(db, 'HOST_ACCOUNT_WRITE');
       const input = readBody(body);
       const userId = leaderOfIssuableTeam(db, requiredString(input, 'teamId'));
       const username = requiredString(input, 'username').trim();
-      const password = requiredString(input, 'password');
-      if (!USERNAME_PATTERN.test(username)) {
-        throw new ApiError(
-          400,
-          'INVALID_INPUT_VALUE',
-          '아이디는 4~20자의 영문 소문자, 숫자, 밑줄(_)만 쓸 수 있습니다.',
-        );
-      }
-      if (!password.trim()) {
-        throw new ApiError(400, 'INVALID_INPUT_VALUE', '초기 비밀번호를 입력해 주세요.');
-      }
+      const password = requiredNewPassword(input, 'password');
       requireUnusedLoginUsername(db, username);
       if (isWithdrawn(db, userId)) {
         throw conflict('MEMBER_WITHDRAWN', '탈퇴한 동아리원에게는 계정을 발급할 수 없습니다.');

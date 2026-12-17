@@ -1,8 +1,8 @@
 /**
  * 화면이 백엔드 API를 호출할 때 쓰는 클라이언트. 화면은 이 파일의 api·ApiError만 가져다 쓴다.
  *   · VITE_API_BASE_URL이 있으면 그 서버로 fetch 요청을 보낸다.
- *   · 없으면 브라우저 안의 임시 API(mock/, 임시 DB)가 같은 경로로 응답한다.
- * 백엔드 연동이 끝나면 mock/ 폴더와 아래 임시 API 분기만 지우면 되고, 화면 코드는 바꾸지 않는다.
+ *   · 개발 모드이고 주소가 없으면 MSW가 같은 출처의 요청을 임시 API로 넘긴다.
+ * 운영 빌드에는 임시 API를 포함하지 않는다.
  */
 import { ApiError, type HttpMethod } from './apiError';
 
@@ -20,8 +20,13 @@ interface ApiRequest {
 }
 
 function apiBaseUrl(): string | undefined {
-  const value = import.meta.env?.VITE_API_BASE_URL as string | undefined;
+  const value = import.meta.env.VITE_API_BASE_URL;
   return value ? value.replace(/\/+$/, '') : undefined;
+}
+
+/** 개발 모드이고 서버 주소가 없으면 MSW가 요청을 받아 임시 API로 넘긴다. 운영 빌드에서는 항상 false. */
+export function shouldUseMockApi(): boolean {
+  return import.meta.env.DEV && !apiBaseUrl();
 }
 
 /** 서버 오류 응답 본문에서 오류 코드와 문구를 읽는다. 형식이 다르면 상태 코드로 기본 문구를 만든다. */
@@ -77,24 +82,32 @@ async function requestServer<T>(baseUrl: string, { method, path, body }: ApiRequ
   if (!response.ok) throw await toApiError(response);
   if (response.status === 204) return undefined as T;
   const text = await response.text();
-  return (text ? JSON.parse(text) : undefined) as T;
+  try {
+    return (text ? JSON.parse(text) : undefined) as T;
+  } catch {
+    throw new ApiError(response.status, 'HTTP_ERROR', '서버 응답 형식이 올바르지 않습니다.');
+  }
+}
+
+/** 임시 API를 다시 켜는 동안 요청을 붙잡아 두는 약속. 켜지기 전 요청이 개발 서버로 새어 404가 나지 않게 한다. */
+let mockApiReady: Promise<unknown> = Promise.resolve();
+
+/** 임시 API가 다시 켜질 때까지(실패해도) 새 요청을 기다리게 한다. 임시 API 쪽(`mock/browser.ts`)만 부른다. */
+export function holdMockRequests(ready: Promise<unknown>): void {
+  mockApiReady = ready.catch(() => undefined);
 }
 
 async function apiRequest<T = unknown>(request: ApiRequest): Promise<T> {
   const baseUrl = apiBaseUrl();
-  if (baseUrl) return requestServer<T>(baseUrl, request);
-
-  // 운영 빌드에서 서버 주소가 빠지면 임시 DB에만 저장하고 성공처럼 보이므로, 임시 API를 쓰겠다고 적은 경우만 허용한다.
-  if (import.meta.env?.PROD && import.meta.env?.VITE_ALLOW_MOCK_API !== 'true') {
+  if (!baseUrl && !shouldUseMockApi()) {
     throw new ApiError(
       0,
-      'API_NOT_CONFIGURED',
-      '서버 주소가 설정되지 않아 요청을 보낼 수 없습니다. 관리자에게 알려 주세요.',
+      'NETWORK_ERROR',
+      '서버 주소가 설정되지 않아 요청을 보낼 수 없습니다. 서비스운영팀에 문의해 주세요.',
     );
   }
-  // 임시 API. 서버 주소가 있으면 이 모듈은 불러오지 않는다.
-  const { mockRequest } = await import('./mock/mockTransport');
-  return mockRequest<T>(request.method, request.path, request.body);
+  if (!baseUrl) await mockApiReady;
+  return requestServer<T>(baseUrl ?? '', request);
 }
 
 /** 경로에 쿼리 문자열을 붙인다. undefined·null·빈 문자열 값은 뺀다. */
@@ -115,5 +128,5 @@ export const api = {
   post: <T>(path: string, body?: unknown) => apiRequest<T>({ method: 'POST', path, body }),
   put: <T>(path: string, body?: unknown) => apiRequest<T>({ method: 'PUT', path, body }),
   patch: <T>(path: string, body?: unknown) => apiRequest<T>({ method: 'PATCH', path, body }),
-  delete: <T>(path: string) => apiRequest<T>({ method: 'DELETE', path }),
+  delete: <T>(path: string, body?: unknown) => apiRequest<T>({ method: 'DELETE', path, body }),
 };

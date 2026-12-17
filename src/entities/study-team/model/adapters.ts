@@ -27,6 +27,7 @@ export function toStudyTeamInfo(team: TeamDto): StudyTeamInfo {
     track: team.track,
     description: team.description,
     createdAt: team.createdAt,
+    plannedSessions: team.plannedSessions,
     cohort: team.cohort,
   };
 }

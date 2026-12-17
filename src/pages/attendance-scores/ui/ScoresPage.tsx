@@ -1,27 +1,31 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Download, RefreshCw, Search, Star } from 'lucide-react';
+import { readStorage, writeStorage } from '@/shared/lib/storage';
+import { useMemo, useState } from 'react';
+import { Download } from 'lucide-react';
 
 import { fetchScoreSheet } from '@/entities/attendance/api/attendanceApi';
-import { fetchActiveAttendanceTerms } from '@/entities/attendance/api/termsApi';
 import type { ScoreSheetMemberDto, ScoreSheetResponse } from '@/entities/attendance/model/dto';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
+import { FilterDropdown } from '@/shared/ui/FilterDropdown';
+import { SearchInput } from '@/shared/ui/SearchInput';
 import { Tooltip } from '@/shared/ui/Tooltip';
-import { type UnderlineTabItem, UnderlineTabs } from '@/shared/ui/tabs/UnderlineTabs';
-import { withoutKeys } from '@/shared/lib/object';
+import { ResizableTh } from '@/shared/ui/table/ResizableTh';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
+import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
+import { cohortsOf } from '@/entities/cohort/model/lib';
+import { fetchSemesterWeeks } from '@/entities/cohort/api/semesterApi';
+import type { SemesterDto, SemesterWeekDto } from '@/entities/cohort/model/dto';
+import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
+import { useLoaded } from '@/shared/lib/useLoaded';
 import { getTrackFilterLabel, trackLabelOf, type Track } from '@/entities/track/model/track';
 
 /** CSV 저장을 아직 할 수 없는 이유. 저장 버튼에 마우스를 올리면 보인다. */
 const CSV_BLOCKED_REASON = '활동 점수가 아직 연결되지 않아 저장할 수 없습니다';
 
-export type AggregationTab = 'BASE_MID' | 'ADV_MID' | 'BASE_FINAL' | 'ADV_FINAL';
-
-/** 상단 집계 탭. 순서대로 보인다. */
-const AGGREGATION_TABS: readonly UnderlineTabItem<AggregationTab>[] = [
-  { id: 'BASE_MID', label: 'BASE 중간 점수 집계' },
-  { id: 'ADV_MID', label: 'ADV 중간 점수 집계' },
-  { id: 'BASE_FINAL', label: 'BASE 최종 점수 집계' },
-  { id: 'ADV_FINAL', label: 'ADV 최종 점수 집계' },
-];
+const SCORE_PERIOD_ITEMS = [
+  { id: 'MID', label: '방학' },
+  { id: 'FINAL', label: '학기' },
+] as const;
 
 export type DisplayStatus = '출석' | '비대면' | '지각' | '조퇴' | '결석' | '인정결석' | '미정';
 
@@ -43,113 +47,349 @@ function toDisplayStatus(status: AttendanceStatus | null): DisplayStatus {
 
 type SheetGroup = ScoreSheetResponse['group'];
 
-/** 구분(BASE·ADV)별로 받아 둔 점수표와 읽기 실패 사유. */
-interface ScoreSheetCache {
-  sheets: Partial<Record<SheetGroup, ScoreSheetResponse>>;
-  errors: Partial<Record<SheetGroup, Error>>;
-}
+const fetchSheet = (key: string): Promise<ScoreSheetResponse> => {
+  const group: SheetGroup = key.startsWith('BASE:') ? 'BASE' : 'ADV';
+  return fetchScoreSheet({ group, semester: key.slice(group.length + 1) });
+};
 
-const SHEET_GROUPS: readonly SheetGroup[] = ['BASE', 'ADV'];
+/** 표 위·아래 영역 높이(px, ScrollTableBox): 1440×900에서 잰 제목·탭·필터 줄(표 위쪽 242px)과 아래 여백. */
+const SCORE_TABLE_RESERVED_PX = 221;
 
-/**
- * 출결 점수 집계 탭. 탭을 열면 BASE·ADV 점수표를 둘 다 API에서 읽어 두고,
- * 탭을 바꾸면 받아 둔 표를 바로 보여 주면서 그 구분의 점수표를 다시 읽어 갱신한다(표가 비었다가 다시 채워지며 깜빡이지 않게).
- */
-export function ScoresPage() {
-  const [activeTab, setActiveTab] = useState<AggregationTab>('BASE_MID');
-
-  // 검색 및 필터 상태
+export function ScoresPage({
+  semesters,
+  currentCohort,
+}: {
+  semesters: readonly SemesterDto[];
+  currentCohort: number | null;
+}) {
+  const savedTab = readStorage('boaz_att_scores_tab', 'session');
+  const [period, setPeriod] = useState<'MID' | 'FINAL'>(() =>
+    savedTab?.endsWith('_FINAL') ? 'FINAL' : 'MID',
+  );
+  const [chosenCohort, setChosenCohort] = useState<number | null>(() => {
+    const saved = Number(readStorage('boaz_att_scores_cohort', 'session'));
+    return Number.isInteger(saved) && saved > 0 ? saved : null;
+  });
   const [searchQuery, setSearchQuery] = useState('');
-  const [termsList, setTermsList] = useState<string[]>([]);
-  const [termFilter, setTermFilter] = useState<string>('ALL');
+  const [chosenTerm, setChosenTerm] = useState(
+    () => readStorage('boaz_att_scores_term', 'session') ?? '',
+  );
   const [trackFilter, setTrackFilter] = useState<'ALL' | Track>('ALL');
-  const [isLoadingTerms, setIsLoadingTerms] = useState(false);
+  const activeSemester =
+    semesters.find(({ cohort }) => cohort === chosenCohort) ??
+    semesters.find(({ cohort }) => cohort === currentCohort) ??
+    semesters[0];
+  const cohortOptions = cohortsOf(semesters.map(({ cohort }) => cohort));
+  const cohortLabels = Object.fromEntries(
+    semesters.map(({ cohort, semester }) => [cohort, semester]),
+  );
+  const termsList = (activeSemester?.memberTerms ?? []).map(String);
 
-  // API를 통한 현재 출결 점수 관리 기수 목록 조회
-  const loadTerms = async () => {
-    setIsLoadingTerms(true);
-    try {
-      const fetched = await fetchActiveAttendanceTerms();
-      if (fetched && fetched.length > 0) {
-        setTermsList(fetched);
-      }
-    } catch {
-      // 기수 목록을 못 읽으면 '전체'만 보여준다. 점수표 자체의 오류는 아래에서 따로 표시한다.
-    } finally {
-      setIsLoadingTerms(false);
-    }
-  };
-
-  useEffect(() => {
-    loadTerms();
-  }, []);
-
-  // BASE 탭은 BASE 트랙 출결, ADV 탭은 ADV 팀 출결로 계산한 점수표를 API에서 받는다.
-  const group = activeTab.startsWith('BASE') ? 'BASE' : 'ADV';
-  const [sheetCache, setSheetCache] = useState<ScoreSheetCache>({ sheets: {}, errors: {} });
-  const loadSheet = useCallback((target: SheetGroup) => {
-    fetchScoreSheet({ group: target })
-      .then((sheet) =>
-        setSheetCache((prev) => {
-          return {
-            sheets: { ...prev.sheets, [target]: sheet },
-            errors: withoutKeys(prev.errors, target),
-          };
-        }),
-      )
-      .catch((error: unknown) =>
-        setSheetCache((prev) => ({
-          ...prev,
-          errors: {
-            ...prev.errors,
-            [target]: error instanceof Error ? error : new Error(String(error)),
-          },
-        })),
-      );
-  }, []);
-  // 처음 열 때 다른 구분의 점수표도 미리 읽어 둔다.
-  useEffect(() => {
-    SHEET_GROUPS.forEach(loadSheet);
-  }, [loadSheet]);
-  // 탭을 바꾸면 그 구분의 점수표를 다시 읽어 최신 값으로 갱신한다(받아 둔 표는 그동안 그대로 보인다).
-  const isFirstGroupRef = useRef(true);
-  useEffect(() => {
-    if (isFirstGroupRef.current) {
-      isFirstGroupRef.current = false;
-      return;
-    }
-    loadSheet(group);
-  }, [group, loadSheet]);
-  const sheet = sheetCache.sheets[group] ?? null;
-  const sheetError = sheet ? null : (sheetCache.errors[group] ?? null);
-  const isLoadingSheet = !sheet && !sheetError;
-  const weeks = sheet?.weeks ?? [];
-  const weekLabels = weeks.map((week) => week.label);
-
-  const allMemberRecords: MemberFullRecord[] = useMemo(
-    () =>
-      (sheet?.members ?? []).map(({ statuses, ...row }) => ({
-        ...row,
-        sessionWeeks: statuses.map(toDisplayStatus),
-      })),
-    [sheet],
+  const advTerm = String(activeSemester?.advTerm ?? '');
+  const termFilter =
+    chosenTerm === 'ALL' || termsList.includes(chosenTerm)
+      ? chosenTerm
+      : (termsList.find((term) => (term === advTerm) === Boolean(savedTab?.startsWith('ADV'))) ??
+        termsList[0] ??
+        '');
+  const group: SheetGroup = termFilter && termFilter === advTerm ? 'ADV' : 'BASE';
+  const showAllTerms = termFilter === 'ALL';
+  const showBase = showAllTerms ? termsList.some((term) => term !== advTerm) : group === 'BASE';
+  const showAdv = showAllTerms ? termsList.includes(advTerm) : group === 'ADV';
+  const base = useLoaded(
+    showBase && activeSemester ? `BASE:${activeSemester.semester}` : null,
+    fetchSheet,
+    true,
+  );
+  const adv = useLoaded(
+    showAdv && activeSemester ? `ADV:${activeSemester.semester}` : null,
+    fetchSheet,
+    true,
+  );
+  const allTermsSheet = useMemo(
+    () => mergeScoreSheets(base.data, adv.data, activeSemester),
+    [base.data, adv.data, activeSemester],
   );
 
-  // 필터링 적용
-  const filteredRecords = useMemo(() => {
-    return allMemberRecords.filter((m) => {
-      if (searchQuery.trim() && !m.name.includes(searchQuery.trim())) {
-        return false;
-      }
-      if (termFilter !== 'ALL' && String(m.term) !== termFilter) {
-        return false;
-      }
-      if (trackFilter !== 'ALL' && m.track !== trackFilter) {
-        return false;
-      }
-      return true;
-    });
-  }, [allMemberRecords, searchQuery, termFilter, trackFilter]);
+  const selectedSheet = showAllTerms ? allTermsSheet : group === 'BASE' ? base.data : adv.data;
+  const { data: scheduledWeeks } = useLoaded(
+    period === 'FINAL' ? (activeSemester?.semester ?? null) : null,
+    fetchSemesterWeeks,
+    true,
+  );
+  const handleDownloadCsv = () => {
+    if (!selectedSheet) return;
+    const weekEntries = scoreWeekEntries(selectedSheet, period, scheduledWeeks);
+    const columns = [
+      '기수',
+      '부문',
+      '이름',
+      ...weekEntries.map(({ week }) => week.label),
+      '지각',
+      '조퇴',
+      '결석',
+      '출석점수',
+      '스터디 점수',
+      '총 점수',
+    ];
+    const rows = scoreRecords(selectedSheet, weekEntries, searchQuery, termFilter, trackFilter).map(
+      (m) => [
+        `${m.term}기`,
+        trackLabelOf(m.track, m.term) ?? '',
+        m.name,
+        ...m.sessionWeeks,
+        ...displayScores(m, selectedSheet.group, period),
+      ],
+    );
+    const csvCell = (value: string | number) => {
+      if (typeof value === 'number') return String(value);
+      return `"${value.replace(/^[=+@-]/, "'$&").replace(/"/g, '""')}"`;
+    };
+    const csv = '\uFEFF' + [columns, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `BOAZ_${activeSemester?.semester ?? ''}_${showAllTerms ? 'ALL' : group}_${period}_점수집계표_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* 0. 상단 페이지 제목 영역 */}
+      <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 pb-2">
+        <div className="flex flex-wrap items-center gap-3.5">
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900">출결 점수 집계</h2>
+          <SegmentedToggle
+            label="기간"
+            items={SCORE_PERIOD_ITEMS}
+            value={period}
+            onChange={(nextPeriod) => {
+              setPeriod(nextPeriod);
+              writeStorage('boaz_att_scores_tab', `${group}_${nextPeriod}`, 'session');
+            }}
+          />
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Tooltip label={CSV_BLOCKED_REASON} align="end" isBlocked>
+            <button
+              type="button"
+              onClick={handleDownloadCsv}
+              disabled
+              aria-label={`CSV 저장 (${CSV_BLOCKED_REASON})`}
+              // 쓸 수 없는 버튼은 마우스 동작을 감싼 칸(말풍선)에 넘긴다.
+              className="pointer-events-none inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-500"
+            >
+              <Download size={14} aria-hidden="true" />
+              CSV 저장
+            </button>
+          </Tooltip>
+          {activeSemester && (
+            <CohortSelect
+              value={activeSemester.cohort}
+              cohorts={cohortOptions}
+              labels={cohortLabels}
+              onChange={(cohort) => {
+                setChosenCohort(cohort);
+                writeStorage('boaz_att_scores_cohort', String(cohort), 'session');
+                setChosenTerm('');
+                writeStorage('boaz_att_scores_term', '', 'session');
+              }}
+            />
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <FilterDropdown<'ALL' | Track>
+          ariaLabel="부문 필터"
+          title="전체 부문"
+          value={trackFilter}
+          options={[
+            { value: 'ALL', label: '전체 부문' },
+            ...(['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as const).map((track) => ({
+              value: track,
+              label: getTrackFilterLabel(track),
+            })),
+          ]}
+          onChange={setTrackFilter}
+        />
+        <FilterDropdown<string>
+          ariaLabel="기수 필터"
+          title="전체 기수"
+          value={termFilter}
+          options={[
+            { value: 'ALL', label: '전체 기수' },
+            ...termsList.map((term) => ({ value: term, label: `${term}기` })),
+          ]}
+          onChange={(term) => {
+            setChosenTerm(term);
+            writeStorage('boaz_att_scores_term', term, 'session');
+          }}
+        />
+        <SearchInput
+          ariaLabel="이름 검색"
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="이름 검색"
+        />
+      </div>
+
+      <ScoreTable
+        key={period}
+        period={period}
+        result={
+          showAllTerms
+            ? {
+                data: allTermsSheet,
+                error: base.error ?? adv.error,
+                isLoading: base.isLoading || adv.isLoading,
+              }
+            : group === 'BASE'
+              ? base
+              : adv
+        }
+        searchQuery={searchQuery}
+        termFilter={termFilter}
+        trackFilter={trackFilter}
+        scheduledWeeks={scheduledWeeks}
+      />
+    </div>
+  );
+}
+
+function mergeScoreSheets(
+  base: ScoreSheetResponse | null,
+  adv: ScoreSheetResponse | null,
+  semester: SemesterDto | undefined,
+): ScoreSheetResponse | null {
+  if ((!base && !adv) || !semester) return null;
+  const weeksByNumber = new Map(
+    [...(base?.weeks ?? []), ...(adv?.weeks ?? [])].map((week) => [week.weekNum, week]),
+  );
+  const weeks = [...weeksByNumber.values()].sort((a, b) => a.weekNum - b.weekNum);
+  const members = [base, adv].flatMap((sheet) => {
+    if (!sheet) return [];
+    const isBase = sheet.group === 'BASE';
+    const weekIndexes = new Map(sheet.weeks.map((week, index) => [week.weekNum, index]));
+    return sheet.members
+      .filter(
+        (row) =>
+          semester.memberTerms.includes(row.term) && (row.term === semester.advTerm) !== isBase,
+      )
+      .map((row) => ({
+        ...row,
+        statuses: weeks.map((week) => row.statuses[weekIndexes.get(week.weekNum) ?? -1] ?? null),
+        advStudyScore: isBase ? row.baseStudyScore : row.advStudyScore,
+        advMidScore: isBase ? row.baseMidScore : row.advMidScore,
+        advFinalScore: isBase ? row.baseFinalScore : row.advFinalScore,
+        isTop5: !isBase && row.isTop5,
+      }));
+  });
+  members.sort((a, b) => a.term - b.term || a.name.localeCompare(b.name, 'ko'));
+  return { semester, group: 'ADV', weeks, members };
+}
+
+function scoreWeekEntries(
+  sheet: ScoreSheetResponse | null,
+  period: 'MID' | 'FINAL',
+  scheduledWeeks: readonly SemesterWeekDto[] | null,
+) {
+  const weeks = sheet?.weeks ?? [];
+  return (scheduledWeeks ?? weeks)
+    .filter((week) => week.period === (period === 'MID' ? '방학' : '학기'))
+    .map((week) => ({ week, index: weeks.findIndex((entry) => entry.weekNum === week.weekNum) }));
+}
+
+function displayScores(row: MemberFullRecord, group: SheetGroup, period: 'MID' | 'FINAL') {
+  if (period === 'FINAL') {
+    const attendance = row.termAttendance;
+    return [
+      attendance?.lateDeduction ?? '-',
+      attendance?.earlyLeaveDeduction ?? '-',
+      attendance?.absentDeduction ?? '-',
+      row.termSessionScore,
+      row.termStudyScore,
+      group === 'BASE' ? row.baseFinalScore : row.advFinalScore,
+    ];
+  }
+  return [
+    row.lateDeduction,
+    row.earlyLeaveDeduction,
+    row.absentDeduction,
+    row.attendanceScore,
+    group === 'BASE' ? row.baseStudyScore : row.advStudyScore,
+    group === 'BASE' ? row.baseMidScore : row.advMidScore,
+  ];
+}
+
+function scoreRecords(
+  sheet: ScoreSheetResponse | null,
+  weekEntries: ReturnType<typeof scoreWeekEntries>,
+  searchQuery: string,
+  termFilter: string,
+  trackFilter: 'ALL' | Track,
+): MemberFullRecord[] {
+  const query = searchQuery.trim();
+  return (sheet?.members ?? [])
+    .filter(
+      (row) =>
+        row.name.includes(query) &&
+        (!termFilter || termFilter === 'ALL' || String(row.term) === termFilter) &&
+        (trackFilter === 'ALL' || row.track === trackFilter),
+    )
+    .map(({ statuses, ...row }) => ({
+      ...row,
+      sessionWeeks: weekEntries.map(({ index }) => toDisplayStatus(statuses[index] ?? null)),
+    }));
+}
+
+function ScoreTable({
+  period,
+  result,
+  searchQuery,
+  termFilter,
+  trackFilter,
+  scheduledWeeks,
+}: {
+  period: 'MID' | 'FINAL';
+  result: Pick<ReturnType<typeof useLoaded<ScoreSheetResponse>>, 'data' | 'error' | 'isLoading'>;
+  searchQuery: string;
+  termFilter: string;
+  trackFilter: 'ALL' | Track;
+  scheduledWeeks: readonly SemesterWeekDto[] | null;
+}) {
+  const { data: sheet, error: sheetError, isLoading: isLoadingSheet } = result;
+  const weekEntries = useMemo(
+    () => scoreWeekEntries(sheet, period, scheduledWeeks),
+    [sheet, period, scheduledWeeks],
+  );
+  const weeks = weekEntries.map(({ week }) => week);
+  // 표마다 열 너비를 따로 기억한다. 머리가 두 줄인 표(중간 집계)는 아래 줄 칸이 열이고 너비는 colgroup에 준다.
+  const weekColumnIds = weeks.map((w) => `week-${w.weekNum}`);
+  const columnIds = [
+    '기수',
+    '부문',
+    '이름',
+    ...weekColumnIds,
+    '지각',
+    '조퇴',
+    '결석',
+    '출석점수',
+    '스터디 점수',
+    '중간점수',
+  ];
+  const resize = useColumnResize({
+    columnIds: columnIds,
+    storageKey:
+      period === 'MID' ? 'boaz_table_columns:scores-base-mid' : 'boaz_table_columns:scores-term',
+  });
+  const filteredRecords = useMemo(
+    () => scoreRecords(sheet, weekEntries, searchQuery, termFilter, trackFilter),
+    [sheet, weekEntries, searchQuery, termFilter, trackFilter],
+  );
 
   // 출결 상태 텍스트 렌더링 (상태로 보기 모드 고정)
   const renderStatus = (st: DisplayStatus) => {
@@ -172,329 +412,73 @@ export function ScoresPage() {
     }
   };
 
-  // CSV 추출
-  const handleDownloadCsv = () => {
-    let headers: string[] = [];
-    let rows: Array<Array<string | number | boolean>> = [];
-
-    if (activeTab === 'BASE_MID') {
-      headers = [
-        '기수',
-        '부문',
-        '이름',
-        ...weekLabels,
-        '기본점수',
-        '지각',
-        '조퇴',
-        '결석',
-        '출석점수',
-        '스터디 점수',
-        '친바 참여점수',
-        '홍보점수',
-        'BASE 과제점수',
-        'MT 참여',
-        '기타',
-        '중간점수',
-      ];
-      rows = filteredRecords.map((m) => [
-        `${m.term}기`,
-        trackLabelOf(m.track, m.term) ?? '',
-        m.name,
-        ...m.sessionWeeks,
-        m.baseDefaultScore,
-        m.lateDeduction,
-        m.earlyLeaveDeduction,
-        m.absentDeduction,
-        m.attendanceScore,
-        m.baseStudyScore,
-        m.chinbaScore,
-        m.promoScore,
-        m.baseTaskScore,
-        m.mtScore,
-        m.etcScore,
-        m.baseMidScore,
-      ]);
-    } else if (activeTab === 'ADV_MID') {
-      headers = [
-        '기수',
-        '부문',
-        '이름',
-        ...weekLabels,
-        'BASE 최종점수',
-        '지각',
-        '조퇴',
-        '결석',
-        '출석점수',
-        '스터디 점수',
-        '친바 참여점수',
-        '홍보점수',
-        '컨퍼런스 참여',
-        'MT 참여',
-        '기타',
-        '중간점수',
-      ];
-      rows = filteredRecords.map((m) => [
-        `${m.term}기`,
-        trackLabelOf(m.track, m.term) ?? '',
-        m.name,
-        ...m.sessionWeeks,
-        m.baseFinalRefScore,
-        m.lateDeduction,
-        m.earlyLeaveDeduction,
-        m.absentDeduction,
-        m.attendanceScore,
-        m.advStudyScore,
-        m.chinbaScore,
-        m.promoScore,
-        m.confScore,
-        m.mtScore,
-        m.etcScore,
-        m.advMidScore,
-      ]);
-    } else if (activeTab === 'BASE_FINAL') {
-      headers = [
-        '기수',
-        '부문',
-        '이름',
-        '중간점수',
-        '학기세션',
-        '과제점수',
-        '학기스터디',
-        '운영진',
-        '공동세션',
-        '기타점수',
-        '신입모집',
-        '병행',
-        '병행점수',
-        '병행출석',
-        '병행포기',
-        '최종점수',
-      ];
-      rows = filteredRecords.map((m) => [
-        `${m.term}기`,
-        trackLabelOf(m.track, m.term) ?? '',
-        m.name,
-        m.baseMidScore,
-        m.termSessionScore,
-        m.finalTaskScore,
-        m.termStudyScore,
-        m.officerScore,
-        m.jointSessionScore,
-        m.finalEtcScore,
-        m.newRecruitPromoScore,
-        m.parallelMidScore > 0 ? m.parallelMidScore : '-',
-        m.parallelScore > 0 ? m.parallelScore : '-',
-        m.parallelAttendance > 0 ? m.parallelAttendance : '-',
-        m.parallelGiveup,
-        m.baseFinalScore,
-      ]);
-    } else if (activeTab === 'ADV_FINAL') {
-      headers = [
-        '기수',
-        '부문',
-        '이름',
-        '중간점수',
-        '학기세션 출석',
-        '학기스터디',
-        '운영진',
-        '공동세션',
-        '기타점수',
-        '병행 중간점수',
-        '병행점수',
-        '병행출석',
-        '병행포기',
-        '신입모집 홍보점수',
-        '최종점수',
-        '상위 5명',
-      ];
-      rows = filteredRecords.map((m) => [
-        `${m.term}기`,
-        trackLabelOf(m.track, m.term) ?? '',
-        m.name,
-        m.advMidScore,
-        m.termSessionScore,
-        m.termStudyScore,
-        m.officerScore,
-        m.jointSessionScore,
-        m.finalEtcScore,
-        m.parallelMidScore > 0 ? m.parallelMidScore : '-',
-        m.parallelScore > 0 ? m.parallelScore : '-',
-        m.parallelAttendance > 0 ? m.parallelAttendance : '-',
-        m.parallelGiveup,
-        m.newRecruitPromoScore,
-        m.advFinalScore,
-        m.isTop5 ? '상위 5명' : '-',
-      ]);
-    }
-
-    const csvCell = (value: string | number | boolean) => {
-      if (typeof value === 'number') return String(value);
-      const safe = String(value)
-        .replace(/^[=+@-]/, "'$&")
-        .replace(/"/g, '""');
-      return `"${safe}"`;
-    };
-    const csvContent =
-      '\uFEFF' + [headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute(
-      'download',
-      `BOAZ_${activeTab}_점수집계표_${new Date().toISOString().slice(0, 10)}.csv`,
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
   return (
-    <div className="space-y-4">
-      {/* 0. 상단 페이지 제목 영역 */}
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900">출결 점수 집계</h2>
-      </div>
-
-      {/* 1. 상단 4대 집계 탭. CSV 저장 버튼은 탭 줄 오른쪽 끝에 둔다. */}
-      <UnderlineTabs
-        items={AGGREGATION_TABS}
-        value={activeTab}
-        onChange={setActiveTab}
-        label="점수 집계 종류"
-        trailing={
-          <Tooltip label={CSV_BLOCKED_REASON} align="end" isBlocked>
-            <button
-              type="button"
-              onClick={handleDownloadCsv}
-              disabled
-              aria-label={`CSV 저장 (${CSV_BLOCKED_REASON})`}
-              // 쓸 수 없는 버튼은 마우스 동작을 감싼 칸(말풍선)에 넘긴다.
-              className="pointer-events-none inline-flex size-9 items-center justify-center rounded-sm text-slate-300"
+    <section className="space-y-2">
+      <div
+        className="rounded-md border border-slate-200/90 bg-white shadow-xs overflow-hidden"
+        style={{
+          height: `max(224px, calc(100dvh - ${SCORE_TABLE_RESERVED_PX}px))`,
+        }}
+      >
+        {/* 표를 화면 높이에 맞춰 가로 막대가 늘 화면 안에 보이게 하고, 머리 줄은 위에 고정한다. */}
+        <ScrollTableBox className="h-full">
+          {(sheetError || (!sheet && isLoadingSheet)) && (
+            <div role="status" className="px-5 py-3 text-sm text-slate-500">
+              {sheetError
+                ? `점수표를 불러오지 못했습니다. (${sheetError.message})`
+                : '점수표를 불러오는 중입니다.'}
+            </div>
+          )}
+          {sheet && (
+            <table
+              className="w-full border-collapse text-sm whitespace-nowrap min-w-[1085px]"
+              style={resize.tableStyle}
             >
-              <Download size={16} aria-hidden="true" />
-            </button>
-          </Tooltip>
-        }
-      />
-
-      {/* 2. 필터 바 및 범례 */}
-      <div className="bg-white rounded-md border border-slate-200/90 p-3.5 flex items-center justify-between flex-wrap gap-3 shadow-2xs">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {/* 이름 검색 */}
-          <div className="relative">
-            <Search
-              size={14}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              type="text"
-              placeholder="이름 검색"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-sm placeholder:text-slate-500 w-44"
-            />
-          </div>
-
-          {/* 기수 토글 필터 (API 연동: 26기, 27기 등) */}
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="text-slate-500 font-normal">기수:</span>
-            <div className="inline-flex items-center p-0.5 rounded-md bg-slate-100 border border-slate-200">
-              <button
-                onClick={() => {
-                  setTermFilter('ALL');
-                }}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-sm transition-all cursor-pointer border ${
-                  termFilter === 'ALL'
-                    ? 'border-slate-200/80 bg-white text-slate-900 shadow-xs'
-                    : 'border-transparent text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                전체
-              </button>
-              {termsList.map((tm) => (
-                <button
-                  key={tm}
-                  onClick={() => {
-                    setTermFilter(tm);
-                  }}
-                  className={`px-2.5 py-1 text-xs font-semibold rounded-sm transition-all cursor-pointer border ${
-                    termFilter === tm
-                      ? 'border-slate-200/80 bg-white text-slate-900 shadow-xs'
-                      : 'border-transparent text-slate-500 hover:text-slate-900'
-                  }`}
-                >
-                  {tm}기
-                </button>
-              ))}
-              {isLoadingTerms && (
-                <RefreshCw size={11} className="animate-spin text-slate-400 mx-1" />
-              )}
-            </div>
-          </div>
-
-          {/* 부문 토글 필터 */}
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="text-slate-500 font-normal">부문:</span>
-            <div className="inline-flex items-center p-0.5 rounded-md bg-slate-100 border border-slate-200">
-              {(['ALL', 'ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as const).map((tr) => (
-                <button
-                  key={tr}
-                  onClick={() => setTrackFilter(tr)}
-                  className={`px-2.5 py-1 text-xs font-semibold rounded-sm transition-all cursor-pointer border ${
-                    trackFilter === tr
-                      ? 'border-slate-200/80 bg-white text-slate-900 shadow-xs'
-                      : 'border-transparent text-slate-500 hover:text-slate-900'
-                  }`}
-                >
-                  {tr === 'ALL' ? '전체' : getTrackFilterLabel(tr)}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. 디자인 시안(media_1789296457006.png) 레이아웃 + 엑셀 시트 4종 컬럼명 100% 일치 */}
-      <div className="rounded-md border border-slate-200/90 bg-white shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          {/* TAB 1: BASE 방학·중간 집계 표 */}
-          {activeTab === 'BASE_MID' && (
-            <table className="w-full border-collapse text-sm whitespace-nowrap min-w-[1550px]">
+              <colgroup>
+                {columnIds.map((id) => (
+                  <col key={id} style={{ width: resize.widthOf(id) }} />
+                ))}
+              </colgroup>
               <thead>
                 {/* 1행: 대분류 및 상단 컬럼명 */}
                 <tr className="bg-slate-100 border-b border-slate-200 text-[#4b4d52] text-sm">
-                  <th
+                  <ResizableTh
+                    resize={resize}
+                    columnId="기수"
+                    label="기수"
                     rowSpan={2}
                     className="min-w-[72px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
                   >
                     기수
-                  </th>
-                  <th
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={resize}
+                    columnId="부문"
+                    label="부문"
                     rowSpan={2}
                     className="min-w-[105px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
                   >
                     부문
-                  </th>
-                  <th
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={resize}
+                    columnId="이름"
+                    label="이름"
                     rowSpan={2}
                     className="min-w-[95px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
                   >
                     이름
-                  </th>
+                  </ResizableTh>
 
-                  {/* 방학 세션 출결 점수 주차 묶음 헤더 */}
-                  <th
-                    colSpan={Math.max(weeks.length, 1)}
-                    className="py-2 px-2 text-center font-semibold text-[#4b4d52] bg-slate-100 border-r border-slate-200 border-b border-slate-200"
-                  >
-                    방학 세션 출결 점수
-                  </th>
+                  {weeks.length > 0 && (
+                    <th
+                      colSpan={weeks.length}
+                      className="py-2 px-2 text-center font-semibold text-[#4b4d52] bg-slate-100 border-r border-slate-200 border-b border-slate-200"
+                    >
+                      {period === 'MID' ? '방학' : '학기'} 세션 출결
+                    </th>
+                  )}
 
-                  <th className="min-w-[76px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
-                    기본점수
-                  </th>
                   <th className="min-w-[84px] py-2 px-2 text-center font-semibold text-[#4b4d52] border-r border-slate-200 bg-slate-100">
                     지각
                   </th>
@@ -511,654 +495,137 @@ export function ScoresPage() {
                   <th className="min-w-[80px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
                     스터디 점수
                   </th>
-                  <th className="min-w-[84px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
-                    친바 참여점수
-                  </th>
-                  <th className="min-w-[76px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
-                    홍보점수
-                  </th>
-                  <th className="min-w-[88px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
-                    BASE 과제점수
-                  </th>
-                  <th className="min-w-[76px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
-                    MT 참여
-                  </th>
-                  <th
-                    rowSpan={2}
-                    className="min-w-[65px] py-2 px-2 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100"
-                  >
-                    기타
-                  </th>
-                  <th
+                  <ResizableTh
+                    resize={resize}
+                    columnId="중간점수"
+                    label="총 점수"
                     rowSpan={2}
                     className="min-w-[88px] py-2 px-2 text-center font-semibold bg-slate-100 text-[#4b4d52] align-middle"
                   >
-                    중간점수
-                  </th>
+                    총 점수
+                  </ResizableTh>
                 </tr>
 
                 {/* 2행: 주차(API가 내려준 주차) 및 각 컬럼 감점/안내 */}
                 <tr className="bg-slate-100 border-b border-slate-200 text-sm">
                   {weeks.map((w) => (
-                    <th
+                    <ResizableTh
+                      resize={resize}
+                      columnId={`week-${w.weekNum}`}
+                      label={w.label}
                       key={w.weekNum}
                       className="min-w-[70px] py-2 px-1 text-center border-r border-slate-200 bg-slate-100 font-semibold text-[#4b4d52] text-sm"
                     >
                       {w.label}
-                    </th>
+                    </ResizableTh>
                   ))}
 
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
-                    10점
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight">
+                  <ResizableTh
+                    resize={resize}
+                    columnId="지각"
+                    label="지각"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight"
+                  >
                     기본 -1
                     <br />
                     (3회 -4)
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={resize}
+                    columnId="조퇴"
+                    label="조퇴"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal"
+                  >
                     기본 -1
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={resize}
+                    columnId="결석"
+                    label="결석"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight"
+                  >
                     기본 -3
                     <br />
                     무단 -4
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal bg-slate-100">
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={resize}
+                    columnId="출석점수"
+                    label="출석점수"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal bg-slate-100"
+                  >
                     지각+조퇴+결석
-                  </th>
+                  </ResizableTh>
 
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
+                  <ResizableTh
+                    resize={resize}
+                    columnId="스터디 점수"
+                    label="스터디 점수"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal"
+                  >
                     결석 횟수 기준
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
-                    회당 +0.5
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
-                    컨퍼런스
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
-                    미제출 -0.5
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
-                    정규세션 동일
-                  </th>
+                  </ResizableTh>
                 </tr>
               </thead>
               <tbody>
-                {filteredRecords.map((m) => (
-                  <tr
-                    key={m.id}
-                    className="hover:bg-slate-50/70 transition-colors border-b border-slate-200 text-sm"
-                  >
-                    <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
-                      {m.term}기
-                    </td>
-                    <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
-                      {trackLabelOf(m.track, m.term)}
-                    </td>
-                    <td className="py-4 px-3 text-center font-semibold text-slate-900 border-r border-slate-200 whitespace-nowrap">
-                      {m.name}
-                    </td>
-
-                    {m.sessionWeeks.map((st, i) => (
-                      <td
-                        key={i}
-                        className="py-4 px-2 text-center border-r border-slate-200 font-sans"
-                      >
-                        {renderStatus(st)}
-                      </td>
-                    ))}
-
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.baseDefaultScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono font-semibold text-amber-600 border-r border-slate-200">
-                      {m.lateDeduction}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono font-semibold text-amber-600 border-r border-slate-200">
-                      {m.earlyLeaveDeduction}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono font-semibold text-rose-600 border-r border-slate-200">
-                      {m.absentDeduction}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono font-semibold text-[#4b4d52] bg-slate-50/50 border-r border-slate-200">
-                      {m.attendanceScore}
-                    </td>
-
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.baseStudyScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-emerald-600 font-semibold border-r border-slate-200">
-                      +{m.chinbaScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.promoScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.baseTaskScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.mtScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.etcScore}
-                    </td>
-
-                    <td className="py-4 px-2 text-center font-mono font-semibold text-blue-700 bg-blue-50/30">
-                      {m.baseMidScore}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-
-          {/* TAB 2: ADV 방학·중간 집계 표 */}
-          {activeTab === 'ADV_MID' && (
-            <table className="w-full border-collapse text-sm whitespace-nowrap min-w-[1550px]">
-              <thead>
-                {/* 1행: 대분류 및 상단 컬럼명 */}
-                <tr className="bg-slate-100 border-b border-slate-200 text-[#4b4d52] text-sm">
-                  <th
-                    rowSpan={2}
-                    className="min-w-[72px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
-                  >
-                    기수
-                  </th>
-                  <th
-                    rowSpan={2}
-                    className="min-w-[105px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
-                  >
-                    부문
-                  </th>
-                  <th
-                    rowSpan={2}
-                    className="min-w-[95px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
-                  >
-                    이름
-                  </th>
-
-                  {/* 방학 세션 출결 주차 묶음 헤더 */}
-                  <th
-                    colSpan={Math.max(weeks.length, 1)}
-                    className="py-2 px-2 text-center font-semibold text-[#4b4d52] bg-slate-100 border-r border-slate-200 border-b border-slate-200"
-                  >
-                    방학 세션 출결
-                  </th>
-
-                  <th className="min-w-[88px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
-                    BASE 최종점수
-                  </th>
-                  <th className="min-w-[84px] py-2 px-2 text-center font-semibold text-[#4b4d52] border-r border-slate-200 bg-slate-100">
-                    지각
-                  </th>
-                  <th className="min-w-[70px] py-2 px-2 text-center font-semibold text-[#4b4d52] border-r border-slate-200 bg-slate-100">
-                    조퇴
-                  </th>
-                  <th className="min-w-[84px] py-2 px-2 text-center font-semibold text-[#4b4d52] border-r border-slate-200 bg-slate-100">
-                    결석
-                  </th>
-                  <th className="min-w-[84px] py-2 px-2 text-center font-semibold text-[#4b4d52] border-r border-slate-200 bg-slate-100">
-                    출석점수
-                  </th>
-
-                  <th className="min-w-[84px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
-                    스터디 점수
-                  </th>
-                  <th className="min-w-[84px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
-                    친바 참여점수
-                  </th>
-                  <th className="min-w-[76px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
-                    홍보점수
-                  </th>
-                  <th className="min-w-[84px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
-                    컨퍼런스 참여
-                  </th>
-                  <th className="min-w-[76px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
-                    MT 참여
-                  </th>
-                  <th
-                    rowSpan={2}
-                    className="min-w-[65px] py-2 px-2 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100"
-                  >
-                    기타
-                  </th>
-                  <th
-                    rowSpan={2}
-                    className="min-w-[88px] py-2 px-2 text-center font-semibold bg-slate-100 text-[#4b4d52] align-middle"
-                  >
-                    중간점수
-                  </th>
-                </tr>
-
-                {/* 2행: 주차(API가 내려준 주차) 및 각 컬럼 감점/안내 */}
-                <tr className="bg-slate-100 border-b border-slate-200 text-sm">
-                  {weeks.map((w) => (
-                    <th
-                      key={w.weekNum}
-                      className="min-w-[70px] py-2 px-1 text-center border-r border-slate-200 bg-slate-100 font-semibold text-[#4b4d52] text-sm"
+                {filteredRecords.map((m) => {
+                  const [late, early, absent, attendance, study, total] = displayScores(
+                    m,
+                    sheet.group,
+                    period,
+                  );
+                  return (
+                    <tr
+                      key={m.id}
+                      className="hover:bg-slate-50/70 transition-colors border-b border-slate-200 text-sm"
                     >
-                      {w.label}
-                    </th>
-                  ))}
-
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
-                    -
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight">
-                    기본 -1
-                    <br />
-                    (3회 -4)
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
-                    기본 -1
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight">
-                    기본 -3
-                    <br />
-                    무단 -4
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal bg-slate-100">
-                    SUM
-                  </th>
-
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
-                    결석 횟수 기준
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
-                    회당 +0.5
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
-                    컨퍼런스
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
-                    출석당 1점
-                  </th>
-                  <th className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal">
-                    정규세션 동일
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRecords.map((m) => (
-                  <tr
-                    key={m.id}
-                    className="hover:bg-slate-50/70 transition-colors border-b border-slate-200 text-sm"
-                  >
-                    <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
-                      {m.term}기
-                    </td>
-                    <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
-                      {trackLabelOf(m.track, m.term)}
-                    </td>
-                    <td className="py-4 px-3 text-center font-semibold text-slate-900 border-r border-slate-200 whitespace-nowrap">
-                      {m.name}
-                    </td>
-
-                    {m.sessionWeeks.map((st, i) => (
-                      <td
-                        key={i}
-                        className="py-4 px-2 text-center border-r border-slate-200 font-sans"
-                      >
-                        {renderStatus(st)}
+                      <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
+                        {m.term}기
                       </td>
-                    ))}
+                      <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
+                        {trackLabelOf(m.track, m.term)}
+                      </td>
+                      <td className="py-4 px-3 text-center font-semibold text-slate-900 border-r border-slate-200 whitespace-nowrap">
+                        {m.name}
+                      </td>
 
-                    <td className="py-4 px-2 text-center font-mono font-semibold text-[#4b4d52] bg-slate-50 border-r border-slate-200">
-                      {m.baseFinalRefScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono font-semibold text-amber-600 border-r border-slate-200">
-                      {m.lateDeduction}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono font-semibold text-amber-600 border-r border-slate-200">
-                      {m.earlyLeaveDeduction}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono font-semibold text-rose-600 border-r border-slate-200">
-                      {m.absentDeduction}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono font-semibold text-[#4b4d52] bg-slate-50/50 border-r border-slate-200">
-                      {m.attendanceScore}
-                    </td>
+                      {m.sessionWeeks.map((st, i) => (
+                        <td
+                          key={i}
+                          className="py-4 px-2 text-center border-r border-slate-200 font-sans"
+                        >
+                          {renderStatus(st)}
+                        </td>
+                      ))}
 
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.advStudyScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-emerald-600 font-semibold border-r border-slate-200">
-                      +{m.chinbaScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.promoScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-indigo-600 font-semibold border-r border-slate-200">
-                      +{m.confScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.mtScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.etcScore}
-                    </td>
+                      <td className="py-4 px-2 text-center font-mono font-semibold text-amber-600 border-r border-slate-200">
+                        {late}
+                      </td>
+                      <td className="py-4 px-2 text-center font-mono font-semibold text-amber-600 border-r border-slate-200">
+                        {early}
+                      </td>
+                      <td className="py-4 px-2 text-center font-mono font-semibold text-rose-600 border-r border-slate-200">
+                        {absent}
+                      </td>
+                      <td className="py-4 px-2 text-center font-mono font-semibold text-[#4b4d52] bg-slate-50/50 border-r border-slate-200">
+                        {attendance}
+                      </td>
 
-                    <td className="py-4 px-2 text-center font-mono font-semibold text-purple-700 bg-purple-50/30">
-                      {m.advMidScore}
-                    </td>
-                  </tr>
-                ))}
+                      <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
+                        {study}
+                      </td>
+
+                      <td className="py-4 px-2 text-center font-mono font-semibold text-blue-700 bg-blue-50/30">
+                        {total}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}
-
-          {/* TAB 3: BASE 최종점수 집계 표 */}
-          {activeTab === 'BASE_FINAL' && (
-            <table className="w-full border-collapse text-sm whitespace-nowrap min-w-[1400px]">
-              <thead>
-                <tr className="bg-slate-100 border-b border-slate-200 text-[#4b4d52] text-sm">
-                  <th className="min-w-[72px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap">
-                    기수
-                  </th>
-                  <th className="min-w-[105px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap">
-                    부문
-                  </th>
-                  <th className="min-w-[95px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap">
-                    이름
-                  </th>
-
-                  <th className="min-w-[85px] py-4 px-2 text-center border-r border-slate-200 bg-slate-100">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      중간점수
-                    </div>
-                  </th>
-                  <th className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      학기세션
-                    </div>
-                  </th>
-                  <th className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      과제점수
-                    </div>
-                  </th>
-                  <th className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      학기스터디
-                    </div>
-                  </th>
-                  <th className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">운영진</div>
-                  </th>
-                  <th className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      공동세션
-                    </div>
-                  </th>
-                  <th className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      기타점수
-                    </div>
-                  </th>
-                  <th className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      신입모집
-                    </div>
-                  </th>
-
-                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">병행</div>
-                  </th>
-                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      병행점수
-                    </div>
-                  </th>
-                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      병행출석
-                    </div>
-                  </th>
-                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      병행포기
-                    </div>
-                  </th>
-
-                  <th className="min-w-[90px] py-4 px-2 text-center bg-slate-100 font-semibold">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      최종점수
-                    </div>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRecords.map((m) => (
-                  <tr
-                    key={m.id}
-                    className="hover:bg-slate-50/70 transition-colors border-b border-slate-200 text-sm"
-                  >
-                    <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
-                      {m.term}기
-                    </td>
-                    <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
-                      {trackLabelOf(m.track, m.term)}
-                    </td>
-                    <td className="py-4 px-3 text-center font-semibold text-slate-900 border-r border-slate-200 whitespace-nowrap">
-                      {m.name}
-                    </td>
-
-                    <td className="py-4 px-2 text-center font-mono font-semibold text-blue-700 bg-blue-50/20 border-r border-slate-200">
-                      {m.baseMidScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.termSessionScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.finalTaskScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.termStudyScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.officerScore > 0 ? `+${m.officerScore}` : '0'}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.jointSessionScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.finalEtcScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.newRecruitPromoScore}
-                    </td>
-
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.parallelMidScore > 0 ? m.parallelMidScore : '-'}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.parallelScore > 0 ? m.parallelScore : '-'}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.parallelAttendance > 0 ? m.parallelAttendance : '-'}
-                    </td>
-                    <td className="py-4 px-2 text-center font-semibold text-[#4b4d52] border-r border-slate-200">
-                      {m.parallelGiveup}
-                    </td>
-
-                    <td className="py-4 px-2 text-center font-mono font-semibold text-emerald-700 bg-emerald-50/40">
-                      {m.baseFinalScore}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-
-          {/* TAB 4: ADV 최종점수 집계 표 */}
-          {activeTab === 'ADV_FINAL' && (
-            <table className="w-full border-collapse text-sm whitespace-nowrap min-w-[1450px]">
-              <thead>
-                <tr className="bg-slate-100 border-b border-slate-200 text-[#4b4d52] text-sm">
-                  <th className="min-w-[72px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap">
-                    기수
-                  </th>
-                  <th className="min-w-[105px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap">
-                    부문
-                  </th>
-                  <th className="min-w-[95px] py-4 px-3 text-center font-semibold border-r border-slate-200 whitespace-nowrap">
-                    이름
-                  </th>
-
-                  <th className="min-w-[85px] py-4 px-2 text-center border-r border-slate-200 bg-slate-100">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      중간점수
-                    </div>
-                  </th>
-                  <th className="min-w-[88px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      학기세션 출석
-                    </div>
-                  </th>
-                  <th className="min-w-[80px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      학기스터디
-                    </div>
-                  </th>
-                  <th className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">운영진</div>
-                  </th>
-                  <th className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      공동세션
-                    </div>
-                  </th>
-                  <th className="min-w-[70px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      기타점수
-                    </div>
-                  </th>
-
-                  <th className="min-w-[88px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      병행 중간점수
-                    </div>
-                  </th>
-                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      병행점수
-                    </div>
-                  </th>
-                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      병행출석
-                    </div>
-                  </th>
-                  <th className="min-w-[75px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      병행포기
-                    </div>
-                  </th>
-
-                  <th className="min-w-[95px] py-4 px-2 text-center border-r border-slate-200">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      신입모집 홍보점수
-                    </div>
-                  </th>
-                  <th className="min-w-[90px] py-4 px-2 text-center border-r border-slate-200 bg-slate-100 font-semibold">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      최종점수
-                    </div>
-                  </th>
-                  <th className="min-w-[90px] py-4 px-2 text-center bg-slate-100 font-semibold">
-                    <div className="font-semibold text-[#4b4d52] text-sm leading-tight">
-                      상위 5명
-                    </div>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRecords.map((m) => (
-                  <tr
-                    key={m.id}
-                    className={`hover:bg-slate-50/70 transition-colors border-b border-slate-200 text-sm ${
-                      m.isTop5 ? 'bg-amber-50/30' : ''
-                    }`}
-                  >
-                    <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
-                      {m.term}기
-                    </td>
-                    <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
-                      {trackLabelOf(m.track, m.term)}
-                    </td>
-                    <td className="py-4 px-3 text-center font-semibold text-slate-900 border-r border-slate-200 whitespace-nowrap">
-                      {m.name}
-                    </td>
-
-                    <td className="py-4 px-2 text-center font-mono font-semibold text-purple-700 bg-purple-50/20 border-r border-slate-200">
-                      {m.advMidScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.termSessionScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.termStudyScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.officerScore > 0 ? `+${m.officerScore}` : '0'}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.jointSessionScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.finalEtcScore}
-                    </td>
-
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.parallelMidScore > 0 ? m.parallelMidScore : '-'}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.parallelScore > 0 ? m.parallelScore : '-'}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.parallelAttendance > 0 ? m.parallelAttendance : '-'}
-                    </td>
-                    <td className="py-4 px-2 text-center font-semibold text-[#4b4d52] border-r border-slate-200">
-                      {m.parallelGiveup}
-                    </td>
-
-                    <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                      {m.newRecruitPromoScore}
-                    </td>
-                    <td className="py-4 px-2 text-center font-mono font-semibold text-amber-700 bg-amber-50/30 border-r border-slate-200">
-                      {m.advFinalScore}
-                    </td>
-                    <td className="py-4 px-2 text-center">
-                      {m.isTop5 ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-sm font-semibold bg-amber-100 text-amber-800 border border-amber-300 shadow-2xs">
-                          <Star size={11} className="fill-amber-500 text-amber-500" />
-                          상위 5명
-                        </span>
-                      ) : (
-                        <span className="text-[#4b4d52] font-mono">—</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-
-        {(sheetError || isLoadingSheet) && (
-          <div
-            className={`px-5 py-3 border-t border-slate-200 text-xs ${
-              sheetError ? 'text-[#8a1c32] bg-[#fce4e6]' : 'text-slate-500'
-            }`}
-          >
-            {sheetError
-              ? `점수표를 불러오지 못했습니다. (${sheetError.message})`
-              : '점수표를 불러오는 중입니다.'}
-          </div>
-        )}
+        </ScrollTableBox>
       </div>
-    </div>
+    </section>
   );
 }

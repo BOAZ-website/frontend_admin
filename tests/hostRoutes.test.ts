@@ -130,20 +130,44 @@ test('발급: 팀의 현재 팀장에게 HOST 계정이 생기고, 그 팀장이
   assert.deepEqual(ledGroupsOf(db, issued.id), ['adv_t2']);
 });
 
-test('발급: 아이디 형식이 맞지 않으면 400 INVALID_INPUT_VALUE', async () => {
+test('발급: 비밀번호가 규칙에 맞지 않으면 400 INVALID_INPUT_VALUE이고 계정이 생기지 않는다', async () => {
+  const { call, rowOf } = await setup();
+  const issue = (password: string) =>
+    call('POST', '/api/v1/hosts', { teamId: 'adv_t2', username: 'host_adv_ana2', password });
+
+  for (const password of ['', 'Short1!', 'nodigits!', 'NoSpecial1', '12345678!', 'abcd123~']) {
+    expectApiError(() => issue(password), 400, 'INVALID_INPUT_VALUE');
+  }
+  assert.equal(rowOf('adv_t2')?.account, null);
+});
+
+test('발급: 아이디는 형식을 제한하지 않고 빈 값만 400이다', async () => {
   const { call } = await setup();
   const issue = (username: string) =>
-    call('POST', '/api/v1/hosts', { teamId: 'adv_t2', username, password: 'pw' });
+    call('POST', '/api/v1/hosts', { teamId: 'adv_t2', username, password: 'Passw0rd!' });
 
-  for (const username of ['abc', 'Host_A2', 'host-a2', 'a'.repeat(21)]) {
-    expectApiError(() => issue(username), 400, 'INVALID_INPUT_VALUE');
-  }
+  expectApiError(() => issue('   '), 400, 'INVALID_INPUT_VALUE');
+  // 4~20자 영문 소문자·숫자·밑줄 제한이 없다(백엔드 ADMIN-02는 빈 값만 막는다).
+  assert.equal(issue('Host-A2').username, 'Host-A2');
+});
+
+test('발급: 아이디가 255자를 넘거나 줄바꿈이 있으면 400 INVALID_INPUT_VALUE이고 계정이 생기지 않는다', async () => {
+  const { call, rowOf } = await setup();
+  const issue = (username: string) =>
+    call('POST', '/api/v1/hosts', { teamId: 'adv_t2', username, password: 'Passw0rd!' });
+
+  expectApiError(() => issue('a'.repeat(256)), 400, 'INVALID_INPUT_VALUE');
+  expectApiError(() => issue('host\nadv'), 400, 'INVALID_INPUT_VALUE');
+  expectApiError(() => issue('host\radv'), 400, 'INVALID_INPUT_VALUE');
+  assert.equal(rowOf('adv_t2')?.account, null);
+  // 정확히 255자는 받는다.
+  assert.equal(issue('a'.repeat(255)).username.length, 255);
 });
 
 test('발급: 이미 계정이 있는 팀장(운영진·HOST)은 409 DUPLICATE_MEMBER_ACCOUNT', async () => {
   const { call } = await setup();
   const issue = (teamId: string) =>
-    call('POST', '/api/v1/hosts', { teamId, username: 'host_extra', password: 'pw' });
+    call('POST', '/api/v1/hosts', { teamId, username: 'host_extra', password: 'Passw0rd!' });
 
   expectApiError(() => issue('adv_t1'), 409, 'DUPLICATE_MEMBER_ACCOUNT');
   expectApiError(() => issue('study_a'), 409, 'DUPLICATE_MEMBER_ACCOUNT');
@@ -157,14 +181,24 @@ test('발급: 진행 중이 아닌 그룹은 409 GROUP_NOT_IN_PROGRESS, 탈퇴�
   );
   execute(db, "UPDATE teams SET leader_id = 'u_28_05' WHERE id = 'study_b'");
   expectApiError(
-    () => call('POST', '/api/v1/hosts', { teamId: 'study_b', username: 'host_b2', password: 'pw' }),
+    () =>
+      call('POST', '/api/v1/hosts', {
+        teamId: 'study_b',
+        username: 'host_b2',
+        password: 'Passw0rd!',
+      }),
     409,
     'GROUP_NOT_IN_PROGRESS',
   );
 
   execute(db, "UPDATE users SET club_status = 'WITHDRAWN' WHERE id = 'u_28_11'");
   expectApiError(
-    () => call('POST', '/api/v1/hosts', { teamId: 'adv_t2', username: 'host_a2', password: 'pw' }),
+    () =>
+      call('POST', '/api/v1/hosts', {
+        teamId: 'adv_t2',
+        username: 'host_a2',
+        password: 'Passw0rd!',
+      }),
     409,
     'MEMBER_WITHDRAWN',
   );
@@ -175,7 +209,12 @@ test('발급: "HOST 계정 발급 CUD" 권한이 없으면 403이다', async () 
   actAs(PLANNER_ID);
 
   expectApiError(
-    () => call('POST', '/api/v1/hosts', { teamId: 'adv_t2', username: 'host_a2', password: 'pw' }),
+    () =>
+      call('POST', '/api/v1/hosts', {
+        teamId: 'adv_t2',
+        username: 'host_a2',
+        password: 'Passw0rd!',
+      }),
     403,
   );
 });
@@ -275,7 +314,7 @@ test('비밀번호 초기화: 운영지원팀에게는 없는 계정도 운영�
   expectApiError(
     () => call('PATCH', '/api/v1/admin/accounts/9999/password', { new_password: 'x' }),
     403,
-    'FORBIDDEN',
+    'ACCESS_DENIED',
   );
 });
 
@@ -311,7 +350,7 @@ test('HOST 계정이 있는 회원은 운영진으로 지정할 수 없다(409 D
       call('PUT', '/api/v1/admin/operators/u_27_02', {
         teamName: '기획팀',
         username: 'boaz_plan_9',
-        password: 'pw',
+        password: 'Passw0rd!',
       }),
     409,
     'DUPLICATE_MEMBER_ACCOUNT',

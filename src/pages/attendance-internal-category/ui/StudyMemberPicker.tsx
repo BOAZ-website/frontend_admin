@@ -1,153 +1,195 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
+import { useMemo, useState } from 'react';
+import { Search } from 'lucide-react';
 
-import { fetchUsers } from '@/entities/user/api/usersApi';
 import {
   addMembers,
   filterUsers,
-  findLeader,
-  toggleLeader,
   toggleMember,
   type MemberSelection,
 } from '@/entities/user/model/lib';
 import type { UserProfile } from '@/entities/user/model/types';
-import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
 import {
   type Track,
   trackLabelOf,
   getTrackFilterLabel,
   getTrackLabel,
 } from '@/entities/track/model/track';
-import { TermSelect } from './TermSelect';
+import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 
 interface StudyMemberPickerProps {
   value: MemberSelection;
   onChange: (next: MemberSelection) => void;
   /** 거를 때 쓰는 부문 목록(반기 API 응답). */
   trackOptions: readonly Track[];
+  /** 고를 수 있는 회원: 이 반기 명단(ATT-18). 읽는 중이면 null. */
+  candidates: readonly UserProfile[] | null;
+  /** 명단을 읽지 못했는지. */
+  hasLoadError: boolean;
+  /** 표 위 제목. 없으면 '스터디원 *'. */
+  label?: string;
+  selectTermMembers?: boolean;
+  showSelectAll?: boolean;
+  /** 저장된 팀원을 필터 결과의 맨 위에 둔다. */
+  savedMemberIds?: ReadonlySet<string>;
+  /** 후보 표 높이 클래스. 기본 h-96. */
+  tableHeightClass?: string;
 }
 
-const TAG_BASE =
-  'cursor-pointer rounded-sm border px-2 py-1 text-xs font-semibold transition-colors';
-const TAG_OFF = 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50';
+const ALL = 'all';
+const FILTER_BUTTON = 'h-[30px] min-w-[6.5rem] whitespace-nowrap text-left';
+// 반기 명단 표와 같은 모양: 칸마다 세로 줄로 나누고 글자를 가운데에 둔다.
 const ROW_GRID =
-  'grid grid-cols-[0.875rem_minmax(0,1fr)_2.75rem_5rem_3.5rem] items-center gap-x-3 px-3';
-
-function toggle<T>(list: readonly T[], item: T): T[] {
-  return list.includes(item) ? list.filter((v) => v !== item) : [...list, item];
-}
+  'grid grid-cols-[2.5rem_3.5rem_repeat(2,minmax(0,1fr))] items-stretch divide-x divide-slate-200 text-center [&>*]:flex [&>*]:min-w-0 [&>*]:items-center [&>*]:justify-center [&>*]:px-2 [&>*]:py-2';
 
 /**
- * 기수·부문 태그로 회원을 걸러 스터디원을 고르고, 선택된 스터디원 중 1명을 스터디장으로 표시한다.
- * 스터디원 선택과 스터디장 지정을 한 목록에서 처리한다.
+ * 기수·부문 드롭다운과 이름으로 반기 명단을 걸러 스터디원을 고른다.
+ * 고른 사람과 스터디장은 SelectedStudyMembers 표에서 본다.
  */
-export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMemberPickerProps) {
-  const [users, setUsers] = useState<UserProfile[]>([]);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+export function StudyMemberPicker({
+  value,
+  onChange,
+  trackOptions,
+  candidates: rosterCandidates,
+  hasLoadError,
+  label,
+  savedMemberIds,
+  selectTermMembers = false,
+  showSelectAll = false,
+  tableHeightClass = 'h-96',
+}: StudyMemberPickerProps) {
+  const status = hasLoadError ? 'error' : rosterCandidates === null ? 'loading' : 'ready';
   const [term, setTerm] = useState<number | null>(null);
-  const [tracks, setTracks] = useState<Track[]>([]);
+  const [track, setTrack] = useState<Track | null>(null);
   const [keyword, setKeyword] = useState('');
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchUsers()
-      .then((list) => {
-        if (cancelled) return;
-        setUsers(list);
-        setStatus('ready');
-      })
-      .catch(() => {
-        if (!cancelled) setStatus('error');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
+  const candidates = useMemo(() => rosterCandidates ?? [], [rosterCandidates]);
   const availableTerms = useMemo(
-    () => [...new Set(users.map((user) => user.term))].sort((a, b) => b - a),
-    [users],
+    () => [...new Set(candidates.map((user) => user.term))].sort((a, b) => b - a),
+    [candidates],
   );
   const filtered = useMemo(
-    () => filterUsers(users, { terms: term === null ? [] : [term], tracks, keyword }),
-    [users, term, tracks, keyword],
+    () =>
+      filterUsers(candidates, {
+        terms: term === null ? [] : [term],
+        tracks: track === null ? [] : [track],
+        keyword,
+      }).sort(
+        (a, b) =>
+          Number(savedMemberIds?.has(b.id) ?? false) - Number(savedMemberIds?.has(a.id) ?? false),
+      ),
+    [candidates, term, track, keyword, savedMemberIds],
   );
   const memberIds = useMemo(() => new Set(value.members.map((m) => m.id)), [value.members]);
-  const leader = findLeader(value);
-  const orderedMembers = useMemo(
-    () => [
-      ...value.members.filter((m) => m.id === value.leaderId),
-      ...value.members.filter((m) => m.id !== value.leaderId),
-    ],
-    [value.members, value.leaderId],
-  );
-  const hasUnselected = filtered.some((user) => !memberIds.has(user.id));
+
+  const allVisibleSelected =
+    filtered.length > 0 && filtered.every((user) => memberIds.has(user.id));
 
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between">
-        <span className="text-sm font-semibold text-slate-700">
-          스터디원 <span className="font-normal text-slate-500">{value.members.length}명</span>
-        </span>
-        <span className="text-xs text-slate-500">
-          스터디장: {leader ? <b className="text-slate-800">{leader.name}</b> : '미지정'}
+        <span className="text-sm font-semibold text-slate-500">
+          {label ?? (
+            <>
+              스터디원 <span className="text-slate-400">*</span>
+            </>
+          )}
         </span>
       </div>
 
-      <div className="space-y-2 rounded-sm border border-slate-200 bg-slate-50 p-2.5">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-semibold text-slate-500">기수</span>
-            <TermSelect value={term} terms={availableTerms} onChange={setTerm} />
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-semibold text-slate-500">부문</span>
-            {trackOptions.map((track) => (
-              <button
-                key={track}
-                type="button"
-                aria-pressed={tracks.includes(track)}
-                onClick={() => setTracks((prev) => toggle(prev, track))}
-                className={`${TAG_BASE} ${tracks.includes(track) ? BRAND_SELECTED : TAG_OFF}`}
-              >
-                {term === null ? getTrackFilterLabel(track) : getTrackLabel(track, term)}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <input
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            placeholder="이름 검색"
-            className="min-w-0 flex-1 rounded-sm border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-normal text-slate-900 outline-none transition-colors"
+      <div className="space-y-2">
+        {/* 반기 명단 표의 필터 줄(부문·기수 드롭다운 + 이름 검색)을 줄인 모양이다. */}
+        <div className="flex items-center justify-end gap-1.5">
+          <SelectDropdown
+            ariaLabel="부문 필터"
+            value={track ?? ALL}
+            options={[
+              { value: ALL, label: '전체 부문' },
+              ...trackOptions.map((option) => ({
+                value: option,
+                label: term === null ? getTrackFilterLabel(option) : getTrackLabel(option, term),
+              })),
+            ]}
+            onChange={(next) => setTrack(next === ALL ? null : (next as Track))}
+            isTextRegular
+            buttonClassName={FILTER_BUTTON}
           />
-          <button
-            type="button"
-            disabled={!hasUnselected}
-            onClick={() => onChange(addMembers(value, filtered))}
-            className="shrink-0 cursor-pointer rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-white"
-          >
-            전체 선택
-          </button>
+          <SelectDropdown
+            ariaLabel="기수 필터"
+            value={term === null ? ALL : String(term)}
+            options={[
+              { value: ALL, label: '전체 기수' },
+              ...availableTerms.map((option) => ({
+                value: String(option),
+                label: `${option}기`,
+              })),
+            ]}
+            onChange={(next) => {
+              const nextTerm = next === ALL ? null : Number(next);
+              setTerm(nextTerm);
+              if (selectTermMembers && nextTerm !== null) {
+                onChange(
+                  addMembers(
+                    value,
+                    filterUsers(candidates, {
+                      terms: [nextTerm],
+                      tracks: track === null ? [] : [track],
+                      keyword: '',
+                    }),
+                  ),
+                );
+              }
+            }}
+            isTextRegular
+            buttonClassName={FILTER_BUTTON}
+          />
+          <div className="relative w-40 min-w-0">
+            <Search
+              size={12}
+              aria-hidden="true"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              type="search"
+              aria-label="이름"
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              placeholder="이름"
+              className="h-[30px] w-full rounded-sm border border-slate-200 bg-white pl-7 pr-2.5 text-xs font-normal text-slate-800 shadow-2xs outline-none transition-colors placeholder:text-slate-500 hover:border-slate-300 focus:border-slate-400"
+            />
+          </div>
         </div>
 
         <div
           role="table"
           aria-label="스터디원 후보"
-          className="max-h-48 overflow-y-auto rounded-sm border border-slate-200 bg-white"
+          className={`${tableHeightClass} overflow-y-auto rounded-md border border-slate-200 bg-white`}
         >
           <div
             role="row"
-            className={`${ROW_GRID} sticky top-0 z-[1] border-b border-slate-200 bg-slate-100 py-1.5 text-xs font-semibold text-slate-500`}
+            className={`${ROW_GRID} sticky top-0 z-[1] border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600`}
           >
-            <span role="columnheader" aria-label="선택" />
-            <span role="columnheader">이름</span>
-            <span role="columnheader">기수</span>
-            <span role="columnheader">부문</span>
-            <span role="columnheader" className="text-center">
-              스터디장
+            <span role="columnheader" aria-label="선택">
+              {showSelectAll && (
+                <input
+                  type="checkbox"
+                  aria-label="표에 보이는 회원 전체 선택"
+                  checked={allVisibleSelected}
+                  disabled={filtered.length === 0}
+                  onChange={() =>
+                    onChange(
+                      allVisibleSelected
+                        ? filtered.reduce((selection, user) => toggleMember(selection, user), value)
+                        : addMembers(value, filtered),
+                    )
+                  }
+                  className="size-4 accent-slate-500"
+                />
+              )}
             </span>
+            <span role="columnheader">기수</span>
+            <span role="columnheader">이름</span>
+            <span role="columnheader">부문</span>
           </div>
 
           {status === 'loading' && (
@@ -161,94 +203,38 @@ export function StudyMemberPicker({ value, onChange, trackOptions }: StudyMember
           )}
           {filtered.map((user) => {
             const isMember = memberIds.has(user.id);
-            const isLeader = value.leaderId === user.id;
             return (
               <div
                 key={user.id}
                 role="row"
                 onClick={() => onChange(toggleMember(value, user))}
-                className={`${ROW_GRID} cursor-pointer border-b border-slate-100 py-1.5 transition-colors last:border-b-0 ${
+                className={`${ROW_GRID} cursor-pointer border-b border-slate-200 text-slate-700 transition-colors last:border-b-0 ${
                   isMember ? 'bg-slate-100' : 'hover:bg-slate-50'
                 }`}
               >
                 <span role="cell">
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={isMember}
-                    aria-label={`${user.name} 선택`}
+                  <input
+                    type="checkbox"
+                    checked={isMember}
+                    // 줄의 onClick이 고르므로 체크박스 자체 클릭은 줄로 넘기지 않는다(두 번 뒤집히지 않게).
                     onClick={(event) => {
                       event.stopPropagation();
                       onChange(toggleMember(value, user));
                     }}
-                    className={`flex h-3.5 w-3.5 cursor-pointer items-center justify-center rounded-sm border ${
-                      isMember
-                        ? 'border-slate-400 bg-slate-300 text-slate-800'
-                        : 'border-slate-300 bg-white'
-                    }`}
-                  >
-                    {isMember && <Check size={10} strokeWidth={3} aria-hidden="true" />}
-                  </button>
+                    onChange={() => undefined}
+                    aria-label={`${user.name} 선택`}
+                    className="size-4 cursor-pointer accent-slate-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600"
+                  />
                 </span>
-                <span
-                  role="cell"
-                  className={`truncate ${isMember ? 'font-bold text-slate-900' : 'text-slate-700'}`}
-                >
-                  {user.name}
+                <span role="cell">{user.term}</span>
+                <span role="cell" className="font-bold text-slate-800">
+                  <FadeOverflowText text={user.name} />
                 </span>
-                <span role="cell" className="text-slate-500">
-                  {user.term}기
-                </span>
-                <span role="cell" className="text-slate-500">
-                  {trackLabelOf(user.track, user.term)}
-                </span>
-                <span role="cell" className="flex justify-center">
-                  <button
-                    type="button"
-                    aria-pressed={isLeader}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onChange(toggleLeader(value, user));
-                    }}
-                    className={`cursor-pointer rounded-sm border px-2 py-0.5 text-xs font-semibold transition-colors ${
-                      isLeader
-                        ? BRAND_SELECTED
-                        : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700'
-                    }`}
-                  >
-                    지정
-                  </button>
-                </span>
+                <span role="cell">{trackLabelOf(user.track, user.term)}</span>
               </div>
             );
           })}
         </div>
-
-        {value.members.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {orderedMembers.map((member) => (
-              <span
-                key={member.id}
-                className="inline-flex items-center gap-1 rounded-sm border border-slate-300 bg-white py-0.5 pl-2 pr-1 text-xs font-semibold text-slate-700"
-              >
-                {member.id === value.leaderId && (
-                  <span aria-label="스터디장" className="text-black">
-                    ★
-                  </span>
-                )}
-                {member.name}
-                <button
-                  type="button"
-                  onClick={() => onChange(toggleMember(value, member))}
-                  className="cursor-pointer rounded-sm p-0.5 opacity-70 hover:opacity-100"
-                  aria-label={`${member.name} 제외`}
-                >
-                  <X size={11} />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
       </div>
     </div>
   );

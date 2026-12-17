@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pencil } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { Pagination } from '@/shared/ui/Pagination';
@@ -12,12 +13,16 @@ import {
   FIELD_LABEL,
   FIELD_READONLY,
   LIST_SECTION_TITLE,
-  TD_CLASS,
-  TH_CLASS,
 } from '@/shared/ui/systemStyles';
+import { FadeTd } from '@/shared/ui/table/FadeTd';
+import { TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { CreateButton } from '@/shared/ui/CreateButton';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { Tooltip } from '@/shared/ui/Tooltip';
+import { ResizableTh } from '@/shared/ui/table/ResizableTh';
+import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 
 import {
   createClubMember,
@@ -41,6 +46,13 @@ import { useClubMembers } from '@/entities/club-member/model/useClubMembers';
 import { useClubMemberTermPage } from '@/entities/club-member/model/useClubMemberTermPage';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import {
+  formatPhone,
+  validateCohort,
+  validateEmail,
+  validatePhone,
+} from '@/shared/lib/inputFormat';
+import { FieldError } from '@/shared/ui/field/FieldError';
+import {
   TRACKS,
   type Track,
   getTrackFilterLabel,
@@ -57,6 +69,11 @@ import {
   type MemberSheetItem,
   termScopeOfSheet,
 } from '../model/memberManagement';
+
+/** 저장할 때 검사하는 칸. 위에서 아래 순서이고, 틀린 첫 칸으로 포커스를 옮긴다(칸 id는 member-<이름>). */
+const MEMBER_FORM_FIELDS = ['name', 'term', 'email', 'phone'] as const;
+type MemberFormField = (typeof MEMBER_FORM_FIELDS)[number];
+type FormErrors = Partial<Record<MemberFormField, string>>;
 
 /** 수정 팝업의 입력값. 동아리원 행에서 id만 뺀 값이다. */
 const toForm = (member: ClubMember): ClubMemberForm => ({
@@ -229,6 +246,7 @@ export function MemberManagementPage() {
   }, [sheet]);
   const [editingMember, setEditingMember] = useState<ClubMember | null>(null);
   const [form, setForm] = useState<ClubMemberForm | null>(null);
+  const [formErrors, setFormErrors] = useState<FormErrors>({});
   const [isSaving, setIsSaving] = useState(false);
   /**
    * 이 화면에서 저장(추가·수정·탈동 처리)을 한 번이라도 했는지. 저장 뒤 목록을 다시 읽다가 실패하면
@@ -283,6 +301,13 @@ export function MemberManagementPage() {
     [filter, isPagedSheet, members, pageMembers, sheet],
   );
 
+  // 기수 페이지 명단은 기수를 따로 거르지 않으므로(term: 'ALL') 기수 선택은 조건으로 세지 않는다.
+  const isMemberFiltered =
+    filter.query.trim() !== '' ||
+    filter.track !== 'ALL' ||
+    filter.status !== 'ALL' ||
+    (!isPagedSheet && filter.term !== 'ALL');
+
   // 다른 화면에서 지정해 들어온 사람의 행이 그려지면(기수 페이지를 읽은 뒤) 그 행으로 옮겨 잠깐 표시한다.
   useEffect(() => {
     if (scrollTargetId === null) return;
@@ -306,10 +331,6 @@ export function MemberManagementPage() {
 
   // 활동 중인 회원의 이름·기수·부문은 서버도 막는다(400 ACTIVE_MEMBER_IDENTITY_LOCKED). 고쳐야 하면 운영진에게 요청한다.
   const isIdentityLocked = editingMember ? isIdentityLockedStatus(editingMember.status) : false;
-  const canSave =
-    !isSaving &&
-    form !== null &&
-    Boolean(form.name.trim() && form.email.trim() && form.phone.trim() && form.term > 0);
 
   /** 추가 팝업인지(수정할 사람이 없는 채로 열렸다). */
   const isCreating = form !== null && editingMember === null;
@@ -321,6 +342,7 @@ export function MemberManagementPage() {
    */
   const openCreate = () => {
     setEditingMember(null);
+    setFormErrors({});
     setForm({
       name: '',
       email: '',
@@ -338,6 +360,7 @@ export function MemberManagementPage() {
 
   const openEdit = (member: ClubMember) => {
     setEditingMember(member);
+    setFormErrors({});
     setForm(toForm(member));
   };
 
@@ -350,9 +373,30 @@ export function MemberManagementPage() {
   const updateForm = (patch: Partial<ClubMemberForm>) =>
     setForm((current) => (current ? { ...current, ...patch } : current));
 
+  /** 한 칸을 고치면 그 칸의 오류만 지운다. */
+  const clearFormError = (field: MemberFormField) =>
+    setFormErrors((current) => ({ ...current, [field]: undefined }));
+
   const saveMember = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!canSave || !form) return;
+    if (isSaving || !form) return;
+    // 이름·기수는 활동 중인 회원이면 칸이 보기만이라 검사하지 않는다. 전화번호는 하이픈 없는 숫자만 받는다.
+    const found: FormErrors = {};
+    if (!isIdentityLocked) {
+      if (!form.name.trim()) found.name = '이름을 입력해 주세요.';
+      const termError = validateCohort(String(form.term));
+      if (termError) found.term = termError;
+    }
+    const email = form.email.trim();
+    const phone = form.phone.trim();
+    found.email = email ? (validateEmail(email) ?? undefined) : '이메일을 입력해 주세요.';
+    found.phone = phone ? (validatePhone(phone) ?? undefined) : '연락처를 입력해 주세요.';
+    setFormErrors(found);
+    const firstInvalid = MEMBER_FORM_FIELDS.find((field) => found[field]);
+    if (firstInvalid) {
+      document.getElementById(`member-${firstInvalid}`)?.focus();
+      return;
+    }
     // 탈동으로 바꾸는데 로그인 계정(운영진·HOST)이 있거나 현재 반기 팀장이면 이유와 먼저 할 일을 알리고 멈춘다(서버도 409).
     if (editingMember && editingMember.status !== 'WITHDRAWN' && form.status === 'WITHDRAWN') {
       const blockMessage = withdrawBlockMessageOf(
@@ -484,6 +528,25 @@ export function MemberManagementPage() {
     Number(hasTrackColumn) +
     Number(hasOperatorColumn) +
     Number(hasStatusColumn);
+  // 명단마다 빠지는 열이 있어, 지금 보이는 열만 남긴다. width는 끌기 전 기본 너비다.
+  const tableColumns = [
+    { id: 'name', label: '이름', width: 'w-[120px]' },
+    { id: 'term', label: '기수', width: 'w-[80px]' },
+    ...(hasTrackColumn ? [{ id: 'track', label: '부문', width: 'w-[100px]' }] : []),
+    { id: 'parallelTrack', label: '병행 부문', width: 'w-[100px]' },
+    ...(hasOperatorColumn ? [{ id: 'operator', label: '운영진', width: 'w-[120px]' }] : []),
+    ...(hasStatusColumn ? [{ id: 'status', label: '활동 상태', width: 'w-[90px]' }] : []),
+    { id: 'email', label: '이메일', width: '' },
+    { id: 'phone', label: '연락처', width: 'w-[130px]' },
+    { id: 'birthDate', label: '생년월일', width: 'w-[100px]' },
+    { id: 'university', label: '대학교', width: 'w-[130px]' },
+    { id: 'major', label: '전공', width: 'w-[130px]' },
+    { id: 'actions', label: '관리', width: 'w-[88px]' },
+  ];
+  const resize = useColumnResize({
+    columnIds: tableColumns.map((column) => column.id),
+    storageKey: 'boaz_table_columns:club-members',
+  });
   /** 다 읽었을 때의 패널 제목. 기수 페이지가 있는 명단은 읽어 온 기수를 앞에 붙인다(예: '25기 수료기수 목록'). */
   const settledTitle =
     sheetItem && isPagedSheet && currentPage && currentPage.term !== null
@@ -602,11 +665,6 @@ export function MemberManagementPage() {
         }
         isOpen={sheetItem !== null}
         panelTitle={panelTitle}
-        onClose={() => {
-          setSheet(null);
-          setPageTerm(null);
-          setWithdrawnPage(1);
-        }}
       >
         {/* 검색·필터. 탈동 명단에는 두지 않는다. 활동기수·수료기수 목록은 부문, 부문 명단은 활동 상태로
             받은 기수 페이지 안에서 거른다. 기수는 표 아래 기수 번호로 고르므로 기수 필터가 없다. */}
@@ -654,24 +712,26 @@ export function MemberManagementPage() {
         {/* 동아리원 표 */}
         <div
           aria-busy={isTermSwitching || isSheetSwitching}
-          className="overflow-hidden rounded-md border border-slate-200 bg-white"
+          // 패널(SplitView)에 남은 높이까지만 줄어든다(shrink!). 좁은 패널에서 필터 줄이 두 줄이 되어도 패널과 표가 함께 스크롤되지 않는다.
+          className="flex min-h-56 shrink! flex-col overflow-hidden rounded-md border border-slate-200 bg-white"
         >
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1270px] border-collapse text-sm">
+          {/* 머리 줄은 위에 고정한다. */}
+          <ScrollTableBox>
+            <table
+              className="w-full min-w-[1270px] border-collapse text-sm"
+              style={resize.tableStyle}
+            >
               <thead>
                 <tr className="h-12 divide-x divide-slate-200 border-b border-slate-200">
-                  <th className={`${TH_CLASS} w-[120px]`}>이름</th>
-                  <th className={`${TH_CLASS} w-[80px]`}>기수</th>
-                  {hasTrackColumn && <th className={`${TH_CLASS} w-[100px]`}>부문</th>}
-                  <th className={`${TH_CLASS} w-[100px]`}>병행 부문</th>
-                  {hasOperatorColumn && <th className={`${TH_CLASS} w-[120px]`}>운영진</th>}
-                  {hasStatusColumn && <th className={`${TH_CLASS} w-[90px]`}>활동 상태</th>}
-                  <th className={TH_CLASS}>이메일</th>
-                  <th className={`${TH_CLASS} w-[130px]`}>연락처</th>
-                  <th className={`${TH_CLASS} w-[100px]`}>생년월일</th>
-                  <th className={`${TH_CLASS} w-[130px]`}>대학교</th>
-                  <th className={`${TH_CLASS} w-[130px]`}>전공</th>
-                  <th className={`${TH_CLASS} w-[88px]`}>관리</th>
+                  {tableColumns.map((column) => (
+                    <ResizableTh
+                      key={column.id}
+                      resize={resize}
+                      columnId={column.id}
+                      label={column.label}
+                      className={`${TH_CLASS} ${column.width}`}
+                    />
+                  ))}
                 </tr>
               </thead>
               <tbody
@@ -686,23 +746,29 @@ export function MemberManagementPage() {
                   </tr>
                 ) : tableStatus === 'ready' && isPagedSheet && pageMembers?.length === 0 ? (
                   <tr>
-                    <td colSpan={columnCount} className="py-10 text-center text-sm text-[#4b4d52]">
-                      {currentPage?.term == null
-                        ? `${pagedSheetName} 동아리원이 없습니다.`
-                        : `${currentPage.term}기 ${pagedSheetName} 동아리원이 없습니다.`}
+                    <td colSpan={columnCount}>
+                      <EmptyState
+                        variant="table"
+                        title={
+                          currentPage?.term == null
+                            ? `등록된 ${pagedSheetName} 동아리원이 없습니다.`
+                            : `등록된 ${currentPage.term}기 ${pagedSheetName} 동아리원이 없습니다.`
+                        }
+                      />
                     </td>
                   </tr>
                 ) : tableStatus === 'ready' && filteredMembers.length === 0 ? (
                   <tr>
-                    <td colSpan={columnCount} className="py-10 text-center text-sm text-[#4b4d52]">
-                      <p>검색 조건에 일치하는 동아리원이 없습니다.</p>
-                      <button
-                        type="button"
-                        onClick={() => setFilter(EMPTY_FILTER)}
-                        className="mt-2 cursor-pointer text-sm font-semibold text-[#4b4d52] underline-offset-2 hover:text-slate-900 hover:underline"
-                      >
-                        필터 초기화
-                      </button>
+                    <td colSpan={columnCount}>
+                      {isMemberFiltered ? (
+                        <EmptyState
+                          variant="filtered"
+                          title="조건에 맞는 동아리원이 없습니다."
+                          onReset={() => setFilter(EMPTY_FILTER)}
+                        />
+                      ) : (
+                        <EmptyState variant="table" title="등록된 동아리원이 없습니다." />
+                      )}
                     </td>
                   </tr>
                 ) : (
@@ -714,33 +780,51 @@ export function MemberManagementPage() {
                         freshBadgeIds.has(member.id) ? 'bg-slate-100' : 'hover:bg-slate-50/70'
                       }`}
                     >
-                      <td className={`${TD_CLASS} font-semibold text-slate-900`}>{member.name}</td>
-                      <td className={`${TD_CLASS} tabular-nums`}>{member.term}기</td>
+                      <FadeTd className={`${TD_CLASS} font-semibold text-slate-900`}>
+                        <FadeOverflowText text={member.name} />
+                      </FadeTd>
+                      <FadeTd className={`${TD_CLASS} tabular-nums`}>{member.term}기</FadeTd>
                       {hasTrackColumn && (
-                        <td className={`${TD_CLASS}`}>
-                          {getTrackLabel(member.track, member.term)}
-                        </td>
+                        <FadeTd className={`${TD_CLASS}`}>
+                          <FadeOverflowText text={getTrackLabel(member.track, member.term)} />
+                        </FadeTd>
                       )}
-                      <td className={`${TD_CLASS}`}>
-                        {member.parallelTrack
-                          ? getTrackLabel(member.parallelTrack, member.term)
-                          : EMPTY_CELL}
-                      </td>
+                      <FadeTd className={`${TD_CLASS}`}>
+                        <FadeOverflowText
+                          text={
+                            member.parallelTrack
+                              ? getTrackLabel(member.parallelTrack, member.term)
+                              : EMPTY_CELL
+                          }
+                        />
+                      </FadeTd>
                       {hasOperatorColumn && (
-                        <td className={`${TD_CLASS}`}>{operatorLabelOf(member)}</td>
+                        <FadeTd className={`${TD_CLASS}`}>
+                          <FadeOverflowText text={operatorLabelOf(member)} />
+                        </FadeTd>
                       )}
                       {hasStatusColumn && (
-                        <td className={`${TD_CLASS} ${STATUS_TEXT[member.status]}`}>
-                          {CLUB_MEMBER_STATUS_LABELS[member.status]}
-                        </td>
+                        <FadeTd className={`${TD_CLASS} ${STATUS_TEXT[member.status]}`}>
+                          <FadeOverflowText text={CLUB_MEMBER_STATUS_LABELS[member.status]} />
+                        </FadeTd>
                       )}
-                      <td className={`${TD_CLASS}`}>{member.email || EMPTY_CELL}</td>
-                      <td className={`${TD_CLASS} tabular-nums`}>{member.phone || EMPTY_CELL}</td>
-                      <td className={`${TD_CLASS} tabular-nums`}>
+                      <FadeTd className={`${TD_CLASS}`}>
+                        <FadeOverflowText text={member.email || EMPTY_CELL} />
+                      </FadeTd>
+                      <FadeTd className={`${TD_CLASS} tabular-nums`}>
+                        <FadeOverflowText
+                          text={member.phone ? formatPhone(member.phone) : EMPTY_CELL}
+                        />
+                      </FadeTd>
+                      <FadeTd className={`${TD_CLASS} tabular-nums`}>
                         {member.birthDate ?? EMPTY_CELL}
-                      </td>
-                      <td className={`${TD_CLASS}`}>{member.university || EMPTY_CELL}</td>
-                      <td className={`${TD_CLASS}`}>{member.major || EMPTY_CELL}</td>
+                      </FadeTd>
+                      <FadeTd className={`${TD_CLASS}`}>
+                        <FadeOverflowText text={member.university || EMPTY_CELL} />
+                      </FadeTd>
+                      <FadeTd className={`${TD_CLASS}`}>
+                        <FadeOverflowText text={member.major || EMPTY_CELL} />
+                      </FadeTd>
                       <td className="px-2 py-4 text-center">
                         <div className="flex items-center justify-center gap-1">
                           <Tooltip label="정보 수정">
@@ -772,7 +856,7 @@ export function MemberManagementPage() {
                 )}
               </tbody>
             </table>
-          </div>
+          </ScrollTableBox>
         </div>
 
         {/* 탈동 명단의 쪽 넘김. 한 쪽뿐이어도 자리를 남겨, 쪽 수가 바뀔 때 화면이 튀지 않게 한다. */}
@@ -792,7 +876,7 @@ export function MemberManagementPage() {
           title={isCreating ? '동아리원 추가' : '동아리원 정보 수정'}
           onClose={closeModal}
           onSubmit={saveMember}
-          submitDisabled={!canSave}
+          submitDisabled={isSaving}
         >
           <div className="grid gap-x-4 gap-y-5 text-xs sm:grid-cols-2">
             {/* 활동기수 회원의 이름·기수·부문은 보기만 한다(서버도 고치면 400 ACTIVE_MEMBER_IDENTITY_LOCKED). */}
@@ -823,11 +907,16 @@ export function MemberManagementPage() {
                   </label>
                   <input
                     id="member-name"
-                    required
-                    className={FIELD_INPUT}
+                    className={`${FIELD_INPUT} ${formErrors.name ? 'border-red-600!' : ''}`}
                     value={form.name}
-                    onChange={(event) => updateForm({ name: event.target.value })}
+                    onChange={(event) => {
+                      updateForm({ name: event.target.value });
+                      clearFormError('name');
+                    }}
+                    aria-invalid={Boolean(formErrors.name)}
+                    aria-describedby="member-name-error"
                   />
+                  <FieldError id="member-name-error" error={formErrors.name} />
                 </div>
                 <div>
                   <label htmlFor="member-term" className={FIELD_LABEL}>
@@ -835,13 +924,18 @@ export function MemberManagementPage() {
                   </label>
                   <input
                     id="member-term"
-                    required
                     min={1}
                     type="number"
-                    className={FIELD_INPUT}
+                    className={`${FIELD_INPUT} ${formErrors.term ? 'border-red-600!' : ''}`}
                     value={form.term}
-                    onChange={(event) => updateForm({ term: Number(event.target.value) })}
+                    onChange={(event) => {
+                      updateForm({ term: Number(event.target.value) });
+                      clearFormError('term');
+                    }}
+                    aria-invalid={Boolean(formErrors.term)}
+                    aria-describedby="member-term-error"
                   />
+                  <FieldError id="member-term-error" error={formErrors.term} />
                 </div>
                 <div>
                   <span className={FIELD_LABEL}>부문</span>
@@ -902,12 +996,17 @@ export function MemberManagementPage() {
               </label>
               <input
                 id="member-email"
-                required
                 type="email"
-                className={FIELD_INPUT}
+                className={`${FIELD_INPUT} ${formErrors.email ? 'border-red-600!' : ''}`}
                 value={form.email}
-                onChange={(event) => updateForm({ email: event.target.value })}
+                onChange={(event) => {
+                  updateForm({ email: event.target.value });
+                  clearFormError('email');
+                }}
+                aria-invalid={Boolean(formErrors.email)}
+                aria-describedby="member-email-error"
               />
+              <FieldError id="member-email-error" error={formErrors.email} />
             </div>
             <div>
               <label htmlFor="member-phone" className={FIELD_LABEL}>
@@ -915,11 +1014,18 @@ export function MemberManagementPage() {
               </label>
               <input
                 id="member-phone"
-                required
-                className={FIELD_INPUT}
+                inputMode="numeric"
+                placeholder="01012345678"
+                className={`${FIELD_INPUT} ${formErrors.phone ? 'border-red-600!' : ''}`}
                 value={form.phone}
-                onChange={(event) => updateForm({ phone: event.target.value })}
+                onChange={(event) => {
+                  updateForm({ phone: event.target.value });
+                  clearFormError('phone');
+                }}
+                aria-invalid={Boolean(formErrors.phone)}
+                aria-describedby="member-phone-error"
               />
+              <FieldError id="member-phone-error" error={formErrors.phone} />
             </div>
             <div>
               <label htmlFor="member-birth-date" className={FIELD_LABEL}>

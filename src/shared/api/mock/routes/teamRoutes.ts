@@ -36,6 +36,7 @@ import {
 import { entryTeamFilter } from '../groupEntry';
 import { cleanupHostAccounts } from '../hostCleanup';
 import { ApiError, type MockRequest, type MockRoute } from '../router';
+import { studyGroupIdOf } from '../studyStorage';
 import {
   addMembersToTeam,
   assertTrack,
@@ -78,7 +79,11 @@ function weekNumsOf(body: Readonly<Record<string, unknown>>): number[] | undefin
     !Array.isArray(value) ||
     value.some((item) => !Number.isInteger(item) || item < 1 || item > 16)
   ) {
-    throw new ApiError(400, 'BAD_REQUEST', 'weekNums 값은 1~16 주차 번호 배열이어야 합니다.');
+    throw new ApiError(
+      400,
+      'INVALID_INPUT_VALUE',
+      'weekNums 값은 1~16 주차 번호 배열이어야 합니다.',
+    );
   }
   return [...new Set(value as number[])].sort((a, b) => a - b);
 }
@@ -169,7 +174,7 @@ function createAdvTeam({ db, body }: MockRequest) {
   assertTrack(db, track);
   assertLeaderInMembers(leaderId, memberIds);
   if (memberIds.length === 0)
-    throw new ApiError(400, 'BAD_REQUEST', '팀원을 한 명 이상 선택해 주세요.');
+    throw new ApiError(400, 'INVALID_INPUT_VALUE', '팀원을 한 명 이상 선택해 주세요.');
   if (teamName) assertUniqueTeamName(db, semesterCohort, track, teamName);
 
   const members = resolveUsers(db, memberIds, semesterCohort);
@@ -325,7 +330,7 @@ function teamRoutesFor(group: TeamGroup): MockRoute[] {
         const teamName = optionalString(input, 'teamName');
         const studyName = optionalString(input, 'studyName');
         if (teamName !== undefined) {
-          if (!teamName) throw new ApiError(400, 'BAD_REQUEST', '팀 이름을 입력해 주세요.');
+          if (!teamName) throw new ApiError(400, 'INVALID_INPUT_VALUE', '팀 이름을 입력해 주세요.');
           assertUniqueTeamName(
             db,
             resolveSemester(db, team.semester).cohort,
@@ -400,6 +405,10 @@ function teamRoutesFor(group: TeamGroup): MockRoute[] {
       summary: `${label} 삭제. 팀원·주차별 출결·사진·수정 요청이 함께 지워진다. 팀장의 HOST 계정은 맡은 그룹이 더 없으면 삭제한다`,
       handler: ({ db, params }) => {
         const team = findTeam(db, params.teamId, group);
+        // 연결 행은 팀과 함께 지워지므로, 그 전에 스터디 그룹도 ATT-28처럼 지운 것으로 표시한다.
+        execute(db, "UPDATE activity_group SET deleted_at = datetime('now') WHERE id = ?", [
+          studyGroupIdOf(db, team.id) ?? null,
+        ]);
         // 외래 키(ON DELETE CASCADE)가 팀원·출결·맡은 그룹 행을 함께 지운다.
         execute(db, 'DELETE FROM teams WHERE id = ?', [team.id]);
         // 팀을 지운 뒤에 판단해야 이 팀이 "맡은 그룹"으로 세어지지 않는다(설계 3.3).

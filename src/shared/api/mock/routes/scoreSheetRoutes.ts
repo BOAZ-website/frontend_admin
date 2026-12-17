@@ -22,7 +22,6 @@ import {
   regularRuleValue,
 } from '@/entities/score-rule/model/attendanceScore';
 import { getActiveRule } from '@/entities/score-rule/model/lib';
-import { memberStudyScore, studyAbsenceCount } from '@/entities/score-rule/model/studyScore';
 import type { ScoreRule } from '@/entities/score-rule/model/types';
 
 import {
@@ -37,6 +36,8 @@ import {
 import { ApiError, type MockRoute } from '../router';
 import { oneOf } from '../validate';
 import { listScoreRules } from './scoreRuleRoutes';
+import { queryAll } from '@/shared/db/createDatabase';
+import { readSeasonScores } from './seasonScoreRoutes';
 
 const SCORE_SHEET_GROUPS: readonly ScoreSheetGroup[] = ['BASE', 'ADV'];
 const OFFICER_SCORE = 2;
@@ -191,32 +192,19 @@ function scoreSheet(
   const isMemberOf = (team: TeamDto, userId: string) =>
     (membersByTeam.get(team.id) ?? []).some((member) => member.userId === userId);
 
-  // 스터디 점수: 반기 스터디 팀마다 진행한 회차의 결석 횟수로 매긴다(멘멘 스터디는 멘멘 줄 기준).
-  const studyTeams = teams.filter((team) => team.group === 'STUDY');
-  const studySessionsByTeam = new Map<string, SessionDto[]>(
-    studyTeams.map((team) => [
-      team.id,
-      loadSessions(db, team.id).filter((session) => session.weekStatus !== 'UPCOMING'),
+  // 엑셀 양식도 ATT-72의 반기 STUDY 소계를 쓴다. 주차별 열은 기존 출석부에서 읽는다.
+  const studyTotals = new Map(
+    readSeasonScores(db, semester.cohort, new URLSearchParams()).rows.map((row) => [
+      row.member_id,
+      row.scores.find(({ kind }) => kind === 'STUDY')?.subtotal ?? 0,
     ]),
   );
-  const studyScoreOf = (userId: string) =>
-    memberStudyScore(
-      semesterRule,
-      studyTeams.flatMap((team) => {
-        const teamMember = (membersByTeam.get(team.id) ?? []).find(
-          (item) => item.userId === userId,
-        );
-        if (!teamMember) return [];
-        const subType = team.kind === 'MENTORING' ? '멘멘' : '';
-        const statuses = (studySessionsByTeam.get(team.id) ?? []).map(
-          (session) =>
-            session.records.find(
-              (record) => record.memberId === teamMember.id && record.subType === subType,
-            )?.status ?? null,
-        );
-        return [{ absenceCount: studyAbsenceCount(statuses), isLeader: team.leaderId === userId }];
-      }),
-    );
+  const memberIds = new Map(
+    queryAll<{ id: string; member_id: number }>(db, 'SELECT id, rowid AS member_id FROM users').map(
+      (member) => [member.id, member.member_id],
+    ),
+  );
+  const studyScoreOf = (userId: string) => studyTotals.get(memberIds.get(userId) ?? 0) ?? 0;
 
   const rows = [...members.values()]
     .sort((a, b) => a.term - b.term || a.name.localeCompare(b.name, 'ko'))
@@ -242,7 +230,7 @@ function scoreSheet(
             isMemberOf(item, member.userId),
         );
       const isParallel = inSameTerm(['BASE']) && inSameTerm(['STUDY', 'ADV']);
-      return buildRow(
+      const row = buildRow(
         member,
         statuses,
         semesterRule,
@@ -250,6 +238,11 @@ function scoreSheet(
         isParallel,
         studyScoreOf(member.userId),
       );
+      const { lateDeduction, earlyLeaveDeduction, absentDeduction } = attendanceScoreOf(
+        semesterRule,
+        statuses.filter((_, index) => weeks[index]?.period === '학기'),
+      );
+      return { ...row, termAttendance: { lateDeduction, earlyLeaveDeduction, absentDeduction } };
     });
 
   return { semester, group, weeks, members: rows };

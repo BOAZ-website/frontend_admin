@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 /** 서버 데이터를 읽는 Hook들이 함께 쓰는 읽기 상태. key가 바뀌거나 reload를 부르면 다시 읽는다. */
 export interface LoadedState<T> {
-  /** 같은 key를 다시 읽는 동안에는 이전 값을 두고, key가 바뀌면 새 응답이 올 때까지 null이다. */
+  /** 같은 key를 다시 읽는 동안에는 이전 값을 둔다. keepVisitedData를 켜면 방문한 key도 유지한다. */
   data: T | null;
   isLoading: boolean;
   error: Error | null;
@@ -16,7 +16,9 @@ export interface LoadedState<T> {
 export function useLoaded<T>(
   key: string | null,
   load: (key: string) => Promise<T>,
+  keepVisitedData = false,
 ): LoadedState<T> {
+  const [visited, setVisited] = useState<ReadonlyMap<string, T>>(new Map());
   const [version, setVersion] = useState(0);
   const requestKey = key === null ? null : `${key}#${version}`;
   const [state, setState] = useState<{
@@ -32,7 +34,9 @@ export function useLoaded<T>(
     let isCancelled = false;
     load(key)
       .then((data) => {
-        if (!isCancelled) setState({ data, error: null, loadedKey: requestKey, dataKey: key });
+        if (isCancelled) return;
+        setState({ data, error: null, loadedKey: requestKey, dataKey: key });
+        if (keepVisitedData) setVisited((previous) => new Map(previous).set(key, data));
       })
       .catch((error: unknown) => {
         if (isCancelled) return;
@@ -47,11 +51,13 @@ export function useLoaded<T>(
     return () => {
       isCancelled = true;
     };
-  }, [key, requestKey, load]);
+  }, [key, requestKey, load, keepVisitedData]);
 
   const reload = useCallback(() => setVersion((value) => value + 1), []);
   return {
-    data: state.dataKey === key ? state.data : null,
+    data:
+      (state.dataKey === key ? state.data : null) ??
+      (keepVisitedData && key !== null ? (visited.get(key) ?? null) : null),
     error: state.dataKey === key ? state.error : null,
     isLoading: requestKey !== null && state.loadedKey !== requestKey,
     reload,

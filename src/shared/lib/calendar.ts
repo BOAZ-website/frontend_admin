@@ -25,6 +25,12 @@ export function calendarDaysOf(year: number, month: number, firstWeekday = 0): s
   );
 }
 
+/** 'YYYY-MM-DD'에 days일을 더한 날짜. 달·해가 넘쳐도 Date가 맞춰 준다. */
+export function addDaysIso(iso: string, days: number): string {
+  const date = localDateOfIso(iso);
+  return isoOfLocalDate(new Date(date.getFullYear(), date.getMonth(), date.getDate() + days));
+}
+
 /** 고를 수 있는 날짜인지. min·max는 'YYYY-MM-DD'이고 비어 있으면 그쪽 제한이 없다. */
 export function isWithinRange(iso: string, min?: string, max?: string): boolean {
   return (!min || iso >= min) && (!max || iso <= max);

@@ -4,9 +4,10 @@ import type { Season } from '@/entities/cohort/model/season';
 import { useSeasons } from '@/entities/cohort/model/useSeasons';
 import { PAGE_LABELS } from '@/shared/config/pageLabels';
 import { confirmLeave } from '@/shared/lib/leaveGuard';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { SplitListItem, SplitView } from '@/shared/ui/SplitView';
-import { PageLoadingState } from '@/widgets/page-loading/ui/PageLoadingState';
+import { PageLoadingState } from '@/shared/ui/status/PageLoadingState';
 
 import { confirmAndActivate } from '../model/activateSemester';
 import { confirmAndRemovePreparing } from '../model/removeSemester';
@@ -17,7 +18,9 @@ import {
   type SemesterDraft,
 } from '../model/semesterDraft';
 import { emptySemesterDraft } from '../model/useNewSemesterForm';
-import { ExistingSemesterPanel } from './ExistingSemesterPanel';
+import { loadSelectedSeasonId, saveSelectedSeasonId } from '../model/viewMemory';
+// 되돌리기: 아래 SeasonOverviewPanel을 ExistingSemesterPanel(옛 화면, 같은 props)로 바꾸면 된다.
+import { SeasonOverviewPanel } from './SeasonOverviewPanel';
 import { NewSemesterPanel } from './NewSemesterPanel';
 
 /** 선택 상태: 예정(임시 저장한 새 반기), 저장된 반기(이름은 바뀔 수 있어 id로 고른다), 또는 없음. */
@@ -54,15 +57,26 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
   const seasonsState = useSeasons();
   const { seasons: semesters, error, reload } = seasonsState;
   // undefined는 아직 아무것도 고르지 않은 처음 상태다. 이때는 진행 반기를 열어 둔다.
-  const [chosen, setSelection] = useState<Selection | undefined>(undefined);
+  // 새로고침하면 마지막으로 연 반기를 다시 연다(viewMemory).
+  const [chosen, setChosen] = useState<Selection | undefined>(() => {
+    const id = loadSelectedSeasonId();
+    return id === null ? undefined : { kind: 'semester', id };
+  });
+  const setSelection = (next: Selection | undefined) => {
+    setChosen(next);
+    saveSelectedSeasonId(next?.kind === 'semester' ? next.id : null);
+  };
   // 저장하지 않은 입력이 있는 패널에서 다른 반기로 옮길 때도 확인한다(R12-14).
   const handleSelect = (next: Selection) => {
-    if (confirmLeave()) setSelection(next);
+    // 고친 설정을 저장한 뒤 옮기는 경우에는 저장이 끝나고 확인 함수가 이 이동을 부른다.
+    if (confirmLeave(() => setSelection(next))) setSelection(next);
   };
   // 임시 저장한 새 반기(목록의 "예정"). 입력이 바뀔 때마다 저장한다.
   const [draft, setDraft] = useState<SemesterDraft | null>(loadSemesterDraft);
   const [isDraftUnsaved, setIsDraftUnsaved] = useState(false);
   const [isActivating, setIsActivating] = useState(false);
+  // 패널 제목 자리. 진행 예정 반기 패널이 이 자리에 이름을 고치는 제목을 그린다.
+  const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
   const handleDraftChange = useCallback((next: SemesterDraft) => {
     setDraft(next);
     setIsDraftUnsaved(!saveSemesterDraft(next));
@@ -75,17 +89,7 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
         error={error}
         loadingMessage="반기 정보를 불러오는 중입니다."
         errorMessage="반기 정보를 불러오지 못했습니다."
-        action={
-          error && (
-            <button
-              type="button"
-              onClick={reload}
-              className="ml-3 cursor-pointer rounded-sm border border-[#f8b4bc] bg-white px-3 py-1 font-semibold hover:bg-[#fce4e6]"
-            >
-              다시 시도
-            </button>
-          )
-        }
+        onRetry={reload}
       />
     );
   }
@@ -141,7 +145,15 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
     if (selection?.kind === 'semester' && selection.id === season.id) setSelection(undefined);
   };
   const selection: Selection =
-    chosen !== undefined ? chosen : current && { kind: 'semester', id: current.id };
+    // 기억한 반기가 지워졌으면(목록을 읽은 뒤에도 없으면) 진행 반기를 연다.
+    chosen !== undefined &&
+    !(
+      chosen?.kind === 'semester' &&
+      semesters.length > 0 &&
+      !semesters.some((s) => s.id === chosen.id)
+    )
+      ? chosen
+      : current && { kind: 'semester', id: current.id };
   const selected =
     selection?.kind === 'semester' ? semesters.find((s) => s.id === selection.id) : null;
   const isOpen = selection?.kind === 'new' || !!selected;
@@ -157,7 +169,6 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
               label={s.name}
               isSelected={selected?.id === s.id}
               onSelect={() => handleSelect({ kind: 'semester', id: s.id })}
-              onDelete={() => void handleRemove(s)}
             />
           ))}
           {draft && (
@@ -176,7 +187,7 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
           <div key={group.status} className="space-y-2">
             <p className={GROUP_TITLE}>{group.label}</p>
             {items.length === 0 ? (
-              <p className="px-1 text-xs text-slate-500">{group.empty}</p>
+              <EmptyState variant="group" title={group.empty} />
             ) : (
               items.map((s) => (
                 <SplitListItem
@@ -202,10 +213,15 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
       </div>
       <SplitView
         listLabel="반기 목록"
+        // 반기 이름만 보이는 목록이라 좁게 시작한다. 표·달력에 자리를 더 준다.
+        initialListRatio={15}
+        // 반기 패널은 탭 밑줄로 시작해 제목 아래 선을 뺀다(새 반기 작성 화면은 그대로).
+        hasTitleDivider={selection?.kind !== 'semester'}
         list={list}
         isOpen={isOpen}
         panelTitle={selection?.kind === 'new' ? draft?.name || '새 반기' : (selected?.name ?? '')}
-        onClose={() => handleSelect(null)}
+        // 진행 예정 반기는 패널(SeasonOverviewPanel)이 제목 자리에 이름을 고치는 제목을 그린다.
+        titleSlotRef={selected?.status === 'DRAFT' ? setTitleSlot : undefined}
       >
         {selection?.kind === 'new' && draft && (
           <NewSemesterPanel
@@ -222,7 +238,7 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
           />
         )}
         {selected && (
-          <ExistingSemesterPanel
+          <SeasonOverviewPanel
             key={selected.id}
             season={selected}
             onChanged={() => {
@@ -233,6 +249,9 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
               selected.status === 'DRAFT' ? () => void handleActivate(selected) : undefined
             }
             isActivating={isActivating}
+            // 진행 예정 반기의 삭제는 목록 휴지통 대신 패널 탭 줄에 둔다.
+            onRemove={selected.status === 'DRAFT' ? () => void handleRemove(selected) : undefined}
+            titleSlot={titleSlot}
           />
         )}
       </SplitView>

@@ -1,7 +1,7 @@
 /**
  * 출결 점수 집계 API. 팀·회원(멘멘 스터디는 멘멘/친바 줄별)의 주차별 상태와 점수, 합계를 돌려준다.
  * 계산식은 출결 관리 화면(InternalCategoryAttendancePage)의 점수 계산과 같다.
- *   · 스터디: 결석 횟수로 개근(결석 0회)/수료(규칙의 최대 결석 횟수 이하)/감점 + 팀장 가산점(studyScore.ts)
+ *   · 스터디: 스터디 점수 현황과 같은 계산(studyScoreRoutes.ts의 groupScores, 백엔드 ATT-72)으로 스터디 하나의 총점
  *   · ADV·BASE: 지각·조퇴·결석·무단결석 감점 + 무단지각 3회 환산(attendanceScore.ts)
  *   · period(방학·학기)를 주면 그 기간의 주차만 계산한다
  * 점수 규칙은 DB(score_rules)에서 반기 시작일에 적용되던 버전을 쓴다.
@@ -14,7 +14,6 @@ import {
   regularWeekPoints,
 } from '@/entities/score-rule/model/attendanceScore';
 import { getActiveRule } from '@/entities/score-rule/model/lib';
-import { studyAbsenceCount, studyTeamScore } from '@/entities/score-rule/model/studyScore';
 import type { ScoreRule } from '@/entities/score-rule/model/types';
 
 import {
@@ -32,6 +31,7 @@ import {
 import { ApiError, type MockRoute } from '../router';
 import { oneOf, parsePositiveInt } from '../validate';
 import { listScoreRules } from './scoreRuleRoutes';
+import { groupScores } from './studyScoreRoutes';
 
 function teamScores(
   db: Database,
@@ -39,7 +39,15 @@ function teamScores(
   rule: ScoreRule,
   weekNum: number | undefined,
   periodWeekNums: ReadonlySet<number> | undefined,
+  isFinal: boolean,
 ): TeamScoreDto {
+  // 스터디 점수는 주차를 골라도 스터디 전체 회차로 매긴다(판정이 계획 회차 대비 출석률이라서).
+  const studyScores =
+    team.group === 'STUDY'
+      ? new Map(
+          groupScores(db, team, rule, isFinal).map(({ member, group }) => [member.userId, group]),
+        )
+      : undefined;
   const sessions = loadSessions(db, team.id).filter(
     (session) =>
       session.weekStatus !== 'UPCOMING' &&
@@ -57,8 +65,17 @@ function teamScores(
           )?.status ?? 'unmarked';
         return { weekNum: session.weekNum, status, points: regularWeekPoints(rule, status) };
       });
-      const attendedCount = weeks.filter((week) => week.status === 'present').length;
-      const isLeader = team.leaderId === member.userId;
+      const study = studyScores?.get(member.userId);
+      const isChinba = subType === '친바';
+      const points = isChinba ? null : (study?.points ?? null);
+      const chinbaPoints = isChinba ? (study?.chinbaPoints ?? null) : null;
+      const leaderBonus = isChinba ? 0 : (study?.leaderBonus ?? 0);
+      const attendedCount = study
+        ? isChinba
+          ? (study.chinbaPresentCount ?? 0)
+          : study.presentCount
+        : weeks.filter((week) => week.status === 'present').length;
+      const isLeader = !isChinba && team.leaderId === member.userId;
       return {
         memberId: member.id,
         userId: member.userId,
@@ -69,13 +86,13 @@ function teamScores(
         isLeader,
         weeks,
         attendedCount,
-        totalScore:
-          team.group === 'STUDY'
-            ? studyTeamScore(rule, studyAbsenceCount(weeks.map((week) => week.status)), isLeader)
-            : regularAttendanceSummary(
-                rule,
-                weeks.map((week) => week.status),
-              ).totalDeduction,
+        ...(study && { points, chinba_points: chinbaPoints, leader_bonus: leaderBonus }),
+        totalScore: study
+          ? (points ?? 0) + (chinbaPoints ?? 0) + leaderBonus
+          : regularAttendanceSummary(
+              rule,
+              weeks.map((week) => week.status),
+            ).totalDeduction,
       };
     }),
   );
@@ -122,7 +139,9 @@ export const scoreRoutes: MockRoute[] = [
         rule: { id: rule.id ?? null, name: rule.name, term: rule.term, version: rule.version },
         teams: listTeams(db, { semesterCohort: semester.cohort, group })
           .filter((team) => !teamId || team.id === teamId)
-          .map((team) => teamScores(db, team, rule, weekNum, periodWeekNums)),
+          .map((team) =>
+            teamScores(db, team, rule, weekNum, periodWeekNums, semester.status === 'ENDED'),
+          ),
       };
       return response;
     },

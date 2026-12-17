@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { ChevronRight, ChevronsRight, GripVertical, Maximize2, Minimize2 } from 'lucide-react';
+import { ArrowLeft, ChevronRight, GripVertical, Maximize2, Minimize2 } from 'lucide-react';
+import { FadeOverflowText } from './FadeOverflowText';
 import { TrashIcon } from './TrashIcon';
 
 import { useSplitRatio } from '@/shared/lib/useSplitRatio';
@@ -12,10 +13,17 @@ interface SplitViewProps {
   /** 오른쪽 상세 패널을 열었는지. */
   isOpen: boolean;
   panelTitle: string;
-  /** 패널 닫기. 저장하지 않은 변경 확인 같은 판단은 부르는 쪽이 한다. */
-  onClose: () => void;
+  /**
+   * 있으면 제목 글자 대신 빈 자리를 두고 이 함수로 넘긴다. 패널 내용이 그 자리에 제목을 그려 넣는다(createPortal).
+   * 제목에서 바로 이름을 고칠 때 쓴다(예: 진행 예정 반기). panelTitle은 패널 이름(aria-label)으로 계속 쓴다.
+   */
+  titleSlotRef?: (element: HTMLElement | null) => void;
   /** 오른쪽 상세 패널 내용. */
   children: ReactNode;
+  /** 왼쪽 목록의 처음 비율(%). 없으면 출결 분할 화면과 같은 기본값. */
+  initialListRatio?: number;
+  /** 제목 아래 구분선을 그린다. 패널 내용이 탭 밑줄로 시작하면 꺼서 선이 두 줄로 보이지 않게 한다. */
+  hasTitleDivider?: boolean;
 }
 
 /**
@@ -28,10 +36,12 @@ export function SplitView({
   list,
   isOpen,
   panelTitle,
-  onClose,
+  titleSlotRef,
   children,
+  initialListRatio,
+  hasTitleDivider = true,
 }: SplitViewProps) {
-  const { containerRef, splitRatio, isDragging, startDragging } = useSplitRatio();
+  const { containerRef, listStyle, divider } = useSplitRatio(initialListRatio);
   const [isFullScreen, setIsFullScreen] = useState(false);
   // 패널이 닫히면 전체 화면도 푼다. 다시 열 때는 분할 화면으로 시작한다.
   const [wasOpen, setWasOpen] = useState(isOpen);
@@ -50,64 +60,48 @@ export function SplitView({
       {/* 왼쪽: 목록 */}
       {(!isOpen || !isFullScreen) && (
         <aside
-          style={{
-            width: isOpen ? `${splitRatio}%` : '100%',
-            minWidth: isOpen ? '200px' : undefined,
-          }}
-          className={`flex h-full shrink-0 flex-col gap-2 ${isOpen ? 'pr-2' : ''}`}
+          style={isOpen ? listStyle : undefined}
+          className={`flex h-full shrink-0 flex-col gap-2 ${isOpen ? 'pr-2' : 'w-full'}`}
           aria-label={listLabel}
         >
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{list}</div>
         </aside>
       )}
 
-      {/* 가운데: 너비 조절 막대 */}
-      {isOpen && !isFullScreen && (
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          onMouseDown={(event) => {
-            event.preventDefault();
-            startDragging();
-          }}
-          onTouchStart={(event) => {
-            event.preventDefault();
-            startDragging();
-          }}
-          className={`group z-20 -mx-1 flex w-4 shrink-0 cursor-col-resize select-none items-center justify-center self-stretch py-12 transition-colors ${
-            isDragging ? 'bg-slate-200/50' : 'hover:bg-slate-100/80'
-          }`}
-          title="마우스로 드래그하여 패널 너비 조절"
-        >
-          <div
-            className={`flex h-14 w-1 flex-col items-center justify-center rounded-full transition-all ${
-              isDragging
-                ? 'h-20 bg-slate-700'
-                : 'bg-slate-300 group-hover:h-16 group-hover:bg-slate-500'
-            }`}
-          >
-            <GripVertical
-              size={10}
-              className="text-white opacity-0 transition-opacity group-hover:opacity-100"
-            />
-          </div>
-        </div>
-      )}
+      {isOpen && !isFullScreen && <SplitDivider {...divider} />}
 
       {/* 오른쪽: 상세 패널 */}
       {isOpen && (
         <section
-          style={{
-            width: isFullScreen ? '100%' : `${100 - splitRatio}%`,
-            minWidth: isFullScreen ? undefined : '340px',
-          }}
-          className="flex h-full min-w-0 flex-1 flex-col space-y-4 overflow-y-auto *:shrink-0 overscroll-contain rounded-md border border-slate-200/90 bg-white p-6 animate-in slide-in-from-right duration-150 [scrollbar-gutter:stable] lg:p-7"
+          className="flex h-full min-w-0 flex-1 flex-col space-y-4 overflow-y-auto *:shrink-0 overscroll-contain rounded-md border border-slate-200/90 bg-white p-6 animate-in slide-in-from-right duration-150 lg:p-7"
           aria-label={panelTitle}
         >
-          <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-3">
-            <h3 className="min-w-0 truncate text-xl font-bold leading-snug tracking-tight text-slate-950 sm:text-2xl">
-              {panelTitle}
-            </h3>
+          <div
+            className={`flex items-center justify-between gap-4 ${hasTitleDivider ? 'border-b border-slate-100 pb-3' : ''}`}
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              {/* 전체 화면에서는 제목 왼쪽에 목록으로 돌아가는 화살표를 둔다(서류 평가 지원자 상세의 ← 와 같은 모양). */}
+              {isFullScreen && (
+                <button
+                  type="button"
+                  onClick={() => setIsFullScreen(false)}
+                  className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                  title="목록으로"
+                  aria-label="목록으로"
+                >
+                  <ArrowLeft size={18} aria-hidden="true" />
+                </button>
+              )}
+              <h3
+                className={`min-w-0 text-xl font-bold leading-snug tracking-tight text-slate-950 sm:text-2xl ${titleSlotRef ? 'truncate' : ''}`}
+              >
+                {titleSlotRef ? (
+                  <span ref={titleSlotRef} className="contents" />
+                ) : (
+                  <FadeOverflowText text={panelTitle} />
+                )}
+              </h3>
+            </div>
             <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
@@ -117,15 +111,6 @@ export function SplitView({
                 aria-label={isFullScreen ? '분할 뷰로 축소' : '전체 화면으로 확장'}
               >
                 {isFullScreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="flex cursor-pointer items-center rounded-sm p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800"
-                title="사이드 패널 닫기"
-                aria-label="사이드 패널 닫기"
-              >
-                <ChevronsRight size={16} />
               </button>
             </div>
           </div>
@@ -137,35 +122,82 @@ export function SplitView({
   );
 }
 
+interface SplitDividerProps {
+  isDragging: boolean;
+  onDragStart: () => void;
+}
+
+/** 목록과 패널 사이 너비 조절 손잡이. useSplitRatio의 divider를 그대로 넘겨 쓴다. */
+export function SplitDivider({ isDragging, onDragStart }: SplitDividerProps) {
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="목록 너비 조절"
+      onMouseDown={(event) => {
+        event.preventDefault();
+        onDragStart();
+      }}
+      onTouchStart={onDragStart}
+      className={`group z-20 -mx-1 flex w-4 shrink-0 cursor-col-resize touch-none select-none items-center justify-center self-stretch py-12 transition-colors ${
+        isDragging ? 'bg-slate-200/50' : 'hover:bg-slate-100/80'
+      }`}
+      title="마우스로 드래그하여 패널 너비 조절"
+    >
+      <div
+        className={`flex w-1 flex-col items-center justify-center rounded-full transition-all ${
+          isDragging
+            ? 'h-20 bg-slate-700'
+            : 'h-14 bg-slate-300 group-hover:h-16 group-hover:bg-slate-500'
+        }`}
+      >
+        <GripVertical
+          size={10}
+          className="text-white opacity-0 transition-opacity group-hover:opacity-100"
+        />
+      </div>
+    </div>
+  );
+}
+
 interface SplitListItemProps {
   label: string;
   isSelected: boolean;
   onSelect: () => void;
   /** 있으면 오른쪽 화살표 자리에 휴지통 버튼을 둔다. */
   onDelete?: () => void;
+  /** 있으면 오른쪽 화살표 자리에 이 버튼을 둔다(예: 점수 규칙의 설정). onDelete와 함께 쓰지 않는다. */
+  action?: ReactNode;
 }
 
 /** 분할 화면 목록의 한 칸: 이름만 보여 준다. 출결 분할 화면의 팀 카드와 같은 모양이다. */
-export function SplitListItem({ label, isSelected, onSelect, onDelete }: SplitListItemProps) {
+export function SplitListItem({
+  label,
+  isSelected,
+  onSelect,
+  onDelete,
+  action,
+}: SplitListItemProps) {
+  const hasButton = Boolean(onDelete || action);
   return (
-    // 버튼 안에 버튼을 둘 수 없어 휴지통은 칸 위에 겹쳐 놓는다.
+    // 버튼 안에 버튼을 둘 수 없어 휴지통·설정 버튼은 칸 위에 겹쳐 놓는다.
     <div className="relative">
       <button
         type="button"
         onClick={onSelect}
         aria-current={isSelected ? 'true' : undefined}
         className={`group relative flex w-full shrink-0 cursor-pointer select-none items-center justify-between gap-3 rounded-md border p-4 text-left transition-all ${
-          onDelete ? 'pr-12' : ''
+          hasButton ? 'pr-12' : ''
         } ${
           isSelected
             ? 'border-slate-300 bg-slate-100/80'
             : 'border-slate-200 bg-white hover:border-slate-300'
         }`}
       >
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">
-          {label}
+        <span className="min-w-0 flex-1 text-sm font-semibold text-slate-900">
+          <FadeOverflowText text={label} />
         </span>
-        {!onDelete && (
+        {!hasButton && (
           <ChevronRight
             size={16}
             aria-hidden="true"
@@ -188,6 +220,7 @@ export function SplitListItem({ label, isSelected, onSelect, onDelete }: SplitLi
           <TrashIcon size={15} />
         </button>
       )}
+      {action && <div className="absolute right-3 top-1/2 -translate-y-1/2">{action}</div>}
     </div>
   );
 }

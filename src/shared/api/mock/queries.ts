@@ -70,7 +70,7 @@ interface SemesterRow extends Record<string, unknown> {
   is_current: number;
   is_preparing: number;
   adv_term: number | null;
-  adv_leader_entry_from_week: number;
+  adv_leader_entry_from_week_no: number | null;
 }
 
 function toSemesterDto(db: Database, row: SemesterRow): SemesterDto {
@@ -84,7 +84,7 @@ function toSemesterDto(db: Database, row: SemesterRow): SemesterDto {
     isCurrent: row.is_current === 1,
     status: row.is_current === 1 ? 'ACTIVE' : row.is_preparing === 1 ? 'PREPARING' : 'ENDED',
     advTerm: row.adv_term,
-    advLeaderEntryFromWeek: row.adv_leader_entry_from_week,
+    advLeaderEntryFromWeek: row.adv_leader_entry_from_week_no,
     memberTerms: queryAll<{ term: number }>(
       db,
       'SELECT term FROM semester_member_terms WHERE cohort = ? ORDER BY term',
@@ -112,7 +112,7 @@ function attendanceKindsOf(db: Database, cohort: number): SemesterAttendanceKind
 
 /** 지운 반기(deleted_at)는 목록·조회에서 뺀다. 뒤에 붙이는 조건은 AND로 잇는다. */
 const SEMESTER_SELECT =
-  'SELECT cohort, semester_label, start_date, end_date, is_current, is_preparing, adv_term, adv_leader_entry_from_week FROM cohorts WHERE deleted_at IS NULL';
+  'SELECT cohort, semester_label, start_date, end_date, is_current, is_preparing, adv_term, adv_leader_entry_from_week_no FROM cohorts WHERE deleted_at IS NULL';
 
 /** 진행·종료 반기(큰 기수부터). 준비 반기는 includePreparing일 때만 넣는다(반기 관리 화면). */
 export function listSemesters(db: Database, includePreparing = false): SemesterDto[] {
@@ -182,12 +182,14 @@ export function nextSemester(db: Database): SemesterDto {
  */
 export function insertSemester(
   db: Database,
-  semester: Omit<SemesterDto, 'advLeaderEntryFromWeek'> & { advLeaderEntryFromWeek?: number },
+  semester: Omit<SemesterDto, 'advLeaderEntryFromWeek'> & {
+    advLeaderEntryFromWeek?: number | null;
+  },
 ): void {
   execute(
     db,
     `INSERT INTO cohorts (cohort, semester_label, start_date, end_date, is_current, is_preparing, adv_term,
-                          adv_leader_entry_from_week)
+                          adv_leader_entry_from_week_no)
      VALUES (?, ?, ?, ?, 0, ?, ?, COALESCE(?, 4))`,
     [
       semester.cohort,
@@ -199,12 +201,7 @@ export function insertSemester(
       semester.advLeaderEntryFromWeek ?? null,
     ],
   );
-  semester.memberTerms.forEach((term) =>
-    execute(db, 'INSERT INTO semester_member_terms (cohort, term) VALUES (?, ?)', [
-      semester.cohort,
-      term,
-    ]),
-  );
+  // 점수 대상 기수(memberTerms)는 반기의 BASE·ADV 기수로 정해져 따로 저장하지 않는다(semester_member_terms 뷰).
   execute(
     db,
     "INSERT INTO semester_weeks (cohort, week_id, status) SELECT ?, id, 'UPCOMING' FROM weeks",
@@ -290,16 +287,20 @@ interface TeamRow extends Record<string, unknown> {
   created_at: string;
   semester_cohort: number | null;
   semester_label: string | null;
+  planned_sessions: number | null;
 }
 
 const TEAM_SELECT = `SELECT t.id, t.group_type, t.cohort, t.track, t.team_name, t.study_name, t.kind, t.period,
                             t.leader_id, u.name AS leader_name, t.schedule, t.description, t.created_at,
-                            ts.semester_cohort, c.semester_label
+                            ts.semester_cohort, c.semester_label, t.planned_sessions
                        FROM teams t
                        JOIN team_semesters ts ON ts.team_id = t.id
                        LEFT JOIN cohorts c ON c.cohort = ts.semester_cohort
                        LEFT JOIN users u ON u.id = t.leader_id
                        LEFT JOIN tracks tr ON tr.code = t.track`;
+/** ATT-28로 지운 스터디(activity_group.deleted_at)는 옛 팀 조회에서 뺀다. 뒤에 AND로 잇는다. */
+const LIVE_TEAM = `NOT EXISTS (SELECT 1 FROM study_legacy_group lg JOIN activity_group g ON g.id = lg.group_id
+                                 WHERE lg.legacy_team_id = t.id AND g.deleted_at IS NOT NULL)`;
 
 const toTeamDto = (row: TeamRow): TeamDto => ({
   id: row.id,
@@ -316,6 +317,7 @@ const toTeamDto = (row: TeamRow): TeamDto => ({
   schedule: row.schedule,
   description: row.description,
   createdAt: row.created_at,
+  ...(row.group_type === 'STUDY' && { plannedSessions: row.planned_sessions }),
 });
 
 export interface TeamFilter {
@@ -334,7 +336,8 @@ export function listTeams(db: Database, filter: TeamFilter): TeamDto[] {
   return queryAll<TeamRow>(
     db,
     `${TEAM_SELECT}
-      WHERE (?1 IS NULL OR t.group_type = ?1)
+      WHERE ${LIVE_TEAM}
+        AND (?1 IS NULL OR t.group_type = ?1)
         AND (?2 IS NULL OR ts.semester_cohort = ?2)
         AND (?3 IS NULL OR t.period = ?3)
         AND (?4 IS NULL OR t.kind = ?4)
@@ -354,7 +357,7 @@ export function listTeams(db: Database, filter: TeamFilter): TeamDto[] {
 
 /** 팀을 찾는다. group을 주면 그 구분의 팀이 아닐 때도 404로 본다(다른 경로로 접근한 경우). */
 export function findTeam(db: Database, teamId: string, group?: TeamGroup): TeamDto {
-  const row = queryAll<TeamRow>(db, `${TEAM_SELECT} WHERE t.id = ?`, [teamId])[0];
+  const row = queryAll<TeamRow>(db, `${TEAM_SELECT} WHERE ${LIVE_TEAM} AND t.id = ?`, [teamId])[0];
   if (!row || (group && row.group_type !== group)) throw notFound('팀을 찾을 수 없습니다.');
   return toTeamDto(row);
 }

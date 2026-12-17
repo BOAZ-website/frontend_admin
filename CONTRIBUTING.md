@@ -62,7 +62,7 @@ git fetch origin +refs/heads/dev:refs/remotes/origin/dev && git switch --no-trac
 git fetch origin +refs/heads/dev:refs/remotes/origin/dev; if ($LASTEXITCODE -eq 0) { git switch --no-track -c 'feat/#12-attendance-export' origin/dev }
 ```
 
-커밋은 `type: 설명 (#이슈번호)` 형식입니다. 예: `chore: GitHub 워크플로우 구축 (#3)`. 이슈·PR 제목은 `[Type] 내용` 형식입니다. 예: `[Chore] GitHub 워크플로우 구축`.
+커밋은 `type: 설명 (#이슈번호)` 형식입니다. 예: `chore: GitHub 워크플로우 구축 (#3)`. `npm ci`(또는 `npm install`) 때 lefthook `commit-msg` 훅이 설치되어 형식에 맞지 않는 커밋을 막습니다. 이슈·PR 제목은 `[Type] 내용` 형식입니다. 예: `[Chore] GitHub 워크플로우 구축`.
 일반 PR은 `dev`를 대상으로 만들고 템플릿에 목적, 영향, 이슈, 검증 결과, UI 전후, 리뷰 집중 사항을 작성합니다.
 PR 하나 = 이슈 하나로, 본문에 `Closes #3` 1개로 연결합니다. 작업이 PR 여러 개로 나뉘면 하위 이슈로 나눕니다. `Refs`는 쓰지 않습니다.
 기본 브랜치가 `dev`이므로 `Closes`로 연결한 PR이 `dev`에 병합되면 이슈가 자동으로 닫힙니다.
@@ -118,5 +118,5 @@ CI 장애는 실행 URL과 SHA를 기록한 뒤 수정 PR로 복구합니다. �
 - 이슈 생성: engineering-playbook 저장소의 tools/new-issue.sh(playbook을 클론해 실행, 필수 6값), PR은 Closes 1개
 - AI 도구 사용: conventions/ai-usage.md
   이 저장소 고유 규칙(여기에만 둠):
-- 커밋: `type: 설명 (#이슈번호)`(type은 feat fix docs style refactor test chore ci build perf revert), 훅 없음
+- 커밋: `type: 설명 (#이슈번호)`(type은 feat fix docs style refactor test chore ci build perf revert, 소문자만), lefthook `commit-msg` 훅 있음(`scripts/check-commit-msg.mjs`, `npm ci`·`npm install` 때 `prepare`로 설치)
 - PR 저장소별 확인: lint·format·check-types·build 4종 통과, UI 변경 시 전후 화면

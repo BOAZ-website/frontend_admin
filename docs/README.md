@@ -38,8 +38,8 @@
 | 백엔드를 연동한다 | [`screens/07-ia-gap.md`](screens/07-ia-gap.md) §4 (API 근거 없는 기능) → 담당 도메인 문서 |
 | 회의에서 정할 것을 찾는다 | [`02-open-items.md`](02-open-items.md) |
 | 특정 화면의 코드 위치를 찾는다 | [`screens/06-screen-inventory.md`](screens/06-screen-inventory.md) |
-| 임시 API 경로와 그 API를 쓰는 화면을 찾는다 | [`frontend/01-mock-api.md`](frontend/01-mock-api.md) |
-| 임시 DB 테이블·열·관계를 확인한다 | [`frontend/02-mock-db.md`](frontend/02-mock-db.md) |
+| 임시 API 경로를 찾는다 | 코드가 정본: `src/shared/api/mock/routes/` (경로별 라우트 파일) |
+| 임시 DB 테이블·열·관계를 확인한다 | 코드가 정본: `db/schema.sql`, `db/seed.sql` |
 | 일정·우선순위·담당 분야를 확인한다 | [`01-wbs.md`](01-wbs.md) — 화면 티켓은 EPIC 절, 결정 대기는 각 EPIC의 디자인 확정(`*-DSN`) 티켓과 API 확인 항목, 일정은 마일스톤 절 |
 | 서류 평가 화면의 글자 크기·여백 규칙을 다른 화면에 옮긴다 | [`screens/03-evaluation-layout.md`](screens/03-evaluation-layout.md) |
 | 코드를 쓰거나 리뷰한다 | [`04-code-style.md`](04-code-style.md) — 규칙 ID로 리뷰 코멘트를 단다. 기존 위반은 부록 A |
@@ -56,9 +56,6 @@ docs/
 ├── 03-wbs-fe.md                       FE 실행 계획 — 01-wbs.md의 FE 몫 · 티켓별 GitHub 이슈·노션 대응 · 진행 현황
 ├── 04-code-style.md                    프론트엔드 코드 작성 규칙 — 규칙 ID · 기존 위반 목록 · 자동 검사 범위
 ├── 05-design-system.md                디자인 시스템 정리 기준 — 공통 화면 조각 위치 · 옮길 목록 · 표 컬럼 관례 · 팝업
-├── frontend/                          프론트엔드 개발 문서
-│   ├── 01-mock-api.md                 임시 API 65개 ↔ 화면 쪽 함수 ↔ 사용 화면 (조회용)
-│   └── 02-mock-db.md                  임시 DB 테이블 22개 · 관계 · 시드 현황 (조회용)
 ├── ia/
 │   ├── 01-ia-strategy.md              IA를 어떤 기준으로 짰는가 (판단 근거)
 │   └── 02-ia-tree.md                  목표 IA 트리 · 권한 매트릭스 · 라우트 맵
