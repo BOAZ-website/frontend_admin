@@ -1,3 +1,4 @@
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { useRef, useState } from 'react';
 
 interface InlineEditableCellProps {
@@ -69,9 +70,9 @@ export function InlineEditableCell({
       type="button"
       onClick={startEditing}
       aria-label={`${ariaLabel} 입력`}
-      className={`w-full h-8 px-2.5 rounded-md border border-transparent text-sm truncate cursor-text transition-colors hover:border-slate-200 hover:bg-slate-50 ${textClass}`}
+      className={`w-full h-8 px-2.5 rounded-md border border-transparent text-sm cursor-text transition-colors hover:border-slate-200 hover:bg-slate-50 ${textClass}`}
     >
-      {value || <span className="text-slate-500">-</span>}
+      {value ? <FadeOverflowText text={value} /> : <span className="text-slate-500">-</span>}
     </button>
   );
 }
