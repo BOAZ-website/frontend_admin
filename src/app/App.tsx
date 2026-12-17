@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Lock, LogOut, User } from 'lucide-react';
 
 import { EventAttendanceContainer } from '@/pages/attendance-events/ui/EventAttendanceContainer';
@@ -448,6 +448,11 @@ export default function App() {
       myPermissions.includes('ADMIN_ACCOUNT_WRITE'));
   /** 이름·아이디·소속 영역은 "본인 계정 정보 조회" 권한이 있을 때만 보인다. */
   const canReadSelf = myPermissions?.includes('ADMIN_ACCOUNT_SELF_READ') ?? false;
+  // 내 계정을 읽기 전·실패(null)에는 다른 권한 검사(canWriteSelf)처럼 버튼을 숨기지 않는다. 서버가 403으로 막는다.
+  const canWriteGroups =
+    myPermissions === undefined ||
+    myPermissions === null ||
+    myPermissions.includes('ATTENDANCE_GROUP_WRITE');
 
   /** 팀 id 또는 팀 이름(호스트 계정에 적힌 값)으로 팀 id를 찾는다. 이름은 부문이 다르면 겹칠 수 있어 처음 일치하는 팀을 쓴다. */
   function resolveTeamId(idOrName?: string): string {
@@ -766,8 +771,8 @@ export default function App() {
           {activePage === 'content-reviews' && <ReviewsSection />}
 
           {/* 4. Attendance Management */}
-          {activePage === 'att-session' &&
-            (semesterNotice ??
+          <Activity mode={activePage === 'att-session' ? 'visible' : 'hidden'}>
+            {semesterNotice ??
               (currentCohort === null ? (
                 noSemesterNotice
               ) : (
@@ -781,9 +786,10 @@ export default function App() {
                   tracks={tracks}
                   onDataChanged={refreshTeamState}
                 />
-              )))}
-          {activePage === 'att-adv' &&
-            (semesterNotice ??
+              ))}
+          </Activity>
+          <Activity mode={activePage === 'att-adv' ? 'visible' : 'hidden'}>
+            {semesterNotice ??
               (advCurrentCohort === null ? (
                 noSemesterNotice
               ) : (
@@ -797,9 +803,10 @@ export default function App() {
                   tracks={tracks}
                   onDataChanged={refreshTeamState}
                 />
-              )))}
-          {activePage === 'att-study' &&
-            (semesterNotice ??
+              ))}
+          </Activity>
+          <Activity mode={activePage === 'att-study' ? 'visible' : 'hidden'}>
+            {semesterNotice ??
               (currentCohort === null ? (
                 noSemesterNotice
               ) : (
@@ -811,9 +818,12 @@ export default function App() {
                   currentCohort={currentCohort}
                   cohortLabels={cohortLabels}
                   tracks={tracks}
+                  canWriteGroups={canWriteGroups}
+                  canWriteStudy={myPermissions?.includes('ATTENDANCE_STUDY_WRITE') ?? false}
                   onDataChanged={refreshTeamState}
                 />
-              )))}
+              ))}
+          </Activity>
           {activePage === 'att-events' &&
             (semesterNotice ??
               (currentCohort === null ? (

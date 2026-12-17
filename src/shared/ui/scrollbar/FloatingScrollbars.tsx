@@ -94,6 +94,11 @@ export function FloatingScrollbars() {
     const handleScroll = (event: Event) => {
       const target = event.target === document ? document.documentElement : event.target;
       if (!(target instanceof HTMLElement)) return;
+      if (target.hasAttribute('data-hide-floating-scrollbar')) {
+        boxRef.current = null;
+        stopShowingScrollbar(layer);
+        return;
+      }
       boxRef.current = target;
       place(target);
       showScrollbarWhileScrolling(layer);

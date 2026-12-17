@@ -16,8 +16,8 @@ import {
   addTeamMembers,
   createAdvTeam,
   createBaseTrack,
-  createStudy,
   deleteTeam,
+  fetchTeamDetail,
   fetchTeams,
   removeTeamMember,
   updateTeam,
@@ -28,13 +28,21 @@ import {
   type AttendanceChange,
   type CreateAdvTeamInput,
   type CreateBaseAttendanceInput,
-  type CreateStudyInput,
 } from '@/entities/study-team/model/db';
+import {
+  createStudyGroup,
+  deleteGroup,
+  fetchGroups,
+  fetchSeasonPeriodId,
+} from '@/entities/study-team/api/groupApi';
+import type { CreateStudyGroupInput } from '@/entities/study-team/model/groupDto';
 import type { TeamGroup, TeamListItemDto } from '@/entities/study-team/model/dto';
 import type { Member, StudyTeamInfo } from '@/entities/study-team/model/types';
 import { fetchUsers } from '@/entities/user/api/usersApi';
 import type { UserProfile } from '@/entities/user/model/types';
+import { isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import { formatApiError } from '@/shared/lib/formatApiError';
 
 import type {
   CreateTeamResult,
@@ -56,6 +64,8 @@ interface Source {
   weekDates: Record<number, Record<number, string>>;
   weeksByCohort: Record<number, WeekInfo[]>;
   semesterByCohort: Record<number, SemesterDto>;
+  /** 스터디 그룹 id → 목록(ATT-24)에서 읽은 version. 삭제(ATT-28)는 화면이 본 이 값으로 보낸다. */
+  groupVersions: Record<string, number>;
 }
 
 export interface CategoryAttendanceData {
@@ -82,11 +92,14 @@ export interface CategoryAttendanceData {
   removeMember: (teamId: string, memberId: string) => Promise<void>;
   /** 팀 삭제. 성공하면 true, 실패하면 사유를 알리고 false. */
   removeTeam: (teamId: string) => Promise<boolean>;
-  /** 팀명·팀장 변경. 팀장은 팀원의 users.id이며 null이면 팀장 해제. */
-  /** 팀명·팀장 변경을 바로 API로 저장한다. 성공하면 true, 실패하면 사유를 알리고 false. */
-  updateTeamInfo: (teamId: string, changes: TeamInfoChanges) => Promise<boolean>;
-  addMember: (teamId: string, userId: string) => Promise<void>;
-  createStudyTeam: (input: CreateStudyInput) => Promise<CreateTeamResult>;
+  saveAdvSettings: (
+    teamId: string,
+    changes: TeamInfoChanges,
+    add: readonly string[],
+    remove: readonly string[],
+  ) => Promise<boolean>;
+  /** 스터디 생성(ATT-26). */
+  createStudyTeam: (input: CreateStudyGroupInput) => Promise<CreateTeamResult>;
   createAdv: (input: CreateAdvTeamInput) => Promise<CreateTeamResult>;
   createBase: (input: CreateBaseAttendanceInput) => Promise<CreateTeamResult>;
 }
@@ -99,6 +112,7 @@ const EMPTY: Source = {
   weekDates: {},
   weeksByCohort: {},
   semesterByCohort: {},
+  groupVersions: {},
 };
 
 function toError(error: unknown): Error {
@@ -144,6 +158,44 @@ async function loadSemesterWeeks(
   };
 }
 
+async function loadStudyGroups(
+  semesters: readonly SemesterDto[],
+): Promise<Pick<Source, 'own' | 'groupVersions'>> {
+  const groupsBySeason = await Promise.all(
+    semesters.map(async (semester) => {
+      const groups = await fetchGroups(semester.cohort, 'STUDY');
+      // 목록은 ATT-24만으로 그린다. 구성원은 스터디를 고를 때 출결표(ATT-48)로, 팀 설정 창은 ATT-25로 읽는다.
+      return groups.map((detail): { team: TeamListItemDto; version: number } => ({
+        version: detail.version,
+        team: {
+          id: String(detail.group_id),
+          group: 'STUDY',
+          cohort: semester.cohort,
+          semester: semester.semester,
+          track: detail.track ?? '',
+          teamName: detail.name,
+          studyName: detail.mock_display_name ?? detail.name,
+          kind: detail.study_kind === 'MENMEN' ? 'MENTORING' : 'GENERAL',
+          period: detail.period_type === 'SEMESTER' ? '학기' : '방학',
+          leaderId: detail.leader ? String(detail.leader.member_id) : null,
+          leaderName: detail.leader?.name ?? null,
+          schedule: '',
+          description: '',
+          createdAt: '',
+          plannedSessions: detail.planned_sessions,
+          members: [],
+          weeks: [],
+        },
+      }));
+    }),
+  );
+  const all = groupsBySeason.flat();
+  return {
+    own: all.map(({ team }) => team),
+    groupVersions: Object.fromEntries(all.map(({ team, version }) => [team.id, version])),
+  };
+}
+
 /**
  * @param semesters 반기 목록(반기 API). 주차 날짜와 생성 요청의 반기 표기를 찾는 데 쓴다.
  * @param onChanged 저장한 뒤 아직 API로 옮기지 않은 다른 화면 데이터도 다시 읽게 할 때 쓴다.
@@ -176,29 +228,29 @@ export function useCategoryAttendanceData(
       });
     const otherGroups = (['STUDY', 'ADV'] as const).filter((item) => item !== group);
     Promise.all([
-      listAll(group, true),
+      group === 'STUDY'
+        ? loadStudyGroups(semesters)
+        : listAll(group, true).then(({ teams }) => ({ own: teams, groupVersions: {} })),
       group === 'BASE' ? null : listAll('BASE', false),
       Promise.all(otherGroups.map((item) => listAll(item, false))),
       fetchUsers(),
       loadSemesterWeeks(semesters, group),
     ])
-      .then(([own, base, others, users, semesterWeeks]) => {
+      .then(([{ own, groupVersions }, base, others, users, semesterWeeks]) => {
         if (isCancelled) return;
         setState({
           source: {
-            own: own.teams,
-            base: base ? base.teams : own.teams,
-            others: [
-              ...(group === 'BASE' ? [] : own.teams),
-              ...others.flatMap((list) => list.teams),
-            ],
+            own,
+            groupVersions,
+            base: base ? base.teams : own,
+            others: [...(group === 'BASE' ? [] : own), ...others.flatMap((list) => list.teams)],
             users,
             ...semesterWeeks,
           },
           status: 'ready',
           error: null,
         });
-        setAttendance(attendanceOfTeams(own.teams));
+        setAttendance(attendanceOfTeams(own));
       })
       .catch((error: unknown) => {
         if (!isCancelled) setState((prev) => ({ ...prev, status: 'error', error: toError(error) }));
@@ -289,40 +341,66 @@ export function useCategoryAttendanceData(
     removeMember: (teamId, memberId) =>
       removeTeamMember(group, teamId, memberId).then(reload).catch(alertApiError),
     removeTeam: (teamId) =>
-      deleteTeam(group, teamId)
+      (group === 'STUDY'
+        ? deleteGroup(teamId, source.groupVersions[teamId])
+        : deleteTeam(group, teamId)
+      )
         .then(() => {
           reload();
           return true;
         })
         .catch((error: unknown) => {
           alertApiError(error);
+          // 다른 사람이 먼저 바꿨으면(409) 지우지 않고 최신 목록을 다시 읽는다.
+          if (isApiError(error, { status: 409 })) reload();
           return false;
         }),
-    updateTeamInfo: (teamId, changes) =>
-      updateTeam(group, teamId, changes)
-        .then(() => {
-          reload();
-          return true;
-        })
-        .catch((error: unknown) => {
-          alertApiError(error);
-          return false;
-        }),
-    addMember: (teamId, userId) =>
-      addTeamMembers(group, teamId, [userId]).then(reload).catch(alertApiError),
-    createStudyTeam: (input) =>
-      runCreate(() =>
-        createStudy({
-          name: input.name,
-          studyKind: input.studyKind,
-          track: input.track,
-          period: input.isVacation ? '방학' : '학기',
-          semester: semesterLabelOf(input.cohort),
-          leaderId: leaderIdOf(input.members, input.leaderName),
-          memberIds: input.members.map((user) => user.id),
-          weekDates: input.weekDates ? { ...input.weekDates } : undefined,
-        }),
-      ),
+    saveAdvSettings: async (teamId, changes, add, remove) => {
+      let savedChange = false;
+      try {
+        const { team, members } = await fetchTeamDetail('ADV', teamId);
+        const added = add.filter((userId) => !members.some((member) => member.userId === userId));
+        if (added.length) {
+          await addTeamMembers('ADV', teamId, added);
+          savedChange = true;
+        }
+        const studyName = changes.studyName !== team.studyName ? changes.studyName : undefined;
+        const leaderId = changes.leaderId !== team.leaderId ? changes.leaderId : undefined;
+        if (studyName !== undefined || leaderId !== undefined) {
+          await updateTeam('ADV', teamId, { studyName, leaderId });
+          savedChange = true;
+        }
+        for (const memberId of remove) {
+          if (!members.some((member) => member.id === memberId)) continue;
+          await removeTeamMember('ADV', teamId, memberId);
+          savedChange = true;
+        }
+        return true;
+      } catch (error) {
+        if (savedChange)
+          window.alert(
+            `일부 팀 설정이 저장되었습니다. 남은 변경을 다시 시도해 주세요.\n\n${formatApiError(error)}`,
+          );
+        else alertApiError(error);
+        return false;
+      } finally {
+        reload();
+      }
+    },
+    createStudyTeam: async ({ seasonId, periodType, request }) => {
+      try {
+        const seasonPeriodId = await fetchSeasonPeriodId(seasonId, periodType);
+        if (seasonPeriodId === null) return { error: '이 반기의 기간 정보를 찾지 못했습니다.' };
+        const created = await createStudyGroup(seasonId, {
+          ...request,
+          season_period_id: seasonPeriodId,
+        });
+        reload();
+        return { teamId: String(created.id) };
+      } catch (error) {
+        return { error: toError(error).message };
+      }
+    },
     createAdv: (input) =>
       runCreate(() =>
         createAdvTeam({
@@ -330,7 +408,7 @@ export function useCategoryAttendanceData(
           track: input.track,
           teamName: input.teamName ?? undefined,
           memberIds: input.members.map((user) => user.id),
-          leaderId: leaderIdOf(input.members, input.leaderName),
+          leaderId: input.leaderId ?? leaderIdOf(input.members, input.leaderName),
           weekNums: input.weekNums ? [...input.weekNums] : undefined,
           weekDates: input.weekDates ? { ...input.weekDates } : undefined,
         }),
