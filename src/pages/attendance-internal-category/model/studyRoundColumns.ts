@@ -2,7 +2,7 @@
  * 스터디 개별 회차 출결 표의 열 너비(px). 일반·멘멘 두 표에서 회차 열과 사유 열이 같은 자리에서 시작하도록,
  * 멘멘의 앞쪽 네 열(#·기수·이름·유형) 합을 일반의 앞쪽 세 열 합과 같게 둔다.
  */
-import { NAME_WIDTH } from './nameColumn';
+import { NAME_WIDTH } from '@/shared/ui/table/nameColumn';
 
 type LeadColumn = 'study_team_index' | 'study_team_term' | 'study_team_name' | 'study_team_type';
 
