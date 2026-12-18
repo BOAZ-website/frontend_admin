@@ -12,12 +12,13 @@ import { Btn } from '@/shared/ui/Btn';
 export default function DevClockPanel() {
   const saved = devTodayOverride();
   const [value, setValue] = useState(saved ?? todayKst());
-  const [error, setError] = useState<string | null>(null);
 
   function apply() {
     if (!isValidIsoDate(value)) return;
     if (!writeStorage(DEV_TODAY_KEY, value)) {
-      setError('저장소를 쓸 수 없어 저장하지 못했습니다.');
+      window.alert(
+        '브라우저 저장소를 쓸 수 없어 기준 날짜를 저장하지 못했습니다.\n저장소 차단 설정(시크릿 모드 등)을 확인한 뒤 다시 시도해 주세요.',
+      );
       return;
     }
     window.location.reload();
@@ -25,7 +26,9 @@ export default function DevClockPanel() {
 
   function clear() {
     if (!removeStorage(DEV_TODAY_KEY)) {
-      setError('저장소를 쓸 수 없어 해제하지 못했습니다.');
+      window.alert(
+        '브라우저 저장소를 쓸 수 없어 기준 날짜를 해제하지 못했습니다.\n저장소 차단 설정(시크릿 모드 등)을 확인한 뒤 다시 시도해 주세요.',
+      );
       return;
     }
     window.location.reload();
@@ -41,10 +44,7 @@ export default function DevClockPanel() {
           id="dev-clock-date"
           type="date"
           value={value}
-          onChange={(event) => {
-            setValue(event.target.value);
-            setError(null);
-          }}
+          onChange={(event) => setValue(event.target.value)}
           className="rounded border border-slate-300 px-1 py-1"
         />
         <Btn size="xs" onClick={apply} disabled={!isValidIsoDate(value)}>
@@ -57,7 +57,6 @@ export default function DevClockPanel() {
         )}
       </div>
       {saved && <span className="text-slate-600">실제 오늘 대신 {saved} 사용 중</span>}
-      {error && <span className="text-red-600">{error}</span>}
     </div>
   );
 }

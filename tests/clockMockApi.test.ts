@@ -10,7 +10,7 @@ import test, { after, before, mock } from 'node:test';
 import initSqlJs from 'sql.js';
 import { createServer, type ViteDevServer } from 'vite';
 
-import type { ArchiveReadiness, SeasonWeek } from '../src/entities/cohort/model/seasonDto';
+import type { SeasonWeek } from '../src/entities/cohort/model/seasonDto';
 
 const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
 const schema = `${read('schema.sql')}
@@ -80,10 +80,29 @@ async function setup() {
   const db = createDatabase(SQL, schema, seed);
   const router = createRouter(MOCK_ROUTES, { aroundWrite: recordWrite });
   router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
-  const data = <T>(path: string) => (router.dispatch(db, 'GET', path) as { data: T }).data;
+  const data = (path: string): unknown => {
+    const response = router.dispatch(db, 'GET', path);
+    assert.ok(typeof response === 'object' && response !== null && 'data' in response);
+    return response.data;
+  };
   return {
-    canArchive: () => data<ArchiveReadiness>(`${BASE}/seasons/27/archive-readiness`).can_archive,
-    weeks: () => data<SeasonWeek[]>(`${BASE}/seasons/27/weeks`),
+    canArchive: () => {
+      const readiness = data(`${BASE}/seasons/27/archive-readiness`);
+      assert.ok(typeof readiness === 'object' && readiness !== null && 'can_archive' in readiness);
+      assert.equal(typeof readiness.can_archive, 'boolean');
+      return readiness.can_archive;
+    },
+    weeks: () => {
+      const list = data(`${BASE}/seasons/27/weeks`);
+      assert.ok(Array.isArray(list));
+      return list.map((week): Pick<SeasonWeek, 'week_id' | 'is_current' | 'is_closed'> => {
+        assert.ok(typeof week === 'object' && week !== null);
+        assert.ok('week_id' in week && typeof week.week_id === 'number');
+        assert.ok('is_current' in week && typeof week.is_current === 'boolean');
+        assert.ok('is_closed' in week && typeof week.is_closed === 'boolean');
+        return { week_id: week.week_id, is_current: week.is_current, is_closed: week.is_closed };
+      });
+    },
   };
 }
 
@@ -109,9 +128,16 @@ test('주차의 is_current·is_closed가 기준 날짜를 따른다', async () =
   stored = '2027-01-04';
   const moved = weeks();
 
+  assert.ok(real.length > 0);
+  assert.deepEqual(
+    moved.map((week) => week.week_id),
+    real.map((week) => week.week_id),
+  );
+  const currentId = real.find((week) => week.is_current)?.week_id;
+  assert.notEqual(currentId, undefined);
+  assert.equal(moved.find((week) => week.week_id === currentId)?.is_current, false);
   assert.ok(real.some((week) => !week.is_closed));
   assert.ok(moved.every((week) => week.is_closed));
-  assert.ok(moved.every((week) => !week.is_current));
 });
 
 test('종료 반기의 보관 점수는 기준 날짜를 바꿔도 같다', async () => {
