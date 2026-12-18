@@ -29,6 +29,7 @@ const blocked: [string, string][] = [
   [UI, "void import('../api/client');"],
   [UI, "import '../../shared/api/client';"],
   [UI, "void import('./../../shared/api/client');"],
+  [UI, "import '@/shared/ui/../api/client';"],
   [UI, "export * from '../api/client';"],
   [UI, 'void import(`@/shared/api/client`);'],
   [UI, 'void import(`../api/client`);'],

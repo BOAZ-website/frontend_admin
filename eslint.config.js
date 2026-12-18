@@ -3,7 +3,7 @@ import prettier from 'eslint-config-prettier';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
-import { dirname, relative, resolve as resolvePath, sep } from 'node:path';
+import { dirname, posix, relative, resolve as resolvePath, sep } from 'node:path';
 import tseslint from 'typescript-eslint';
 
 // 층 경계(docs/04-code-style.md R2-2, docs/05-design-system.md D1-2). 걸리면 위치를 옮긴다.
@@ -18,7 +18,7 @@ const boundaryPlugin = {
       create(context) {
         const resolve = (spec) =>
           spec.startsWith('@/')
-            ? `src/${spec.slice(2)}`
+            ? posix.normalize(`src/${spec.slice(2)}`)
             : spec.startsWith('.')
               ? relative(context.cwd, resolvePath(dirname(context.filename), spec)).replaceAll(
                   sep,
