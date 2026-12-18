@@ -56,7 +56,7 @@ src/shared/ui/
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
 | D1-1 | **반드시** 디자인 시스템 컴포넌트는 `src/shared/ui/<이름>/` 폴더에 둠. 폴더 이름은 영어 소문자와 하이픈(`04-code-style.md` 4절) | 리뷰 |
-| D1-2 | **금지**: 디자인 시스템 컴포넌트가 업무 데이터(회원, 반기, 출결 등)의 타입이나 화면 문구를 아는 것. 대신 화면이 값과 글자를 넘김 | 리뷰 |
+| D1-2 | **금지**: 디자인 시스템 컴포넌트가 업무 데이터(회원, 반기, 출결 등)의 타입이나 화면 문구를 아는 것. 대신 화면이 값과 글자를 넘김 | 리뷰(`shared/ui`의 `shared/api`·`config`·`db` import는 ESLint) |
 | D1-3 | **금지**: 화면별 설정(표의 컬럼 배열, 선택지 목록)을 `src/shared/ui/`에 두는 것. 대신 그 화면 폴더(`src/pages/<화면>/`)에 둠 | 리뷰 |
 | D1-4 | **반드시** 다른 조각과 겹치는 모양(테두리 색, 모서리, 글자 크기)은 `04-code-style.md` 12절 값을 씀 | 리뷰 |
 | D1-5 | **권장** 컴포넌트 이름과 속성 이름은 널리 쓰는 라이브러리 관례를 따름(표는 TanStack Table). 나중에 라이브러리나 별도 디자인 시스템 패키지로 옮길 때 고칠 곳을 줄이기 위해서다 | 리뷰 |
@@ -82,7 +82,7 @@ src/shared/ui/
 | 밑줄 탭 | `tabs/UnderlineTabs.tsx`(2026-12-09 추가) | 1 (출결 점수 집계) | 그대로 | 일부 완료. 출결 점수 집계의 집계 탭에 씀(#124). 서류 평가 탭은 서류 평가 앱과 같은 `SegmentedTabs`를 그대로 씀. 콘텐츠 아카이브 탭(`ArchivingSection.tsx`)도 이 조각을 씀(#140). 리크루팅 공고 화면 위 탭 5개도 이 조각을 씀(#141). 출결 화면의 방학·학기 전환은 알약 모양 토글로 둠(2026-12-09 결정) |
 | 묶음 토글 | `tabs/SegmentedToggle.tsx`(2026-12-11 추가) | 4 (출결 방학·학기 전환, FAQ 분류, 리크루팅 공고 문항 분류·미리보기 트랙) | 그대로 | 완료(#140, #141). 출결 화면 안에 직접 그리던 토글을 꺼낸 것이라 모양은 같음 |
 | 분할 화면 | `SplitView.tsx` | 8 | `split-view/` | 대기 |
-| 읽기 실패 안내 | `status/LoadFailureNotice.tsx`, `status/PageLoadingState.tsx`(`PageLoadingState`·`PageLoadingBody`) | 15 | 그대로 | 완료(#191). 서류 평가 탭 오류 안내처럼 본문 영역 가운데에 제목·오류 코드와 HTTP 상태(`errorCodeLine`)·다시 시도 버튼을 세로로 둠. 403은 권한 안내만 보이고 다시 시도 버튼을 숨김. 다시 시도는 데이터 훅의 `reload`에 연결 |
+| 읽기 실패 안내 | `status/LoadFailureNotice.tsx`, `status/PageLoadingState.tsx`(`PageLoadingState`·`PageLoadingBody`) | 15 | 그대로 | 완료(#191). 서류 평가 탭 오류 안내처럼 본문 영역 가운데에 제목·오류 코드와 HTTP 상태·다시 시도 버튼을 세로로 둠. 화면이 `toLoadFailure(error)`(`shared/lib/formatApiError`)로 만든 요약을 `failure`로 넘기고(조각은 `shared/api`를 모름, #261), 403은 권한 안내만 보이고 다시 시도 버튼을 숨김. 다시 시도는 데이터 훅의 `reload`에 연결 |
 | 빈 상태 안내 | `empty/EmptyState.tsx`(2026-12-12 추가) | 18 | 그대로 | 완료(#175). 6-5절 "빈 상태" |
 | 쓰는 곳 없음 | `SectionCard.tsx`, `CardHeader.tsx`, `Tag.tsx` | 0 | 삭제 | 삭제 완료(#172) |
 | 글자 버튼 묶음 | `Btn.tsx` | 3 (리크루팅 공고) | `button/` | 대기. #141에서 모서리를 `rounded-sm`으로, 그림자를 없애고 위험 버튼을 흰 바탕 `red-600` 글자로 맞춤 |
@@ -94,6 +94,31 @@ src/shared/ui/
 
 - 근거: 위 표의 쓰는 파일 수는 `grep -rl "shared/ui/<이름>'" src`, 클래스는 `grep -rlw <이름> src`로 셌다.
 - 다시 볼 때: 조각을 하나 옮길 때마다.
+
+### 2-1. 이전 후보 조건
+
+디자인 시스템 `admin/`으로 옮기기 전에 조각이 갖춰야 할 조건: (a) 업무 타입·화면 문구를 모름(D1-2) (b) 앱 전용 `shared/api`·`config`·`db`와 상위 층에 의존하지 않음 (c) 토큰·Tailwind 클래스·props만 씀. (b)는 ESLint가 `shared/ui`에서 막음(#261). `shared/lib`는 위반은 아니지만 조각을 옮길 때 같이 가야 하는 동반 파일로 적음. 표기: ○ 충족, △ 일부, × 미충족. 2026-12-18, `dev` 기준.
+
+D5-1에 따라 1단계(값 정리)가 끝나기 전에는 `admin/`으로 옮기지 않음. 아래 단계는 모두 "2단계까지"이고 4단계 이전 실행은 1단계 뒤. 1단계 완료 확인은 "E4 밖에서 6-3절에 없는 색 클래스 0건"인데, 2026-12-18 기준 6-3절 밖 색 클래스(`sky|blue|rose|…-숫자`)가 `src` 전체 138곳(E4·#125 예외 포함이라 실제 남은 수는 이보다 적을 수 있음)이고 `src/shared/ui`는 5곳임(`Tooltip.tsx` rose-300, `PdfPreviewModal.tsx` rose-700, `DateTextInput.tsx` rose 3곳).
+
+| 조각 | 파일 | a | b | c | 먼저 고칠 점 | 5-2절 단계 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 표 | `table/Table.tsx`, `DataTable.tsx`, `ScrollTableBox.tsx`, `ResizableTh.tsx`, `ColumnResizeHandle.tsx`, `useColumnResize.ts`, `measureColumnWidth.ts`, `withFade.tsx`, `FadeTd.tsx`, `tableStyles.ts`, `nameColumn.ts` | ○ (업무 규칙이던 `studyRoundColumns.ts`는 #261에서 출결 화면 `model/`로 뺌) | ○ | △ | 직접 적은 hex `#4b4d52`(`tableStyles.ts`, `Table.tsx`)를 6-6절 클래스로, `nameColumn.ts`의 글꼴 문자열 `'600 14px Pretendard, sans-serif'`는 `core/` 글꼴 정정(design-system#98 2번) 뒤 맞춤. 표를 아직 안 쓰는 화면 8개 전환(3절) | 2 일부 완료 |
+| 스크롤 막대 | `scrollbar/*` 4개 | ○ | ○ | △ | `scrollbarStyles.ts`의 직접 hex `#e2e8f0` → `slate-200` 대응 확인 | 2 완료(#181) → 3 대기 |
+| 읽기 실패 안내 | `status/LoadFailureNotice.tsx`, `PageLoadingState.tsx`, `RETRY_BTN` | △ 기본 문구('데이터를 불러오지 못했습니다.', '권한이 없습니다.', '다시 시도')는 업무 무관한 공통 문구 | ○ (#261에서 `failure` 요약을 받게 바꿈) | ○ | `RETRY_BTN`은 `systemStyles.ts`에 있어 같이 가야 함 | 2 완료(#191) |
+| 빈 상태 | `empty/EmptyState.tsx` | ○ | ○ | ○ | 없음 | 2 완료(#175) |
+| 버튼 | `CreateButton.tsx`, `Btn.tsx`, `RefreshButton.tsx`, 버튼 클래스(`modalStyles.ts`, `systemStyles.ts`의 `MODAL_*_BTN`·`ICON_BTN`·`PILL_*`·`FIELD_TEXT_BTN`) | ○ | ○ | ○ | 클래스 상수 중 한 화면 전용(`ID_CHIP`은 system-accounts, `ADD_ROW_BTN`은 recruiting-manage, `MODAL_PRIMARY_BTN`은 attendance-internal-category)을 먼저 해당 화면으로(D1-3). `O_MARK`는 "팀장, 권한 매트릭스" 주석이라 이름·설명 정리 | 2 대기 |
+| 입력칸 | `field/FieldError.tsx`, `FormField.tsx`, `StepperInput.tsx`, `ClearFieldButton.tsx`, `PasswordVisibilityButton.tsx`, `DateTextInput.tsx`, `DatePickerField.tsx`, `SearchInput.tsx`, `FIELD_*` | ○ (한국어 기본 문구 '검색', '비밀번호 보기'는 업무 무관) | ○ (`DatePickerField`는 `lib/calendar`·`lib/date` 동반) | △ | `DateTextInput.tsx` 오류 테두리 `rose-*`: 6-3절 메모가 "예외로 둘지 [확인 필요]". 입력 요소 직접 사용 26개 파일은 #115·#116 | 2 일부 완료 |
+| 드롭다운 | `SelectDropdown.tsx`, `FilterDropdown.tsx`, `useListboxKeyboard.ts` | ○ | ○ (`lib/isScrolledOut` 동반) | ○ | 없음 | 2 대기 |
+| 팝업 틀 | `dialog/Dialog.tsx`, `EditDialogFooter.tsx`, `modalStyles.ts` | ○ (기본 문구 '저장'·'등록'·'창 닫기') | ○ (`lib/useDialogKeyboard` 동반) | ○ | 없음 | 2 일부 완료 |
+| 직접 만든 팝업 | `FormDialog.tsx`, `PdfPreviewModal.tsx` | ○ | ○ | ○ | 틀을 따로 가져(R12-17 기존 위반) `Dialog` 위로 합친 뒤 후보 | 2 대기 |
+| 여러 개 고르기 | `CheckListPopover.tsx` | ○ | ○ | ○ | Radix Popover·Checkbox 의존(이미 `package.json`에 있음). 2절 "정함" | 2 정함 |
+| 말풍선 | `Tooltip.tsx` | ○ | ○ (`lib/hoverCard` 동반) | △ | `text-rose-300`이 6-3절 밖 | 2 대기 |
+| 분할 화면 | `SplitView.tsx` | ○ (주석 예시에만 업무 단어) | ○ (`lib/useSplitRatio` 동반) | ○ | JSDoc 예시 문구 정리 정도 | 2 대기 |
+| 탭 | `tabs/UnderlineTabs.tsx`, `SegmentedToggle.tsx`, `tabHitArea.ts` | ○ | ○ | ○ | 없음 | 2 완료·일부 완료 |
+| 알림 | `Toast.tsx`, `useToast.tsx` | ○ | ○ | ○ | 2절 표에 행이 없음 → 행 추가 | 2 표에 없음 |
+| 그 밖 | `Pagination.tsx`, `FadeOverflowText.tsx`, `TrashIcon.tsx` | ○ | ○ | ○ | 2절 표에 행이 없음 | 2 표에 없음 |
+| 상태 고르기 | `StatusSegment.tsx` | △ (제네릭 props라 업무 타입은 모르지만 JSDoc·이름이 "출결") | ○ | ○ | `SegmentedToggle`과 역할이 겹치는지 확인 | 2 표에 없음 |
 
 ## 3. 표
 
@@ -455,6 +480,7 @@ npx tsx --test tests/*.test.ts
 
 ## 변경 기록
 
+- 2026-12-18: shared 경계 lint를 추가하고(`shared/ui`의 `shared/api`·`config`·`db` import 금지), 읽기 실패 안내가 `failure`를 받게 바꿈. `studyRoundColumns`·`PasswordResetDialog`를 화면으로 옮기고 2-1절 이전 후보 조건 표를 추가함(#261).
 - 2026-12-17: 칸보다 긴 표 본문 글자를 말줄임표 대신 끝 흐림(`FadeOverflowText`, 표는 `table/withFade.tsx`, `table/FadeTd.tsx`)으로 바꾸고 마우스를 올리면 전체를 보이게 함. 좌우 패널을 `SplitView.tsx`와 `shared/lib/useSplitRatio.ts`로 통일하고(목록 최소 120px, 패널에 340px 남김) 2절 표의 분할 화면 쓰는 파일 수를 8로 고침. 6-6절과 6-7절의 표 설명을 고침.
 
 - 2026-12-12: 6-5절에 명단 가져오기 오류 행 목록(행 번호와 이유, `red-600`, `role="alert"`) 모양을 적음(#201).

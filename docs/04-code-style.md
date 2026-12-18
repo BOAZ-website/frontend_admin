@@ -151,7 +151,7 @@ app → pages → widgets → features → entities → shared
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
 | R2-1 | **반드시** 화살표 왼쪽 층만 오른쪽 층을 가져다 씀 | 리뷰 |
-| R2-2 | **금지**: 오른쪽 층이 왼쪽 층을 가져다 쓰는 것 | 리뷰 |
+| R2-2 | **금지**: 오른쪽 층이 왼쪽 층을 가져다 쓰는 것 | ESLint(`shared`·`entities`가 상위 층을 가져오는 것만. 나머지 방향은 리뷰) |
 | R2-3 | **금지**: 화면 폴더끼리 가져다 쓰는 것(`pages/A` → `pages/B`) | 리뷰 |
 | R2-4 | **금지**: `features` 폴더끼리 가져다 쓰는 것. 둘이 같이 쓰는 것은 `entities`나 `shared`로 내림 | 리뷰 |
 | R2-5 | 두 화면 이상이 쓰는 코드는 3-1절 판단 순서에 따라 옮긴 뒤 가져다 씀 | 리뷰 |
@@ -168,10 +168,10 @@ import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 
 | 경우 | 허용 범위 | 이유 |
 | --- | --- | --- |
-| `shared/api/mock/` → `entities` | 임시 DB 함수와 그 타입 | 임시 API는 임시 DB 함수를 불러야 동작함. 백엔드 연결 뒤 폴더째 지울 코드임 |
+| `shared/api/mock/` → `entities` | 임시 DB 함수와 그 타입 | 임시 API는 임시 DB 함수를 불러야 동작함. 백엔드 연결 뒤 폴더째 지울 코드임. ESLint가 mock에는 `entities`만 허용함 |
 | `entities/A` → `entities/B` | 연결된 업무 데이터의 타입·규칙. **반드시** 순환 참조가 없게 함 | 출결·스터디팀·기수·점수는 원래 연결된 데이터라, 막으면 같은 타입을 두 곳에 만들어야 함 |
 - 근거: 파일을 고쳤을 때 영향받는 범위를 폴더 위치만 보고 알 수 있게 함
-- 다시 볼 때: ESLint에 층 방향 검사를 넣으면 검사를 `ESLint`로 바꿈. 층 구조를 바꿀 때
+- 다시 볼 때: `pages`·`widgets`·`features` 방향과 R2-3·R2-4를 ESLint로 켜면 해당 행의 검사를 `ESLint`로 바꿈. 층 구조를 바꿀 때
 
 ## 3. 코드를 어디에 두나
 
@@ -194,7 +194,7 @@ import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
 | R3-1 | **금지**: 다른 화면도 쓸 것 같다는 이유만으로 공통 폴더에 미리 만드는 것. 두 번째 화면이 실제로 쓸 때 옮김 | 리뷰 |
-| R3-2 | **금지**: 업무 데이터·동작에 묶인 코드를 `shared`에 두는 것 | 리뷰 |
+| R3-2 | **금지**: 업무 데이터·동작에 묶인 코드를 `shared`에 두는 것 | 리뷰(`shared/ui`의 `api`·`config`·`db` import는 ESLint) |
 | R3-3 | **반드시** 버튼과, 창 안에서 고르거나 입력하는 팝업은 공통 컴포넌트를 씀. 팝업은 `shared/ui/dialog/Dialog.tsx`(머리글·닫기·바닥글 틀)를 씀. 버튼 공통 컴포넌트가 생기기 전까지 팝업 밖 버튼은 `shared/ui/modalStyles.ts`의 클래스를 씀. **금지**: 새 클래스 조합으로 `<button>`·팝업 바탕을 만드는 것. 확인·안내 창은 12-4절 R12-15·R12-16대로 브라우저 기본 창을 씀 | 리뷰 |
 | R3-4 | 공통 폴더로 옮길 때는 옮기는 PR에서 가져다 쓰는 파일의 import를 모두 고침. 옛 위치에 다시 내보내는 파일을 남기지 않음 | `tsc`(깨진 import)·리뷰(다시 내보내는 파일) |
 | R3-10 | **반드시** 탭(사이드바 메뉴 하나)이 제공하는 기능의 코드는 그 탭의 파일에 둠. 한 탭을 고칠 때 다른 탭의 파일을 고쳐야 하는 구조로 만들지 않음. 감사 로그는 각 탭이 남긴 기록을 읽어 보여 주기만 하고, 어떤 요청을 어떤 동작으로 기록할지는 기능을 가진 탭이 정함(R8-5) | 리뷰 |
@@ -530,7 +530,7 @@ type AttendanceStatus = 'present' | 'late' | 'absent';
 | R10-2 | **반드시** API 오류를 알림창(아래 표 ①)으로 알릴 때는 `alertApiError`(`shared/lib/alertApiError.ts`)를 씀. 불러오기 실패 안내(②)와 로그인·내 계정 비밀번호 변경의 창 안 문구(③ 예외)는 알림창이 아니라 화면 안에 표시함. 창 안 문구는 `formatApiError`로 만들고(R10-11), 불러오기 실패 안내는 코드·상태만 보임(R10-5). **금지**: 화면마다 API 오류 문구를 따로 쓰는 것. 알림창은 모두 브라우저 기본 창(`window.alert`·`window.confirm`)이며 R12-16과 같은 창임. 둘의 차이는 문구를 만드는 쪽뿐임: API 오류 문구는 `alertApiError`(내부에서 `formatApiError`)가 만들고, API 오류가 아닌 상황 안내(예: 7절 R7-7 예시의 "저장했습니다. 목록을 새로 불러오지 못했으니…")는 화면이 `window.alert`로 직접 씀 | 리뷰 |
 | R10-3 | 에러 코드별 한국어 문구는 공통 메시지 표 한 곳에서 관리함(WBS 티켓 PLT-ERRMSG). 프론트는 서버 에러 코드를 새로 만들지 않고 문구만 붙임. 프론트가 만드는 코드는 `NETWORK_ERROR`, `HTTP_ERROR`, `TIMEOUT` 세 개뿐임. `TIMEOUT`은 쓰기 요청이 제한 시간을 넘긴 경우로(상태 0), 서버가 이미 저장했을 수 있어 다시 누르기 전에 저장 여부를 확인하게 함. 임시 API(`shared/api/mock/`)는 서버 역할이라 코드를 직접 만들되, 공통 오류 코드는 백엔드 `ErrorCode`와 같은 이름을 씀(`ACCESS_DENIED`, `TOKEN_NOT_FOUND`, `INVALID_INPUT_VALUE`, `INTERNAL_SERVER_ERROR`). **금지**: `FORBIDDEN`·`UNAUTHORIZED`·`BAD_REQUEST`·`INTERNAL` 같은 따로 만든 이름 | 리뷰 |
 | R10-4 | **반드시** 저장에 실패하면 실패를 알리고 사용자가 입력한 내용은 지우지 않음 | 리뷰 |
-| R10-5 | **반드시** 데이터를 읽지 못하면 빈 목록처럼 보이게 두지 않고, 읽지 못했다는 안내와 다시 시도할 방법을 보여 줌. 불러오기 실패 안내는 `shared/ui/status/`(#191에서 추가)의 공통 조각을 쓰고(화면에서 새로 만들지 않음), 본문 영역 가운데에 제목 → 오류 코드·HTTP 상태(`errorCodeLine`, 예: `INTERNAL_SERVER_ERROR (500)`) → 다시 시도 버튼 순서로 보임. 서버 문구와 "오류:" 접두어는 넣지 않음. 권한이 없어서(403) 못 읽은 경우는 다시 시도 버튼 없이 권한 안내와 오류 코드·상태만 보임 | 리뷰 |
+| R10-5 | **반드시** 데이터를 읽지 못하면 빈 목록처럼 보이게 두지 않고, 읽지 못했다는 안내와 다시 시도할 방법을 보여 줌. 불러오기 실패 안내는 `shared/ui/status/`(#191에서 추가)의 공통 조각을 쓰고(화면에서 새로 만들지 않음. 조각에는 `toLoadFailure(error)`로 만든 요약을 `failure`로 넘김), 본문 영역 가운데에 제목 → 오류 코드·HTTP 상태(`errorCodeLine`, 예: `INTERNAL_SERVER_ERROR (500)`) → 다시 시도 버튼 순서로 보임. 서버 문구와 "오류:" 접두어는 넣지 않음. 권한이 없어서(403) 못 읽은 경우는 다시 시도 버튼 없이 권한 안내와 오류 코드·상태만 보임 | 리뷰 |
 | R10-6 | **금지**: 중요한 실패를 빈 `catch`로 숨기는 것. 빈 `catch`에는 실패를 무시해도 되는 이유를 한 줄 주석으로 적음. localStorage 접근 실패는 `shared/lib/storage.ts`(#193에서 추가) 한 곳에서만 무시함(R10-14) | 리뷰 |
 | R10-7 | **금지**: `console.log`를 커밋하는 것 | 리뷰 |
 | R10-8 | `console.error`는 예상하지 못한 오류를 진단할 때만 씀. 오류 종류와 메시지만 남김 | 리뷰 |
@@ -853,16 +853,17 @@ R0-3에 따라 예외로 두는 위반임. R0-4 범위 안에서 해당 파일�
 
 ## 부록 B. 자동으로 검사되는 것
 
-2026-10-31 기준 `eslint.config.js`, `tsconfig.app.json`, CI 워크플로를 정리함.
+2026-12-18 기준 `eslint.config.js`, `tsconfig.app.json`, CI 워크플로를 정리함.
 
 | 도구 | 검사하는 것 | 이 문서의 규칙 |
 | --- | --- | --- |
 | TypeScript (`tsc`) | 타입 오류, 타입 import 표시(import 문을 쓴 그대로 남기는 설정 `verbatimModuleSyntax`), 쓰지 않는 변수·매개변수(쓰지 않는 지역 변수 금지 `noUnusedLocals`, 쓰지 않는 매개변수 금지 `noUnusedParameters`), `enum`·`namespace` 금지(지워도 동작이 같은 문법만 허용 `erasableSyntaxOnly`), `PAGE_LABELS` 누락 | R1-2, R4-1(`_` 접두사), R9-7, R16-1 일부 |
 | ESLint | `any`(`typescript-eslint` 권장 규칙), Hook 호출 규칙, `useEffect` 의존성 배열 누락(`react-hooks/exhaustive-deps`), 컴포넌트 파일이 컴포넌트만 내보내는지(`react-refresh`). 기존 위반은 `eslint-suppressions.json`에 파일별 건수로 억제되어 있어, 새 위반만 실패함 | R9-1, R6-11(의존성 누락만) |
+| ESLint 층 경계(`no-restricted-imports`) | `src/shared`·`src/entities`가 `@/entities\|features\|widgets\|pages\|app`(상대 경로 포함)을 가져오는 것, `src/shared/ui`가 `@/shared/api\|config\|db`를 가져오는 것, 임시 API가 `entities` 밖 상위 층을 가져오는 것. 동적 `import()`는 검사하지 않음 | R2-2, R3-2 일부, D1-2 일부 |
 | Prettier | 따옴표, 세미콜론, 들여쓰기, 줄 길이 100자 | 코드 모양 전체 |
 | 테스트(로컬) | 쓰기 API의 감사 기록 규칙, 임시 API 응답, 계산 함수 | R8-5, R8-7 |
 
-도구가 검사하지 않는 것: R0-6(억제 파일 건수 증가), R1-1(import 순서), R2(층 방향), R3-4의 다시 내보내는 파일, R6-11의 `eslint-disable` 사용, R7-1(컴포넌트의 API 직접 호출), R10-6(빈 `catch`, 허용 설정이 켜져 있음), R10-7(`console.log`), R12(스타일). 도구를 켜기 전까지 리뷰로 확인함.
+도구가 검사하지 않는 것: R0-6(억제 파일 건수 증가), R1-1(import 순서), R2-1, R2-3, R2-4와 `shared`·`entities` 밖의 층 방향, R3-4의 다시 내보내는 파일, R6-11의 `eslint-disable` 사용, R7-1(컴포넌트의 API 직접 호출), R10-6(빈 `catch`, 허용 설정이 켜져 있음), R10-7(`console.log`), R12(스타일). 도구를 켜기 전까지 리뷰로 확인함.
 
 ## 부록 C. 회의록 규칙 번호와의 대응
 

@@ -134,6 +134,8 @@ localStorage 키는 `boaz_` 접두사를 씁니다. 출결 점수는 화면에�
 
 `src/{app,pages,widgets,features,entities,shared}` 구조이며 `@/pages/...`처럼 별칭으로 임포트합니다. 별칭은 `vite.config.ts`와 `tsconfig.json`·`tsconfig.app.json`에 **중복 정의되어 있으므로**, 별칭을 추가하거나 변경할 때 세 파일을 모두 손대야 합니다. `features/`에는 계정 정보 전달(`features/account-delivery/`)만 있습니다.
 
+층 경계는 ESLint(`no-restricted-imports`)가 막습니다. `src/shared`와 `src/entities`는 상위 층(`entities`·`features`·`widgets`·`pages`·`app`)을 가져오지 못하고(임시 API `src/shared/api/mock`만 `entities` 허용), `src/shared/ui`는 `@/shared/api`·`config`·`db`도 가져오지 못합니다. 걸리면 코드를 알맞은 층으로 옮기고 `eslint-disable`이나 `eslint-suppressions.json`으로 덮지 않습니다(R0-6, `docs/04-code-style.md` 2·3절).
+
 레이어 규칙이 엄격하게 지켜지지는 않았습니다. 페이지 컴포넌트가 한 파일에 1,000~6,000줄 규모로 몰려 있고, 자체 타입과 상수, 서브 컴포넌트를 파일 안에 함께 정의합니다. 공용 컴포넌트(`src/shared/ui`)를 쓰는 화면과 Tailwind 클래스를 직접 쓰는 화면이 섞여 있습니다. 기존 파일을 수정할 때는 그 파일의 지역 관례를 따르고, 전면적인 구조 정리는 별도 요청으로 처리하는 편이 안전합니다.
 
 ### 출결 모델이 두 갈래로 나뉘어 있음
