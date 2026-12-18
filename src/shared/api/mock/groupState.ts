@@ -9,12 +9,9 @@
 import type { Database } from 'sql.js';
 
 import { queryAll } from '@/shared/db/createDatabase';
-import { localDateTime } from '@/shared/lib/date';
+import { todayKst } from '@/shared/lib/clock';
 
 export type GroupState = 'UPCOMING' | 'IN_PROGRESS' | 'ENDED';
-
-/** 오늘 날짜(YYYY-MM-DD, 이 컴퓨터 시각). toISOString은 UTC라 오전에 하루 전 날짜가 된다. */
-const todayOf = (): string => localDateTime().slice(0, 10);
 
 interface GroupRow extends Record<string, unknown> {
   id: string;
@@ -27,7 +24,7 @@ interface GroupRow extends Record<string, unknown> {
 }
 
 /** 모든 ADV 팀·스터디의 진행 상태(팀 id → 상태). 진행 반기가 없으면 지난 반기 팀은 종료, 진행 예정 반기 팀은 시작 전이다. */
-export function groupStates(db: Database, today: string = todayOf()): Map<string, GroupState> {
+export function groupStates(db: Database, today: string = todayKst()): Map<string, GroupState> {
   const rows = queryAll<GroupRow>(
     db,
     `SELECT t.id, t.group_type, t.semester_cohort, c.cohort AS current_cohort, c.is_current,

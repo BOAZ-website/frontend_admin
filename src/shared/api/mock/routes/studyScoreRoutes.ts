@@ -25,6 +25,7 @@ import {
 import type { ScoreRule } from '@/entities/score-rule/model/types';
 import type { Track } from '@/entities/track/model/track';
 import { queryAll } from '@/shared/db/createDatabase';
+import { todayKst } from '@/shared/lib/clock';
 
 import type { SemesterDto } from '@/entities/cohort/model/dto';
 import type { StudyPeriod } from '@/entities/study-team/model/dto';
@@ -63,7 +64,7 @@ function isTeamPeriodEnded(db: Database, team: TeamDto): boolean {
     [team.cohort, periodType],
   )[0];
   if (!row) return false;
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+  const today = todayKst();
   return isStudyPeriodEnded(periodType, row.semester_study_start_on, row.end_date, today);
 }
 

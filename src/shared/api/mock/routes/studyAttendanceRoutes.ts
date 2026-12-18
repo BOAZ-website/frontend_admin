@@ -2,6 +2,7 @@ import type { Database } from 'sql.js';
 
 import { isStudyPeriodEnded, studyResultOf } from '@/entities/score-rule/model/studyScore';
 import { execute, queryAll } from '@/shared/db/createDatabase';
+import { todayKst } from '@/shared/lib/clock';
 
 import { ApiError, type MockRoute } from '../router';
 import { syncStudyStorage } from '../studyStorage';
@@ -52,7 +53,6 @@ const isValidReason = (value: unknown): value is string =>
   typeof value === 'string' &&
   (value.trim().match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= 5 &&
   [...value.trim()].length <= 200;
-const todayInSeoul = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
 const studyRows = (group: StudyGroup): StudyRow[] =>
   group.study_kind === 'MENMEN' ? ['MENMEN', 'CHINBA'] : ['GENERAL'];
 
@@ -163,7 +163,7 @@ function submissionOf(db: Database, groupId: number, roundNo: number): Submissio
 function roundsOf(db: Database, group: StudyGroup) {
   const members = membersOf(db, group);
   const weeks = weeksOf(db, group);
-  const today = todayInSeoul();
+  const today = todayKst();
   const configuredDay = group.track
     ? queryAll<{ day_of_week: string }>(
         db,
@@ -475,7 +475,7 @@ export const studyAttendanceRoutes: MockRoute[] = [
                 group.period_type,
                 group.semester_study_start_on,
                 group.period_end_date,
-                todayInSeoul(),
+                todayKst(),
               ),
           ),
         };
@@ -573,7 +573,7 @@ function leaderContext(db: Database, groupId: string, round: string, write: bool
     group.period_type,
     group.semester_study_start_on,
     group.period_end_date,
-    todayInSeoul(),
+    todayKst(),
   );
   if (write && periodEnded)
     throw new ApiError(403, 'ACCESS_DENIED', '운영 기간이 끝난 스터디는 제출할 수 없습니다.');
@@ -626,7 +626,7 @@ studyAttendanceRoutes.push(
         params.roundNo,
         false,
       );
-      const today = todayInSeoul();
+      const today = todayKst();
       const weeks = weeksOf(db, group);
       const week = current.week
         ? weeks.find((w) => w.week_id === current.week?.week_id)
@@ -742,7 +742,7 @@ studyAttendanceRoutes.push(
           : undefined;
       if (!week || typeof heldOn !== 'string') throw invalid('스터디 기간 내 진행일이 필요합니다.');
       if (group.study_kind === 'GENERAL') enforceSameDayLimit(db, group.id, roundNo, heldOn);
-      if (week.start_date > todayInSeoul())
+      if (week.start_date > todayKst())
         throw new ApiError(409, 'WEEK_NOT_STARTED', '아직 시작하지 않은 주차입니다.');
       if (group.study_kind === 'MENMEN' && week.is_void)
         throw new ApiError(409, 'SEASON_WEEK_VOIDED', '공통 휴강 주차입니다.');
@@ -1061,7 +1061,7 @@ studyAttendanceRoutes.push({
       'ATTENDANCE_ADV_ENTRY_OWN_GROUP_READ',
     );
     syncStudyStorage(db);
-    const today = todayInSeoul();
+    const today = todayKst();
     const groups = queryAll<{ id: number; season_name: string }>(
       db,
       `

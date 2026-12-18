@@ -23,7 +23,7 @@ import type {
   SeasonWeek,
 } from '@/entities/cohort/model/seasonDto';
 import { queryAll } from '@/shared/db/createDatabase';
-import { kstDateTime } from '@/shared/lib/date';
+import { todayKst } from '@/shared/lib/clock';
 import type { Track } from '@/entities/track/model/track';
 
 import { ApiError } from './router';
@@ -61,9 +61,6 @@ const SEASON_SELECT = `SELECT id, name, base_term, adv_term, year, half, status,
 
 /** 'YY-N'의 YY를 연도로. */
 export const yearOf = (name: string): number => 2000 + Number(name.slice(0, 2));
-
-/** 오늘(한국 날짜). 백엔드처럼 이 컴퓨터의 시간대와 관계없이 마감·이번 주를 정한다. */
-export const today = (): string => kstDateTime().slice(0, 10);
 
 export const listSeasonRows = (db: Database): SeasonRow[] => queryAll<SeasonRow>(db, SEASON_SELECT);
 
@@ -258,7 +255,7 @@ export function seasonWeeksOf(db: Database, row: SeasonRow): SeasonWeek[] {
   const weeks = weekRowsOf(db, row.id);
   const first = firstWeeksOf(row, weeks);
   const entry = advLeaderEntryWeekOf(row, weeks, first);
-  const now = today();
+  const now = todayKst();
   const entryNo = row.adv_leader_entry_from_week_no;
   return weeks.map((week) => {
     const activityWeekNos = activityWeekNosOf(first, week, weeks);

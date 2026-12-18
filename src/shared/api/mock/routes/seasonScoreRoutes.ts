@@ -19,6 +19,7 @@ import {
 } from '@/entities/score-rule/model/studyScore';
 import type { ScoreRule } from '@/entities/score-rule/model/types';
 import { execute, queryAll } from '@/shared/db/createDatabase';
+import { todayKst } from '@/shared/lib/clock';
 
 import { listMembers, listTeams, loadSessions } from '../queries';
 import { ApiError, type MockRoute } from '../router';
@@ -126,7 +127,7 @@ function studyScoresOf(
   `,
     [season.id],
   );
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+  const today = todayKst();
   return groups.map((group) => {
     const members = queryAll<{ enrollment_id: number; member_id: string }>(
       db,
@@ -297,7 +298,7 @@ function calculate(
     'SELECT week_no, is_void, end_date FROM season_week WHERE activity_season_id = ?',
     [season.id],
   );
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+  const today = todayKst();
   const teams = listTeams(db, { semesterCohort: season.id })
     .filter((team) => team.group !== 'STUDY')
     .map((team) => ({
