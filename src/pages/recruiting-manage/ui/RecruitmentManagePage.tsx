@@ -6,6 +6,7 @@ import { useRecruitments } from '@/entities/recruitment/model/useRecruitments';
 import type { Question, QuestionCategory } from '@/entities/recruitment/model/types';
 import { getTrackFullLabel, getTrackLabel } from '@/entities/track/model/track';
 import { formatPhone } from '@/shared/lib/inputFormat';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { FadeTd } from '@/shared/ui/table/FadeTd';
@@ -280,7 +281,7 @@ export function RecruitmentManagePage({
         <div className="space-y-4 max-w-4xl mx-auto">
           {previewStatus === 'failed' && (
             <LoadFailureNotice
-              error={recruitmentsState.error ?? questionsState.error}
+              failure={toLoadFailure(recruitmentsState.error ?? questionsState.error)}
               title="미리보기를 불러오지 못했습니다."
               onRetry={() => {
                 recruitmentsState.reload();
@@ -484,7 +485,7 @@ export function RecruitmentManagePage({
 
           {(recruitmentsState.error || csvQuestionsState.error) && (
             <LoadFailureNotice
-              error={recruitmentsState.error ?? csvQuestionsState.error}
+              failure={toLoadFailure(recruitmentsState.error ?? csvQuestionsState.error)}
               title="CSV 내려받기에 필요한 정보를 불러오지 못했습니다."
               isRetrying={recruitmentsState.isLoading || csvQuestionsState.isLoading}
               onRetry={() => {

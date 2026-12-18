@@ -1,10 +1,16 @@
-import { isApiError } from '@/shared/api/apiError';
-import { errorCodeLine } from '@/shared/lib/formatApiError';
 import { RETRY_BTN } from '@/shared/ui/systemStyles';
 
+/** 읽기 실패 요약. `toLoadFailure(error)`(`shared/lib/formatApiError`)로 만든다. */
+export interface LoadFailure {
+  /** 403이면 true. 권한 안내만 보이고 다시 시도 버튼을 숨긴다. */
+  isForbidden: boolean;
+  /** 오류 코드와 HTTP 상태 한 줄. 없으면 null. */
+  codeLine: string | null;
+}
+
 interface LoadFailureNoticeProps {
-  /** 읽기에 실패한 오류. 403이면 권한 안내를 보이고 다시 시도 버튼을 숨긴다. */
-  error: unknown;
+  /** 읽기에 실패한 요약. null이면 제목과 다시 시도 버튼만 보인다. */
+  failure: LoadFailure | null;
   /** 해당 데이터 훅의 다시 읽기. 페이지를 새로고침하지 않는다. */
   onRetry: () => void;
   /** 무엇을 못 읽었는지. 예: '출결 정보를 불러오지 못했습니다.' */
@@ -19,10 +25,10 @@ const NOTICE_BOX =
 
 /**
  * 데이터를 불러오지 못했을 때 보이는 안내. 제목, 오류 코드·HTTP 상태, 다시 시도 버튼을 차례로 보인다(R10-5).
- * 서버 문구와 "오류:" 접두어는 빼고 코드·상태만 보인다(errorCodeLine). 서버 문구가 필요한 곳은 formatApiError를 쓴다.
+ * 서버 문구와 "오류:" 접두어는 빼고 코드·상태만 보인다(failure.codeLine). 서버 문구가 필요한 곳은 formatApiError를 쓴다.
  */
 export function LoadFailureNotice({
-  error,
+  failure,
   onRetry,
   title = '데이터를 불러오지 못했습니다.',
   isRetrying = false,
@@ -34,8 +40,8 @@ export function LoadFailureNotice({
       </div>
     );
   }
-  const isForbidden = isApiError(error, { status: 403 });
-  const codeLine = errorCodeLine(error);
+  const isForbidden = failure?.isForbidden ?? false;
+  const codeLine = failure?.codeLine ?? null;
   return (
     <div role="alert" className={NOTICE_BOX}>
       <div className="flex max-w-full flex-col items-center gap-1">

@@ -12,6 +12,7 @@ import {
 
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { CreateButton } from '@/shared/ui/CreateButton';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
@@ -205,7 +206,7 @@ export function ReviewsSection() {
 
       {error && (
         <LoadFailureNotice
-          error={error}
+          failure={toLoadFailure(error)}
           onRetry={reload}
           isRetrying={isLoading}
           title="후기를 불러오지 못했습니다."

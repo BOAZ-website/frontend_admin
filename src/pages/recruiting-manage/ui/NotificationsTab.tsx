@@ -8,6 +8,7 @@ import { useSubscriptions } from '@/entities/recruitment/model/useSubscriptions'
 import type { RecruitmentsState } from '@/entities/recruitment/model/useRecruitments';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { Btn } from '@/shared/ui/Btn';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { SearchInput } from '@/shared/ui/SearchInput';
@@ -204,7 +205,7 @@ export function NotificationsTab({
           </p>
           {recruitmentsState.error && (
             <LoadFailureNotice
-              error={recruitmentsState.error}
+              failure={toLoadFailure(recruitmentsState.error)}
               onRetry={recruitmentsState.reload}
               isRetrying={recruitmentsState.isLoading}
               title="모집 공고를 불러오지 못했습니다."
@@ -251,7 +252,7 @@ export function NotificationsTab({
 
         {state.error && !state.isLoading && !recruitmentsState.error && (
           <LoadFailureNotice
-            error={state.error}
+            failure={toLoadFailure(state.error)}
             onRetry={state.reload}
             title="알림 구독 목록을 불러오지 못했습니다."
           />

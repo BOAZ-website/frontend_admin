@@ -25,6 +25,7 @@ import { alertApiError } from '@/shared/lib/alertApiError';
 import { finishOnEnter } from '@/shared/lib/finishOnEnter';
 import { dropIndexOf, useDragReorder } from '@/shared/lib/useDragReorder';
 import { CreateButton } from '@/shared/ui/CreateButton';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
@@ -1117,7 +1118,7 @@ export function QuestionsTab({
           </p>
         ) : recruitmentsState.error ? (
           <LoadFailureNotice
-            error={recruitmentsState.error}
+            failure={toLoadFailure(recruitmentsState.error)}
             onRetry={recruitmentsState.reload}
             title="모집 공고를 불러오지 못했습니다."
           />
@@ -1126,7 +1127,7 @@ export function QuestionsTab({
         ))}
       {state.error && (
         <LoadFailureNotice
-          error={state.error}
+          failure={toLoadFailure(state.error)}
           onRetry={state.reload}
           isRetrying={state.isLoading}
           title="문항을 불러오지 못했습니다."

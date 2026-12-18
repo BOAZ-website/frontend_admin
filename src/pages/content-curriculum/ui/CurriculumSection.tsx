@@ -11,6 +11,7 @@ import { getCurrentTrackLabel } from '@/entities/track/model/track';
 import { isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { FIELD_INPUT, PILL_BTN, PILL_DANGER, PILL_OUTLINE } from '@/shared/ui/systemStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
@@ -274,7 +275,7 @@ export function CurriculumSection() {
 
       {curriculum.error && (
         <LoadFailureNotice
-          error={curriculum.error}
+          failure={toLoadFailure(curriculum.error)}
           onRetry={curriculum.reload}
           isRetrying={curriculum.isLoading}
           title="커리큘럼을 불러오지 못했습니다."

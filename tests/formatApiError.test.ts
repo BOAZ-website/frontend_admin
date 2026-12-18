@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { ApiError } from '../src/shared/api/apiError';
-import { errorCodeLine, formatApiError } from '../src/shared/lib/formatApiError';
+import { errorCodeLine, formatApiError, toLoadFailure } from '../src/shared/lib/formatApiError';
 
 const COMMON = '요청을 처리하지 못했습니다.';
 
@@ -60,4 +60,32 @@ test('errorCodeLine은 상태 0(연결 실패)에 숫자와 구분자를 붙이�
 test('errorCodeLine은 Error면 이름만, Error가 아니면 null', () => {
   assert.equal(errorCodeLine(new TypeError('회원 홍길동 정보')), 'TypeError');
   assert.equal(errorCodeLine('문자열 오류'), null);
+});
+
+test('toLoadFailure는 403 ApiError를 권한 없음으로 요약한다', () => {
+  assert.deepEqual(toLoadFailure(new ApiError(403, 'FORBIDDEN', '권한이 없습니다.')), {
+    isForbidden: true,
+    codeLine: 'FORBIDDEN (403)',
+  });
+});
+
+test('toLoadFailure는 403이 아닌 ApiError는 권한 없음으로 보지 않는다', () => {
+  assert.deepEqual(toLoadFailure(new ApiError(500, 'INTERNAL_SERVER_ERROR', '서버 오류')), {
+    isForbidden: false,
+    codeLine: 'INTERNAL_SERVER_ERROR (500)',
+  });
+});
+
+test('toLoadFailure는 API 오류가 아닌 Error는 이름만 코드 줄로 쓴다', () => {
+  assert.deepEqual(toLoadFailure(new TypeError('x')), {
+    isForbidden: false,
+    codeLine: 'TypeError',
+  });
+});
+
+test('toLoadFailure는 오류가 없으면 null, 문자열 같은 거짓이 아닌 값은 코드 줄 없는 요약', () => {
+  assert.equal(toLoadFailure(null), null);
+  assert.equal(toLoadFailure(undefined), null);
+  assert.equal(toLoadFailure(''), null);
+  assert.deepEqual(toLoadFailure('x'), { isForbidden: false, codeLine: null });
 });

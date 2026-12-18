@@ -14,6 +14,7 @@ import { DatePickerField } from '@/shared/ui/DatePickerField';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { PdfPreviewModal } from '@/shared/ui/PdfPreviewModal';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { PageLoadingBody, PageLoadingState } from '@/shared/ui/status/PageLoadingState';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
@@ -107,7 +108,7 @@ export function StudyInputPage({
       <PageLoadingState
         className="flex flex-col flex-1 h-full min-h-0 space-y-3 w-full"
         header={header}
-        error={groupsState.error}
+        failure={toLoadFailure(groupsState.error)}
         onRetry={groupsState.reload}
         loadingMessage="담당 스터디를 불러오는 중입니다."
         errorMessage="담당 스터디를 불러오지 못했습니다."
@@ -169,7 +170,7 @@ export function StudyInputPage({
               onToggleFullScreen={() => setIsFullScreen(!isFullScreen)}
             />
             <PageLoadingBody
-              error={roundState.isLoading ? null : roundState.error}
+              failure={roundState.isLoading ? null : toLoadFailure(roundState.error)}
               onRetry={roundState.reload}
               loadingMessage="회차 출결을 불러오는 중입니다."
               errorMessage="회차 출결을 불러오지 못했습니다."

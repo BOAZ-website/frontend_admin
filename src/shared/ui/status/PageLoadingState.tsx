@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 
-import { LoadFailureNotice } from './LoadFailureNotice';
+import { LoadFailureNotice, type LoadFailure } from './LoadFailureNotice';
 
 interface PageLoadingStateProps {
   /** 페이지 제목 줄. 다 읽은 뒤의 제목 줄과 같은 자리·높이로 그려서, 읽고 나서 제목이 움직이지 않게 한다. */
   header: ReactNode;
-  /** 읽기에 실패했으면 그 오류. 없으면 읽는 중이다. */
-  error?: unknown;
+  /** 읽기에 실패했으면 그 요약(`toLoadFailure(error)`). 없으면 읽는 중이다. */
+  failure?: LoadFailure | null;
   /** 오류 안내의 다시 시도. 해당 데이터 훅의 다시 읽기를 넘긴다. */
   onRetry: () => void;
   /** 읽는 중 안내 문구. 예: '출결 정보를 불러오는 중입니다.' */
@@ -19,7 +19,7 @@ interface PageLoadingStateProps {
 
 type PageLoadingBodyProps = Pick<
   PageLoadingStateProps,
-  'error' | 'onRetry' | 'loadingMessage' | 'errorMessage'
+  'failure' | 'onRetry' | 'loadingMessage' | 'errorMessage'
 >;
 
 /**
@@ -27,7 +27,7 @@ type PageLoadingBodyProps = Pick<
  * 읽은 뒤 본문이 그려질 때 아래 내용이 위아래로 튀지 않게 한다. 제목 줄은 페이지가 그대로 그린다.
  */
 export function PageLoadingBody({
-  error = null,
+  failure = null,
   onRetry,
   loadingMessage,
   errorMessage,
@@ -35,8 +35,8 @@ export function PageLoadingBody({
   return (
     // 헤더(3.5rem)·본문 위아래 여백·제목 줄을 뺀 화면 높이를 비워 둔다.
     <div className="min-h-[calc(100dvh-12rem)]">
-      {error ? (
-        <LoadFailureNotice error={error} onRetry={onRetry} title={errorMessage} />
+      {failure ? (
+        <LoadFailureNotice failure={failure} onRetry={onRetry} title={errorMessage} />
       ) : (
         <p
           role="status"

@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { PageLoadingState } from '@/shared/ui/status/PageLoadingState';
 
 import { useEventPageData } from '../model/useEventPageData';
@@ -25,7 +26,7 @@ export function EventAttendanceContainer(props: ContainerProps) {
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">행사 전체 목록</h1>
           </div>
         }
-        error={data.status === 'error' ? data.error : null}
+        failure={data.status === 'error' ? toLoadFailure(data.error) : null}
         onRetry={data.reload}
         loadingMessage="행사 정보를 불러오는 중입니다."
         errorMessage="행사 정보를 불러오지 못했습니다."

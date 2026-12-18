@@ -49,7 +49,7 @@ import type { ActivePage } from '@/shared/config/activePage';
 import { isActivePage, PAGE_LABELS } from '@/shared/config/pageLabels';
 import { IS_DEV_ACCOUNTS_ENABLED } from '@/shared/config/devAccounts';
 import { confirmLeave } from '@/shared/lib/leaveGuard';
-import { formatApiError } from '@/shared/lib/formatApiError';
+import { formatApiError, toLoadFailure } from '@/shared/lib/formatApiError';
 import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
 import {
   LOGIN_MARKER_KEY,
@@ -254,7 +254,7 @@ export default function App() {
   /** 반기 조회에 의존하는 출결 화면 자리. 실패, 불러오는 중, 성공(null) 가운데 하나만 그린다. */
   const semesterNotice = attendanceMetaError ? (
     <LoadFailureNotice
-      error={attendanceMetaError}
+      failure={toLoadFailure(attendanceMetaError)}
       onRetry={reloadAttendanceMeta}
       title="반기 정보를 불러오지 못했습니다."
     />
@@ -268,7 +268,7 @@ export default function App() {
     semesterNotice ??
     (teamDbError ? (
       <LoadFailureNotice
-        error={teamDbError}
+        failure={toLoadFailure(teamDbError)}
         onRetry={refreshTeamState}
         title="팀 정보를 불러오지 못했습니다."
       />
