@@ -30,13 +30,7 @@ import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { FormField } from '@/shared/ui/field/FormField';
-import {
-  ADD_ROW_BTN,
-  CARD_TAG,
-  EDIT_BADGE,
-  EDIT_SELECT_BUTTON,
-  FIELD_INPUT,
-} from '@/shared/ui/systemStyles';
+import { CARD_TAG, EDIT_BADGE, EDIT_SELECT_BUTTON, FIELD_INPUT } from '@/shared/ui/systemStyles';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 import { FadeTd } from '@/shared/ui/table/FadeTd';
 import { ROW_CLASS, TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
@@ -63,6 +57,10 @@ const MULTIPLE_OPTIONS = [
 ] as const;
 /** 백엔드 application_question.label 열 길이. */
 const LABEL_MAX_LENGTH = 20;
+
+/** 목록 맨 아래에 칸을 하나 더하는 가로로 긴 "+" 버튼. FAQ 편집 화면의 카테고리별 추가 칸과 같은 모양이다. */
+const ADD_ROW_BTN =
+  'flex h-7 w-full cursor-pointer items-center justify-center rounded-sm bg-slate-100 text-slate-400 transition hover:bg-slate-200 hover:text-slate-600 active:scale-[0.98] motion-reduce:active:scale-100';
 
 /** 불러오는 중·빈 목록 안내. 모집 공고·프로젝트 화면의 빈 목록 안내와 같은 상자·글씨다. */
 const NOTICE_BOX = `${TABLE_BOX} py-12 text-center text-sm text-[#4b4d52]`;

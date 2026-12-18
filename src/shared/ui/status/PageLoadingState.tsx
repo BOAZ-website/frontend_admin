@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
-import { LoadFailureNotice, type LoadFailure } from './LoadFailureNotice';
+import type { LoadFailure } from '@/shared/lib/formatApiError';
+import { LoadFailureNotice } from './LoadFailureNotice';
 
 interface PageLoadingStateProps {
   /** 페이지 제목 줄. 다 읽은 뒤의 제목 줄과 같은 자리·높이로 그려서, 읽고 나서 제목이 움직이지 않게 한다. */

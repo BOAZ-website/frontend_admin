@@ -1,12 +1,5 @@
+import type { LoadFailure } from '@/shared/lib/formatApiError';
 import { RETRY_BTN } from '@/shared/ui/systemStyles';
-
-/** 읽기 실패 요약. `toLoadFailure(error)`(`shared/lib/formatApiError`)로 만든다. */
-export interface LoadFailure {
-  /** 403이면 true. 권한 안내만 보이고 다시 시도 버튼을 숨긴다. */
-  isForbidden: boolean;
-  /** 오류 코드와 HTTP 상태 한 줄. 없으면 null. */
-  codeLine: string | null;
-}
 
 interface LoadFailureNoticeProps {
   /** 읽기에 실패한 요약. null이면 제목과 다시 시도 버튼만 보인다. */

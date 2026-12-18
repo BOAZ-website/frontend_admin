@@ -7,9 +7,6 @@
 export const MODAL_SURFACE =
   'bg-white border border-slate-200 shadow-[0_12px_32px_-16px_rgba(15,23,42,0.45)]';
 
-/** 팝업 주요 버튼: 회색 단색(그림자·그라데이션 없음). 패딩·글자 크기·라운딩은 호출부에서 지정한다. */
-export const MODAL_PRIMARY_BTN = 'text-white bg-slate-700 hover:bg-slate-800 active:bg-slate-900';
-
 /**
  * 선택된 주차 버튼 등 "선택됨" 상태 표시용. 테두리·글자색까지 포함한다.
  * 여러 주차 중 지금 위치를 한눈에 찾도록 진한 채움을 쓴다.

@@ -11,7 +11,9 @@ import {
 import { ApiError } from '@/shared/api/apiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
-import { MODAL_PRIMARY_BTN } from '@/shared/ui/modalStyles';
+
+/** 승인 버튼: 회색 단색(그림자·그라데이션 없음). 패딩·글자 크기·라운딩은 호출부에서 지정한다. */
+const MODAL_PRIMARY_BTN = 'text-white bg-slate-700 hover:bg-slate-800 active:bg-slate-900';
 
 const statusLabel = { PRESENT: '출석', ABSENT_STUDY: '결석' };
 const rowLabel = { MENMEN: '멘멘', CHINBA: '친바', GENERAL: '일반' };
