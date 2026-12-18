@@ -19,7 +19,7 @@ const seed = `${read('seed.sql')}
 ${read('event-seed.sql')}`;
 
 const BASE = '/api/v1/admin/attendance';
-const g = globalThis as unknown as Record<string, unknown>;
+const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
 
 let server: ViteDevServer;
 let stored: string | null = null;
@@ -36,21 +36,30 @@ before(async () => {
       'import.meta.env.VITE_API_BASE_URL': '""',
     },
   });
-  g.localStorage = {
+  const storage: Storage = {
+    length: 0,
+    clear: () => undefined,
+    key: () => null,
     getItem: () => stored,
-    setItem: (_key: string, value: string) => {
+    setItem: (_key, value) => {
       stored = value;
     },
     removeItem: () => {
       stored = null;
     },
   };
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: storage,
+    configurable: true,
+    writable: true,
+  });
   mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-01T12:00:00+09:00') });
 });
 
 after(async () => {
   mock.timers.reset();
-  delete g.localStorage;
+  if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+  else Reflect.deleteProperty(globalThis, 'localStorage');
   await server.close();
 });
 
@@ -103,4 +112,29 @@ test('주차의 is_current·is_closed가 기준 날짜를 따른다', async () =
   assert.ok(real.some((week) => !week.is_closed));
   assert.ok(moved.every((week) => week.is_closed));
   assert.ok(moved.every((week) => !week.is_current));
+});
+
+test('종료 반기의 보관 점수는 기준 날짜를 바꿔도 같다', async () => {
+  const SQL = await initSqlJs();
+  const { createDatabase } = (await server.ssrLoadModule(
+    '/src/shared/db/createDatabase.ts',
+  )) as typeof import('../src/shared/db/createDatabase');
+  const { seedArchivedSeasonScores } = (await server.ssrLoadModule(
+    '/src/shared/api/mock/routes/seasonScoreRoutes.ts',
+  )) as typeof import('../src/shared/api/mock/routes/seasonScoreRoutes');
+  const snapshots = (date: string | null) => {
+    stored = date;
+    const db = createDatabase(SQL, schema, `${seed}\n${read('seed-dev.sql')}`);
+    seedArchivedSeasonScores(db);
+    const [result] = db.exec(
+      'SELECT activity_season_id, enrollment_id, kind, unit, payload FROM score_snapshot ORDER BY 1, 2, 3, 4',
+    );
+    return result?.values ?? [];
+  };
+
+  const real = snapshots(null);
+  assert.ok(real.length > 0);
+  assert.deepEqual(snapshots('2020-01-01'), real);
+  assert.deepEqual(snapshots('2030-01-01'), real);
+  stored = null;
 });
