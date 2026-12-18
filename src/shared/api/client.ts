@@ -20,13 +20,13 @@ interface ApiRequest {
 }
 
 function apiBaseUrl(): string | undefined {
-  const value = import.meta.env.VITE_API_BASE_URL;
+  const value = import.meta.env?.VITE_API_BASE_URL;
   return value ? value.replace(/\/+$/, '') : undefined;
 }
 
 /** 개발 모드이고 서버 주소가 없으면 MSW가 요청을 받아 임시 API로 넘긴다. 운영 빌드에서는 항상 false. */
 export function shouldUseMockApi(): boolean {
-  return import.meta.env.DEV && !apiBaseUrl();
+  return import.meta.env?.DEV === true && !apiBaseUrl();
 }
 
 /** 서버 오류 응답 본문에서 오류 코드와 문구를 읽는다. 형식이 다르면 상태 코드로 기본 문구를 만든다. */
