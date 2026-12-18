@@ -6,7 +6,7 @@ import { createServer, type ViteDevServer } from 'vite';
 
 type ClockModule = typeof import('../src/shared/lib/clock');
 
-const g = globalThis as unknown as Record<string, unknown>;
+const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
 const servers = new Map<string, ViteDevServer>();
 
 /** vite 서버는 무거우므로 (dev, 서버 주소) 조합마다 한 번만 만들어 재사용한다. 시계를 고정하기 전에 만든다. */
@@ -29,8 +29,24 @@ async function loadClock(dev: boolean, baseUrl = ''): Promise<ClockModule> {
   return (await server.ssrLoadModule('/src/shared/lib/clock.ts')) as ClockModule;
 }
 
+function stubStorage(getItem: (key: string) => string | null) {
+  const storage: Storage = {
+    length: 0,
+    clear: () => undefined,
+    key: () => null,
+    getItem,
+    setItem: () => undefined,
+    removeItem: () => undefined,
+  };
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: storage,
+    configurable: true,
+    writable: true,
+  });
+}
+
 function fakeStorage(value: string | null) {
-  g.localStorage = { getItem: () => value, setItem: () => undefined, removeItem: () => undefined };
+  stubStorage(() => value);
 }
 
 function freeze(iso: string) {
@@ -39,7 +55,8 @@ function freeze(iso: string) {
 
 afterEach(() => {
   mock.timers.reset();
-  delete g.localStorage;
+  if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+  else Reflect.deleteProperty(globalThis, 'localStorage');
 });
 
 after(async () => {
@@ -100,11 +117,9 @@ describe('clock: 개발 모드 + 임시 API', () => {
 
   test('저장소를 읽을 수 없으면 실제 날짜', async () => {
     const clock = await loadClock(true);
-    g.localStorage = {
-      getItem() {
-        throw new Error('blocked');
-      },
-    };
+    stubStorage(() => {
+      throw new Error('blocked');
+    });
     freeze('2026-12-01T12:00:00+09:00');
     assert.equal(clock.todayKst(), '2026-12-01');
   });
@@ -121,6 +136,14 @@ describe('clock: 기준 날짜를 무시하는 조건', () => {
 
   test('서버 주소가 있는 개발 모드에서는 저장값을 무시한다', async () => {
     const clock = await loadClock(true, 'https://api.example.test');
+    fakeStorage('2026-12-25');
+    freeze('2026-12-01T12:00:00+09:00');
+    assert.equal(clock.todayKst(), '2026-12-01');
+    assert.equal(clock.devTodayOverride(), null);
+  });
+
+  test('서버 주소가 `/`처럼 정규화하면 빈 문자열이어도 실서버 모드라 저장값을 무시한다', async () => {
+    const clock = await loadClock(true, '/');
     fakeStorage('2026-12-25');
     freeze('2026-12-01T12:00:00+09:00');
     assert.equal(clock.todayKst(), '2026-12-01');

@@ -26,7 +26,7 @@ function apiBaseUrl(): string | undefined {
 
 /** 개발 모드이고 서버 주소가 없으면 MSW가 요청을 받아 임시 API로 넘긴다. 운영 빌드에서는 항상 false. */
 export function shouldUseMockApi(): boolean {
-  return import.meta.env?.DEV === true && !apiBaseUrl();
+  return import.meta.env?.DEV === true && apiBaseUrl() === undefined;
 }
 
 /** 서버 오류 응답 본문에서 오류 코드와 문구를 읽는다. 형식이 다르면 상태 코드로 기본 문구를 만든다. */
@@ -99,14 +99,14 @@ export function holdMockRequests(ready: Promise<unknown>): void {
 
 async function apiRequest<T = unknown>(request: ApiRequest): Promise<T> {
   const baseUrl = apiBaseUrl();
-  if (!baseUrl && !shouldUseMockApi()) {
+  if (baseUrl === undefined && !shouldUseMockApi()) {
     throw new ApiError(
       0,
       'NETWORK_ERROR',
       '서버 주소가 설정되지 않아 요청을 보낼 수 없습니다. 서비스운영팀에 문의해 주세요.',
     );
   }
-  if (!baseUrl) await mockApiReady;
+  if (baseUrl === undefined) await mockApiReady;
   return requestServer<T>(baseUrl ?? '', request);
 }
 
