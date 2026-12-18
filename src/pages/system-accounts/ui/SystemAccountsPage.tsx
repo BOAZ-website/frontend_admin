@@ -2,7 +2,6 @@ import { AccountDeliveryDialog } from '@/features/account-delivery/ui/AccountDel
 import { PAGE_LABELS } from '@/shared/config/pageLabels';
 import { formatApiError, toLoadFailure } from '@/shared/lib/formatApiError';
 import { CreateButton } from '@/shared/ui/CreateButton';
-import { PasswordResetDialog } from '@/shared/ui/PasswordResetDialog';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { PageLoadingState } from '@/shared/ui/status/PageLoadingState';
 
@@ -11,6 +10,7 @@ import { AccountPermissionDialog } from './AccountPermissionDialog';
 import { AccountsTab } from './AccountsTab';
 import { CredentialIssueModal } from './CredentialIssueModal';
 import { MyAccountCard } from './MyAccountCard';
+import { PasswordResetDialog } from './PasswordResetDialog';
 
 /**
  * 권한 관리 화면. 운영진 표에서 이름이나 권한 버튼을, 그룹 리더 계정 표에서 이름을 누르면 그 사람의 권한 창이 열린다.
