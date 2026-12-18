@@ -11,8 +11,7 @@ const eslint = new ESLint({ cwd: ROOT });
 
 async function violations(file: string, code: string): Promise<number> {
   const [result] = await eslint.lintText(code, { filePath: join(ROOT, file) });
-  return result.messages.filter((m) => /^no-restricted-(imports|syntax)$/.test(m.ruleId ?? ''))
-    .length;
+  return result.messages.filter((m) => /^boundary\/no-path$/.test(m.ruleId ?? '')).length;
 }
 
 const MOCK = 'src/shared/api/mock/zz.ts';
@@ -28,12 +27,17 @@ const blocked: [string, string][] = [
   [UI, "import '@/shared/api/client';"],
   [UI, "void import('@/shared/api/client');"],
   [UI, "void import('../api/client');"],
+  [UI, "import '../../shared/api/client';"],
+  [UI, "void import('./../../shared/api/client');"],
+  [UI, "export * from '../api/client';"],
+  [UI, 'void import(`@/shared/api/client`);'],
+  [UI, 'void import(`../api/client`);'],
   [UI, "void import('@/entities/x');"],
   [LIB, "void import('@/widgets/x');"],
   [LIB, "void import('../../pages/x');"],
-  [ENTITY, "import '../../pages/x';"],
+  [ENTITY, "import '../pages/x';"],
   [ENTITY, "void import('@/pages/x');"],
-  [ENTITY, "void import('../../app/x');"],
+  [ENTITY, "void import('../app/x');"],
 ];
 
 for (const [file, code] of blocked) {
@@ -41,6 +45,14 @@ for (const [file, code] of blocked) {
     assert.ok((await violations(file, code)) > 0);
   });
 }
+
+test('이름만 비슷한 경로(@/shared/apiClient)는 막지 않는다', async () => {
+  assert.equal(
+    await violations(UI, "import '@/shared/apiClient'; void import('@/shared/apiClient');"),
+    0,
+  );
+  assert.equal(await violations(UI, "import '../apiClient'; import './api';"), 0);
+});
 
 test('임시 API(mock)는 entities를 정적·동적 모두 가져올 수 있다', async () => {
   assert.equal(await violations(MOCK, "import '@/entities/x'; void import('@/entities/y');"), 0);

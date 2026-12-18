@@ -3,32 +3,58 @@ import prettier from 'eslint-config-prettier';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
+import { dirname, relative, resolve as resolvePath, sep } from 'node:path';
 import tseslint from 'typescript-eslint';
 
 // 층 경계(docs/04-code-style.md R2-2, docs/05-design-system.md D1-2). 걸리면 위치를 옮긴다.
 const BOUNDARY_FIX =
   '걸리면 코드를 옮기고 eslint-disable·eslint-suppressions.json으로 덮지 않는다(R0-6).';
+// import 경로를 파일 위치 기준으로 풀어 프로젝트 루트 상대 경로(src/...)로 만든 뒤 금지 층인지 판별한다.
+// 별칭(@/)·상대 경로 표기와 무관하다. 정적·export from·동적 import('...' 또는 치환식 없는 템플릿)를 모두 본다.
+const boundaryPlugin = {
+  rules: {
+    'no-path': {
+      meta: { schema: false },
+      create(context) {
+        const resolve = (spec) =>
+          spec.startsWith('@/')
+            ? `src/${spec.slice(2)}`
+            : spec.startsWith('.')
+              ? relative(context.cwd, resolvePath(dirname(context.filename), spec)).replaceAll(
+                  sep,
+                  '/',
+                )
+              : null;
+        const check = (node, spec) => {
+          const target = typeof spec === 'string' ? resolve(spec) : null;
+          if (target === null) return;
+          for (const { regex, message } of context.options) {
+            if (new RegExp(regex).test(target)) context.report({ node, message });
+          }
+        };
+        const fromSource = (node) => check(node.source, node.source?.value);
+        return {
+          ImportDeclaration: fromSource,
+          ExportNamedDeclaration: fromSource,
+          ExportAllDeclaration: fromSource,
+          ImportExpression(node) {
+            const { source } = node;
+            if (source.type === 'Literal') check(source, source.value);
+            else if (source.type === 'TemplateLiteral' && source.expressions.length === 0)
+              check(source, source.quasis[0].value.cooked);
+          },
+        };
+      },
+    },
+  },
+};
 const upperPatterns = (layers, subject, rule) => [
   {
-    regex: `^@/${layers}(/|$)`,
+    regex: `^src/${layers}(/|$)`,
     message: `${subject}는 상위 층을 가져오지 못한다(${rule}). ${BOUNDARY_FIX}`,
   },
-  {
-    regex: `^(\\.\\./)+${layers}(/|$)`,
-    message: `${subject}는 상위 층을 상대 경로로도 가져오지 못한다(${rule}). ${BOUNDARY_FIX}`,
-  },
 ];
-// 문자열 리터럴 동적 import('...')도 같은 패턴으로 막는다. esquery 정규식에는 '/'를 쓸 수 없어 '.'로 바꾼다.
-const boundary = (patterns) => ({
-  'no-restricted-imports': ['error', { patterns }],
-  'no-restricted-syntax': [
-    'error',
-    ...patterns.map(({ regex, message }) => ({
-      selector: `ImportExpression > Literal.source[value=/${regex.replaceAll('/', '.').replaceAll('\\.', '[.]')}/]`,
-      message,
-    })),
-  ],
-});
+const boundary = (patterns) => ({ 'boundary/no-path': ['error', ...patterns] });
 const sharedUpperPatterns = upperPatterns(
   '(entities|features|widgets|pages|app)',
   'src/shared',
@@ -47,6 +73,7 @@ export default tseslint.config(
       '.claude/**',
     ],
   },
+  { plugins: { boundary: boundaryPlugin } },
   js.configs.recommended,
   tseslint.configs.recommended,
   {
@@ -82,12 +109,8 @@ export default tseslint.config(
     rules: boundary([
       ...sharedUpperPatterns,
       {
-        regex: '^@/shared/(api|config|db)(/|$)',
+        regex: '^src/shared/(api|config|db)(/|$)',
         message: `shared/ui는 앱 전용 shared/api·config·db를 가져오지 못한다(D1-2). 값은 props로 받는다. ${BOUNDARY_FIX}`,
-      },
-      {
-        regex: '^(\\.\\./)+(api|config|db)(/|$)',
-        message: `shared/ui는 앱 전용 shared/api·config·db를 상대 경로로도 가져오지 못한다(D1-2). ${BOUNDARY_FIX}`,
       },
     ]),
   },
