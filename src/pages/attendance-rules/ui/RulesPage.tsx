@@ -3,9 +3,10 @@ import { createPortal } from 'react-dom';
 import { Settings, X } from 'lucide-react';
 
 import { createScoreRule, updateScoreRule } from '@/entities/score-rule/api/scoreRuleApi';
-import { formatDateRange, getTodayString } from '@/entities/score-rule/model/lib';
+import { formatDateRange } from '@/entities/score-rule/model/lib';
 import type { ScoreRule } from '@/entities/score-rule/model/types';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import { todayKst } from '@/shared/lib/clock';
 import { validateCohort } from '@/shared/lib/inputFormat';
 import { FieldError } from '@/shared/ui/field/FieldError';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
@@ -74,7 +75,7 @@ function scoresOf(rule: ScoreRule | undefined): Record<ScoreField, number> {
 }
 
 export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
-  const todayStr = useMemo(() => getTodayString(), []);
+  const todayStr = useMemo(() => todayKst(), []);
 
   // 규칙은 DB에서 기수·기간·버전이 모두 채워져 내려온다.
   const safeRules = rules;

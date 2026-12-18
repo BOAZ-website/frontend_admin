@@ -6,7 +6,7 @@ import type { SemesterActivity } from '@/entities/cohort/model/dto';
 import type { BaseWeekday, SeasonWeek } from '@/entities/cohort/model/season';
 import { trackImageOf } from '@/entities/user/model/trackImage';
 import { calendarDaysOf, isoOfLocalDate, localDateOfIso } from '@/shared/lib/calendar';
-import { kstDateTime } from '@/shared/lib/date';
+import { todayKst } from '@/shared/lib/clock';
 import { HOVER_CARD_OPEN_DELAY_MS, isPointIn, trackPointerOutside } from '@/shared/lib/hoverCard';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { Tooltip } from '@/shared/ui/Tooltip';
@@ -252,7 +252,7 @@ export function SemesterCalendar({
   const marks = calendarMarksOf(form, baseWeekdays);
   const voidWeeks = commonWeeksOfForm(form).filter((week) => week.isVoid);
   // 오늘은 한국 날짜로 본다. 서버(반기 상태·팀장 입력 열림)와 같은 날을 기준으로 해야 해외 기기에서도 하루 어긋나지 않는다.
-  const today = kstDateTime().slice(0, 10);
+  const today = todayKst();
   const firstMonth = initialCalendarMonth(marks, today);
   const [month, setMonth] = useState<string | null>(null);
   // 누른 날짜. 그날 일정을 달력 아래에 보인다. 같은 날짜를 다시 누르면 닫는다.

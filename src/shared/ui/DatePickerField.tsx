@@ -2,12 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 
-import {
-  calendarDaysOf,
-  isoOfLocalDate,
-  isWithinRange,
-  localDateOfIso,
-} from '@/shared/lib/calendar';
+import { calendarDaysOf, isWithinRange, localDateOfIso } from '@/shared/lib/calendar';
+import { todayKst } from '@/shared/lib/clock';
 import { dateTextError, formatDateInput, isValidIsoDate } from '@/shared/lib/date';
 
 import { FieldError } from './field/FieldError';
@@ -81,7 +77,7 @@ export function DatePickerField({
   const [isOpen, setIsOpen] = useState(false);
   const fieldRef = useRef<HTMLDivElement>(null);
   const [side, setSide] = useState<'bottom' | 'top'>('bottom');
-  const today = isoOfLocalDate(new Date());
+  const today = todayKst();
   const [shown, setShown] = useState(() => localDateOfIso(value || min || today));
   const year = shown.getFullYear();
   const month = shown.getMonth();
