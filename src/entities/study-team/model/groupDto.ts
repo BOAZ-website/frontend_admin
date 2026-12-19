@@ -7,6 +7,8 @@ export type PeriodType = 'VACATION' | 'SEMESTER';
 
 /** 기간별 계획 회차 하한(ATT-26·32). */
 export const PLANNED_SESSIONS_MIN: Record<PeriodType, number> = { VACATION: 7, SEMESTER: 10 };
+/** 화면 입력만 막는 상한. 오타로 회차 표가 수억 줄이 되지 않게 둔다. 명세(ATT-26·32)는 상한 없음이라 API는 막지 않는다. */
+export const PLANNED_SESSIONS_MAX = 99;
 
 export interface GroupLeaderDto {
   enrollment_id: number | null;
