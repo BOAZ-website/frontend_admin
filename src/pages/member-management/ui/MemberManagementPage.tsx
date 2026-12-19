@@ -390,15 +390,13 @@ export function MemberManagementPage() {
     }
     // 탈동으로 바꾸는데 로그인 계정(운영진·HOST)이 있거나 현재 반기 팀장이면 이유와 먼저 할 일을 알리고 멈춘다(서버도 409).
     if (editingMember && editingMember.status !== 'WITHDRAWN' && form.status === 'WITHDRAWN') {
-      const blockMessage = withdrawBlockMessageOf(
-        editingMember.name,
-        withdrawBlocksOf(editingMember),
-      );
+      const shownName = displayNameOf(editingMember.name, editingMember.nameSuffix);
+      const blockMessage = withdrawBlockMessageOf(shownName, withdrawBlocksOf(editingMember));
       if (blockMessage) {
         window.alert(blockMessage);
         return;
       }
-      const message = `${editingMember.name}님을 탈동으로 바꿀까요?
+      const message = `${shownName}님을 탈동으로 바꿀까요?
 활동 상태만 탈동으로 바뀌고, 출결 기록과 팀 소속은 그대로 남습니다.`;
       if (!window.confirm(message)) return;
     }

@@ -72,6 +72,18 @@ test('이름과 이메일을 검색하고 기수·부문·상태 필터를 함�
   );
 });
 
+test('동명이인은 화면에 보이는 이름(이름+구분값)으로도 찾고, 원래 이름으로도 찾는다', () => {
+  const twins = [
+    { ...MEMBERS[0], id: 'twin-98', nameSuffix: '98' },
+    { ...MEMBERS[0], id: 'twin-99', nameSuffix: '99' },
+  ];
+  const ids = (query: string) =>
+    filterClubMembers(twins, { ...ALL_FILTER, query }).map((member) => member.id);
+
+  assert.deepEqual(ids('김보아98'), ['twin-98']);
+  assert.deepEqual(ids('김보아'), ['twin-98', 'twin-99']);
+});
+
 test('필터 결과는 원본을 바꾸지 않고, 정렬하지 않아 서버가 준 순서를 그대로 둔다', () => {
   const originalIds = MEMBERS.map((member) => member.id);
   const result = filterClubMembers(MEMBERS, {
