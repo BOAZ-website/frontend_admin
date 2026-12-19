@@ -1,3 +1,7 @@
+/**
+ * 개발용 시험 계정(boaz_dev_all, #267): 임시 API의 권한 검사와 그룹장 검사를 모두 통과하고,
+ * 일반 계정의 권한·그룹장 판정과 "마지막 관리자" 보호는 그대로인지 본다.
+ */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -5,56 +9,147 @@ import test from 'node:test';
 import initSqlJs from 'sql.js';
 
 import { PERMISSIONS } from '../src/entities/admin-account/model/permissions';
+import type { TeamListResponse } from '../src/entities/study-team/model/dto';
+import { FULL_ACCESS_USER_ID } from '../src/shared/api/mock/fullAccessAccount';
+import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { ApiError, createRouter } from '../src/shared/api/mock/router';
-import { adminAccountRoutes } from '../src/shared/api/mock/routes/adminAccountRoutes';
-import { studyAttendanceRoutes } from '../src/shared/api/mock/routes/studyAttendanceRoutes';
-import { createDatabase } from '../src/shared/db/createDatabase';
+import { syncStudyStorage } from '../src/shared/api/mock/studyStorage';
+import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 
 const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-const TEST_ACCOUNT_ID = 41; // db/seed-dev.sql의 boaz_dev_all
-const MASTER_ID = 1; // db/seed.sql의 boaz_master(맡은 스터디가 진행 중이 아님)
+const MASTER_ID = 1; // db/seed.sql의 boaz_master: 맡은 스터디(study_a)가 진행 중이 아니고 담당 그룹 권한도 없음
+const OPS_ID = 4; // db/seed.sql의 boaz_ops_1: 모든 그룹 출결 입력 권한
+const LEADER_GROUPS = '/api/v1/admin/attendance/leader/groups';
+
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 async function setup() {
-  const SQL = await initSqlJs();
   const db = createDatabase(
-    SQL,
-    [read('schema.sql'), read('event-schema.sql')].join('\n'),
-    [read('seed.sql'), read('event-seed.sql'), read('seed-dev.sql')].join('\n'),
+    await initSqlJs(),
+    `${read('schema.sql')}\n${read('event-schema.sql')}`,
+    `${read('seed.sql')}\n${read('event-seed.sql')}\n${read('seed-dev.sql')}`,
   );
-  const router = createRouter([...adminAccountRoutes, ...studyAttendanceRoutes]);
+  syncStudyStorage(db); // 스터디 그룹과 그룹장 연결(admin_group_leader·study_legacy_group)을 채운다
+  const router = createRouter(MOCK_ROUTES);
+  const call = <T>(method: Method, path: string, body?: unknown) =>
+    (router.dispatch(db, method, path, body) as { data: T }).data;
   const login = (accountId: number) =>
     router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId });
-  const get = <T>(path: string) => router.dispatch(db, 'GET', path, undefined) as { data: T };
+  const testAccountId = queryAll<{ id: number }>(db, 'SELECT id FROM admin WHERE user_id = ?', [
+    FULL_ACCESS_USER_ID,
+  ])[0].id;
   const me = () =>
     router.dispatch(db, 'GET', '/api/v1/admin/accounts/me', undefined) as {
       effectivePermissions: string[];
     };
-  return { login, get, me };
+  const leaderGroupIds = () =>
+    call<{ group_id: number }[]>('GET', LEADER_GROUPS)
+      .map((group) => group.group_id)
+      .sort((a, b) => a - b);
+  const raw = <T>(path: string) => router.dispatch(db, 'GET', path, undefined) as T;
+  return { db, call, raw, login, me, testAccountId, leaderGroupIds };
 }
 
-test('full access test account has every permission, including own-group ones', async () => {
-  const { login, me } = await setup();
-  login(TEST_ACCOUNT_ID);
+/** 진행 중인 반기의 스터디 그룹. adminId를 주면 그 계정이 맡은 그룹만. */
+function activeStudyGroupIds(db: Parameters<typeof queryAll>[0], adminId?: number) {
+  const own =
+    adminId === undefined
+      ? ''
+      : `AND g.id IN (SELECT lg.group_id FROM admin_group_leader l
+           JOIN study_legacy_group lg ON lg.legacy_team_id = l.group_id WHERE l.admin_id = ?)`;
+  return queryAll<{ id: number }>(
+    db,
+    `
+    SELECT g.id FROM activity_group g JOIN activity_season s ON s.id = g.activity_season_id
+    WHERE g.deleted_at IS NULL AND g.group_type = 'STUDY' AND s.status = 'ACTIVE' ${own}
+    ORDER BY g.id`,
+    adminId === undefined ? [] : [adminId],
+  ).map((row) => row.id);
+}
+
+function expectApiError(work: () => unknown, status: number, code?: string) {
+  assert.throws(
+    work,
+    (error: unknown) =>
+      error instanceof ApiError &&
+      error.status === status &&
+      (code === undefined || error.code === code),
+  );
+}
+
+test('시험 계정은 담당 그룹 권한까지 모든 권한을 갖고, 일반 계정의 권한은 그대로다', async () => {
+  const { login, me, testAccountId } = await setup();
+  login(testAccountId);
   assert.deepEqual([...me().effectivePermissions].sort(), PERMISSIONS.map((p) => p.key).sort());
   login(MASTER_ID);
   assert.ok(!me().effectivePermissions.includes('ATTENDANCE_STUDY_ENTRY_OWN_GROUP_READ'));
 });
 
-test('full access test account opens the study leader entry without leading a group', async () => {
-  const { login, get } = await setup();
-  const groupsPath = '/api/v1/admin/attendance/leader/groups';
-
+test('시험 계정은 그룹을 맡지 않아도 진행 중인 반기의 스터디 그룹을 모두 보고 회차를 연다', async () => {
+  const { db, call, login, testAccountId, leaderGroupIds } = await setup();
   login(MASTER_ID);
-  assert.throws(
-    () => get(groupsPath),
-    (error) => error instanceof ApiError && error.status === 403,
-  );
+  expectApiError(() => call('GET', LEADER_GROUPS), 403);
 
-  login(TEST_ACCOUNT_ID);
-  const groups = get<{ group_id: number; planned_sessions: number }[]>(groupsPath).data;
-  assert.ok(groups.length > 0);
-  const round = get<{ round_no: number; members: unknown[] }>(
-    `${groupsPath}/${groups[0].group_id}/rounds/1/submission`,
-  ).data;
+  login(testAccountId);
+  const groups = leaderGroupIds();
+  assert.deepEqual(groups, activeStudyGroupIds(db));
+  const round = call<{ round_no: number }>(
+    'GET',
+    `${LEADER_GROUPS}/${groups[0]}/rounds/1/submission`,
+  );
   assert.equal(round.round_no, 1);
+});
+
+test('실제 그룹장은 맡은 그룹만 보고, 맡지 않은 그룹 회차는 403이다', async () => {
+  const { db, call, login, leaderGroupIds } = await setup();
+  const leader = queryAll<{ admin_id: number }>(
+    db,
+    `
+    SELECT l.admin_id FROM admin_group_leader l
+    JOIN study_legacy_group lg ON lg.legacy_team_id = l.group_id
+    JOIN activity_group g ON g.id = lg.group_id JOIN activity_season s ON s.id = g.activity_season_id
+    WHERE s.status = 'ACTIVE' AND g.deleted_at IS NULL LIMIT 1`,
+  )[0].admin_id;
+  // 담당 그룹 권한(_OWN_GROUP_)은 진행 중인 기간의 그룹장에게 계산된다. 오늘 날짜와 상관없이 기간이 진행 중이게 한다.
+  execute(db, "UPDATE season_period SET end_date = '2999-12-31'");
+  login(leader);
+  const own = activeStudyGroupIds(db, leader);
+  assert.ok(own.length > 0);
+  assert.deepEqual(leaderGroupIds(), own);
+
+  const other = activeStudyGroupIds(db).find((id) => !own.includes(id));
+  assert.ok(other);
+  expectApiError(
+    () => call('GET', `${LEADER_GROUPS}/${other}/rounds/1/submission`),
+    403,
+    'ACCESS_DENIED',
+  );
+});
+
+test('시험 계정은 ADV 출결 입력에서 모든 그룹 권한 계정과 같은 그룹 목록을 본다', async () => {
+  const { raw, login, testAccountId } = await setup();
+  // 팀 목록 응답은 data로 감싸지 않는다(tests/groupEntry.test.ts와 같음).
+  const entryTeamIds = () =>
+    raw<TeamListResponse>('/api/v1/adv-teams?period=all&scope=entry')
+      .teams.map((team) => team.id)
+      .sort();
+  login(OPS_ID);
+  const all = entryTeamIds();
+  assert.ok(all.length > 0);
+  login(testAccountId);
+  assert.deepEqual(entryTeamIds(), all);
+});
+
+test('시험 계정이 있어도 "타 계정 정보 수정" 권한의 마지막 보유자는 삭제할 수 없다', async () => {
+  const { db, call, login } = await setup();
+  // 대표진(2번)에게 계정 생성·삭제를 주고, 서비스운영팀장(1번) 대신 5번만 "타 계정 정보 수정"을 갖게 한다.
+  execute(
+    db,
+    `INSERT INTO admin_permission_override (admin_id, permission, effect, granted_by, created_at) VALUES
+       (2, 'ADMIN_ACCOUNT_CREATE_DELETE', 'GRANT', 1, '2026-10-17 10:00:00'),
+       (1, 'ADMIN_ACCOUNT_WRITE', 'REVOKE', 1, '2026-10-17 10:00:00'),
+       (5, 'ADMIN_ACCOUNT_WRITE', 'GRANT', 1, '2026-10-17 10:00:00')`,
+  );
+  login(2);
+  expectApiError(() => call('DELETE', '/api/v1/admin/accounts/5'), 409, 'LAST_ACCOUNT_MANAGER');
 });
