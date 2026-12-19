@@ -9,7 +9,8 @@ interface StepperInputProps extends Omit<
   min: number;
   /** 입력 중 방향키로 내릴 수 있는 하한. 제출 최소값보다 낮게 둘 수 있다. */
   stepMin?: number;
-  max: number;
+  /** 없으면 위로는 제한하지 않는다. */
+  max?: number;
   /** 위아래 버튼이나 방향키로 1씩 바꿀 때 새 값을 받는다. */
   onStep: (next: string) => void;
 }
@@ -25,7 +26,7 @@ export function StepperInput({
   value,
   min,
   stepMin = min,
-  max,
+  max = Infinity,
   onStep,
   onKeyDown,
   className = '',

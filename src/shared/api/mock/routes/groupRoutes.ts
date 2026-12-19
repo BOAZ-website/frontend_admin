@@ -17,11 +17,7 @@
 import type { Database } from 'sql.js';
 
 import { createStudyRecords } from '@/entities/study-team/model/db';
-import {
-  PLANNED_SESSIONS_MAX,
-  PLANNED_SESSIONS_MIN,
-  type PeriodType,
-} from '@/entities/study-team/model/groupDto';
+import { PLANNED_SESSIONS_MIN, type PeriodType } from '@/entities/study-team/model/groupDto';
 import type { Track } from '@/entities/track/model/track';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 
@@ -87,7 +83,6 @@ interface GroupRow extends Record<string, unknown> {
   semester_cohort: number;
   track: Track;
   team_name: string;
-  study_name: string;
   kind: 'GENERAL' | 'MENTORING';
   period: '방학' | '학기';
   leader_id: string | null;
@@ -112,7 +107,7 @@ function groupRowOrThrow(db: Database, groupId: string): GroupRow {
   const row = queryAll<GroupRow>(
     db,
     `SELECT t.id, t.group_type, t.semester_cohort, COALESCE(g.track, t.track) AS track,
-            COALESCE(g.name, t.team_name) AS team_name, t.study_name, t.kind, t.period, t.leader_id,
+            COALESCE(g.name, t.team_name) AS team_name, t.kind, t.period, t.leader_id,
             COALESCE(g.planned_sessions, t.planned_sessions) AS planned_sessions,
             COALESCE(g.version, t.version) AS version
        FROM teams t LEFT JOIN study_legacy_group bridge ON bridge.legacy_team_id = t.id
@@ -313,12 +308,6 @@ function groupSummaryOf(db: Database, group: GroupRow) {
   return {
     group_id: isStudy ? studyGroupIdOf(db, group.id) : group.id,
     name: group.team_name,
-    ...(isStudy &&
-    group.kind === 'MENTORING' &&
-    /^[A-D]조$/.test(group.study_name) &&
-    group.team_name.endsWith(` ${group.study_name}`)
-      ? { mock_display_name: group.study_name }
-      : {}),
     group_type: GROUP_TYPE_OF[group.group_type as 'ADV' | 'STUDY'],
     study_kind: isStudy
       ? ((group.kind === 'MENTORING' ? 'MENMEN' : 'GENERAL') as StudyKindCode)
@@ -367,8 +356,6 @@ function plannedSessionsOf(input: Body, periodType: PeriodType): number {
   const min = PLANNED_SESSIONS_MIN[periodType];
   if (value < min)
     throw invalid(`${PERIOD_OF[periodType]} 스터디의 계획 회차는 ${min}회 이상이어야 합니다.`);
-  if (value > PLANNED_SESSIONS_MAX)
-    throw invalid(`계획 회차는 ${PLANNED_SESSIONS_MAX}회 이하여야 합니다.`);
   return value;
 }
 

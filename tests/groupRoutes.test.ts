@@ -140,20 +140,16 @@ test('ATT-26: 그룹장 혼자면 400, 계획 회차가 기간 하한 미만이�
   );
 });
 
-test('ATT-26·32: 계획 회차는 99회까지 받고, 100회는 생성과 정정 모두 400', async () => {
-  const { call, createStudy } = await setup();
-  expectApiError(() => createStudy({ planned_sessions: 100 }), 400, 'INVALID_INPUT_VALUE');
-  const study = createStudy({ planned_sessions: 99 });
-  assert.equal(study.planned_sessions, 99);
-  expectApiError(
-    () =>
-      call('PATCH', `${BASE}/groups/${study.id}/planned-sessions`, {
-        planned_sessions: 100,
-        version: 0,
-      }),
-    400,
-    'INVALID_INPUT_VALUE',
+test('ATT-26·32: 계획 회차는 상한 없이 100회 이상도 생성과 정정 모두 받는다', async () => {
+  const { createStudy, data } = await setup();
+  const study = createStudy({ planned_sessions: 100 });
+  assert.equal(study.planned_sessions, 100);
+  const corrected = data<{ planned_sessions: number }>(
+    'PATCH',
+    `${BASE}/groups/${study.id}/planned-sessions`,
+    { planned_sessions: 150, version: 0 },
   );
+  assert.equal(corrected.planned_sessions, 150);
 });
 
 test('ATT-27: version이 다르면 409, 맞으면 이름을 바꾸고 version을 1 올린다', async () => {

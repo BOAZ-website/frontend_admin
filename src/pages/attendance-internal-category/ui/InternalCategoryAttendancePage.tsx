@@ -41,7 +41,6 @@ import {
 } from '@/entities/study-team/model/db';
 import type { Member, StudyTeamInfo } from '@/entities/study-team/model/types';
 import {
-  PLANNED_SESSIONS_MAX,
   PLANNED_SESSIONS_MIN,
   type CreateStudyGroupInput,
 } from '@/entities/study-team/model/groupDto';
@@ -875,9 +874,7 @@ export function InternalCategoryAttendancePage({
       ? ''
       : plannedDraft === '' || plannedValue < plannedMin
         ? `${plannedMin}회차 이상으로 입력해주세요`
-        : plannedValue > PLANNED_SESSIONS_MAX
-          ? `${PLANNED_SESSIONS_MAX}회차 이하로 입력해주세요`
-          : '';
+        : '';
   const [showCreateStudyModal, setShowCreateStudyModal] = useState(false);
   const [showCreateAttendanceModal, setShowCreateAttendanceModal] = useState(false);
   const [showCreateAdvModal, setShowCreateAdvModal] = useState(false);
@@ -1131,8 +1128,7 @@ export function InternalCategoryAttendancePage({
   const canCreateStudy =
     newStudySelection.members.length >= 2 &&
     (!canSelectStudyTrack || newStudyTrack !== null) &&
-    Number(newStudyPlanned) >= newStudyPlannedMin &&
-    Number(newStudyPlanned) <= PLANNED_SESSIONS_MAX;
+    Number(newStudyPlanned) >= newStudyPlannedMin;
 
   const openCreateStudyModal = () => {
     setNewStudyName('');
@@ -5095,7 +5091,6 @@ export function InternalCategoryAttendancePage({
                     value={newStudyPlanned}
                     min={newStudyPlannedMin}
                     stepMin={0}
-                    max={PLANNED_SESSIONS_MAX}
                     onStep={(next) => {
                       setNewStudyPlanned(next);
                       setNewStudyPlannedError('');
@@ -5106,13 +5101,10 @@ export function InternalCategoryAttendancePage({
                       const next = raw.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
                       if (/\D/.test(raw)) {
                         setNewStudyPlannedError('숫자만 입력해주세요');
-                      } else if (Number(next) > PLANNED_SESSIONS_MAX) {
-                        setNewStudyPlannedError(`${PLANNED_SESSIONS_MAX}회차 이하로 입력해주세요`);
-                        return;
                       } else {
                         setNewStudyPlannedError('');
                       }
-                      if (Number(next) <= PLANNED_SESSIONS_MAX) setNewStudyPlanned(next);
+                      setNewStudyPlanned(next);
                     }}
                     aria-invalid={newStudyPlannedError !== ''}
                     aria-describedby="new-study-planned-error"
@@ -5271,7 +5263,6 @@ export function InternalCategoryAttendancePage({
                         onChange={(e) => setPlannedDraft(e.target.value.replace(/\D/g, ''))}
                         min={plannedMin}
                         stepMin={0}
-                        max={PLANNED_SESSIONS_MAX}
                         onStep={setPlannedDraft}
                         aria-invalid={Boolean(plannedDraftError)}
                         aria-describedby="team-settings-planned-error"

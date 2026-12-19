@@ -5,9 +5,6 @@ export type GroupType = 'ADV_TEAM' | 'STUDY';
 export type GroupStudyKind = 'MENMEN' | 'GENERAL';
 export type PeriodType = 'VACATION' | 'SEMESTER';
 
-/** 오타로 회차 표가 수억 줄이 되지 않게 두는 상한. ATT-25는 상한 없음이라 명세 반영이 필요하다. */
-export const PLANNED_SESSIONS_MAX = 99;
-
 /** 기간별 계획 회차 하한(ATT-26·32). */
 export const PLANNED_SESSIONS_MIN: Record<PeriodType, number> = { VACATION: 7, SEMESTER: 10 };
 
@@ -31,8 +28,6 @@ export interface GroupMemberDto {
 export interface GroupSummaryDto {
   group_id: number;
   name: string;
-  /** 개발용 시드의 조 이름. 실제 API에는 없다. */
-  mock_display_name?: string;
   group_type: GroupType;
   study_kind: GroupStudyKind | null;
   track: string | null;

@@ -178,7 +178,7 @@ async function loadStudyGroups(
           semester: semester.semester,
           track: detail.track ?? '',
           teamName: detail.name,
-          studyName: detail.mock_display_name ?? detail.name,
+          studyName: detail.name,
           kind: detail.study_kind === 'MENMEN' ? 'MENTORING' : 'GENERAL',
           period: detail.period_type === 'SEMESTER' ? '학기' : '방학',
           leaderId: detail.leader ? String(detail.leader.member_id) : null,

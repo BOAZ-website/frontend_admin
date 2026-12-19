@@ -376,7 +376,7 @@ async function loadRows(cohort: number, period: StudyPeriod, view: StudyScoreVie
       });
       return {
         groupId: String(score.group_id),
-        name: group?.mock_display_name ?? score.name,
+        name: score.name,
         study_kind: score.study_kind,
         track: TRACKS.find((track) => track === group?.track) ?? row.track,
         plannedSessions: score.planned_sessions,
