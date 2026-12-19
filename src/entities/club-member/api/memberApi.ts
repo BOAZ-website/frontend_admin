@@ -1,9 +1,14 @@
-/** 백엔드 회원 API(MEM-01 목록, MEM-02 등록, MEM-03 수정, MEM-06 탈동 목록, MEM-07 한 명) 호출. 응답 포장({ status, data })을 벗기고 화면 모양으로 바꾼다. */
+/** 백엔드 회원 API(MEM-01 목록, MEM-02 등록, MEM-03 수정, MEM-05 계정 생성용 선택지, MEM-06 탈동 목록, MEM-07 한 명) 호출. 응답 포장({ status, data })을 벗기고 화면 모양으로 바꾼다. */
 import type { ApiEnvelope, MemberStatusValue } from '@/entities/cohort/model/seasonDto';
 import { api, withQuery } from '@/shared/api/client';
 import type { Track } from '@/entities/track/model/track';
 
-import type { MemberListItem, WithdrawnMemberItem, WithdrawnMemberPage } from '../model/memberDto';
+import type {
+  MemberListItem,
+  MemberOptionItem,
+  WithdrawnMemberItem,
+  WithdrawnMemberPage,
+} from '../model/memberDto';
 import {
   memberCreateBody,
   memberUpdateChanges,
@@ -109,4 +114,13 @@ export async function updateMember(
     version: member.version,
     ...changes,
   });
+}
+
+/**
+ * 운영진 계정을 만들 수 있는 회원(MEM-05). 이미 운영진인 회원은 빠지고 기수 → 부문 → 이름 순이다.
+ * admin_id가 있으면 그 회원의 HOST 계정이 있어, 계정 만들기(ADMIN-02)에 아이디·비밀번호를 보내지 않는다.
+ */
+export async function fetchMemberOptions(): Promise<MemberOptionItem[]> {
+  const { data } = await api.get<ApiEnvelope<MemberOptionItem[]>>('/api/v1/admin/members/options');
+  return data;
 }

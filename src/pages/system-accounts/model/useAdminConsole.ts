@@ -2,19 +2,27 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   fetchAccountHolders,
+  fetchAdminAccount,
   fetchAdminAccounts,
   fetchMyAccount,
   fetchPermissionCatalog,
 } from '@/entities/admin-account/api/adminAccountApi';
 import { can } from '@/entities/admin-account/model/can';
+import { GROUP_LEADER_TEAM } from '@/entities/admin-account/model/teams';
 import type {
   AccountHolder,
   AdminAccount,
+  MyAccount,
   PermissionCatalog,
 } from '@/entities/admin-account/model/types';
 
 export interface AdminConsoleData {
-  me: AdminAccount;
+  me: MyAccount;
+  /**
+   * 본인 계정 상세(ADMIN-03). 계정 목록 조회 권한이 없어 내 계정 카드를 보일 때만 읽는다.
+   * 목록이 있거나 상세를 읽지 못했으면 null이다.
+   */
+  myDetail: AdminAccount | null;
   catalog: PermissionCatalog;
   /** 계정 목록 조회 권한이 없으면 null(요청하지 않는다). */
   accounts: AdminAccount[] | null;
@@ -38,11 +46,15 @@ export interface AdminConsoleState {
 async function loadAdminConsole(): Promise<AdminConsoleData> {
   const [me, catalog] = await Promise.all([fetchMyAccount(), fetchPermissionCatalog()]);
   const canReadAccounts = can(me, 'ADMIN_ACCOUNT_READ');
-  const [accounts, holders] = await Promise.all([
+  const [accounts, holders, myDetail] = await Promise.all([
     canReadAccounts ? fetchAdminAccounts() : null,
     canReadAccounts ? fetchAccountHolders() : null,
+    // 상세를 못 읽어도(본인 조회 권한 없음 등) 카드는 /me 값으로 보인다. HOST는 상세를 읽을 권한이 없어 요청하지 않는다.
+    canReadAccounts || me.team_name === GROUP_LEADER_TEAM
+      ? null
+      : fetchAdminAccount(me.admin_id).catch(() => null),
   ]);
-  return { me, catalog, accounts, holders };
+  return { me, myDetail, catalog, accounts, holders };
 }
 
 const toError = (error: unknown): Error =>

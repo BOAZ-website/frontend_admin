@@ -22,7 +22,7 @@ const isInAccountBase = (
 ): boolean =>
   permission.ownGroup
     ? account.leadership.includes(permission.ownGroup)
-    : isInBaseOf(catalog, permission, account.baseSetKey);
+    : isInBaseOf(catalog, permission, account.base_set_key);
 
 /**
  * 화면에서 켜고 끌 수 있는 권한. 담당 그룹 권한은 그 종류의 그룹을 맡은 계정에서만 끌(회수할) 수 있다.
@@ -37,7 +37,7 @@ const editablePermissions = (catalog: PermissionCatalog, account: AdminAccount):
 /** 저장된 체크 상태: 유효 권한 중 화면에서 켜고 끌 수 있는 것. */
 export const savedCheckedOf = (catalog: PermissionCatalog, account: AdminAccount): string[] =>
   editablePermissions(catalog, account)
-    .filter((permission) => account.effectivePermissions.includes(permission.key))
+    .filter((permission) => account.effective_permissions.includes(permission.key))
     .map((permission) => permission.key);
 
 /** 기본 권한만 체크한 상태. "기본 권한으로 되돌리기"에 쓴다. */
@@ -90,13 +90,13 @@ export const unsavedCountOf = (saved: readonly string[], checked: ReadonlySet<st
 export const lockReasonOf = (
   permission: PermissionDef,
   account: AdminAccount,
-  me: Pick<AdminAccount, 'id'>,
+  me: Pick<AdminAccount, 'admin_id'>,
   accounts: readonly AdminAccount[],
 ): string | null => {
   if (!LOCKOUT_GUARDED_PERMISSIONS.includes(permission.key)) return null;
-  if (!account.effectivePermissions.includes(permission.key)) return null;
-  if (account.id === me.id) return '본인 계정의 이 권한은 회수할 수 없습니다.';
-  const holders = accounts.filter((other) => other.effectivePermissions.includes(permission.key));
+  if (!account.effective_permissions.includes(permission.key)) return null;
+  if (account.admin_id === me.admin_id) return '본인 계정의 이 권한은 회수할 수 없습니다.';
+  const holders = accounts.filter((other) => other.effective_permissions.includes(permission.key));
   if (holders.length <= 1) return '이 권한을 가진 마지막 계정이라 회수할 수 없습니다.';
   return null;
 };
@@ -131,7 +131,7 @@ export function saveSummaryOf(
 export function resetToBaseChecked(
   catalog: PermissionCatalog,
   account: AdminAccount,
-  me: Pick<AdminAccount, 'id'>,
+  me: Pick<AdminAccount, 'admin_id'>,
   accounts: readonly AdminAccount[],
   current: ReadonlySet<string>,
 ): Set<string> {

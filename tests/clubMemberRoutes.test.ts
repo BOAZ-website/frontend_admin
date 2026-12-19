@@ -54,7 +54,6 @@ test('동아리원 목록은 임시 DB users 테이블 전체를 활동 상태 �
       return byTrack < 0 || (byTrack === 0 && prev.name <= member.name);
     }),
   );
-  assert.equal(members.find((member) => member.id === 'u_27_01')?.role, 'PRESIDENT');
   assert.ok(members.filter((member) => member.term <= 25).every((m) => m.status === 'COMPLETED'));
 });
 
@@ -160,11 +159,9 @@ test('수정은 보낸 값만 바꾼다', async () => {
   const { call } = await setup();
   const updated = call<ClubMember>('PATCH', '/api/v1/club-members/u_28_01', {
     status: 'COMPLETED',
-    role: 'PRESIDENT',
   });
 
   assert.equal(updated.status, 'COMPLETED');
-  assert.equal(updated.role, 'PRESIDENT');
   assert.equal(updated.name, '김서하');
   assert.equal(updated.email, 'seoha.k@yonsei.ac.kr');
   assert.equal(updated.university, '연세대학교');
@@ -237,11 +234,12 @@ test('운영진 역할은 정보 수정으로 달거나 뗄 수 없고, 대표 �
   // 저장하면 version은 하나 오른다(이 경로는 바뀐 값이 없어도 저장한다).
   assert.deepEqual(same, { ...member, version: member.version + 1 });
 
-  // 대표 역할은 운영진 지정과 따로 정하므로 받는다.
-  const president = call<ClubMember>('PATCH', `/api/v1/club-members/${member.id}`, {
-    role: 'PRESIDENT',
-  });
-  assert.equal(president.role, 'PRESIDENT');
+  // 대표진은 회원 역할이 아니라 계정 팀으로 정하므로 PRESIDENT 역할은 받지 않는다.
+  expectApiError(
+    () => call('PATCH', `/api/v1/club-members/${member.id}`, { role: 'PRESIDENT' }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
 });
 
 test('탈동은 정보 수정에서 활동 상태를 탈동으로 바꿔 처리하고, 처음부터 탈동으로 추가할 수는 없다', async () => {

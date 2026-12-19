@@ -13,7 +13,7 @@ export const CLUB_MEMBER_STATUS_LABELS = {
 } as const;
 /** 활동 상태 코드. */
 export type ClubMemberStatus = keyof typeof CLUB_MEMBER_STATUS_LABELS;
-export type ClubMemberRole = 'MEMBER' | 'OPERATOR' | 'PRESIDENT';
+export type ClubMemberRole = 'MEMBER' | 'OPERATOR';
 
 /** 동아리원 관리 화면의 한 행. 임시 DB의 users 테이블 한 행에서 읽는다(id = users.id). */
 export interface ClubMember {
@@ -80,7 +80,7 @@ export const isLeftClubStatus = (status: ClubMemberStatus): boolean =>
  * 활동 중에는 화면에서 고치지 않고 필요하면 DB에서 직접 고친다(2026-11-05 협의).
  */
 export const isIdentityLockedStatus = (status: ClubMemberStatus): boolean => status === 'ACTIVE';
-export const CLUB_MEMBER_ROLES: readonly ClubMemberRole[] = ['MEMBER', 'OPERATOR', 'PRESIDENT'];
+export const CLUB_MEMBER_ROLES: readonly ClubMemberRole[] = ['MEMBER', 'OPERATOR'];
 
 /** 기수 하나씩 페이지로 나눠 읽는 활동 상태: 활동기수 목록(ACTIVE)·수료기수 목록(COMPLETED). */
 export type ClubMemberPagedStatus = Exclude<

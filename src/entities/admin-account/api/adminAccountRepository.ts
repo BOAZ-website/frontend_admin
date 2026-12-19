@@ -16,7 +16,9 @@ import {
   type LeadershipGroup,
   type PermissionOverrides,
 } from '../model/permissions';
-import type { AccountRole, AdminAccount } from '../model/types';
+import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
+
+import type { AccountRole, AdminAccount, MyAccount } from '../model/types';
 
 /** admin 테이블의 열과, 계정 주인 회원(users)에서 합쳐 읽는 이름·기수·부문. */
 export interface AdminFields {
@@ -28,6 +30,8 @@ export interface AdminFields {
   role: AccountRole;
   /** users.name */
   name: string;
+  /** users.name_suffix. 동명이인이면 출생연도 끝 두 자리. */
+  name_suffix: string | null;
   /** users.track */
   track: string;
   /** users.term */
@@ -46,7 +50,7 @@ export type AdminRow = AdminFields & Record<string, unknown>;
 const SELECT_ADMIN = `
   SELECT a.id, a.user_id, a.username, a.password, a.role, a.team_name, a.is_team_lead,
          a.created_by, a.created_at, a.updated_at,
-         u.name, u.term, u.track
+         u.name, u.name_suffix, u.term, u.track
     FROM admin a
     JOIN users u ON u.id = a.user_id`;
 
@@ -58,9 +62,6 @@ export const listAdminRows = (db: Database): AdminRow[] =>
 
 export const findAdminRow = (db: Database, id: number): AdminRow | undefined =>
   queryAll<AdminRow>(db, `${SELECT_ADMIN} WHERE a.id = ?`, [id])[0];
-
-export const userExists = (db: Database, userId: string): boolean =>
-  queryAll(db, 'SELECT 1 FROM users WHERE id = ?', [userId]).length > 0;
 
 /** 그 회원에게 이미 계정(운영진·HOST)이 있는지(회원 한 명에 계정 하나). */
 export const hasAdminAccount = (db: Database, userId: string): boolean =>
@@ -96,30 +97,56 @@ function leadershipOf(db: Database, adminId: number): LeadershipGroup[] {
   return [...new Set(types)];
 }
 
-/** 계정 행에 기본 권한 세트·맡은 그룹·예외·유효 권한을 붙여 응답 형태로 만든다. */
+/** 기본 세트 − 제외 + 추가 + 맡은 그룹 파생으로 계산한 유효 권한. */
+function effectivePermissionsOf(
+  row: AdminRow,
+  leadership: LeadershipGroup[],
+  overrides: PermissionOverrides,
+): string[] {
+  const subject = { role: row.role, teamName: row.team_name, leadership, overrides };
+  return PERMISSIONS.filter(
+    (p) => isFullAccessAccount(row) || isEffectivelyAllowed(p, subject),
+  ).map((p) => p.key);
+}
+
+/** 계정 행을 응답(ADMIN-01·03) 형태로 만들고, 권한 화면에 쓰는 기본 권한 세트·맡은 그룹·예외·유효 권한을 붙인다. */
 export function toAdminAccount(db: Database, row: AdminRow): AdminAccount {
   const leadership = leadershipOf(db, row.id);
   const overrides = overridesOf(db, row.id);
-  const subject = { role: row.role, teamName: row.team_name, leadership, overrides };
   return {
-    id: row.id,
-    userId: row.user_id,
+    admin_id: row.id,
+    member_id: row.user_id,
     username: row.username,
-    name: row.name,
     role: row.role,
+    name: row.name,
+    display_name: displayNameOf(row.name, row.name_suffix),
     track: row.track,
     term: row.term,
-    teamName: row.team_name,
-    isTeamLead: row.is_team_lead === 1,
-    createdBy: row.created_by,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    baseSetKey: baseSetKeyOf(row.role, row.team_name),
+    team_name: row.team_name,
+    is_leader: row.is_team_lead === 1,
+    created_by: row.created_by,
+    // 백엔드 응답 형식(yyyy-MM-ddTHH:mm:ss)에 맞춘다. 임시 DB는 SQLite datetime 형식(공백)으로 저장한다.
+    created_at: row.created_at.replace(' ', 'T'),
+    updated_at: row.updated_at.replace(' ', 'T'),
+    base_set_key: baseSetKeyOf(row.role, row.team_name),
     leadership,
     overrides,
-    effectivePermissions: PERMISSIONS.filter(
-      (p) => isFullAccessAccount(row) || isEffectivelyAllowed(p, subject),
-    ).map((p) => p.key),
+    effective_permissions: effectivePermissionsOf(row, leadership, overrides),
+  };
+}
+
+/** 내 계정 응답(ADMIN-07). 상단바 표시와 메뉴 제어에 쓰는 다섯 필드만 준다. */
+export function toMyAccount(db: Database, row: AdminRow): MyAccount {
+  return {
+    admin_id: row.id,
+    name: row.name,
+    display_name: displayNameOf(row.name, row.name_suffix),
+    team_name: row.team_name,
+    effective_permissions: effectivePermissionsOf(
+      row,
+      leadershipOf(db, row.id),
+      overridesOf(db, row.id),
+    ),
   };
 }
 
@@ -130,19 +157,20 @@ export function insertAdmin(
   values: Pick<
     AdminFields,
     'user_id' | 'username' | 'password' | 'role' | 'team_name' | 'created_by'
-  >,
+  > & { is_team_lead?: number },
 ): number {
   const now = nowText();
   execute(
     db,
-    `INSERT INTO admin (user_id, username, password, role, team_name, created_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO admin (user_id, username, password, role, team_name, is_team_lead, created_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       values.user_id,
       values.username,
       values.password,
       values.role,
       values.team_name,
+      values.is_team_lead ?? 0,
       values.created_by,
       now,
       now,
@@ -152,31 +180,18 @@ export function insertAdmin(
 }
 
 /**
- * 계정에서 바꿀 수 있는 것은 역할·부서뿐이다. 이름·기수·부문은 회원 정보(users)에서 고친다.
- * 팀이 바뀌면 이전 팀의 팀장 표시(is_team_lead)는 0으로 되돌린다.
+ * 계정에서 바꿀 수 있는 것은 역할·팀·팀장 여부뿐이다(ADMIN-02의 HOST 전환, ADMIN-04).
+ * 이름·기수·부문은 회원 정보(users)에서 고친다. 팀장 여부는 다른 계정에 영향을 주지 않는다.
  */
 export function updateAdmin(
   db: Database,
-  row: Pick<AdminFields, 'id' | 'role' | 'team_name'>,
+  row: Pick<AdminFields, 'id' | 'role' | 'team_name' | 'is_team_lead'>,
 ): void {
   execute(
     db,
-    `UPDATE admin
-        SET role = ?, team_name = ?,
-            is_team_lead = CASE WHEN team_name = ? THEN is_team_lead ELSE 0 END,
-            updated_at = ?
-      WHERE id = ?`,
-    [row.role, row.team_name, row.team_name, nowText(), row.id],
+    'UPDATE admin SET role = ?, team_name = ?, is_team_lead = ?, updated_at = ? WHERE id = ?',
+    [row.role, row.team_name, row.is_team_lead, nowText(), row.id],
   );
-}
-
-/** 로그인 아이디를 바꾼다. 겹침 검사는 부르는 쪽(임시 API)이 먼저 한다. */
-export function updateAdminUsername(db: Database, id: number, username: string): void {
-  execute(db, 'UPDATE admin SET username = ?, updated_at = ? WHERE id = ?', [
-    username,
-    nowText(),
-    id,
-  ]);
 }
 
 export function updateAdminPassword(db: Database, id: number, password: string): void {
@@ -208,20 +223,4 @@ export function replaceOverrides(
       [adminId, permission, isGranted ? 'GRANT' : 'REVOKE', grantedBy, now],
     );
   });
-}
-
-/**
- * 운영진 계정의 팀장 표시를 바꾼다. 팀장으로 정하면 같은 팀의 다른 팀장은 팀원이 되어 팀마다 팀장은 0~1명이다.
- * 팀장은 점수 계산·표시용이고 권한과는 관계없다.
- */
-export function updateTeamLead(db: Database, adminId: number, isTeamLead: boolean): void {
-  if (isTeamLead) {
-    execute(
-      db,
-      `UPDATE admin SET is_team_lead = 0
-        WHERE team_name = (SELECT team_name FROM admin WHERE id = ?) AND id <> ?`,
-      [adminId, adminId],
-    );
-  }
-  execute(db, 'UPDATE admin SET is_team_lead = ? WHERE id = ?', [isTeamLead ? 1 : 0, adminId]);
 }

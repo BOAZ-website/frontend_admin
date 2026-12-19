@@ -19,10 +19,11 @@ export type AdminRole = (typeof ADMIN_ROLES)[number];
 export type AccountRole = AdminRole | 'HOST';
 
 /**
- * 운영진 팀(자리) 목록. 새 팀이 생기면 여기에 더한다. 이름으로 정한 기본 권한 세트가 없는 팀은
+ * 운영진 팀(자리) 목록. 백엔드 Admin.TeamName enum과 같고(그룹리더 제외), 서버는 이 밖의 이름을 400으로 거절한다.
+ * 백엔드에 팀이 더해지면 여기에도 더한다. 이름으로 정한 기본 권한 세트가 없는 팀은
  * 기타 운영진(TEAM 폴백) 권한을 받으므로 권한 표는 고치지 않는다.
- * 가나다순으로 둔다. 화면 순서(고정 팀 → 가나다순)는 teams.ts의 compareTeamNames를 따른다.
- * 이 목록과 DB의 팀 이름을 합치는 곳은 권한 카탈로그 API(GET /api/v1/admin/permissions) 한 곳이다.
+ * 가나다순으로 둔다. 화면 순서는 teams.ts의 compareTeamNames(백엔드 enum 순서)를 따른다.
+ * 고를 수 있는 팀 목록은 권한 카탈로그 API(GET /api/v1/admin/permissions)가 이 목록 그대로 준다.
  * 차기대표진은 팀이 아니라 대표진 안의 자리지만, 권한 세트가 달라 따로 둔다.
  */
 export const ADMIN_TEAM_NAMES: readonly string[] = [
@@ -37,37 +38,52 @@ export const ADMIN_TEAM_NAMES: readonly string[] = [
 ];
 
 /**
- * 운영진 계정의 응답(AdminAccountResponse 확장안). 권한 화면에 필요한 기본 권한 세트·맡은 그룹·예외·유효 권한을 함께 싣는다.
- * 백엔드는 이 중 유효 권한만 /me에 싣기로 했으므로(설계 §7.3) 나머지 필드는 협의가 필요하다.
+ * 계정 응답(백엔드 ADMIN-01 목록·ADMIN-03 상세). 필드 이름은 명세 그대로(snake_case)다.
+ * base_set_key·leadership·overrides·effective_permissions는 권한 화면에 쓰려고 임시 API가 더 싣는 값이다(백엔드 협의 필요).
  */
 export interface AdminAccount {
-  id: number;
-  /** 계정 주인(회원) id. 운영진은 모두 회원이며 이름·기수·부문은 회원 정보에서 온다. */
-  userId: string;
-  /** 로그인 아이디. 운영진이면 반드시 있다. */
+  admin_id: number;
+  /** 계정 주인(회원) id. 이름·기수·부문은 회원 정보에서 온다. */
+  member_id: string;
+  /** 로그인 아이디. 만든 뒤에는 바뀌지 않는다. */
   username: string;
-  /** 회원 이름(users.name). */
-  name: string;
   role: AccountRole;
-  /** 회원 부문(users.track). 백엔드 코드다. 예: 'ANALYSIS'. 화면 이름은 trackLabelOf로 고른다. */
+  /** 원본 이름. 검색에 쓰고, 화면에는 display_name을 보인다. */
+  name: string;
+  /** 동명이인 구분값을 구분자 없이 붙인 이름(예: 김민수98). */
+  display_name: string;
+  /** 회원 부문. 백엔드 코드다. 예: 'ANALYSIS'. 화면 이름은 trackLabelOf로 고른다. */
   track: string;
-  /** 회원 기수(users.term). */
   term: number;
-  /** 운영진의 자리(대표진·서비스운영팀 등). 새 팀이 생길 수 있어 문자열이다. */
-  teamName: string;
-  /** 그 팀의 팀장인지. 대표진은 팀장을 두지 않는다. 권한과는 관계없고 표시에만 쓴다(백엔드 협의 필요). */
-  isTeamLead: boolean;
-  createdBy: number | null;
-  createdAt: string;
-  updatedAt: string;
-  /** (role, teamName)의 기본 권한 세트. 정해지지 않은 조합이면 null(권한 0). */
-  baseSetKey: BaseSetKey | null;
+  /** 운영진의 자리(대표진·서비스운영팀 등). HOST는 그룹리더. */
+  team_name: string;
+  /** 운영진 팀장인지. 팀마다 수를 제한하지 않고, 권한과는 관계없이 표시·점수 계산에 쓴다. */
+  is_leader: boolean;
+  created_by: number | null;
+  created_at: string;
+  updated_at: string;
+  /** (role, team_name)의 기본 권한 세트. 정해지지 않은 조합이면 null(권한 0). */
+  base_set_key: BaseSetKey | null;
   /** 맡은 그룹의 종류. 출결 입력 권한(_OWN_GROUP_)이 여기서 계산된다. */
   leadership: LeadershipGroup[];
   /** 계정별 예외. true는 추가(GRANT), false는 제외(REVOKE). */
   overrides: PermissionOverrides;
-  /** 기본 세트 − 제외 + 추가 + 맡은 그룹 파생. 화면은 이 목록으로 버튼·메뉴를 보이거나 숨긴다. */
-  effectivePermissions: string[];
+  /** 기본 세트 − 제외 + 추가 + 맡은 그룹 파생. */
+  effective_permissions: string[];
+}
+
+/**
+ * 내 계정(GET /api/v1/admin/accounts/me, 백엔드 ADMIN-07). 상단바 표시와 메뉴·버튼 제어에 쓰는 다섯 필드뿐이다.
+ * 부문·기수·아이디가 필요하면 본인 상세(ADMIN-03)를 읽는다.
+ */
+export interface MyAccount {
+  admin_id: number;
+  name: string;
+  display_name: string;
+  /** HOST는 그룹리더. */
+  team_name: string;
+  /** 화면은 이 목록으로 버튼·메뉴를 보이거나 숨긴다. 서버도 요청마다 다시 검사한다. */
+  effective_permissions: string[];
 }
 
 /**
@@ -78,7 +94,7 @@ export interface PermissionCatalog {
   groups: PermissionGroup[];
   baseSets: BaseSetColumn[];
   rules: BaseSetRule[];
-  /** 계정 발급·수정에서 고를 수 있는 운영진 팀. 새 팀은 여기에 더해진다. */
+  /** 계정 발급·수정에서 고를 수 있는 운영진 팀(ADMIN_TEAM_NAMES, 백엔드 enum). */
   teamNames: string[];
 }
 

@@ -84,8 +84,8 @@ const COLUMNS: readonly { label: string; width: string }[] = [
  */
 function seatOf(account: AdminAccount, hasLead: boolean): { label: string; isPrimary: boolean } {
   // 팀장을 두지 않는 팀(대표진·차기대표진)은 팀 이름을 그대로 쓴다.
-  if (!hasLead) return { label: account.teamName, isPrimary: true };
-  return account.isTeamLead
+  if (!hasLead) return { label: account.team_name, isPrimary: true };
+  return account.is_leader
     ? { label: '팀장', isPrimary: true }
     : { label: '팀원', isPrimary: false };
 }
@@ -160,7 +160,7 @@ export function OperatorRosterTable({
                     const seat = seatOf(account, hasLead);
                     return (
                       <tr
-                        key={account.id}
+                        key={account.admin_id}
                         className={`h-12 divide-x divide-slate-200 transition-colors hover:bg-slate-50/70 ${
                           isGroupEnd ? '[&>td]:border-b [&>td]:border-b-slate-300' : ''
                         }`}
@@ -184,10 +184,10 @@ export function OperatorRosterTable({
                           <button
                             type="button"
                             onClick={() => onPermissions(account)}
-                            aria-label={`${account.name} 권한 보기`}
+                            aria-label={`${account.display_name} 권한 보기`}
                             className="cursor-pointer text-sm font-semibold leading-normal text-slate-900 underline-offset-2 hover:underline"
                           >
-                            {account.name}
+                            {account.display_name}
                           </button>
                         </FadeTd>
                         <FadeTd className={`${TD_CLASS} tabular-nums`}>{account.term}기</FadeTd>

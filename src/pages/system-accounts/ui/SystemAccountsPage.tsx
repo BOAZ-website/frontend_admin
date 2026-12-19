@@ -17,10 +17,15 @@ import { PasswordResetDialog } from './PasswordResetDialog';
  * 데이터는 모두 API(백엔드 연결 전에는 임시 API)로 읽고 쓴다. 메뉴·버튼은 로그인한 계정의
  * 유효 권한(/me)으로 보이거나 숨기고, 최종 판정은 서버가 한다(권한이 없으면 403).
  */
-export function SystemAccountsPage() {
-  const view = useAccountsPage();
+interface SystemAccountsPageProps {
+  /** 본인 계정을 삭제한 뒤 세션을 닫고 로그인 화면으로 보낸다. */
+  onSelfDeleted: () => void;
+}
+
+export function SystemAccountsPage({ onSelfDeleted }: SystemAccountsPageProps) {
+  const view = useAccountsPage(onSelfDeleted);
   const { data, error, reload, isForbidden } = view;
-  // 그룹 리더(HOST) 세션이면 /admin/accounts/me가 403이다. 이 화면은 운영진 계정 전용이라 안내만 보인다.
+  // 그룹 리더(HOST) 세션이면 안내만 보인다. 이 화면은 운영진 계정 전용이다.
   if (isForbidden) {
     return (
       <div className="space-y-6">
@@ -30,7 +35,7 @@ export function SystemAccountsPage() {
           </h1>
         </div>
         <p className="rounded-md border border-slate-200 bg-white px-4 py-3 text-xs whitespace-pre-line text-slate-500">
-          {`그룹 리더(HOST) 계정은 권한 관리 화면을 쓸 수 없습니다.\n\n${formatApiError(error)}`}
+          {`그룹 리더(HOST) 계정은 권한 관리 화면을 쓸 수 없습니다.${error ? `\n\n${formatApiError(error)}` : ''}`}
         </p>
       </div>
     );
@@ -52,7 +57,7 @@ export function SystemAccountsPage() {
     );
   }
 
-  const { me, catalog, accounts } = data;
+  const { me, myDetail, catalog, accounts } = data;
   const page = view.derive(data);
   const { actions, pageTitle, permissionHolder, groupLeaders, canManagePermissions } = page;
 
@@ -93,7 +98,7 @@ export function SystemAccountsPage() {
           onOpenHolder={(holder) => view.setPermissionTargetKey(holder.key)}
         />
       ) : (
-        <MyAccountCard catalog={catalog} me={me} />
+        <MyAccountCard catalog={catalog} me={me} detail={myDetail} />
       )}
 
       {permissionHolder && accounts && (
@@ -106,7 +111,7 @@ export function SystemAccountsPage() {
           // 서비스운영팀장 권한은 계정별로 고칠 수 없다(서버도 400). 창은 보기 전용으로 연다.
           canEdit={canManagePermissions && permissionHolder.adminAccount?.role !== 'MASTER'}
           onSave={page.handleSavePermissions}
-          canEditTeam={page.canIssueAccounts}
+          canEditTeam={page.canChangeTeams}
           onChangeTeam={page.handleChangeTeam}
           onClose={() => view.setPermissionTargetKey(null)}
         />
@@ -123,10 +128,8 @@ export function SystemAccountsPage() {
       {view.isIssueOpen && accounts && (
         <CredentialIssueModal
           teamNames={catalog.teamNames}
-          accounts={accounts}
           onClose={() => view.setIsIssueOpen(false)}
           onSubmit={page.handleIssueCredentials}
-          onMove={page.handleChangeOperator}
         />
       )}
 

@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import type {
   AccountHolder,
   AdminAccount,
+  MyAccount,
   PermissionCatalog,
 } from '@/entities/admin-account/model/types';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
@@ -16,7 +17,7 @@ import { OperatorTeamEditor } from './OperatorTeamEditor';
 
 interface AccountPermissionDialogProps {
   catalog: PermissionCatalog;
-  me: AdminAccount;
+  me: MyAccount;
   /** 권한을 보는 사람(운영진 또는 HOST 계정만 있는 사람). */
   holder: AccountHolder;
   /** 그 사람의 운영진 계정. 없으면(HOST 계정만 있으면) 운영 권한 대신 안내만 보이는 보기 전용 창이다. */
@@ -24,7 +25,7 @@ interface AccountPermissionDialogProps {
   /** 운영진 계정 전체. 마지막 보유자 회수를 막는 데 쓴다. */
   accounts: readonly AdminAccount[];
   canEdit: boolean;
-  /** 운영진 팀·팀장을 바꿀 수 있는지(운영진 계정 생성·삭제 권한). */
+  /** 운영진 팀·팀장을 바꿀 수 있는지(타 계정 정보 수정 권한, ADMIN-04). */
   canEditTeam: boolean;
   onSave: (account: AdminAccount, permissions: string[]) => Promise<boolean>;
   /** 운영진 팀·팀장을 바꾼다. 성공하면 목록을 다시 읽어 권한 목록이 새 팀 기준으로 바뀐다. */
@@ -127,7 +128,13 @@ export function AccountPermissionDialog({
                 <OperatorTeamEditor
                   account={account}
                   teamNames={catalog.teamNames}
-                  canEdit={canEditTeam && !isDirty}
+                  // 본인과 MASTER 계정의 팀·팀장 여부는 서버가 막는다(ADMIN-04 403).
+                  canEdit={
+                    canEditTeam &&
+                    !isDirty &&
+                    account.admin_id !== me.admin_id &&
+                    account.role !== 'MASTER'
+                  }
                   onApply={onChangeTeam}
                 />
               )
@@ -135,7 +142,7 @@ export function AccountPermissionDialog({
           />
           {account ? (
             <AccountPermissionEditor
-              key={`${account.id}|${account.teamName}|${overridesSignature(account)}`}
+              key={`${account.admin_id}|${account.team_name}|${overridesSignature(account)}`}
               catalog={catalog}
               account={account}
               me={me}

@@ -161,7 +161,8 @@ function adminSnapshot(request: MockRequest, accountId: string | undefined): Det
   return {
     role: row.role,
     teamName: row.team_name,
-    permissions: toAdminAccount(request.db, row).effectivePermissions,
+    isLeader: row.is_team_lead === 1,
+    permissions: toAdminAccount(request.db, row).effective_permissions,
   };
 }
 
@@ -268,7 +269,11 @@ export const AUDIT_RULES: readonly AuditRule[] = [
     pattern: '/api/v1/admin/accounts',
     action: 'ADMIN_ACCOUNT_CREATE',
     targetType: 'ADMIN',
-    targets: resultId,
+    // 응답은 { status: 201, data: { admin_id } }다. HOST 계정을 바꿨으면 그 계정 id다.
+    targets: (_r, result) => {
+      const id = (result as { data?: { admin_id?: unknown } } | null)?.data?.admin_id;
+      return id === undefined || id === null ? [] : [String(id)];
+    },
     detail: (r, { targetIds }) => adminSnapshot(r, targetIds[0]),
   },
   {
@@ -282,7 +287,7 @@ export const AUDIT_RULES: readonly AuditRule[] = [
       const after = adminSnapshot(r, targetIds[0]);
       return {
         ...changedFields(r),
-        ...valueChanges(before, after, ['role', 'teamName']),
+        ...valueChanges(before, after, ['role', 'teamName', 'isLeader']),
         ...permissionDiff(before, after),
       };
     },
@@ -313,21 +318,7 @@ export const AUDIT_RULES: readonly AuditRule[] = [
     before: (r, ids) => adminSnapshot(r, firstTarget(r, ids)),
     detail: (r, { before, targetIds }) => permissionDiff(before, adminSnapshot(r, targetIds[0])),
   },
-  {
-    method: 'PUT',
-    pattern: '/api/v1/admin/operators/:userId',
-    action: 'OPERATOR_ASSIGN',
-    targetType: 'USER',
-    targets: param('userId'),
-    // 옮기기 전 팀을 함께 남겨 어느 팀에서 어느 팀으로 옮겼는지 보이게 한다.
-    before: (r, ids) => ({
-      previousTeamName:
-        queryAll<{ team_name: string }>(r.db, 'SELECT team_name FROM admin WHERE user_id = ?', [
-          ids[0] ?? '',
-        ])[0]?.team_name ?? null,
-    }),
-    detail: (r, { before }) => ({ teamName: bodyOf(r).teamName ?? null, ...before }),
-  },
+
   {
     method: 'POST',
     pattern: '/api/v1/hosts',

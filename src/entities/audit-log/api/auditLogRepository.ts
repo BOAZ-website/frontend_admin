@@ -186,7 +186,7 @@ function actorOf(db: Database, row: AuditRow): ActorFields {
       : queryAll<{ id: number }>(db, 'SELECT id FROM admin WHERE user_id = ?', [userId])[0]?.id;
   const adminNow = adminId === undefined ? undefined : findAdminRow(db, adminId);
   const hasAdminPermission = adminNow
-    ? toAdminAccount(db, adminNow).effectivePermissions.length > 0
+    ? toAdminAccount(db, adminNow).effective_permissions.length > 0
     : false;
   return {
     actorUserId: user ? userId : null,

@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 
 import {
-  assignOperator,
   changeAdminPassword,
+  createAdminAccount,
   deleteAdminAccount,
   saveAccountPermissions,
+  updateAdminAccount,
 } from '@/entities/admin-account/api/adminAccountApi';
 import { can } from '@/entities/admin-account/model/can';
 import { passwordResetBlockReasonOf } from '@/entities/admin-account/model/passwordResetBlock';
+import { GROUP_LEADER_TEAM } from '@/entities/admin-account/model/teams';
 import type { AccountHolder, AdminAccount } from '@/entities/admin-account/model/types';
-import type { ClubMember } from '@/entities/club-member/model/types';
+import type { MemberOptionItem } from '@/entities/club-member/model/memberDto';
 import { buildAccountDelivery } from '@/features/account-delivery/model/accountDeliveryMessages';
 import { isApiError } from '@/shared/api/apiError';
 import { PAGE_LABELS } from '@/shared/config/pageLabels';
@@ -52,18 +54,16 @@ interface AccountsPageDerived {
   groupLeaders: AccountHolder[];
   canManagePermissions: boolean;
   canIssueAccounts: boolean;
+  /** 다른 운영진의 팀·팀장 여부를 바꿀 수 있는지(ADMIN-04, 타 계정 정보 수정 권한). */
+  canChangeTeams: boolean;
   isSelf: (account: AdminAccount) => boolean;
   handleOpenPermissions: (account: AdminAccount) => void;
   handleResetOthersPassword: (newPassword: string) => Promise<void>;
   handleIssueCredentials: (
-    member: ClubMember,
-    request: IssueCredentials,
+    member: MemberOptionItem,
+    credentials: IssueCredentials | null,
     teamName: string,
-  ) => Promise<boolean>;
-  handleChangeOperator: (
-    account: AdminAccount,
-    teamName: string,
-    change: { username: string; password: string | null; isTeamLead: boolean },
+    isLeader: boolean,
   ) => Promise<boolean>;
   handleDeleteAccount: (account: AdminAccount) => void;
   handleSavePermissions: (account: AdminAccount, permissions: string[]) => Promise<boolean>;
@@ -71,7 +71,7 @@ interface AccountsPageDerived {
   handleChangeTeam: (
     account: AdminAccount,
     teamName: string,
-    isTeamLead: boolean,
+    isLeader: boolean,
   ) => Promise<boolean>;
 }
 
@@ -101,7 +101,7 @@ export interface AccountsPageState {
  * 권한 관리 화면 상태와 처리 함수. 쓰기는 API로 보내고 성공하면 목록을 다시 읽는다(R7-6).
  * 데이터에서 계산하는 값(권한별 버튼 막기 이유, 권한 창 대상 등)은 derive(data)로 얻는다.
  */
-export function useAccountsPage(): AccountsPageState {
+export function useAccountsPage(onSelfDeleted: () => void): AccountsPageState {
   const { data, error, reload } = useAdminConsole();
   /**
    * 권한 창을 연 사람(AccountHolder.key, 회원 id). 주소 '#system-accounts/<key>'에 남겨,
@@ -121,15 +121,21 @@ export function useAccountsPage(): AccountsPageState {
   /** 계정을 발급하거나 다른 계정의 비밀번호를 재설정한 뒤 띄우는 전달문. */
   const [delivery, setDelivery] = useState<Delivery | null>(null);
 
-  /** 그룹 리더(HOST) 세션이면 /admin/accounts/me가 403이다. 이 화면은 운영진 계정 전용이다. */
-  const isForbidden = !data && isApiError(error, { status: HTTP_FORBIDDEN });
+  /**
+   * 이 화면은 운영진 계정 전용이다. 그룹 리더(HOST) 세션은 /me(ADMIN-07)가 소속 '그룹리더'로 답하고,
+   * 그 밖에 읽기가 403이면 같은 안내를 보인다.
+   */
+  const isForbidden =
+    data?.me.team_name === GROUP_LEADER_TEAM ||
+    (!data && isApiError(error, { status: HTTP_FORBIDDEN }));
 
   /** 읽은 데이터에서 화면이 쓰는 값과 처리 함수를 만든다. */
   const derive = (loaded: AdminConsoleData): AccountsPageDerived => {
     const { me, accounts, holders } = loaded;
-    const isSelf = (account: AdminAccount) => account.id === me.id;
+    const isSelf = (account: AdminAccount) => account.admin_id === me.admin_id;
     const canManagePermissions = can(me, 'ADMIN_PERMISSION_WRITE');
     const canIssueAccounts = can(me, 'ADMIN_ACCOUNT_CREATE_DELETE');
+    const canChangeTeams = can(me, 'ADMIN_ACCOUNT_WRITE');
     const actions: AccountActions = {
       // 본인은 내 계정 창에서만 바꾸고(#92), MASTER는 서버도 400 CANNOT_MODIFY_MASTER_CREDENTIALS로 막는다.
       // 본인·MASTER는 HOST 계정 탭과 같은 판단·문구를 쓴다. 그 밖의 계정은 이 화면 기준(ADMIN_ACCOUNT_WRITE)으로만 연다.
@@ -141,12 +147,9 @@ export function useAccountsPage(): AccountsPageState {
           ? null
           : '다른 운영진의 비밀번호를 재설정할 권한이 없습니다.';
       },
-      deleteBlockReason: (account) => {
-        if (account.role === 'MASTER') return '서비스운영팀장(MASTER) 계정은 삭제할 수 없습니다.';
-        if (isSelf(account)) return '본인 계정은 삭제할 수 없습니다.';
-        if (!can(me, 'ADMIN_ACCOUNT_CREATE_DELETE')) return '운영진 계정을 삭제할 권한이 없습니다.';
-        return null;
-      },
+      // 본인 계정도 지울 수 있다(ADMIN-05). 마지막 MASTER 삭제는 서버가 400 LAST_MASTER로 막는다.
+      deleteBlockReason: () =>
+        can(me, 'ADMIN_ACCOUNT_CREATE_DELETE') ? null : '운영진 계정을 삭제할 권한이 없습니다.',
     };
     const pageTitle = accounts ? PAGE_LABELS['system-accounts'] : '내 계정 정보';
     /** 권한 창에 보일 사람(운영진 또는 HOST 계정만 있는 사람). 계정 목록에 없으면 창을 열지 않는다. */
@@ -160,7 +163,8 @@ export function useAccountsPage(): AccountsPageState {
       setPermissionTargetKey(null);
     }
 
-    const handleOpenPermissions = (account: AdminAccount) => setPermissionTargetKey(account.userId);
+    const handleOpenPermissions = (account: AdminAccount) =>
+      setPermissionTargetKey(account.member_id);
 
     /**
      * API 요청을 보내고 성공하면 데이터를 다시 읽는다. 실패하면 서버가 돌려준 사유를 알린다.
@@ -193,16 +197,16 @@ export function useAccountsPage(): AccountsPageState {
     const handleResetOthersPassword = async (newPassword: string) => {
       if (!passwordTarget) return;
       const target = passwordTarget;
-      const message = `${target.name}님 계정의 비밀번호를 재설정할까요?\n기존 로그인이 모두 해제되고, 계정·권한은 그대로 남습니다.`;
+      const message = `${target.display_name}님 계정의 비밀번호를 재설정할까요?\n기존 로그인이 모두 해제되고, 계정·권한은 그대로 남습니다.`;
       if (!window.confirm(message)) return;
       const isReset = await run(() =>
-        changeAdminPassword(target.id, { new_password: newPassword }),
+        changeAdminPassword(target.admin_id, { new_password: newPassword }),
       );
       if (!isReset) return;
       setPasswordTarget(null);
       setDelivery(
         buildAccountDelivery('passwordReset', {
-          name: target.name,
+          name: target.display_name,
           username: target.username,
           password: newPassword,
         }),
@@ -210,80 +214,61 @@ export function useAccountsPage(): AccountsPageState {
     };
 
     /**
-     * 운영진 계정 발급. 출결의 그룹 계정 발급처럼, 발급한 뒤 본인에게 보낼 전달문 창을 띄운다.
-     * 운영진이 아닌 동아리원을 고른 팀의 운영진으로 지정하면서 계정을 한 번에 만든다.
+     * 운영진 계정 발급(ADMIN-02). 계정이 없는 회원은 아이디·초기 비밀번호로 새로 만들고 본인에게 보낼 전달문 창을 띄운다.
+     * HOST 계정이 있는 회원은 그 계정을 운영진 계정으로 바꾸므로 아이디·비밀번호를 보내지 않고 완료만 알린다.
      * 아이디 형식·중복과 비밀번호 규칙 검사는 서버가 한다.
      */
     const handleIssueCredentials = async (
-      member: ClubMember,
-      request: IssueCredentials,
+      member: MemberOptionItem,
+      credentials: IssueCredentials | null,
       teamName: string,
+      isLeader: boolean,
     ) => {
-      const isIssued = await run(() => assignOperator(member.id, { teamName, ...request }));
-      if (isIssued) {
+      const isIssued = await run(
+        () =>
+          createAdminAccount({
+            member_id: member.member_id,
+            team_name: teamName,
+            is_leader: isLeader,
+            ...(credentials ?? {}),
+          }),
+        credentials
+          ? undefined
+          : `${member.display_name}님의 HOST 계정을 ${teamName} 운영진 계정으로 바꿨습니다. 아이디와 비밀번호는 그대로입니다.`,
+      );
+      if (isIssued && credentials) {
         setDelivery(
           buildAccountDelivery('issue', {
-            name: member.name,
-            username: request.username,
-            password: request.password,
+            name: member.display_name,
+            username: credentials.username,
+            password: credentials.password,
           }),
         );
       }
       return isIssued;
     };
 
-    /**
-     * 이미 운영진인 사람의 팀·아이디·비밀번호를 바꾼다(발급 창에서 운영진을 고른 경우). 한 번의 요청으로 처리하고,
-     * 아이디나 비밀번호가 바뀌면 본인에게 보낼 전달문을 띄운다. 팀을 옮기면 개별 권한 예외는 서버가 지운다.
-     */
-    const handleChangeOperator = async (
-      account: AdminAccount,
-      teamName: string,
-      change: { username: string; password: string | null; isTeamLead: boolean },
-    ) => {
-      const isTeamChanged = teamName !== account.teamName;
-      const isUsernameChanged = change.username !== account.username;
-      const hasLoginChange = isUsernameChanged || change.password !== null;
-      const isDone = await run(
-        () =>
-          assignOperator(account.userId, {
-            teamName,
-            username: change.username,
-            isTeamLead: change.isTeamLead,
-            ...(change.password !== null ? { password: change.password } : {}),
-          }),
-        hasLoginChange || !isTeamChanged
-          ? undefined
-          : `${account.name}님을 ${teamName}으로 옮겼습니다.`,
-      );
-      if (isDone && hasLoginChange) {
-        // 팀을 옮기지 않았으면 팀 자리를 비워 '• 팀:' 줄을 뺀다.
-        setDelivery(
-          buildAccountDelivery(
-            change.password !== null ? 'changeWithPassword' : 'changeUsernameOnly',
-            {
-              name: account.name,
-              fromTeam: isTeamChanged ? account.teamName : null,
-              toTeam: isTeamChanged ? teamName : null,
-              username: change.username,
-              password: change.password,
-            },
-          ),
-        );
-      }
-      return isDone;
-    };
-
+    /** 계정 삭제(ADMIN-05). 본인 계정을 지우면 세션이 끝나므로 바로 로그인 화면으로 보낸다. */
     const handleDeleteAccount = (account: AdminAccount) => {
-      const message = `운영진 '${account.username} (${account.name})'을(를) 삭제할까요?\n로그인 계정과 개별 권한이 지워지고, 동아리원 정보와 감사 로그는 그대로 남습니다.`;
+      const isOwn = isSelf(account);
+      const message = isOwn
+        ? `본인 계정 '${account.username} (${account.display_name})'을(를) 삭제할까요?\n삭제하면 바로 로그아웃되고 이 계정으로 다시 로그인할 수 없습니다.`
+        : `운영진 '${account.username} (${account.display_name})'을(를) 삭제할까요?\n로그인 계정과 개별 권한이 지워지고, 동아리원 정보와 감사 로그는 그대로 남습니다.`;
       if (!window.confirm(message)) {
         return;
       }
-      void run(() => deleteAdminAccount(account.id), '계정을 삭제했습니다.');
+      if (!isOwn) {
+        void run(() => deleteAdminAccount(account.admin_id), '계정을 삭제했습니다.');
+        return;
+      }
+      void deleteAdminAccount(account.admin_id).then(() => {
+        window.alert('계정을 삭제했습니다. 로그인 화면으로 이동합니다.');
+        onSelfDeleted();
+      }, alertApiError);
     };
 
     const handleSavePermissions = (account: AdminAccount, permissions: string[]) =>
-      run(() => saveAccountPermissions(account.id, { permissions }));
+      run(() => saveAccountPermissions(account.admin_id, { permissions }));
 
     return {
       actions,
@@ -292,15 +277,23 @@ export function useAccountsPage(): AccountsPageState {
       groupLeaders,
       canManagePermissions,
       canIssueAccounts,
+      canChangeTeams,
       isSelf,
       handleOpenPermissions,
       handleResetOthersPassword,
       handleIssueCredentials,
-      handleChangeOperator,
       handleDeleteAccount,
       handleSavePermissions,
-      handleChangeTeam: (account, teamName, isTeamLead) =>
-        run(() => assignOperator(account.userId, { teamName, isTeamLead })),
+      // 팀을 옮기면 개별 권한 예외는 서버가 지운다. 팀장 여부는 팀을 옮길 때도 함께 보낸다(ADMIN-04).
+      handleChangeTeam: (account, teamName, isLeader) =>
+        run(() =>
+          updateAdminAccount(
+            account.admin_id,
+            teamName === account.team_name
+              ? { is_leader: isLeader }
+              : { team_name: teamName, is_leader: isLeader },
+          ),
+        ),
     };
   };
 

@@ -40,7 +40,7 @@ async function setup() {
   ])[0].id;
   const me = () =>
     router.dispatch(db, 'GET', '/api/v1/admin/accounts/me', undefined) as {
-      effectivePermissions: string[];
+      effective_permissions: string[];
     };
   const leaderGroupIds = () =>
     call<{ group_id: number }[]>('GET', LEADER_GROUPS)
@@ -80,9 +80,9 @@ function expectApiError(work: () => unknown, status: number, code?: string) {
 test('시험 계정은 담당 그룹 권한까지 모든 권한을 갖고, 일반 계정의 권한은 그대로다', async () => {
   const { login, me, testAccountId } = await setup();
   login(testAccountId);
-  assert.deepEqual([...me().effectivePermissions].sort(), PERMISSIONS.map((p) => p.key).sort());
+  assert.deepEqual([...me().effective_permissions].sort(), PERMISSIONS.map((p) => p.key).sort());
   login(MASTER_ID);
-  assert.ok(!me().effectivePermissions.includes('ATTENDANCE_STUDY_ENTRY_OWN_GROUP_READ'));
+  assert.ok(!me().effective_permissions.includes('ATTENDANCE_STUDY_ENTRY_OWN_GROUP_READ'));
 });
 
 test('시험 계정은 그룹을 맡지 않아도 진행 중인 반기의 스터디 그룹을 모두 보고 회차를 연다', async () => {
@@ -140,16 +140,23 @@ test('시험 계정은 ADV 출결 입력에서 모든 그룹 권한 계정과 �
   assert.deepEqual(entryTeamIds(), all);
 });
 
-test('시험 계정이 있어도 "타 계정 정보 수정" 권한의 마지막 보유자는 삭제할 수 없다', async () => {
-  const { db, call, login } = await setup();
-  // 대표진(2번)에게 계정 생성·삭제를 주고, 서비스운영팀장(1번) 대신 5번만 "타 계정 정보 수정"을 갖게 한다.
+test('시험 계정이 있어도 "타 계정 정보 수정" 권한의 마지막 보유자에게서 그 권한을 회수할 수 없다', async () => {
+  const { db, call, raw, login } = await setup();
+  // 서비스운영팀장(1번) 대신 5번만 "타 계정 정보 수정"을 갖게 한다.
   execute(
     db,
     `INSERT INTO admin_permission_override (admin_id, permission, effect, granted_by, created_at) VALUES
-       (2, 'ADMIN_ACCOUNT_CREATE_DELETE', 'GRANT', 1, '2026-10-17 10:00:00'),
        (1, 'ADMIN_ACCOUNT_WRITE', 'REVOKE', 1, '2026-10-17 10:00:00'),
        (5, 'ADMIN_ACCOUNT_WRITE', 'GRANT', 1, '2026-10-17 10:00:00')`,
   );
-  login(2);
-  expectApiError(() => call('DELETE', '/api/v1/admin/accounts/5'), 409, 'LAST_ACCOUNT_MANAGER');
+  login(1);
+  const five = raw<{ admin_id: number; effective_permissions: string[] }[]>(
+    '/api/v1/admin/accounts',
+  ).find((account) => account.admin_id === 5)!;
+  const permissions = five.effective_permissions.filter((key) => key !== 'ADMIN_ACCOUNT_WRITE');
+  expectApiError(
+    () => call('PUT', '/api/v1/admin/accounts/5/permissions', { permissions }),
+    409,
+    'LAST_ACCOUNT_MANAGER',
+  );
 });

@@ -457,7 +457,10 @@ export function HostsPage({
                             <td className="px-2 py-4 text-center whitespace-nowrap">
                               <PasswordResetButton
                                 name={row.name}
-                                blockReason={passwordResetBlockReasonOf(me, row.account)}
+                                blockReason={passwordResetBlockReasonOf(me, {
+                                  admin_id: row.account.id,
+                                  role: row.account.role,
+                                })}
                                 onClick={() => openPasswordReset(row)}
                               />
                             </td>

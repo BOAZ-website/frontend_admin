@@ -31,9 +31,13 @@ import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityBu
 import { Sidebar } from '@/widgets/sidebar/ui/Sidebar';
 import { useAttendanceMeta } from '@/entities/attendance/model/useAttendanceMeta';
 import { useCurrentTeams } from '@/entities/study-team/model/useCurrentTeams';
-import { changeAdminPassword, fetchMyAccount } from '@/entities/admin-account/api/adminAccountApi';
-import type { AdminAccount } from '@/entities/admin-account/model/types';
-import { SERVICE_OPERATIONS_TEAM } from '@/entities/admin-account/model/teams';
+import {
+  changeAdminPassword,
+  fetchAdminAccount,
+  fetchMyAccount,
+} from '@/entities/admin-account/api/adminAccountApi';
+import type { AdminAccount, MyAccount } from '@/entities/admin-account/model/types';
+import { GROUP_LEADER_TEAM, SERVICE_OPERATIONS_TEAM } from '@/entities/admin-account/model/teams';
 import { trackButtonClassOf } from '@/entities/user/model/trackAccent';
 import { trackImageOf } from '@/entities/user/model/trackImage';
 import { trackLabelOf } from '@/entities/track/model/track';
@@ -317,7 +321,6 @@ export default function App() {
   }, [session, activePage]);
   // HOST 진입 화면은 로그인 세션이 알려 준 맡은 그룹(현재 반기 팀장인 팀)의 첫 팀으로 정한다.
   const loggedHostTeam = session?.leaderTeamIds[0] ?? '';
-  const displayName = session?.name ?? '';
 
   useEffect(() => {
     if (!isRestoringSession) return;
@@ -373,6 +376,7 @@ export default function App() {
     clearLoginState();
     closeMyProfile();
     setMyAccount(undefined);
+    setMyDetail(null);
     hasMyAccountRef.current = false;
   }
 
@@ -395,19 +399,23 @@ export default function App() {
   const myPwToggleRef = useRef<HTMLButtonElement>(null);
   /**
    * 내 계정 창을 열 때 읽는 내 계정(GET /api/v1/admin/accounts/me). 읽는 중이면 undefined, 못 읽으면 null.
-   * 권한과 부문(프로필 그림)을 여기서 얻는다. 못 읽은 경우(HOST 계정 등)에도 null이며, 읽기 실패는 myAccountError가 따로 알린다.
+   * 권한과 표시 이름을 여기서 얻는다(HOST 계정도 읽는다). 못 읽으면 null이며, 읽기 실패는 myAccountError가 따로 알린다.
    * 창을 닫을 때 undefined로 되돌려, 다른 계정으로 다시 로그인해 열어도 이전 계정의 값이 보이지 않게 한다.
    */
-  const [myAccount, setMyAccount] = useState<AdminAccount | null | undefined>(undefined);
+  const [myAccount, setMyAccount] = useState<MyAccount | null | undefined>(undefined);
+  /** 내 계정 상세(ADMIN-03). 부문·기수(프로필 그림)를 여기서 얻는다. 못 읽으면(HOST 계정 등) null이다. */
+  const [myDetail, setMyDetail] = useState<AdminAccount | null>(null);
   /** 내 계정 읽기 실패 여부. 실패하면 알림과 다시 시도 버튼을 보인다. */
   const [myAccountError, setMyAccountError] = useState(false);
   /** 다시 시도 버튼을 누를 때마다 늘려 읽기 effect를 다시 돌린다. */
   const [myAccountRetry, setMyAccountRetry] = useState(0);
   const myPermissions =
-    myAccount === undefined ? undefined : (myAccount?.effectivePermissions ?? null);
-  const myTrackImage = trackImageOf(myAccount?.track);
+    myAccount === undefined ? undefined : (myAccount?.effective_permissions ?? null);
+  const myTrackImage = trackImageOf(myDetail?.track);
   /** 비밀번호 "변경" 버튼 색. 프로필 캐릭터처럼 부문마다 다르다. */
-  const myTrackButtonClass = trackButtonClassOf(myAccount?.track);
+  const myTrackButtonClass = trackButtonClassOf(myDetail?.track);
+  /** 상단바·내 계정 창의 이름. /me의 표시 이름(동명이인 구분값 포함)이고, 읽기 전이나 /me를 못 읽으면 로그인 이름이다. */
+  const displayName = myAccount?.display_name ?? session?.name ?? '';
   const hasMyPwFieldError = Object.values(myPwFieldErrors).some(Boolean);
   /** 이름 옆 소속(서비스운영팀, 기획팀, 그룹 리더 등). 등급 코드 대신 보인다. */
   const myTitle = session ? roleTitleOf(session) : null;
@@ -421,10 +429,17 @@ export default function App() {
     let isCancelled = false;
     setMyAccountError(false);
     fetchMyAccount()
-      .then((me) => {
+      .then(async (me) => {
+        // 상세를 못 읽어도 권한·이름은 /me로 보인다. 부문 그림만 빠진다.
+        // HOST 계정은 본인 상세도 읽을 권한이 없어(ADMIN-03 403) 요청하지 않는다.
+        const detail =
+          me.team_name === GROUP_LEADER_TEAM
+            ? null
+            : await fetchAdminAccount(me.admin_id).catch(() => null);
         if (isCancelled) return;
         hasMyAccountRef.current = true;
         setMyAccount(me);
+        setMyDetail(detail);
       })
       .catch(() => {
         // 권한을 못 읽으면 계정 정보는 숨기고, 비밀번호 변경 가능 여부는 서버 판정에 맡긴다.
@@ -890,7 +905,9 @@ export default function App() {
               }}
             />
           )}
-          {(activePage === 'system' || activePage === 'system-accounts') && <SystemAccountsPage />}
+          {(activePage === 'system' || activePage === 'system-accounts') && (
+            <SystemAccountsPage onSelfDeleted={() => void signOut()} />
+          )}
           {activePage === 'system-semesters' && (
             <SemesterManagementPage onSemesterChanged={handleSemesterChanged} />
           )}
@@ -942,19 +959,19 @@ export default function App() {
                     className="flex size-14 shrink-0 items-center justify-center rounded-full bg-slate-100 text-lg font-semibold text-slate-600"
                   >
                     {/* 계정을 읽는 동안은 비워 둔다. 부문이 있으면 곧 캐릭터로 바뀌므로 첫 글자를 잠깐 보이지 않게 한다. */}
-                    {myAccount !== undefined && session.name.slice(0, 1)}
+                    {myAccount !== undefined && displayName.slice(0, 1)}
                   </span>
                 )}
                 <div className="min-w-0 flex-1">
                   {/* 첫 줄은 이름과 소속 배지(팀·부문), 둘째 줄은 아이디. */}
                   <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
                     <span className="mr-1.5 truncate text-lg font-bold text-slate-900">
-                      {session.name}
+                      {displayName}
                     </span>
                     {myTitle && <span className={MY_ACCOUNT_BADGE}>{myTitle}</span>}
-                    {myAccount?.track && (
+                    {myDetail?.track && (
                       <span className={MY_ACCOUNT_BADGE}>
-                        {trackLabelOf(myAccount.track, myAccount.term)}
+                        {trackLabelOf(myDetail.track, myDetail.term)}
                       </span>
                     )}
                   </p>

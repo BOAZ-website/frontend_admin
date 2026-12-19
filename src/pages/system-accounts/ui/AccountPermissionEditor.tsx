@@ -15,7 +15,7 @@ interface AccountPermissionEditorProps {
   catalog: PermissionCatalog;
   account: AdminAccount;
   /** 로그인한 계정. 본인 권한 회수를 막는 데 쓴다. */
-  me: Pick<AdminAccount, 'id'>;
+  me: Pick<AdminAccount, 'admin_id'>;
   /** 전체 운영진 계정. 마지막 보유자 회수를 막는 데 쓴다. */
   accounts: readonly AdminAccount[];
   /** 권한 부여(커스텀) 권한이 없으면 false. 빼기·추가 버튼이 사라지고 조회만 된다. */

@@ -43,22 +43,23 @@ const accountOf = (overrides: Record<string, boolean>, patch: Partial<AdminAccou
     isGranted ? effective.add(key) : effective.delete(key),
   );
   return {
-    id: 6,
-    userId: 'u_28_09',
+    admin_id: 6,
+    member_id: 'u_28_09',
     username: 'boaz_plan_lead',
     name: '한예린',
+    display_name: '한예린',
     role: 'TEAM',
     track: 'ANALYSIS',
     term: 28,
-    teamName: '기획팀',
-    isTeamLead: false,
-    createdBy: 1,
-    createdAt: '2026-07-15 09:10:00',
-    updatedAt: '2026-07-15 09:10:00',
-    baseSetKey: 'otherTeam',
+    team_name: '기획팀',
+    is_leader: false,
+    created_by: 1,
+    created_at: '2026-07-15 09:10:00',
+    updated_at: '2026-07-15 09:10:00',
+    base_set_key: 'otherTeam',
     leadership: [],
     overrides,
-    effectivePermissions: [...effective],
+    effective_permissions: [...effective],
     ...patch,
   } satisfies AdminAccount;
 };
@@ -77,8 +78,8 @@ test('스터디를 맡은 계정은 담당 그룹 권한을 끌 수 있고, 끄�
     {},
     {
       leadership: ['STUDY'],
-      effectivePermissions: [
-        ...accountOf({}).effectivePermissions,
+      effective_permissions: [
+        ...accountOf({}).effective_permissions,
         ownWrite,
         'ATTENDANCE_STUDY_ENTRY_OWN_GROUP_READ',
       ],
@@ -127,23 +128,26 @@ test('저장된 상태와 다른 권한 수를 센다', () => {
 
 test('"타 계정 정보 수정" 권한은 본인과 마지막 보유자에게서 풀 수 없다', () => {
   const holder = accountOf({ ADMIN_ACCOUNT_WRITE: true });
-  const other = accountOf({ ADMIN_ACCOUNT_WRITE: true }, { id: 7 });
+  const other = accountOf({ ADMIN_ACCOUNT_WRITE: true }, { admin_id: 7 });
   const write = permissionOf('ADMIN_ACCOUNT_WRITE');
 
-  assert.match(lockReasonOf(write, holder, { id: 6 }, [holder, other]) ?? '', /본인/);
-  assert.match(lockReasonOf(write, holder, { id: 1 }, [holder]) ?? '', /마지막/);
-  assert.equal(lockReasonOf(write, holder, { id: 1 }, [holder, other]), null);
-  assert.equal(lockReasonOf(permissionOf('CONTENT_WRITE'), holder, { id: 6 }, [holder]), null);
+  assert.match(lockReasonOf(write, holder, { admin_id: 6 }, [holder, other]) ?? '', /본인/);
+  assert.match(lockReasonOf(write, holder, { admin_id: 1 }, [holder]) ?? '', /마지막/);
+  assert.equal(lockReasonOf(write, holder, { admin_id: 1 }, [holder, other]), null);
+  assert.equal(
+    lockReasonOf(permissionOf('CONTENT_WRITE'), holder, { admin_id: 6 }, [holder]),
+    null,
+  );
 });
 
 test('"권한 부여" 권한도 본인과 마지막 보유자에게서 풀 수 없다', () => {
   const holder = accountOf({ ADMIN_PERMISSION_WRITE: true });
-  const other = accountOf({ ADMIN_PERMISSION_WRITE: true }, { id: 7 });
+  const other = accountOf({ ADMIN_PERMISSION_WRITE: true }, { admin_id: 7 });
   const grant = permissionOf('ADMIN_PERMISSION_WRITE');
 
-  assert.match(lockReasonOf(grant, holder, { id: 6 }, [holder, other]) ?? '', /본인/);
-  assert.match(lockReasonOf(grant, holder, { id: 1 }, [holder]) ?? '', /마지막/);
-  assert.equal(lockReasonOf(grant, holder, { id: 1 }, [holder, other]), null);
+  assert.match(lockReasonOf(grant, holder, { admin_id: 6 }, [holder, other]) ?? '', /본인/);
+  assert.match(lockReasonOf(grant, holder, { admin_id: 1 }, [holder]) ?? '', /마지막/);
+  assert.equal(lockReasonOf(grant, holder, { admin_id: 1 }, [holder, other]), null);
 });
 
 test('저장 확인 문구는 더한 권한과 뺀 권한을 카탈로그 순서로 나눠 적는다', () => {
@@ -160,12 +164,13 @@ test('기본 권한으로 되돌려도 잠긴 권한은 켜진 채 남는다', (
   const account = accountOf({});
   const locked = permissionOf('ADMIN_ACCOUNT_WRITE');
   // 본인 계정은 "타 계정 정보 수정"을 스스로 뺄 수 없다(잠김).
-  const isLocked = lockReasonOf(locked, account, { id: account.id }, [account]) !== null;
+  const isLocked =
+    lockReasonOf(locked, account, { admin_id: account.admin_id }, [account]) !== null;
 
   const next = resetToBaseChecked(
     catalog,
     account,
-    { id: account.id },
+    { admin_id: account.admin_id },
     [account],
     new Set([locked.key]),
   );

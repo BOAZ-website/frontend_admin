@@ -9,7 +9,6 @@ import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SplitListItem, SplitView } from '@/shared/ui/SplitView';
 import { LIST_SECTION_TITLE } from '@/shared/ui/systemStyles';
 
-import { byLeadThenTermThenTrack, sortTeamNames } from '../model/teamOrder';
 import { GroupLeaderTable } from './GroupLeaderTable';
 import { type AccountActions, OperatorRosterTable } from './OperatorRosterTable';
 import { PermissionMatrix } from './PermissionMatrix';
@@ -45,18 +44,14 @@ export function AccountsTab({
   groupLeaders,
   onOpenHolder,
 }: AccountsTabProps) {
-  // 팀 목록(catalog.teamNames)은 서버가 코드 팀과 DB 팀을 합쳐 화면 순서로 준다.
+  // 계정 목록(ADMIN-01)은 서버가 팀(enum 순서) → 팀장 → 부문 → 이름 순으로 준다. 그 순서대로 팀별로 묶는다.
   const teamGroups = useMemo(
     () =>
-      sortTeamNames(catalog.teamNames)
-        .map((teamName) => ({
-          teamName,
-          members: accounts
-            .filter((account) => account.teamName === teamName)
-            .sort(byLeadThenTermThenTrack),
-        }))
-        .filter((group) => group.members.length > 0),
-    [accounts, catalog.teamNames],
+      [...new Set(accounts.map((account) => account.team_name))].map((teamName) => ({
+        teamName,
+        members: accounts.filter((account) => account.team_name === teamName),
+      })),
+    [accounts],
   );
 
   /** 운영진 계정 표의 팀 필터. 'ALL'이면 모든 팀, 아니면 그 팀만 보인다. */
