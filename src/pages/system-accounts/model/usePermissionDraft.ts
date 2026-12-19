@@ -14,7 +14,7 @@ interface UsePermissionDraftOptions {
   catalog: PermissionCatalog;
   account: AdminAccount;
   /** 로그인한 계정. 본인 권한 회수를 막는 데 쓴다. */
-  me: Pick<AdminAccount, 'id'>;
+  me: Pick<AdminAccount, 'admin_id'>;
   /** 전체 운영진 계정. 마지막 보유자 회수를 막는 데 쓴다. */
   accounts: readonly AdminAccount[];
   /** 가진 권한의 최종 집합을 저장한다. 실패하면 false. */

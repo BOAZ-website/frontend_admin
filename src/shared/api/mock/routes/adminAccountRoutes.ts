@@ -7,21 +7,18 @@
 import type { Database } from 'sql.js';
 
 import { listAccountHolders } from '@/entities/admin-account/api/accountHolderRepository';
-import { isWithdrawn, syncOperatorRole } from '@/entities/club-member/api/clubMemberRepository';
+import { syncOperatorRole } from '@/entities/club-member/api/clubMemberRepository';
 import {
   deleteAdmin,
   findAdminRow,
-  hasAdminAccount,
   insertAdmin,
   listAdminRows,
   overridesOf,
   replaceOverrides,
   toAdminAccount,
+  toMyAccount,
   updateAdmin,
   updateAdminPassword,
-  updateAdminUsername,
-  updateTeamLead,
-  userExists,
   type AdminRow,
 } from '@/entities/admin-account/api/adminAccountRepository';
 import {
@@ -32,18 +29,17 @@ import {
   PERMISSIONS,
   baseSetKeyOf,
   isEffectivelyAllowed,
-  isValidCombination,
   toOverrides,
   type PermissionOverrides,
 } from '@/entities/admin-account/model/permissions';
 import {
   compareTeamNames,
-  SERVICE_OPERATIONS_TEAM,
-  TEAMS_WITHOUT_LEAD,
+  GROUP_LEADER_TEAM,
+  NEXT_PRESIDENT_TEAM,
+  PRESIDENT_TEAM,
 } from '@/entities/admin-account/model/teams';
 import type { AuthSession } from '@/entities/auth/model/types';
 import {
-  ADMIN_ROLES,
   ADMIN_TEAM_NAMES,
   type AdminAccount,
   type AdminRole,
@@ -58,11 +54,8 @@ import { currentSession, setSession } from '../session';
 import { requireUnusedLoginUsername, restoreByUsername } from './authRoutes';
 import {
   type Body,
-  oneOf,
   optionalBoolean,
-  optionalNewPassword,
   optionalPassword,
-  optionalString,
   readBody,
   requiredNewPassword,
   requiredString,
@@ -72,7 +65,7 @@ import {
 const badRequest = (code: string, message: string) => new ApiError(400, code, message);
 const conflict = (code: string, message: string) => new ApiError(409, code, message);
 
-// 아이디는 형식을 제한하지 않아(백엔드 ADMIN-02) 빈 값과 중복만 거부한다. 새 비밀번호는 백엔드 규칙대로 검사한다(validate.ts).
+// 아이디는 4~20자의 영문 소문자, 숫자, _만 받고(백엔드 ADMIN-02 @Pattern) 중복은 409다. 새 비밀번호는 백엔드 규칙대로 검사한다(validate.ts).
 
 // ─── 요청자(임시 API 세션) ───
 /**
@@ -154,17 +147,10 @@ function requirePasswordWrite(db: Database, accountId: string) {
   return { actor, isSelf: false, target };
 }
 
-/** 팀 이름의 앞뒤 공백을 지운다. '대표진 '처럼 공백만 다른 이름이 새 팀으로 저장되지 않게 한다. */
-function teamNameOf(value: string): string {
-  const teamName = value.trim();
-  if (!teamName) throw badRequest('INVALID_TEAM_NAME', '소속 부서를 입력해 주세요.');
-  return teamName;
-}
-
 function findTarget(db: Database, accountId: string): AdminRow {
   const id = Number(accountId);
   const row = Number.isInteger(id) ? findAdminRow(db, id) : undefined;
-  if (!row) throw notFound('운영진 계정을 찾을 수 없습니다.');
+  if (!row) throw new ApiError(404, 'ADMIN_NOT_FOUND', '해당 계정을 찾을 수 없습니다.');
   return row;
 }
 
@@ -212,15 +198,6 @@ function guardLockout(db: Database, actor: AdminRow, pending: ReadonlyMap<number
 }
 
 // ─── 본문 읽기 ───
-function requireValidCombination(role: string, teamName: string) {
-  if (!isValidCombination(BASE_SET_RULES, role, teamName)) {
-    throw badRequest(
-      'INVALID_ROLE_TEAM_COMBINATION',
-      `${role} · ${teamName}은 정해진 역할·부서 조합이 아니라 권한이 없는 계정이 됩니다.`,
-    );
-  }
-}
-
 function readPermissionKeys(body: Body): string[] {
   const keys = stringArray(body, 'permissions', { required: true });
   const unknown = keys.filter((key) => !PERMISSIONS.some((p) => p.key === key));
@@ -230,185 +207,127 @@ function readPermissionKeys(body: Body): string[] {
   return keys;
 }
 
-const catalogOf = (db: Database): PermissionCatalog => ({
+const catalogOf = (): PermissionCatalog => ({
   groups: PERMISSION_GROUPS.map((group) => ({ ...group, permissions: [...group.permissions] })),
   baseSets: [...BASE_SET_COLUMNS],
   rules: [...BASE_SET_RULES],
-  // 코드의 기본 팀 목록과 DB에 있는 팀을 합치는 곳은 여기 한 곳이다. 화면 순서(고정 팀 → 가나다순)로 준다.
-  teamNames: [
-    ...new Set([...ADMIN_TEAM_NAMES, ...listAdminRows(db).map((row) => row.team_name)]),
-  ].sort(compareTeamNames),
+  // 서버가 받는 팀(백엔드 Admin.TeamName enum)만 준다. DB에 다른 이름이 있어도 고르면 400이라 넣지 않는다.
+  teamNames: [...ADMIN_TEAM_NAMES].sort(compareTeamNames),
 });
 
-// ─── 운영진 지정(동아리원 명단) ───
-/**
- * 운영진 자리(팀)에 맞는 역할. 기본 권한 규칙에서 그 팀 이름을 쓰는 역할을 고르고(서비스운영팀은 TEAM),
- * 규칙에 없는 팀은 TEAM이다. 예: 대표진·차기대표진은 SUPER.
- */
-function roleForTeam(teamName: string): AdminRole {
-  const roles = BASE_SET_RULES.filter(
-    (rule) => rule.teamName === teamName && rule.role !== 'HOST',
-  ).map((rule) => rule.role as AdminRole);
-  if (roles.length === 0 || roles.includes('TEAM')) return 'TEAM';
-  return roles[0];
-}
+// ─── 계정 만들기·수정(ADMIN-02·04) ───
+/** 대표진·차기대표진은 SUPER, 그 밖의 운영진 팀은 TEAM(ADMIN-02). MASTER는 SQL 이관으로만 정한다. */
+const SUPER_TEAMS: readonly string[] = [PRESIDENT_TEAM, NEXT_PRESIDENT_TEAM];
+const roleForTeam = (teamName: string): AdminRole =>
+  SUPER_TEAMS.includes(teamName) ? 'SUPER' : 'TEAM';
 
-/** 새 운영진의 로그인 계정. 운영진이면 반드시 아이디·비밀번호가 있다. */
-interface Credentials {
-  username: string;
-  password: string;
-}
+/** 목록 정렬의 부문 순서(백엔드 track enum 순서). 팀 순서는 compareTeamNames(teams.ts)를 따른다. */
+const TRACK_ENUM_ORDER: readonly string[] = ['ANALYSIS', 'VISUALIZATION', 'ENGINEERING'];
+const rankIn = (order: readonly string[], value: string) => {
+  const index = order.indexOf(value);
+  return index === -1 ? order.length : index;
+};
 
-/**
- * 아이디(앞뒤 공백 제거)·비밀번호를 읽는다. 둘 중 하나라도 비었으면 400, 아이디가 운영진·HOST와 겹치면 409.
- * 운영진 추가(POST /admin/accounts)와 새 운영진 지정(PUT /admin/operators/:userId)이 같이 쓴다.
- */
-function readCredentials(db: Database, data: Body): Credentials {
-  const username = optionalString(data, 'username')?.trim() ?? '';
-  const password = optionalNewPassword(data, 'password');
-  if (!username || password === undefined) {
-    throw badRequest('INCOMPLETE_CREDENTIALS', '아이디와 초기 비밀번호를 입력해 주세요.');
+/** ADMIN-01 정렬: 팀(enum 순) → 팀장 먼저 → 부문(enum 순) → 이름 가나다순. */
+export const compareAccounts = (a: AdminAccount, b: AdminAccount): number =>
+  compareTeamNames(a.team_name, b.team_name) ||
+  Number(b.is_leader) - Number(a.is_leader) ||
+  rankIn(TRACK_ENUM_ORDER, a.track) - rankIn(TRACK_ENUM_ORDER, b.track) ||
+  // 백엔드(String.compareTo)처럼 글자 코드 순으로 비교하고, 이름까지 같으면 계정 id 순이다.
+  (a.name < b.name ? -1 : a.name > b.name ? 1 : 0) ||
+  a.admin_id - b.admin_id;
+
+/** 요청 DTO에 없는 필드는 무시하지 않고 400이다(ADMIN-02·04). */
+function rejectUnknownFields(data: Body, allowed: readonly string[]): void {
+  const unknown = Object.keys(data).filter((key) => !allowed.includes(key));
+  if (unknown.length > 0) {
+    throw badRequest('INVALID_INPUT_VALUE', `받지 않는 필드입니다: ${unknown.join(', ')}`);
   }
-  requireUnusedLoginUsername(db, username);
-  return { username, password };
 }
 
-/** 본인은 운영진에서 빼거나 다른 팀으로 옮길 수 없다. */
-function requireMovable(actor: AdminRow, row: AdminRow): void {
-  if (row.id === actor.id) {
+/** 명시적 null은 "값 유지"가 아니라 400이다(ADMIN-04). */
+function rejectNullFields(data: Body, keys: readonly string[]): void {
+  const nulls = keys.filter((key) => key in data && data[key] === null);
+  if (nulls.length > 0) {
+    throw badRequest('INVALID_INPUT_VALUE', `${nulls.join(', ')} 값은 null일 수 없습니다.`);
+  }
+}
+
+/**
+ * 운영진 팀 이름. 백엔드처럼 Admin.TeamName enum 이름과 글자가 똑같아야 한다(공백도 다르면 400).
+ * 그룹리더는 enum에 있지만 운영진 팀이 아니라 400이다.
+ */
+function operatorTeamOf(value: unknown): string {
+  // optionalString·requiredString은 앞뒤 공백을 지우므로 본문 값을 그대로 본다.
+  if (typeof value !== 'string') {
+    throw badRequest('INVALID_INPUT_VALUE', 'team_name 값이 필요합니다.');
+  }
+  if (value === GROUP_LEADER_TEAM) {
+    throw badRequest('INVALID_INPUT_VALUE', '그룹리더는 운영진 팀으로 정할 수 없습니다.');
+  }
+  if (!ADMIN_TEAM_NAMES.includes(value)) {
+    throw badRequest('INVALID_INPUT_VALUE', '운영진 팀 이름이 올바르지 않습니다.');
+  }
+  return value;
+}
+
+/** 아이디 형식(ADMIN-02): 4~20자, 영문 소문자·숫자·_만. */
+const USERNAME_PATTERN = /^[a-z0-9_]{4,20}$/;
+
+/** 받은 값 그대로 검사한다. 백엔드 @Pattern은 공백을 지우지 않아 ' boaz_a '도 400이다. */
+function requiredUsername(data: Body): string {
+  const username = data.username;
+  if (typeof username !== 'string' || !USERNAME_PATTERN.test(username)) {
     throw badRequest(
-      'CANNOT_MODIFY_OWN_ROLE',
-      '본인은 운영진에서 빼거나 다른 팀으로 옮길 수 없습니다.',
+      'INVALID_INPUT_VALUE',
+      '아이디는 4~20자의 영문 소문자, 숫자, _로 입력해 주세요.',
     );
   }
+  return username;
 }
+
+/** 계정 주인 회원. 없거나 지웠으면 404, ACTIVE가 아니면 409(ADMIN-02·04). */
+function requireActiveMember(db: Database, userId: string): void {
+  const [member] = queryAll<{ club_status: string; deleted_at: string | null }>(
+    db,
+    'SELECT club_status, deleted_at FROM users WHERE id = ?',
+    [userId],
+  );
+  if (!member || member.deleted_at !== null) {
+    throw new ApiError(404, 'MEMBER_NOT_FOUND', '해당 회원을 찾을 수 없습니다.');
+  }
+  if (member.club_status !== 'ACTIVE') {
+    throw conflict('MEMBER_NOT_ACTIVE', '활동 중인 회원만 운영진 계정을 가질 수 있습니다.');
+  }
+}
+
+/** 계정 주인의 기존 계정(운영진·HOST). 회원 한 명에 계정은 하나다. */
+const accountOfMember = (db: Database, userId: string): AdminRow | undefined =>
+  queryAll<{ id: number }>(db, 'SELECT id FROM admin WHERE user_id = ?', [userId])
+    .map((row) => findAdminRow(db, row.id))
+    .find((row): row is AdminRow => row !== undefined);
+
+const accessDenied = (message: string) => new ApiError(403, 'ACCESS_DENIED', message);
 
 /**
- * 운영진 지정에서 아이디·비밀번호를 바꿀 수 없는 계정. 본인은 현재 비밀번호를 확인하는 PATCH .../password로만 바꾸고,
- * 서비스운영팀장(MASTER) 계정은 바꿀 수 없다.
+ * ADMIN-03 대상별 조회 권한. 본인은 "본인 계정 조회", 운영진 계정은 "운영진 계정 조회", HOST 계정은 "HOST 계정 조회"가 필요하다.
+ * 요청자가 보낸 값이 아니라 서버가 읽은 대상 role로 판정한다.
  */
-function requireCredentialsEditable(actor: AdminRow, row: AdminRow): void {
-  if (row.id === actor.id) {
-    throw badRequest(
-      'CANNOT_MODIFY_OWN_CREDENTIALS',
-      '본인 계정의 아이디·비밀번호는 여기서 바꿀 수 없습니다. 내 계정에서 바꿔 주세요.',
-    );
-  }
-  if (row.role === 'MASTER') {
-    throw badRequest(
-      'CANNOT_MODIFY_MASTER_CREDENTIALS',
-      '서비스운영팀장(MASTER) 계정의 아이디·비밀번호는 바꿀 수 없습니다.',
-    );
-  }
-}
-
-/** 운영진에서 뺀다(계정도 함께 삭제). "타 계정 정보 수정" 보유자를 하나는 남긴다. */
-function removeOperator(db: Database, actor: AdminRow, row: AdminRow): void {
-  // 서비스운영팀장 계정 삭제는 DB에서 직접 한다(2026-11-06 결정).
-  if (row.role === 'MASTER') {
-    throw badRequest(
-      'CANNOT_MOVE_MASTER',
-      '서비스운영팀장(MASTER) 계정은 운영진에서 뺄 수 없습니다. 계정 삭제는 DB에서 합니다.',
-    );
-  }
-  requireMovable(actor, row);
-  guardLockout(db, actor, new Map([[row.id, { row: null }]]));
-  deleteAdmin(db, row.id);
-  syncOperatorRole(db, row.user_id, false);
-}
-
-/**
- * 이미 운영진인 계정의 팀·아이디·비밀번호를 바꾼다. 모두 검사한 뒤 한꺼번에 저장한다(하나라도 막히면 아무것도 바뀌지 않는다).
- *   · 팀: teamName이 지금 팀과 다르면 옮긴다. 역할·부서가 바뀌므로 권한 예외는 지운다. 본인은 옮길 수 없다(서비스운영팀장은 예외).
- *   · 아이디: username을 보내고 지금 아이디와 다르면 바꾼다. 빈 값은 400, 다른 계정과 겹치면 409.
- *   · 비밀번호: password를 보내면(빈 값 아님) 바꾼다.
- *   · 아이디·비밀번호가 실제로 바뀌면 본인·서비스운영팀장(MASTER) 계정은 400이다(바뀌는 것이 없으면 막지 않는다).
- */
-function updateOperator(
-  db: Database,
-  actor: AdminRow,
-  row: AdminRow,
-  teamName: string,
-  data: Body,
-): void {
-  const isTeamChanged = row.team_name !== teamName;
-  const role = isTeamChanged ? roleForTeam(teamName) : row.role;
-  // 서비스운영팀장(MASTER)은 본인이어도 다른 팀으로 옮길 수 있다. 옮기면 그 팀 역할이 되고 MASTER는 잠시 비어도 된다.
-  // 다음 서비스운영팀장 지정과 계정 삭제는 DB에서 직접 한다(2026-11-06 결정). 그래서 마지막 보유자 검사도 하지 않는다.
-  if (isTeamChanged && row.role !== 'MASTER') {
-    requireMovable(actor, row);
-    requireValidCombination(role, teamName);
-    guardLockout(
-      db,
-      actor,
-      new Map([[row.id, { row: { ...row, role, team_name: teamName }, overrides: {} }]]),
-    );
-  }
-  const usernameInput = optionalString(data, 'username');
-  if (usernameInput !== undefined && !usernameInput) {
-    throw badRequest('INCOMPLETE_CREDENTIALS', '아이디와 초기 비밀번호를 입력해 주세요.');
-  }
-  const nextUsername =
-    usernameInput !== undefined && usernameInput !== row.username ? usernameInput : null;
-  const nextPassword = optionalNewPassword(data, 'password') ?? null;
-  if (nextUsername !== null || nextPassword !== null) requireCredentialsEditable(actor, row);
-  if (nextUsername !== null) requireUnusedLoginUsername(db, nextUsername);
-
-  if (isTeamChanged) {
-    replaceOverrides(db, row.id, {}, actor.id);
-    updateAdmin(db, { id: row.id, role, team_name: teamName });
-  }
-  if (nextUsername !== null) updateAdminUsername(db, row.id, nextUsername);
-  if (nextPassword !== null) updateAdminPassword(db, row.id, nextPassword);
-}
-
-/** 탈동한 회원에게는 로그인할 수 있는 운영진 계정을 만들지 않는다(409). */
-function requireNotWithdrawn(db: Database, userId: string): void {
-  if (isWithdrawn(db, userId)) {
-    throw conflict('MEMBER_WITHDRAWN', '탈동한 동아리원은 운영진으로 지정할 수 없습니다.');
-  }
-}
-
-/**
- * 회원 한 명에 계정은 하나다(설계문서 2026-11-06판 1.2). 스터디장·ADV 팀장의 HOST 계정이 있는 회원은
- * 운영진 계정을 새로 만들 수 없어 409다.
- */
-function requireNoHostAccount(db: Database, userId: string): void {
-  const hasHost =
-    queryAll(db, "SELECT 1 FROM admin WHERE user_id = ? AND role = 'HOST'", [userId]).length > 0;
-  if (hasHost) {
-    throw conflict(
-      'DUPLICATE_MEMBER_ACCOUNT',
-      '이 회원은 스터디장·ADV 팀장 HOST 계정이 있어 운영진 계정을 따로 만들 수 없습니다.',
-    );
-  }
-}
-
-/** 운영진이 아닌 회원을 그 팀 운영진으로 정하고, 받은 아이디·비밀번호로 계정을 만든다. */
-function addOperator(
-  db: Database,
-  actor: AdminRow,
-  userId: string,
-  teamName: string,
-  data: Body,
-): void {
-  // 주소의 회원(:userId)이 없으면 다른 API처럼 404다.
-  if (!userExists(db, userId))
-    throw new ApiError(404, 'USER_NOT_FOUND', '동아리원 명단에 없는 회원입니다.');
-  requireNotWithdrawn(db, userId);
-  requireNoHostAccount(db, userId);
-  const role = roleForTeam(teamName);
-  requireValidCombination(role, teamName);
-  const { username, password } = readCredentials(db, data);
-  insertAdmin(db, {
-    user_id: userId,
-    username,
-    password,
-    role,
-    team_name: teamName,
-    created_by: actor.id,
-  });
-  syncOperatorRole(db, userId, true);
+function requireAccountRead(db: Database, accountId: string): AdminRow {
+  const actor = requireAny(
+    db,
+    'ADMIN_ACCOUNT_READ',
+    'HOST_ACCOUNT_READ',
+    'ADMIN_ACCOUNT_SELF_READ',
+  );
+  const target = findTarget(db, accountId);
+  const isAllowed =
+    (target.id === actor.id && hasPermission(db, actor, 'ADMIN_ACCOUNT_SELF_READ')) ||
+    (target.role === 'HOST'
+      ? hasPermission(db, actor, 'HOST_ACCOUNT_READ')
+      : hasPermission(db, actor, 'ADMIN_ACCOUNT_READ'));
+  if (!isAllowed) throw accessDenied('이 계정을 조회할 권한이 없습니다.');
+  return target;
 }
 
 /**
@@ -440,10 +359,12 @@ export const adminAccountRoutes: MockRoute[] = [
     method: 'GET',
     pattern: '/api/v1/admin/accounts',
     summary:
-      '운영진 계정 목록(생성일 순). 계정마다 기본 권한 세트·맡은 그룹·예외·유효 권한을 싣는다',
+      'ADMIN-01 운영진 계정 목록(HOST 제외). 팀 → 팀장 먼저 → 부문 → 이름 순. 권한 화면용 기본 권한 세트·맡은 그룹·예외·유효 권한을 더 싣는다',
     handler: ({ db }) => {
       requireAny(db, 'ADMIN_ACCOUNT_READ');
-      return listAdminRows(db).map((row) => toAdminAccount(db, row));
+      return listAdminRows(db)
+        .map((row) => toAdminAccount(db, row))
+        .sort(compareAccounts);
     },
   },
   {
@@ -459,92 +380,122 @@ export const adminAccountRoutes: MockRoute[] = [
   {
     method: 'GET',
     pattern: '/api/v1/admin/accounts/me',
-    summary: '로그인한 계정 정보와 유효 권한 목록. 화면은 이 목록으로 메뉴·버튼을 보이거나 숨긴다',
-    handler: ({ db }) => toAdminAccount(db, actorOf(db)),
+    summary:
+      'ADMIN-07 내 계정. admin_id, name, display_name, team_name, effective_permissions만 준다. 권한 검사 없음',
+    handler: ({ db }) => toMyAccount(db, actorOf(db)),
+  },
+  {
+    method: 'GET',
+    pattern: '/api/v1/admin/accounts/:accountId',
+    summary:
+      'ADMIN-03 계정 하나. 본인은 본인 계정 조회, 운영진 계정은 운영진 계정 조회, HOST 계정은 HOST 계정 조회 권한이 필요하다(없으면 403, 계정이 없으면 404 ADMIN_NOT_FOUND)',
+    handler: ({ db, params }) => toAdminAccount(db, requireAccountRead(db, params.accountId)),
   },
   {
     method: 'POST',
     pattern: '/api/v1/admin/accounts',
     summary:
-      '운영진 추가. 계정 주인은 회원(userId)으로 고르고, 아이디·초기 비밀번호는 필수다(없으면 400). 정해지지 않은 역할·부서 조합은 400, 같은 아이디·이미 운영진인 회원·탈동한 회원은 409',
+      'ADMIN-02 운영진 계정 만들기 { member_id, username, password, team_name, is_leader }. HOST 계정이 있는 회원은 username·password 없이 보내고, 그 HOST 계정을 운영진 계정으로 바꾼다. 회원 없음 404, ACTIVE 아님·이미 운영진·아이디 중복 409',
     handler: ({ db, body }) => {
       const actor = requireAny(db, 'ADMIN_ACCOUNT_CREATE_DELETE');
       const data = readBody(body);
-      const userId = requiredString(data, 'userId');
-      const role = oneOf(requiredString(data, 'role'), ADMIN_ROLES, 'role')!;
-      const teamName = teamNameOf(requiredString(data, 'teamName'));
-      if (!userExists(db, userId)) {
-        throw badRequest('USER_NOT_FOUND', '동아리원 명단에 없는 회원입니다.');
+      rejectUnknownFields(data, ['member_id', 'username', 'password', 'team_name', 'is_leader']);
+      const memberId = requiredString(data, 'member_id');
+      const teamName = operatorTeamOf(data.team_name);
+      const isLeader = optionalBoolean(data, 'is_leader');
+      if (isLeader === undefined) {
+        throw badRequest('INVALID_INPUT_VALUE', 'is_leader 값이 필요합니다.');
       }
-      requireNotWithdrawn(db, userId);
-      requireNoHostAccount(db, userId);
-      if (hasAdminAccount(db, userId)) {
-        throw conflict('DUPLICATE_ADMIN_USER', '이 회원은 이미 운영진 계정이 있습니다.');
+      // 백엔드는 @Pattern으로 보낸 아이디·비밀번호의 형식을 회원 조회보다 먼저 본다. null은 보내지 않은 것과 같다.
+      if (data.username != null) requiredUsername(data);
+      if (data.password != null) requiredNewPassword(data, 'password');
+      requireActiveMember(db, memberId);
+      const existing = accountOfMember(db, memberId);
+      if (existing && existing.role !== 'HOST') {
+        throw conflict('DUPLICATE_MEMBER_ACCOUNT', '이미 관리자 계정이 있는 회원입니다.');
       }
-      // 서비스운영팀장은 한 명뿐이고 이월은 DB에서 직접 바꾼다(백엔드 협의 2026-11-05).
-      if (role === 'MASTER') {
-        throw badRequest(
-          'MASTER_NOT_CREATABLE',
-          '서비스운영팀장(MASTER) 계정은 새로 만들 수 없습니다.',
-        );
+      const role = roleForTeam(teamName);
+      const isTeamLead = isLeader ? 1 : 0;
+      if (existing) {
+        // HOST 계정을 운영진 계정으로 바꾼다. 아이디·비밀번호는 그대로 두고, 권한 예외는 지워 새 팀 기본 권한으로 시작한다.
+        if (data.username != null || data.password != null) {
+          throw badRequest(
+            'INVALID_INPUT_VALUE',
+            'HOST 계정이 있는 회원은 아이디와 비밀번호를 보내지 않습니다.',
+          );
+        }
+        replaceOverrides(db, existing.id, {}, actor.id);
+        updateAdmin(db, { id: existing.id, role, team_name: teamName, is_team_lead: isTeamLead });
+        syncOperatorRole(db, memberId, true);
+        return { status: 201, data: { admin_id: existing.id } };
       }
-      const { username, password } = readCredentials(db, data);
-      requireValidCombination(role, teamName);
+      const username = requiredUsername(data);
+      const password = requiredNewPassword(data, 'password');
+      requireUnusedLoginUsername(db, username);
       const id = insertAdmin(db, {
-        user_id: userId,
+        user_id: memberId,
         username,
         password,
         role,
         team_name: teamName,
+        is_team_lead: isTeamLead,
         created_by: actor.id,
       });
-      syncOperatorRole(db, userId, true);
-      return toAdminAccount(db, findAdminRow(db, id)!);
+      syncOperatorRole(db, memberId, true);
+      return { status: 201, data: { admin_id: id } };
     },
   },
   {
     method: 'PATCH',
     pattern: '/api/v1/admin/accounts/:accountId',
     summary:
-      '역할·부서 수정(보낸 값만 바뀐다). 이름·기수·부문은 회원 정보에서 고친다. 본인 역할·부서 변경은 400, 역할·부서가 바뀌면 권한 예외를 모두 지운다',
+      'ADMIN-04 팀·팀장 여부 수정 { team_name?, is_leader? }. 본인 403 CANNOT_MODIFY_OWN_ROLE, MASTER·HOST 403. 팀을 바꾸면 is_leader도 필요하고, 권한 예외를 지운다',
     handler: ({ db, params, body }) => {
-      const { actor, isSelf, target } = requireAccountWrite(db, params.accountId);
-      // HOST 계정의 역할·부서는 팀장 지정으로만 정해진다. 운영진 역할로 바꾸면 계정 정리 대상에서 빠진다.
-      if (!isSelf && target.role === 'HOST') {
-        throw badRequest(
-          'HOST_ACCOUNT_NOT_EDITABLE',
-          'HOST 계정의 역할·부서는 바꿀 수 없습니다. 그룹 계정 관리에서 관리해 주세요.',
-        );
-      }
-
+      // 백엔드 AdminService.updateAccount와 같은 순서로 검사한다: 요청 값 → 본인 → 계정 있음 → 대상 역할 → 회원 상태.
+      const actor = requireAny(db, 'ADMIN_ACCOUNT_WRITE');
       const data = readBody(body);
-      const teamNameInput = optionalString(data, 'teamName');
-      const next: AdminRow = {
-        ...target,
-        role: oneOf(optionalString(data, 'role'), ADMIN_ROLES, 'role') ?? target.role,
-        team_name: teamNameInput === undefined ? target.team_name : teamNameOf(teamNameInput),
-      };
-      const isBaseChanged = next.role !== target.role || next.team_name !== target.team_name;
-      if (isSelf && isBaseChanged) {
-        throw badRequest(
+      rejectUnknownFields(data, ['team_name', 'is_leader']);
+      rejectNullFields(data, ['team_name', 'is_leader']);
+      const isLeader = optionalBoolean(data, 'is_leader');
+      if (data.team_name === undefined && isLeader === undefined) {
+        throw badRequest('INVALID_INPUT_VALUE', 'team_name이나 is_leader 중 하나는 보내야 합니다.');
+      }
+      const requestedTeam =
+        data.team_name === undefined ? undefined : operatorTeamOf(data.team_name);
+      // 본인 계정은 지금 값과 같은 값을 다시 보낸 것만 받는다.
+      const isOwnChange =
+        Number(params.accountId) === actor.id &&
+        ((requestedTeam ?? actor.team_name) !== actor.team_name ||
+          (isLeader ?? Boolean(actor.is_team_lead)) !== Boolean(actor.is_team_lead));
+      if (isOwnChange) {
+        throw new ApiError(
+          403,
           'CANNOT_MODIFY_OWN_ROLE',
-          '본인 계정의 역할·부서는 스스로 바꿀 수 없습니다.',
+          '본인 계정의 역할과 소속은 변경할 수 없습니다.',
         );
       }
-      // 바뀐 것이 없으면 저장하지 않는다(수정 시각·권한 예외를 그대로 둔다).
-      if (!isBaseChanged) return toAdminAccount(db, target);
-      // 운영진 지정(PUT /admin/operators)과 같이 MASTER는 옮길 수 없고, 다른 계정을 MASTER로 올릴 수도 없다.
-      if (target.role === 'MASTER' || next.role === 'MASTER') {
-        throw badRequest(
-          'CANNOT_MOVE_MASTER',
-          '서비스운영팀장(MASTER)의 역할·부서는 바꿀 수 없습니다.',
-        );
+      const target = findTarget(db, params.accountId);
+      if (target.role === 'MASTER') {
+        throw accessDenied('서비스운영팀장(MASTER) 계정의 팀과 팀장 여부는 바꿀 수 없습니다.');
       }
-      requireValidCombination(next.role, next.team_name);
-      guardLockout(db, actor, new Map([[target.id, { row: next, overrides: {} }]]));
-      replaceOverrides(db, target.id, {}, actor.id);
-      updateAdmin(db, next);
-      return toAdminAccount(db, findAdminRow(db, target.id)!);
+      if (target.role === 'HOST') {
+        throw accessDenied('HOST 계정은 운영진 계정 만들기로 운영진 계정으로 바꿔 주세요.');
+      }
+      requireActiveMember(db, target.user_id);
+      const teamName = requestedTeam ?? target.team_name;
+      const isTeamChanged = teamName !== target.team_name;
+      if (isTeamChanged && isLeader === undefined) {
+        throw badRequest('INVALID_INPUT_VALUE', '팀을 바꿀 때는 is_leader도 함께 보내야 합니다.');
+      }
+      // 팀이 바뀌면 역할·기본 권한이 바뀌므로 권한 예외를 지운다(실서버는 refresh token도 지워 다시 로그인하게 한다).
+      if (isTeamChanged) replaceOverrides(db, target.id, {}, actor.id);
+      updateAdmin(db, {
+        id: target.id,
+        role: isTeamChanged ? roleForTeam(teamName) : target.role,
+        team_name: teamName,
+        is_team_lead: isLeader === undefined ? target.is_team_lead : Number(isLeader),
+      });
+      return { admin_id: target.id };
     },
   },
   {
@@ -582,24 +533,17 @@ export const adminAccountRoutes: MockRoute[] = [
   {
     method: 'DELETE',
     pattern: '/api/v1/admin/accounts/:accountId',
-    summary:
-      '운영진 계정 삭제. 본인 계정과 "타 계정 정보 수정" 권한의 마지막 보유자는 지울 수 없다',
+    summary: 'ADMIN-05 계정 해지. 본인 계정도 지울 수 있다. 마지막 MASTER 계정은 400 LAST_MASTER',
     handler: ({ db, params }) => {
-      const actor = requireAny(db, 'ADMIN_ACCOUNT_CREATE_DELETE');
+      requireAny(db, 'ADMIN_ACCOUNT_CREATE_DELETE');
       const target = findTarget(db, params.accountId);
-      if (actor.id === target.id) {
-        throw badRequest('CANNOT_DELETE_SELF', '본인 계정은 삭제할 수 없습니다.');
+      const masterCount = listAdminRows(db).filter((row) => row.role === 'MASTER').length;
+      if (target.role === 'MASTER' && masterCount <= 1) {
+        throw badRequest('LAST_MASTER', '마지막 서비스운영팀장(MASTER) 계정은 삭제할 수 없습니다.');
       }
-      if (target.role === 'MASTER') {
-        throw badRequest(
-          'CANNOT_DELETE_MASTER',
-          '서비스운영팀장(MASTER) 계정은 삭제할 수 없습니다.',
-        );
-      }
-      guardLockout(db, actor, new Map([[target.id, { row: null }]]));
       deleteAdmin(db, target.id);
       syncOperatorRole(db, target.user_id, false);
-      return undefined;
+      return { status: 200, data: null };
     },
   },
   {
@@ -608,7 +552,7 @@ export const adminAccountRoutes: MockRoute[] = [
     summary: '권한 카탈로그: 권한 43개(묶음별), 기본 권한 세트 7개와 규칙, 운영진 팀 목록',
     handler: ({ db }) => {
       actorOf(db);
-      return catalogOf(db);
+      return catalogOf();
     },
   },
   {
@@ -646,44 +590,4 @@ export const adminAccountRoutes: MockRoute[] = [
     },
   },
   ...(MOCK_SESSION_SWITCH_ENABLED ? [mockSessionSwitchRoute] : []),
-  {
-    method: 'PUT',
-    pattern: '/api/v1/admin/operators/:userId',
-    summary:
-      '한 명의 운영진 지정(동아리원 명단). 운영진이 아닌 회원을 팀으로 정하면 아이디·초기 비밀번호가 필수이고(없으면 400, 겹치면 409, 탈동한 회원이면 409) 그 값으로 계정을 만든다. 이미 운영진이면 teamName이 다를 때 팀을 옮기고, username이 지금과 다르면 아이디를(빈 값 400, 겹치면 409), password를 보내면 비밀번호를 함께 바꾼다. null이면 운영진에서 뺀다(운영진 계정도 함께 삭제). isTeamLead를 보내면 팀장 표시를 바꾸고, 팀장으로 정하면 같은 팀의 다른 팀장은 팀원이 된다(대표진·차기대표진은 400 TEAM_HAS_NO_LEAD)',
-    handler: ({ db, params, body }) => {
-      const actor = requireAny(db, 'ADMIN_ACCOUNT_CREATE_DELETE');
-      const data = readBody(body);
-      const teamName = data.teamName === null ? null : teamNameOf(requiredString(data, 'teamName'));
-      const row = listAdminRows(db).find((admin) => admin.user_id === params.userId);
-      if (teamName === null) {
-        if (row) removeOperator(db, actor, row);
-        return undefined;
-      }
-      // 팀장 지정(협의 2026-11-05: 팀마다 0~1명). 대표진·차기대표진은 팀장을 두지 않는다.
-      const isTeamLead = optionalBoolean(data, 'isTeamLead');
-      if (isTeamLead === true && TEAMS_WITHOUT_LEAD.includes(teamName)) {
-        throw badRequest('TEAM_HAS_NO_LEAD', `${teamName}은 팀장을 두지 않습니다.`);
-      }
-      // 서비스운영팀장은 MASTER 계정이고 이월은 DB에서 직접 한다(협의 1-5). 다른 계정을 팀장으로 정하지 않는다.
-      // 일반 계정을 팀장으로 올리거나, MASTER의 팀장 표시를 끄는 것만 막는다(일반 계정의 false는 그대로 둔다).
-      const isMaster = row?.role === 'MASTER';
-      if (
-        teamName === SERVICE_OPERATIONS_TEAM &&
-        ((isTeamLead === true && !isMaster) || (isTeamLead === false && isMaster))
-      ) {
-        throw badRequest(
-          'SERVICE_TEAM_LEAD_FIXED',
-          '서비스운영팀의 팀장은 서비스운영팀장(MASTER) 계정으로 정해져 있습니다.',
-        );
-      }
-      if (!row) addOperator(db, actor, params.userId, teamName, data);
-      else updateOperator(db, actor, row, teamName, data);
-      if (isTeamLead !== undefined) {
-        const saved = listAdminRows(db).find((admin) => admin.user_id === params.userId);
-        if (saved) updateTeamLead(db, saved.id, isTeamLead);
-      }
-      return undefined;
-    },
-  },
 ];

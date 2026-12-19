@@ -1655,7 +1655,6 @@ UPDATE users SET club_status = 'WITHDRAWN' WHERE id IN (
   'u_27_07', 'u_28_14',
   'u_26_24', 'u_26_25', 'u_26_26', 'u_26_27', 'u_26_28', 'u_26_29', 'u_26_30'
 );
-UPDATE users SET club_role = 'PRESIDENT' WHERE id = 'u_27_01';
 
 -- ─────────────────────────── 운영진 계정·권한 ───────────────────────────
 -- 운영진 계정은 모두 회원(users)을 가리킨다. 이름·기수·부문은 users에서 읽는다.
@@ -1704,14 +1703,15 @@ INSERT INTO admin (id, user_id, username, password, role, team_name, created_by,
   (39, 'u_27_24', 'boaz_plan_5', 'Boaz!2026', 'TEAM', '기획팀', 1, '2026-07-04 18:00:00', '2026-07-04 18:00:00'),
   (40, 'u_27_25', 'boaz_plan_6', 'Boaz!2026', 'TEAM', '기획팀', 1, '2026-07-04 19:00:00', '2026-07-04 19:00:00');
 
--- 팀장: 팀마다 한 명. 서비스운영팀은 서비스운영팀장(1번)이다. 대표진에는 팀장을 두지 않는다.
+-- 팀장: 견본 데이터는 팀마다 한 명이다(서버는 팀장 수를 막지 않는다). 서비스운영팀은 서비스운영팀장(1번)이다. 대표진에는 팀장을 두지 않는다.
 UPDATE admin SET is_team_lead = 1 WHERE id IN (1, 4, 6, 7, 14, 24);
 
 
 -- 운영진 계정(admin 행)이 있는 회원은 동아리원 관리에서도 운영진 역할로 보이게 맞춘다.
--- 역할은 운영진 계정(HOST가 아닌 admin 행)이 있는지로만 정한다(그런 행 없이 OPERATOR인 회원을 두지 않는다). 대표(PRESIDENT)는 그대로 둔다.
+-- 역할은 운영진 계정(HOST가 아닌 admin 행)이 있는지로만 정한다(그런 행 없이 OPERATOR인 회원을 두지 않는다).
+-- 대표진인지는 회원 역할이 아니라 운영진 계정의 팀으로 정한다.
 UPDATE users SET club_role = 'OPERATOR'
- WHERE id IN (SELECT user_id FROM admin WHERE role <> 'HOST') AND club_role <> 'PRESIDENT';
+ WHERE id IN (SELECT user_id FROM admin WHERE role <> 'HOST');
 
 -- ─────────────────────────── HOST 계정 (mock 데이터) ───────────────────────────
 -- 스터디장·ADV 팀장의 HOST 계정. 운영진 계정과 같은 admin 표에 role = 'HOST'로 들어간다.
@@ -1744,9 +1744,9 @@ INSERT INTO audit_log (occurred_at, actor_admin_id, action, target_type, target_
   ('2026-09-12 18:20:05', 2, 'DECISION_CONFIRM', 'RECRUITMENT', '["recruit-28"]', NULL, NULL, '{"label":"28기 신입 모집","term":28}', '10.0.12.18'),
   ('2026-09-13 11:04:37', 2, 'PROMOTION', 'USER', '["u_28_01","u_28_02","u_28_03","u_28_04","u_28_05"]', NULL, NULL, '{"term":28,"applicationIds":["app-2801","app-2802","app-2803","app-2804","app-2805"]}', '10.0.12.18'),
   ('2026-09-20 09:30:00', 9, 'APPLICATION_DELETE', 'APPLICATION', '["recruit-28"]', NULL, NULL, '{"label":"28기 지원서 전체","term":28}', '10.0.12.31'),
-  ('2026-09-15 16:48:12', 1, 'ADMIN_ACCOUNT_CREATE', 'ADMIN', '["10"]', 'POST', '/api/v1/admin/accounts', '{"role":"TEAM","teamName":"운영지원팀","permissions":["ADMIN_ACCOUNT_SELF_WRITE","ATTENDANCE_BASE_WRITE","ATTENDANCE_BASE_READ","ATTENDANCE_ADV_WRITE","ATTENDANCE_ADV_READ","ATTENDANCE_STUDY_WRITE","ATTENDANCE_STUDY_READ","ATTENDANCE_EVENT_WRITE","ATTENDANCE_EVENT_READ","ATTENDANCE_SCORE_WRITE","ATTENDANCE_SCORE_READ","ATTENDANCE_ADV_ENTRY_WRITE","ATTENDANCE_ADV_ENTRY_READ","ATTENDANCE_STUDY_ENTRY_WRITE","ATTENDANCE_STUDY_ENTRY_READ","HOST_ACCOUNT_WRITE","HOST_ACCOUNT_READ","SCORE_RULE_WRITE","SCORE_RULE_READ","EVALUATION_OWN_TRACK_WRITE","FINAL_DECISION_READ"],"request":{"userId":"u_26_09","role":"TEAM","teamName":"운영지원팀","username":"boaz_ops_3","password":"(비공개)"}}', '10.0.12.7'),
+  ('2026-09-15 16:48:12', 1, 'ADMIN_ACCOUNT_CREATE', 'ADMIN', '["10"]', 'POST', '/api/v1/admin/accounts', '{"role":"TEAM","teamName":"운영지원팀","isLeader":false,"permissions":["ADMIN_ACCOUNT_SELF_WRITE","ATTENDANCE_BASE_WRITE","ATTENDANCE_BASE_READ","ATTENDANCE_ADV_WRITE","ATTENDANCE_ADV_READ","ATTENDANCE_STUDY_WRITE","ATTENDANCE_STUDY_READ","ATTENDANCE_EVENT_WRITE","ATTENDANCE_EVENT_READ","ATTENDANCE_SCORE_WRITE","ATTENDANCE_SCORE_READ","ATTENDANCE_ADV_ENTRY_WRITE","ATTENDANCE_ADV_ENTRY_READ","ATTENDANCE_STUDY_ENTRY_WRITE","ATTENDANCE_STUDY_ENTRY_READ","HOST_ACCOUNT_WRITE","HOST_ACCOUNT_READ","SCORE_RULE_WRITE","SCORE_RULE_READ","EVALUATION_OWN_TRACK_WRITE","FINAL_DECISION_READ"],"request":{"member_id":"u_26_09","username":"boaz_ops_3","password":"(비공개)","team_name":"운영지원팀","is_leader":false}}', '10.0.12.7'),
   ('2026-09-15 16:50:40', 1, 'PERMISSION_CHANGE', 'ADMIN', '["6"]', 'PUT', '/api/v1/admin/accounts/6/permissions', '{"added":["CONTENT_WRITE"],"request":{"permissions":["ADMIN_ACCOUNT_SELF_WRITE","CONTENT_WRITE","EVALUATION_OWN_TRACK_WRITE","FINAL_DECISION_READ"]}}', '10.0.12.7'),
-  ('2026-09-16 13:22:09', 5, 'ADMIN_PASSWORD_RESET', 'ADMIN', '["7"]', 'PATCH', '/api/v1/admin/accounts/7/password', '{"request":{"newPassword":"(비공개)"}}', '10.0.12.52'),
+  ('2026-09-16 13:22:09', 5, 'ADMIN_PASSWORD_RESET', 'ADMIN', '["7"]', 'PATCH', '/api/v1/admin/accounts/7/password', '{"request":{"new_password":"(비공개)"}}', '10.0.12.52'),
   ('2026-09-18 20:11:33', 4, 'TEAM_CREATE', 'TEAM', '["study_d"]', 'POST', '/api/v1/study-teams', '{"group":"STUDY","label":"LLM Agent & RAG 스터디","request":{"name":"(비공개)","track":"ANALYSIS","studyKind":"GENERAL","period":"학기","memberIds":["u_27_02","u_27_03","u_28_11","u_28_12"],"leaderId":"u_27_02"}}', '10.0.12.60'),
   ('2026-09-18 20:14:02', 4, 'TEAM_MEMBER_ADD', 'TEAM', '["study_d"]', 'POST', '/api/v1/study-teams/study_d/members', '{"group":"STUDY","userId":"u_27_05","label":"LLM Agent & RAG 스터디","request":{"userId":"u_27_05"}}', '10.0.12.60'),
   ('2026-09-19 10:02:51', 8, 'TEAM_CREATE', 'TEAM', '["study_e"]', 'POST', '/api/v1/study-teams', '{"group":"STUDY","label":"쿠버네티스 스터디","request":{"name":"(비공개)","track":"ENGINEERING","studyKind":"GENERAL","period":"방학","memberIds":["u_26_04","u_27_09","u_27_03","u_28_06","u_28_04"],"leaderId":"u_28_04"}}', '10.0.12.63'),
@@ -1758,7 +1758,7 @@ INSERT INTO audit_log (occurred_at, actor_admin_id, action, target_type, target_
   ('2026-09-30 09:58:16', 7, 'CONTENT_CREATE', 'CONTENT', '["faq-21"]', 'POST', '/api/v1/admin/faqs', '{"kind":"FAQ","label":"면접은 어떻게 진행되나요?","request":{"category":"RECRUITMENT","question":"면접은 어떻게 진행되나요?","answer":"서류 합격자를 대상으로 대면 면접을 진행합니다. 지원서 내용과 지원 트랙의 기초 지식을 바탕으로 20분 내외로 질의응답을 합니다. 일정은 서류 결과 발표 때 함께 안내합니다.","orderNum":3,"visible":true}}', '10.0.12.71'),
   ('2026-10-02 14:27:35', 6, 'CONTENT_DELETE', 'CONTENT', '["archive-87"]', 'DELETE', '/api/v1/admin/archiving/activities/archive-87', '{"kind":"ARCHIVE","label":"24기 시각화 프로젝트 사진","files":[{"name":"발표회_01.jpg","url":"https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800&auto=format&fit=crop&q=80"},{"name":"발표회_02.jpg","url":"https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?w=800&auto=format&fit=crop&q=80"}]}', '10.0.12.44'),
   ('2026-10-04 19:03:58', 5, 'MEMBER_UPDATE', 'USER', '["u_27_07"]', 'PATCH', '/api/v1/club-members/u_27_07', '{"fields":["status"],"request":{"status":"WITHDRAWN"}}', '10.0.12.52'),
-  ('2026-10-06 10:44:20', 1, 'OPERATOR_ASSIGN', 'USER', '["u_27_11"]', 'PUT', '/api/v1/admin/operators/u_27_11', '{"teamName":"운영지원팀","previousTeamName":null,"request":{"teamName":"운영지원팀"}}', '10.0.12.7'),
+  ('2026-10-06 10:44:20', 1, 'OPERATOR_ASSIGN', 'USER', '["u_27_11"]', NULL, NULL, '{"teamName":"운영지원팀","previousTeamName":null}', '10.0.12.7'),
   ('2026-10-08 22:15:47', 8, 'ATTENDANCE_EDIT', 'TEAM', '["study_e"]', 'PUT', '/api/v1/study-teams/study_e/weeks/5/attendance', '{"group":"STUDY","week":5,"label":"쿠버네티스 스터디","request":{"records":[{"memberId":"e1","subType":"","status":"present"},{"memberId":"e2","subType":"","status":"present"},{"memberId":"e3","subType":"","status":"late","memo":"20분 지각"},{"memberId":"e4","subType":"","status":"present"},{"memberId":"e5","subType":"","status":"present"}]}}', '10.0.12.63'),
   ('2026-10-11 13:09:30', 4, 'EVENT_CREATE', 'EVENT', '["event-27-mt"]', 'POST', '/api/v1/events', '{"label":"27기 MT","request":{"id":"event-27-mt","title":"27기 MT","status":"UPCOMING","date":"2026-11-07","startTime":"14:00","endTime":"22:00","location":"미정","description":"27기 MT","allowExternal":false,"checkinMethod":"MANUAL","checkinCode":"","customFields":[],"attendanceFormat":"GENERAL","targetTerms":[27],"targetTracks":[],"totalTargetCount":0,"internalAttendedCount":0,"externalAttendedCount":0,"createdAt":"2026-10-11"}}', '10.0.12.60'),
   ('2026-10-12 16:21:03', 7, 'CONTENT_CREATE', 'CONTENT', '["curriculum-27-adv"]', 'POST', '/api/v1/admin/curriculums', '{"kind":"CURRICULUM","label":"27기 ADV 커리큘럼","files":[{"name":"27기_ADV_커리큘럼.pdf","url":null}],"request":{"title":"27기 ADV 커리큘럼","term":27,"description":"27기 ADV 세션의 주차별 주제와 과제 안내","visible":true,"files":[{"name":"27기_ADV_커리큘럼.pdf","url":null}]}}', '10.0.12.71'),

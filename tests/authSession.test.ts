@@ -140,12 +140,14 @@ test('로그인: 운영진이 팀장이면 운영진 세션에도 맡은 그룹�
   assert.deepEqual(master.leaderTeamIds, ['study_a']);
 });
 
-test('로그인: 운영진 지정 때 정한 아이디·초기 비밀번호로 로그인된다', async () => {
+test('로그인: 계정 만들기 때 정한 아이디·초기 비밀번호로 로그인된다', async () => {
   const { call, login } = await setup();
-  call('PUT', '/api/v1/admin/operators/u_28_11', {
-    teamName: '기획팀',
+  call('POST', '/api/v1/admin/accounts', {
+    member_id: 'u_28_11',
     username: 'boaz_plan_7',
     password: 'Assigned!2027',
+    team_name: '기획팀',
+    is_leader: false,
   });
 
   const session = login('boaz_plan_7', 'Assigned!2027');
@@ -157,42 +159,17 @@ test('로그인: 운영진 지정 때 정한 아이디·초기 비밀번호로 �
   expectApiError(() => login('boaz_plan_7', 'Boaz!2026'), 401, 'INVALID_CREDENTIALS');
 });
 
-test('로그인: 이미 운영진의 비밀번호만 바꾸면 새 비밀번호로 로그인되고 옛 비밀번호는 401이다', async () => {
+test('로그인: HOST 계정을 운영진 계정으로 바꾸면 같은 아이디·비밀번호로 운영진 세션이 된다', async () => {
   const { call, login } = await setup();
-  call('PUT', `/api/v1/admin/operators/${PLANNER.userId}`, {
-    teamName: '기획팀',
-    password: 'Changed!2027',
+  call('POST', '/api/v1/admin/accounts', {
+    member_id: HOST_C.userId,
+    team_name: '디자인팀',
+    is_leader: false,
   });
-
-  const session = login(PLANNER.username, 'Changed!2027');
-  assert.equal(session.accountId, PLANNER.id);
-  assert.equal(session.teamName, '기획팀');
-  expectApiError(() => login(PLANNER.username, PLANNER.password), 401, 'INVALID_CREDENTIALS');
-});
-
-test('로그인: 이미 운영진의 팀·아이디·비밀번호를 함께 바꾸면 새 아이디·비밀번호로만 로그인된다', async () => {
-  const { call, login } = await setup();
-  call('PUT', `/api/v1/admin/operators/${PLANNER.userId}`, {
-    teamName: '디자인팀',
-    username: 'boaz_design_9',
-    password: 'Changed!2027',
-  });
-
-  const session = login('boaz_design_9', 'Changed!2027');
-  assert.equal(session.accountId, PLANNER.id);
+  const session = login(HOST_C.username, HOST_C.password);
+  assert.equal(session.kind, 'ADMIN');
+  assert.equal(session.accountId, HOST_C.id);
   assert.equal(session.teamName, '디자인팀');
-  expectApiError(() => login(PLANNER.username, PLANNER.password), 401, 'INVALID_CREDENTIALS');
-  expectApiError(() => login(PLANNER.username, 'Changed!2027'), 401, 'INVALID_CREDENTIALS');
-  expectApiError(() => login('boaz_design_9', PLANNER.password), 401, 'INVALID_CREDENTIALS');
-});
-
-test('로그인: 같은 팀·같은 아이디만 보내면 비밀번호는 그대로다', async () => {
-  const { call, login } = await setup();
-  call('PUT', `/api/v1/admin/operators/${PLANNER.userId}`, {
-    teamName: '기획팀',
-    username: PLANNER.username,
-  });
-  assert.equal(login(PLANNER.username, PLANNER.password).accountId, PLANNER.id);
 });
 
 test('로그인: 시드 35~40번 운영진도 받은 아이디와 Boaz!2026으로 로그인된다', async () => {
@@ -278,9 +255,9 @@ test('세션: HOST 세션은 /admin/accounts/me로 본인 계정을 보고, 운�
   const { call, login } = await setup();
   login(HOST_C.username, HOST_C.password);
 
-  const me = call<{ id: number; role: string }>('GET', '/api/v1/admin/accounts/me');
-  assert.equal(me.id, HOST_C.id);
-  assert.equal(me.role, 'HOST');
+  const me = call<{ admin_id: number; team_name: string }>('GET', '/api/v1/admin/accounts/me');
+  assert.equal(me.admin_id, HOST_C.id);
+  assert.equal(me.team_name, '그룹리더');
   expectApiError(() => call('GET', '/api/v1/admin/accounts'), 403);
 });
 
@@ -338,11 +315,11 @@ test('감사 기록 어디에도 비밀번호가 남지 않는다(로그인·계
   // 로그아웃 뒤에는 운영진 계정 API가 401이므로, 계정 작업은 서비스운영팀장으로 다시 로그인해서 한다.
   login('boaz_master', 'Boaz!2026');
   call('POST', '/api/v1/admin/accounts', {
-    userId: 'u_28_11',
+    member_id: 'u_28_11',
     username: 'boaz_new_1',
     password: 'Issued!2027',
-    role: 'TEAM',
-    teamName: '기획팀',
+    team_name: '기획팀',
+    is_leader: false,
   });
   call('PATCH', '/api/v1/admin/accounts/7/password', { new_password: 'Changed!2027' });
   // HOST 계정 발급(adv_t9 팀장 u_28_25는 계정이 없다)
@@ -351,24 +328,15 @@ test('감사 기록 어디에도 비밀번호가 남지 않는다(로그인·계
     username: 'host_adv_eng3',
     password: 'Hosted!2027',
   });
-  // 운영진 지정: 새 운영진(지정과 발급을 한 번에)
-  call('PUT', '/api/v1/admin/operators/u_28_12', {
-    teamName: '기획팀',
-    username: 'boaz_assign_1',
-    password: 'Assigned!2027',
-  });
-  // 이미 운영진의 팀·아이디·비밀번호 바꾸기
-  call('PUT', '/api/v1/admin/operators/u_28_12', {
-    teamName: '디자인팀',
-    username: 'boaz_assign_2',
-    password: 'Moved!2027',
-  });
   // 400으로 거절된 요청도 기록되면 비밀번호가 남으면 안 된다.
   expectApiError(
     () =>
-      call('PUT', '/api/v1/admin/operators/u_28_13', {
-        teamName: '기획팀',
+      call('POST', '/api/v1/admin/accounts', {
+        member_id: 'u_28_13',
+        username: 'BAD NAME',
         password: 'Assigned!2027',
+        team_name: '기획팀',
+        is_leader: false,
       }),
     400,
   );
@@ -392,20 +360,20 @@ test('운영진 계정을 발급하면 users.club_role이 OPERATOR, 삭제하면
        AND id NOT IN (SELECT user_id FROM admin) LIMIT 1`,
   )[0].id;
 
-  const created = call<{ id: number }>('POST', '/api/v1/admin/accounts', {
-    userId,
+  const created = call<{ data: { admin_id: number } }>('POST', '/api/v1/admin/accounts', {
+    member_id: userId,
     username: 'boaz_role_sync',
     password: 'Issued!2027',
-    role: 'TEAM',
-    teamName: '기획팀',
+    team_name: '기획팀',
+    is_leader: false,
   });
   assert.equal(clubRoleOf(db, userId), 'OPERATOR');
 
-  call('DELETE', `/api/v1/admin/accounts/${created.id}`);
+  call('DELETE', `/api/v1/admin/accounts/${created.data.admin_id}`);
   assert.equal(clubRoleOf(db, userId), 'MEMBER');
 });
 
-test('시드에는 운영진 명단(admin) 없이 OPERATOR인 회원이 없고, 운영진은 모두 OPERATOR·PRESIDENT다', async () => {
+test('시드에는 운영진 명단(admin) 없이 OPERATOR인 회원이 없고, 운영진은 모두 OPERATOR다', async () => {
   const { db } = await setup();
   const orphans = queryAll<{ id: string }>(
     db,
@@ -420,14 +388,17 @@ test('시드에는 운영진 명단(admin) 없이 OPERATOR인 회원이 없고, 
   assert.deepEqual(plainAdmins, []);
 });
 
-test('팀장이 다른 팀으로 옮기면 is_team_lead가 0이 된다', async () => {
+test('팀을 옮길 때 보낸 is_leader로 팀장 여부가 정해진다', async () => {
   const { db, call } = await setup();
   const isLead = () =>
     queryAll<{ v: number }>(db, 'SELECT is_team_lead AS v FROM admin WHERE id = ?', [PLANNER.id])[0]
       .v;
   assert.equal(isLead(), 1, '시드에서 6번은 기획팀 팀장이다');
 
-  call('PATCH', `/api/v1/admin/accounts/${PLANNER.id}`, { teamName: '디자인팀' });
+  call('PATCH', `/api/v1/admin/accounts/${PLANNER.id}`, {
+    team_name: '디자인팀',
+    is_leader: false,
+  });
 
   assert.equal(isLead(), 0);
 });
@@ -476,40 +447,25 @@ test('감사 로그 필터 API는 분류 전체를 순서대로 주고, 분류�
 
 // ── 운영진·HOST 아이디 중복(409 DUPLICATE_USERNAME) ──────────────────────
 
-test('운영진 지정(PUT operators)·추가(POST accounts)에 HOST 아이디를 쓰면 409 DUPLICATE_USERNAME', async () => {
+test('운영진 계정 만들기에 HOST 아이디를 쓰면 409 DUPLICATE_USERNAME', async () => {
   const { db, call } = await setup();
   const userId = queryAll<{ id: string }>(
     db,
-    "SELECT id FROM users WHERE club_status = 'ACTIVE' AND id NOT IN (SELECT user_id FROM admin) LIMIT 1",
+    "SELECT id FROM users WHERE club_status = 'ACTIVE' AND deleted_at IS NULL AND id NOT IN (SELECT user_id FROM admin) LIMIT 1",
   )[0].id;
-
-  expectApiError(
-    () =>
-      call('PUT', `/api/v1/admin/operators/${userId}`, {
-        teamName: '기획팀',
-        username: HOST_C.username,
-        password: 'Issued!2027',
-      }),
-    409,
-    'DUPLICATE_USERNAME',
-  );
-  assert.equal(
-    queryAll(db, 'SELECT id FROM admin WHERE user_id = ?', [userId]).length,
-    0,
-    '409이면 운영진이 되지 않아야 한다',
-  );
   expectApiError(
     () =>
       call('POST', '/api/v1/admin/accounts', {
-        userId,
+        member_id: userId,
         username: HOST_C.username,
         password: 'Issued!2027',
-        role: 'TEAM',
-        teamName: '기획팀',
+        team_name: '기획팀',
+        is_leader: false,
       }),
     409,
     'DUPLICATE_USERNAME',
   );
+  assert.equal(queryAll(db, 'SELECT id FROM admin WHERE user_id = ?', [userId]).length, 0);
 });
 
 test('HOST 계정 발급에 운영진 아이디나 다른 HOST 아이디를 쓰면 409 DUPLICATE_USERNAME', async () => {

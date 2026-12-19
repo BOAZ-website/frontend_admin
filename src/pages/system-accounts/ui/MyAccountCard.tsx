@@ -1,4 +1,8 @@
-import type { AdminAccount, PermissionCatalog } from '@/entities/admin-account/model/types';
+import type {
+  AdminAccount,
+  MyAccount,
+  PermissionCatalog,
+} from '@/entities/admin-account/model/types';
 import { trackLabelOf } from '@/entities/track/model/track';
 import { TABLE_BOX } from '@/shared/ui/table/tableStyles';
 
@@ -6,18 +10,22 @@ import { PermissionChips } from './PermissionChips';
 
 interface MyAccountCardProps {
   catalog: PermissionCatalog;
-  me: AdminAccount;
+  me: MyAccount;
+  /** 본인 계정 상세(ADMIN-03). 읽지 못했으면 null이고 부문·기수·아이디는 '-'로 둔다. */
+  detail: AdminAccount | null;
 }
 
+const UNKNOWN = '-';
+
 /**
- * 운영진 계정 목록 조회 권한이 없는 계정이 보는 본인 정보(GET /api/v1/admin/accounts/me).
+ * 운영진 계정 목록 조회 권한이 없는 계정이 보는 본인 정보. 이름·소속·권한은 /me, 부문·기수·역할·아이디는 상세(ADMIN-03)로 보인다.
  * 본인 비밀번호는 여기서 바꾸지 않고 화면 위 내 계정 창에서 바꾼다. 이름·기수·부문은 동아리원 관리에서 고친다.
  */
-export function MyAccountCard({ catalog, me }: MyAccountCardProps) {
+export function MyAccountCard({ catalog, me, detail }: MyAccountCardProps) {
   const items = [
-    { label: '소속', value: me.teamName },
-    { label: '부문', value: trackLabelOf(me.track, me.term) },
-    { label: '기수', value: `${me.term}기` },
+    { label: '소속', value: me.team_name },
+    { label: '부문', value: detail ? trackLabelOf(detail.track, detail.term) : UNKNOWN },
+    { label: '기수', value: detail ? `${detail.term}기` : UNKNOWN },
   ];
 
   return (
@@ -28,10 +36,10 @@ export function MyAccountCard({ catalog, me }: MyAccountCardProps) {
             id="my-account-name"
             className="flex items-baseline gap-2 text-base font-bold text-slate-900"
           >
-            <span>{me.name}</span>
-            <span className="text-xs font-normal text-slate-500">{me.role}</span>
+            <span>{me.display_name}</span>
+            {detail && <span className="text-xs font-normal text-slate-500">{detail.role}</span>}
           </h2>
-          <p className="mt-1 font-mono text-xs text-slate-500">{me.username}</p>
+          <p className="mt-1 font-mono text-xs text-slate-500">{detail?.username ?? UNKNOWN}</p>
         </div>
 
         <p className="text-xs text-slate-500">비밀번호는 화면 위 내 계정에서 바꿉니다.</p>
@@ -48,7 +56,7 @@ export function MyAccountCard({ catalog, me }: MyAccountCardProps) {
 
       <div className="mt-4 border-t border-slate-100 pt-4">
         <p className="mb-2 text-xs font-semibold text-slate-500">권한</p>
-        <PermissionChips catalog={catalog} effectivePermissions={me.effectivePermissions} />
+        <PermissionChips catalog={catalog} effectivePermissions={me.effective_permissions} />
       </div>
     </section>
   );

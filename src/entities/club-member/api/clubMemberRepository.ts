@@ -127,14 +127,14 @@ export function isWithdrawn(db: Database, userId: string): boolean {
 }
 
 /**
- * 운영진으로 정하거나 뺄 때 동아리원 역할을 맞춘다. 운영진이면 OPERATOR, 아니면 MEMBER다.
- * 대표(PRESIDENT)는 운영진 지정과 따로 정하므로 그대로 둔다.
+ * 운영진 계정을 만들거나 지울 때 동아리원 역할을 맞춘다. 운영진이면 OPERATOR, 아니면 MEMBER다.
+ * 대표진인지는 회원 역할이 아니라 운영진 계정의 팀(대표진)으로 정한다.
  */
 export function syncOperatorRole(db: Database, userId: string, isOperator: boolean): void {
   execute(
     db,
     `UPDATE users
-        SET club_role = CASE WHEN club_role = 'PRESIDENT' THEN 'PRESIDENT' ELSE ? END,
+        SET club_role = ?,
             updated_at = datetime('now')
       WHERE id = ?`,
     [isOperator ? 'OPERATOR' : 'MEMBER', userId],

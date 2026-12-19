@@ -30,6 +30,7 @@ import { isValidIsoDate } from '@/shared/lib/date';
 import { isTrack, TRACKS, type Track } from '@/entities/track/model/track';
 
 import { ApiError, type MockRoute } from '../router';
+import { requireAny } from './adminAccountRoutes';
 import { readBody, type Body } from '../validate';
 
 const STATUSES: readonly MemberStatusValue[] = [
@@ -188,8 +189,9 @@ export const memberRoutes: MockRoute[] = [
     method: 'GET',
     pattern: '/api/v1/admin/members/options',
     summary:
-      'MEM-05 운영진 계정 생성용 회원 선택지. 운영진 계정이 없는 활동기수 회원 전체를 기수 → 부문 → 이름 순으로. HOST 계정이 있으면 admin_id',
+      'MEM-05 운영진 계정 생성용 회원 선택지. 운영진 계정이 없는 활동기수 회원 전체를 기수 → 부문 → 이름 순으로. HOST 계정이 있으면 admin_id. 운영진 계정 생성·삭제 권한이 필요하다(없으면 403)',
     handler: ({ db }) => {
+      requireAny(db, 'ADMIN_ACCOUNT_CREATE_DELETE');
       const rows = queryAll<{
         id: string;
         name: string;
@@ -211,7 +213,7 @@ export const memberRoutes: MockRoute[] = [
         display_name: displayNameOfRow(row),
         term: row.term,
         track: row.track,
-        admin_id: row.admin_id === null ? null : String(row.admin_id),
+        admin_id: row.admin_id,
       }));
       return { status: 200, data };
     },

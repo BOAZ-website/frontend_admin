@@ -325,11 +325,11 @@ test('같은 날짜를 from·to로 주면 그날 기록만 나온다', async () 
 test('계정을 발급하면 누구에게 어떤 등급·팀·권한을 줬는지 상세에 남는다', async () => {
   const { call, latest, rowOf } = await setup();
   call('POST', '/api/v1/admin/accounts', {
-    userId: 'u_28_11',
+    member_id: 'u_28_11',
     username: 'boaz_pr_lead',
     password: 'Boaz!2027',
-    role: 'TEAM',
-    teamName: '홍보팀',
+    team_name: '기획팀',
+    is_leader: false,
   });
   const entry = latest();
   const { targetIds, detail } = rowOf(entry.id);
@@ -337,27 +337,27 @@ test('계정을 발급하면 누구에게 어떤 등급·팀·권한을 줬는�
   assert.equal(entry.action, 'ADMIN_ACCOUNT_CREATE');
   assert.equal(targetIds.length, 1);
   assert.equal(detail?.role, 'TEAM');
-  assert.equal(detail?.teamName, '홍보팀');
+  assert.equal(detail?.teamName, '기획팀');
   assert.ok(((detail?.permissions as string[] | undefined)?.length ?? 0) > 0);
   assert.ok(!JSON.stringify(entry.detail).includes('Boaz!2027'));
   assert.deepEqual(entry.api, { method: 'POST', path: '/api/v1/admin/accounts' });
   assert.deepEqual(entry.requestBody, {
-    userId: 'u_28_11',
+    member_id: 'u_28_11',
     username: 'boaz_pr_lead',
     password: '(비공개)',
-    role: 'TEAM',
-    teamName: '홍보팀',
+    team_name: '기획팀',
+    is_leader: false,
   });
 });
 
 test('권한을 바꾸면 더한 권한과 뺀 권한이 남는다', async () => {
   const { call, latest, rowOf } = await setup();
   const before = call<AdminAccount[]>('GET', '/api/v1/admin/accounts').find(
-    (account) => account.id === 6,
+    (account) => account.admin_id === 6,
   )!;
-  const removedKey = before.effectivePermissions.find((key) => key !== 'CONTENT_WRITE')!;
+  const removedKey = before.effective_permissions.find((key) => key !== 'CONTENT_WRITE')!;
   const next = [
-    ...before.effectivePermissions.filter((key) => key !== removedKey),
+    ...before.effective_permissions.filter((key) => key !== removedKey),
     'AUDIT_LOG_READ',
   ];
   call('PUT', '/api/v1/admin/accounts/6/permissions', { permissions: next });

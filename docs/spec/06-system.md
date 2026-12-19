@@ -178,7 +178,7 @@
 | `ADMIN_ACCOUNT_SELF_READ` | 본인 계정 정보 조회 | O O O O O O X | 내 계정 창의 이름·아이디·소속 영역은 이 권한이 있을 때만 보인다. 이름 아래 직함(서비스운영팀장, 기획팀 팀장, 그룹 리더)은 로그인 세션의 등급·팀으로 만들어 누구에게나 보임(`roleTitle.ts`) | `GET /api/v1/admin/accounts/me`(로그인한 계정이면 HOST 세션도 본인 정보를 받는다. `actorOf`만 확인) | `GET /accounts/me`는 권한 검사 없이 모든 계정이 조회(ADMIN-07). `GET /accounts/{id}`에서 본인 조회에 씀. 기본값 같음 |
 | `ADMIN_ACCOUNT_SELF_WRITE` | 본인 계정 정보 수정 / 비밀번호 변경 | O O O O O O O | 내 계정 창의 비밀번호 칸 | `PATCH /api/v1/admin/accounts/:id/password`(본인), `PATCH /api/v1/admin/accounts/:id`(본인) | 두 경로에 같은 권한(ADMIN-06·04). 기본값 같음 |
 | `ADMIN_ACCOUNT_WRITE` | 타 계정 정보 수정 / 비밀번호 변경 | O X X X X X X | 권한 관리 표의 비밀번호 재설정, HOST 계정 화면의 운영진 계정 재설정. 마지막 보유자와 본인에게서는 회수할 수 없음 | 같은 두 경로(다른 계정) | 같음. 기본값 같음 |
-| `ADMIN_ACCOUNT_CREATE_DELETE` | 운영진 계정 생성 / 삭제 | O X X X X X X | 권한 관리 "+ 계정" 버튼, 삭제 버튼 | `POST /api/v1/admin/accounts`, `DELETE /api/v1/admin/accounts/:id`, `PUT /api/v1/admin/operators/:userId` | `POST /accounts`(ADMIN-02), `DELETE /accounts/{id}`(ADMIN-05)에 같은 권한. `PUT /operators/{userId}`는 없음 |
+| `ADMIN_ACCOUNT_CREATE_DELETE` | 운영진 계정 생성 / 삭제 | O X X X X X X | 권한 관리 "+ 계정" 버튼, 삭제 버튼 | `POST /api/v1/admin/accounts`, `DELETE /api/v1/admin/accounts/:id`, `GET /api/v1/admin/members/options` | `POST /accounts`(ADMIN-02), `DELETE /accounts/{id}`(ADMIN-05), `GET /members/options`(MEM-05)에 같은 권한 |
 | `ADMIN_PERMISSION_WRITE` | 운영진 계정 권한 부여(커스텀) | O X X X X X X | 권한 창의 저장. 마지막 보유자와 본인에게서는 회수할 수 없음 | `PUT /api/v1/admin/accounts/:id/permissions` | 권한 이름과 기본값은 있음. 권한 저장 API는 없음 |
 | `PERMISSION_MANAGE_READ` | 권한 관리 조회 | O O O O O X X | 아직 판단에 쓰지 않음(카탈로그에만 있음) | 없음 | 없음 |
 | `PERMISSION_MANAGE_WRITE` | 권한 관리 CUD | O X X O X X X | 아직 판단에 쓰지 않음(카탈로그에만 있음) | 없음 | 없음 |
@@ -207,7 +207,6 @@ API는 하나다: `PATCH /api/v1/admin/accounts/{id}/password`(ADMIN-06). 경로
 | HOST 계정 API(`GET`·`POST /api/v1/hosts`) | 그룹 계정 관리 화면은 임시 API로만 동작 | 백엔드 HOST 계정 작업 때 |
 | 권한 관리 API(권한 카탈로그 `GET /api/v1/admin/permissions`, 계정별 권한 저장 `PUT /api/v1/admin/accounts/{id}/permissions`, 계정 보유자 목록 `GET /api/v1/admin/account-holders`) | 권한 창은 임시 API로만 동작 | SYS-PERM 실제 API 연동 때 |
 | `PERMISSION_MANAGE_READ`·`PERMISSION_MANAGE_WRITE` 권한 | 권한 표의 "권한 관리 조회·CUD" 행을 서버가 검사하지 않음 | 프론트도 아직 판단에 쓰지 않음. 쓰는 기준을 백엔드와 정함 |
-| 운영진 지정 `PUT /api/v1/admin/operators/{userId}` | 백엔드는 생성(`POST /accounts`)과 수정(`PATCH /accounts/{id}`, 비밀번호 제외)으로 나뉨 | SYS-ACC 실제 API 연동 때 백엔드 경로에 맞춤 |
 | ADMIN-07(`/accounts/me`) 응답의 등급(`role`)·아이디(`username`) | 내 계정 창이 보여 주는 값이 응답에 없음 | 백엔드에 추가 요청 |
 | HOST의 본인 계정 조회 제한 | 권한 표는 HOST의 본인 계정 정보 조회를 X로 두지만 ADMIN-07은 권한 없이 누구나 조회 | 화면에서만 숨김. 백엔드와 맞출지 확인 |
 

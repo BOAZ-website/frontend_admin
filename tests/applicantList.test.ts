@@ -120,10 +120,10 @@ test('개인 평가 필터는 판정으로 거르고, 미정은 평가하지 않
 });
 
 test('부문 지표는 다른 부문 평가 권한이 있으면 세 부문, 없으면 팀과 관계없이 자기 부문만 보여 준다', () => {
-  const account = (teamName: string, track: string, effectivePermissions: string[] = []) => ({
+  const account = (teamName: string, track: string, effective_permissions: string[] = []) => ({
     teamName,
     track,
-    effectivePermissions,
+    effective_permissions,
   });
   const all = ['ANALYSIS', 'VISUALIZATION', 'ENGINEERING'];
   assert.deepEqual(
@@ -137,11 +137,13 @@ test('부문 지표는 다른 부문 평가 권한이 있으면 세 부문, 없�
   assert.deepEqual(visibleTracksOf(account('대표진', 'ANALYSIS')), ['ANALYSIS']);
   assert.deepEqual(visibleTracksOf(account('기획팀', 'ENGINEERING')), ['ENGINEERING']);
   assert.deepEqual(visibleTracksOf(account('기획팀', '')), []);
+  // 본인 상세를 못 읽어 부문이 없어도 전체 부문 권한이면 세 부문을 모두 본다.
+  assert.deepEqual(visibleTracksOf(account('기획팀', '', ['EVALUATION_ALL_TRACK_WRITE'])), all);
   assert.deepEqual(visibleTracksOf(null), []);
 });
 
 test('계정 부문은 백엔드의 영어 코드와 임시 API의 한글 이름을 모두 받는다', () => {
-  const account = (track: string) => ({ teamName: '기획팀', track, effectivePermissions: [] });
+  const account = (track: string) => ({ teamName: '기획팀', track, effective_permissions: [] });
   assert.deepEqual(visibleTracksOf(account('VISUALIZATION')), ['VISUALIZATION']);
   assert.deepEqual(visibleTracksOf(account('VISUALIZATION')), ['VISUALIZATION']);
 });

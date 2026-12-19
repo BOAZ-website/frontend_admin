@@ -1,15 +1,28 @@
 /**
- * 한 명의 운영진 지정(PUT /api/v1/admin/operators/:userId). teamName이 null이면 운영진에서 뺀다.
- * 운영진이 아닌 회원을 팀으로 정할 때는 username·password가 필수다(그 값으로 계정을 만든다).
- * 이미 운영진이면 teamName이 다를 때 팀을 옮기고, username이 지금 아이디와 다르면 아이디를 바꾸며
- * (빈 값은 400, 다른 계정과 겹치면 409), password를 보내면 비밀번호를 바꾼다.
+ * 계정 만들기(POST /api/v1/admin/accounts, 백엔드 ADMIN-02). 필드 이름은 명세 그대로(snake_case)다.
+ * 계정이 없는 회원은 username·password가 필수이고, HOST 계정이 있는 회원(MEM-05의 admin_id가 있음)은 둘을 보내지 않는다.
+ * HOST 계정이 있으면 새 계정을 만들지 않고 그 계정을 운영진 계정으로 바꾼다.
  */
-export interface OperatorAssignRequest {
-  teamName: string | null;
+export interface AdminCreateRequest {
+  member_id: string;
   username?: string;
   password?: string;
-  /** 보내면 팀장 표시를 바꾼다. 팀장으로 정하면 같은 팀의 다른 팀장은 팀원이 된다. 대표진·차기대표진은 400. */
-  isTeamLead?: boolean;
+  team_name: string;
+  is_leader: boolean;
+}
+
+/** 계정 만들기 응답. HOST 계정을 바꿨으면 그 계정의 기존 id다. */
+export interface AdminCreateResponse {
+  admin_id: number;
+}
+
+/**
+ * 팀·팀장 여부 수정(PATCH /api/v1/admin/accounts/{id}, 백엔드 ADMIN-04). 하나 이상 보내고, 생략한 값은 유지한다.
+ * 팀을 실제로 바꿀 때는 is_leader도 함께 보낸다.
+ */
+export interface AdminUpdateRequest {
+  team_name?: string;
+  is_leader?: boolean;
 }
 
 /**

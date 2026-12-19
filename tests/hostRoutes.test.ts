@@ -318,14 +318,14 @@ test('비밀번호 초기화: 운영지원팀에게는 없는 계정도 운영�
   );
 });
 
-test('HOST 계정의 역할·부서는 계정 수정으로 바꿀 수 없다(400)', async () => {
+test('HOST 계정의 팀은 계정 수정으로 바꿀 수 없다(403 ACCESS_DENIED)', async () => {
   const { call, actAs } = await setup();
   actAs(MASTER_ID);
 
   expectApiError(
-    () => call('PATCH', '/api/v1/admin/accounts/101', { role: 'TEAM', teamName: '기획팀' }),
-    400,
-    'HOST_ACCOUNT_NOT_EDITABLE',
+    () => call('PATCH', '/api/v1/admin/accounts/101', { team_name: '기획팀', is_leader: false }),
+    403,
+    'ACCESS_DENIED',
   );
 });
 
@@ -341,19 +341,18 @@ test('비밀번호 초기화: 두 권한이 모두 없으면 HOST 계정도 403�
 
 // ── 회원 한 명에 계정 하나 ────────────────────────────────────────────
 
-test('HOST 계정이 있는 회원은 운영진으로 지정할 수 없다(409 DUPLICATE_MEMBER_ACCOUNT)', async () => {
-  const { call, actAs } = await setup();
+test('HOST 계정이 있는 회원에게 운영진 계정을 만들면 그 HOST 계정이 운영진 계정이 되어 계정은 하나다', async () => {
+  const { db, call, actAs } = await setup();
   actAs(MASTER_ID);
 
-  expectApiError(
-    () =>
-      call('PUT', '/api/v1/admin/operators/u_27_02', {
-        teamName: '기획팀',
-        username: 'boaz_plan_9',
-        password: 'Passw0rd!',
-      }),
-    409,
-    'DUPLICATE_MEMBER_ACCOUNT',
+  call('POST', '/api/v1/admin/accounts', {
+    member_id: 'u_27_02',
+    team_name: '기획팀',
+    is_leader: false,
+  });
+  assert.deepEqual(
+    db.exec("SELECT role, team_name FROM admin WHERE user_id = 'u_27_02'")[0].values,
+    [['TEAM', '기획팀']],
   );
 });
 
@@ -373,9 +372,10 @@ const plannerLeadingStudyA = (
   call('POST', '/api/v1/study-teams/study_a/members', { userId: PLANNER_USER });
   call('PATCH', '/api/v1/study-teams/study_a', { leaderId: PLANNER_USER });
   const permissionsOf = () =>
-    call<{ id: number; effectivePermissions: string[] }[]>('GET', '/api/v1/admin/accounts').find(
-      (account) => account.id === PLANNER_ID,
-    )?.effectivePermissions ?? [];
+    call<{ admin_id: number; effective_permissions: string[] }[]>(
+      'GET',
+      '/api/v1/admin/accounts',
+    ).find((account) => account.admin_id === PLANNER_ID)?.effective_permissions ?? [];
   const save = (keys: string[]) =>
     call('PUT', `/api/v1/admin/accounts/${PLANNER_ID}/permissions`, { permissions: keys });
   return { permissionsOf, save };
@@ -399,13 +399,13 @@ test('담당 그룹 권한 회수: 팀장 자리는 두고 출결 입력 권한�
 test('담당 그룹 권한 회수: 그룹을 맡지 않은 계정에 더해도 생기지 않는다', async () => {
   const { call, actAs } = await setup();
   actAs(MASTER_ID);
-  const planner = call<{ effectivePermissions: string[] }>(
+  const planner = call<{ effective_permissions: string[] }>(
     'PUT',
     `/api/v1/admin/accounts/${PLANNER_ID}/permissions`,
     { permissions: ['ADMIN_ACCOUNT_SELF_WRITE', 'ATTENDANCE_ADV_ENTRY_OWN_GROUP_WRITE'] },
   );
 
-  assert.ok(!planner.effectivePermissions.includes('ATTENDANCE_ADV_ENTRY_OWN_GROUP_WRITE'));
+  assert.ok(!planner.effective_permissions.includes('ATTENDANCE_ADV_ENTRY_OWN_GROUP_WRITE'));
 });
 
 test('담당 그룹 권한 회수: 팀장이 바뀐 뒤 다른 권한을 저장해도 회수는 남아, 다시 팀장이 되어도 빠져 있다', async () => {

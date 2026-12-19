@@ -57,19 +57,18 @@ function findMember(db: Database, memberId: string): ClubMember {
 }
 
 /**
- * 수정 요청의 역할. 대표(PRESIDENT)는 따로 정하므로 그대로 받는다.
- * 운영진(OPERATOR)인지는 운영진 계정(admin 행)이 정하므로, 그 밖의 값은 admin 행과 맞을 때만 받는다(아니면 400).
- * 운영진으로 정하거나 빼는 것은 운영진 지정 API(PUT /admin/operators/:userId)로 한다.
+ * 수정 요청의 역할. 운영진(OPERATOR)인지는 운영진 계정(admin 행)이 정하므로, admin 행과 맞을 때만 받는다(아니면 400).
+ * 운영진 계정은 계정 만들기(ADMIN-02)와 삭제(ADMIN-05)로 정한다.
  */
 function roleOf(db: Database, base: ClubMember, body: Body): ClubMemberRole {
   const requested = oneOf(optionalString(body, 'role'), CLUB_MEMBER_ROLES, 'role');
-  if (requested === undefined || requested === 'PRESIDENT') return requested ?? base.role;
+  if (requested === undefined) return base.role;
   const derived: ClubMemberRole = isOperator(db, base.id) ? 'OPERATOR' : 'MEMBER';
   if (requested !== derived) {
     throw new ApiError(
       400,
       'ROLE_FOLLOWS_OPERATOR',
-      '운영진 여부는 운영진 지정으로만 바꿀 수 있습니다.',
+      '운영진 여부는 권한 관리에서 운영진 계정을 만들거나 삭제해 바꿔 주세요.',
     );
   }
   return derived;
@@ -228,7 +227,7 @@ export const clubMemberRoutes: MockRoute[] = [
     method: 'PATCH',
     pattern: '/api/v1/club-members/:memberId',
     summary:
-      '동아리원 정보 수정(보낸 값만 바뀐다). 탈동으로 바꿀 때 운영진·HOST 계정이 있거나 현재 반기 팀장이면 409, role은 PRESIDENT이거나 운영진 계정 여부와 맞을 때만 받는다(아니면 400 ROLE_FOLLOWS_OPERATOR)',
+      '동아리원 정보 수정(보낸 값만 바뀐다). 탈동으로 바꿀 때 운영진·HOST 계정이 있거나 현재 반기 팀장이면 409, role은 운영진 계정 여부와 맞을 때만 받는다(아니면 400 ROLE_FOLLOWS_OPERATOR)',
     handler: ({ db, params, body }) => {
       const current = findMember(db, params.memberId);
       const member = applyMemberBody(db, current, readBody(body));

@@ -5,6 +5,7 @@
  */
 import type { Database } from 'sql.js';
 
+import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import { queryAll } from '@/shared/db/createDatabase';
 
 import type { AccountHolder, HostLogin, LeaderGroup } from '../model/types';
@@ -15,6 +16,7 @@ interface HostLoginRow extends Record<string, unknown> {
   user_id: string;
   username: string;
   holder_name: string;
+  holder_name_suffix: string | null;
   holder_term: number;
   holder_track: string;
 }
@@ -39,7 +41,7 @@ export function listAccountHolders(db: Database): AccountHolder[] {
   const hostRows = queryAll<HostLoginRow>(
     db,
     `SELECT a.id, a.user_id, a.username,
-            u.name AS holder_name, u.term AS holder_term, u.track AS holder_track
+            u.name AS holder_name, u.name_suffix AS holder_name_suffix, u.term AS holder_term, u.track AS holder_track
        FROM admin a JOIN users u ON u.id = a.user_id
       WHERE a.role = 'HOST'
       ORDER BY a.created_at, a.id`,
@@ -74,22 +76,22 @@ export function listAccountHolders(db: Database): AccountHolder[] {
     }));
 
   const fromAdmins: AccountHolder[] = admins.map((account) => ({
-    key: account.userId,
-    userId: account.userId,
-    name: account.name,
+    key: account.member_id,
+    userId: account.member_id,
+    name: account.display_name,
     term: account.term,
     track: account.track,
     adminAccount: account,
-    hostLogins: toLogins(hostsByKey.get(account.userId) ?? []),
-    leaderGroups: toGroups(account.userId),
+    hostLogins: toLogins(hostsByKey.get(account.member_id) ?? []),
+    leaderGroups: toGroups(account.member_id),
   }));
-  const adminUserIds = new Set(admins.map((account) => account.userId));
+  const adminUserIds = new Set(admins.map((account) => account.member_id));
   const hostOnly: AccountHolder[] = [...hostsByKey.entries()]
     .filter(([key]) => !adminUserIds.has(key))
     .map(([userId, rows]) => ({
       key: userId,
       userId,
-      name: rows[0].holder_name,
+      name: displayNameOf(rows[0].holder_name, rows[0].holder_name_suffix),
       term: rows[0].holder_term,
       track: rows[0].holder_track,
       adminAccount: null,

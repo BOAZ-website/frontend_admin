@@ -45,7 +45,7 @@ export function HolderProfileTable({ holder, operatorCell }: HolderProfileTableP
   const plainCells = [
     holder.term ? `${holder.term}기` : EMPTY,
     trackLabelOf(holder.track, holder.term) ?? EMPTY,
-    ...(operatorCell ? [] : [holder.adminAccount?.teamName ?? EMPTY]),
+    ...(operatorCell ? [] : [holder.adminAccount?.team_name ?? EMPTY]),
   ];
   const resize = useColumnResize({
     columnIds: COLUMNS.map((column) => column.label),

@@ -122,7 +122,7 @@ export function summarizeApplicants(
  * 없으면 팀과 관계없이 회원 부문(users.track)과 같은 부문 하나만 본다. 서버 목록 API와 같은 기준이다. 계정을 못 읽었으면 보여 주지 않는다.
  */
 export function visibleTracksOf(
-  account: Pick<AdminAccount, 'track' | 'effectivePermissions'> | null,
+  account: Pick<AdminAccount, 'track' | 'effective_permissions'> | null,
 ): TrackType[] {
   if (!account) return [];
   if (can(account, 'EVALUATION_ALL_TRACK_WRITE')) return [...TRACK_ORDER];

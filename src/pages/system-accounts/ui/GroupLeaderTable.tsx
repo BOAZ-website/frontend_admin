@@ -151,7 +151,7 @@ function HolderRows({
                 )}
               </td>
               <FadeTd rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER}`}>
-                {holder.adminAccount?.teamName ?? <span>{EMPTY}</span>}
+                {holder.adminAccount?.team_name ?? <span>{EMPTY}</span>}
               </FadeTd>
             </>
           )}

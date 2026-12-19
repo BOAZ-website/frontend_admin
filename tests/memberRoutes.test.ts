@@ -423,6 +423,13 @@ test('MEM-07은 상태와 관계없이 한 명을 MEM-01과 같은 모양으로 
 
 test('MEM-05는 운영진 계정이 없는 활동 회원만 기수 → 부문 → 이름 순으로 주고, HOST 계정이 있으면 admin_id를 준다', async () => {
   const { router, db } = await setup();
+  // MEM-05는 운영진 계정 생성·삭제 권한이 필요하다. 1번은 서비스운영팀장, 7번은 디자인팀(권한 없음)이다.
+  router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 7 });
+  assert.throws(
+    () => get(router, db, `${BASE}/options`),
+    (error: unknown) => error instanceof ApiError && error.status === 403,
+  );
+  router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   const options = get<MemberOptionItem[]>(router, db, `${BASE}/options`);
   const operators = new Set(
     queryAll<{ user_id: string }>(db, "SELECT user_id FROM admin WHERE role <> 'HOST'").map(
@@ -443,10 +450,7 @@ test('MEM-05는 운영진 계정이 없는 활동 회원만 기수 → 부문 �
   assert.ok(options.every((option) => !('phone' in option) && !('email' in option)));
   const activeHost = hosts.find((host) => options.some((o) => o.member_id === host.user_id));
   if (activeHost) {
-    assert.equal(
-      options.find((o) => o.member_id === activeHost.user_id)?.admin_id,
-      String(activeHost.id),
-    );
+    assert.equal(options.find((o) => o.member_id === activeHost.user_id)?.admin_id, activeHost.id);
   }
   options.slice(1).forEach((o, i) => assert.ok(options[i].term <= o.term));
 });

@@ -1,5 +1,5 @@
 import { can } from './can';
-import type { AdminAccount } from './types';
+import type { AdminAccount, MyAccount } from './types';
 
 /**
  * 이 계정의 비밀번호 재설정을 막는 이유. 막지 않으면 null. 권한 관리 화면과 HOST 계정 탭이 함께 쓴다.
@@ -10,11 +10,11 @@ import type { AdminAccount } from './types';
  * 내 권한(me)을 읽지 못했으면 막지 않는다. 최종 판정은 서버가 한다(R11-1).
  */
 export function passwordResetBlockReasonOf(
-  me: Pick<AdminAccount, 'id' | 'effectivePermissions'> | null,
-  account: Pick<AdminAccount, 'id' | 'role'>,
+  me: Pick<MyAccount, 'admin_id' | 'effective_permissions'> | null,
+  account: Pick<AdminAccount, 'admin_id' | 'role'>,
 ): string | null {
   if (!me) return null;
-  if (account.id === me.id) return '본인 비밀번호는 화면 위 내 계정에서 바꿔 주세요.';
+  if (account.admin_id === me.admin_id) return '본인 비밀번호는 화면 위 내 계정에서 바꿔 주세요.';
   if (account.role === 'MASTER') {
     return '서비스운영팀장(MASTER) 계정의 비밀번호는 본인만 바꿀 수 있습니다.';
   }

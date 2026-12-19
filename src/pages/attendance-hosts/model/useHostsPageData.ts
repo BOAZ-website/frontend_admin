@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { changeAdminPassword, fetchMyAccount } from '@/entities/admin-account/api/adminAccountApi';
-import type { AdminAccount } from '@/entities/admin-account/model/types';
+import type { MyAccount } from '@/entities/admin-account/model/types';
 import { fetchGroupLeaderAccounts, issueHostAccount } from '@/entities/host-account/api/hostApi';
 import type { HostIssueRequest } from '@/entities/host-account/model/dto';
 import type { GroupLeaderAccount } from '@/entities/host-account/model/types';
@@ -18,7 +18,7 @@ import type { UserProfile } from '@/entities/user/model/types';
 
 interface HostsPageSource {
   /** 로그인한 계정. 비밀번호 재설정 버튼을 권한으로 막는 데 쓴다. 읽지 못하면 null(서버가 판정). */
-  me: AdminAccount | null;
+  me: MyAccount | null;
   leaders: GroupLeaderAccount[];
   advTeams: TeamListItemDto[];
   studyTeams: TeamListItemDto[];
@@ -31,7 +31,7 @@ export interface HostsPageData {
   /** 읽기에 실패했을 때 이 화면의 데이터만 다시 읽는다(다른 화면 데이터는 건드리지 않음). */
   retry: () => void;
   /** 로그인한 계정. 읽지 못했으면 null. */
-  me: AdminAccount | null;
+  me: MyAccount | null;
   /** 진행 중인 그룹마다 현재 팀장과 그 계정(표의 행). */
   leaders: GroupLeaderAccount[];
   advTeams: StudyTeamInfo[];

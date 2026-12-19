@@ -44,5 +44,5 @@ export interface MemberOptionItem {
   display_name: string;
   term: number;
   track: Track;
-  admin_id: string | null;
+  admin_id: number | null;
 }
