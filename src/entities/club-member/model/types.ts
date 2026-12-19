@@ -9,6 +9,7 @@ export const CLUB_MEMBER_STATUS_LABELS = {
   COMPLETED: '수료기수',
   NOT_COMPLETED: '미수료',
   WITHDRAWN: '탈동',
+  EXPELLED: '제명',
 } as const;
 /** 활동 상태 코드. */
 export type ClubMemberStatus = keyof typeof CLUB_MEMBER_STATUS_LABELS;
@@ -60,12 +61,17 @@ export const CLUB_MEMBER_STATUSES: readonly ClubMemberStatus[] = [
   'COMPLETED',
   'NOT_COMPLETED',
   'WITHDRAWN',
+  'EXPELLED',
 ];
 
-/** 활동을 마치지 못하고 나간 상태(미수료·탈동). 탈동 명단에 함께 보이고, 기수 페이지·부문 명단에서는 빠진다. */
-export const LEFT_CLUB_STATUSES: readonly ClubMemberStatus[] = ['NOT_COMPLETED', 'WITHDRAWN'];
+/** 활동을 마치지 못하고 나간 상태(미수료, 탈동, 제명). 탈동 명단(MEM-06)에 함께 보이고, 기수 페이지·부문 명단에서는 빠진다. */
+export const LEFT_CLUB_STATUSES: readonly ClubMemberStatus[] = [
+  'NOT_COMPLETED',
+  'WITHDRAWN',
+  'EXPELLED',
+];
 
-/** 미수료·탈동처럼 활동을 마치지 못하고 나간 상태인지. */
+/** 미수료, 탈동, 제명처럼 활동을 마치지 못하고 나간 상태인지. */
 export const isLeftClubStatus = (status: ClubMemberStatus): boolean =>
   LEFT_CLUB_STATUSES.includes(status);
 
@@ -77,11 +83,15 @@ export const isIdentityLockedStatus = (status: ClubMemberStatus): boolean => sta
 export const CLUB_MEMBER_ROLES: readonly ClubMemberRole[] = ['MEMBER', 'OPERATOR', 'PRESIDENT'];
 
 /** 기수 하나씩 페이지로 나눠 읽는 활동 상태: 활동기수 목록(ACTIVE)·수료기수 목록(COMPLETED). */
-export type ClubMemberPagedStatus = Exclude<ClubMemberStatus, 'WITHDRAWN' | 'NOT_COMPLETED'>;
+export type ClubMemberPagedStatus = Exclude<
+  ClubMemberStatus,
+  'WITHDRAWN' | 'NOT_COMPLETED' | 'EXPELLED'
+>;
 export const CLUB_MEMBER_PAGED_STATUSES: readonly ClubMemberPagedStatus[] = ['ACTIVE', 'COMPLETED'];
 
 /**
- * GET /api/v1/club-members/by-term 의 조건. status·track 둘 다 선택이지만 둘 중 하나는 있어야 한다.
+ * 동아리원 관리 기수 페이지의 조건(MEM-01로 읽는다).
+ * status·track 둘 다 선택이지만 둘 중 하나는 있어야 한다.
  * - status만: 활동기수 목록(ACTIVE)·수료기수 목록(COMPLETED).
  * - track만: 그 부문 명단(활동·수료인 사람, 탈동은 빠진다).
  * - 둘 다: 두 조건을 모두 만족하는 사람.
@@ -92,7 +102,7 @@ export interface ClubMemberTermScope {
 }
 
 /**
- * GET /api/v1/club-members/by-term 응답. 한 페이지 = 한 기수.
+ * 동아리원 관리 기수 페이지. 한 페이지 = 한 기수.
  * 활동기수·수료기수 목록과 부문 명단이 함께 쓴다.
  */
 export interface ClubMemberTermPage {

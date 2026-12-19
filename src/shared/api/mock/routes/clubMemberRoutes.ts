@@ -13,21 +13,16 @@ import {
   insertClubMember,
   isOperator,
   listClubMembers,
-  listClubMembersByTerm,
-  listClubMemberTerms,
   nameSuffixOf,
   updateClubMember,
   deleteClubMember,
   hasActivityRecords,
 } from '@/entities/club-member/api/clubMemberRepository';
 import {
-  CLUB_MEMBER_PAGED_STATUSES,
   CLUB_MEMBER_ROLES,
   CLUB_MEMBER_STATUSES,
   type ClubMember,
   type ClubMemberRole,
-  type ClubMemberTermPage,
-  type ClubMemberTermScope,
   isIdentityLockedStatus,
 } from '@/entities/club-member/model/types';
 import {
@@ -49,7 +44,6 @@ import {
   oneOf,
   optionalNumber,
   optionalString,
-  parsePositiveInt,
   readBody,
   requiredString,
 } from '../validate';
@@ -206,23 +200,6 @@ function validateMember(member: ClubMember): void {
   }
 }
 
-/**
- * 활동기수·수료기수 목록과 부문 명단의 한 페이지(한 기수). status·track 중 하나는 있어야 한다.
- * status가 없으면 활동·수료인 사람(탈동 제외)이다. term이 없으면 조건에 맞는 가장 최근 기수를 준다.
- * 보낸 기수에 조건에 맞는 사람이 없어도 오류가 아니라 빈 페이지다(탈동 처리 직후 빈 페이지가 될 수 있다).
- */
-function termPageOf(db: Database, query: URLSearchParams): ClubMemberTermPage {
-  const status = oneOf(query.get('status') ?? undefined, CLUB_MEMBER_PAGED_STATUSES, 'status');
-  const track = oneOf(query.get('track') ?? undefined, TRACKS, 'track');
-  if (!status && !track) throw badRequest('status 또는 track 값이 필요합니다.');
-  const requestedTerm = parsePositiveInt(query.get('term'), 'term');
-  const scope: ClubMemberTermScope = { status, track };
-  const terms = listClubMemberTerms(db, scope);
-  const term = requestedTerm ?? terms[0] ?? null;
-  const members = term === null ? [] : listClubMembersByTerm(db, scope, term);
-  return { status: status ?? null, track: track ?? null, term, terms, members };
-}
-
 export const clubMemberRoutes: MockRoute[] = [
   {
     method: 'GET',
@@ -230,13 +207,6 @@ export const clubMemberRoutes: MockRoute[] = [
     summary:
       '동아리원 전체 목록(활동 상태 → 부문 → 이름 순, 탈동은 최신 기수부터). 검색·필터는 화면에서 하고, 화면은 정렬하지 않는다',
     handler: ({ db }) => listClubMembers(db),
-  },
-  {
-    method: 'GET',
-    pattern: '/api/v1/club-members/by-term',
-    summary:
-      '활동기수·수료기수 목록과 부문 명단을 기수 하나씩 읽는다(status·track 중 하나 필수, status 없으면 활동·수료, term 없으면 가장 최근 기수). 활동 상태 → 부문 → 이름 순',
-    handler: ({ db, query }) => termPageOf(db, query),
   },
   {
     method: 'POST',

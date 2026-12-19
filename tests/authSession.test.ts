@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import initSqlJs from 'sql.js';
 
-import type { ClubMember, ClubMemberTermPage } from '../src/entities/club-member/model/types';
+import type { ClubMember } from '../src/entities/club-member/model/types';
 import { AUDIT_CATEGORIES } from '../src/entities/audit-log/model/types';
 import { ApiError } from '../src/shared/api/apiError';
 import { recordWrite } from '../src/shared/api/mock/audit';
@@ -446,13 +446,6 @@ test('부문 정렬은 tracks.sort_order를 따른다(순서를 뒤집으면 엔
       (member, i) =>
         i === 0 || REVERSED.indexOf(members[i - 1].track) <= REVERSED.indexOf(member.track),
     );
-
-  const page = call<ClubMemberTermPage>(
-    'GET',
-    '/api/v1/club-members/by-term?status=ACTIVE&term=27',
-  );
-  assert.equal(page.members[0].track, 'ENGINEERING');
-  assert.ok(isTrackOrdered(page.members));
 
   const activeInAll = call<ClubMember[]>('GET', '/api/v1/club-members').filter(
     (member) => member.status === 'ACTIVE',

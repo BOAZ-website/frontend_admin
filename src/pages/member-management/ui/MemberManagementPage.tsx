@@ -25,7 +25,12 @@ import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 
 import { deleteClubMember } from '@/entities/club-member/api/clubMemberApi';
-import { createMember, updateMember } from '@/entities/club-member/api/memberApi';
+import {
+  createMember,
+  fetchClubMember,
+  fetchWithdrawnMembers,
+  updateMember,
+} from '@/entities/club-member/api/memberApi';
 import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import {
   withdrawBlockMessageOf,
@@ -40,7 +45,8 @@ import {
   type ClubMemberStatus,
   type ClubMemberTermPage,
 } from '@/entities/club-member/model/types';
-import { useClubMembers } from '@/entities/club-member/model/useClubMembers';
+import { useWithdrawnMembers } from '@/entities/club-member/model/useWithdrawnMembers';
+import { fetchUserTerms } from '@/entities/user/api/usersApi';
 import { useClubMemberTermPage } from '@/entities/club-member/model/useClubMemberTermPage';
 import { isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
@@ -96,8 +102,6 @@ const EMPTY_FILTER: ClubMemberFilter = {
 };
 /** 방금 운영진 팀이 바뀐 줄을 표시해 두는 시간. */
 const FRESH_BADGE_MS = 2500;
-/** 탈동 명단 한 쪽에 보이는 사람 수. 탈동 명단은 기수 페이지가 없어 전체 목록을 화면에서 쪽으로 나눈다. */
-const WITHDRAWN_PAGE_SIZE = 7;
 /**
  * 탈동 명단의 쪽 넘김 줄. 표가 길어도 패널 아래쪽에 붙어 보이게 한다.
  * 패널(SplitView)의 안쪽 여백(p-6, lg:p-7)만큼 바깥으로 넓혀 패널 아래 끝과 양옆에 딱 맞춘다.
@@ -122,6 +126,7 @@ const STATUS_TEXT: Record<ClubMemberStatus, string> = {
   COMPLETED: 'text-slate-500',
   NOT_COMPLETED: 'text-slate-500',
   WITHDRAWN: 'text-slate-500',
+  EXPELLED: 'text-slate-500',
 };
 
 const labelOptions = <T extends string>(labels: Record<T, string>) =>
@@ -143,8 +148,13 @@ const STATUS_OPTIONS = labelOptions(CLUB_MEMBER_STATUS_LABELS);
  * 탈동을 뺀 활동 상태 선택지(활동기수·수료). 부문 명단의 필터(탈동한 사람은 탈동 명단에만 있다)와
  * 추가·수정 팝업(탈동은 탈동 처리 버튼으로만 한다)에 쓴다.
  */
-/** 추가 창의 활동 상태 선택지. 처음부터 탈동으로 만들지 않는다(탈동은 정보 수정에서 바꾼다). */
-const CREATE_STATUS_OPTIONS = STATUS_OPTIONS.filter((option) => option.value !== 'WITHDRAWN');
+/** 추가 창의 활동 상태 선택지. 처음부터 탈동·제명으로 만들지 않는다(정보 수정에서 바꾼다). */
+const CREATE_STATUS_OPTIONS = STATUS_OPTIONS.filter(
+  (option) => option.value !== 'WITHDRAWN' && option.value !== 'EXPELLED',
+);
+/** 정보 수정에서 바꿀 때 확인을 받는 상태(탈동·제명). 운영진·현재 반기 팀장·HOST 계정이 있으면 서버가 409로 막는다. */
+const isRemovalStatus = (status: ClubMemberStatus): boolean =>
+  status === 'WITHDRAWN' || status === 'EXPELLED';
 /** 운영진 칸 글자: 운영진이면 그 팀 이름, 아니면 '-'. */
 const operatorLabelOf = (member: ClubMember): string => member.operatorTeam ?? '-';
 const TRACK_STATUS_OPTIONS = STATUS_OPTIONS.filter((option) => !isLeftClubStatus(option.value));
@@ -185,22 +195,35 @@ const STATUS_SHEET: Readonly<Record<ClubMember['status'], MemberSheet>> = {
   COMPLETED: 'completed',
   NOT_COMPLETED: 'withdrawn',
   WITHDRAWN: 'withdrawn',
+  EXPELLED: 'withdrawn',
 };
 
 export function MemberManagementPage() {
-  // 동아리원 목록은 API(임시 DB users 테이블)에서 읽고, 수정도 API로 한 뒤 다시 읽는다.
-  // 동아리원 등록은 이 화면이 아니라 서류 평가의 합격자 부원 등록으로 한다.
+  // 동아리원 목록은 회원 API(MEM-01, 탈동 명단은 MEM-06)에서 읽고, 수정도 API로 한 뒤 다시 읽는다.
   // terms(users 테이블의 기수 목록)는 기수 페이지가 없을 때 추가 팝업의 처음 기수로 쓴다.
-  const { members: loadedMembers, terms, error: loadError, reload } = useClubMembers();
-  const members = useMemo(() => loadedMembers ?? [], [loadedMembers]);
+  const [terms, setTerms] = useState<number[]>([]);
+  const [termsVersion, setTermsVersion] = useState(0);
+  useEffect(() => {
+    let isCancelled = false;
+    // 기수 목록을 못 읽으면 추가 팝업의 처음 기수만 1로 시작한다(표에는 영향이 없다).
+    fetchUserTerms()
+      .catch((): number[] => [])
+      .then((loaded) => {
+        if (!isCancelled) setTerms(loaded);
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [termsVersion]);
   const [filter, setFilter] = useState<ClubMemberFilter>(EMPTY_FILTER);
   /** 오른쪽에 연 명단(null이면 패널을 닫았다). 주소에 남겨 새로고침해도 같은 명단이 열린다. */
   const [sheet, setSheet] = useState<MemberSheet | null>(sheetOfHash);
   const sheetItem = MEMBER_SHEETS.find((item) => item.id === sheet) ?? null;
-  // 부문 명단에서는 부문이 모두 같아 부문 열을, 활동기수·수료기수·탈동 명단에서는 상태가 모두 같아
+  // 부문 명단에서는 부문이 모두 같아 부문 열을, 활동기수·수료기수 명단에서는 상태가 모두 같아
   // 활동 상태 열(과 필터)을 뺀다.
   const hasTrackColumn = sheetItem?.kind !== 'track';
-  const hasStatusColumn = sheetItem?.kind !== 'status';
+  // 탈동 명단은 탈동·미수료·제명이 섞여 있어 활동 상태 열을 둔다.
+  const hasStatusColumn = sheetItem?.kind !== 'status' || sheet === 'withdrawn';
   const isWithdrawnSheet = sheet === 'withdrawn';
   // 탈동하면 운영진에서도 빠지므로(운영진은 탈동 처리할 수 없다) 탈동 명단에는 운영진 열을 두지 않는다.
   const hasOperatorColumn = !isWithdrawnSheet;
@@ -216,6 +239,17 @@ export function MemberManagementPage() {
     error: pageError,
     reload: reloadPage,
   } = useClubMemberTermPage(termScope, pageTerm);
+  const {
+    data: withdrawnData,
+    error: withdrawnError,
+    reload: reloadWithdrawn,
+  } = useWithdrawnMembers(withdrawnPage, isWithdrawnSheet);
+  /** 저장·삭제 뒤 보고 있는 명단과 기수 목록을 다시 읽는다. */
+  const reload = () => {
+    reloadPage();
+    reloadWithdrawn();
+    setTermsVersion((value) => value + 1);
+  };
   /**
    * 화면에 보일 기수 페이지. 같은 명단 안에서 다른 기수를 읽는 동안에는 이전 기수 페이지를 그대로 두어
    * 표가 비거나 위에 안내가 끼어들어 화면이 튀지 않게 한다. 명단을 바꾼 직후의 이전 페이지는
@@ -249,28 +283,45 @@ export function MemberManagementPage() {
   /** 방금 운영진 팀이 바뀐 동아리원. 잠깐 줄 바탕을 칠한다. */
   const [freshBadgeIds, setFreshBadgeIds] = useState<ReadonlySet<string>>(() => new Set());
 
-  // 다른 화면에서 사람을 지정해 들어왔으면, 목록을 읽은 뒤 그 사람이 든 명단을 열고 필터를 풀어 행을 보여 준다.
-  const [pendingFocusId, setPendingFocusId] = useState(focusIdOfHash);
+  // 다른 화면에서 사람을 지정해 들어왔으면(MEM-07로 찾아) 그 사람이 든 명단을 열고 필터를 풀어 행을 보여 준다.
+  // 주소는 첫 렌더에서 읽어 둔다. 주소 맞추기 effect가 먼저 돌며 주소를 명단 주소로 바꾸기 때문이다.
+  const [initialFocusId] = useState(focusIdOfHash);
   const [scrollTargetId, setScrollTargetId] = useState<string | null>(null);
-  if (pendingFocusId !== null && loadedMembers) {
-    const target = loadedMembers.find((member) => member.id === pendingFocusId);
-    setPendingFocusId(null);
-    if (target) {
+  useEffect(() => {
+    const targetId = initialFocusId;
+    if (targetId === null) return undefined;
+    let isCancelled = false;
+    const focus = async () => {
+      const target = await fetchClubMember(targetId);
+      if (isCancelled) return;
+      // 탈동 명단(7명씩)이면 그 사람이 든 쪽을 앞에서부터 찾는다.
+      let page = 1;
+      if (isLeftClubStatus(target.status)) {
+        for (let next = 1; ; next += 1) {
+          const result = await fetchWithdrawnMembers(next);
+          if (isCancelled) return;
+          if (
+            result.members.some((member) => member.id === target.id) ||
+            next >= result.totalPages
+          ) {
+            page = next;
+            break;
+          }
+        }
+      }
       setSheet(STATUS_SHEET[target.status]);
       // 활동기수·수료기수면 그 사람의 기수 페이지를 연다(탈동 명단은 기수 페이지가 없어 이 값을 쓰지 않는다).
       setPageTerm(target.term);
-      // 탈동한 사람이면 탈동 명단에서 그 사람이 있는 쪽을 연다(표와 같은 순서로 거른 목록에서 찾는다).
-      if (target.status === 'WITHDRAWN') {
-        const index = filterClubMembers(loadedMembers, {
-          ...EMPTY_FILTER,
-          sheet: 'withdrawn',
-        }).findIndex((member) => member.id === target.id);
-        setWithdrawnPage(Math.floor(Math.max(index, 0) / WITHDRAWN_PAGE_SIZE) + 1);
-      }
+      setWithdrawnPage(page);
       setFilter(EMPTY_FILTER);
       setScrollTargetId(target.id);
-    }
-  }
+    };
+    // 없는 회원(404)이거나 읽지 못하면 지정 없이 처음 명단을 그대로 보여 준다(감사 로그의 지운 회원 등).
+    focus().catch(() => undefined);
+    return () => {
+      isCancelled = true;
+    };
+  }, [initialFocusId]);
 
   useEffect(() => {
     if (freshBadgeIds.size === 0) return undefined;
@@ -278,7 +329,7 @@ export function MemberManagementPage() {
     return () => window.clearTimeout(timer);
   }, [freshBadgeIds]);
 
-  // 기수 페이지가 있는 명단은 받은 기수 페이지 안에서, 탈동 명단은 전체 목록에서 화면이 거른다.
+  // 기수 페이지가 있는 명단은 받은 기수 페이지 안에서 거르고, 탈동 명단은 서버(MEM-06)가 나눠 준 그 쪽을 쓴다.
   const pageMembers = currentPage?.members;
   const filteredMembers = useMemo(
     () =>
@@ -288,8 +339,8 @@ export function MemberManagementPage() {
             term: 'ALL',
             sheet: sheet ?? undefined,
           })
-        : filterClubMembers(members, { ...filter, sheet: sheet ?? undefined }),
-    [filter, isPagedSheet, members, pageMembers, sheet],
+        : filterClubMembers(withdrawnData?.members ?? [], { ...filter, sheet: sheet ?? undefined }),
+    [filter, isPagedSheet, pageMembers, sheet, withdrawnData],
   );
 
   // 기수 페이지 명단은 기수를 따로 거르지 않으므로(term: 'ALL') 기수 선택은 조건으로 세지 않는다.
@@ -388,16 +439,18 @@ export function MemberManagementPage() {
       document.getElementById(`member-${firstInvalid}`)?.focus();
       return;
     }
-    // 탈동으로 바꾸는데 로그인 계정(운영진·HOST)이 있거나 현재 반기 팀장이면 이유와 먼저 할 일을 알리고 멈춘다(서버도 409).
-    if (editingMember && editingMember.status !== 'WITHDRAWN' && form.status === 'WITHDRAWN') {
+    // 탈동·제명으로 바꾸는데 운영진이면 이유와 먼저 할 일을 알리고 멈춘다. 현재 반기 팀장·HOST 계정은
+    // 회원 조회에 없어 저장할 때 서버가 409 문구로 알린다.
+    if (editingMember && editingMember.status !== form.status && isRemovalStatus(form.status)) {
       const shownName = displayNameOf(editingMember.name, editingMember.nameSuffix);
       const blockMessage = withdrawBlockMessageOf(shownName, withdrawBlocksOf(editingMember));
       if (blockMessage) {
         window.alert(blockMessage);
         return;
       }
-      const message = `${shownName}님을 탈동으로 바꿀까요?
-활동 상태만 탈동으로 바뀌고, 출결 기록과 팀 소속은 그대로 남습니다.`;
+      const label = CLUB_MEMBER_STATUS_LABELS[form.status];
+      const message = `${shownName}님을 ${label}(으)로 바꿀까요?
+활동 상태만 ${label}(으)로 바뀌고, 출결 기록과 팀 소속은 그대로 남습니다.`;
       if (!window.confirm(message)) return;
     }
     const request: ClubMemberForm = {
@@ -421,14 +474,12 @@ export function MemberManagementPage() {
       setHasSaved(true);
       closeModal();
       reload();
-      reloadPage();
     } catch (error) {
       alertApiError(error);
       // 다른 사람이 먼저 고쳤으면 수정 창을 닫고 최신 목록을 다시 읽는다.
       if (isApiError(error, { code: 'OPTIMISTIC_LOCK_CONFLICT' })) {
         closeModal();
         reload();
-        reloadPage();
       }
     } finally {
       setIsSaving(false);
@@ -453,7 +504,6 @@ export function MemberManagementPage() {
       await deleteClubMember(member.id);
       setHasSaved(true);
       reload();
-      reloadPage();
     } catch (error) {
       alertApiError(error);
     } finally {
@@ -461,31 +511,28 @@ export function MemberManagementPage() {
     }
   };
 
-  const loadStatus = loadError ? 'error' : loadedMembers ? 'ready' : 'loading';
-  /** 표의 상태. 기수 페이지가 있는 명단은 기수 페이지까지 읽어야 준비된다. */
-  const tableError = loadError ?? (isPagedSheet ? pageError : null);
-  const tableStatus = tableError
-    ? 'error'
-    : loadStatus === 'ready' && (!isPagedSheet || currentPage)
-      ? 'ready'
-      : 'loading';
+  /** 보고 있는 명단의 읽기 오류. */
+  const tableError = isPagedSheet ? pageError : isWithdrawnSheet ? withdrawnError : null;
+  /** 보고 있는 명단을 다 읽었는지. 탈동 명단은 고른 쪽을 받아야 다 읽은 것이다. */
+  const isSheetLoaded = isPagedSheet
+    ? currentPage !== null
+    : isWithdrawnSheet
+      ? withdrawnData?.page === withdrawnPage
+      : true;
+  /** 표의 상태. */
+  const tableStatus = tableError ? 'error' : isSheetLoaded ? 'ready' : 'loading';
+  /** 처음 한 번이라도 명단을 다 읽었는지. 처음 읽을 때만 위에 읽는 중 안내를 둔다. */
+  const [hasLoaded, setHasLoaded] = useState(false);
+  if (!hasLoaded && tableStatus === 'ready') setHasLoaded(true);
+  const loadStatus = hasLoaded ? 'ready' : 'loading';
   /** 탈동 명단의 쪽 수(사람이 없어도 1쪽). 다른 명단은 쪽으로 나누지 않는다. */
-  const withdrawnPageCount = Math.max(1, Math.ceil(filteredMembers.length / WITHDRAWN_PAGE_SIZE));
+  const withdrawnPageCount = Math.max(1, withdrawnData?.totalPages ?? 1);
   // 수정으로 보고 있던 마지막 쪽이 비면 남아 있는 마지막 쪽으로 맞춘다.
   if (isWithdrawnSheet && tableStatus === 'ready' && withdrawnPage > withdrawnPageCount) {
     setWithdrawnPage(withdrawnPageCount);
   }
-  /** 표에 그릴 행. 탈동 명단은 보고 있는 쪽의 사람만이다. */
-  const visibleMembers = useMemo(
-    () =>
-      isWithdrawnSheet
-        ? filteredMembers.slice(
-            (withdrawnPage - 1) * WITHDRAWN_PAGE_SIZE,
-            withdrawnPage * WITHDRAWN_PAGE_SIZE,
-          )
-        : filteredMembers,
-    [filteredMembers, isWithdrawnSheet, withdrawnPage],
-  );
+  /** 표에 그릴 행. 탈동 명단은 서버가 나눠 준 그 쪽의 사람이다. */
+  const visibleMembers = filteredMembers;
   /**
    * 마지막으로 표에 그린 행. 명단을 바꿔 새 기수 페이지를 읽는 동안 표 높이가 줄었다 늘며 화면이 튀지 않게,
    * 이 행을 흐리게 하고 누를 수 없게(inert) 한 채 잠깐 둔다. 새 페이지가 오면 바로 바꾼다.

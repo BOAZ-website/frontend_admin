@@ -2,7 +2,7 @@ import type { Database } from 'sql.js';
 
 import { execute, queryAll } from '@/shared/db/createDatabase';
 
-import { type ClubMember, type ClubMemberTermScope, LEFT_CLUB_STATUSES } from '../model/types';
+import { type ClubMember, LEFT_CLUB_STATUSES } from '../model/types';
 import type { NameSuffixResult, SameNameMember } from '../model/nameSuffix';
 
 /** 부문 순서(분석 → 시각화 → 엔지니어링)는 tracks.sort_order를 따른다. 표에 없는 부문은 맨 뒤다. */
@@ -45,53 +45,6 @@ export function listClubMembers(db: Database): ClubMember[] {
               CASE WHEN club_status IN (${LEFT_STATUS_SQL}) THEN -term ELSE 0 END,
               ${TRACK_ORDER},
               name, id`,
-  );
-}
-
-/**
- * 기수 페이지 조건(status·track)을 WHERE 조각과 바인딩 값으로 만든다. 값은 모두 ?로 넘긴다.
- * status가 없으면 활동·수료(ACTIVE·COMPLETED)만 고른다(탈동은 기수 페이지에 넣지 않는다).
- */
-function termScopeFilter(scope: ClubMemberTermScope): { sql: string; params: string[] } {
-  const statusFilter = scope.status
-    ? { sql: 'club_status = ?', params: [scope.status] }
-    : { sql: "club_status IN ('ACTIVE', 'COMPLETED')", params: [] };
-  if (!scope.track) return statusFilter;
-  return {
-    sql: `${statusFilter.sql} AND track = ?`,
-    params: [...statusFilter.params, scope.track],
-  };
-}
-
-/** 조건(status·track)에 맞는 사람이 있는 기수 목록. 큰 기수부터. */
-export function listClubMemberTerms(db: Database, scope: ClubMemberTermScope): number[] {
-  const filter = termScopeFilter(scope);
-  return queryAll<{ term: number }>(
-    db,
-    `SELECT DISTINCT term FROM users WHERE ${filter.sql} ORDER BY term DESC`,
-    filter.params,
-  ).map((row) => row.term);
-}
-
-/**
- * 한 기수에서 조건(status·track)에 맞는 동아리원.
- * 활동 상태(활동 → 수료) → 부문(분석 → 시각화 → 엔지니어링) → 이름 → id 순이다.
- * 그래서 status만 주면 부문 → 이름 순, track만 주면 활동 → 수료 → 이름 순이 된다.
- */
-export function listClubMembersByTerm(
-  db: Database,
-  scope: ClubMemberTermScope,
-  term: number,
-): ClubMember[] {
-  const filter = termScopeFilter(scope);
-  return queryAll<ClubMember & Record<string, unknown>>(
-    db,
-    `${SELECT_CLUB_MEMBERS}
-       AND ${filter.sql} AND term = ?
-     ORDER BY CASE club_status WHEN 'ACTIVE' THEN 0 WHEN 'COMPLETED' THEN 1 ELSE 2 END,
-              ${TRACK_ORDER},
-              name, id`,
-    [...filter.params, term],
   );
 }
 
@@ -188,11 +141,8 @@ export function syncOperatorRole(db: Database, userId: string, isOperator: boole
   );
 }
 
-/** 회원 행을 고친다. 제명(EXPELLED)은 명세 수정 API(MEM-03)만 쓰고, 화면 상태 목록에는 아직 없다(#169). */
-export function updateClubMember(
-  db: Database,
-  member: Omit<ClubMember, 'status'> & { status: ClubMember['status'] | 'EXPELLED' },
-): void {
+/** 회원 행을 고친다. */
+export function updateClubMember(db: Database, member: ClubMember): void {
   execute(
     db,
     `UPDATE users
