@@ -4,6 +4,7 @@
  */
 import type { Database } from 'sql.js';
 
+import { isFullAccessAccount } from '@/shared/api/mock/fullAccessAccount';
 import { groupStates } from '@/shared/api/mock/groupState';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 import { localDateTime } from '@/shared/lib/date';
@@ -116,9 +117,9 @@ export function toAdminAccount(db: Database, row: AdminRow): AdminAccount {
     baseSetKey: baseSetKeyOf(row.role, row.team_name),
     leadership,
     overrides,
-    effectivePermissions: PERMISSIONS.filter((p) => isEffectivelyAllowed(p, subject)).map(
-      (p) => p.key,
-    ),
+    effectivePermissions: PERMISSIONS.filter(
+      (p) => isFullAccessAccount(row) || isEffectivelyAllowed(p, subject),
+    ).map((p) => p.key),
   };
 }
 

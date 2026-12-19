@@ -51,6 +51,7 @@ import {
 } from '@/entities/admin-account/model/types';
 import { queryAll } from '@/shared/db/createDatabase';
 
+import { isFullAccessAccount } from '../fullAccessAccount';
 import { notFound } from '../queries';
 import { ApiError, type MockRoute } from '../router';
 import { currentSession, setSession } from '../session';
@@ -99,7 +100,10 @@ export const hasPermission = (
   overrides?: PermissionOverrides,
 ) => {
   const permission = PERMISSIONS.find((p) => p.key === key);
-  return permission ? isEffectivelyAllowed(permission, subjectOf(db, row, overrides)) : false;
+  if (!permission) return false;
+  return (
+    isFullAccessAccount(row) || isEffectivelyAllowed(permission, subjectOf(db, row, overrides))
+  );
 };
 
 /** 요청자가 권한 중 하나라도 가졌는지 확인하고 요청자를 돌려준다. 없으면 403. */
