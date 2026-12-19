@@ -46,7 +46,14 @@ function visibleRectOf(box: HTMLElement): Rect {
  * 막대는 상자에서 화면에 보이는 부분 안에만 그린다(바깥 상자에 가려진 부분 위로 넘치지 않는다).
  * 세로 막대 시작 위치는 scrollbarTopInsetProps와 표 머리 줄로 정한다(scrollbarGeometry.ts).
  */
-export function FloatingScrollbars() {
+interface FloatingScrollbarsProps {
+  /** 막대 층의 z. 앱 층보다 위에 뜨는 도구(개발용 패널)가 자기 막대를 자기 위에 그릴 때만 바꾼다. */
+  zIndex?: number;
+  /** 주면 이 선택자 안의 상자만 그린다. 앱 전체용(기본)은 모든 상자를 그린다. */
+  within?: string;
+}
+
+export function FloatingScrollbars({ zIndex = LAYER_Z, within }: FloatingScrollbarsProps = {}) {
   const layerRef = useRef<HTMLDivElement>(null);
   const clipRef = useRef<HTMLDivElement>(null);
   const yRef = useRef<HTMLDivElement>(null);
@@ -94,6 +101,7 @@ export function FloatingScrollbars() {
     const handleScroll = (event: Event) => {
       const target = event.target === document ? document.documentElement : event.target;
       if (!(target instanceof HTMLElement)) return;
+      if (within && !target.closest(within)) return;
       if (target.hasAttribute('data-hide-floating-scrollbar')) {
         boxRef.current = null;
         stopShowingScrollbar(layer);
@@ -108,7 +116,7 @@ export function FloatingScrollbars() {
       window.removeEventListener('scroll', handleScroll, { capture: true });
       stopShowingScrollbar(layer);
     };
-  }, []);
+  }, [within]);
 
   const startDrag = (axis: ScrollAxis) => (event: ReactPointerEvent<HTMLDivElement>) => {
     const box = boxRef.current;
@@ -121,7 +129,7 @@ export function FloatingScrollbars() {
       ref={layerRef}
       aria-hidden="true"
       className="group/scrollbar pointer-events-none fixed inset-0"
-      style={{ zIndex: LAYER_Z }}
+      style={{ zIndex }}
     >
       <div ref={clipRef} className="absolute overflow-hidden">
         <div

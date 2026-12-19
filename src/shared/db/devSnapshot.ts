@@ -3,8 +3,8 @@
  * 배포 빌드에는 들어가지 않는다. main.tsx가 shouldUseMockApi()일 때만 임시 API(mock/browser)와 개발용 패널(DevClockPanel)을
  * 동적으로 불러오고, 이 파일은 그 둘을 통해서만 불러온다.
  *
- * 저장본은 브라우저 IndexedDB에 한 개만 둔다. 열쇠(snapshotKeyOf)는 저장 형식 버전, 시작 상태(시나리오) ID,
- * 스키마·시드 SQL로 만든다. 셋 중 하나라도 바뀌면 이전 저장본을 버리고 새 시드로 시작한다.
+ * 저장본은 브라우저 IndexedDB에 시나리오(devScenarios.ts)마다 하나씩 둔다. 시나리오를 오가도 각자 바꾼 데이터가 남는다.
+ * 열쇠(snapshotKeyOf)는 저장 형식 버전, 시나리오 ID, 스키마·시드 SQL로 만든다. 하나라도 바뀌면 그 저장본을 버리고 새 시드로 시작한다.
  *
  * ponytail: 탭 여러 개가 같은 저장본에 쓰면 마지막에 쓴 탭이 이긴다. 개발 편의 기능이라 탭 간 잠금은 두지 않음.
  */
@@ -15,10 +15,11 @@ const DB_NAME = 'boaz_dev';
 const SNAPSHOT_FORMAT_VERSION = 1;
 /** IndexedDB 작업(읽기·저장·지우기)이 이만큼 넘게 걸리면 실패로 본다. 저장소가 응답하지 않아도 화면이 멈추지 않게. */
 const STORAGE_TIMEOUT_MS = 3000;
-/** 고른 시작 상태(시나리오) ID. 개발용 패널이 쓰고 devDatabase.ts가 읽는다. */
+/** 고른 시나리오 ID. 개발용 패널이 쓰고 devDatabase.ts가 읽는다. */
 export const DEV_SCENARIO_KEY = 'boaz_dev_scenario';
 const STORE = 'snapshot';
-const KEY = 'db';
+/** 시나리오별 저장본의 IndexedDB 열쇠. */
+const recordKeyOf = (scenarioId: string) => `db:${scenarioId}`;
 
 interface Snapshot {
   seedKey: string;
@@ -111,11 +112,14 @@ export function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
  */
 export type LoadedSnapshot = { bytes: Uint8Array | null; unreadable: boolean };
 
-/** 지금 시드에 맞는 저장본. 없거나 열쇠가 다르면 bytes가 null이다. */
-export async function loadDevSnapshot(seedKey: string): Promise<LoadedSnapshot> {
+/** 그 시나리오의 지금 시드에 맞는 저장본. 없거나 열쇠가 다르면 bytes가 null이다. */
+export async function loadDevSnapshot(
+  scenarioId: string,
+  seedKey: string,
+): Promise<LoadedSnapshot> {
   try {
     const snapshot = await withTimeout(
-      run('readonly', (store) => store.get(KEY)),
+      run('readonly', (store) => store.get(recordKeyOf(scenarioId))),
       STORAGE_TIMEOUT_MS,
     );
     return { bytes: bytesFor(snapshot, seedKey), unreadable: false };
@@ -142,24 +146,28 @@ function enqueue<T>(work: () => Promise<T>): Promise<T> {
 /** 지우는 중이면 true. 그 사이 들어온 저장은 버린다(지운 저장본이 새로고침 전에 되살아나지 않게). 지우기에 실패하면 되돌린다. */
 let clearing = false;
 
-export function saveDevSnapshot(seedKey: string, bytes: Uint8Array): Promise<void> {
+export function saveDevSnapshot(
+  scenarioId: string,
+  seedKey: string,
+  bytes: Uint8Array,
+): Promise<void> {
   const snapshot: Snapshot = { seedKey, bytes };
   return enqueue(async () => {
     if (clearing) return;
     await withTimeout(
-      run('readwrite', (store) => store.put(snapshot, KEY)),
+      run('readwrite', (store) => store.put(snapshot, recordKeyOf(scenarioId))),
       STORAGE_TIMEOUT_MS,
     );
   });
 }
 
-/** 저장본을 지운다. 먼저 줄에 선 저장이 모두 끝난 뒤 지운다. 성공하면 호출한 쪽이 새로고침한다. */
-export async function clearDevSnapshot(): Promise<void> {
+/** 그 시나리오의 저장본을 지운다. 먼저 줄에 선 저장이 모두 끝난 뒤 지운다. 성공하면 호출한 쪽이 새로고침한다. */
+export async function clearDevSnapshot(scenarioId: string): Promise<void> {
   clearing = true;
   try {
     await enqueue(() =>
       withTimeout(
-        run('readwrite', (store) => store.delete(KEY)),
+        run('readwrite', (store) => store.delete(recordKeyOf(scenarioId))),
         STORAGE_TIMEOUT_MS,
       ),
     );
@@ -167,4 +175,20 @@ export async function clearDevSnapshot(): Promise<void> {
     clearing = false;
     throw error;
   }
+}
+
+/** 시나리오별로 나누기 전(한 개만 두던 때)의 저장본 열쇠. */
+const LEGACY_KEY = 'db';
+
+/** 예전 저장본을 지운다. 실패해도 동작에는 영향이 없어 오류를 삼킨다. */
+export function removeLegacySnapshot(): Promise<void> {
+  return enqueue(() =>
+    withTimeout(
+      run('readwrite', (store) => store.delete(LEGACY_KEY)),
+      STORAGE_TIMEOUT_MS,
+    ),
+  ).then(
+    () => undefined,
+    () => undefined,
+  );
 }
