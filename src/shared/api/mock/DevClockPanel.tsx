@@ -23,7 +23,7 @@ const STORAGE_BLOCKED =
 /**
  * 개발 모드(임시 API)에서 업무상 오늘과 임시 DB 시작 상태를 바꾸는 작은 패널. main.tsx의 임시 API 분기에서만 불러온다.
  * 기준 날짜만 바꾸면 임시 DB는 그대로 두고 새로고침한다(반기를 넘긴 뒤 날짜를 옮겨 다음 반기를 시험할 때 씀).
- * 시작 상태를 고르거나 초기화하면 임시 DB 저장본을 지우고 새로고침한다(시드 상태로 다시 만들어짐).
+ * 시작 상태를 고르면 임시 DB 저장본을 지우고 새로고침한다(시드 상태로 다시 만들어짐). "해제"는 기준 날짜만 지우고 임시 DB는 그대로 둔다.
  */
 export default function DevClockPanel() {
   const saved = devTodayOverride();
@@ -41,21 +41,20 @@ export default function DevClockPanel() {
   }
 
   async function restart(id: string, date: string | null) {
-    const saved =
-      (date ? writeStorage(DEV_TODAY_KEY, date) : removeStorage(DEV_TODAY_KEY)) &&
-      writeStorage(DEV_SCENARIO_KEY, id);
-    if (!saved) {
-      window.alert(STORAGE_BLOCKED);
-      return;
-    }
+    // 저장본을 먼저 지운다. 지우기에 실패하면 날짜·시작 상태도 바꾸지 않아 지금 DB와 날짜가 어긋나지 않는다.
     try {
       await clearDevSnapshot();
     } catch (error) {
       window.alert(
-        `임시 DB 저장본을 지우지 못했습니다.\n${error instanceof Error ? error.message : String(error)}`,
+        `임시 DB 저장본을 지우지 못했습니다. 기준 날짜와 시작 상태도 바꾸지 않았습니다.\n${error instanceof Error ? error.message : String(error)}`,
       );
       return;
     }
+    const saved =
+      (date ? writeStorage(DEV_TODAY_KEY, date) : removeStorage(DEV_TODAY_KEY)) &&
+      writeStorage(DEV_SCENARIO_KEY, id);
+    // 저장본은 이미 지웠으므로 날짜를 저장하지 못해도 새로고침해 시드로 다시 시작한다.
+    if (!saved) window.alert(`${STORAGE_BLOCKED}\n임시 DB는 처음 상태로 다시 시작합니다.`);
     window.location.reload();
   }
 

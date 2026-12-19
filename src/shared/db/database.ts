@@ -21,7 +21,8 @@ let databasePromise: Promise<Database> | null = null;
  * 개발 모드(IS_DEV_ACCOUNTS_ENABLED, src/shared/config/devAccounts.ts)에서는 devDatabase.ts가 연다.
  * - 브라우저에 저장본이 있으면 그 상태로 열어 새로고침해도 진행 상태가 남는다(devSnapshot.ts).
  * - 저장본이 없으면 시드에 db/seed-dev.sql(개발용 계정·반기 예시)을 더해 만든다.
- * - 배포 빌드에서는 개발용 시드와 저장본을 쓰지 않고, 새로고침하면 시드 상태로 다시 만든다.
+ * - IS_DEV_ACCOUNTS_ENABLED가 false이면 개발용 시드와 저장본 없이 매번 시드로 만든다(임시 API가 개발 모드에서만 켜지므로
+ *   브라우저에서는 이 분기를 타지 않고, 테스트 등에서만 쓴다).
  */
 export function getDatabase(): Promise<Database> {
   if (!databasePromise) {
