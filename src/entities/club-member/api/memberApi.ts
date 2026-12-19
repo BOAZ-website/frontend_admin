@@ -1,4 +1,4 @@
-/** 백엔드 회원 API(MEM-01 목록, MEM-02 등록, MEM-03 수정, MEM-05 계정 생성용 선택지, MEM-06 탈동 목록, MEM-07 한 명) 호출. 응답 포장({ status, data })을 벗기고 화면 모양으로 바꾼다. */
+/** 백엔드 회원 API(MEM-01 목록, MEM-02 등록, MEM-03 수정, MEM-04 삭제, MEM-05 계정 생성용 선택지, MEM-06 탈동 목록, MEM-07 한 명, MEM-08 기수 수료) 호출. 응답 포장({ status, data })을 벗기고 화면 모양으로 바꾼다. */
 import type { ApiEnvelope, MemberStatusValue } from '@/entities/cohort/model/seasonDto';
 import { api, withQuery } from '@/shared/api/client';
 import type { Track } from '@/entities/track/model/track';
@@ -123,4 +123,24 @@ export async function updateMember(
 export async function fetchMemberOptions(): Promise<MemberOptionItem[]> {
   const { data } = await api.get<ApiEnvelope<MemberOptionItem[]>>('/api/v1/admin/members/options');
   return data;
+}
+
+/**
+ * 잘못 등록한 회원 삭제(MEM-04, soft delete). 반기 등록이 있으면 409 MEMBER_HAS_ENROLLMENTS,
+ * 관리자 계정을 가진 적이 있으면 409 MEMBER_HAS_ADMIN_REFERENCES다. 탈동은 수정(MEM-03)의 활동 상태로 한다.
+ */
+export async function deleteMember(memberId: string): Promise<void> {
+  await api.delete(`/api/v1/admin/members/${encodeURIComponent(memberId)}`);
+}
+
+/**
+ * 기수 일괄 수료(MEM-08). 그 기수의 활동 회원을 모두 수료로 바꾸고 바꾼 인원을 돌려준다.
+ * 대상이 없으면 409 MEMBER_NO_ACTIVE_IN_TERM, 운영진 계정 보유자가 있으면 409 MEMBER_HAS_OPERATOR_ADMIN이다.
+ */
+export async function completeTerm(term: number): Promise<number> {
+  const { data } = await api.post<ApiEnvelope<{ term: number; completed_count: number }>>(
+    '/api/v1/admin/members/completion',
+    { term },
+  );
+  return data.completed_count;
 }

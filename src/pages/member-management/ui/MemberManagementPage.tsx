@@ -1,16 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Pencil } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
-import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { Pagination } from '@/shared/ui/Pagination';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
-import { FormDialog } from '@/shared/ui/FormDialog';
+import { todayKst } from '@/shared/lib/clock';
+import { DatePickerField } from '@/shared/ui/DatePickerField';
+import { Dialog } from '@/shared/ui/dialog/Dialog';
+import { EditDialogFooter } from '@/shared/ui/dialog/EditDialogFooter';
+import { FormField } from '@/shared/ui/field/FormField';
 import { SplitListItem, SplitView } from '@/shared/ui/SplitView';
 import {
+  EDIT_FIELD_LABEL,
+  EDIT_SELECT_BUTTON,
   FIELD_INPUT,
-  FIELD_LABEL,
   FIELD_READONLY,
   LIST_SECTION_TITLE,
 } from '@/shared/ui/systemStyles';
@@ -24,11 +28,11 @@ import { ResizableTh } from '@/shared/ui/table/ResizableTh';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 
-import { deleteClubMember } from '@/entities/club-member/api/clubMemberApi';
 import {
   createMember,
   fetchClubMember,
   fetchWithdrawnMembers,
+  deleteMember,
   updateMember,
 } from '@/entities/club-member/api/memberApi';
 import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
@@ -56,7 +60,6 @@ import {
   validateEmail,
   validatePhone,
 } from '@/shared/lib/inputFormat';
-import { FieldError } from '@/shared/ui/field/FieldError';
 import {
   TRACKS,
   type Track,
@@ -73,9 +76,10 @@ import {
   type MemberSheetItem,
   termScopeOfSheet,
 } from '../model/memberManagement';
+import { TermCompletionDialog } from './TermCompletionDialog';
 
 /** 저장할 때 검사하는 칸. 위에서 아래 순서이고, 틀린 첫 칸으로 포커스를 옮긴다(칸 id는 member-<이름>). */
-const MEMBER_FORM_FIELDS = ['name', 'term', 'email', 'phone'] as const;
+const MEMBER_FORM_FIELDS = ['name', 'term', 'email', 'phone', 'birthDate'] as const;
 type MemberFormField = (typeof MEMBER_FORM_FIELDS)[number];
 type FormErrors = Partial<Record<MemberFormField, string>>;
 
@@ -112,13 +116,34 @@ const PAGER_BAR =
 const ICON_BTN_BASE =
   'inline-flex size-7 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors disabled:cursor-not-allowed disabled:opacity-40';
 const ICON_BTN = `${ICON_BTN_BASE} hover:bg-slate-100 hover:text-slate-800`;
-const WITHDRAW_ICON_BTN = `${ICON_BTN_BASE} enabled:hover:bg-red-50 enabled:hover:text-red-600`;
+/**
+ * 열을 줄여 표가 상자보다 좁아지면 남는 폭을 상세 열 앞의 빈 칸이 채운다. 공용 규칙(tailwind.css)은 맨 끝에
+ * 빈 칸을 붙여, 상세 열이 오른쪽 끝에서 떨어져 열 너비를 바꿀 때마다 따라 움직이므로 이 표에서는 끈다.
+ */
+// 빈 칸 바로 앞 열의 오른쪽 줄도 지워, 빈 칸이 따로 열처럼 보이지 않고 앞 열이 상세 열까지 이어져 보이게 한다.
+const NO_FILL_AFTER_CLASS =
+  '[&_tr]:after:!hidden [&_:is(th,td):has(+[aria-hidden=true])]:border-e-0!';
+// 빈 칸의 오른쪽 줄은 지운다. 상세 칸이 안쪽에 그은 줄과 겹쳐 두 겹으로 굵게 보이기 때문이다.
+const FILL_TH_CLASS = 'border-e-0! bg-slate-100 p-0';
+const FILL_TD_CLASS = 'border-e-0! p-0';
+/**
+ * 상세 열은 가로로 넘겨도 오른쪽 끝에 붙어 있고, 다른 열과 바탕색을 달리한다.
+ * 줄에 마우스를 올려도 색이 바뀌지 않고 그림자·전환 효과도 없이 그대로 둔다.
+ * 붙여 둔(sticky) 칸은 표가 그리는 칸 사이 줄을 자기 바탕으로 덮으므로, 왼쪽 줄은 칸 안쪽에 직접 긋는다.
+ * 머리 칸은 넘겨서 밑에 깔린 열의 너비 손잡이(z-20)보다 위에 둔다.
+ */
+const DETAIL_TH_CLASS =
+  'sticky right-0 z-30 bg-slate-200 shadow-[inset_1px_0_0_var(--color-slate-300)] px-2 py-4 text-center text-sm font-semibold text-[#4b4d52] truncate';
+const DETAIL_TD_CLASS =
+  'sticky right-0 z-[1] bg-slate-50 shadow-[inset_1px_0_0_var(--color-slate-200)] px-2 py-4 text-center';
 /** 기록이 없는 값(대학교·전공 등)을 표에 보여줄 때 쓰는 표시. */
 const EMPTY_CELL = '-';
 // ─── 출결 화면(행사 출결·그룹 계정 관리)과 같은 입력칸·표·팝업 스타일 ───
-/** 팝업 안 드롭다운 버튼. 옆 입력칸(FIELD_INPUT)과 글자 크기·정렬·안쪽 여백을 맞추고 그림자를 뺀다. */
-const FIELD_SELECT =
-  'h-10 w-full text-left pl-3! text-sm! font-normal! text-slate-900! shadow-none!';
+/** 팝업 안 드롭다운 버튼. 콘텐츠 편집 창의 드롭다운(EDIT_SELECT_BUTTON)과 같다. */
+const FIELD_SELECT = `${EDIT_SELECT_BUTTON} text-slate-900!`;
+/** 입력칸. 오류면 빨간 테두리. */
+const inputClassOf = (error: string | undefined) =>
+  `${FIELD_INPUT} ${error ? 'border-red-600!' : ''}`;
 
 /** 활동 상태 글자색. 색으로 꾸미지 않고 회색 진하기로만 구분한다(활동기수가 더 진하다). */
 const STATUS_TEXT: Record<ClubMemberStatus, string> = {
@@ -148,15 +173,21 @@ const STATUS_OPTIONS = labelOptions(CLUB_MEMBER_STATUS_LABELS);
  * 탈동을 뺀 활동 상태 선택지(활동기수·수료). 부문 명단의 필터(탈동한 사람은 탈동 명단에만 있다)와
  * 추가·수정 팝업(탈동은 탈동 처리 버튼으로만 한다)에 쓴다.
  */
-/** 추가 창의 활동 상태 선택지. 처음부터 탈동·제명으로 만들지 않는다(정보 수정에서 바꾼다). */
+/** 추가 창의 활동 상태 선택지. 처음부터 탈동·제명으로 만들지 않는다(정보 창에서 바꾼다). */
 const CREATE_STATUS_OPTIONS = STATUS_OPTIONS.filter(
   (option) => option.value !== 'WITHDRAWN' && option.value !== 'EXPELLED',
 );
-/** 정보 수정에서 바꿀 때 확인을 받는 상태(탈동·제명). 운영진·현재 반기 팀장·HOST 계정이 있으면 서버가 409로 막는다. */
+/** 정보 창에서 바꿀 때 확인을 받는 상태(탈동·제명). 운영진·현재 반기 팀장·HOST 계정이 있으면 서버가 409로 막는다. */
 const isRemovalStatus = (status: ClubMemberStatus): boolean =>
   status === 'WITHDRAWN' || status === 'EXPELLED';
 /** 운영진 칸 글자: 운영진이면 그 팀 이름, 아니면 '-'. */
 const operatorLabelOf = (member: ClubMember): string => member.operatorTeam ?? '-';
+/** 정보 창의 보기만 하는 칸 값. 값이 없을 때의 '-'는 연한 회색으로 둔다. */
+function ReadonlyValue({ value }: { value: string }) {
+  return (
+    <span className={`truncate ${value === EMPTY_CELL ? 'text-slate-300' : ''}`}>{value}</span>
+  );
+}
 const TRACK_STATUS_OPTIONS = STATUS_OPTIONS.filter((option) => !isLeftClubStatus(option.value));
 
 /** 왼쪽 "전체 동아리원" 묶음: 분석·시각화·엔지니어링을 모두 담은 활동기수·수료기수 목록. */
@@ -271,6 +302,12 @@ export function MemberManagementPage() {
   }, [sheet]);
   const [editingMember, setEditingMember] = useState<ClubMember | null>(null);
   const [form, setForm] = useState<ClubMemberForm | null>(null);
+  const [isCompletionOpen, setIsCompletionOpen] = useState(false);
+  /** 창을 열 때 값. 바뀐 것이 있는지(저장 버튼, 닫기 전 확인)에 쓴다. */
+  const [initialForm, setInitialForm] = useState<ClubMemberForm | null>(null);
+  const isFormChanged = JSON.stringify(form) !== JSON.stringify(initialForm);
+  /** 생년월일 칸 글자가 날짜로 틀렸을 때의 이유(미완성·없는 날짜). 비웠거나 맞으면 null. */
+  const birthDateTextError = useRef<string | null>(null);
   const [formErrors, setFormErrors] = useState<FormErrors>({});
   const [isSaving, setIsSaving] = useState(false);
   /**
@@ -378,37 +415,51 @@ export function MemberManagementPage() {
   const isCreating = form !== null && editingMember === null;
 
   /**
-   * 동아리원 추가 팝업을 연다. 지금 보고 있는 명단에 맞춰 처음 값을 채운다
-   * (수료기수 목록이면 수료, 부문 명단이면 그 부문). 기수는 보고 있는 기수 페이지가 있으면 그 기수,
-   * 없으면 가장 최근 기수로 시작한다.
+   * 동아리원 추가 팝업을 연다. 추가 버튼은 활동기수 목록에만 있어 활동기수로 시작한다.
+   * 기수는 보고 있는 기수 페이지의 기수(없으면 가장 최근 기수), 부문은 첫 부문으로 시작한다.
    */
   const openCreate = () => {
     setEditingMember(null);
     setFormErrors({});
-    setForm({
+    const next: ClubMemberForm = {
       name: '',
       email: '',
       phone: '',
       university: '',
       major: '',
       term: (isPagedSheet ? currentPage?.term : null) ?? terms[0] ?? 1,
-      track: sheetItem?.track ?? TRACKS[0],
+      track: TRACKS[0],
       parallelTrack: null,
       birthDate: null,
-      status: sheet === 'completed' ? 'COMPLETED' : 'ACTIVE',
+      status: 'ACTIVE',
       role: 'MEMBER',
-    });
+    };
+    birthDateTextError.current = null;
+    setForm(next);
+    setInitialForm(next);
   };
 
   const openEdit = (member: ClubMember) => {
     setEditingMember(member);
     setFormErrors({});
-    setForm(toForm(member));
+    birthDateTextError.current = null;
+    const next = toForm(member);
+    setForm(next);
+    setInitialForm(next);
   };
 
   const closeModal = () => {
     setEditingMember(null);
     setForm(null);
+    setInitialForm(null);
+  };
+
+  /** 바꾼 값이 있으면 묻고 닫는다(콘텐츠 편집 창과 같음). 저장 중에는 닫지 않는다. */
+  const requestCloseModal = () => {
+    // 저장 중이거나 삭제 요청이 도는 동안에는 닫지 않는다.
+    if (isSaving || withdrawingId !== null) return;
+    if (isFormChanged && !window.confirm('입력한 내용을 저장하지 않고 닫을까요?')) return;
+    closeModal();
   };
 
   /** 팝업 입력값 한 항목을 바꾼다. 팝업이 닫혀 있으면 아무것도 하지 않는다. */
@@ -419,9 +470,9 @@ export function MemberManagementPage() {
   const clearFormError = (field: MemberFormField) =>
     setFormErrors((current) => ({ ...current, [field]: undefined }));
 
-  const saveMember = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (isSaving || !form) return;
+  const saveMember = async () => {
+    // 삭제 요청이 도는 동안에는 지워지는 회원을 고치지 않는다(Enter 저장 포함).
+    if (isSaving || withdrawingId !== null || !form) return;
     // 이름·기수는 활동 중인 회원이면 칸이 보기만이라 검사하지 않는다. 전화번호는 하이픈 없는 숫자만 받는다.
     const found: FormErrors = {};
     if (!isIdentityLocked) {
@@ -434,6 +485,7 @@ export function MemberManagementPage() {
     // 이메일·연락처는 선택 칸이다(MEM-02·03 null 허용). 적었을 때만 형식을 본다.
     found.email = email ? (validateEmail(email) ?? undefined) : undefined;
     found.phone = phone ? (validatePhone(phone) ?? undefined) : undefined;
+    found.birthDate = birthDateTextError.current ?? undefined;
     setFormErrors(found);
     const firstInvalid = MEMBER_FORM_FIELDS.find((field) => found[field]);
     if (firstInvalid) {
@@ -492,13 +544,13 @@ export function MemberManagementPage() {
   };
 
   /**
-   * 잘못 등록한 동아리원을 지운다. 활동한 사람(반기 명단에 오른 사람)은 서버가 409로 막고, 탈동은 정보 수정에서 한다.
+   * 잘못 등록한 동아리원을 지운다(MEM-04). 정보 창 바닥의 삭제로 부른다. 반기 등록이 있거나 관리자 계정을 가진 적이 있으면 서버가 409로 막고, 탈동은 같은 창의 활동 상태로 한다.
    */
   const handleDeleteMember = async (member: ClubMember) => {
     if (
       !window.confirm(
         `${displayNameOf(member.name, member.nameSuffix)}님(${member.term}기 ${getTrackLabel(member.track, member.term)})을 명단에서 지울까요?
-잘못 등록한 회원을 지울 때만 씁니다. 활동한 회원은 정보 수정에서 활동 상태를 탈동으로 바꿔 주세요.`,
+잘못 등록한 회원을 지울 때만 씁니다. 활동한 회원은 이 창에서 활동 상태를 탈동으로 바꿔 주세요.`,
       )
     ) {
       return;
@@ -506,7 +558,8 @@ export function MemberManagementPage() {
     if (withdrawingId !== null) return;
     setWithdrawingId(member.id);
     try {
-      await deleteClubMember(member.id);
+      await deleteMember(member.id);
+      closeModal();
       setHasSaved(true);
       reload();
     } catch (error) {
@@ -549,7 +602,9 @@ export function MemberManagementPage() {
   const shownRows = tableStatus === 'ready' ? visibleMembers : heldRows;
   /** 이전 행 없이 읽는 중이면 표 안에 읽는 중 안내 한 줄을 둔다(처음 읽을 때는 위 안내만 쓴다). */
   const isLoadingRowShown = tableStatus === 'loading' && !isSheetSwitching;
+  // 상세 열 앞의 빈 칸까지 센다.
   const columnCount =
+    1 +
     BASE_COLUMN_COUNT +
     Number(hasTrackColumn) +
     Number(hasOperatorColumn) +
@@ -567,11 +622,12 @@ export function MemberManagementPage() {
     { id: 'birthDate', label: '생년월일', width: 'w-[100px]' },
     { id: 'university', label: '대학교', width: 'w-[130px]' },
     { id: 'major', label: '전공', width: 'w-[130px]' },
-    { id: 'actions', label: '관리', width: 'w-[88px]' },
+    { id: 'actions', label: '상세', width: 'w-[58px] min-w-[58px]' },
   ];
   const resize = useColumnResize({
     columnIds: tableColumns.map((column) => column.id),
-    storageKey: 'boaz_table_columns:club-members',
+    // 상세 열을 58px로 고정하면서 이름을 바꿔, 고정 전에 끌어 저장한 관리 열 너비(88px 등)를 읽지 않게 한다.
+    storageKey: 'boaz_table_columns:club-members:v2',
   });
   /** 다 읽었을 때의 패널 제목. 기수 페이지가 있는 명단은 읽어 온 기수를 앞에 붙인다(예: '25기 수료기수 목록'). */
   const settledTitle =
@@ -630,17 +686,28 @@ export function MemberManagementPage() {
       {/* 1. 상단 제목 영역 */}
       <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-2 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">동아리원 명단</h1>
+        {/* 추가는 활동기수 목록에서, 기수 수료 처리는 수료기수 목록에서 한다. */}
         <div className="flex items-center gap-2">
-          <CreateButton
-            label="동아리원 추가"
-            onClick={openCreate}
-            disabled={loadStatus !== 'ready'}
-          />
+          {sheet === 'active' && (
+            <CreateButton
+              label="동아리원 추가"
+              onClick={openCreate}
+              disabled={loadStatus !== 'ready'}
+            />
+          )}
+          {sheet === 'completed' && (
+            <CreateButton
+              label="수료기수 추가"
+              onClick={() => setIsCompletionOpen(true)}
+              disabled={loadStatus !== 'ready'}
+            />
+          )}
         </div>
       </div>
       {/* 2. 명단 목록(왼쪽)과 고른 명단의 표(오른쪽). 권한 관리 화면과 같은 분할 화면이다. */}
       <SplitView
         listLabel="동아리원 명단 목록"
+        initialListRatio={13.5}
         list={
           <div className="space-y-4">
             <section className="space-y-2" aria-labelledby="members-all-heading">
@@ -742,21 +809,34 @@ export function MemberManagementPage() {
           className="flex min-h-56 shrink! flex-col overflow-hidden rounded-md border border-slate-200 bg-white"
         >
           {/* 머리 줄은 위에 고정한다. */}
-          <ScrollTableBox>
+          {/* 가로 끝에서 튕기면(트랙패드 바운스) 붙여 둔 상세 열까지 밀렸다 돌아오므로 가로 튕김을 끈다. */}
+          <ScrollTableBox className="overscroll-x-none">
             <table
-              className="w-full min-w-[1270px] border-collapse text-sm"
+              className={`w-full min-w-[1270px] border-collapse text-sm ${NO_FILL_AFTER_CLASS}`}
+              // 상세 앞 빈 칸(aria-hidden)은 열로 세지 않게, 화면 읽기 프로그램에 실제 열 수와 상세 열 번호를 알린다.
+              aria-colcount={tableColumns.length}
               style={resize.tableStyle}
             >
               <thead>
                 <tr className="h-12 divide-x divide-slate-200 border-b border-slate-200">
                   {tableColumns.map((column) => (
-                    <ResizableTh
-                      key={column.id}
-                      resize={resize}
-                      columnId={column.id}
-                      label={column.label}
-                      className={`${TH_CLASS} ${column.width}`}
-                    />
+                    <Fragment key={column.id}>
+                      {column.id === 'actions' && (
+                        <th aria-hidden="true" className={FILL_TH_CLASS} />
+                      )}
+                      <ResizableTh
+                        resize={resize}
+                        columnId={column.id}
+                        label={column.label}
+                        isFixedWidth={column.id === 'actions'}
+                        aria-colindex={column.id === 'actions' ? tableColumns.length : undefined}
+                        className={
+                          column.id === 'actions'
+                            ? `${DETAIL_TH_CLASS} ${column.width}`
+                            : `${TH_CLASS} ${column.width}`
+                        }
+                      />
+                    </Fragment>
                   ))}
                 </tr>
               </thead>
@@ -802,7 +882,7 @@ export function MemberManagementPage() {
                     <tr
                       key={member.id}
                       id={`member-row-${member.id}`}
-                      className={`h-12 divide-x divide-slate-200 transition-colors ${
+                      className={`group h-12 divide-x divide-slate-200 transition-colors ${
                         freshBadgeIds.has(member.id) ? 'bg-slate-100' : 'hover:bg-slate-50/70'
                       }`}
                     >
@@ -851,28 +931,17 @@ export function MemberManagementPage() {
                       <FadeTd className={`${TD_CLASS}`}>
                         <FadeOverflowText text={member.major || EMPTY_CELL} />
                       </FadeTd>
-                      <td className="px-2 py-4 text-center">
+                      <td aria-hidden="true" className={FILL_TD_CLASS} />
+                      <td className={DETAIL_TD_CLASS} aria-colindex={tableColumns.length}>
                         <div className="flex items-center justify-center gap-1">
-                          <Tooltip label="정보 수정">
+                          <Tooltip label="동아리원 정보" align="end">
                             <button
                               type="button"
                               onClick={() => openEdit(member)}
-                              aria-label={`${displayNameOf(member.name, member.nameSuffix)} 정보 수정`}
+                              aria-label={`${displayNameOf(member.name, member.nameSuffix)} 정보`}
                               className={ICON_BTN}
                             >
-                              <Pencil size={14} aria-hidden="true" />
-                            </button>
-                          </Tooltip>
-                          {/* 잘못 등록한 회원 삭제. 반기 명단에 오른 사람·로그인 계정이 있는 사람은 서버가 이유와 함께 막는다. */}
-                          <Tooltip label="잘못 등록한 회원 삭제" align="end">
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteMember(member)}
-                              disabled={withdrawingId !== null}
-                              aria-label={`${displayNameOf(member.name, member.nameSuffix)} 삭제`}
-                              className={WITHDRAW_ICON_BTN}
-                            >
-                              <TrashIcon size={14} aria-hidden="true" />
+                              <ChevronRight size={16} aria-hidden="true" />
                             </button>
                           </Tooltip>
                         </div>
@@ -896,180 +965,242 @@ export function MemberManagementPage() {
         )}
       </SplitView>
 
-      {/* 동아리원 추가·정보 수정 팝업 */}
+      {isCompletionOpen && (
+        <TermCompletionDialog
+          onClose={() => setIsCompletionOpen(false)}
+          onCompleted={() => {
+            setIsCompletionOpen(false);
+            setHasSaved(true);
+            reload();
+          }}
+        />
+      )}
+
+      {/* 동아리원 추가·정보 팝업. 콘텐츠 관리 편집 창(프로젝트 수정 등)과 같은 틀·칸 모양이고, 잘못 등록한 회원 삭제도 이 창 바닥 왼쪽에서 한다. */}
       {form && (
-        <FormDialog
-          title={isCreating ? '동아리원 추가' : '동아리원 정보 수정'}
-          onClose={closeModal}
-          onSubmit={saveMember}
-          submitDisabled={isSaving}
+        <Dialog
+          title={isCreating ? '동아리원 추가' : '동아리원 정보'}
+          onClose={requestCloseModal}
+          width="2xl"
+          footer={
+            <EditDialogFooter
+              isSaving={isSaving || withdrawingId !== null}
+              isNew={isCreating}
+              isChanged={isFormChanged}
+              onCancel={requestCloseModal}
+              onSave={() => void saveMember()}
+              onDelete={editingMember ? () => void handleDeleteMember(editingMember) : undefined}
+            />
+          }
         >
-          <div className="grid gap-x-4 gap-y-5 text-xs sm:grid-cols-2">
-            {/* 활동기수 회원의 이름·기수·부문은 보기만 한다(서버도 고치면 400 ACTIVE_MEMBER_IDENTITY_LOCKED). */}
-            {isIdentityLocked ? (
-              <div className="grid grid-cols-3 gap-4 sm:col-span-2">
-                {(
-                  [
-                    ['member-name-view', '이름', form.name],
-                    ['member-term-view', '기수', `${form.term}기`],
-                    ['member-track-view', '부문', getTrackLabel(form.track, form.term)],
-                  ] as const
-                ).map(([id, label, value]) => (
-                  <div key={id} className="min-w-0">
-                    <span id={id} className={FIELD_LABEL}>
-                      {label}
-                    </span>
-                    <p aria-labelledby={id} className={FIELD_READONLY}>
-                      <span className="truncate">{value}</span>
-                    </p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <>
-                <div>
-                  <label htmlFor="member-name" className={FIELD_LABEL}>
-                    이름 *
-                  </label>
-                  <input
-                    id="member-name"
-                    className={`${FIELD_INPUT} ${formErrors.name ? 'border-red-600!' : ''}`}
-                    value={form.name}
-                    onChange={(event) => {
-                      updateForm({ name: event.target.value });
-                      clearFormError('name');
-                    }}
-                    aria-invalid={Boolean(formErrors.name)}
-                    aria-describedby="member-name-error"
-                  />
-                  <FieldError id="member-name-error" error={formErrors.name} />
+          {/* 입력칸에서 Enter를 누르면 저장 버튼과 같이 저장한다(수정 창은 바꾼 값이 있을 때만). */}
+          <form
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (isCreating || isFormChanged) void saveMember();
+            }}
+          >
+            {/* 저장 중에 받은 입력이 요청에 실리지 않은 채 사라지지 않도록 입력을 잠근다. */}
+            <fieldset
+              disabled={isSaving || withdrawingId !== null}
+              className="grid min-w-0 gap-x-3 gap-y-3 border-0 p-0 text-xs sm:grid-cols-2"
+            >
+              {/* 활동기수 회원의 이름·기수·부문은 보기만 한다(서버도 고치면 409 MEMBER_IDENTITY_LOCKED). */}
+              {isIdentityLocked ? (
+                <div className="grid grid-cols-3 gap-3 sm:col-span-2">
+                  {(
+                    [
+                      ['member-name-view', '이름', form.name],
+                      ['member-term-view', '기수', `${form.term}기`],
+                      ['member-track-view', '부문', getTrackLabel(form.track, form.term)],
+                    ] as const
+                  ).map(([id, label, value]) => (
+                    <div key={id} className="min-w-0">
+                      <span id={id} className={EDIT_FIELD_LABEL}>
+                        {label}
+                      </span>
+                      <p aria-labelledby={id} className={FIELD_READONLY}>
+                        <span className="truncate">{value}</span>
+                      </p>
+                    </div>
+                  ))}
                 </div>
-                <div>
-                  <label htmlFor="member-term" className={FIELD_LABEL}>
-                    기수 *
-                  </label>
-                  <input
-                    id="member-term"
-                    min={1}
-                    type="number"
-                    className={`${FIELD_INPUT} ${formErrors.term ? 'border-red-600!' : ''}`}
-                    value={form.term}
-                    onChange={(event) => {
-                      updateForm({ term: Number(event.target.value) });
-                      clearFormError('term');
-                    }}
-                    aria-invalid={Boolean(formErrors.term)}
-                    aria-describedby="member-term-error"
-                  />
-                  <FieldError id="member-term-error" error={formErrors.term} />
+              ) : (
+                <div className="grid grid-cols-3 gap-3 sm:col-span-2">
+                  <FormField
+                    label="이름"
+                    isRequired
+                    inputId="member-name"
+                    error={formErrors.name}
+                    errorId="member-name-error"
+                  >
+                    <input
+                      id="member-name"
+                      className={inputClassOf(formErrors.name)}
+                      value={form.name}
+                      placeholder="이름 입력"
+                      onChange={(event) => {
+                        updateForm({ name: event.target.value });
+                        clearFormError('name');
+                      }}
+                      aria-invalid={formErrors.name ? true : undefined}
+                      aria-describedby={formErrors.name ? 'member-name-error' : undefined}
+                    />
+                  </FormField>
+                  <FormField
+                    label="기수"
+                    isRequired
+                    inputId="member-term"
+                    error={formErrors.term}
+                    errorId="member-term-error"
+                  >
+                    <input
+                      id="member-term"
+                      // type="number"의 위아래 화살표를 없애려고 글자 입력칸을 쓴다(프로젝트 수정 창과 같음).
+                      type="text"
+                      inputMode="numeric"
+                      className={inputClassOf(formErrors.term)}
+                      value={String(form.term)}
+                      placeholder="기수 입력"
+                      onChange={(event) => {
+                        updateForm({ term: Number(event.target.value.replace(/\D/g, '')) });
+                        clearFormError('term');
+                      }}
+                      aria-invalid={formErrors.term ? true : undefined}
+                      aria-describedby={formErrors.term ? 'member-term-error' : undefined}
+                    />
+                  </FormField>
+                  <FormField label="부문" isRequired>
+                    <SelectDropdown<Track>
+                      ariaLabel="부문"
+                      value={form.track}
+                      options={trackOptionsOf(form.term)}
+                      onChange={(track) => updateForm({ track })}
+                      buttonClassName={FIELD_SELECT}
+                    />
+                  </FormField>
                 </div>
+              )}
+              {editingMember && (
                 <div>
-                  <span className={FIELD_LABEL}>부문</span>
-                  <SelectDropdown<Track>
-                    ariaLabel="부문"
-                    value={form.track}
-                    options={trackOptionsOf(form.term)}
-                    onChange={(track) => updateForm({ track })}
-                    buttonClassName={FIELD_SELECT}
-                  />
+                  <span id="member-operator-label" className={EDIT_FIELD_LABEL}>
+                    운영진
+                  </span>
+                  {/* 보기만 한다. 운영진 팀·팀장은 권한 관리에서 정한다(백엔드 협의 2026-11-05). */}
+                  <p aria-labelledby="member-operator-label" className={FIELD_READONLY}>
+                    <ReadonlyValue value={operatorLabelOf(editingMember)} />
+                  </p>
                 </div>
-              </>
-            )}
-            {editingMember && (
-              <div>
-                <span id="member-operator-label" className={FIELD_LABEL}>
-                  운영진
-                </span>
-                {/* 보기만 한다. 운영진 팀·팀장은 권한 관리에서 정한다(백엔드 협의 2026-11-05). */}
-                <p aria-labelledby="member-operator-label" className={FIELD_READONLY}>
-                  <span className="truncate">{operatorLabelOf(editingMember)}</span>
-                </p>
-              </div>
-            )}
-            <div>
-              <span className={FIELD_LABEL}>활동 상태</span>
-              <SelectDropdown<ClubMemberStatus>
-                ariaLabel="활동 상태"
-                value={form.status}
-                options={isCreating ? CREATE_STATUS_OPTIONS : STATUS_OPTIONS}
-                onChange={(status) => updateForm({ status })}
-                buttonClassName={FIELD_SELECT}
-              />
-            </div>
-            <div>
-              <label htmlFor="member-email" className={FIELD_LABEL}>
-                이메일
-              </label>
-              <input
-                id="member-email"
-                type="email"
-                className={`${FIELD_INPUT} ${formErrors.email ? 'border-red-600!' : ''}`}
-                value={form.email}
-                onChange={(event) => {
-                  updateForm({ email: event.target.value });
-                  clearFormError('email');
-                }}
-                aria-invalid={Boolean(formErrors.email)}
-                aria-describedby="member-email-error"
-              />
-              <FieldError id="member-email-error" error={formErrors.email} />
-            </div>
-            <div>
-              <label htmlFor="member-phone" className={FIELD_LABEL}>
-                연락처
-              </label>
-              <input
-                id="member-phone"
-                inputMode="numeric"
-                placeholder="01012345678"
-                className={`${FIELD_INPUT} ${formErrors.phone ? 'border-red-600!' : ''}`}
-                value={form.phone}
-                onChange={(event) => {
-                  updateForm({ phone: event.target.value });
-                  clearFormError('phone');
-                }}
-                aria-invalid={Boolean(formErrors.phone)}
-                aria-describedby="member-phone-error"
-              />
-              <FieldError id="member-phone-error" error={formErrors.phone} />
-            </div>
-            <div>
-              <label htmlFor="member-birth-date" className={FIELD_LABEL}>
-                생년월일
-              </label>
-              {/* 비우면 null로 보낸다(빈 문자열은 서버가 400으로 막는다). */}
-              <input
-                id="member-birth-date"
-                type="date"
-                className={`${FIELD_INPUT} tabular-nums`}
-                value={form.birthDate ?? ''}
-                onChange={(event) => updateForm({ birthDate: event.target.value || null })}
-              />
-            </div>
-            <div>
-              <label htmlFor="member-university" className={FIELD_LABEL}>
-                대학교
-              </label>
-              <input
-                id="member-university"
-                className={FIELD_INPUT}
-                value={form.university}
-                onChange={(event) => updateForm({ university: event.target.value })}
-              />
-            </div>
-            <div>
-              <label htmlFor="member-major" className={FIELD_LABEL}>
-                전공
-              </label>
-              <input
-                id="member-major"
-                className={FIELD_INPUT}
-                value={form.major}
-                onChange={(event) => updateForm({ major: event.target.value })}
-              />
-            </div>
-          </div>
-        </FormDialog>
+              )}
+              {editingMember && (
+                <div>
+                  <span id="member-parallel-label" className={EDIT_FIELD_LABEL}>
+                    병행 부문
+                  </span>
+                  {/* 보기만 한다. 병행 부문은 반기 관리의 반기 명단에서 정한다. */}
+                  <p aria-labelledby="member-parallel-label" className={FIELD_READONLY}>
+                    <ReadonlyValue
+                      value={
+                        editingMember.parallelTrack
+                          ? getTrackLabel(editingMember.parallelTrack, editingMember.term)
+                          : EMPTY_CELL
+                      }
+                    />
+                  </p>
+                </div>
+              )}
+              <FormField label="활동 상태" isRequired>
+                <SelectDropdown<ClubMemberStatus>
+                  ariaLabel="활동 상태"
+                  value={form.status}
+                  options={isCreating ? CREATE_STATUS_OPTIONS : STATUS_OPTIONS}
+                  onChange={(status) => updateForm({ status })}
+                  buttonClassName={FIELD_SELECT}
+                />
+              </FormField>
+              <FormField
+                label="이메일"
+                inputId="member-email"
+                error={formErrors.email}
+                errorId="member-email-error"
+              >
+                <input
+                  id="member-email"
+                  type="email"
+                  className={inputClassOf(formErrors.email)}
+                  value={form.email}
+                  placeholder="이메일 입력"
+                  onChange={(event) => {
+                    updateForm({ email: event.target.value });
+                    clearFormError('email');
+                  }}
+                  aria-invalid={formErrors.email ? true : undefined}
+                  aria-describedby={formErrors.email ? 'member-email-error' : undefined}
+                />
+              </FormField>
+              <FormField
+                label="연락처"
+                inputId="member-phone"
+                error={formErrors.phone}
+                errorId="member-phone-error"
+              >
+                <input
+                  id="member-phone"
+                  inputMode="numeric"
+                  placeholder="01012345678"
+                  className={inputClassOf(formErrors.phone)}
+                  value={form.phone}
+                  onChange={(event) => {
+                    updateForm({ phone: event.target.value });
+                    clearFormError('phone');
+                  }}
+                  aria-invalid={formErrors.phone ? true : undefined}
+                  aria-describedby={formErrors.phone ? 'member-phone-error' : undefined}
+                />
+              </FormField>
+              <FormField
+                label="생년월일"
+                error={formErrors.birthDate}
+                errorId="member-birthDate-error"
+              >
+                {/* 비우면 null로 보낸다(빈 문자열은 서버가 400으로 막는다). */}
+                <DatePickerField
+                  id="member-birthDate"
+                  ariaLabel="생년월일"
+                  value={form.birthDate ?? ''}
+                  onChange={(birthDate) => updateForm({ birthDate: birthDate || null })}
+                  onValidityChange={(_isValid, error) => {
+                    birthDateTextError.current = error;
+                    clearFormError('birthDate');
+                  }}
+                  max={todayKst()}
+                  errorId={formErrors.birthDate ? 'member-birthDate-error' : undefined}
+                />
+              </FormField>
+              <FormField label="대학교" inputId="member-university">
+                <input
+                  id="member-university"
+                  className={FIELD_INPUT}
+                  value={form.university}
+                  placeholder="대학교 입력"
+                  onChange={(event) => updateForm({ university: event.target.value })}
+                />
+              </FormField>
+              <FormField label="전공" inputId="member-major">
+                <input
+                  id="member-major"
+                  className={FIELD_INPUT}
+                  value={form.major}
+                  placeholder="전공 입력"
+                  onChange={(event) => updateForm({ major: event.target.value })}
+                />
+              </FormField>
+            </fieldset>
+            {/* 칸이 여럿인 form은 제출 버튼이 있어야 Enter로 제출된다. 보이는 저장 버튼은 창 바닥(footer)에 있다. */}
+            <button type="submit" hidden tabIndex={-1} />
+          </form>
+        </Dialog>
       )}
     </div>
   );

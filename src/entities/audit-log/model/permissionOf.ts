@@ -77,7 +77,9 @@ function actionPermission(input: ActionPermissionInput): ActionPermission {
     case 'MEMBER_UPDATE':
       return { key: null, operation: 'UPDATE' };
     case 'MEMBER_DELETE':
-      // 행을 지우지 않고 활동 상태만 탈동으로 바꾸므로 수정이다.
+      // 행은 남기고 목록에서만 빼는 soft delete지만, 회원 쪽에서는 삭제다.
+      return { key: null, operation: 'DELETE' };
+    case 'MEMBER_COMPLETE':
       return { key: null, operation: 'UPDATE' };
 
     case 'ATTENDANCE_EDIT':

@@ -51,7 +51,6 @@ test('지금 날짜를 읽는 코드는 입력 상한·기록 시각·파일명�
     // 입력 상한
     'src/pages/content-archive/ui/ArchiveEditorDialog.tsx',
     'src/shared/api/mock/routes/archiveRoutes.ts',
-    'src/shared/api/mock/routes/clubMemberRoutes.ts',
     // 기록 시각(생성일)
     'src/pages/attendance-events/ui/EventAttendanceManagePage.tsx',
     'src/entities/study-team/model/db.ts',

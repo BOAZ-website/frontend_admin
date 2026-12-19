@@ -55,8 +55,10 @@ export const AUDIT_ACTIONS = {
 
   MEMBER_CREATE: { label: '동아리원 추가', category: 'SYSTEM' },
   MEMBER_UPDATE: { label: '동아리원 수정', category: 'SYSTEM' },
-  /** 행을 지우지 않고 활동 상태를 탈동으로 바꾼다(DELETE /api/v1/club-members/:memberId). */
+  /** 잘못 등록한 회원을 목록에서 뺀다(soft delete, MEM-04). 탈동은 MEMBER_UPDATE의 활동 상태 변경이다. */
   MEMBER_DELETE: { label: '잘못 등록한 동아리원 삭제', category: 'SYSTEM' },
+  /** 한 기수의 활동 회원을 모두 수료로 바꾼다(MEM-08). */
+  MEMBER_COMPLETE: { label: '기수 수료 처리', category: 'SYSTEM' },
 
   ATTENDANCE_EDIT: { label: '출결 수정', category: 'ATTENDANCE' },
   ATTENDANCE_SUBMIT: { label: '출결 제출', category: 'ATTENDANCE' },

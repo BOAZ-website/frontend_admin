@@ -80,7 +80,6 @@ export const isLeftClubStatus = (status: ClubMemberStatus): boolean =>
  * 활동 중에는 화면에서 고치지 않고 필요하면 DB에서 직접 고친다(2026-11-05 협의).
  */
 export const isIdentityLockedStatus = (status: ClubMemberStatus): boolean => status === 'ACTIVE';
-export const CLUB_MEMBER_ROLES: readonly ClubMemberRole[] = ['MEMBER', 'OPERATOR'];
 
 /** 기수 하나씩 페이지로 나눠 읽는 활동 상태: 활동기수 목록(ACTIVE)·수료기수 목록(COMPLETED). */
 export type ClubMemberPagedStatus = Exclude<

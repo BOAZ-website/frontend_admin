@@ -336,32 +336,6 @@ export const AUDIT_RULES: readonly AuditRule[] = [
     },
   },
 
-  // 동아리원
-  {
-    method: 'POST',
-    pattern: '/api/v1/club-members',
-    action: 'MEMBER_CREATE',
-    targetType: 'USER',
-    targets: resultId,
-  },
-  {
-    method: 'PATCH',
-    pattern: '/api/v1/club-members/:memberId',
-    action: 'MEMBER_UPDATE',
-    targetType: 'USER',
-    targets: param('memberId'),
-    detail: changedFields,
-    compareTable: 'users',
-  },
-  {
-    // 잘못 등록한 동아리원 삭제(soft delete). 탈동은 PATCH(MEMBER_UPDATE)의 활동 상태 변경으로 남는다.
-    method: 'DELETE',
-    pattern: '/api/v1/club-members/:memberId',
-    action: 'MEMBER_DELETE',
-    targetType: 'USER',
-    targets: param('memberId'),
-  },
-
   // 출결: 행사·점수 규칙·반기
   {
     method: 'POST',

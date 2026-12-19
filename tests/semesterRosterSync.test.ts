@@ -28,18 +28,38 @@ async function setup() {
   return { db, call, pickable };
 }
 
-test('동아리원 관리에서 추가한 활동 회원이 회원 선택 목록에 나온다', async () => {
-  const { call, pickable } = await setup();
-  const created = call<{ id: string }>('POST', '/api/v1/club-members', {
+test('동아리원 관리에서 추가한 활동 회원은 반기 명단에 넣어야 회원 선택 목록에 나온다', async () => {
+  const { db, call, pickable } = await setup();
+  const created = call<{ data: { member_id: string } }>('POST', '/api/v1/admin/members', {
     name: '신입회원',
     term: 28,
     track: 'ANALYSIS',
+    status: 'ACTIVE',
     email: 'new@example.com',
     phone: '01000000000',
-  });
+  }).data.member_id;
+  // 회원 추가(MEM-02)는 반기 명단에 자동으로 넣지 않는다. 명단은 반기 관리에서 넣는다(ATT-19).
+  assert.ok(!pickable().some((user) => user.id === created));
 
-  assert.ok(pickable().some((user) => user.id === created.id));
+  enrollInCurrentSeason(db, call, created);
+  assert.ok(pickable().some((user) => user.id === created));
 });
+
+/** 지금 반기 명단에 BASE 회원으로 넣는다(ATT-19). */
+function enrollInCurrentSeason(
+  db: Awaited<ReturnType<typeof setup>>['db'],
+  call: Awaited<ReturnType<typeof setup>>['call'],
+  memberId: string,
+) {
+  const [{ cohort }] = queryAll<{ cohort: number }>(
+    db,
+    'SELECT cohort FROM cohorts WHERE is_current = 1',
+  );
+  call('POST', `/api/v1/admin/attendance/seasons/${cohort}/enrollments`, {
+    member_id: memberId,
+    season_role: 'BASE',
+  });
+}
 
 test('탈동·수료 회원은 회원 선택 목록에 나오지 않지만 반기 명단에는 남는다', async () => {
   const { db, pickable } = await setup();
@@ -72,17 +92,23 @@ test('회원 이름을 고치면 회원 선택 목록에도 바뀐 이름이 나
   assert.equal(pickable().find((user) => user.id === 'u_28_01')?.name, '이름바꿈');
 });
 
-test('수료 회원을 활동으로 되돌리면 회원 선택 목록에 나온다', async () => {
+test('수료 회원을 활동으로 되돌리고 반기 명단에 넣으면 회원 선택 목록에 나온다', async () => {
   const { db, call, pickable } = await setup();
-  const alumni = queryAll<{ id: string }>(
+  const alumni = queryAll<{ id: string; version: number }>(
     db,
-    "SELECT id FROM users WHERE club_status = 'COMPLETED' LIMIT 1",
+    "SELECT id, version FROM users WHERE club_status = 'COMPLETED' AND deleted_at IS NULL LIMIT 1",
   )[0];
   // 반기 명단에 없는 수료 회원으로 만든다(수료 기수는 명단에 등록하지 않는다).
   execute(db, 'DELETE FROM member_enrollment WHERE member_id = ?', [alumni.id]);
+
+  call('PATCH', `/api/v1/admin/members/${alumni.id}`, {
+    version: alumni.version,
+    status: 'ACTIVE',
+  });
+  // 상태만 바꿔서는 명단에 들어가지 않는다.
   assert.ok(!pickable().some((user) => user.id === alumni.id));
 
-  call('PATCH', `/api/v1/club-members/${alumni.id}`, { status: 'ACTIVE' });
+  enrollInCurrentSeason(db, call, alumni.id);
   assert.ok(pickable().some((user) => user.id === alumni.id));
 
   // 다시 수료로 바꾸면 목록에서 빠진다.

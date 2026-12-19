@@ -1,7 +1,6 @@
 /**
- * 회원 임시 API. 경로·필드·응답 포장·오류 코드는 백엔드 명세 그대로다(MEM-01·02·03·05·06·07, 백엔드 dev 2026-12-13 기준).
+ * 회원 임시 API. 경로·필드·응답 포장·오류 코드는 백엔드 명세 그대로다(MEM-01~08, 백엔드 dev 2026-12-20 기준).
  * 성공 응답은 { status, data }로 감싼다. member_id는 임시 DB의 users.id다.
- * 동아리원 관리 탭이 삭제에, 계정 발급 창이 회원 목록에 아직 쓰는 /api/v1/club-members는 clubMemberRoutes.ts에 있다.
  *
  * shortcut: 회원 조회·쓰기 권한(MEMBER_ACTIVE_READ·MEMBER_ALL_READ·MEMBER_*_WRITE, 403)은 검사하지 않는다. 임시 권한 이름이 아직
  * CLUB_MEMBER_*라, 권한 이름을 명세로 바꿀 때 함께 넣는다.
@@ -10,6 +9,7 @@ import type { Database } from 'sql.js';
 
 import {
   findClubMember,
+  isOperator,
   nameSuffixOf,
   sameNameMembers,
   saveNameSuffix,
@@ -356,7 +356,87 @@ export const memberRoutes: MockRoute[] = [
       return { status: 200, data: { member_id: member.id, version: versionOf(db, member.id) } };
     },
   },
+  {
+    method: 'POST',
+    pattern: '/api/v1/admin/members/completion',
+    summary:
+      'MEM-08 기수 일괄 수료. 그 기수의 활동(ACTIVE) 회원을 모두 수료로 바꾼다. 200 { term, completed_count }. 대상이 없으면 409 MEMBER_NO_ACTIVE_IN_TERM, 대상 중 운영진 계정(HOST 제외)이 있으면 409 MEMBER_HAS_OPERATOR_ADMIN으로 전체를 거부한다',
+    audit: {
+      action: 'MEMBER_COMPLETE',
+      targetType: 'USER',
+      targets: ({ db, body }) => {
+        const term = readBody(body).term;
+        return typeof term === 'number' ? activeMemberIdsOf(db, term) : [];
+      },
+      detail: ({ body }) => ({ term: readBody(body).term }),
+    },
+    handler: ({ db, body }) => {
+      const term = requiredTerm(readMemberBody(body, ['term']));
+      const targets = activeMemberIdsOf(db, term);
+      if (targets.length === 0) {
+        throw conflict('MEMBER_NO_ACTIVE_IN_TERM', '해당 기수에 활동 중인 회원이 없습니다.');
+      }
+      if (targets.some((id) => isOperator(db, id))) {
+        throw conflict(
+          'MEMBER_HAS_OPERATOR_ADMIN',
+          '운영진 계정이 있는 회원은 수료/미수료로 변경할 수 없습니다. 운영진 계정을 먼저 삭제해 주세요.',
+        );
+      }
+      execute(
+        db,
+        `UPDATE users SET club_status = 'COMPLETED', version = version + 1, updated_at = datetime('now')
+          WHERE deleted_at IS NULL AND club_status = 'ACTIVE' AND term = ?`,
+        [term],
+      );
+      return { status: 200, data: { term, completed_count: targets.length } };
+    },
+  },
+  {
+    method: 'DELETE',
+    pattern: '/api/v1/admin/members/:memberId',
+    summary:
+      'MEM-04 잘못 등록한 회원 삭제(soft delete). 200 data null. 없거나 지운 회원 404 MEMBER_NOT_FOUND, 반기 등록이 있으면 409 MEMBER_HAS_ENROLLMENTS, 관리자 계정(HOST 포함)이 있으면 409 MEMBER_HAS_ADMIN_REFERENCES',
+    audit: {
+      action: 'MEMBER_DELETE',
+      targetType: 'USER',
+      targets: ({ params }) => [params.memberId],
+    },
+    handler: ({ db, params }) => {
+      const member = findClubMember(db, params.memberId);
+      if (!member) throw new ApiError(404, 'MEMBER_NOT_FOUND', '해당 회원을 찾을 수 없습니다.');
+      const hasEnrollment =
+        queryAll(
+          db,
+          'SELECT 1 FROM member_enrollment WHERE member_id = ? AND deleted_at IS NULL LIMIT 1',
+          [member.id],
+        ).length > 0;
+      if (hasEnrollment) {
+        throw conflict(
+          'MEMBER_HAS_ENROLLMENTS',
+          '반기 등록이 있는 회원은 삭제할 수 없습니다. 출결 화면에서 반기 등록을 먼저 취소해 주세요.',
+        );
+      }
+      // shortcut: 임시 DB는 계정을 지우면 행도 지워(ADMIN-05) 지운 계정의 참조는 막지 못한다. 계정을 soft delete로 바꿀 때 함께 막는다.
+      if (queryAll(db, 'SELECT 1 FROM admin WHERE user_id = ?', [member.id]).length > 0) {
+        throw conflict(
+          'MEMBER_HAS_ADMIN_REFERENCES',
+          '관리자 계정을 가진 적이 있는 회원은 삭제할 수 없습니다.',
+        );
+      }
+      execute(db, "UPDATE users SET deleted_at = datetime('now') WHERE id = ?", [member.id]);
+      return { status: 200, data: null };
+    },
+  },
 ];
+
+/** 그 기수의 지우지 않은 활동(ACTIVE) 회원 id. 일괄 수료(MEM-08)의 대상이다. */
+function activeMemberIdsOf(db: Database, term: number): string[] {
+  return queryAll<{ id: string }>(
+    db,
+    "SELECT id FROM users WHERE deleted_at IS NULL AND club_status = 'ACTIVE' AND term = ? ORDER BY id",
+    [term],
+  ).map((row) => row.id);
+}
 
 // ---- MEM-02·03 요청 검사 (백엔드 MemberCreateRequest·MemberUpdateRequest·MemberService와 같은 기준) ----
 // validate.ts의 optionalString(R8-3)은 null을 "보내지 않음"으로 보고 앞뒤 공백을 지워 받아, 명세의 "null은 지움,

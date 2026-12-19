@@ -25,21 +25,21 @@ async function setup() {
   return { call, latest };
 }
 
-test('동아리원 생년월일(birthDate)은 감사 기록에서 (비공개)로 가리고 병행 부문은 그대로 남긴다', async () => {
+test('동아리원 생년월일(birth_date)은 감사 기록에서 (비공개)로 가리고 전공은 그대로 남긴다', async () => {
   const { call, latest } = await setup();
-  call('POST', '/api/v1/club-members', {
+  call('POST', '/api/v1/admin/members', {
     name: '홍길동',
     email: 'gildong@example.com',
     phone: '01000000000',
     term: 20,
     track: 'VISUALIZATION',
     status: 'COMPLETED',
-    birthDate: '2000-01-31',
-    parallelTrack: 'ANALYSIS',
+    birth_date: '2000-01-31',
+    major: '통계학과',
   });
   const entry = latest();
 
-  assert.equal(entry.requestBody?.birthDate, '(비공개)');
-  assert.equal(entry.requestBody?.parallelTrack, 'ANALYSIS');
+  assert.equal(entry.requestBody?.birth_date, '(비공개)');
+  assert.equal(entry.requestBody?.major, '통계학과');
   assert.ok(!JSON.stringify(entry).includes('2000-01-31'));
 });
