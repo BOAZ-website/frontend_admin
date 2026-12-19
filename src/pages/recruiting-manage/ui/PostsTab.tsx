@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CircleAlert, ExternalLink, Pencil } from 'lucide-react';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 
@@ -18,6 +18,7 @@ import { EDIT_BADGE, EDIT_FIELD_LABEL, FIELD_INPUT } from '@/shared/ui/systemSty
 
 import {
   buildSchedule,
+  changedPeriod,
   DOCUMENT_STEP,
   EVENT_STEPS,
   EXTRA_STEPS,
@@ -32,17 +33,21 @@ import {
   invalidDateErrors,
   type InvalidDates,
   stepDatesOf,
+  stepPhaseOf,
   toDateTime,
   type ExtraStep,
   type RangeError,
   type RangePart,
   type RecruitmentStatus,
-  type ScheduleStep,
   type StepDates,
+  type StepPhase,
 } from '../model/recruitmentView';
 import { RecruitingDialog } from './RecruitingDialog';
 
-/** 카드 상태 이름. 모집 중의 범위는 recruitmentStatusOf(모집 일정 전체)를 따른다. */
+/** 상태 태그와 일정 점을 다시 계산하는 간격. */
+const NOW_REFRESH_MS = 60_000;
+
+/** 카드 상태 이름. 모집 중의 범위는 recruitmentStatusOf(접수 시작~마감 일시, 백엔드 is_active와 같음)를 따른다. */
 const STATUS_LABEL: Record<RecruitmentStatus, string> = {
   UPCOMING: '모집 예정',
   ACTIVE: '모집 중',
@@ -67,12 +72,6 @@ interface PostDraft {
 
 /** 'YYYY-MM-DD…' → 'YYYY.MM.DD' (공식 사이트 날짜 표기) */
 const dotDate = (value: string) => value.slice(0, 10).replaceAll('-', '.');
-type StepPhase = 'DONE' | 'NOW' | 'NEXT';
-
-/** 전형 단계가 오늘(KST 'YYYY-MM-DD') 기준으로 끝났는지, 진행 중인지, 남았는지. */
-const stepPhaseOf = (step: ScheduleStep, day: string): StepPhase =>
-  (step.end ?? step.start) < day ? 'DONE' : step.start <= day ? 'NOW' : 'NEXT';
-
 const STEP_PHASE_LABEL: Record<StepPhase, string> = { DONE: '끝남', NOW: '진행 중', NEXT: '예정' };
 
 /**
@@ -161,7 +160,12 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
     };
   };
   const [isSaving, setIsSaving] = useState(false);
-  const now = nowKst();
+  // 열어 둔 채 시간이 지나도 상태 태그와 일정 점이 바뀌게 1분마다 지금 시각을 다시 읽는다.
+  const [now, setNow] = useState(nowKst);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(nowKst()), NOW_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const openNew = () => {
     setDraft({
@@ -224,6 +228,9 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
             draft.startDate,
             draft.endDate,
             draft.steps,
+            // 접수 기간을 그대로 두었으면 저장된 서류 모집 단계도 그대로 둔다.
+            original !== undefined &&
+              Object.keys(changedPeriod(original, draft.startDate, draft.endDate)).length === 0,
           ),
           brochure_url: brochureUrl || null,
         });
@@ -333,6 +340,13 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
 
       {state.recruitments?.map((recruitment) => {
         const steps = scheduleStepsOf(recruitment.schedule);
+        const canEdit = !state.isLoading && state.error === null;
+        const openEditor = () => setDraft(draftOf(recruitment));
+        // 일정의 날짜 글자를 끌어 골랐을 때는 창을 열지 않는다(고른 글자를 복사할 수 있게).
+        const openEditorUnlessSelecting = () => {
+          if (window.getSelection()?.isCollapsed === false) return;
+          openEditor();
+        };
         return (
           // 프로젝트·수료자 후기 카드처럼 카드 전체를 눌러 수정 창을 연다. 홍보 책자 링크만 그 위(z-20)에 둔다.
           <section
@@ -341,8 +355,8 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
           >
             <button
               type="button"
-              onClick={() => setDraft(draftOf(recruitment))}
-              disabled={state.isLoading || state.error !== null}
+              onClick={openEditor}
+              disabled={!canEdit}
               aria-label={`제${recruitment.term}기 모집 공고 수정`}
               className="absolute inset-0 z-10 cursor-pointer rounded-md focus-visible:shadow-none! disabled:cursor-default"
             />
@@ -376,7 +390,11 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
 
             {steps.length > 0 && (
               // 카드 전체를 덮는 수정 버튼(z-10)보다 위에 둔다. 버튼 밑에 있으면 카드가 좁을 때 가로 스크롤을 할 수 없다.
-              <div className="relative z-20 mt-5 overflow-x-auto border-t border-slate-100 pt-5">
+              // 그래서 이 영역을 마우스로 눌러도 수정 창을 연다. 키보드는 위의 수정 버튼으로 연다.
+              <div
+                onClick={canEdit ? openEditorUnlessSelecting : undefined}
+                className={`relative z-20 mt-5 overflow-x-auto border-t border-slate-100 pt-5 ${canEdit ? 'cursor-pointer' : ''}`}
+              >
                 {/* 공식 사이트 모집 일정처럼 날짜 · 점 · 단계 이름 상자를 세로로 두고 점을 선으로 잇는다.
                     저장된 단계를 sequence 순서대로 모두 그린다(scheduleStepsOf). */}
                 <ol
@@ -694,7 +712,7 @@ function BrochureLink({ url }: { url?: string }) {
       rel="noreferrer"
       className="relative z-20 inline-flex items-center gap-1 text-sm text-slate-600 underline-offset-4 transition-colors hover:text-slate-900 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400"
     >
-      홍보 책자 보기
+      홍보 책자
       <ExternalLink size={13} className="text-slate-400" aria-hidden="true" />
       <span className="sr-only">(새 창에서 열기)</span>
     </a>

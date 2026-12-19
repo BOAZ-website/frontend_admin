@@ -98,6 +98,12 @@ function dateTime(value: unknown, key: string): string {
   return value;
 }
 
+/** 홍보 책자 주소. 백엔드는 형식을 검사하지 않고 보낸 글자를 그대로 저장한다(빈 글자 포함). */
+function anyText(value: unknown, key: string): string {
+  if (typeof value !== 'string') throw invalidInput(`${key} 값은 글자여야 합니다.`);
+  return value;
+}
+
 function schedule(value: unknown, key: string): unknown[] {
   if (!Array.isArray(value)) throw invalidInput(`${key} 값은 배열이어야 합니다.`);
   return value;
@@ -135,14 +141,19 @@ type Parse<T> = (value: unknown, key: string) => T;
  * 요청 본문에서 값을 읽는 함수 묶음. current는 수정할 때의 지금 값이다(등록이면 없다).
  *   · required: 키가 없으면 지금 값을 쓰고, 지금 값도 없으면(등록) 400이다. null은 값으로 보고 거절한다.
  *   · nullable: 키가 없으면 지금 값을 두고, null을 보내면 지운다.
+ *   · kept: required와 같고, 수정할 때 null을 보내면 보내지 않은 것처럼 지금 값을 둔다(모집 공고 PATCH, 백엔드 Recruitment.update).
  */
 function reader(input: Body) {
   const sent = (key: string) => input[key] !== undefined && input[key] !== null;
+  const required = <T>(key: string, parse: Parse<T>, current: T | undefined): T => {
+    if (input[key] !== undefined) return parse(input[key], key);
+    if (current === undefined) throw invalidInput(`${key} 값이 필요합니다.`);
+    return current;
+  };
   return {
-    required<T>(key: string, parse: Parse<T>, current: T | undefined): T {
-      if (input[key] !== undefined) return parse(input[key], key);
-      if (current === undefined) throw invalidInput(`${key} 값이 필요합니다.`);
-      return current;
+    required,
+    kept<T>(key: string, parse: Parse<T>, current: T | undefined): T {
+      return input[key] === null && current !== undefined ? current : required(key, parse, current);
     },
     nullable<T>(key: string, parse: Parse<T>, current: T | null | undefined): T | null {
       if (!(key in input)) return current ?? null;
@@ -160,13 +171,13 @@ function recruitmentValues(
   current?: RecruitmentValues,
   exceptId?: number,
 ): RecruitmentValues {
-  const { required, nullable } = reader(readBody(body));
+  const { kept, nullable } = reader(readBody(body));
   const values: RecruitmentValues = {
-    term: required('term', positiveInt, current?.term),
-    start_date: required('start_date', dateTime, current?.start_date),
-    end_date: required('end_date', dateTime, current?.end_date),
-    schedule: required('schedule', schedule, current?.schedule),
-    brochure_url: nullable('brochure_url', text, current?.brochure_url),
+    term: kept('term', positiveInt, current?.term),
+    start_date: kept('start_date', dateTime, current?.start_date),
+    end_date: kept('end_date', dateTime, current?.end_date),
+    schedule: kept('schedule', schedule, current?.schedule),
+    brochure_url: nullable('brochure_url', anyText, current?.brochure_url),
   };
   if (isTermTaken(db, values.term, exceptId)) {
     throw new ApiError(409, 'DUPLICATE_TERM', '이미 존재하는 기수입니다.');
