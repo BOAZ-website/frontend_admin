@@ -42,11 +42,12 @@ export function changedPeriod(
 /**
  * 전형 일정 한 단계. 서버는 이 모양을 검사하지 않으므로, 공식 사이트(frontend entities/recruitment ScheduleStep)와
  * 백엔드 예시 데이터(data.sql)가 쓰는 모양에 맞춘다. 날짜는 'YYYY-MM-DD', 하루짜리 단계는 end가 없어도 된다.
+ * 다른 곳에서 저장한 값은 end가 null·''이거나 날짜에 시각이 붙을 수 있어, 날짜를 비교할 때는 앞 10자리만 쓴다.
  */
 export interface ScheduleStep {
   step: string;
   start: string;
-  end?: string;
+  end?: string | null;
   sequence: number;
 }
 
@@ -56,7 +57,7 @@ const isScheduleStep = (value: unknown): value is ScheduleStep => {
   return (
     typeof Reflect.get(value, 'step') === 'string' &&
     typeof Reflect.get(value, 'start') === 'string' &&
-    (end === undefined || typeof end === 'string') &&
+    (end === undefined || end === null || typeof end === 'string') &&
     typeof Reflect.get(value, 'sequence') === 'number'
   );
 };
@@ -231,9 +232,19 @@ export function buildSchedule(
   startDate: string,
   endDate: string,
   dates: Record<ExtraStep, StepDates>,
+  keepDocumentStep = false,
 ): unknown[] {
+  // 접수 기간을 바꾸지 않았으면 저장된 서류 모집 단계를 그대로 둔다.
+  // 그 단계 날짜가 접수 기간과 다르게 들어 있어도(백엔드 예시 데이터 27기) 다른 칸만 고친 저장이 몰래 바꾸지 않게 한다.
+  const savedDocument = keepDocumentStep
+    ? original.find(
+        (item): item is ScheduleStep => isScheduleStep(item) && item.step === DOCUMENT_STEP,
+      )
+    : undefined;
   const known: ScheduleStep[] = [
-    { step: DOCUMENT_STEP, start: startDate, end: endDate, sequence: 1 },
+    savedDocument
+      ? { ...savedDocument, sequence: 1 }
+      : { step: DOCUMENT_STEP, start: startDate, end: endDate, sequence: 1 },
     ...EXTRA_STEPS.filter((name) => dates[name].start).map((name) => {
       const { start, end } = dates[name];
       return { step: name, start, ...(end && end !== start ? { end } : {}), sequence: 0 };
@@ -259,25 +270,31 @@ export function scheduleStepsOf(schedule: readonly unknown[]): ScheduleStep[] {
 export type RecruitmentStatus = 'UPCOMING' | 'ACTIVE' | 'DONE';
 
 /**
- * 모집 공고 카드 상태. 모집 중은 서류 모집 시작부터 모집 일정(서류 모집~최종 합격 발표)의 마지막 날까지다.
- * 행사 일정(OT·컨퍼런스)은 넣지 않는다. 접수 시작 일시와 모집 일정 마지막 날(접수 마감일보다 앞서지 않음)로 나눈다.
- * 모집 일정이 없으면 접수 마감일까지로 본다. 백엔드 is_active는 목록을 읽은 때의 값이라 쓰지 않는다
- * (화면을 열어 둔 채 마감이 지나도 모집 중으로 남는다).
- * 마지막 날(보통 최종 합격 발표 날) 당일을 모집 중으로 둘지 모집 완료로 둘지는 아직 정하지 않았다.
- * 운영진 회의에서 정할 때까지 당일은 모집 중으로 두고, 다음 날부터 모집 완료로 본다.
- * now는 KST 'YYYY-MM-DDTHH:mm:ss'.
+ * 모집 공고 카드 상태. 백엔드 is_active와 같은 규칙이다(Recruitment.isActive):
+ * 접수 시작 일시 전이면 모집 예정, 시작~마감 일시(양 끝 포함)면 모집 중, 그 뒤면 모집 완료.
+ * 목록을 읽은 때의 is_active 값 대신 now로 다시 계산한다(화면을 열어 둔 채 마감이 지나도 바뀌게).
+ * now는 KST 'YYYY-MM-DDTHH:mm:ss'이고, 서버 일시도 같은 형식이라 글자 비교가 시각 비교다.
  */
 export function recruitmentStatusOf(
-  recruitment: Pick<Recruitment, 'start_date' | 'end_date' | 'schedule'>,
+  recruitment: Pick<Recruitment, 'start_date' | 'end_date'>,
   now: string,
 ): RecruitmentStatus {
-  if (recruitment.start_date > now) return 'UPCOMING';
-  const recruitSteps = new Set<string>([DOCUMENT_STEP, ...RECRUIT_STEPS]);
-  const lastDay = scheduleStepsOf(recruitment.schedule)
-    .filter((step) => recruitSteps.has(step.step))
-    .map((step) => step.end ?? step.start)
-    .reduce((last, day) => (day > last ? day : last), recruitment.end_date.slice(0, 10));
-  return now.slice(0, 10) <= lastDay ? 'ACTIVE' : 'DONE';
+  if (now < recruitment.start_date) return 'UPCOMING';
+  return now <= recruitment.end_date ? 'ACTIVE' : 'DONE';
+}
+
+/** 전형 단계가 오늘 기준으로 끝났는지(DONE), 진행 중인지(NOW), 남았는지(NEXT). */
+export type StepPhase = 'DONE' | 'NOW' | 'NEXT';
+
+/**
+ * 전형 단계의 진행 상태. day는 KST 'YYYY-MM-DD'. 끝일이 없거나 비었으면 하루짜리 단계다.
+ * 저장값에 시각이 붙어 있어도 날짜(앞 10자리)끼리 비교한다.
+ */
+export function stepPhaseOf(step: ScheduleStep, day: string): StepPhase {
+  const start = step.start.slice(0, 10);
+  const end = (step.end || step.start).slice(0, 10);
+  if (end < day) return 'DONE';
+  return start <= day ? 'NOW' : 'NEXT';
 }
 
 /** 같은 분류에서 가장 큰 순서 번호 다음 번호. 중간에 빈 번호가 있어도 겹치지 않는다. */

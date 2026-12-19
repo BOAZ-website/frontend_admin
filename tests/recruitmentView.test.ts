@@ -17,6 +17,7 @@ import {
   rangeError,
   buildSchedule,
   recruitmentStatusOf,
+  stepPhaseOf,
   isSingleDayStep,
   syncDocumentStep,
   toDateTime,
@@ -336,31 +337,55 @@ test('지원 전 준비 목록에서 빠진 일정·홍보 책자·부문 문항
   assert.deepEqual(missingBeforeOpenOf(full, null), []);
 });
 
-test('공고 상태는 서류 모집 시작 전이 예정, 모집 일정 마지막 날까지 모집 중, 그 뒤가 완료다', () => {
+test('공고 상태는 백엔드 is_active와 같게 접수 시작 전이 예정, 시작~마감 일시(양 끝 포함)가 모집 중, 그 뒤가 완료다', () => {
   const recruitment = {
     start_date: '2026-08-01T00:00:00',
     end_date: '2026-08-25T23:59:59',
     schedule: [
       { step: '서류 모집', start: '2026-08-01', end: '2026-08-25', sequence: 1 },
-      { step: '면접', start: '2026-08-30', end: '2026-09-02', sequence: 2 },
-      { step: '최종 합격 발표', start: '2026-09-04', sequence: 3 },
-      // 행사 일정은 모집 중 범위에 넣지 않는다.
-      { step: '컨퍼런스', start: '2026-10-02', sequence: 4 },
+      { step: '최종 합격 발표', start: '2026-09-04', sequence: 2 },
     ],
   };
   assert.equal(recruitmentStatusOf(recruitment, '2026-07-31T23:59:59'), 'UPCOMING');
-  // 접수 기간 중이면 모집 중이다. 목록을 읽은 때의 is_active가 아니라 넘긴 now로 정한다.
-  assert.equal(recruitmentStatusOf(recruitment, '2026-08-10T12:00:00'), 'ACTIVE');
-  // 접수가 끝나도 최종 합격 발표 날까지는 모집 중이다.
-  // 발표 당일을 모집 중으로 둘지는 회의에서 정하기로 했다. 정해지면 아래 당일 검사를 함께 고친다.
-  assert.equal(recruitmentStatusOf(recruitment, '2026-08-31T09:00:00'), 'ACTIVE');
-  assert.equal(recruitmentStatusOf(recruitment, '2026-09-04T23:00:00'), 'ACTIVE');
-  assert.equal(recruitmentStatusOf(recruitment, '2026-09-05T00:00:00'), 'DONE');
-  // 모집 일정이 비어 있으면 접수 마감일까지로 본다.
+  assert.equal(recruitmentStatusOf(recruitment, '2026-08-01T00:00:00'), 'ACTIVE');
+  assert.equal(recruitmentStatusOf(recruitment, '2026-08-25T23:59:59'), 'ACTIVE');
+  // 최종 합격 발표가 남아 있어도 접수가 끝났으면 모집 완료다(공식 사이트, 백엔드와 같다).
+  assert.equal(recruitmentStatusOf(recruitment, '2026-08-26T00:00:00'), 'DONE');
+  // 마감 시각이 23:59:59가 아니면 그 시각까지만 모집 중이다.
+  const closesAt6 = { ...recruitment, end_date: '2026-08-25T18:00:00' };
+  assert.equal(recruitmentStatusOf(closesAt6, '2026-08-25T18:00:00'), 'ACTIVE');
+  assert.equal(recruitmentStatusOf(closesAt6, '2026-08-25T20:00:00'), 'DONE');
+});
+
+test('전형 단계 상태는 끝일이 없거나 비었으면 하루짜리로 보고, 시각이 붙어도 날짜끼리 비교한다', () => {
+  const range = { step: '면접', start: '2026-01-14', end: '2026-01-17', sequence: 1 };
+  assert.equal(stepPhaseOf(range, '2026-01-13'), 'NEXT');
+  assert.equal(stepPhaseOf(range, '2026-01-14'), 'NOW');
+  assert.equal(stepPhaseOf(range, '2026-01-17'), 'NOW');
+  assert.equal(stepPhaseOf(range, '2026-01-18'), 'DONE');
+  for (const end of [undefined, null, '']) {
+    const oneDay = { step: '최종 합격 발표', start: '2026-12-25', end, sequence: 2 };
+    assert.equal(stepPhaseOf(oneDay, '2026-12-20'), 'NEXT', String(end));
+    assert.equal(stepPhaseOf(oneDay, '2026-12-25'), 'NOW', String(end));
+    assert.equal(stepPhaseOf(oneDay, '2026-12-26'), 'DONE', String(end));
+  }
+  const timed = { step: '서류 합격 발표', start: '2026-01-09T10:00:00', sequence: 3 };
+  assert.equal(stepPhaseOf(timed, '2026-01-09'), 'NOW');
+  // end가 null인 단계도 일정에서 빠지지 않는다.
   assert.equal(
-    recruitmentStatusOf({ ...recruitment, schedule: [] }, '2026-08-26T00:00:00'),
-    'DONE',
+    scheduleStepsOf([{ step: 'OT', start: '2026-02-02', end: null, sequence: 1 }]).length,
+    1,
   );
+});
+
+test('접수 기간을 그대로 두고 저장하면 저장된 서류 모집 단계 날짜를 바꾸지 않는다', () => {
+  const original = [{ step: '서류 모집', start: '2026-05-01', end: '2026-06-30', sequence: 1 }];
+  const kept = buildSchedule(original, '2026-06-01', '2026-06-30', stepDatesOf([]), true);
+  assert.deepEqual(kept, original);
+  const rebuilt = buildSchedule(original, '2026-06-01', '2026-06-30', stepDatesOf([]));
+  assert.deepEqual(rebuilt, [
+    { step: '서류 모집', start: '2026-06-01', end: '2026-06-30', sequence: 1 },
+  ]);
 });
 
 test('잘못 친 날짜 칸은 그 칸 이유(미완성·없는 날짜)를 달고, 다시 맞게 고친 칸은 빼고, 두 칸 이유가 같을 때만 both로 단다', () => {

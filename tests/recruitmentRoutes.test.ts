@@ -388,14 +388,44 @@ test('사전 알림 명단은 최근 신청 순으로 이메일과 신청 시각
   assert.deepEqual(call<Subscription[]>('GET', `${BASE}/subscriptions`), []);
 });
 
-test('필수 필드에 null을 보내면 400이고, 안전하지 않은 큰 정수도 400이다', async () => {
+test('공고 수정에서 기수, 일시, 일정에 null을 보내면 보내지 않은 것처럼 지금 값을 둔다(백엔드 Recruitment.update)', async () => {
   const { call } = await setup();
+  const before = call<Recruitment[]>('GET', BASE).find((r) => r.recruitment_id === TERM_27);
+  call('PATCH', `${BASE}/${TERM_27}`, {
+    term: null,
+    start_date: null,
+    end_date: null,
+    schedule: null,
+  });
+  const after = call<Recruitment[]>('GET', BASE).find((r) => r.recruitment_id === TERM_27);
+  assert.deepEqual(after, before);
+});
 
+test('공고 등록에서 필수 값에 null을 보내면 400이다', async () => {
+  const { call } = await setup();
   expectApiError(
-    () => call('PATCH', `${BASE}/${TERM_27}`, { schedule: null }),
+    () =>
+      call('POST', BASE, {
+        term: 90,
+        start_date: '2099-01-01T00:00:00',
+        end_date: '2099-01-31T23:59:59',
+        schedule: null,
+      }),
     400,
     'INVALID_INPUT_VALUE',
   );
+});
+
+test('홍보 책자 주소는 형식을 보지 않고 보낸 글자를 그대로 저장한다(빈 글자 포함)', async () => {
+  const { call } = await setup();
+  call('PATCH', `${BASE}/${TERM_27}`, { brochure_url: '' });
+  const after = call<Recruitment[]>('GET', BASE).find((r) => r.recruitment_id === TERM_27);
+  assert.equal(after?.brochure_url, '');
+});
+
+test('문항 필수 필드에 null을 보내면 400이고, 안전하지 않은 큰 정수도 400이다', async () => {
+  const { call } = await setup();
+
   expectApiError(
     () => call('PATCH', `${BASE}/questions/${QUESTION_WITHOUT_ANSWER}`, { is_required: null }),
     400,
