@@ -2,7 +2,10 @@ import type { Database, SqlJsStatic } from 'sql.js';
 
 import devSeedSql from '../../../db/seed-dev.sql?raw';
 
+import { todayKst } from '@/shared/lib/clock';
+
 import { createDatabase } from './createDatabase';
+import { alignSeedDatesToToday } from './devSeedDates';
 import { readStorage } from '@/shared/lib/storage';
 
 import {
@@ -30,6 +33,8 @@ async function seedDevOnly(db: Database): Promise<void> {
   seedStudySubmissions(db);
   const { seedArchivedSeasonScores } = await import('../api/mock/routes/seasonScoreRoutes');
   seedArchivedSeasonScores(db);
+  // 실제 날짜로 잡힌 시드(지금 모집 중인 공고)를 개발용 기준 날짜로 옮긴다.
+  alignSeedDatesToToday(db, todayKst());
 }
 
 export async function openDevDatabase(
