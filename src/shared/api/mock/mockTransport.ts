@@ -3,6 +3,7 @@
  * 응답은 복사본을 돌려줘 화면이 응답 객체를 고쳐도 DB에 영향이 없게 한다(실제 네트워크 응답과 같다).
  */
 import { getDatabase } from '@/shared/db/database';
+import { persistDevDatabase } from '@/shared/db/devDatabase';
 
 import { recordWrite } from './audit';
 import { MOCK_ROUTES } from './mockRoutes';
@@ -39,5 +40,7 @@ async function bodyOf(body: unknown): Promise<unknown> {
 export async function mockRequest<T>(method: HttpMethod, path: string, body: unknown): Promise<T> {
   const db = await getDatabase();
   const result = router.dispatch(db, method, path, await bodyOf(body));
+  // 쓰기는 응답 전에 저장본에 남긴다. 바로 새로고침해도 방금 저장한 내용이 사라지지 않게 한다.
+  if (method !== 'GET') await persistDevDatabase();
   return (result === undefined ? undefined : structuredClone(result)) as T;
 }
