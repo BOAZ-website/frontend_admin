@@ -294,9 +294,9 @@ function scoreRuleSetIdOf(db: Database, value: unknown): number {
 
 /** BASE·ADV 기수의 활동 중 회원(자동 명단). */
 const autoRosterOf = (db: Database, baseTerm: number, advTerm: number) =>
-  queryAll<{ id: string; name: string; term: number; track: Track }>(
+  queryAll<{ id: string; name: string; name_suffix: string | null; term: number; track: Track }>(
     db,
-    `SELECT id, name, term, track FROM users
+    `SELECT id, name, name_suffix, term, track FROM users
       WHERE club_status = 'ACTIVE' AND deleted_at IS NULL AND term IN (?, ?)
       ORDER BY CASE WHEN term = ? THEN 0 ELSE 1 END, term DESC, name`,
     [baseTerm, advTerm, baseTerm],
@@ -360,7 +360,7 @@ function previewOf(db: Database, input: SeasonInput): SeasonPreview {
     roster_members: members.map((member) => ({
       member_id: member.id,
       name: member.name,
-      name_suffix: null,
+      name_suffix: member.name_suffix,
       term: member.term,
       track: member.track,
       season_role: roleOfTerm(member.term, input.baseTerm),

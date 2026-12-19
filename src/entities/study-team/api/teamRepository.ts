@@ -373,13 +373,37 @@ function teamExists(db: Database, teamId: string): boolean {
   return queryAll(db, 'SELECT 1 FROM teams WHERE id = ?', [teamId]).length > 0;
 }
 
+/** 팀장 이름으로 가장 최근 기수의 회원을 찾는다(지운 회원 제외). 그 기수에 동명이인이 있으면 누구인지 가릴 수 없어 null이다. */
 function findUserId(db: Database, name: string): string | null {
   if (!name) return null;
-  return (
-    queryAll<{ id: string }>(db, 'SELECT id FROM users WHERE name = ? ORDER BY term DESC LIMIT 1', [
-      name,
-    ])[0]?.id ?? null
+  const [first, second] = queryAll<{ id: string; term: number }>(
+    db,
+    'SELECT id, term FROM users WHERE name = ? AND deleted_at IS NULL ORDER BY term DESC LIMIT 2',
+    [name],
   );
+  if (!first || second?.term === first.term) return null;
+  return first.id;
+}
+
+/** 이름·기수로 회원 한 명을 찾는다(지운 회원 제외). 부문이 다른 동명이인이 있으면 누구인지 가릴 수 없어 409다. */
+function uniqueByNameTerm(
+  db: Database,
+  name: string,
+  term: number,
+): { id: string; track: string } | undefined {
+  const rows = queryAll<{ id: string; track: string }>(
+    db,
+    'SELECT id, track FROM users WHERE name = ? AND term = ? AND deleted_at IS NULL',
+    [name, term],
+  );
+  if (rows.length > 1) {
+    throw new ApiError(
+      409,
+      'MEMBER_NAME_CONFLICT',
+      `${term}기에 이름이 같은 회원(${name})이 여러 명이라 누구인지 알 수 없습니다. 회원을 목록에서 골라 주세요.`,
+    );
+  }
+  return rows[0];
 }
 
 /**
@@ -398,11 +422,7 @@ function ensureMember(db: Database, member: Member): { memberId: string; userId:
     ? queryAll<{ id: string; track: string }>(db, 'SELECT id, track FROM users WHERE id = ?', [
         knownUserId,
       ])[0]
-    : queryAll<{ id: string; track: string }>(
-        db,
-        'SELECT id, track FROM users WHERE name = ? AND term = ?',
-        [member.name, term],
-      )[0];
+    : uniqueByNameTerm(db, member.name, term);
   const userId =
     existing?.id ??
     `u_${term}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;

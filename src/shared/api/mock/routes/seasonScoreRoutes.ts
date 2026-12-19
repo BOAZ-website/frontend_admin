@@ -63,7 +63,7 @@ function enrollmentsOf(db: Database, seasonId: number): Enrollment[] {
   return queryAll<Enrollment>(
     db,
     `
-    SELECT e.id AS enrollment_id, u.rowid AS member_id, u.id AS user_id, u.name, NULL AS name_suffix,
+    SELECT e.id AS enrollment_id, u.rowid AS member_id, u.id AS user_id, u.name, u.name_suffix,
            u.term, u.track, e.parallel_track, e.season_role, u.club_status AS member_status
       FROM member_enrollment e JOIN users u ON u.id = e.member_id
      WHERE e.activity_season_id = ? AND e.deleted_at IS NULL AND u.deleted_at IS NULL

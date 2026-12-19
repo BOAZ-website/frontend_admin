@@ -95,6 +95,7 @@ interface MemberRow extends Record<string, unknown> {
   enrollment_id: number | null;
   member_id: string;
   name: string;
+  name_suffix: string | null;
   term: number;
   season_role: string | null;
 }
@@ -188,7 +189,8 @@ function membersOf(db: Database, group: GroupRow): MemberRow[] {
   if (group.group_type === 'STUDY') {
     return queryAll<MemberRow>(
       db,
-      `SELECT gm.id AS membership_id, e.id AS enrollment_id, u.id AS member_id, u.name, u.term, e.season_role
+      `SELECT gm.id AS membership_id, e.id AS enrollment_id, u.id AS member_id, u.name, u.name_suffix, u.term,
+              e.season_role
        FROM group_membership gm JOIN member_enrollment e ON e.id = gm.enrollment_id
        JOIN users u ON u.id = e.member_id
        WHERE gm.group_id = ? AND e.deleted_at IS NULL ORDER BY u.term DESC, u.name, gm.id`,
@@ -197,8 +199,8 @@ function membersOf(db: Database, group: GroupRow): MemberRow[] {
   }
   return queryAll<MemberRow>(
     db,
-    `SELECT tm.id AS membership_id, e.id AS enrollment_id, tm.user_id AS member_id, u.name, u.term,
-            e.season_role
+    `SELECT tm.id AS membership_id, e.id AS enrollment_id, tm.user_id AS member_id, u.name, u.name_suffix,
+            u.term, e.season_role
        FROM team_members tm
        JOIN users u ON u.id = tm.user_id
        LEFT JOIN member_enrollment e
@@ -245,9 +247,9 @@ function periodMinOf(group: GroupRow): number {
 
 function leaderOf(db: Database, group: GroupRow) {
   if (!group.leader_id) return null;
-  const row = queryAll<{ name: string; enrollment_id: number | null }>(
+  const row = queryAll<{ name: string; name_suffix: string | null; enrollment_id: number | null }>(
     db,
-    `SELECT u.name, e.id AS enrollment_id FROM users u
+    `SELECT u.name, u.name_suffix, e.id AS enrollment_id FROM users u
        LEFT JOIN member_enrollment e
          ON e.member_id = u.id AND e.activity_season_id = ? AND e.deleted_at IS NULL
       WHERE u.id = ?`,
@@ -257,7 +259,7 @@ function leaderOf(db: Database, group: GroupRow) {
     enrollment_id: row?.enrollment_id ?? null,
     member_id: group.leader_id,
     name: row?.name ?? '',
-    name_suffix: null,
+    name_suffix: row?.name_suffix ?? null,
   };
 }
 
@@ -298,7 +300,6 @@ function publicMembers(db: Database, group: GroupRow) {
         [groupId ?? null, member.enrollment_id],
       )[0]?.id ?? 0,
     member_id: publicMemberId(db, member.member_id),
-    name_suffix: null,
   }));
 }
 

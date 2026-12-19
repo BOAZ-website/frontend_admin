@@ -80,7 +80,7 @@ test('동아리원을 추가하면 일반 회원으로 들어가고 활동 명�
   );
 });
 
-test('추가할 때 필수 값이 없거나 같은 기수에 같은 이름이 있으면 거절한다', async () => {
+test('추가할 때 필수 값이 없거나 같은 기수·부문의 동명이인을 구분할 수 없으면 거절한다', async () => {
   const { call } = await setup();
   const base = {
     name: '홍길동',
@@ -95,7 +95,18 @@ test('추가할 때 필수 값이 없거나 같은 기수에 같은 이름이 �
   expectApiError(post({ ...base, email: 'not-an-email' }), 400);
   expectApiError(post({ ...base, term: 0 }), 400);
   expectApiError(post({ ...base, track: 'AI' }), 400);
-  expectApiError(post({ ...base, name: '김서하', term: 27 }), 409);
+  // 같은 기수·부문의 김서하는 생년월일이 없어 구분값을 붙일 수 없다.
+  expectApiErrorCode(post({ ...base, name: '김서하', term: 27 }), 409, 'MEMBER_NAME_CONFLICT');
+  // 부문이 다르면 동명이인이 아니라 그대로 추가한다.
+  assert.equal(
+    call<ClubMember>('POST', '/api/v1/club-members', {
+      ...base,
+      name: '김서하',
+      term: 27,
+      track: 'ENGINEERING',
+    }).name,
+    '김서하',
+  );
 });
 
 test('시드의 모든 동아리원 전화번호는 하이픈 없는 숫자다', async () => {
@@ -177,13 +188,13 @@ test('기수·부문을 바꾸면 그 기수·부문의 활동 명단(members) �
   );
 });
 
-test('같은 기수에 같은 이름이 있으면 409, 형식이 틀리면 400, 없는 동아리원은 404로 거절한다', async () => {
+test('같은 기수·부문의 동명이인을 구분할 수 없으면 409, 형식이 틀리면 400, 없는 동아리원은 404로 거절한다', async () => {
   const { call } = await setup();
   const patch = (body: unknown) => () => call('PATCH', '/api/v1/club-members/u_28_02', body);
   // 활동 중인 회원은 이름을 고칠 수 없어, 먼저 수료로 바꾼다.
   call('PATCH', '/api/v1/club-members/u_28_02', { status: 'COMPLETED' });
 
-  expectApiError(patch({ name: '김서하' }), 409);
+  expectApiErrorCode(patch({ name: '김서하' }), 409, 'MEMBER_NAME_CONFLICT');
   expectApiError(patch({ track: 'AI' }), 400);
   expectApiError(patch({ email: 'not-an-email' }), 400);
   expectApiError(patch({ phone: '' }), 400);
