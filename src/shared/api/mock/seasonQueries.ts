@@ -287,6 +287,7 @@ interface EnrollmentRow extends Record<string, unknown> {
   enrollment_id: number;
   member_id: string;
   name: string;
+  name_suffix: string | null;
   term: number;
   track: Track;
   member_status: MemberStatusValue;
@@ -336,7 +337,7 @@ export function enrollmentsOf(
   }
   const rows = queryAll<EnrollmentRow>(
     db,
-    `SELECT e.id AS enrollment_id, e.member_id, u.name, u.term, u.track, u.club_status AS member_status,
+    `SELECT e.id AS enrollment_id, e.member_id, u.name, u.name_suffix, u.term, u.track, u.club_status AS member_status,
             e.season_role, e.menmen_joined, e.parallel_track, e.note, e.deleted_at,
             e.version,
             CASE WHEN e.parallel_track IS NULL THEN NULL
@@ -372,7 +373,7 @@ export function enrollmentsOf(
     enrollment_id: row.enrollment_id,
     member_id: row.member_id,
     name: row.name,
-    name_suffix: null,
+    name_suffix: row.name_suffix,
     term: row.term,
     track: row.track,
     member_status: row.member_status,

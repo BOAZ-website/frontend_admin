@@ -17,6 +17,12 @@ test('이름과 기수가 모두 같은 회원만 연결한다', () => {
   });
   // 동명이인이어도 기수로 가린다.
   assert.equal(matchMember({ name: '김서하', term: 26 }, candidates)?.userId, 'u_26_99');
+  // 같은 기수에 부문이 다른 동명이인이 있으면 누구인지 가릴 수 없어 연결하지 않는다.
+  const twins = [
+    ...candidates,
+    { id: 'u_28_77', name: '김서하', term: 28, track: 'ENGINEERING' as const },
+  ];
+  assert.equal(matchMember({ name: '김서하', term: 28 }, twins), undefined);
 });
 
 test('기수를 모르거나 맞는 회원이 없으면 연결하지 않는다', () => {

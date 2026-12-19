@@ -97,6 +97,32 @@ test('쓰기가 성공하면 수행자·액션·대상·API가 남고, 개인정
   assert.deepEqual(entry.detail, rowOf(entry.id).detail);
 });
 
+test('회원 수정(MEM-03) 기록은 바꾼 칸만 남기고 version은 남기지 않는다', async () => {
+  const { call, latest, rowOf } = await setup();
+  call('PATCH', '/api/v1/admin/members/u_25_01', { version: 0, major: '통계학과' });
+  const entry = latest();
+
+  assert.equal(entry.action, 'MEMBER_UPDATE');
+  assert.deepEqual(rowOf(entry.id).targetIds, ['u_25_01']);
+  const detail = rowOf(entry.id).detail;
+  assert.deepEqual(detail?.fields, ['major']);
+  assert.deepEqual(Object.keys(detail?.changes as object), ['major']);
+
+  const created = call<{ data: { member_id: string } }>('POST', '/api/v1/admin/members', {
+    name: '이동명',
+    term: 26,
+    track: 'ANALYSIS',
+    status: 'COMPLETED',
+  }).data.member_id;
+  assert.equal(latest().action, 'MEMBER_CREATE');
+  assert.deepEqual(rowOf(latest().id).targetIds, [created]);
+
+  // 상태는 요청의 status와 users.club_status를 짝지어 바뀌기 전·후를 남긴다.
+  call('PATCH', '/api/v1/admin/members/u_25_01', { version: 1, status: 'WITHDRAWN' });
+  const statusChanges = rowOf(latest().id).detail?.changes as Record<string, unknown[]>;
+  assert.deepEqual(statusChanges.status, ['COMPLETED', 'WITHDRAWN']);
+});
+
 test('실패한 쓰기는 기록되지 않는다', async () => {
   const { call, logCount } = await setup();
   const before = logCount();

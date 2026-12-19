@@ -10,12 +10,12 @@ import type { Database } from 'sql.js';
 
 import {
   findClubMember,
-  hasNameConflict,
   insertClubMember,
   isOperator,
   listClubMembers,
   listClubMembersByTerm,
   listClubMemberTerms,
+  nameSuffixOf,
   updateClubMember,
   deleteClubMember,
   hasActivityRecords,
@@ -43,6 +43,7 @@ import { TRACKS, type Track } from '@/entities/track/model/track';
 
 import { notFound } from '../queries';
 import { ApiError, type MockRoute } from '../router';
+import { applyNameSuffix } from './memberRoutes';
 import {
   type Body,
   oneOf,
@@ -188,8 +189,8 @@ function newMemberOf(body: Body): ClubMember {
   };
 }
 
-/** 저장 전에 화면의 필수 항목과 같은 기준으로 확인한다. */
-function validateMember(db: Database, member: ClubMember): void {
+/** 저장 전에 화면의 필수 항목과 같은 기준으로 확인한다. 동명이인은 막지 않고 저장한 뒤 구분값을 붙인다(applyNameSuffix). */
+function validateMember(member: ClubMember): void {
   if (!member.name) throw badRequest('name 값이 필요합니다.');
   // 오류 코드는 백엔드 ErrorCode와 같다. 전화번호는 하이픈 없는 숫자만 저장한다(INVALID_PHONE_FORMAT).
   if (!member.email) throw badRequest('email 값이 필요합니다.');
@@ -200,13 +201,6 @@ function validateMember(db: Database, member: ClubMember): void {
   if (phoneError) throw new ApiError(400, 'INVALID_PHONE_FORMAT', phoneError);
   if (member.parallelTrack === member.track) {
     throw badRequest('병행 부문은 부문과 달라야 합니다.');
-  }
-  if (hasNameConflict(db, member.name, member.term, member.id)) {
-    throw new ApiError(
-      409,
-      'DUPLICATE_MEMBER',
-      `${member.term}기에 같은 이름(${member.name})의 동아리원이 이미 있습니다.`,
-    );
   }
 }
 
@@ -249,8 +243,9 @@ export const clubMemberRoutes: MockRoute[] = [
       '동아리원 추가(합격자 부원 등록을 거치지 않은 사람, 예: 예전 수료 기수). 역할은 일반 회원으로 시작한다',
     handler: ({ db, body }) => {
       const member = newMemberOf(readBody(body));
-      validateMember(db, member);
+      validateMember(member);
       insertClubMember(db, member);
+      applyNameSuffix(db, member, null, false);
       ensureMemberProfile(db, member.id, member.term, member.track, member.name);
       // 활동 회원은 현재 반기 명단에도 넣어 스터디·팀 생성 창에서 고를 수 있게 한다.
       addToCurrentSemester(db, member.id);
@@ -265,7 +260,15 @@ export const clubMemberRoutes: MockRoute[] = [
     handler: ({ db, params, body }) => {
       const current = findMember(db, params.memberId);
       const member = applyMemberBody(db, current, readBody(body));
-      validateMember(db, member);
+      validateMember(member);
+      const birthDateChanged = member.birthDate !== current.birthDate;
+      const identityChanged =
+        member.name !== current.name ||
+        member.term !== current.term ||
+        member.track !== current.track;
+      if (identityChanged || birthDateChanged) {
+        applyNameSuffix(db, member, nameSuffixOf(db, member.id), birthDateChanged);
+      }
       updateClubMember(db, member);
       ensureMemberProfile(db, member.id, member.term, member.track, member.name);
       // 수료에서 활동으로 되돌린 회원도 현재 반기 명단에 넣는다.

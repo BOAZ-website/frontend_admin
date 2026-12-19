@@ -13,7 +13,11 @@ export interface MemberMatch {
   track: string | null;
 }
 
-/** 후보 회원 중 이름과 기수가 모두 같은 한 명. 기수를 모르거나 맞는 회원이 없으면 undefined다. */
+/**
+ * 후보 회원 중 이름과 기수가 모두 같은 한 명. 기수를 모르거나 맞는 회원이 없으면 undefined다.
+ * 같은 기수에 부문이 다른 동명이인이 있으면 누구인지 가릴 수 없어 연결하지 않는다(undefined).
+ * shortcut: 그 사람은 memberCheckOf에서 "회원 DB에 없음"으로 분류된다. 화면을 명세로 옮길 때(#276) 따로 안내한다.
+ */
 export function matchMember(
   person: { name: string; term?: number },
   candidates: readonly Pick<UserProfile, 'id' | 'name' | 'term' | 'track'>[],
@@ -21,9 +25,10 @@ export function matchMember(
   if (person.term === undefined) {
     return undefined;
   }
-  const found = candidates.find(
+  const matches = candidates.filter(
     (candidate) => candidate.name === person.name && candidate.term === person.term,
   );
+  const found = matches.length === 1 ? matches[0] : undefined;
   return found
     ? { userId: found.id, name: found.name, term: found.term, track: found.track ?? null }
     : undefined;

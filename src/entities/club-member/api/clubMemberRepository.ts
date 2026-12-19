@@ -3,6 +3,7 @@ import type { Database } from 'sql.js';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 
 import { type ClubMember, type ClubMemberTermScope, LEFT_CLUB_STATUSES } from '../model/types';
+import type { NameSuffixResult, SameNameMember } from '../model/nameSuffix';
 
 /** 부문 순서(분석 → 시각화 → 엔지니어링)는 tracks.sort_order를 따른다. 표에 없는 부문은 맨 뒤다. */
 const TRACK_ORDER = 'COALESCE((SELECT t.sort_order FROM tracks t WHERE t.code = users.track), 999)';
@@ -100,19 +101,37 @@ export function findClubMember(db: Database, id: string): ClubMember | undefined
   ])[0];
 }
 
-/** 같은 기수에 같은 이름의 다른 동아리원이 있는지 확인한다(users는 이름·기수가 유일하다). */
-export function hasNameConflict(
+/** 같은 기수·부문·이름의 다른 회원(지운 회원 제외, 활동 상태 무관). 동명이인 구분값을 정할 때 쓴다. */
+export function sameNameMembers(
   db: Database,
-  name: string,
-  term: number,
-  exceptId?: string,
-): boolean {
+  member: Pick<ClubMember, 'id' | 'name' | 'term' | 'track'>,
+): SameNameMember[] {
+  return queryAll<SameNameMember & Record<string, unknown>>(
+    db,
+    `SELECT id, name_suffix AS nameSuffix, birth_date AS birthDate FROM users
+      WHERE term = ? AND track = ? AND name = ? AND id <> ? AND deleted_at IS NULL`,
+    [member.term, member.track, member.name, member.id],
+  );
+}
+
+/** 회원의 지금 동명이인 구분값. 없는 회원이면 null이다. */
+export function nameSuffixOf(db: Database, memberId: string): string | null {
   return (
-    queryAll(
+    queryAll<{ name_suffix: string | null }>(db, 'SELECT name_suffix FROM users WHERE id = ?', [
+      memberId,
+    ])[0]?.name_suffix ?? null
+  );
+}
+
+/** 구분값을 저장한다. 구분값이 없던 동명이인에게 새로 붙이면 그 회원의 version도 올린다(백엔드와 같은 트랜잭션). */
+export function saveNameSuffix(db: Database, memberId: string, result: NameSuffixResult): void {
+  execute(db, 'UPDATE users SET name_suffix = ? WHERE id = ?', [result.suffix, memberId]);
+  result.assign.forEach((suffix, id) =>
+    execute(
       db,
-      'SELECT 1 FROM users WHERE name = ? AND term = ? AND id <> ? AND deleted_at IS NULL',
-      [name, term, exceptId ?? ''],
-    ).length > 0
+      "UPDATE users SET name_suffix = ?, version = version + 1, updated_at = datetime('now') WHERE id = ?",
+      [suffix, id],
+    ),
   );
 }
 
@@ -169,12 +188,17 @@ export function syncOperatorRole(db: Database, userId: string, isOperator: boole
   );
 }
 
-export function updateClubMember(db: Database, member: ClubMember): void {
+/** 회원 행을 고친다. 제명(EXPELLED)은 명세 수정 API(MEM-03)만 쓰고, 화면 상태 목록에는 아직 없다(#169). */
+export function updateClubMember(
+  db: Database,
+  member: Omit<ClubMember, 'status'> & { status: ClubMember['status'] | 'EXPELLED' },
+): void {
   execute(
     db,
     `UPDATE users
         SET name = ?, term = ?, track = ?, email = ?, phone = ?, university = ?, major = ?,
-            parallel_track = ?, birth_date = ?, club_status = ?, club_role = ?, updated_at = datetime('now')
+            parallel_track = ?, birth_date = ?, club_status = ?, club_role = ?,
+            version = version + 1, updated_at = datetime('now')
       WHERE id = ?`,
     [
       member.name,

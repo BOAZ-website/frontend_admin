@@ -1,14 +1,31 @@
 /**
- * 회원 임시 API. 경로·필드·응답 포장·오류 코드는 백엔드 명세 그대로다(MEM-01 확정, 2026-11-21 기준).
+ * 회원 임시 API. 경로·필드·응답 포장·오류 코드는 백엔드 명세 그대로다(MEM-01·02·03, 백엔드 dev 2026-12-13 기준).
  * 성공 응답은 { status, data }로 감싼다. member_id는 임시 DB의 users.id다.
- * 동아리원 관리 탭이 쓰는 /api/v1/club-members는 clubMemberRoutes.ts에 그대로 있다.
+ * 동아리원 관리 탭이 아직 쓰는 /api/v1/club-members는 clubMemberRoutes.ts에 있다(화면을 옮기면 지운다, #276).
+ *
+ * shortcut: 회원 쓰기 권한(MEMBER_ACTIVE_WRITE·MEMBER_ALL_WRITE, 403)은 검사하지 않는다. 임시 권한 이름이 아직
+ * CLUB_MEMBER_*라, 권한 이름을 명세로 바꿀 때 함께 넣는다.
  */
+import type { Database } from 'sql.js';
+
+import {
+  findClubMember,
+  nameSuffixOf,
+  sameNameMembers,
+  saveNameSuffix,
+  updateClubMember,
+} from '@/entities/club-member/api/clubMemberRepository';
 import type { MemberListItem } from '@/entities/club-member/model/memberDto';
+import { NameSuffixConflict, resolveNameSuffix } from '@/entities/club-member/model/nameSuffix';
+import type { ClubMember } from '@/entities/club-member/model/types';
 import type { MemberStatusValue } from '@/entities/cohort/model/seasonDto';
-import { queryAll } from '@/shared/db/createDatabase';
-import { isTrack, type Track } from '@/entities/track/model/track';
+import { ensureMemberProfile } from '@/entities/study-team/api/teamRepository';
+import { execute, queryAll } from '@/shared/db/createDatabase';
+import { isValidIsoDate } from '@/shared/lib/date';
+import { isTrack, TRACKS, type Track } from '@/entities/track/model/track';
 
 import { ApiError, type MockRoute } from '../router';
+import { readBody, type Body } from '../validate';
 
 const STATUSES: readonly MemberStatusValue[] = [
   'ACTIVE',
@@ -52,7 +69,9 @@ function trackOf(query: URLSearchParams): Track | null {
 
 type MemberRow = {
   id: string;
+  version: number;
   name: string;
+  name_suffix: string | null;
   term: number;
   track: Track;
   status: MemberStatusValue;
@@ -80,7 +99,7 @@ export const memberRoutes: MockRoute[] = [
       // parallel_track은 현재 반기 등록의 병행 부문이다(명세). team_name은 HOST가 아닌 운영진 계정의 팀이다.
       const rows = queryAll<MemberRow>(
         db,
-        `SELECT u.id, u.name, u.term, u.track, u.club_status AS status,
+        `SELECT u.id, u.version, u.name, u.name_suffix, u.term, u.track, u.club_status AS status,
                 (SELECT e.parallel_track FROM member_enrollment e
                    JOIN cohorts c ON c.cohort = e.activity_season_id
                   WHERE e.member_id = u.id AND e.deleted_at IS NULL
@@ -96,11 +115,10 @@ export const memberRoutes: MockRoute[] = [
       const data: MemberListItem[] = rows
         .map((row) => ({
           member_id: row.id,
-          // shortcut: 임시 DB에 회원 version·이름 접미사·팀장 여부가 없어 0·null·false로 둔다. 회원 수정 API를 명세로 옮길 때 채운다.
-          version: 0,
+          version: row.version,
           name: row.name,
-          name_suffix: null,
-          display_name: row.name,
+          name_suffix: row.name_suffix,
+          display_name: row.name + (row.name_suffix ?? ''),
           term: row.term,
           track: row.track,
           status: row.status,
@@ -111,6 +129,7 @@ export const memberRoutes: MockRoute[] = [
           university: emptyToNull(row.university),
           major: emptyToNull(row.major),
           team_name: row.team_name,
+          // shortcut: 임시 DB에 운영진 팀장 여부가 없어 false로 둔다. 운영진 팀장 지정이 생기면 채운다.
           is_leader: row.team_name === null ? null : false,
         }))
         .filter((member) => track === null || member.track === track)
@@ -120,4 +139,268 @@ export const memberRoutes: MockRoute[] = [
       return { status: 200, data };
     },
   },
+  {
+    method: 'POST',
+    pattern: '/api/v1/admin/members',
+    summary:
+      'MEM-02 회원 등록. 201 { member_id }. 같은 기수·부문·이름의 회원이 있으면 출생연도로 구분값을 붙이고(정할 수 없으면 409 MEMBER_NAME_CONFLICT), 반기 명단에는 넣지 않는다',
+    audit: {
+      action: 'MEMBER_CREATE',
+      targetType: 'USER',
+      targets: (_request, result) => {
+        const id = (result as { data?: { member_id?: unknown } } | undefined)?.data?.member_id;
+        return typeof id === 'string' ? [id] : [];
+      },
+    },
+    handler: ({ db, body }) => {
+      const input = readMemberBody(body, CREATE_KEYS);
+      const name = requiredText(input, 'name');
+      const term = requiredTerm(input);
+      const track = requiredTrack(input);
+      const status = requiredStatus(input);
+      const id = `u_${term}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      const profile = profileOf(input, EMPTY_PROFILE);
+      execute(
+        db,
+        `INSERT INTO users (id, name, term, track, club_status, phone, email, birth_date, university, major)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [id, name, term, track, status, ...storedProfile(profile)],
+      );
+      applyNameSuffix(db, { id, name, term, track, birthDate: profile.birthDate }, null, false);
+      ensureMemberProfile(db, id, term, track, name);
+      return { status: 201, data: { member_id: id } };
+    },
+  },
+  {
+    method: 'PATCH',
+    pattern: '/api/v1/admin/members/:memberId',
+    summary:
+      'MEM-03 회원 수정(보낸 칸만, version 필수). 200 { member_id, version }. 바뀐 값이 없으면 version을 올리지 않는다. 활동 회원의 이름·기수·부문 409 MEMBER_IDENTITY_LOCKED, 상태 변경 409(MEMBER_HAS_OPERATOR_ADMIN·MEMBER_IS_GROUP_LEADER·MEMBER_HAS_ACTIVE_ADMIN), version 다름 409 OPTIMISTIC_LOCK_CONFLICT',
+    audit: {
+      action: 'MEMBER_UPDATE',
+      targetType: 'USER',
+      targets: ({ params }) => [params.memberId],
+      detail: ({ body }) => ({
+        fields: Object.keys(readBody(body)).filter((key) => key !== 'version'),
+      }),
+      compareTable: 'users',
+    },
+    handler: ({ db, params, body }) => {
+      const input = readMemberBody(body, UPDATE_KEYS);
+      const version = requiredVersion(input);
+      if (Object.keys(input).length === 1) throw invalid('바꿀 값이 없습니다.');
+      // 백엔드처럼 형식 검사(400)를 회원 조회(404)·version 검사(409)보다 먼저 한다.
+      if ('name' in input) requiredText(input, 'name');
+      if ('term' in input) requiredTerm(input);
+      if ('track' in input) requiredTrack(input);
+      if ('status' in input) requiredStatus(input);
+      profileOf(input, EMPTY_PROFILE);
+      const member = findClubMember(db, params.memberId);
+      if (!member) throw new ApiError(404, 'MEMBER_NOT_FOUND', '해당 회원을 찾을 수 없습니다.');
+      const currentVersion = versionOf(db, member.id);
+      if (currentVersion !== version) {
+        throw new ApiError(
+          409,
+          'OPTIMISTIC_LOCK_CONFLICT',
+          '다른 사용자가 먼저 수정했습니다. 최신 정보를 다시 불러와 주세요.',
+        );
+      }
+      const next = {
+        ...member,
+        name: 'name' in input ? requiredText(input, 'name') : member.name,
+        term: 'term' in input ? requiredTerm(input) : member.term,
+        track: 'track' in input ? requiredTrack(input) : member.track,
+        status: 'status' in input ? requiredStatus(input) : member.status,
+        ...profileOf(input, member),
+      };
+      const identityChanged =
+        next.name !== member.name || next.term !== member.term || next.track !== member.track;
+      const birthDateChanged = next.birthDate !== member.birthDate;
+      const changed =
+        identityChanged ||
+        next.status !== member.status ||
+        PROFILE_KEYS.some((key) => next[key] !== member[key]);
+      if (!changed) return { status: 200, data: { member_id: member.id, version } };
+      if (identityChanged && member.status === 'ACTIVE') {
+        throw new ApiError(
+          409,
+          'MEMBER_IDENTITY_LOCKED',
+          '활동 중인 회원의 이름·기수·부문은 수정할 수 없습니다. 서비스운영팀에 정정을 요청해 주세요.',
+        );
+      }
+      if (next.status !== member.status) checkStatusChange(member, next.status);
+      if (identityChanged || birthDateChanged) {
+        applyNameSuffix(db, next, nameSuffixOf(db, member.id), birthDateChanged);
+      }
+      updateClubMember(db, next);
+      if (identityChanged) ensureMemberProfile(db, next.id, next.term, next.track, next.name);
+      return { status: 200, data: { member_id: member.id, version: versionOf(db, member.id) } };
+    },
+  },
 ];
+
+// ---- MEM-02·03 요청 검사 (백엔드 MemberCreateRequest·MemberUpdateRequest·MemberService와 같은 기준) ----
+// validate.ts의 optionalString(R8-3)은 null을 "보내지 않음"으로 보고 앞뒤 공백을 지워 받아, 명세의 "null은 지움,
+// 공백만 있으면 400"과 다르다. 그래서 이 두 API는 여기서 검사한다. 다른 명세 API도 같은 기준이 필요해지면 validate.ts로 옮긴다.
+
+const invalid = (message: string) => new ApiError(400, 'INVALID_INPUT_VALUE', message);
+const conflict = (code: string, message: string) => new ApiError(409, code, message);
+
+type Profile = Pick<ClubMember, 'phone' | 'email' | 'birthDate' | 'university' | 'major'>;
+const PROFILE_KEYS = ['phone', 'email', 'birthDate', 'university', 'major'] as const;
+const EMPTY_PROFILE: Profile = { phone: '', email: '', birthDate: null, university: '', major: '' };
+/** 요청 키(snake_case) → 길이 상한 */
+const TEXT_LIMITS = { phone: 20, email: 255, university: 100, major: 100 } as const;
+const CREATE_KEYS = ['name', 'term', 'track', 'status', 'birth_date', ...Object.keys(TEXT_LIMITS)];
+const UPDATE_KEYS = ['version', ...CREATE_KEYS];
+// R10-15 예외: inputFormat.ts의 validateEmail은 화면 기준이라 백엔드 @Email보다 엄격하다. 명세 API는 백엔드처럼
+// "@ 앞뒤에 글자가 있는지"만 본다(화면은 계속 validateEmail로 먼저 막는다).
+const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+$/;
+
+/** 모르는 키(parallel_track 등)는 400이다(백엔드 BaseRequest). */
+function readMemberBody(body: unknown, allowed: readonly string[]): Body {
+  const input = readBody(body);
+  const unknown = Object.keys(input).find((key) => !allowed.includes(key));
+  if (unknown) throw invalid(`알 수 없는 필드입니다: ${unknown}`);
+  return input;
+}
+
+function requiredText(input: Body, key: 'name'): string {
+  const value = input[key];
+  if (typeof value !== 'string' || value.trim() === '')
+    throw invalid(`${key}은 비어 있을 수 없습니다.`);
+  if (value.length > 255) throw invalid(`${key}은 255자 이하여야 합니다.`);
+  return value.trim();
+}
+
+function requiredTerm(input: Body): number {
+  const term = input.term;
+  if (typeof term !== 'number' || !Number.isInteger(term) || term < 1) {
+    throw invalid('term은 1 이상이어야 합니다.');
+  }
+  return term;
+}
+
+function requiredTrack(input: Body): Track {
+  const track = input.track;
+  if (typeof track !== 'string' || !(TRACKS as readonly string[]).includes(track)) {
+    throw invalid('track 값이 올바르지 않습니다.');
+  }
+  return track as Track;
+}
+
+function requiredStatus(input: Body): MemberStatusValue {
+  const status = input.status;
+  if (typeof status !== 'string' || !STATUSES.includes(status as MemberStatusValue)) {
+    throw invalid('status 값이 올바르지 않습니다.');
+  }
+  return status as MemberStatusValue;
+}
+
+function requiredVersion(input: Body): number {
+  const version = input.version;
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) {
+    throw invalid('version은 필수입니다.');
+  }
+  return version;
+}
+
+/** 선택 칸. 키가 없으면 fallback, null이면 지운다. 공백만 있는 문자열·길이 초과는 400이다. */
+function optionalText(input: Body, key: keyof typeof TEXT_LIMITS, fallback: string): string {
+  if (!(key in input)) return fallback;
+  const value = input[key];
+  if (value === null) return '';
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw invalid(`${key}은 빈 문자열일 수 없습니다.`);
+  }
+  if (value.length > TEXT_LIMITS[key])
+    throw invalid(`${key}은 ${TEXT_LIMITS[key]}자 이하여야 합니다.`);
+  if (key === 'email' && !EMAIL_PATTERN.test(value))
+    throw invalid('email 형식이 올바르지 않습니다.');
+  return value;
+}
+
+function optionalBirthDate(input: Body, fallback: string | null): string | null {
+  if (!('birth_date' in input)) return fallback;
+  const value = input.birth_date;
+  if (value === null) return null;
+  if (typeof value !== 'string' || !isValidIsoDate(value)) {
+    throw invalid('birth_date는 YYYY-MM-DD 형식의 실제 날짜여야 합니다.');
+  }
+  return value;
+}
+
+function profileOf(input: Body, base: Profile): Profile {
+  return {
+    phone: optionalText(input, 'phone', base.phone),
+    email: optionalText(input, 'email', base.email),
+    birthDate: optionalBirthDate(input, base.birthDate),
+    university: optionalText(input, 'university', base.university),
+    major: optionalText(input, 'major', base.major),
+  };
+}
+
+/** 임시 DB는 문자 칸을 NOT NULL ''로 두므로 지운 값은 ''로 넣는다(목록 API는 ''를 null로 준다). */
+const storedProfile = (profile: Profile) => [
+  profile.phone,
+  profile.email,
+  profile.birthDate,
+  profile.university,
+  profile.major,
+];
+
+function versionOf(db: Database, memberId: string): number {
+  return queryAll<{ version: number }>(db, 'SELECT version FROM users WHERE id = ?', [memberId])[0]
+    .version;
+}
+
+/** 상태를 바꿀 때 막는 경우(백엔드 checkStatusChange). 운영진은 admin 행이 있는 HOST가 아닌 계정이다. */
+function checkStatusChange(member: ClubMember, after: MemberStatusValue): void {
+  if ((after === 'COMPLETED' || after === 'NOT_COMPLETED') && member.operatorTeam) {
+    throw conflict(
+      'MEMBER_HAS_OPERATOR_ADMIN',
+      '운영진 계정이 있는 회원은 수료/미수료로 변경할 수 없습니다. 운영진 계정을 먼저 삭제해 주세요.',
+    );
+  }
+  if (after === 'WITHDRAWN' || after === 'EXPELLED') {
+    if (member.leaderTeams) {
+      throw conflict(
+        'MEMBER_IS_GROUP_LEADER',
+        '현재 그룹 리더인 회원은 탈퇴/제명으로 변경할 수 없습니다. 출결 화면에서 리더를 먼저 변경해 주세요.',
+      );
+    }
+    if (member.operatorTeam || member.hostUsernames) {
+      throw conflict(
+        'MEMBER_HAS_ACTIVE_ADMIN',
+        '운영진 또는 HOST 계정이 있는 회원은 탈퇴/제명으로 변경할 수 없습니다. 계정을 먼저 삭제해 주세요.',
+      );
+    }
+  }
+}
+
+/**
+ * 동명이인 구분값을 정해 저장한다. 구분값이 없던 동명이인에게도 붙인다. 정할 수 없으면 409 MEMBER_NAME_CONFLICT다.
+ * 회원 행을 쓴 뒤 불러도 된다: 임시 API는 요청 하나를 트랜잭션으로 묶어 오류가 나면 모두 되돌린다.
+ */
+export function applyNameSuffix(
+  db: Database,
+  member: Pick<ClubMember, 'id' | 'name' | 'term' | 'track' | 'birthDate'>,
+  currentSuffix: string | null,
+  birthDateChanged: boolean,
+): void {
+  try {
+    const result = resolveNameSuffix(
+      currentSuffix,
+      member.birthDate,
+      birthDateChanged,
+      sameNameMembers(db, member),
+    );
+    saveNameSuffix(db, member.id, result);
+  } catch (error) {
+    if (!(error instanceof NameSuffixConflict)) throw error;
+    throw conflict(
+      'MEMBER_NAME_CONFLICT',
+      '같은 기수·부문에 이름이 같은 회원이 있어 구분할 수 없습니다. 생년월일을 확인해 주세요.',
+    );
+  }
+}

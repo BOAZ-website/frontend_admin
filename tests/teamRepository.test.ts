@@ -68,6 +68,58 @@ test('새 팀원의 부문이 백엔드 코드가 아니면 분석으로 채우�
   assert.equal(queryAll(db, "SELECT 1 FROM users WHERE name = '처음보는사람'").length, 0);
 });
 
+test('이름·기수로만 찾는 새 팀원에 부문이 다른 동명이인이 있으면 아무나 고르지 않고 409로 막는다', async () => {
+  const db = await freshDb();
+  db.run(
+    "INSERT INTO users (id, name, term, track) VALUES ('u_twin', '김서하', 27, 'ENGINEERING')",
+  );
+  const before = loadTeamState(db);
+  const [teamId, members] = Object.entries(before.members)[0];
+  const twin = { id: 'm_new_twin', name: '김서하', year: '27', track: '분석' };
+  assert.throws(
+    () => persistMembers(db, before.members, { ...before.members, [teamId]: [...members, twin] }),
+    (error: unknown) =>
+      error instanceof ApiError && error.status === 409 && error.code === 'MEMBER_NAME_CONFLICT',
+  );
+});
+
+test('지운 동명이인은 세지 않고, 이름·기수로 찾는 새 팀원을 살아 있는 회원으로 잇는다', async () => {
+  const db = await freshDb();
+  db.run(
+    "INSERT INTO users (id, name, term, track, deleted_at) VALUES ('u_gone', '김서하', 27, 'ENGINEERING', datetime('now'))",
+  );
+  const before = loadTeamState(db);
+  // 김서하가 아직 없는 팀에 넣는다(한 팀에 같은 회원은 한 번만).
+  const [teamId, members] = Object.entries(before.members).find(([, list]) =>
+    list.every((member) => member.name !== '김서하'),
+  )!;
+  const twin = { id: 'm_new_twin', name: '김서하', year: '27', track: '분석' };
+  persistMembers(db, before.members, { ...before.members, [teamId]: [...members, twin] });
+  const linked = queryAll<{ user_id: string }>(
+    db,
+    "SELECT user_id FROM team_members WHERE id = 'm_new_twin'",
+  );
+  assert.deepEqual(linked, [{ user_id: 'u_28_01' }]);
+});
+
+test('팀장 id 없이 이름만 있으면 최근 기수의 동명이인은 잇지 않고, 지운 회원은 세지 않는다', async () => {
+  const db = await freshDb();
+  db.run(`INSERT INTO users (id, name, term, track) VALUES
+            ('u_lead_a', '동명팀장', 27, 'ANALYSIS'), ('u_lead_b', '동명팀장', 27, 'ENGINEERING')`);
+  const saveLeaderByName = () => {
+    const before = loadTeamState(db);
+    const [team] = before.studyTeams;
+    const renamed = { ...team, leaderId: undefined, leaderName: '동명팀장' };
+    persistTeams(db, before.studyTeams, [renamed, ...before.studyTeams.slice(1)], 'STUDY');
+    return queryAll<{ leader_id: string | null }>(db, 'SELECT leader_id FROM teams WHERE id = ?', [
+      team.id,
+    ])[0].leader_id;
+  };
+  assert.equal(saveLeaderByName(), null);
+  db.run("UPDATE users SET deleted_at = datetime('now') WHERE id = 'u_lead_b'");
+  assert.equal(saveLeaderByName(), 'u_lead_a');
+});
+
 test('개발용 테스트 계정 시드(seed-dev.sql)를 더해도 외래키를 모두 통과한다', async () => {
   const db = await freshDb();
   db.run(read('seed-dev.sql'));
