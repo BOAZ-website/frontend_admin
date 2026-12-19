@@ -3,6 +3,7 @@ import type { Database } from 'sql.js';
 import { isStudyPeriodEnded, studyResultOf } from '@/entities/score-rule/model/studyScore';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 
+import { isFullAccessAccount } from '../fullAccessAccount';
 import { ApiError, type MockRoute } from '../router';
 import { syncStudyStorage } from '../studyStorage';
 import { readBody } from '../validate';
@@ -560,6 +561,7 @@ function leaderContext(db: Database, groupId: string, round: string, write: bool
   );
   const group = groupOf(db, groupId);
   if (
+    !isFullAccessAccount(actor) &&
     !queryAll(
       db,
       `SELECT 1 FROM admin_group_leader a JOIN study_legacy_group lg ON lg.legacy_team_id = a.group_id WHERE lg.group_id = ? AND a.admin_id = ?`,
@@ -1065,13 +1067,13 @@ studyAttendanceRoutes.push({
     const groups = queryAll<{ id: number; season_name: string }>(
       db,
       `
-      SELECT g.id,s.name AS season_name FROM admin_group_leader l
-      JOIN study_legacy_group lg ON lg.legacy_team_id=l.group_id
-      JOIN activity_group g ON g.id=lg.group_id
+      SELECT g.id,s.name AS season_name FROM activity_group g
       JOIN activity_season s ON s.id=g.activity_season_id
-      WHERE l.admin_id=? AND g.deleted_at IS NULL AND g.group_type='STUDY' AND s.status='ACTIVE'
+      WHERE g.deleted_at IS NULL AND g.group_type='STUDY' AND s.status='ACTIVE'
+        AND (? OR g.id IN (SELECT lg.group_id FROM admin_group_leader l
+          JOIN study_legacy_group lg ON lg.legacy_team_id=l.group_id WHERE l.admin_id=?))
       ORDER BY g.name,g.id`,
-      [actor.id],
+      [isFullAccessAccount(actor) ? 1 : 0, actor.id],
     );
     return ok(
       groups.map(({ id, season_name }) => {
