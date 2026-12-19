@@ -869,14 +869,19 @@ export function InternalCategoryAttendancePage({
   // null이면 손대지 않음(저장된 값을 보임), ''이면 칸을 비운 상태다.
   const [plannedDraft, setPlannedDraft] = useState<string | null>(null);
   const plannedMin = settingsDetail?.min_allowed ?? 1;
+  // 이미 상한보다 많은 회차를 쓴 스터디도 저장할 수 있게 하한보다 작아지지 않게 한다.
+  const plannedMax = Math.max(
+    PLANNED_SESSIONS_MAX[settingsDetail?.period_type ?? 'SEMESTER'],
+    plannedMin,
+  );
   const plannedValue = Number(plannedDraft);
   const plannedDraftError =
     plannedDraft === null
       ? ''
       : plannedDraft === '' || plannedValue < plannedMin
         ? `${plannedMin}회차 이상으로 입력해주세요`
-        : plannedValue > PLANNED_SESSIONS_MAX
-          ? `${PLANNED_SESSIONS_MAX}회차 이하로 입력해주세요`
+        : plannedValue > plannedMax
+          ? `${plannedMax}회차 이하로 입력해주세요`
           : '';
   const [showCreateStudyModal, setShowCreateStudyModal] = useState(false);
   const [showCreateAttendanceModal, setShowCreateAttendanceModal] = useState(false);
@@ -989,8 +994,9 @@ export function InternalCategoryAttendancePage({
   const [newStudyKind, setNewStudyKind] = useState<'MENTORING' | 'GENERAL'>('GENERAL');
   const [newStudyTrack, setNewStudyTrack] = useState<Track | null>(null);
   const canSelectStudyTrack = termPeriod === 'VACATION' && newStudyKind === 'MENTORING';
-  const newStudyPlannedMin =
-    PLANNED_SESSIONS_MIN[termPeriod === 'VACATION' ? 'VACATION' : 'SEMESTER'];
+  const newStudyPeriodType = termPeriod === 'VACATION' ? 'VACATION' : 'SEMESTER';
+  const newStudyPlannedMin = PLANNED_SESSIONS_MIN[newStudyPeriodType];
+  const newStudyPlannedMax = PLANNED_SESSIONS_MAX[newStudyPeriodType];
   // 입력 중에는 글자로 둔다(숫자로 바로 바꾸면 지운 칸이 0이 되어 '099'처럼 보인다). 처음엔 비워 두어 직접 넣게 한다.
   const [newStudyPlannedDrafts, setNewStudyPlannedDrafts] = useState<
     Partial<Record<'GENERAL' | 'MENTORING', string>>
@@ -1132,7 +1138,7 @@ export function InternalCategoryAttendancePage({
     newStudySelection.members.length >= 2 &&
     (!canSelectStudyTrack || newStudyTrack !== null) &&
     Number(newStudyPlanned) >= newStudyPlannedMin &&
-    Number(newStudyPlanned) <= PLANNED_SESSIONS_MAX;
+    Number(newStudyPlanned) <= newStudyPlannedMax;
 
   const openCreateStudyModal = () => {
     setNewStudyName('');
@@ -5095,7 +5101,7 @@ export function InternalCategoryAttendancePage({
                     value={newStudyPlanned}
                     min={newStudyPlannedMin}
                     stepMin={0}
-                    max={PLANNED_SESSIONS_MAX}
+                    max={newStudyPlannedMax}
                     onStep={(next) => {
                       setNewStudyPlanned(next);
                       setNewStudyPlannedError('');
@@ -5106,13 +5112,13 @@ export function InternalCategoryAttendancePage({
                       const next = raw.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
                       if (/\D/.test(raw)) {
                         setNewStudyPlannedError('숫자만 입력해주세요');
-                      } else if (Number(next) > PLANNED_SESSIONS_MAX) {
-                        setNewStudyPlannedError(`${PLANNED_SESSIONS_MAX}회차 이하로 입력해주세요`);
+                      } else if (Number(next) > newStudyPlannedMax) {
+                        setNewStudyPlannedError(`${newStudyPlannedMax}회차 이하로 입력해주세요`);
                         return;
                       } else {
                         setNewStudyPlannedError('');
                       }
-                      if (Number(next) <= PLANNED_SESSIONS_MAX) setNewStudyPlanned(next);
+                      if (Number(next) <= newStudyPlannedMax) setNewStudyPlanned(next);
                     }}
                     aria-invalid={newStudyPlannedError !== ''}
                     aria-describedby="new-study-planned-error"
@@ -5271,7 +5277,7 @@ export function InternalCategoryAttendancePage({
                         onChange={(e) => setPlannedDraft(e.target.value.replace(/\D/g, ''))}
                         min={plannedMin}
                         stepMin={0}
-                        max={PLANNED_SESSIONS_MAX}
+                        max={plannedMax}
                         onStep={setPlannedDraft}
                         aria-invalid={Boolean(plannedDraftError)}
                         aria-describedby="team-settings-planned-error"
