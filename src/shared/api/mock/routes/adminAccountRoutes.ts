@@ -201,7 +201,8 @@ function guardLockout(db: Database, actor: AdminRow, pending: ReadonlyMap<number
     if (actorNow && pending.has(actor.id) && !holdsAfter(actor)) {
       throw conflict(codes.own, `본인 계정의 "${label}" 권한은 회수할 수 없습니다.`);
     }
-    if (!listAdminRows(db).some(holdsAfter)) {
+    // 시험 계정은 늘 모든 권한을 가진 것으로 세어지므로 빼고 센다(빼지 않으면 개발 모드에서 이 보호가 동작하지 않음).
+    if (!listAdminRows(db).some((row) => !isFullAccessAccount(row) && holdsAfter(row))) {
       throw conflict(
         codes.last,
         `"${label}" 권한을 가진 계정이 하나도 남지 않아 처리할 수 없습니다.`,
