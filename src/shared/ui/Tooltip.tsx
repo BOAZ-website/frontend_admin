@@ -317,7 +317,11 @@ export function Tooltip({
       className={`relative inline-flex ${isBlocked ? 'cursor-not-allowed' : ''} ${className}`}
       onMouseEnter={card ? openCardLater : openUnlessPinned}
       onMouseLeave={closeUnlessPinned}
-      onFocus={openUnlessPinned}
+      // 키보드로 옮긴 포커스(:focus-visible)에서만 연다. 팝업을 닫아 포커스가 버튼으로 돌아올 때처럼
+      // 마우스로 쓰는 중에 코드가 옮긴 포커스로는 열지 않아, 마우스가 다른 곳에 있는데 말풍선이 남지 않는다.
+      onFocus={(event) => {
+        if (event.target.matches(':focus-visible')) openUnlessPinned();
+      }}
       onBlur={() => !isPinned && close()}
       // 누르면 닫아, 버튼이 다른 화면을 열 때 말풍선이 남지 않게 한다. 고정할 수 있는 상자는 누르면 고정한다.
       onMouseDown={isPinnable && card ? undefined : close}

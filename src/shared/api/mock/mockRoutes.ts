@@ -6,7 +6,6 @@ import type { MockRoute } from './router';
 import { adminAccountRoutes } from './routes/adminAccountRoutes';
 import { auditLogRoutes } from './routes/auditLogRoutes';
 import { authRoutes } from './routes/authRoutes';
-import { clubMemberRoutes } from './routes/clubMemberRoutes';
 import { commonRoutes } from './routes/commonRoutes';
 import { eventRoutes } from './routes/eventRoutes';
 import { hostRoutes } from './routes/hostRoutes';
@@ -44,7 +43,6 @@ export const MOCK_ROUTES: readonly MockRoute[] = [
   ...studyScoreRoutes,
   ...hostRoutes,
   ...eventRoutes,
-  ...clubMemberRoutes,
   ...memberRoutes,
   ...adminAccountRoutes,
   ...auditLogRoutes,

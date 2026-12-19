@@ -454,3 +454,106 @@ test('MEM-05는 운영진 계정이 없는 활동 회원만 기수 → 부문 �
   }
   options.slice(1).forEach((o, i) => assert.ok(options[i].term <= o.term));
 });
+
+// ── MEM-04 잘못 등록한 회원 삭제, MEM-08 기수 일괄 수료 ───────────────────
+
+type Router = Awaited<ReturnType<typeof setup>>['router'];
+type Db = Awaited<ReturnType<typeof setup>>['db'];
+
+const deleteMember = (router: Router, db: Db, memberId: string) =>
+  router.dispatch(db, 'DELETE', `/api/v1/admin/members/${memberId}`);
+const completeTerm = (router: Router, db: Db, body: unknown) =>
+  router.dispatch(db, 'POST', '/api/v1/admin/members/completion', body) as {
+    data: { term: number; completed_count: number };
+  };
+
+test('MEM-04는 반기 등록이나 관리자 계정(HOST 포함)이 있으면 409, 없는 회원은 404다', async () => {
+  const { router, db } = await setup();
+  expectApiError(() => deleteMember(router, db, 'u_none'), 404, 'MEMBER_NOT_FOUND');
+
+  const enrolled = queryAll<{ id: string }>(
+    db,
+    `SELECT u.id FROM users u WHERE u.deleted_at IS NULL
+        AND u.id IN (SELECT member_id FROM member_enrollment WHERE deleted_at IS NULL)
+        AND u.id NOT IN (SELECT user_id FROM admin WHERE user_id IS NOT NULL) LIMIT 1`,
+  )[0].id;
+  expectApiError(() => deleteMember(router, db, enrolled), 409, 'MEMBER_HAS_ENROLLMENTS');
+
+  // HOST 계정 주인(u_27_01)도 반기 등록을 지운 뒤 계정 때문에 막힌다.
+  queryAll(db, "UPDATE member_enrollment SET deleted_at = datetime('now') WHERE member_id = ?", [
+    'u_27_01',
+  ]);
+  expectApiError(() => deleteMember(router, db, 'u_27_01'), 409, 'MEMBER_HAS_ADMIN_REFERENCES');
+});
+
+test('MEM-04가 성공하면 회원을 지운 것으로 표시하고(soft delete), 다시 지우면 404다', async () => {
+  const { router, db } = await setup();
+  const free = queryAll<{ id: string }>(
+    db,
+    `SELECT id FROM users WHERE deleted_at IS NULL
+        AND id NOT IN (SELECT member_id FROM member_enrollment WHERE deleted_at IS NULL)
+        AND id NOT IN (SELECT user_id FROM admin WHERE user_id IS NOT NULL) LIMIT 1`,
+  )[0].id;
+
+  assert.deepEqual(deleteMember(router, db, free), { status: 200, data: null });
+  const [row] = queryAll<{ deleted_at: string | null }>(
+    db,
+    'SELECT deleted_at FROM users WHERE id = ?',
+    [free],
+  );
+  assert.ok(row.deleted_at);
+  expectApiError(() => deleteMember(router, db, free), 404, 'MEMBER_NOT_FOUND');
+  expectApiError(
+    () => router.dispatch(db, 'GET', `/api/v1/admin/members/${free}`),
+    404,
+    'MEMBER_NOT_FOUND',
+  );
+});
+
+test('MEM-08은 기수가 없거나 1보다 작거나 모르는 칸이 있으면 400, 활동 회원이 없으면 409다', async () => {
+  const { router, db } = await setup();
+  for (const body of [{}, { term: 0 }, { term: 28, note: '메모' }]) {
+    expectApiError(() => completeTerm(router, db, body), 400, 'INVALID_INPUT_VALUE');
+  }
+  expectApiError(() => completeTerm(router, db, { term: 99 }), 409, 'MEMBER_NO_ACTIVE_IN_TERM');
+});
+
+test('MEM-08은 대상 중 운영진 계정이 한 명이라도 있으면 아무도 바꾸지 않고 409다', async () => {
+  const { router, db, list } = await setup();
+  const before = list('?status=ACTIVE&term=27').length;
+
+  expectApiError(() => completeTerm(router, db, { term: 27 }), 409, 'MEMBER_HAS_OPERATOR_ADMIN');
+  assert.equal(list('?status=ACTIVE&term=27').length, before);
+});
+
+test('MEM-08은 그 기수의 활동 회원만 수료로 바꾸고 version을 올리며 인원을 돌려준다(HOST 계정은 막지 않는다)', async () => {
+  const { router, db, list } = await setup();
+  // 27기에서 HOST가 아닌 운영진 계정을 지워 HOST(u_27_01)만 남긴다.
+  queryAll(
+    db,
+    "DELETE FROM admin WHERE role <> 'HOST' AND user_id IN (SELECT id FROM users WHERE term = 27)",
+  );
+  const rowsOf = () =>
+    new Map(
+      queryAll<{ id: string; version: number; club_status: string }>(
+        db,
+        'SELECT id, version, club_status FROM users WHERE term = 27 AND deleted_at IS NULL',
+      ).map((row) => [row.id, row]),
+    );
+  const before = rowsOf();
+  const activeIds = list('?status=ACTIVE&term=27').map((m) => m.member_id);
+  assert.ok(activeIds.includes('u_27_01'));
+  const otherTerm = list('?status=ACTIVE&term=26').length;
+
+  const { data } = completeTerm(router, db, { term: 27 });
+
+  assert.deepEqual(data, { term: 27, completed_count: activeIds.length });
+  assert.equal(list('?status=ACTIVE&term=27').length, 0);
+  for (const [id, row] of rowsOf()) {
+    const wasActive = activeIds.includes(id);
+    assert.equal(row.version, before.get(id)!.version + (wasActive ? 1 : 0));
+    assert.equal(row.club_status, wasActive ? 'COMPLETED' : before.get(id)!.club_status);
+  }
+  // 다른 기수는 그대로다.
+  assert.equal(list('?status=ACTIVE&term=26').length, otherTerm);
+});

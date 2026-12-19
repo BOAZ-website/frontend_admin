@@ -4,13 +4,12 @@ import test from 'node:test';
 
 import initSqlJs from 'sql.js';
 
-import type { ClubMember } from '../src/entities/club-member/model/types';
 import { AUDIT_CATEGORIES } from '../src/entities/audit-log/model/types';
 import { ApiError } from '../src/shared/api/apiError';
 import { recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
-import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
+import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
 
 // 2026-10-22 "시스템 및 계정 정리 계약"의 로그인·세션·역할 동기화·부문 순서·감사 로그 필터 시험.
 
@@ -72,7 +71,13 @@ async function setup() {
       'SELECT actor_admin_id, actor_user_id, actor_role, action, detail FROM audit_log ORDER BY id DESC LIMIT 1',
     )[0];
   /** 감사 기록을 남기는 평범한 쓰기 요청(동아리원 전공 수정). */
-  const write = (major: string) => call('PATCH', '/api/v1/club-members/u_28_01', { major });
+  const write = (major: string) => {
+    const [{ version }] = queryAll<{ version: number }>(
+      db,
+      "SELECT version FROM users WHERE id = 'u_28_01'",
+    );
+    return call('PATCH', '/api/v1/admin/members/u_28_01', { version, major });
+  };
   // 임시 API는 세션이 없으면 요청자가 없다(운영진 계정 API는 401). 시험은 1번 계정으로 로그인한 채 시작한다.
   call('PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   return { db, call, login, logCount, latestRow, write };
@@ -401,28 +406,6 @@ test('팀을 옮길 때 보낸 is_leader로 팀장 여부가 정해진다', asyn
   });
 
   assert.equal(isLead(), 0);
-});
-
-// ── 부문 순서 ──────────────────────────────────────────────────────────
-
-test('부문 정렬은 tracks.sort_order를 따른다(순서를 뒤집으면 엔지니어링 → 시각화 → 분석)', async () => {
-  const { db, call } = await setup();
-  // 시드 순서(분석 1, 시각화 2, 엔지니어링 3)를 뒤집는다. sort_order는 UNIQUE라 겹치지 않는 값으로 바꾼다.
-  execute(db, "UPDATE tracks SET sort_order = 6 WHERE code = 'ANALYSIS'");
-  execute(db, "UPDATE tracks SET sort_order = 5 WHERE code = 'VISUALIZATION'");
-  execute(db, "UPDATE tracks SET sort_order = 4 WHERE code = 'ENGINEERING'");
-  const REVERSED = ['ENGINEERING', 'VISUALIZATION', 'ANALYSIS'];
-  const isTrackOrdered = (members: readonly ClubMember[]) =>
-    members.every(
-      (member, i) =>
-        i === 0 || REVERSED.indexOf(members[i - 1].track) <= REVERSED.indexOf(member.track),
-    );
-
-  const activeInAll = call<ClubMember[]>('GET', '/api/v1/club-members').filter(
-    (member) => member.status === 'ACTIVE',
-  );
-  assert.equal(activeInAll[0].track, 'ENGINEERING');
-  assert.ok(isTrackOrdered(activeInAll));
 });
 
 // ── 감사 로그 필터 ─────────────────────────────────────────────────────

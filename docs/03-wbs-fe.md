@@ -167,7 +167,7 @@ GitHub 이슈와 노션 링크는 생성 시 채운다.
 
 ### PLT-QUERY 서버 상태 관리 도입
 
-- 규모 `한 주` · 담당 FE · 현재 상태: 없음 (자체 훅 `useCurrentTeams`, `useClubMembers`만 있음)
+- 규모 `한 주` · 담당 FE · 현재 상태: 없음 (자체 훅 `useCurrentTeams`, `useWithdrawnMembers` 등만 있음)
 - **Why:** 출결 명단(ATT-ROSTER)을 고치면 다른 출결 화면에 바로 반영되어야 하는데, 지금은 화면 간 데이터 갱신 수단이 없다.
 - **What:** 서버 상태 라이브러리(예: TanStack Query)를 도입하고 캐시 무효화 규칙을 정한다. 기존 자체 훅을 옮긴다.
 - **선행:** PLT-CLIENT
@@ -586,9 +586,8 @@ GitHub 이슈와 노션 링크는 생성 시 채운다.
 
 > 현재 동아리원 관리 화면(#30)이 출결 명단과 회원 관리를 한 화면으로 쓰고 있다. ATT-ROSTER와 SYS-MEM으로 나눌지 SYS-DSN에서 정한다.
 
-> **백엔드 협의 항목 — 탈퇴 명단의 쪽 나눔.** 활동기수·수료기수 목록과 부문 명단은 기수별 페이지 API(`GET /api/v1/club-members/by-term`)로 서버가 한 기수씩 나눠 준다.
-> 탈퇴 명단은 기수 페이지가 없어, 화면이 전체 목록(`GET /api/v1/club-members`)을 받아 7명씩 나눠 보여 준다.
-> 실제 백엔드가 탈퇴 명단도 서버에서 나눠 준다면(쪽 번호·크기 요청, 전체 인원 응답) 화면의 탈퇴 명단 부분을 그 API에 맞춰 다시 짜야 한다. 요청·응답 형식을 백엔드와 정한다.
+> **탈퇴 명단의 쪽 나눔(2026-12-20 정리).** 활동기수·수료기수 목록과 부문 명단은 MEM-01(`GET /api/v1/admin/members`)을 받아 화면이 기수별로 나눈다.
+> 탈퇴 명단은 MEM-06(`GET /api/v1/admin/members/withdrawn`)이 서버에서 7명씩 나눠 준다. 옛 `/api/v1/club-members` 경로는 #171에서 지웠다.
 
 ### SYS-SEM 반기 관리
 
