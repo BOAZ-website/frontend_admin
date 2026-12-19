@@ -50,7 +50,7 @@ async function toApiError(response: Response): Promise<ApiError> {
   }
 }
 
-async function requestServer<T>(baseUrl: string, { method, path, body }: ApiRequest): Promise<T> {
+async function sendRequest(baseUrl: string, { method, path, body }: ApiRequest): Promise<Response> {
   // FormData(multipart)는 브라우저가 경계(boundary)를 넣은 Content-Type을 직접 붙이므로 헤더를 적지 않는다.
   const isJson = body !== undefined && !(body instanceof FormData);
   let response: Response;
@@ -79,6 +79,10 @@ async function requestServer<T>(baseUrl: string, { method, path, body }: ApiRequ
       '서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.',
     );
   }
+  return response;
+}
+
+async function readResponse<T>(response: Response): Promise<T> {
   if (!response.ok) throw await toApiError(response);
   if (response.status === 204) return undefined as T;
   const text = await response.text();
@@ -97,6 +101,38 @@ export function holdMockRequests(ready: Promise<unknown>): void {
   mockApiReady = ready.catch(() => undefined);
 }
 
+/** 서비스 워커가 이 탭을 잊었을 때 다시 켜는 함수. 임시 API 쪽(`mock/browser.ts`)이 넣는다. */
+let restartMockApi: (() => Promise<void>) | undefined;
+
+export function setMockApiRestart(restart: () => Promise<void>): void {
+  restartMockApi = restart;
+}
+
+/** 임시 API는 늘 JSON이나 본문 없는 204로 답한다. 그 밖의 응답(화면 HTML 200, 404)은 요청이 개발 서버로 샌 것이다. */
+function isMockResponse(response: Response): boolean {
+  return (
+    response.status === 204 ||
+    (response.headers.get('content-type') ?? '').includes('application/json')
+  );
+}
+
+/** 임시 API로 보낸다. 개발 서버로 샜으면 임시 API를 다시 켜고 한 번 더 보낸다(개발 서버는 아무것도 저장하지 않으므로 쓰기 요청도 안전하다). */
+async function sendMockRequest(request: ApiRequest): Promise<Response> {
+  await mockApiReady;
+  const response = await sendRequest('', request);
+  if (isMockResponse(response) || !restartMockApi) return response;
+  // 다시 연결하지 못한 원인은 임시 API 쪽(restartIfForgotten)이 콘솔에 남긴다.
+  holdMockRequests(restartMockApi());
+  await mockApiReady;
+  const retried = await sendRequest('', request);
+  if (isMockResponse(retried)) return retried;
+  throw new ApiError(
+    0,
+    'MOCK_API_DISCONNECTED',
+    '임시 API에 연결되지 않았습니다. 페이지를 새로고침해 주세요.',
+  );
+}
+
 async function apiRequest<T = unknown>(request: ApiRequest): Promise<T> {
   const baseUrl = apiBaseUrl();
   if (baseUrl === undefined && !shouldUseMockApi()) {
@@ -106,8 +142,9 @@ async function apiRequest<T = unknown>(request: ApiRequest): Promise<T> {
       '서버 주소가 설정되지 않아 요청을 보낼 수 없습니다. 서비스운영팀에 문의해 주세요.',
     );
   }
-  if (baseUrl === undefined) await mockApiReady;
-  return requestServer<T>(baseUrl ?? '', request);
+  const response =
+    baseUrl === undefined ? await sendMockRequest(request) : await sendRequest(baseUrl, request);
+  return readResponse<T>(response);
 }
 
 /** 경로에 쿼리 문자열을 붙인다. undefined·null·빈 문자열 값은 뺀다. */

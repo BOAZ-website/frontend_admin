@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { setupWorker } from 'msw/browser';
 
-import { holdMockRequests } from '@/shared/api/client';
+import { holdMockRequests, setMockApiRestart } from '@/shared/api/client';
 import { getDatabase } from '@/shared/db/database';
 
 import { mockRequest } from './mockTransport';
@@ -33,30 +33,72 @@ async function isMockApiAlive(): Promise<boolean> {
   }
 }
 
-/** 서비스 워커가 이 탭을 잊었을 때만 다시 등록한다. */
-async function restartIfForgotten(): Promise<void> {
-  if (await isMockApiAlive()) return;
-  // start()만 부르면 "이미 켜짐"으로 무시되므로 stop()을 먼저 부른다.
-  worker.stop();
-  await worker.start({ ...START_OPTIONS, quiet: true });
+/**
+ * MSW가 start() 때 잡은 서비스 워커. MSW는 이 워커가 보낸 메시지만 받으므로,
+ * 워커가 새 버전으로 바뀌면 그 워커에 이 탭을 맡겨도 요청에 답이 없다(새로고침해야 한다).
+ */
+let mswWorker: ServiceWorker | null = null;
+
+/** 서비스 워커에 이 탭을 다시 맡기고 답(MOCKING_ENABLED)을 기다린다. 이 탭을 맡은 워커가 MSW의 워커가 아니면 새로고침해야 한다. */
+function activateThisTab(): Promise<void> {
+  const controller = navigator.serviceWorker.controller;
+  if (!controller || controller !== mswWorker) {
+    return Promise.reject(new Error('이 탭을 맡은 서비스 워커가 바뀌었거나 없습니다.'));
+  }
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      navigator.serviceWorker.removeEventListener('message', onMessage);
+      reject(new Error('서비스 워커가 답하지 않습니다.'));
+    }, PING_TIMEOUT_MS);
+    function onMessage(event: MessageEvent<{ type?: unknown }>) {
+      if (event.source !== controller || event.data?.type !== 'MOCKING_ENABLED') return;
+      clearTimeout(timer);
+      navigator.serviceWorker.removeEventListener('message', onMessage);
+      resolve();
+    }
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    controller.postMessage('MOCK_ACTIVATE');
+  });
+}
+
+let restarting: Promise<void> | undefined;
+
+/**
+ * 서비스 워커가 이 탭을 잊었을 때만 다시 맡긴다. 여러 요청이 함께 불러도 한 번만 한다.
+ * worker.stop()·start()는 쓰지 않는다. stop()이 보내는 CLIENT_CLOSED를 받으면 탭이 하나뿐일 때 워커가 스스로 등록을 지운다.
+ */
+function restartIfForgotten(): Promise<void> {
+  restarting ??= (async () => {
+    if (!(await isMockApiAlive())) await activateThisTab();
+  })()
+    .catch((error: unknown) => {
+      console.error(
+        '임시 API를 다시 연결하지 못했습니다:',
+        error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+      );
+      throw error;
+    })
+    .finally(() => {
+      restarting = undefined;
+    });
+  return restarting;
 }
 
 export async function startMockApi() {
   // 첫 API 요청의 10초 제한에 WASM 다운로드·초기 데이터 생성 시간을 포함하지 않는다.
   await getDatabase();
-  await worker.start(START_OPTIONS);
-  // 탭이 뒤에 있는 동안 브라우저가 서비스 워커를 껐다 켜면 워커가 이 탭을 잊어 요청을 개발 서버로 넘긴다(404).
-  // 탭이 다시 보일 때 확인하고, 잊었을 때만 다시 등록한다. 늘 껐다 켜면 그 사이 요청에 답이 없어 10초 뒤 실패한다.
-  // 확인하고 다시 켜는 동안 앱의 새 요청은 기다리게 한다.
+  const registration = await worker.start(START_OPTIONS);
+  mswWorker = registration?.active ?? null;
+  // 탭이 뒤에 있는 동안 브라우저가 서비스 워커를 껐다 켜면 워커가 이 탭을 잊어 요청을 개발 서버로 넘긴다.
+  // 탭이 다시 보일 때 확인하고, 잊었을 때만 다시 맡긴다. 확인하는 동안 앱의 새 요청은 기다리게 한다.
+  // 그래도 샌 요청은 client.ts가 이 함수로 다시 맡긴 뒤 한 번 더 보낸다.
+  setMockApiRestart(restartIfForgotten);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible') return;
-    const restart = restartIfForgotten();
-    holdMockRequests(restart);
-    void restart.catch((error: unknown) => {
-      console.error(
-        '임시 API를 다시 시작하지 못했습니다:',
-        error instanceof Error ? `${error.name}: ${error.message}` : String(error),
-      );
-    });
+    if (document.visibilityState === 'visible') holdMockRequests(restartIfForgotten());
+  });
+  // 서비스 워커가 새 버전으로 바뀌면 이 탭에서는 다시 연결할 수 없다.
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (navigator.serviceWorker.controller === mswWorker) return;
+    window.alert('임시 API가 새 버전으로 바뀌었습니다. 페이지를 새로고침해 주세요.');
   });
 }

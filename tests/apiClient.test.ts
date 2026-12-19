@@ -8,7 +8,7 @@ type ClientModule = typeof import('../src/shared/api/client');
 const servers = new Map<string, ViteDevServer>();
 
 /** vite 서버는 무거우므로 (dev, 서버 주소) 조합마다 한 번만 만들어 재사용한다. */
-async function loadApi(dev: boolean, baseUrl = ''): Promise<ClientModule['api']> {
+async function loadClient(dev: boolean, baseUrl = ''): Promise<ClientModule> {
   const key = `${dev}|${baseUrl}`;
   let server = servers.get(key);
   if (!server) {
@@ -23,16 +23,21 @@ async function loadApi(dev: boolean, baseUrl = ''): Promise<ClientModule['api']>
     });
     servers.set(key, server);
   }
-  const { api } = (await server.ssrLoadModule('/src/shared/api/client.ts')) as ClientModule;
-  return api;
+  return (await server.ssrLoadModule('/src/shared/api/client.ts')) as ClientModule;
+}
+
+async function loadApi(dev: boolean, baseUrl = ''): Promise<ClientModule['api']> {
+  return (await loadClient(dev, baseUrl)).api;
 }
 
 const originalFetch = globalThis.fetch;
 const originalTimeout = AbortSignal.timeout;
 
-afterEach(() => {
+afterEach(async () => {
   globalThis.fetch = originalFetch;
   AbortSignal.timeout = originalTimeout;
+  // 서버를 재사용하므로 시험이 넣은 다시 켜기 함수가 다음 시험에 남지 않게 되돌린다.
+  (await loadClient(true)).setMockApiRestart(async () => undefined);
 });
 
 after(async () => {
@@ -85,8 +90,9 @@ describe('fetch 클라이언트', () => {
     });
   }
 
-  test('204 응답은 undefined를 돌려준다', async () => {
-    const api = await loadApi(true);
+  test('204 응답은 undefined를 돌려주고 임시 API를 다시 켜지 않는다', async () => {
+    const { api, setMockApiRestart } = await loadClient(true);
+    setMockApiRestart(async () => assert.fail('다시 켜면 안 됨'));
     globalThis.fetch = async () => new Response(null, { status: 204 });
     assert.equal(await api.delete('/api/v1/test'), undefined);
   });
@@ -102,10 +108,62 @@ describe('fetch 클라이언트', () => {
     });
   });
 
-  test('JSON이 아닌 HTML 응답은 HTTP_ERROR로 거절한다', async () => {
-    const api = await loadApi(true);
+  test('서버 주소로 보낸 요청에 JSON이 아닌 HTML 응답이 오면 HTTP_ERROR로 거절한다', async () => {
+    const api = await loadApi(true, 'https://api.example.test');
     globalThis.fetch = async () => new Response('<html>fallback</html>');
     await assert.rejects(api.get('/api/v1/test'), { code: 'HTTP_ERROR' });
+  });
+
+  test('임시 API 요청이 개발 서버로 새면(HTML 200, 404) 임시 API를 다시 켜고 한 번 더 보낸다', async () => {
+    const { api, setMockApiRestart } = await loadClient(true);
+    for (const leaked of [
+      () => new Response('<html>fallback</html>', { headers: { 'content-type': 'text/html' } }),
+      () => new Response(null, { status: 404 }),
+    ]) {
+      let restarts = 0;
+      let calls = 0;
+      setMockApiRestart(async () => {
+        restarts += 1;
+      });
+      globalThis.fetch = async () => {
+        calls += 1;
+        return calls === 1 ? leaked() : Response.json({ ok: true });
+      };
+      assert.deepEqual(await api.post('/api/v1/test', { name: 'test' }), { ok: true });
+      assert.equal(restarts, 1);
+      assert.equal(calls, 2);
+    }
+  });
+
+  test('다시 켜도 임시 API가 답하지 않으면 MOCK_API_DISCONNECTED로 거절한다', async () => {
+    const { api, setMockApiRestart } = await loadClient(true);
+    setMockApiRestart(async () => undefined);
+    globalThis.fetch = async () => new Response('<html>fallback</html>');
+    await assert.rejects(api.get('/api/v1/test'), { code: 'MOCK_API_DISCONNECTED' });
+  });
+
+  test('다시 켜기가 실패해도 한 번 더 보내 보고 MOCK_API_DISCONNECTED로 거절한다', async () => {
+    const { api, setMockApiRestart } = await loadClient(true);
+    let calls = 0;
+    setMockApiRestart(() => Promise.reject(new Error('워커가 바뀜')));
+    globalThis.fetch = async () => {
+      calls += 1;
+      return new Response(null, { status: 404 });
+    };
+    await assert.rejects(api.post('/api/v1/test', {}), { code: 'MOCK_API_DISCONNECTED' });
+    assert.equal(calls, 2);
+  });
+
+  test('임시 API의 오류 응답(JSON)은 다시 보내지 않고 그대로 거절한다', async () => {
+    const { api, setMockApiRestart } = await loadClient(true);
+    let calls = 0;
+    setMockApiRestart(async () => assert.fail('다시 켜면 안 됨'));
+    globalThis.fetch = async () => {
+      calls += 1;
+      return Response.json({ error_code: 'NOT_FOUND', message: '없음' }, { status: 404 });
+    };
+    await assert.rejects(api.get('/api/v1/test'), { code: 'NOT_FOUND' });
+    assert.equal(calls, 1);
   });
 
   test('fetch가 예외를 던지면 NETWORK_ERROR로 거절한다', async () => {
