@@ -1,9 +1,9 @@
 /**
- * 회원 임시 API. 경로·필드·응답 포장·오류 코드는 백엔드 명세 그대로다(MEM-01·02·03, 백엔드 dev 2026-12-13 기준).
+ * 회원 임시 API. 경로·필드·응답 포장·오류 코드는 백엔드 명세 그대로다(MEM-01·02·03·05·06·07, 백엔드 dev 2026-12-13 기준).
  * 성공 응답은 { status, data }로 감싼다. member_id는 임시 DB의 users.id다.
- * 동아리원 관리 탭이 목록(기수별)·삭제에 아직 쓰는 /api/v1/club-members는 clubMemberRoutes.ts에 있다(그 화면도 명세로 옮기면 지운다).
+ * 동아리원 관리 탭이 삭제에, 계정 발급 창이 회원 목록에 아직 쓰는 /api/v1/club-members는 clubMemberRoutes.ts에 있다.
  *
- * shortcut: 회원 쓰기 권한(MEMBER_ACTIVE_WRITE·MEMBER_ALL_WRITE, 403)은 검사하지 않는다. 임시 권한 이름이 아직
+ * shortcut: 회원 조회·쓰기 권한(MEMBER_ACTIVE_READ·MEMBER_ALL_READ·MEMBER_*_WRITE, 403)은 검사하지 않는다. 임시 권한 이름이 아직
  * CLUB_MEMBER_*라, 권한 이름을 명세로 바꿀 때 함께 넣는다.
  */
 import type { Database } from 'sql.js';
@@ -15,7 +15,12 @@ import {
   saveNameSuffix,
   updateClubMember,
 } from '@/entities/club-member/api/clubMemberRepository';
-import type { MemberListItem } from '@/entities/club-member/model/memberDto';
+import type {
+  MemberListItem,
+  MemberOptionItem,
+  WithdrawnMemberItem,
+  WithdrawnMemberPage,
+} from '@/entities/club-member/model/memberDto';
 import { NameSuffixConflict, resolveNameSuffix } from '@/entities/club-member/model/nameSuffix';
 import type { ClubMember } from '@/entities/club-member/model/types';
 import type { MemberStatusValue } from '@/entities/cohort/model/seasonDto';
@@ -82,9 +87,76 @@ type MemberRow = {
   university: string;
   major: string;
   team_name: string | null;
+  is_team_lead: number | null;
 };
 
+/**
+ * 회원 조회(MEM-01·06·07)의 한 행. parallel_track은 현재 반기 등록의 병행 부문이고,
+ * team_name·is_team_lead는 HOST가 아닌 운영진 계정의 값이다(계정이 없거나 HOST면 null).
+ */
+const MEMBER_SELECT = `SELECT u.id, u.version, u.name, u.name_suffix, u.term, u.track, u.club_status AS status,
+         (SELECT e.parallel_track FROM member_enrollment e
+            JOIN cohorts c ON c.cohort = e.activity_season_id
+           WHERE e.member_id = u.id AND e.deleted_at IS NULL
+             AND c.is_current = 1 AND c.deleted_at IS NULL) AS parallel_track,
+         u.phone, u.email, u.birth_date, u.university, u.major,
+         a.team_name, a.is_team_lead
+    FROM users u
+    LEFT JOIN admin a ON a.user_id = u.id AND a.role <> 'HOST'
+   WHERE u.deleted_at IS NULL`;
+
 const emptyToNull = (value: string) => (value === '' ? null : value);
+
+const displayNameOfRow = (row: { name: string; name_suffix: string | null }) =>
+  row.name + (row.name_suffix ?? '');
+
+/** MEM-06 응답 한 줄(운영진 필드 없음). */
+const withdrawnItemOf = (row: MemberRow): WithdrawnMemberItem => ({
+  member_id: row.id,
+  version: row.version,
+  name: row.name,
+  name_suffix: row.name_suffix,
+  display_name: displayNameOfRow(row),
+  term: row.term,
+  track: row.track,
+  status: row.status,
+  parallel_track: row.parallel_track,
+  phone: emptyToNull(row.phone),
+  email: emptyToNull(row.email),
+  birth_date: row.birth_date,
+  university: emptyToNull(row.university),
+  major: emptyToNull(row.major),
+});
+
+/** MEM-01·07 응답 한 줄. */
+const listItemOf = (row: MemberRow): MemberListItem => ({
+  ...withdrawnItemOf(row),
+  team_name: row.team_name,
+  is_leader: row.team_name === null ? null : row.is_team_lead === 1,
+});
+
+/** MEM-05·06 정렬: 기수 → 부문(enum 선언 순서) → 이름. */
+const byTermTrackName = (
+  a: { term: number; track: Track; name: string },
+  b: { term: number; track: Track; name: string },
+) =>
+  a.term - b.term ||
+  TRACK_RANK[a.track] - TRACK_RANK[b.track] ||
+  a.name.localeCompare(b.name, 'ko');
+
+/** MEM-06 한 쪽의 사람 수(명세 고정값). */
+const WITHDRAWN_PAGE_SIZE = 7;
+const WITHDRAWN_STATUSES: readonly MemberStatusValue[] = ['WITHDRAWN', 'NOT_COMPLETED', 'EXPELLED'];
+
+/** MEM-06 page. 생략하면 1, 정수가 아니면 400 INVALID_PARAMETER_TYPE, 1보다 작으면 400 INVALID_PAGINATION. */
+function withdrawnPageOf(query: URLSearchParams): number {
+  const raw = query.get('page');
+  if (raw === null) return 1;
+  const page = Number(raw);
+  if (!Number.isInteger(page)) throw badType('page 값은 정수여야 합니다.');
+  if (page < 1) throw new ApiError(400, 'INVALID_PAGINATION', '페이지 값이 올바르지 않습니다.');
+  return page;
+}
 
 export const memberRoutes: MockRoute[] = [
   {
@@ -96,47 +168,92 @@ export const memberRoutes: MockRoute[] = [
       const statuses = statusesOf(query);
       const term = termOf(query);
       const track = trackOf(query);
-      // parallel_track은 현재 반기 등록의 병행 부문이다(명세). team_name은 HOST가 아닌 운영진 계정의 팀이다.
       const rows = queryAll<MemberRow>(
         db,
-        `SELECT u.id, u.version, u.name, u.name_suffix, u.term, u.track, u.club_status AS status,
-                (SELECT e.parallel_track FROM member_enrollment e
-                   JOIN cohorts c ON c.cohort = e.activity_season_id
-                  WHERE e.member_id = u.id AND e.deleted_at IS NULL
-                    AND c.is_current = 1 AND c.deleted_at IS NULL) AS parallel_track,
-                u.phone, u.email, u.birth_date, u.university, u.major,
-                (SELECT a.team_name FROM admin a WHERE a.user_id = u.id AND a.role <> 'HOST') AS team_name
-           FROM users u
-          WHERE u.deleted_at IS NULL
+        `${MEMBER_SELECT}
             AND u.club_status IN (${statuses.map(() => '?').join(', ')})
-            AND (? IS NULL OR u.term = ?)`,
-        [...statuses, term, term],
+            AND (? IS NULL OR u.term = ?)
+            AND (? IS NULL OR u.track = ?)`,
+        [...statuses, term, term, track, track],
       );
-      const data: MemberListItem[] = rows
-        .map((row) => ({
-          member_id: row.id,
-          version: row.version,
-          name: row.name,
-          name_suffix: row.name_suffix,
-          display_name: row.name + (row.name_suffix ?? ''),
-          term: row.term,
-          track: row.track,
-          status: row.status,
-          parallel_track: row.parallel_track,
-          phone: emptyToNull(row.phone),
-          email: emptyToNull(row.email),
-          birth_date: row.birth_date,
-          university: emptyToNull(row.university),
-          major: emptyToNull(row.major),
-          team_name: row.team_name,
-          // shortcut: 임시 DB에 운영진 팀장 여부가 없어 false로 둔다. 운영진 팀장 지정이 생기면 채운다.
-          is_leader: row.team_name === null ? null : false,
-        }))
-        .filter((member) => track === null || member.track === track)
+      const data = rows
+        .map(listItemOf)
         .sort(
           (a, b) => TRACK_RANK[a.track] - TRACK_RANK[b.track] || a.name.localeCompare(b.name, 'ko'),
         );
       return { status: 200, data };
+    },
+  },
+  {
+    method: 'GET',
+    pattern: '/api/v1/admin/members/options',
+    summary:
+      'MEM-05 운영진 계정 생성용 회원 선택지. 운영진 계정이 없는 활동기수 회원 전체를 기수 → 부문 → 이름 순으로. HOST 계정이 있으면 admin_id',
+    handler: ({ db }) => {
+      const rows = queryAll<{
+        id: string;
+        name: string;
+        name_suffix: string | null;
+        term: number;
+        track: Track;
+        admin_id: number | null;
+      }>(
+        db,
+        `SELECT u.id, u.name, u.name_suffix, u.term, u.track,
+                (SELECT a.id FROM admin a WHERE a.user_id = u.id AND a.role = 'HOST') AS admin_id
+           FROM users u
+          WHERE u.deleted_at IS NULL AND u.club_status = 'ACTIVE'
+            AND NOT EXISTS (SELECT 1 FROM admin a WHERE a.user_id = u.id AND a.role <> 'HOST')`,
+      );
+      const data: MemberOptionItem[] = rows.sort(byTermTrackName).map((row) => ({
+        member_id: row.id,
+        name: row.name,
+        display_name: displayNameOfRow(row),
+        term: row.term,
+        track: row.track,
+        admin_id: row.admin_id === null ? null : String(row.admin_id),
+      }));
+      return { status: 200, data };
+    },
+  },
+  {
+    method: 'GET',
+    pattern: '/api/v1/admin/members/withdrawn',
+    summary:
+      'MEM-06 탈동·미수료·제명 회원 목록. 기수 → 부문 → 이름 순으로 7명씩(page는 1부터). 범위를 넘은 쪽은 빈 members',
+    handler: ({ db, query }) => {
+      const page = withdrawnPageOf(query);
+      const rows = queryAll<MemberRow>(
+        db,
+        `${MEMBER_SELECT} AND u.club_status IN (${WITHDRAWN_STATUSES.map(() => '?').join(', ')})`,
+        [...WITHDRAWN_STATUSES],
+      ).sort(byTermTrackName);
+      const members: WithdrawnMemberItem[] = rows
+        .slice((page - 1) * WITHDRAWN_PAGE_SIZE, page * WITHDRAWN_PAGE_SIZE)
+        // 탈동·제명은 운영진 계정이 없어야 하므로(MEM-03) 운영진 필드를 주지 않는다.
+        .map(withdrawnItemOf);
+      const totalPages = Math.ceil(rows.length / WITHDRAWN_PAGE_SIZE);
+      const data: WithdrawnMemberPage = {
+        current_page: page,
+        total_pages: totalPages,
+        size: WITHDRAWN_PAGE_SIZE,
+        current_size: members.length,
+        total_size: rows.length,
+        has_previous: page > 1,
+        has_next: page < totalPages,
+        members,
+      };
+      return { status: 200, data };
+    },
+  },
+  {
+    method: 'GET',
+    pattern: '/api/v1/admin/members/:memberId',
+    summary: 'MEM-07 동아리원 한 명(상태와 관계없이). 없거나 지운 회원은 404 MEMBER_NOT_FOUND',
+    handler: ({ db, params }) => {
+      const row = queryAll<MemberRow>(db, `${MEMBER_SELECT} AND u.id = ?`, [params.memberId])[0];
+      if (!row) throw new ApiError(404, 'MEMBER_NOT_FOUND', '해당 회원을 찾을 수 없습니다.');
+      return { status: 200, data: listItemOf(row) };
     },
   },
   {

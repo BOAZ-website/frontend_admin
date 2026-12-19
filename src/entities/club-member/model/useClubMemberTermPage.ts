@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { fetchClubMembersByTerm } from '../api/clubMemberApi';
-import type { ClubMemberTermPage, ClubMemberTermScope } from './types';
+import { fetchClubMemberRows } from '../api/memberApi';
+import {
+  CLUB_MEMBER_PAGED_STATUSES,
+  type ClubMember,
+  type ClubMemberTermPage,
+  type ClubMemberTermScope,
+} from './types';
 
 export interface ClubMemberTermPageState {
   /** 읽는 중이거나 읽지 않는 조건(scope가 null이거나 status·track이 둘 다 없음)이면 null. */
@@ -10,8 +15,37 @@ export interface ClubMemberTermPageState {
   reload: () => void;
 }
 
+/** 부문 명단은 활동기수를 수료기수보다 먼저 둔다. 같은 상태 안에서는 서버 순서(부문 → 이름)를 따른다. */
+const STATUS_RANK: Partial<Record<ClubMember['status'], number>> = { ACTIVE: 0, COMPLETED: 1 };
+
 /**
- * 활동기수·수료기수 목록이나 부문 명단의 한 기수(GET /api/v1/club-members/by-term)를 읽는다.
+ * MEM-01로 조건에 맞는 회원 전체를 받아 기수 페이지 하나를 만든다. 기수 목록은 큰 기수부터이고,
+ * term이 null이면 가장 큰 기수다. MEM-01이 기수 목록을 주지 않아(명세 비고: 별도 명세) 받은 회원에서 모은다.
+ */
+export async function fetchClubMemberTermPage(
+  scope: ClubMemberTermScope,
+  term: number | null,
+): Promise<ClubMemberTermPage> {
+  const rows = await fetchClubMemberRows(
+    scope.status ? [scope.status] : CLUB_MEMBER_PAGED_STATUSES,
+    scope.track,
+  );
+  const terms = [...new Set(rows.map((member) => member.term))].sort((a, b) => b - a);
+  const pageTerm = term ?? terms[0] ?? null;
+  const members = rows
+    .filter((member) => member.term === pageTerm)
+    .sort((a, b) => (STATUS_RANK[a.status] ?? 0) - (STATUS_RANK[b.status] ?? 0));
+  return {
+    status: scope.status ?? null,
+    track: scope.track ?? null,
+    term: pageTerm,
+    terms,
+    members,
+  };
+}
+
+/**
+ * 활동기수·수료기수 목록이나 부문 명단의 한 기수를 회원 목록(MEM-01)에서 골라 읽는다.
  * scope가 null이거나 status·track이 둘 다 없으면 읽지 않는다(탈동 명단 등 기수 페이지가 없는 화면).
  * term이 null이면 조건에 맞는 가장 최근 기수다.
  * scope 객체가 아니라 scope.status·scope.track 값과 term이 바뀔 때 다시 읽는다(매 렌더 새 객체를 넘겨도 된다).
@@ -38,7 +72,7 @@ export function useClubMemberTermPage(
     // 오류가 없으면 같은 객체를 돌려줘서 다시 그리지 않는다.
     setState((current) => (current.error === null ? current : { ...current, error: null }));
     let isCancelled = false;
-    fetchClubMembersByTerm({ status, track }, term ?? undefined)
+    fetchClubMemberTermPage({ status, track }, term)
       .then((page) => {
         if (!isCancelled) setState({ page, error: null });
       })

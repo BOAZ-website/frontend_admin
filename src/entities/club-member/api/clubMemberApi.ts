@@ -1,32 +1,15 @@
 /**
  * 동아리원 관리 API 호출. 화면은 경로를 직접 쓰지 않고 이 함수들을 부른다.
- * 등록·수정은 명세 경로(memberApi.ts의 createMember·updateMember)로 옮겼고, 목록·삭제는 아직 이 옛 경로를 쓴다.
+ * 목록·등록·수정은 명세 경로(memberApi.ts)로 옮겼다. 삭제와 계정 발급 창의 회원 목록은 아직 이 옛 경로를 쓴다.
  */
-import { api, withQuery } from '@/shared/api/client';
+import { api } from '@/shared/api/client';
 
-import type { ClubMember, ClubMemberTermPage, ClubMemberTermScope } from '../model/types';
+import type { ClubMember } from '../model/types';
 
 const clubMemberPath = (memberId: string) => `/api/v1/club-members/${encodeURIComponent(memberId)}`;
 
 export function fetchClubMembers(): Promise<ClubMember[]> {
   return api.get('/api/v1/club-members');
-}
-
-/**
- * 활동기수·수료기수 목록이나 부문 명단의 한 기수를 읽는다.
- * scope에 status·track 중 하나는 있어야 한다. term을 빼면 조건에 맞는 가장 최근 기수다.
- */
-export function fetchClubMembersByTerm(
-  scope: ClubMemberTermScope,
-  term?: number,
-): Promise<ClubMemberTermPage> {
-  return api.get(
-    withQuery('/api/v1/club-members/by-term', {
-      status: scope.status,
-      track: scope.track,
-      term,
-    }),
-  );
 }
 
 /**

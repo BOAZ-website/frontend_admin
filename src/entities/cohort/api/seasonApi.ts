@@ -299,7 +299,7 @@ const toRosterEntry = (item: Enrollment): RosterEntryDto => ({
   track: item.track,
   parallelTrack: item.parallel_track,
   kind: item.season_role === 'COMPLETED' ? 'EXTRA' : item.season_role,
-  memberStatus: item.member_status === 'EXPELLED' ? 'WITHDRAWN' : item.member_status,
+  memberStatus: item.member_status,
   menmenJoined: item.menmen_joined,
   isParallelCompleted: item.is_parallel_completed,
   hasAttendance: item.has_attendance,

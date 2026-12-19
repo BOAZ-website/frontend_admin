@@ -18,7 +18,7 @@ export function withdrawBlocksOf(
   if (member.operatorTeam) {
     blocks.push({
       code: 'MEMBER_IS_OPERATOR',
-      message: `운영진(${member.operatorTeam})입니다. 정보 수정에서 운영진을 '없음'으로 바꿔 운영진 계정을 먼저 해지해 주세요.`,
+      message: `운영진(${member.operatorTeam})입니다. 권한 관리에서 운영진 계정을 먼저 해지해 주세요.`,
     });
   }
   // HOST 계정은 팀장에게 붙는다. 출결 화면에서 팀장을 바꾸거나 해제하면 맡은 그룹이 없어진 HOST 계정은
@@ -39,12 +39,13 @@ export function withdrawBlocksOf(
   return blocks;
 }
 
-/** 막는 사유를 한 번에 보여 줄 안내문. 사유가 없으면 null. */
+/** 막는 사유를 한 번에 보여 줄 안내문. statusLabel은 바꾸려던 상태 이름(탈동·제명). 사유가 없으면 null. */
 export function withdrawBlockMessageOf(
   name: string,
   blocks: readonly WithdrawBlock[],
+  statusLabel = '탈동',
 ): string | null {
   if (blocks.length === 0) return null;
   const lines = blocks.map((block) => `- ${block.message}`);
-  return [`${name}님은 아래 이유로 탈동 처리할 수 없습니다.`, ...lines].join('\n');
+  return [`${name}님은 아래 이유로 ${statusLabel} 처리할 수 없습니다.`, ...lines].join('\n');
 }

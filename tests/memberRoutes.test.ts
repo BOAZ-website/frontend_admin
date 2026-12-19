@@ -1,11 +1,15 @@
-/** 회원 임시 API(MEM-01 목록, MEM-02 등록, MEM-03 수정 /api/v1/admin/members)와 동명이인 구분값. */
+/** 회원 임시 API(MEM-01 목록, MEM-02 등록, MEM-03 수정, MEM-05 선택지, MEM-06 탈동 목록, MEM-07 한 명)와 동명이인 구분값. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
 
-import type { MemberListItem } from '../src/entities/club-member/model/memberDto';
+import type {
+  MemberListItem,
+  MemberOptionItem,
+  WithdrawnMemberPage,
+} from '../src/entities/club-member/model/memberDto';
 import { ApiError } from '../src/shared/api/apiError';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
@@ -307,4 +311,142 @@ test('출결 쪽 응답(그룹, 반기 명단, 스터디 출결표, 점수)도 �
   ]) {
     assert.deepEqual(suffixesOf(path), ['"98"'], path);
   }
+});
+
+// ─── 조회: MEM-05 선택지, MEM-06 탈동 목록, MEM-07 한 명 ───
+
+const get = <T>(
+  router: ReturnType<typeof createRouter>,
+  db: Parameters<ReturnType<typeof createRouter>['dispatch']>[0],
+  url: string,
+) => (router.dispatch(db, 'GET', url) as { data: T }).data;
+
+test('MEM-01은 운영진 계정의 팀과 팀장 여부를 주고, 계정이 없거나 HOST면 둘 다 null이다', async () => {
+  const { db, list } = await setup();
+  const operator = queryAll<{ user_id: string; is_team_lead: number }>(
+    db,
+    "SELECT user_id, is_team_lead FROM admin WHERE role <> 'HOST' LIMIT 1",
+  )[0];
+  const host = queryAll<{ user_id: string }>(
+    db,
+    "SELECT user_id FROM admin WHERE role = 'HOST' LIMIT 1",
+  )[0];
+  const all = list('?status=ACTIVE,COMPLETED,NOT_COMPLETED,WITHDRAWN,EXPELLED');
+
+  const operatorRow = all.find((m) => m.member_id === operator.user_id)!;
+  assert.notEqual(operatorRow.team_name, null);
+  assert.equal(operatorRow.is_leader, operator.is_team_lead === 1);
+  const hostRow = all.find((m) => m.member_id === host.user_id)!;
+  assert.equal(hostRow.team_name, null);
+  assert.equal(hostRow.is_leader, null);
+});
+
+test('MEM-06은 탈동·미수료·제명만 기수 → 부문 → 이름 순으로 7명씩 주고, 범위 밖 쪽은 빈 목록이다', async () => {
+  const { router, db } = await setup();
+  // 활동 회원 10명을 탈동·미수료·제명으로 나눠 바꾼다.
+  const ids = queryAll<{ id: string }>(
+    db,
+    "SELECT id FROM users WHERE club_status = 'ACTIVE' AND deleted_at IS NULL LIMIT 10",
+  ).map((row) => row.id);
+  ids.forEach((id, index) => {
+    const status = ['WITHDRAWN', 'NOT_COMPLETED', 'EXPELLED'][index % 3];
+    db.run('UPDATE users SET club_status = ? WHERE id = ?', [status, id]);
+  });
+  const total = queryAll<{ n: number }>(
+    db,
+    "SELECT COUNT(*) AS n FROM users WHERE deleted_at IS NULL AND club_status IN ('WITHDRAWN','NOT_COMPLETED','EXPELLED')",
+  )[0].n;
+  type Page = WithdrawnMemberPage;
+
+  const first = get<Page>(router, db, `${BASE}/withdrawn`);
+  assert.equal(first.current_page, 1);
+  assert.equal(first.size, 7);
+  assert.equal(first.total_size, total);
+  assert.equal(first.total_pages, Math.ceil(total / 7));
+  assert.equal(first.members.length, Math.min(7, total));
+  assert.equal(first.has_previous, false);
+  assert.equal(first.has_next, total > 7);
+  assert.ok(first.members.every((m) => !('team_name' in m) && !('is_leader' in m)));
+
+  const pages = Array.from({ length: first.total_pages }, (_, i) =>
+    get<Page>(router, db, `${BASE}/withdrawn?page=${i + 1}`),
+  );
+  const members = pages.flatMap((page) => page.members);
+  assert.equal(members.length, total);
+  assert.ok(members.every((m) => ['WITHDRAWN', 'NOT_COMPLETED', 'EXPELLED'].includes(m.status)));
+  assert.ok(ids.every((id) => members.some((m) => m.member_id === id)));
+  const rank = { ANALYSIS: 0, VISUALIZATION: 1, ENGINEERING: 2 };
+  members.slice(1).forEach((m, i) => {
+    const prev = members[i];
+    assert.ok(
+      prev.term < m.term ||
+        (prev.term === m.term &&
+          (rank[prev.track] < rank[m.track] ||
+            (prev.track === m.track && prev.name.localeCompare(m.name, 'ko') <= 0))),
+    );
+  });
+
+  const beyond = get<Page>(router, db, `${BASE}/withdrawn?page=${first.total_pages + 1}`);
+  assert.deepEqual(beyond.members, []);
+  expectApiError(
+    () => router.dispatch(db, 'GET', `${BASE}/withdrawn?page=0`),
+    400,
+    'INVALID_PAGINATION',
+  );
+  expectApiError(
+    () => router.dispatch(db, 'GET', `${BASE}/withdrawn?page=abc`),
+    400,
+    'INVALID_PARAMETER_TYPE',
+  );
+});
+
+test('MEM-07은 상태와 관계없이 한 명을 MEM-01과 같은 모양으로 주고, 없거나 지운 회원은 404다', async () => {
+  const { router, db, list } = await setup();
+  const member = list('?status=ACTIVE')[0];
+  assert.deepEqual(get<MemberListItem>(router, db, `${BASE}/${member.member_id}`), member);
+
+  db.run("UPDATE users SET club_status = 'EXPELLED' WHERE id = ?", [member.member_id]);
+  assert.equal(get<MemberListItem>(router, db, `${BASE}/${member.member_id}`).status, 'EXPELLED');
+
+  db.run("UPDATE users SET deleted_at = '2026-12-20' WHERE id = ?", [member.member_id]);
+  expectApiError(
+    () => router.dispatch(db, 'GET', `${BASE}/${member.member_id}`),
+    404,
+    'MEMBER_NOT_FOUND',
+  );
+  expectApiError(
+    () => router.dispatch(db, 'GET', `${BASE}/no-such-member`),
+    404,
+    'MEMBER_NOT_FOUND',
+  );
+});
+
+test('MEM-05는 운영진 계정이 없는 활동 회원만 기수 → 부문 → 이름 순으로 주고, HOST 계정이 있으면 admin_id를 준다', async () => {
+  const { router, db } = await setup();
+  const options = get<MemberOptionItem[]>(router, db, `${BASE}/options`);
+  const operators = new Set(
+    queryAll<{ user_id: string }>(db, "SELECT user_id FROM admin WHERE role <> 'HOST'").map(
+      (row) => row.user_id,
+    ),
+  );
+  const hosts = queryAll<{ id: number; user_id: string }>(
+    db,
+    "SELECT id, user_id FROM admin WHERE role = 'HOST'",
+  );
+  const active = queryAll<{ id: string }>(
+    db,
+    "SELECT id FROM users WHERE club_status = 'ACTIVE' AND deleted_at IS NULL",
+  ).filter((row) => !operators.has(row.id));
+
+  assert.equal(options.length, active.length);
+  assert.ok(options.every((option) => !operators.has(option.member_id)));
+  assert.ok(options.every((option) => !('phone' in option) && !('email' in option)));
+  const activeHost = hosts.find((host) => options.some((o) => o.member_id === host.user_id));
+  if (activeHost) {
+    assert.equal(
+      options.find((o) => o.member_id === activeHost.user_id)?.admin_id,
+      String(activeHost.id),
+    );
+  }
+  options.slice(1).forEach((o, i) => assert.ok(options[i].term <= o.term));
 });
