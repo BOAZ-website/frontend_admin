@@ -28,7 +28,14 @@ test(
 
     const code = outputs.map((item) => (item.type === 'chunk' ? item.code : '')).join('\n');
     assert.ok(code.length > 10_000, '번들을 읽지 못했다');
-    for (const marker of ['boaz_dev_today', '개발 기준 날짜', '__mock-ping', 'setupWorker']) {
+    for (const marker of [
+      'boaz_dev_today',
+      'boaz_dev_scenario',
+      "'boaz_dev'",
+      '개발 기준 날짜',
+      '__mock-ping',
+      'setupWorker',
+    ]) {
       assert.equal(code.includes(marker), false, `${marker} 가 운영 번들에 있다`);
     }
   },

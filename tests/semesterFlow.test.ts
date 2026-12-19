@@ -16,6 +16,7 @@ import { recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
+import { exportSnapshot, restoreSnapshot } from '../src/shared/db/devSnapshot';
 
 const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
 const schema = `${read('schema.sql')}\n${read('event-schema.sql')}`;
@@ -66,7 +67,9 @@ function expectApiError(work: () => unknown, status: number, code?: string) {
 }
 
 test('반기 종료부터 점수 조회까지 이어 가면 지난 반기는 읽기 전용이고 두 반기의 명단·점수는 섞이지 않는다', async () => {
-  const db = createDatabase(await initSqlJs(), schema, seed);
+  const SQL = await initSqlJs();
+  // 반기를 닫은 뒤 새로고침한 것처럼 저장본으로 다시 연다(그래서 let).
+  let db = createDatabase(SQL, schema, seed);
   const router = createRouter(MOCK_ROUTES, { aroundWrite: recordWrite });
   const call = <T = unknown>(method: Method, path: string, body?: unknown) =>
     (router.dispatch(db, method, path, body) as { data: T }).data;
@@ -97,6 +100,12 @@ test('반기 종료부터 점수 조회까지 이어 가면 지난 반기는 읽
     call<{ status: string }>('PATCH', `${BASE}/seasons/${PREV}/archive`, { confirm: true }).status,
     'ARCHIVED',
   );
+  // 새로고침: 저장본으로 다시 열어도 종료 상태와 외래 키 검사가 그대로다.
+  const restored = restoreSnapshot(SQL, exportSnapshot(db));
+  assert.ok(restored, '저장본을 다시 열지 못했다');
+  db = restored;
+  actAs(1); // 로그인 상태는 DB가 아니라 열린 DB 객체에 붙어 있어, 새로 연 DB에서는 다시 로그인한다.
+  assert.deepEqual(db.exec('PRAGMA foreign_keys')[0].values, [[1]]);
   const prevScores = scoresOf(PREV);
   assert.equal(prevScores.source, 'SNAPSHOT');
 

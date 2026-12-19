@@ -9,6 +9,7 @@ import initSqlJs from 'sql.js';
 
 import {
   bytesFor,
+  exportSnapshot,
   restoreSnapshot,
   seedKeyOf,
   snapshotKeyOf,
@@ -74,4 +75,16 @@ test('정해진 시간을 넘기면 실패로 본다', async () => {
   const never = new Promise<string>(() => undefined);
   await assert.rejects(withTimeout(never, 10), /10ms/);
   assert.equal(await withTimeout(Promise.resolve('ok'), 10), 'ok');
+});
+
+test('저장본으로 내보낸 뒤에도 원래 DB의 외래 키 검사가 켜져 있다', async () => {
+  const SQL = await initSqlJs();
+  const db = new SQL.Database();
+  db.run(`PRAGMA foreign_keys = ON;
+    CREATE TABLE season (id INTEGER PRIMARY KEY);
+    CREATE TABLE week (id INTEGER, season_id INTEGER REFERENCES season (id) ON DELETE CASCADE);
+    INSERT INTO season VALUES (1); INSERT INTO week VALUES (10, 1);`);
+  exportSnapshot(db);
+  db.run('DELETE FROM season WHERE id = 1');
+  assert.deepEqual(db.exec('SELECT COUNT(*) FROM week')[0].values, [[0]]);
 });
