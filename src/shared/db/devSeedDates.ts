@@ -27,15 +27,22 @@ const shift = (value: string, days: number) =>
 
 type ScheduleStep = { start: string; end: string } & Record<string, unknown>;
 
-/** 29기 공고의 접수 기간과 일정을 today 기준(접수 시작 = today - 10일)으로 옮긴다. 공고가 없으면 아무것도 하지 않는다. */
-export function alignSeedDatesToToday(db: Database, today: string): void {
+/**
+ * 29기 공고의 접수 기간과 일정을 today 기준(접수 시작 = today + startOffsetDays, 기본 10일 전)으로 옮긴다.
+ * 공고가 없으면 아무것도 하지 않는다.
+ */
+export function alignSeedDatesToToday(
+  db: Database,
+  today: string,
+  startOffsetDays = RELATIVE_START_OFFSET_DAYS,
+): void {
   const row = queryAll<{ start_date: string; end_date: string; schedule: string }>(
     db,
     'SELECT start_date, end_date, schedule FROM recruitment WHERE id = ?',
     [RELATIVE_RECRUITMENT_ID],
   )[0];
   if (!row) return;
-  const days = daysBetween(row.start_date.slice(0, 10), addDays(today, RELATIVE_START_OFFSET_DAYS));
+  const days = daysBetween(row.start_date.slice(0, 10), addDays(today, startOffsetDays));
   if (days === 0) return;
   const steps = (JSON.parse(row.schedule) as ScheduleStep[]).map((step) => ({
     ...step,

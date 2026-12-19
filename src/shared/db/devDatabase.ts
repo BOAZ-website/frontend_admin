@@ -2,16 +2,17 @@ import type { Database, SqlJsStatic } from 'sql.js';
 
 import devSeedSql from '../../../db/seed-dev.sql?raw';
 
-import { todayKst } from '@/shared/lib/clock';
+import { DEV_TODAY_KEY, todayKst } from '@/shared/lib/clock';
 
 import { createDatabase } from './createDatabase';
-import { alignSeedDatesToToday } from './devSeedDates';
-import { readStorage } from '@/shared/lib/storage';
+import { applyDevScenario, devScenarioOf, type DevScenario } from './devScenarios';
+import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
 
 import {
   DEV_SCENARIO_KEY,
   exportSnapshot,
   loadDevSnapshot,
+  removeLegacySnapshot,
   restoreSnapshot,
   saveDevSnapshot,
   snapshotKeyOf,
@@ -24,17 +25,23 @@ import {
  */
 let devDb: Database | null = null;
 let devSeedKey = '';
+let devScenarioId = '';
 let saveFailed = false;
 
-/** 시드로 새로 만든 DB에만 넣는 개발용 데이터(저장본에는 이미 들어 있음). */
-async function seedDevOnly(db: Database): Promise<void> {
+/** 시드로 새로 만든 DB에만 넣는 개발용 데이터와 시나리오(저장본에는 이미 들어 있음). */
+async function seedDevOnly(db: Database, scenario: DevScenario): Promise<void> {
   db.run(devSeedSql);
   const { seedStudySubmissions } = await import('../api/mock/studyStorage');
   seedStudySubmissions(db);
   const { seedArchivedSeasonScores } = await import('../api/mock/routes/seasonScoreRoutes');
   seedArchivedSeasonScores(db);
-  // 실제 날짜로 잡힌 시드(지금 모집 중인 공고)를 개발용 기준 날짜로 옮긴다.
-  alignSeedDatesToToday(db, todayKst());
+  // 실제 날짜로 잡힌 시드(지금 모집 중인 공고)를 시나리오 날짜로 옮기고, 반기 종료·활성화 같은 처리를 임시 API로 한다.
+  const [{ createRouter }, { MOCK_ROUTES }] = await Promise.all([
+    import('../api/mock/router'),
+    import('../api/mock/mockRoutes'),
+  ]);
+  const router = createRouter(MOCK_ROUTES);
+  applyDevScenario(db, scenario, todayKst(), router.dispatch);
 }
 
 export async function openDevDatabase(
@@ -42,16 +49,33 @@ export async function openDevDatabase(
   schemaSql: string,
   seedSql: string,
 ): Promise<Database> {
-  const scenarioId = readStorage(DEV_SCENARIO_KEY) ?? 'today';
-  devSeedKey = snapshotKeyOf(`${schemaSql}\n${seedSql}\n${devSeedSql}`, scenarioId);
-  const { bytes, unreadable } = await loadDevSnapshot(devSeedKey);
+  const scenario = devScenarioOf(readStorage(DEV_SCENARIO_KEY));
+  // 업무상 오늘을 시나리오 날짜에 맞춘다(예전 패널에서 따로 저장한 날짜가 남아 있어도 어긋나지 않게).
+  if (scenario.date) writeStorage(DEV_TODAY_KEY, scenario.date);
+  else removeStorage(DEV_TODAY_KEY);
+  devScenarioId = scenario.id;
+  void removeLegacySnapshot();
+  // 날짜 없는 시나리오는 실제 오늘이 바뀌면 다시 만든다("모집 마감일"이 다음 날 마감된 공고로 남지 않게).
+  // 시나리오 정의(날짜, 처리)를 고쳐도 다시 만든다.
+  const scenarioKey = scenario.date ? scenario.id : `${scenario.id}@${todayKst()}`;
+  devSeedKey = snapshotKeyOf(
+    `${schemaSql}\n${seedSql}\n${devSeedSql}\n${JSON.stringify(scenario)}`,
+    scenarioKey,
+  );
+  const { bytes, unreadable } = await loadDevSnapshot(scenario.id, devSeedKey);
   const restored = bytes ? restoreSnapshot(SQL, bytes) : null;
   if (restored) {
     devDb = restored;
     return devDb;
   }
   devDb = createDatabase(SQL, schemaSql, seedSql);
-  await seedDevOnly(devDb);
+  try {
+    await seedDevOnly(devDb, scenario);
+  } catch (error) {
+    // 시드가 바뀌어 시나리오 처리가 실패하면, 다음 시작은 실제 오늘로 해 시작 실패 화면에 갇히지 않게 한다.
+    removeStorage(DEV_SCENARIO_KEY);
+    throw error;
+  }
   // 저장본을 읽지 못했으면 바로 저장하지 않는다(있을지 모르는 저장본을 시드로 덮어쓰지 않게).
   if (!unreadable) await persistDevDatabase();
   return devDb;
@@ -64,7 +88,7 @@ export async function openDevDatabase(
 export async function persistDevDatabase(): Promise<void> {
   if (!devDb) return;
   try {
-    await saveDevSnapshot(devSeedKey, exportSnapshot(devDb));
+    await saveDevSnapshot(devScenarioId, devSeedKey, exportSnapshot(devDb));
     saveFailed = false;
   } catch (error) {
     if (saveFailed) return;

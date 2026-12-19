@@ -1,121 +1,270 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { FlaskConical, Move, X } from 'lucide-react';
 
+import { DEV_SCENARIOS, devScenarioOf, type DevScenario } from '@/shared/db/devScenarios';
 import { clearDevSnapshot, DEV_SCENARIO_KEY } from '@/shared/db/devSnapshot';
-import { DEV_TODAY_KEY, devTodayOverride, todayKst } from '@/shared/lib/clock';
-import { isValidIsoDate } from '@/shared/lib/date';
-import { removeStorage, writeStorage } from '@/shared/lib/storage';
+import { todayKst } from '@/shared/lib/clock';
+import { readStorage, writeStorage } from '@/shared/lib/storage';
 import { Btn } from '@/shared/ui/Btn';
+import { FloatingScrollbars } from '@/shared/ui/scrollbar/FloatingScrollbars';
+
+import { nearestCorner, nextCorner, panelCornerOf, type PanelCorner } from './devPanelCorner';
+
+/** 패널을 펼쳐 두었는지. 새로고침해도 남긴다. */
+const PANEL_OPEN_KEY = 'boaz_dev_panel_open';
+/** 패널을 둔 화면 모서리. 새로고침해도 남긴다. */
+const PANEL_CORNER_KEY = 'boaz_dev_panel_corner';
+/** 패널 층. 앱의 어떤 층(팝업 z 9999, 스크롤 막대 z 10000)보다 위이고, 패널 안 스크롤 막대 층만 그 위다. */
+const PANEL_Z = 2147483646;
+const PANEL_SCROLLBAR_Z = PANEL_Z + 1;
+/** 이만큼(px) 넘게 움직여야 끌기로 본다. 그보다 작으면 누르기(열기·닫기)다. */
+const DRAG_THRESHOLD_PX = 5;
+
+const CORNER_CLASS: Record<PanelCorner, string> = {
+  'top-left': 'top-4 left-4',
+  'top-right': 'top-4 right-6',
+  'bottom-left': 'bottom-4 left-4',
+  'bottom-right': 'bottom-4 right-6',
+};
+
+/** 누른 곳과 끌기 중인 패널의 왼쪽 위 좌표. */
+interface DragState {
+  startX: number;
+  startY: number;
+  offsetX: number;
+  offsetY: number;
+  left: number | null;
+  top: number | null;
+}
 
 /**
- * 시작 상태. 고르면 임시 DB를 시드로 되돌리고 기준 날짜를 그 날로 맞춘다(날짜 null은 실제 오늘).
- * 시드 반기 일정(db/seed.sql, db/seed-dev.sql): 26-2 방학 2026-07-06~08-23·학기 08-31~12-13, 27-1 방학 2027-01-04~.
+ * 누른 채 끌어 패널을 옮기고, 놓으면 가까운 화면 모서리로 붙인다. 끌기로 끝난 누르기는 클릭으로 치지 않는다.
+ * 키보드는 패널의 "옮기기" 버튼으로 모서리를 시계 방향으로 바꾼다.
  */
-const START_STATES: readonly { id: string; label: string; date: string | null }[] = [
-  { id: 'today', label: '실제 오늘', date: null },
-  { id: '26-2-semester', label: '26-2 학기 진행 중 (2026-11-02)', date: '2026-11-02' },
-  { id: '26-2-ended', label: '26-2 학기 종료 다음 날 (2026-12-14)', date: '2026-12-14' },
-  { id: '27-1-vacation', label: '27-1 방학 1주차 (2027-01-04)', date: '2027-01-04' },
-];
+function useCornerDrag() {
+  const [corner, setCorner] = useState(() => panelCornerOf(readStorage(PANEL_CORNER_KEY)));
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const wasDragged = useRef(false);
+
+  function place(next: PanelCorner) {
+    setCorner(next);
+    writeStorage(PANEL_CORNER_KEY, next);
+  }
+
+  function onPointerDown(event: ReactPointerEvent<HTMLElement>) {
+    if (event.button !== 0) return;
+    const box = (
+      event.currentTarget.closest('[data-dev-panel]') ?? event.currentTarget
+    ).getBoundingClientRect();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    wasDragged.current = false;
+    setDrag({
+      startX: event.clientX,
+      startY: event.clientY,
+      offsetX: event.clientX - box.left,
+      offsetY: event.clientY - box.top,
+      left: null,
+      top: null,
+    });
+  }
+
+  function onPointerMove(event: ReactPointerEvent<HTMLElement>) {
+    if (!drag) return;
+    // 놓는 신호 없이 버튼이 풀린 경우(문맥 메뉴 등) 끌기를 끝낸다.
+    if (event.buttons === 0) {
+      setDrag(null);
+      return;
+    }
+    const moved = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
+    if (drag.left === null && moved < DRAG_THRESHOLD_PX) return;
+    wasDragged.current = true;
+    setDrag({ ...drag, left: event.clientX - drag.offsetX, top: event.clientY - drag.offsetY });
+  }
+
+  function onPointerUp(event: ReactPointerEvent<HTMLElement>) {
+    if (drag?.left != null) {
+      place(nearestCorner(event.clientX, event.clientY, window.innerWidth, window.innerHeight));
+    }
+    setDrag(null);
+  }
+
+  /** 방금 끌기였으면 이번 클릭을 무시한다. 키보드 클릭(detail 0)은 끌기와 상관없다. */
+  function isClickFromDrag(event: { detail: number }): boolean {
+    if (event.detail === 0) return false;
+    const dragged = wasDragged.current;
+    wasDragged.current = false;
+    return dragged;
+  }
+
+  const handlers = {
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel: () => setDrag(null),
+  };
+  const isDragging = drag?.left != null;
+  const position = isDragging ? { left: drag.left ?? 0, top: drag.top ?? 0 } : undefined;
+  const placeClass = isDragging ? 'cursor-grabbing select-none' : CORNER_CLASS[corner];
+  return { corner, place, handlers, position, placeClass, isClickFromDrag };
+}
 
 const STORAGE_BLOCKED =
   '브라우저 저장소를 쓸 수 없어 저장하지 못했습니다.\n저장소 차단 설정(시크릿 모드 등)을 확인한 뒤 다시 시도해 주세요.';
 
 /**
- * 개발 모드(임시 API)에서 업무상 오늘과 임시 DB 시작 상태를 바꾸는 작은 패널. main.tsx의 임시 API 분기에서만 불러온다.
- * 기준 날짜만 바꾸면 임시 DB는 그대로 두고 새로고침한다(반기를 넘긴 뒤 날짜를 옮겨 다음 반기를 시험할 때 씀).
- * 시작 상태를 고르면 임시 DB 저장본을 지우고 새로고침한다(시드 상태로 다시 만들어짐). "해제"는 기준 날짜만 지우고 임시 DB는 그대로 둔다.
+ * 개발 모드(임시 API)에서 시점 시나리오를 오가는 패널. main.tsx의 임시 API 분기에서만 불러온다.
+ * 시나리오를 바꾸면 그 시나리오의 날짜와 저장본으로 새로고침한다(시나리오마다 바꾼 데이터가 남음).
+ * "처음 상태로"는 지금 시나리오의 저장본만 지워 시드와 시나리오 처리로 다시 만든다.
+ * 앱의 어떤 층(팝업 창, 스크롤 막대 포함)보다 위에 그리고, 기본은 작은 버튼으로 접어 둔다.
  */
 export default function DevClockPanel() {
-  const saved = devTodayOverride();
-  const [value, setValue] = useState(saved ?? todayKst());
+  const current = devScenarioOf(readStorage(DEV_SCENARIO_KEY));
+  const [isOpen, setIsOpen] = useState(readStorage(PANEL_OPEN_KEY) === 'true');
+  const { corner, place, handlers, position, placeClass, isClickFromDrag } = useCornerDrag();
+  const openButtonRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(isOpen);
 
-  function apply() {
-    if (!isValidIsoDate(value)) return;
-    if (!writeStorage(DEV_TODAY_KEY, value)) {
-      window.alert(
-        '브라우저 저장소를 쓸 수 없어 기준 날짜를 저장하지 못했습니다.\n저장소 차단 설정(시크릿 모드 등)을 확인한 뒤 다시 시도해 주세요.',
-      );
+  // 열고 닫을 때 포커스를 새로 보이는 버튼으로 옮긴다(누른 요소가 사라져 포커스가 body로 빠지지 않게). 처음 그릴 때는 옮기지 않는다.
+  useEffect(() => {
+    if (wasOpen.current !== isOpen) (isOpen ? closeButtonRef : openButtonRef).current?.focus();
+    wasOpen.current = isOpen;
+  }, [isOpen]);
+
+  // 펼쳤을 때 포커스가 패널 안에 있으면 Esc로 닫는다(앱 팝업·드롭다운의 Esc와 겹치지 않게).
+  useEffect(() => {
+    if (!isOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (!document.activeElement?.closest('[data-dev-panel]')) return;
+      setIsOpen(false);
+      writeStorage(PANEL_OPEN_KEY, 'false');
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen]);
+
+  function toggle(open: boolean) {
+    setIsOpen(open);
+    writeStorage(PANEL_OPEN_KEY, String(open));
+  }
+
+  function choose(scenario: DevScenario) {
+    if (scenario.id === current.id) return;
+    // 날짜는 devDatabase.ts가 DB를 열 때 시나리오에 맞춘다.
+    if (!writeStorage(DEV_SCENARIO_KEY, scenario.id)) {
+      window.alert(STORAGE_BLOCKED);
       return;
     }
     window.location.reload();
   }
 
-  async function restart(id: string, date: string | null) {
-    // 저장본을 먼저 지운다. 지우기에 실패하면 날짜·시작 상태도 바꾸지 않아 지금 DB와 날짜가 어긋나지 않는다.
+  async function reset() {
+    if (
+      !window.confirm(
+        `"${current.label}" 시나리오에서 바꾼 데이터를 지우고 처음 상태로 되돌릴까요?\n다른 시나리오의 데이터는 그대로 둡니다.`,
+      )
+    ) {
+      return;
+    }
     try {
-      await clearDevSnapshot();
+      await clearDevSnapshot(current.id);
     } catch (error) {
       window.alert(
-        `임시 DB 저장본을 지우지 못했습니다. 기준 날짜와 시작 상태도 바꾸지 않았습니다.\n${error instanceof Error ? error.message : String(error)}`,
-      );
-      return;
-    }
-    const saved =
-      (date ? writeStorage(DEV_TODAY_KEY, date) : removeStorage(DEV_TODAY_KEY)) &&
-      writeStorage(DEV_SCENARIO_KEY, id);
-    // 저장본은 이미 지웠으므로 날짜를 저장하지 못해도 새로고침해 시드로 다시 시작한다.
-    if (!saved) window.alert(`${STORAGE_BLOCKED}\n임시 DB는 처음 상태로 다시 시작합니다.`);
-    window.location.reload();
-  }
-
-  function chooseStart(index: string) {
-    const state = START_STATES[Number(index)];
-    if (!state) return;
-    if (!window.confirm(`임시 DB를 처음 상태로 되돌리고 "${state.label}"로 시작할까요?`)) return;
-    void restart(state.id, state.date);
-  }
-
-  function clear() {
-    if (!removeStorage(DEV_TODAY_KEY)) {
-      window.alert(
-        '브라우저 저장소를 쓸 수 없어 기준 날짜를 해제하지 못했습니다.\n저장소 차단 설정(시크릿 모드 등)을 확인한 뒤 다시 시도해 주세요.',
+        `임시 DB 저장본을 지우지 못했습니다.\n${error instanceof Error ? error.message : String(error)}`,
       );
       return;
     }
     window.location.reload();
+  }
+
+  if (!isOpen) {
+    return (
+      <button
+        type="button"
+        ref={openButtonRef}
+        data-dev-panel
+        {...handlers}
+        onClick={(event) => {
+          if (!isClickFromDrag(event)) toggle(true);
+        }}
+        title="누르면 열리고, 누른 채 끌면 화면 모서리로 옮겨집니다"
+        aria-label={`개발용 시나리오 열기, 지금 ${current.label}`}
+        style={{ ...position, zIndex: PANEL_Z }}
+        className={`fixed ${placeClass} flex touch-none items-center gap-1 rounded-sm border border-slate-300 bg-white px-2 py-1 text-xs text-slate-600 shadow-md hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-slate-400`}
+      >
+        <FlaskConical aria-hidden size={14} />
+        {current.label}
+      </button>
+    );
   }
 
   return (
-    <div className="fixed right-4 bottom-4 z-50 flex flex-col gap-1 rounded-md border border-slate-300 bg-white p-2 text-xs shadow-lg">
-      <label htmlFor="dev-clock-date" className="font-semibold">
-        개발 기준 날짜
-      </label>
-      <div className="flex items-center gap-1">
-        <input
-          id="dev-clock-date"
-          type="date"
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          className="rounded border border-slate-300 px-1 py-1"
-        />
-        <Btn size="xs" onClick={apply} disabled={!isValidIsoDate(value)}>
-          적용
-        </Btn>
-        {saved && (
-          <Btn size="xs" variant="outline" onClick={clear}>
-            해제
-          </Btn>
-        )}
-      </div>
-      {saved && <span className="text-slate-600">실제 오늘 대신 {saved} 사용 중</span>}
-      <label htmlFor="dev-start-state" className="mt-1 font-semibold">
-        시작 상태(임시 DB 초기화)
-      </label>
-      <select
-        id="dev-start-state"
-        value=""
-        onChange={(event) => chooseStart(event.target.value)}
-        className="rounded border border-slate-300 px-1 py-1"
+    <section
+      data-dev-panel
+      aria-label="개발용 시나리오"
+      style={{ ...position, zIndex: PANEL_Z }}
+      className={`fixed ${placeClass} flex w-72 flex-col gap-2 rounded-lg border border-slate-300 bg-white p-3 text-xs text-slate-700 shadow-lg`}
+    >
+      {/* 머리줄을 누른 채 끌어 옮긴다. */}
+      <div
+        {...handlers}
+        title="누른 채 끌면 화면 모서리로 옮겨집니다"
+        className="-m-1 flex cursor-grab touch-none items-center select-none justify-between gap-1 rounded-sm p-1"
       >
-        <option value="" disabled>
-          골라서 처음부터 시작
-        </option>
-        {START_STATES.map((state, index) => (
-          <option key={state.label} value={index}>
-            {state.label}
-          </option>
-        ))}
-      </select>
-    </div>
+        <h2 className="flex-1 text-sm font-semibold text-slate-900">개발용 시나리오</h2>
+        <button
+          type="button"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={() => place(nextCorner(corner))}
+          aria-label="개발용 시나리오를 다음 화면 모서리로 옮기기"
+          className="rounded-sm p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-slate-400"
+        >
+          <Move aria-hidden size={14} />
+        </button>
+        <button
+          ref={closeButtonRef}
+          onPointerDown={(event) => event.stopPropagation()}
+          type="button"
+          onClick={() => toggle(false)}
+          aria-label="개발용 시나리오 닫기"
+          className="rounded-sm p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-slate-400"
+        >
+          <X aria-hidden size={14} />
+        </button>
+      </div>
+      <p className="text-slate-500">업무상 오늘 {todayKst()}</p>
+      {/* 앱 막대 층(z 10000)은 패널 아래라, 패널 목록의 막대는 패널 위 층에 따로 그린다. */}
+      <FloatingScrollbars zIndex={PANEL_SCROLLBAR_Z} within="[data-dev-panel]" />
+      {/* 시나리오가 많아도 패널이 화면을 넘지 않게 목록만 스크롤한다. */}
+      <ul className="flex max-h-[min(60vh,28rem)] flex-col gap-1 overflow-y-auto pr-1">
+        {DEV_SCENARIOS.map((scenario) => {
+          const isCurrent = scenario.id === current.id;
+          return (
+            <li key={scenario.id}>
+              <button
+                type="button"
+                onClick={() => choose(scenario)}
+                aria-current={isCurrent ? 'true' : undefined}
+                className={`flex w-full flex-col items-start gap-0.5 rounded-sm border px-2 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-slate-400 ${
+                  isCurrent
+                    ? 'border-slate-400 bg-slate-100'
+                    : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                }`}
+              >
+                <span className="flex w-full justify-between gap-2 font-semibold text-slate-900">
+                  {scenario.label}
+                  <span className="font-normal text-slate-500">{scenario.date ?? '실제 오늘'}</span>
+                </span>
+                <span className="text-slate-500">{scenario.description}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <Btn size="xs" variant="outline" onClick={() => void reset()}>
+        지금 시나리오를 처음 상태로
+      </Btn>
+    </section>
   );
 }

@@ -1,0 +1,167 @@
+/**
+ * 개발 모드(임시 API)의 시점 시나리오. 개발용 패널(DevClockPanel)이 고르고, devDatabase.ts가 시드로 새로 만들 때 적용한다.
+ * 시나리오마다 업무상 오늘(date, null이면 실제 오늘)과 임시 DB 모양(반기 종료·활성화, 모집 기간)을 함께 정한다.
+ * 저장본도 시나리오마다 따로 둔다(devSnapshot.ts). 배포 빌드에는 들어가지 않는다.
+ * 시나리오 처리(steps)는 감사 로그에 남기지 않는다. DB를 만드는 때라 로그인한 사람이 없고 시각도 실제 시각이기 때문이다.
+ *
+ * 시드 반기(db/seed.sql, db/seed-dev.sql): 26-2(id 27, 27기 BASE·26기 ADV) 진행, 방학 2026-07-06~08-23·학기 08-31~12-13,
+ *   방학 스터디 시작 07-06·학기 스터디 시작 09-07.
+ * 27-1(id 28, 28기 BASE·27기 ADV) 진행 예정, 방학 2027-01-04~02-21·학기 03-01~06-13, 방학 스터디 시작 01-04.
+ * 26-2 방학 스터디 시작일(07-06)은 시드에 방학 7회차 제출이 모두 들어 있어 두지 않는다(27-1의 '새 반기 시작'이 방학 스터디 시작일).
+ */
+import type { Database } from 'sql.js';
+
+import { execute } from './createDatabase';
+import { alignSeedDatesToToday } from './devSeedDates';
+
+/** 시드에 이어 임시 API로 보내는 요청. 화면에서 하는 처리와 같은 검사를 거친다. */
+export interface DevScenarioStep {
+  method: 'POST' | 'PATCH';
+  path: string;
+  body: unknown;
+}
+
+export interface DevScenario {
+  id: string;
+  label: string;
+  /** 이 시점에서 확인할 것. 패널에 보인다. */
+  description: string;
+  /** 업무상 오늘. null이면 실제 오늘. */
+  date: string | null;
+  /** 29기 공고 접수 시작이 업무상 오늘로부터 며칠 전후인지. 접수 기간은 30일이다. */
+  recruitmentStartOffsetDays: number;
+  steps: readonly DevScenarioStep[];
+}
+
+const SEASONS = '/api/v1/admin/attendance/seasons';
+/** 모집 전: 접수 시작이 60일 뒤. 26-2 진행 중에는 29기 공고가 아직 열리지 않는다(28기 공고와 겹치지 않게). */
+const RECRUITMENT_NOT_YET = 60;
+/** 모집 중: 접수 시작 10일 뒤(마감 20일 전). */
+const RECRUITING = -10;
+/** 모집 마감일: 접수 시작 30일 뒤(오늘 23:59:59 마감). */
+const RECRUITMENT_LAST_DAY = -30;
+/** 모집 마감 다음 날: 접수 시작 31일 뒤(30일 접수가 어제 끝남). */
+const RECRUITMENT_CLOSED = -31;
+
+export const DEV_SCENARIOS: readonly DevScenario[] = [
+  {
+    id: 'today',
+    label: '실제 오늘',
+    description: '시드 그대로(26-2 진행, 27-1 진행 예정), 29기 모집 중',
+    date: null,
+    recruitmentStartOffsetDays: RECRUITING,
+    steps: [],
+  },
+  {
+    id: '26-2-vacation-study-end',
+    label: '방학 스터디 종료일',
+    description: '26-2 방학 스터디 마지막 날. 방학 회차가 모두 승인된 상태, 학기 스터디 시작 전',
+    date: '2026-08-23',
+    recruitmentStartOffsetDays: RECRUITMENT_NOT_YET,
+    steps: [],
+  },
+  {
+    id: '26-2-semester-study-start',
+    label: '학기 스터디 시작일',
+    description: '26-2 학기 스터디 첫날. 학기 그룹 설정과 첫 회차 입력',
+    date: '2026-09-07',
+    recruitmentStartOffsetDays: RECRUITMENT_NOT_YET,
+    steps: [],
+  },
+  {
+    id: '26-2-void-week',
+    label: '휴동 주',
+    description: '26-2 학기 휴동 주(공통 12주차). 쉬는 주 표시와 그 주 출결 화면',
+    date: '2026-09-30',
+    recruitmentStartOffsetDays: RECRUITMENT_NOT_YET,
+    steps: [],
+  },
+  {
+    id: '26-2-semester',
+    label: '반기 진행 중',
+    description: '26-2 학기 중. 출결 입력(시드에 학기 출결과 승인 대기는 없음)',
+    date: '2026-11-02',
+    recruitmentStartOffsetDays: RECRUITMENT_NOT_YET,
+    steps: [],
+  },
+  {
+    id: '26-2-last-week',
+    label: '반기 마지막 주',
+    description: '26-2 마지막 주차 진행 중. 아직 반기를 끝낼 수 없음',
+    date: '2026-12-10',
+    recruitmentStartOffsetDays: RECRUITMENT_NOT_YET,
+    steps: [],
+  },
+  {
+    id: '26-2-ended',
+    label: '반기 종료 직후',
+    description: '26-2 마지막 주차가 끝남. 반기 종료와 27-1 확정 전',
+    date: '2026-12-14',
+    recruitmentStartOffsetDays: RECRUITMENT_NOT_YET,
+    steps: [],
+  },
+  {
+    id: '27-1-start',
+    label: '새 반기 시작',
+    description:
+      '26-2 종료, 27-1(28기 BASE, 27기 ADV) 방학 1주차이자 방학 스터디 시작일. 기수가 바뀐 명단, 그룹, 첫 출결',
+    date: '2027-01-04',
+    recruitmentStartOffsetDays: RECRUITING,
+    steps: [
+      { method: 'PATCH', path: `${SEASONS}/27/archive`, body: { confirm: true } },
+      { method: 'PATCH', path: `${SEASONS}/28/activate`, body: {} },
+    ],
+  },
+  {
+    id: 'recruitment-last-day',
+    label: '모집 마감일',
+    description: '29기 서류 접수 마지막 날(23:59:59 마감). 아직 모집 중으로 보임',
+    date: null,
+    recruitmentStartOffsetDays: RECRUITMENT_LAST_DAY,
+    steps: [],
+  },
+  {
+    id: 'recruitment-closed',
+    label: '모집 마감 다음 날',
+    description: '29기 서류 접수가 어제 끝남. 공고 상태, 서류 평가',
+    date: null,
+    recruitmentStartOffsetDays: RECRUITMENT_CLOSED,
+    steps: [],
+  },
+];
+
+export const DEFAULT_DEV_SCENARIO = DEV_SCENARIOS[0];
+
+/** 저장된 ID의 시나리오. 없는 ID면 실제 오늘. */
+export function devScenarioOf(id: string | null): DevScenario {
+  return DEV_SCENARIOS.find((scenario) => scenario.id === id) ?? DEFAULT_DEV_SCENARIO;
+}
+
+/**
+ * 시드로 새로 만든 DB에 시나리오를 적용한다. today는 그 시나리오의 업무상 오늘이다.
+ * dispatch는 임시 API 라우터(테스트와 같은 것)로, 실패하면 오류를 그대로 던진다.
+ */
+export function applyDevScenario(
+  db: Database,
+  scenario: DevScenario,
+  today: string,
+  dispatch: (
+    db: Database,
+    method: DevScenarioStep['method'],
+    path: string,
+    body: unknown,
+  ) => unknown,
+): void {
+  alignSeedDatesToToday(db, today, scenario.recruitmentStartOffsetDays);
+  if (scenario.date) hideFutureSeedRows(db, scenario.date);
+  for (const step of scenario.steps) dispatch(db, step.method, step.path, step.body);
+}
+
+/**
+ * 시드의 고정 날짜 기록 가운데 시나리오 날짜보다 뒤의 것을 그 날짜에 맞춘다(개발용 DB만).
+ * 그 뒤에 남긴 감사 로그는 지우고, 그 뒤에 열리는 행사는 예정으로 둔다.
+ */
+function hideFutureSeedRows(db: Database, date: string): void {
+  execute(db, 'DELETE FROM audit_log WHERE occurred_at > ?', [`${date} 23:59:59`]);
+  execute(db, "UPDATE events SET status = 'UPCOMING' WHERE event_date > ?", [date]);
+}
