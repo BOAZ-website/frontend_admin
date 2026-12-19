@@ -23,7 +23,7 @@ const LEFT_STATUS_SQL = LEFT_CLUB_STATUSES.map((status) => `'${status}'`).join('
 const SELECT_CLUB_MEMBERS = `
   SELECT id, name, email, phone, university, major, term, track,
          parallel_track AS parallelTrack, birth_date AS birthDate,
-         club_status AS status, club_role AS role,
+         club_status AS status, club_role AS role, version, name_suffix AS nameSuffix,
          (SELECT a.team_name FROM admin a WHERE a.user_id = users.id AND a.role <> 'HOST') AS operatorTeam,
          ${CURRENT_LEADER_TEAMS} AS leaderTeams,
          (SELECT a.username FROM admin a WHERE a.user_id = users.id AND a.role = 'HOST')

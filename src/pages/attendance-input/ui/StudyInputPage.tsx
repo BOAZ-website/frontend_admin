@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import type {
   LeaderStudyGroup,
   LeaderStudyRound,
@@ -506,7 +507,7 @@ function StudyRoundPanel({
                 </tr>
               </thead>
               {round.members.map((member) => {
-                const name = `${member.name}${member.name_suffix ? ` (${member.name_suffix})` : ''}`;
+                const name = displayNameOf(member.name, member.name_suffix);
                 const rowSpan = member.study_rows.length;
                 return (
                   <tbody

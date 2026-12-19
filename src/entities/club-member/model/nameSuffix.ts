@@ -19,6 +19,10 @@ export interface NameSuffixResult {
 /** 구분값을 정할 수 없는 경우(생년월일이 없거나 구분값이 겹침). 부르는 쪽이 409 MEMBER_NAME_CONFLICT로 바꾼다. */
 export class NameSuffixConflict extends Error {}
 
+/** 화면에 보이는 이름(백엔드 display_name): 이름 뒤에 구분값을 구분자 없이 붙인다. 예: 김민수98 */
+export const displayNameOf = (name: string, nameSuffix: string | null): string =>
+  name + (nameSuffix ?? '');
+
 /** 생년월일(YYYY-MM-DD)의 출생연도 끝 두 자리. 생년월일이 없으면 null이다. */
 export const suffixOf = (birthDate: string | null): string | null =>
   birthDate === null ? null : birthDate.slice(2, 4);

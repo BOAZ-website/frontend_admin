@@ -216,7 +216,7 @@ function ReviewDialog({
                     >
                       <th scope="row" className="px-3 py-2 font-medium">
                         {item.name}
-                        {item.name_suffix && ` (${item.name_suffix})`}
+                        {item.name_suffix}
                       </th>
                       <td className="px-3 py-2">{rowLabel[item.study_row]}</td>
                       <td className="px-3 py-2">{statusLabel[item.status]}</td>

@@ -48,6 +48,10 @@ export interface ClubMember {
    * HOST 계정이 있으면 탈동 처리할 수 없다(그룹 계정 관리에서 계정을 먼저 삭제한다).
    */
   hostUsernames: string | null;
+  /** 수정(MEM-03) 때 함께 보내는 낙관적 잠금 값 */
+  version: number;
+  /** 동명이인 구분값(출생연도 끝 두 자리). 같은 기수·부문·이름의 회원이 없으면 null */
+  nameSuffix: string | null;
 }
 
 /** 활동 상태 코드 전체(화면 선택지 순서). */

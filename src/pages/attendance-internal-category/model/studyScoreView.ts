@@ -1,4 +1,5 @@
 import type { MemberScoreDto } from '@/entities/attendance/model/dto';
+import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import type { SeasonScoreRow, SeasonStudyGroup } from '@/entities/attendance/model/seasonScoreDto';
 
 export function studyMemberScore(
@@ -10,7 +11,7 @@ export function studyMemberScore(
   return {
     memberId: String(row.enrollment_id),
     userId: String(row.member_id),
-    name: row.name,
+    name: displayNameOf(row.name, row.name_suffix),
     term: row.term,
     track: row.track,
     subType,

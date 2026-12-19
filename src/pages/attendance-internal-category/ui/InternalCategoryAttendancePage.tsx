@@ -1,4 +1,5 @@
 import { fetchSeasonIdOfTerm, fetchSeasonWeeks } from '@/entities/cohort/api/seasonApi';
+import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import * as Popover from '@radix-ui/react-popover';
 import { Activity, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
@@ -776,7 +777,7 @@ export function InternalCategoryAttendancePage({
     const members = shownStudySheet.members.map<Member>((member) => ({
       id: String(member.enrollment_id),
       userId: String(member.member_id),
-      name: member.name,
+      name: displayNameOf(member.name, member.name_suffix),
       year: String(member.term),
       track: team.track,
     }));
@@ -846,7 +847,7 @@ export function InternalCategoryAttendancePage({
       ? settingsDetail.members.map((member) => ({
           id: String(member.enrollment_id ?? member.membership_id),
           userId: String(member.member_id),
-          name: member.name,
+          name: displayNameOf(member.name, member.name_suffix),
           year: member.term,
           track: settingsDetail.track ?? '',
         }))

@@ -4,6 +4,7 @@ import {
   type ClubMemberTermScope,
   isLeftClubStatus,
 } from '@/entities/club-member/model/types';
+import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import { getTrackFilterLabel, TRACKS, type Track } from '@/entities/track/model/track';
 import { phoneMatches } from '@/shared/lib/inputFormat';
 
@@ -91,7 +92,7 @@ export function filterClubMembers(
   return members.filter((member) => {
     const matchesQuery =
       !query ||
-      member.name.toLocaleLowerCase('ko').includes(query) ||
+      displayNameOf(member.name, member.nameSuffix).toLocaleLowerCase('ko').includes(query) ||
       member.email.toLocaleLowerCase('ko').includes(query) ||
       phoneMatches(member.phone, query);
     const matchesTerm = filter.term === 'ALL' || member.term === filter.term;

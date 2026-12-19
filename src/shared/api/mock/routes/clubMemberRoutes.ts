@@ -186,6 +186,8 @@ function newMemberOf(body: Body): ClubMember {
     operatorTeam: null,
     leaderTeams: null,
     hostUsernames: null,
+    version: 0,
+    nameSuffix: null,
   };
 }
 
