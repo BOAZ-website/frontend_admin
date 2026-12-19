@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { saveWeekAttendance } from '@/entities/attendance/api/attendanceApi';
 import type { AttendanceState, AttendanceStatus } from '@/entities/attendance/model/types';
 import type { WeekInfo } from '@/entities/attendance/model/week';
+import { fetchSeasonIdOfTerm, fetchSeasons } from '@/entities/cohort/api/seasonApi';
 import { fetchSemesterWeeks } from '@/entities/cohort/api/semesterApi';
 import type { SemesterDto } from '@/entities/cohort/model/dto';
 import {
@@ -40,7 +41,7 @@ import type { TeamGroup, TeamListItemDto } from '@/entities/study-team/model/dto
 import type { Member, StudyTeamInfo } from '@/entities/study-team/model/types';
 import { fetchUsers } from '@/entities/user/api/usersApi';
 import type { UserProfile } from '@/entities/user/model/types';
-import { isApiError } from '@/shared/api/apiError';
+import { ApiError, isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { formatApiError } from '@/shared/lib/formatApiError';
 
@@ -161,9 +162,12 @@ async function loadSemesterWeeks(
 async function loadStudyGroups(
   semesters: readonly SemesterDto[],
 ): Promise<Pick<Source, 'own' | 'groupVersions'>> {
+  const seasons = await fetchSeasons();
   const groupsBySeason = await Promise.all(
     semesters.map(async (semester) => {
-      const groups = await fetchGroups(semester.cohort, 'STUDY');
+      const season = seasons.find((item) => item.baseTerm === semester.cohort);
+      if (!season) throw new ApiError(404, 'SEASON_NOT_FOUND', '반기를 찾을 수 없습니다.');
+      const groups = await fetchGroups(season.id, 'STUDY');
       // 목록은 ATT-24만으로 그린다. 구성원은 스터디를 고를 때 출결표(ATT-48)로, 팀 설정 창은 ATT-25로 읽는다.
       return groups.map((detail): { team: TeamListItemDto; version: number } => ({
         version: detail.version,
@@ -174,7 +178,7 @@ async function loadStudyGroups(
           semester: semester.semester,
           track: detail.track ?? '',
           teamName: detail.name,
-          studyName: detail.mock_display_name ?? detail.name,
+          studyName: detail.name,
           kind: detail.study_kind === 'MENMEN' ? 'MENTORING' : 'GENERAL',
           period: detail.period_type === 'SEMESTER' ? '학기' : '방학',
           leaderId: detail.leader ? String(detail.leader.member_id) : null,
@@ -387,8 +391,9 @@ export function useCategoryAttendanceData(
         reload();
       }
     },
-    createStudyTeam: async ({ seasonId, periodType, request }) => {
+    createStudyTeam: async ({ baseTerm, periodType, request }) => {
       try {
+        const seasonId = await fetchSeasonIdOfTerm(baseTerm);
         const seasonPeriodId = await fetchSeasonPeriodId(seasonId, periodType);
         if (seasonPeriodId === null) return { error: '이 반기의 기간 정보를 찾지 못했습니다.' };
         const created = await createStudyGroup(seasonId, {

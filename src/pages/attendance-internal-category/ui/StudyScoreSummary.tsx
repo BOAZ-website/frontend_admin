@@ -9,6 +9,7 @@ import { fetchSeasonScores } from '@/entities/attendance/api/seasonScoreApi';
 import { fetchStudySheet } from '@/entities/attendance/api/studyAttendanceApi';
 import type { StudyScoreGroupDto, StudyScoreRowDto } from '@/entities/attendance/model/dto';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
+import { fetchSeasonIdOfTerm } from '@/entities/cohort/api/seasonApi';
 import { fetchGroups } from '@/entities/study-team/api/groupApi';
 import type { StudyPeriod } from '@/entities/study-team/model/dto';
 import { getTrackLabel, TRACKS } from '@/entities/track/model/track';
@@ -332,9 +333,10 @@ function OverallTable({
 
 async function loadRows(cohort: number, period: StudyPeriod, view: StudyScoreView) {
   const unit = period === '방학' ? 'VACATION' : 'SEMESTER';
+  const seasonId = await fetchSeasonIdOfTerm(cohort);
   const [scores, groups] = await Promise.all([
-    fetchSeasonScores(cohort, unit),
-    fetchGroups(cohort, 'STUDY'),
+    fetchSeasonScores(seasonId, unit),
+    fetchGroups(seasonId, 'STUDY'),
   ]);
   const activeGroups = groups.filter((group) => group.period_type === unit);
   const sheets =
@@ -374,7 +376,7 @@ async function loadRows(cohort: number, period: StudyPeriod, view: StudyScoreVie
       });
       return {
         groupId: String(score.group_id),
-        name: group?.mock_display_name ?? score.name,
+        name: score.name,
         study_kind: score.study_kind,
         track: TRACKS.find((track) => track === group?.track) ?? row.track,
         plannedSessions: score.planned_sessions,

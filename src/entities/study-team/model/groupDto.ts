@@ -5,11 +5,10 @@ export type GroupType = 'ADV_TEAM' | 'STUDY';
 export type GroupStudyKind = 'MENMEN' | 'GENERAL';
 export type PeriodType = 'VACATION' | 'SEMESTER';
 
-/** 오타로 회차 표가 수억 줄이 되지 않게 두는 상한. ATT-25는 상한 없음이라 명세 반영이 필요하다. */
-export const PLANNED_SESSIONS_MAX = 99;
-
 /** 기간별 계획 회차 하한(ATT-26·32). */
 export const PLANNED_SESSIONS_MIN: Record<PeriodType, number> = { VACATION: 7, SEMESTER: 10 };
+/** 기간별 화면 입력 상한(하한의 2배, 프론트 결정 2026-12-19). 명세(ATT-26·32)는 상한 없음이라 API는 막지 않는다. */
+export const PLANNED_SESSIONS_MAX: Record<PeriodType, number> = { VACATION: 14, SEMESTER: 20 };
 
 export interface GroupLeaderDto {
   enrollment_id: number | null;
@@ -31,8 +30,6 @@ export interface GroupMemberDto {
 export interface GroupSummaryDto {
   group_id: number;
   name: string;
-  /** 개발용 시드의 조 이름. 실제 API에는 없다. */
-  mock_display_name?: string;
   group_type: GroupType;
   study_kind: GroupStudyKind | null;
   track: string | null;
@@ -68,7 +65,8 @@ export interface CreateStudyGroupRequest {
 
 /** 화면이 스터디 생성을 요청할 때 넘기는 값. 기간 id는 데이터 Hook이 반기 상세에서 찾아 채운다. */
 export interface CreateStudyGroupInput {
-  seasonId: number;
+  /** 화면이 보는 반기의 BASE 기수. 만들 때 반기 ID(ATT-01 `id`)로 바꾼다. */
+  baseTerm: number;
   periodType: PeriodType;
   request: Omit<CreateStudyGroupRequest, 'season_period_id'>;
 }
