@@ -25,6 +25,8 @@ export interface StudySheetMember {
   enrollment_id: number;
   member_id: number;
   name: string;
+  /** 동명이인 구분값(ATT-48). 없으면 null */
+  name_suffix: string | null;
   term: number;
 }
 

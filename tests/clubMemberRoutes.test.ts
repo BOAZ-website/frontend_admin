@@ -229,7 +229,8 @@ test('운영진 역할은 정보 수정으로 달거나 뗄 수 없고, 대표 �
 
   // 수정 팝업은 지금 역할을 그대로 보낸다. 이 값은 받고, 다른 정보도 그대로다.
   const same = call<ClubMember>('PATCH', `/api/v1/club-members/${member.id}`, { role: 'MEMBER' });
-  assert.deepEqual(same, member);
+  // 저장하면 version은 하나 오른다(이 경로는 바뀐 값이 없어도 저장한다).
+  assert.deepEqual(same, { ...member, version: member.version + 1 });
 
   // 대표 역할은 운영진 지정과 따로 정하므로 받는다.
   const president = call<ClubMember>('PATCH', `/api/v1/club-members/${member.id}`, {
@@ -392,7 +393,10 @@ test('탈동 처리는 행을 지우지 않고 활동 상태만 WITHDRAWN으로 
 
   assert.equal(withdrawn.id, target);
   assert.equal(withdrawn.status, 'WITHDRAWN');
-  assert.deepEqual({ ...withdrawn, status: original?.status }, original);
+  assert.deepEqual(
+    { ...withdrawn, status: original?.status, version: original?.version },
+    original,
+  );
   const listed = call<ClubMember[]>('GET', '/api/v1/club-members').find((m) => m.id === target);
   assert.equal(listed?.status, 'WITHDRAWN');
   assert.deepEqual(linkedRowCounts(db, target), before);

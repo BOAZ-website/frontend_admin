@@ -1,7 +1,7 @@
 /**
  * 회원 임시 API. 경로·필드·응답 포장·오류 코드는 백엔드 명세 그대로다(MEM-01·02·03, 백엔드 dev 2026-12-13 기준).
  * 성공 응답은 { status, data }로 감싼다. member_id는 임시 DB의 users.id다.
- * 동아리원 관리 탭이 아직 쓰는 /api/v1/club-members는 clubMemberRoutes.ts에 있다(화면을 옮기면 지운다, #276).
+ * 동아리원 관리 탭이 목록(기수별)·삭제에 아직 쓰는 /api/v1/club-members는 clubMemberRoutes.ts에 있다(그 화면도 명세로 옮기면 지운다).
  *
  * shortcut: 회원 쓰기 권한(MEMBER_ACTIVE_WRITE·MEMBER_ALL_WRITE, 403)은 검사하지 않는다. 임시 권한 이름이 아직
  * CLUB_MEMBER_*라, 권한 이름을 명세로 바꿀 때 함께 넣는다.

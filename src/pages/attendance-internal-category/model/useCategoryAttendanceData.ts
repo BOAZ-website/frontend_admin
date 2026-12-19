@@ -5,6 +5,7 @@
  *   · 회원 목록, 반기별 주차(진행 상태·날짜)
  * 저장(출결 변경·팀원 관리·팀 생성·제출)은 API로 한 뒤 다시 읽는다. 출결 칸 변경은 화면에 먼저 반영하고 저장한다.
  */
+import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { saveWeekAttendance } from '@/entities/attendance/api/attendanceApi';
@@ -182,7 +183,9 @@ async function loadStudyGroups(
           kind: detail.study_kind === 'MENMEN' ? 'MENTORING' : 'GENERAL',
           period: detail.period_type === 'SEMESTER' ? '학기' : '방학',
           leaderId: detail.leader ? String(detail.leader.member_id) : null,
-          leaderName: detail.leader?.name ?? null,
+          leaderName: detail.leader
+            ? displayNameOf(detail.leader.name, detail.leader.name_suffix)
+            : null,
           schedule: '',
           description: '',
           createdAt: '',

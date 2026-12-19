@@ -24,11 +24,9 @@ import { ResizableTh } from '@/shared/ui/table/ResizableTh';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 
-import {
-  createClubMember,
-  updateClubMember,
-  deleteClubMember,
-} from '@/entities/club-member/api/clubMemberApi';
+import { deleteClubMember } from '@/entities/club-member/api/clubMemberApi';
+import { createMember, updateMember } from '@/entities/club-member/api/memberApi';
+import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import {
   withdrawBlockMessageOf,
   withdrawBlocksOf,
@@ -44,6 +42,7 @@ import {
 } from '@/entities/club-member/model/types';
 import { useClubMembers } from '@/entities/club-member/model/useClubMembers';
 import { useClubMemberTermPage } from '@/entities/club-member/model/useClubMemberTermPage';
+import { isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import {
   formatPhone,
@@ -57,7 +56,6 @@ import {
   type Track,
   getTrackFilterLabel,
   getTrackLabel,
-  isTrack,
 } from '@/entities/track/model/track';
 
 import {
@@ -140,19 +138,12 @@ const TRACK_FILTER_OPTIONS = TRACKS.map((track) => ({
 /** 수정 창의 부문 선택지. 입력한 기수의 부문 이름을 쓴다. */
 const trackOptionsOf = (term: number) =>
   TRACKS.map((track) => ({ value: track, label: getTrackLabel(track, term) }));
-/** 병행 부문 선택지에서 '없음'을 뜻하는 값. */
-const NO_PARALLEL_TRACK = 'NONE';
-/** 병행 부문 선택지: 없음 + 자기 부문을 뺀 부문. */
-const parallelTrackOptions = (track: Track, term: number) => [
-  { value: NO_PARALLEL_TRACK, label: '없음' },
-  ...trackOptionsOf(term).filter((option) => option.value !== track),
-];
 const STATUS_OPTIONS = labelOptions(CLUB_MEMBER_STATUS_LABELS);
 /**
  * 탈동을 뺀 활동 상태 선택지(활동기수·수료). 부문 명단의 필터(탈동한 사람은 탈동 명단에만 있다)와
  * 추가·수정 팝업(탈동은 탈동 처리 버튼으로만 한다)에 쓴다.
  */
-/** 추가 창의 활동 상태 선택지. 처음부터 탈동으로 만들 수는 없다(서버도 400 CANNOT_CREATE_WITHDRAWN). */
+/** 추가 창의 활동 상태 선택지. 처음부터 탈동으로 만들지 않는다(탈동은 정보 수정에서 바꾼다). */
 const CREATE_STATUS_OPTIONS = STATUS_OPTIONS.filter((option) => option.value !== 'WITHDRAWN');
 /** 운영진 칸 글자: 운영진이면 그 팀 이름, 아니면 '-'. */
 const operatorLabelOf = (member: ClubMember): string => member.operatorTeam ?? '-';
@@ -421,41 +412,26 @@ export function MemberManagementPage() {
     };
     setIsSaving(true);
     try {
-      // 추가는 역할을 보내지 않는다(일반 회원으로 시작한다. 운영진 지정은 권한 관리에서 한다).
-      const {
-        name,
-        email,
-        phone,
-        university,
-        major,
-        term,
-        track,
-        parallelTrack,
-        birthDate,
-        status,
-      } = request;
-      const saved = editingMember
-        ? await updateClubMember(editingMember.id, request)
-        : await createClubMember({
-            name,
-            email,
-            phone,
-            university,
-            major,
-            term,
-            track,
-            parallelTrack,
-            birthDate,
-            status,
-          });
+      // 명세 등록(MEM-02)·수정(MEM-03)으로 보낸다. 역할·병행 부문은 보내지 않는다(운영진은 권한 관리, 병행 부문은 반기 관리에서 정한다).
+      if (editingMember) {
+        await updateMember(editingMember, request);
+      } else {
+        const memberId = await createMember(request);
+        // 새로 넣은 사람의 줄을 잠깐 표시한다.
+        setFreshBadgeIds(new Set([memberId]));
+      }
       setHasSaved(true);
-      // 새로 넣은 사람의 줄을 잠깐 표시한다.
-      if (!editingMember) setFreshBadgeIds(new Set([saved.id]));
       closeModal();
       reload();
       reloadPage();
     } catch (error) {
       alertApiError(error);
+      // 다른 사람이 먼저 고쳤으면 수정 창을 닫고 최신 목록을 다시 읽는다.
+      if (isApiError(error, { code: 'OPTIMISTIC_LOCK_CONFLICT' })) {
+        closeModal();
+        reload();
+        reloadPage();
+      }
     } finally {
       setIsSaving(false);
     }
@@ -467,7 +443,7 @@ export function MemberManagementPage() {
   const handleDeleteMember = async (member: ClubMember) => {
     if (
       !window.confirm(
-        `${member.name}님(${member.term}기 ${getTrackLabel(member.track, member.term)})을 명단에서 지울까요?
+        `${displayNameOf(member.name, member.nameSuffix)}님(${member.term}기 ${getTrackLabel(member.track, member.term)})을 명단에서 지울까요?
 잘못 등록한 회원을 지울 때만 씁니다. 활동한 회원은 정보 수정에서 활동 상태를 탈동으로 바꿔 주세요.`,
       )
     ) {
@@ -781,7 +757,7 @@ export function MemberManagementPage() {
                       }`}
                     >
                       <FadeTd className={`${TD_CLASS} font-semibold text-slate-900`}>
-                        <FadeOverflowText text={member.name} />
+                        <FadeOverflowText text={displayNameOf(member.name, member.nameSuffix)} />
                       </FadeTd>
                       <FadeTd className={`${TD_CLASS} tabular-nums`}>{member.term}기</FadeTd>
                       {hasTrackColumn && (
@@ -831,7 +807,7 @@ export function MemberManagementPage() {
                             <button
                               type="button"
                               onClick={() => openEdit(member)}
-                              aria-label={`${member.name} 정보 수정`}
+                              aria-label={`${displayNameOf(member.name, member.nameSuffix)} 정보 수정`}
                               className={ICON_BTN}
                             >
                               <Pencil size={14} aria-hidden="true" />
@@ -843,7 +819,7 @@ export function MemberManagementPage() {
                               type="button"
                               onClick={() => void handleDeleteMember(member)}
                               disabled={withdrawingId !== null}
-                              aria-label={`${member.name} 삭제`}
+                              aria-label={`${displayNameOf(member.name, member.nameSuffix)} 삭제`}
                               className={WITHDRAW_ICON_BTN}
                             >
                               <TrashIcon size={14} aria-hidden="true" />
@@ -943,32 +919,12 @@ export function MemberManagementPage() {
                     ariaLabel="부문"
                     value={form.track}
                     options={trackOptionsOf(form.term)}
-                    // 병행 부문이 새 부문과 같아지면 지운다(서버도 같은 값을 400으로 막는다).
-                    onChange={(track) =>
-                      updateForm({
-                        track,
-                        ...(form.parallelTrack === track ? { parallelTrack: null } : {}),
-                      })
-                    }
+                    onChange={(track) => updateForm({ track })}
                     buttonClassName={FIELD_SELECT}
                   />
                 </div>
               </>
             )}
-            <div>
-              <span className={FIELD_LABEL}>병행 부문</span>
-              <SelectDropdown
-                ariaLabel="병행 부문"
-                value={form.parallelTrack ?? NO_PARALLEL_TRACK}
-                options={parallelTrackOptions(form.track, form.term)}
-                onChange={(value) =>
-                  updateForm({
-                    parallelTrack: isTrack(value) ? value : null,
-                  })
-                }
-                buttonClassName={FIELD_SELECT}
-              />
-            </div>
             {editingMember && (
               <div>
                 <span id="member-operator-label" className={FIELD_LABEL}>

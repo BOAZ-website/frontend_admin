@@ -2,6 +2,7 @@
  * 스터디 점수 현황 표 3개(전체, 멘멘 전체, 일반 전체). 점수는 API(ATT-72)가 계산하고 여기서는 표시만 한다.
  * 열과 묶는 순서는 이슈 #174와 팀 Notion "스터디 관련 문의 (2가지)"를 따른다.
  */
+import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Download } from 'lucide-react';
 
@@ -396,7 +397,7 @@ async function loadRows(cohort: number, period: StudyPeriod, view: StudyScoreVie
     });
     return {
       userId: String(row.member_id),
-      name: row.name,
+      name: displayNameOf(row.name, row.name_suffix),
       term: row.term,
       track: row.track,
       studyStatus: row.study_status === 'NOT_ASSIGNED' ? 'NOT_ASSIGNED' : 'ASSIGNED',

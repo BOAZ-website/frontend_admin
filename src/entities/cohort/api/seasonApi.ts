@@ -2,6 +2,7 @@
  * 반기 관리 API 호출(백엔드 /api/v1/admin/attendance). 응답의 { status, data }를 벗기고 snake_case를 화면 모델로 바꾼다.
  * 명세 모양은 model/seasonDto.ts, 화면 모델은 model/season.ts다. 명단(ATT-18·19·21·22)은 아직 협의 중이라 바뀌면 이 파일만 고친다.
  */
+import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import { ApiError } from '@/shared/api/apiError';
 import { api, withQuery } from '@/shared/api/client';
 import type { Track } from '@/entities/track/model/track';
@@ -182,7 +183,7 @@ export async function previewSeason(input: SeasonInput): Promise<SeasonPreviewRe
     })),
     rosterMembers: preview.roster_members.map((member) => ({
       memberId: member.member_id,
-      name: member.name,
+      name: displayNameOf(member.name, member.name_suffix),
       term: member.term,
       track: member.track,
       kind: member.season_role,
@@ -293,7 +294,7 @@ const toRosterEntry = (item: Enrollment): RosterEntryDto => ({
   enrollmentId: item.enrollment_id,
   version: item.version,
   userId: item.member_id,
-  name: item.name,
+  name: displayNameOf(item.name, item.name_suffix),
   term: item.term,
   track: item.track,
   parallelTrack: item.parallel_track,
