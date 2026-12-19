@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { SemesterActivity } from '@/entities/cohort/model/dto';
 import type { BaseWeekday } from '@/entities/cohort/model/season';
 import { calendarDaysOf, isoOfLocalDate } from '@/shared/lib/calendar';
-import { kstDateTime } from '@/shared/lib/date';
+import { todayKst } from '@/shared/lib/clock';
 
 import { calendarMarksOf, initialCalendarMonth } from '../model/calendarMarks';
 import { ACTIVITIES, commonWeeksOfForm, type ScheduleForm } from '../model/scheduleForm';
@@ -67,7 +67,7 @@ export function SchedulePreviewCalendar({
 }: SchedulePreviewCalendarProps) {
   const marks = calendarMarksOf(form, baseWeekdays);
   const voidWeeks = commonWeeksOfForm(form).filter((week) => week.isVoid);
-  const today = kstDateTime().slice(0, 10);
+  const today = todayKst();
   const [month, setMonth] = useState<string | null>(null);
   // 다른 날짜를 고치기 시작하거나 다른 휴강 주를 누르면 그 날짜의 달로 넘긴다.
   const jumpDate = focusDate ?? voidJumpDate;

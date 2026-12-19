@@ -82,6 +82,16 @@ async function prepareApi() {
   if (shouldUseMockApi()) {
     const { startMockApi } = await import('@/shared/api/mock/browser');
     await startMockApi();
+    // 패널을 못 불러와도 앱 시작은 막지 않는다(waitForStartup 밖에서 따로 처리).
+    void import('@/shared/api/mock/DevClockPanel')
+      .then(({ default: DevClockPanel }) => {
+        const host = document.createElement('div');
+        document.body.append(host);
+        createRoot(host).render(<DevClockPanel />);
+      })
+      .catch((error: unknown) =>
+        console.error('개발 기준 날짜 패널을 불러오지 못했습니다:', error),
+      );
   }
 }
 

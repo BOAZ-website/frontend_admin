@@ -6,7 +6,7 @@ import { useQuestions } from '@/entities/recruitment/model/useQuestions';
 import type { RecruitmentsState } from '@/entities/recruitment/model/useRecruitments';
 import type { Recruitment } from '@/entities/recruitment/model/types';
 import { alertApiError } from '@/shared/lib/alertApiError';
-import { kstDateTime } from '@/shared/lib/date';
+import { nowKst } from '@/shared/lib/clock';
 import { finishOnEnter } from '@/shared/lib/finishOnEnter';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
@@ -160,7 +160,7 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
     };
   };
   const [isSaving, setIsSaving] = useState(false);
-  const now = kstDateTime();
+  const now = nowKst();
 
   const openNew = () => {
     setDraft({

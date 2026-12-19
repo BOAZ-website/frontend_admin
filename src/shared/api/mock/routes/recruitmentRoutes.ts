@@ -46,7 +46,8 @@ import {
   type Subscription,
 } from '@/entities/recruitment/model/types';
 
-import { isValidIsoDate, kstDateTime } from '@/shared/lib/date';
+import { nowKst } from '@/shared/lib/clock';
+import { isValidIsoDate } from '@/shared/lib/date';
 
 import { ApiError, type MockRequest, type MockRoute, type RouteAudit } from '../router';
 import { parsePositiveInt, readBody, type Body } from '../validate';
@@ -345,7 +346,7 @@ export const recruitmentRoutes: MockRoute[] = [
     summary: '모집 공고 목록. 기수가 큰 순서. is_active는 지금이 접수 기간 안인지다',
     handler: ({ db }): Recruitment[] => {
       requireAny(db, 'RECRUITMENT_NOTICE_READ');
-      return listRecruitments(db, kstDateTime());
+      return listRecruitments(db, nowKst());
     },
   },
   {

@@ -21,6 +21,7 @@ import type {
   SeasonStatusValue,
 } from '@/entities/cohort/model/seasonDto';
 import { execute, queryAll } from '@/shared/db/createDatabase';
+import { todayKst } from '@/shared/lib/clock';
 import { isValidIsoDate, localDateTime } from '@/shared/lib/date';
 import { TRACKS, type Track } from '@/entities/track/model/track';
 
@@ -38,7 +39,6 @@ import {
   seasonListItemOf,
   seasonRowOrThrow,
   seasonWeeksOf,
-  today,
   weekRowsOf,
   yearOf,
   type SeasonRow,
@@ -437,7 +437,7 @@ function seasonOfWeek(db: Database, weekId: number): { week: WeekRow; season: Se
 function readinessOf(db: Database, row: SeasonRow, periodId: number | null): ArchiveReadiness {
   const status = row.status;
   const weeks = weekRowsOf(db, row.id);
-  const now = today();
+  const now = todayKst();
   const blockReason =
     status === 'DRAFT' ? 'SEASON_NOT_ACTIVE' : status === 'ARCHIVED' ? 'SEASON_ARCHIVED' : null;
   const last = weeks[weeks.length - 1];

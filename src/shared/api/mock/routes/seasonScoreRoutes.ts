@@ -19,6 +19,7 @@ import {
 } from '@/entities/score-rule/model/studyScore';
 import type { ScoreRule } from '@/entities/score-rule/model/types';
 import { execute, queryAll } from '@/shared/db/createDatabase';
+import { todayKst } from '@/shared/lib/clock';
 
 import { listMembers, listTeams, loadSessions } from '../queries';
 import { ApiError, type MockRoute } from '../router';
@@ -104,6 +105,7 @@ function studyScoresOf(
   unit: SeasonScoreUnit,
   rule: ScoreRule,
   final: boolean,
+  today: string = todayKst(),
 ) {
   const groups = queryAll<{
     group_id: number;
@@ -126,7 +128,6 @@ function studyScoresOf(
   `,
     [season.id],
   );
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
   return groups.map((group) => {
     const members = queryAll<{ enrollment_id: number; member_id: string }>(
       db,
@@ -288,16 +289,16 @@ function calculate(
   unit: SeasonScoreUnit,
   rule: ScoreRule,
   final: boolean,
+  today: string = todayKst(),
 ): { rows: SeasonScoreRow[]; not_scored: SeasonNotScored[] } {
   syncStudyStorage(db);
-  const groups = studyScoresOf(db, season, unit, rule, final);
+  const groups = studyScoresOf(db, season, unit, rule, final, today);
   const period = unit === 'VACATION' ? '방학' : unit === 'SEMESTER' ? '학기' : undefined;
   const weeks = queryAll<{ week_no: number; is_void: number; end_date: string }>(
     db,
     'SELECT week_no, is_void, end_date FROM season_week WHERE activity_season_id = ?',
     [season.id],
   );
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
   const teams = listTeams(db, { semesterCohort: season.id })
     .filter((team) => team.group !== 'STUDY')
     .map((team) => ({
@@ -562,12 +563,17 @@ const ruleMetadata = (season: Season, rule: ScoreRule): SeasonScores['score_rule
   study_complete_max_absences: studyRuleValue(rule, 'studyPassMaxAbsences'),
 });
 
-export function freezeSeasonScores(db: Database, seasonId: number): number {
+/** 점수를 확정할 때 "오늘"로 칠 날짜를 넘길 수 있다. 생략하면 업무상 오늘이다. */
+export function freezeSeasonScores(
+  db: Database,
+  seasonId: number,
+  today: string = todayKst(),
+): number {
   const season = seasonOf(db, seasonId);
   const rule = ruleOf(db, season);
   let count = 0;
   for (const unit of UNITS) {
-    const { rows, not_scored } = calculate(db, season, unit, rule, true);
+    const { rows, not_scored } = calculate(db, season, unit, rule, true, today);
     for (const { scores, ...row } of rows) {
       for (const score of scores) {
         const payload: SnapshotPayload = {
@@ -597,7 +603,13 @@ export function seedArchivedSeasonScores(db: Database): void {
     db,
     "SELECT id FROM activity_season WHERE status = 'ARCHIVED' ORDER BY id",
   )) {
-    freezeSeasonScores(db, season.id);
+    // 종료된 반기는 마지막 주차가 모두 지난 날 기준으로 확정한다(개발 기준 날짜를 따르지 않는다).
+    const [last] = queryAll<{ day: string | null }>(
+      db,
+      "SELECT date(MAX(end_date), '+1 day') AS day FROM season_week WHERE activity_season_id = ?",
+      [season.id],
+    );
+    freezeSeasonScores(db, season.id, last?.day ?? undefined);
   }
 }
 
