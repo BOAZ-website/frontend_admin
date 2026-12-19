@@ -431,8 +431,9 @@ export function MemberManagementPage() {
     }
     const email = form.email.trim();
     const phone = form.phone.trim();
-    found.email = email ? (validateEmail(email) ?? undefined) : '이메일을 입력해 주세요.';
-    found.phone = phone ? (validatePhone(phone) ?? undefined) : '연락처를 입력해 주세요.';
+    // 이메일·연락처는 선택 칸이다(MEM-02·03 null 허용). 적었을 때만 형식을 본다.
+    found.email = email ? (validateEmail(email) ?? undefined) : undefined;
+    found.phone = phone ? (validatePhone(phone) ?? undefined) : undefined;
     setFormErrors(found);
     const firstInvalid = MEMBER_FORM_FIELDS.find((field) => found[field]);
     if (firstInvalid) {
@@ -997,7 +998,7 @@ export function MemberManagementPage() {
             </div>
             <div>
               <label htmlFor="member-email" className={FIELD_LABEL}>
-                이메일 *
+                이메일
               </label>
               <input
                 id="member-email"
@@ -1015,7 +1016,7 @@ export function MemberManagementPage() {
             </div>
             <div>
               <label htmlFor="member-phone" className={FIELD_LABEL}>
-                연락처 *
+                연락처
               </label>
               <input
                 id="member-phone"

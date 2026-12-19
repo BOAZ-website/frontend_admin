@@ -18,7 +18,7 @@ export function withdrawBlocksOf(
   if (member.operatorTeam) {
     blocks.push({
       code: 'MEMBER_IS_OPERATOR',
-      message: `운영진(${member.operatorTeam})입니다. 정보 수정에서 운영진을 '없음'으로 바꿔 운영진 계정을 먼저 해지해 주세요.`,
+      message: `운영진(${member.operatorTeam})입니다. 권한 관리에서 운영진 계정을 먼저 해지해 주세요.`,
     });
   }
   // HOST 계정은 팀장에게 붙는다. 출결 화면에서 팀장을 바꾸거나 해제하면 맡은 그룹이 없어진 HOST 계정은
