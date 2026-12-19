@@ -2,6 +2,7 @@
  * 반기 관리 API 호출(백엔드 /api/v1/admin/attendance). 응답의 { status, data }를 벗기고 snake_case를 화면 모델로 바꾼다.
  * 명세 모양은 model/seasonDto.ts, 화면 모델은 model/season.ts다. 명단(ATT-18·19·21·22)은 아직 협의 중이라 바뀌면 이 파일만 고친다.
  */
+import { ApiError } from '@/shared/api/apiError';
 import { api, withQuery } from '@/shared/api/client';
 import type { Track } from '@/entities/track/model/track';
 
@@ -97,6 +98,16 @@ const toPreviewRequest = (input: SeasonInput): SeasonPreviewRequest => ({
 /** 반기 목록(ATT-01). 진행 예정 → 진행 → 종료, 최근 반기부터. */
 export async function fetchSeasons(): Promise<Season[]> {
   return (await dataOf(api.get<ApiEnvelope<SeasonListItem[]>>(`${BASE}/seasons`))).map(toSeason);
+}
+
+/**
+ * BASE 기수로 반기 ID를 찾는다. 옛 반기 목록(`/api/v1/semesters`)은 기수만 주므로, 반기 ID를 받는 명세 경로를 부르기 전에 바꾼다.
+ * 반기 ID는 기수와 다른 값이다(ATT-01 `id`).
+ */
+export async function fetchSeasonIdOfTerm(baseTerm: number): Promise<number> {
+  const season = (await fetchSeasons()).find((item) => item.baseTerm === baseTerm);
+  if (!season) throw new ApiError(404, 'SEASON_NOT_FOUND', '반기를 찾을 수 없습니다.');
+  return season.id;
 }
 
 /** 반기 상세(ATT-02). */

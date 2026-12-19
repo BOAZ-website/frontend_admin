@@ -1,4 +1,4 @@
-import { fetchSeasonWeeks } from '@/entities/cohort/api/seasonApi';
+import { fetchSeasonIdOfTerm, fetchSeasonWeeks } from '@/entities/cohort/api/seasonApi';
 import * as Popover from '@radix-ui/react-popover';
 import { Activity, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
@@ -124,8 +124,11 @@ const SEGMENT_ON = 'border-slate-300 bg-slate-100 text-slate-950';
 const SEGMENT_OFF =
   'cursor-pointer border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800';
 
-async function loadMenmenPlannedSessions(seasonKey: string): Promise<number> {
-  const weeks = await fetchSeasonWeeks(Number(seasonKey));
+const loadSeasonIdOfTerm = (baseTermKey: string): Promise<number> =>
+  fetchSeasonIdOfTerm(Number(baseTermKey));
+
+async function loadMenmenPlannedSessions(baseTermKey: string): Promise<number> {
+  const weeks = await fetchSeasonWeeks(await fetchSeasonIdOfTerm(Number(baseTermKey)));
   return weeks.filter(
     (week) =>
       week.periodType === 'VACATION' && !week.isVoid && week.activityWeekNos.STUDY_VACATION != null,
@@ -857,9 +860,12 @@ export function InternalCategoryAttendancePage({
         : null
       : teamSettingsLeaderId;
   // 스터디 팀원 후보는 이 반기 명단(ATT-18)이다.
-  const { members: seasonRoster, error: seasonRosterError } = useSeasonRoster(
-    category === 'STUDY' ? currentCohort : null,
+  const { data: currentSeasonId, error: currentSeasonError } = useLoaded(
+    category === 'STUDY' ? String(currentCohort) : null,
+    loadSeasonIdOfTerm,
   );
+  const { members: seasonRoster, error: rosterError } = useSeasonRoster(currentSeasonId);
+  const seasonRosterError = currentSeasonError ?? rosterError;
   // null이면 손대지 않음(저장된 값을 보임), ''이면 칸을 비운 상태다.
   const [plannedDraft, setPlannedDraft] = useState<string | null>(null);
   const plannedMin = settingsDetail?.min_allowed ?? 1;
@@ -1172,7 +1178,7 @@ export function InternalCategoryAttendancePage({
     const studyKind = isVacation ? newStudyKind : 'GENERAL';
     setIsCreatingStudy(true);
     const result = await onCreateStudy?.({
-      seasonId: currentCohort,
+      baseTerm: currentCohort,
       periodType: isVacation ? 'VACATION' : 'SEMESTER',
       request: {
         group_type: 'STUDY',
@@ -1507,7 +1513,7 @@ export function InternalCategoryAttendancePage({
           ),
         );
       }
-      const response = await fetchSeasonScores(viewCohort, termPeriod);
+      const response = await fetchSeasonScores(await fetchSeasonIdOfTerm(viewCohort), termPeriod);
       return new Map(
         response.rows.flatMap((row) =>
           row.study_groups.flatMap((group) => {
