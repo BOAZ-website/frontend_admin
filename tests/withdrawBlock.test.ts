@@ -32,6 +32,19 @@ test('운영진과 현재 반기 팀장 사유를 모두 모으고, 안내문에
   assert.ok(!message.includes('그룹 계정 관리'));
 });
 
+test('제명으로 바꿀 때는 안내 첫 줄이 제명이다', () => {
+  const blocks = withdrawBlocksOf({
+    operatorTeam: '대외협력팀',
+    leaderTeams: null,
+    hostUsernames: null,
+  });
+  assert.ok(
+    withdrawBlockMessageOf('홍길동', blocks, '제명')?.startsWith(
+      '홍길동님은 아래 이유로 제명 처리할 수 없습니다.',
+    ),
+  );
+});
+
 test('현재 반기 팀장이 아닌데 HOST 계정만 있으면(다음 반기 팀장 등) 팀장을 바꾸면 계정이 정리된다고 안내한다', () => {
   const blocks = withdrawBlocksOf({ ...NONE, hostUsernames: 'host_z' });
   assert.deepEqual(

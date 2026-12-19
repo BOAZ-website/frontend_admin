@@ -39,12 +39,13 @@ export function withdrawBlocksOf(
   return blocks;
 }
 
-/** 막는 사유를 한 번에 보여 줄 안내문. 사유가 없으면 null. */
+/** 막는 사유를 한 번에 보여 줄 안내문. statusLabel은 바꾸려던 상태 이름(탈동·제명). 사유가 없으면 null. */
 export function withdrawBlockMessageOf(
   name: string,
   blocks: readonly WithdrawBlock[],
+  statusLabel = '탈동',
 ): string | null {
   if (blocks.length === 0) return null;
   const lines = blocks.map((block) => `- ${block.message}`);
-  return [`${name}님은 아래 이유로 탈동 처리할 수 없습니다.`, ...lines].join('\n');
+  return [`${name}님은 아래 이유로 ${statusLabel} 처리할 수 없습니다.`, ...lines].join('\n');
 }

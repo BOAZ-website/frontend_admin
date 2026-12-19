@@ -443,12 +443,16 @@ export function MemberManagementPage() {
     // 회원 조회에 없어 저장할 때 서버가 409 문구로 알린다.
     if (editingMember && editingMember.status !== form.status && isRemovalStatus(form.status)) {
       const shownName = displayNameOf(editingMember.name, editingMember.nameSuffix);
-      const blockMessage = withdrawBlockMessageOf(shownName, withdrawBlocksOf(editingMember));
+      const label = CLUB_MEMBER_STATUS_LABELS[form.status];
+      const blockMessage = withdrawBlockMessageOf(
+        shownName,
+        withdrawBlocksOf(editingMember),
+        label,
+      );
       if (blockMessage) {
         window.alert(blockMessage);
         return;
       }
-      const label = CLUB_MEMBER_STATUS_LABELS[form.status];
       const message = `${shownName}님을 ${label}(으)로 바꿀까요?
 활동 상태만 ${label}(으)로 바뀌고, 출결 기록과 팀 소속은 그대로 남습니다.`;
       if (!window.confirm(message)) return;
