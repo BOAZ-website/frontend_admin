@@ -7,6 +7,7 @@ import { confirmLeave } from '@/shared/lib/leaveGuard';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { SplitListItem, SplitView } from '@/shared/ui/SplitView';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { PageLoadingState } from '@/shared/ui/status/PageLoadingState';
 
 import { confirmAndActivate } from '../model/activateSemester';
@@ -85,7 +86,7 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
     return (
       <PageLoadingState
         header={<div className={TITLE_ROW_CLASS}>{TITLE}</div>}
-        error={error}
+        failure={toLoadFailure(error)}
         loadingMessage="반기 정보를 불러오는 중입니다."
         errorMessage="반기 정보를 불러오지 못했습니다."
         onRetry={reload}

@@ -24,6 +24,7 @@ import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { SplitListItem, SplitView } from '@/shared/ui/SplitView';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { CreateButton } from '@/shared/ui/CreateButton';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { PageLoadingBody } from '@/shared/ui/status/PageLoadingState';
 import { ResizableTh } from '@/shared/ui/table/ResizableTh';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
@@ -325,7 +326,7 @@ export function HostsPage({
       {/* 읽는 동안에는 제목 줄은 두고 본문 자리에 화면 높이의 빈 틀과 안내만 둔다(읽은 뒤 화면이 튀지 않게). */}
       {dataStatus !== 'ready' && (
         <PageLoadingBody
-          error={dataStatus === 'error' ? dataError : null}
+          failure={dataStatus === 'error' ? toLoadFailure(dataError) : null}
           onRetry={retryData}
           loadingMessage="그룹 계정 정보를 불러오는 중입니다."
           errorMessage="그룹 계정 정보를 불러오지 못했습니다."

@@ -1,12 +1,11 @@
 import type { AccountHolder, LeaderGroup } from '@/entities/admin-account/model/types';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
-import { ID_CHIP } from '@/shared/ui/systemStyles';
 import { FadeTd } from '@/shared/ui/table/FadeTd';
 import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
 import { ResizableTh } from '@/shared/ui/table/ResizableTh';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
-import { ACCOUNT_TABLE_RESERVED_PX } from './accountTableLayout';
+import { ACCOUNT_TABLE_RESERVED_PX, ID_CHIP } from './accountTableLayout';
 import { trackLabelOf } from '@/entities/track/model/track';
 
 /** 값이 없을 때 표시. */

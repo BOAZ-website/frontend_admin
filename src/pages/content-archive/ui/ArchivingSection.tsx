@@ -11,6 +11,7 @@ import type {
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { CreateButton } from '@/shared/ui/CreateButton';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
@@ -177,7 +178,7 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
       )}
       {archives.error && (
         <LoadFailureNotice
-          error={archives.error}
+          failure={toLoadFailure(archives.error)}
           onRetry={archives.reload}
           isRetrying={archives.isLoading}
           title="자료를 불러오지 못했습니다."

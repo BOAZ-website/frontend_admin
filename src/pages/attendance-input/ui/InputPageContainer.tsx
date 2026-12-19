@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { PageLoadingState } from '@/shared/ui/status/PageLoadingState';
 
 import { useInputPageData } from '../model/useInputPageData';
@@ -66,7 +67,7 @@ function AdvInputPageContainer({
             </h2>
           </div>
         }
-        error={data.status === 'error' ? data.error : null}
+        failure={data.status === 'error' ? toLoadFailure(data.error) : null}
         onRetry={data.retry}
         loadingMessage="출결 정보를 불러오는 중입니다."
         errorMessage="출결 정보를 불러오지 못했습니다."

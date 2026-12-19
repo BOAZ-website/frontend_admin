@@ -8,13 +8,13 @@ import type { AdminAccount } from '@/entities/admin-account/model/types';
 import { trackLabelOf } from '@/entities/track/model/track';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { Tooltip } from '@/shared/ui/Tooltip';
-import { ICON_BTN, ID_CHIP } from '@/shared/ui/systemStyles';
+import { ICON_BTN } from '@/shared/ui/systemStyles';
 import { FadeTd } from '@/shared/ui/table/FadeTd';
 import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
 import { ResizableTh } from '@/shared/ui/table/ResizableTh';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
-import { ACCOUNT_TABLE_RESERVED_PX } from './accountTableLayout';
+import { ACCOUNT_TABLE_RESERVED_PX, ID_CHIP } from './accountTableLayout';
 
 /**
  * 운영진 행의 관리 버튼(비밀번호 재설정·삭제)을 쓸 수 없는 사유. null이면 쓸 수 있다.

@@ -1,8 +1,7 @@
 import { AccountDeliveryDialog } from '@/features/account-delivery/ui/AccountDeliveryDialog';
 import { PAGE_LABELS } from '@/shared/config/pageLabels';
-import { formatApiError } from '@/shared/lib/formatApiError';
+import { formatApiError, toLoadFailure } from '@/shared/lib/formatApiError';
 import { CreateButton } from '@/shared/ui/CreateButton';
-import { PasswordResetDialog } from '@/shared/ui/PasswordResetDialog';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { PageLoadingState } from '@/shared/ui/status/PageLoadingState';
 
@@ -11,6 +10,7 @@ import { AccountPermissionDialog } from './AccountPermissionDialog';
 import { AccountsTab } from './AccountsTab';
 import { CredentialIssueModal } from './CredentialIssueModal';
 import { MyAccountCard } from './MyAccountCard';
+import { PasswordResetDialog } from './PasswordResetDialog';
 
 /**
  * 권한 관리 화면. 운영진 표에서 이름이나 권한 버튼을, 그룹 리더 계정 표에서 이름을 누르면 그 사람의 권한 창이 열린다.
@@ -44,7 +44,7 @@ export function SystemAccountsPage() {
           // 운영진 계정·내 계정 정보 중 어느 제목인지는 읽어야 알 수 있어, 그 전에는 제목을 비워 둔다.
           <div className="flex min-h-[48px] items-center border-b border-slate-200/80 pb-2" />
         }
-        error={error}
+        failure={toLoadFailure(error)}
         loadingMessage="계정 정보를 불러오는 중입니다."
         errorMessage="계정 정보를 불러오지 못했습니다."
         onRetry={() => void reload()}
@@ -74,7 +74,7 @@ export function SystemAccountsPage() {
       {/* 다시 읽기에 실패하면 화면에 남은 값이 최신이 아닐 수 있다. */}
       {error && (
         <LoadFailureNotice
-          error={error}
+          failure={toLoadFailure(error)}
           onRetry={() => void reload()}
           title="계정 정보를 다시 불러오지 못해 화면이 최신이 아닐 수 있습니다."
         />

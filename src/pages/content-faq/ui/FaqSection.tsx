@@ -14,6 +14,7 @@ import { createFaq, deleteFaq, fetchAllFaqs, updateFaq } from '@/entities/faq/ap
 import { FAQ_CATEGORIES, type Faq, type FaqCategory } from '@/entities/faq/model/types';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { useToast } from '@/shared/ui/useToast';
 
@@ -497,7 +498,7 @@ export function FaqSection() {
 
         {!saved && loaded.error && (
           <LoadFailureNotice
-            error={loaded.error}
+            failure={toLoadFailure(loaded.error)}
             title="FAQ를 불러오지 못했습니다."
             isRetrying={loaded.isLoading}
             onRetry={() => {

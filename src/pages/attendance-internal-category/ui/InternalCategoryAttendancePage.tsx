@@ -54,6 +54,11 @@ import {
   shouldShowMatrixTrack,
   sortConcurrentMembersLast,
 } from '../model/baseAttendanceConcurrent';
+import {
+  STUDY_REASON_MIN_WIDTH,
+  STUDY_ROUND_WIDTH,
+  studyColWidth,
+} from '../model/studyRoundColumns';
 import { buildWeekSubmission, countUnmarked, submissionKey } from '../model/weekSubmission';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { useSplitRatio } from '@/shared/lib/useSplitRatio';
@@ -62,11 +67,6 @@ import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { StatusSegment } from '@/shared/ui/StatusSegment';
 import { nameColumnWidth } from '@/shared/ui/table/nameColumn';
 import { measureColumnWidth } from '@/shared/ui/table/measureColumnWidth';
-import {
-  STUDY_REASON_MIN_WIDTH,
-  STUDY_ROUND_WIDTH,
-  studyColWidth,
-} from '@/shared/ui/table/studyRoundColumns';
 import { StudyReasonDialog } from './StudyReasonDialog';
 import {
   EDIT_FIELD_LABEL,

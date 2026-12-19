@@ -9,6 +9,7 @@ import { alertApiError } from '@/shared/lib/alertApiError';
 import { nowKst } from '@/shared/lib/clock';
 import { finishOnEnter } from '@/shared/lib/finishOnEnter';
 import { CreateButton } from '@/shared/ui/CreateButton';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { DatePickerField } from '@/shared/ui/DatePickerField';
 import { FieldError } from '@/shared/ui/field/FieldError';
@@ -315,7 +316,7 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
 
       {state.error && (
         <LoadFailureNotice
-          error={state.error}
+          failure={toLoadFailure(state.error)}
           onRetry={state.reload}
           isRetrying={state.isLoading}
           title="모집 공고를 불러오지 못했습니다."

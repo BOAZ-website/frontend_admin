@@ -13,6 +13,20 @@ export function errorCodeLine(error: unknown): string | null {
   return null;
 }
 
+/** 읽기 실패 요약. `toLoadFailure(error)`로 만들고 `shared/ui/status/LoadFailureNotice`가 받는다. */
+export interface LoadFailure {
+  /** 403이면 true. 권한 안내만 보이고 다시 시도 버튼을 숨긴다. */
+  isForbidden: boolean;
+  /** 오류 코드와 HTTP 상태 한 줄. 없으면 null. */
+  codeLine: string | null;
+}
+
+/** 읽기에 실패한 값을 LoadFailureNotice에 넘길 요약으로 바꾼다. 오류가 없으면(null·undefined 등 거짓 값) null. */
+export function toLoadFailure(error: unknown): LoadFailure | null {
+  if (!error) return null;
+  return { isForbidden: isApiError(error, { status: 403 }), codeLine: errorCodeLine(error) };
+}
+
 /** 사용자에게 보여 줄 API 오류 문구를 만든다. 서버 문구 + 빈 줄 + `오류: <코드> (<HTTP 상태>)`. */
 export function formatApiError(error: unknown): string {
   const line = errorCodeLine(error);

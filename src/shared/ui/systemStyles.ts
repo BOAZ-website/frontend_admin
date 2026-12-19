@@ -6,8 +6,6 @@
 export const LIST_SECTION_TITLE = 'px-1 text-xs font-semibold text-slate-500 select-none';
 /** 표에서 "해당함"을 나타내는 글자 "O"(팀장, 권한 매트릭스의 기본 권한). 출결 스터디 표의 스터디장 칸과 같은 모양(고정폭 굵은 14px)이다. */
 export const O_MARK = 'font-mono text-sm font-bold text-slate-900';
-/** 운영진·그룹 계정 표의 아이디 칸. 칩 없이 다른 칸과 같은 서체·크기(Pretendard 14px)로 둔다. */
-export const ID_CHIP = 'text-sm text-[#4b4d52]';
 /** 표 행의 아이콘 버튼. 평소에는 연한 회색, 마우스를 올리면 진해지고 연한 배경이 깔린다. */
 export const ICON_BTN =
   'inline-flex size-7 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800';
@@ -37,10 +35,6 @@ export const RETRY_BTN =
  */
 export const EDIT_BADGE =
   'pointer-events-none absolute right-2 top-2 inline-flex size-[30px] items-center justify-center rounded-full bg-black/35 text-white shadow-[0_2px_8px_rgb(0_0_0/0.18)] ring-1 ring-inset ring-white/20 backdrop-blur-xl backdrop-saturate-150 opacity-0 scale-[0.92] transition duration-200 ease-out group-hover:opacity-100 group-hover:scale-100 group-focus-within:opacity-100 group-focus-within:scale-100 motion-reduce:scale-100';
-
-/** 목록 맨 아래에 칸을 하나 더하는 가로로 긴 "+" 버튼. FAQ 편집 화면의 카테고리별 추가 칸과 같은 모양이다. */
-export const ADD_ROW_BTN =
-  'flex h-7 w-full cursor-pointer items-center justify-center rounded-sm bg-slate-100 text-slate-400 transition hover:bg-slate-200 hover:text-slate-600 active:scale-[0.98] motion-reduce:active:scale-100';
 
 /** 카드 제목 옆 작은 태그(부문·기수·상태 등). 프로젝트 카드(ArchiveCard)와 모집 공고 카드 태그와 같은 모양이다. */
 export const CARD_TAG =
