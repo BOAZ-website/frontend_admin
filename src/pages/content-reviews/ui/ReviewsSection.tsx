@@ -14,6 +14,7 @@ import { alertApiError } from '@/shared/lib/alertApiError';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
+import { Pagination } from '@/shared/ui/Pagination';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
@@ -63,10 +64,16 @@ const trackSelectOptions = (term: number): { value: ReviewTrack; label: string }
     label: getTrackEditLabel(track, term || null),
   }));
 
+/**
+ * 한 쪽에 보이는 후기 수(카드 3줄). 후기 API(REV-01)는 쪽 나누기 없이 전체를 주므로 화면에서 나눈다.
+ */
+const PAGE_SIZE = 9;
+
 export function ReviewsSection() {
   const { reviews, error, isLoading, reload, findDuplicate, create, update, remove } = useReviews();
   const [selectedTrack, setSelectedTrack] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [page, setPage] = useState(1);
 
   const [editingReview, setEditingReview] = useState<ReviewDraft | null>(null);
   const [isNew, setIsNew] = useState(false);
@@ -84,6 +91,17 @@ export function ReviewsSection() {
     }
     return true;
   });
+  const totalPages = Math.max(1, Math.ceil(filteredReviews.length / PAGE_SIZE));
+  // 마지막 쪽의 마지막 후기를 지워 쪽이 줄었으면 마지막 쪽으로 옮긴다(아카이빙과 같음).
+  // 읽기에 실패하면 목록이 비어 쪽 수가 1이 되므로, 그때는 보던 쪽을 그대로 둔다(아카이빙과 같음).
+  if (!error && page > totalPages) setPage(totalPages);
+  const pageReviews = filteredReviews.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  /** 거르는 조건을 바꾸면 첫 쪽부터 본다. */
+  const filterBy = (set: (value: string) => void) => (value: string) => {
+    set(value);
+    setPage(1);
+  };
 
   /** 한 칸을 고치면 그 칸의 오류만 지운다. */
   const clearError = (field: ReviewField) => setErrors((prev) => ({ ...prev, [field]: undefined }));
@@ -179,7 +197,8 @@ export function ReviewsSection() {
   const contentLength = editingReview?.content.length ?? 0;
 
   return (
-    <div className="space-y-4">
+    // 쪽 넘김(mt-auto)이 카드 수와 상관없이 화면 맨 아래에 오도록 본문 높이를 채운다(아카이빙과 같음).
+    <div className="flex min-h-full flex-col space-y-4">
       {/* ─── Top Filter Bar ─── */}
       <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 pb-2">
         <h2 className="text-2xl font-bold tracking-tight text-slate-900">수료자 후기</h2>
@@ -193,13 +212,13 @@ export function ReviewsSection() {
             title="전체 트랙"
             value={selectedTrack}
             options={TRACK_FILTER_OPTIONS}
-            onChange={setSelectedTrack}
+            onChange={filterBy(setSelectedTrack)}
           />
 
           <SearchInput
             ariaLabel="작성자·후기 내용 검색"
             value={searchQuery}
-            onChange={setSearchQuery}
+            onChange={filterBy(setSearchQuery)}
           />
         </div>
       </div>
@@ -215,7 +234,7 @@ export function ReviewsSection() {
 
       {/* ─── Review Cards Grid ─── */}
       <div className="grid auto-rows-fr grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {filteredReviews.map((review) => (
+        {pageReviews.map((review) => (
           <button
             type="button"
             key={review.id}
@@ -247,6 +266,8 @@ export function ReviewsSection() {
           </button>
         ))}
       </div>
+
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} />
 
       {/* ─── Modal: Edit / Add Review ─── */}
       {editingReview && (
