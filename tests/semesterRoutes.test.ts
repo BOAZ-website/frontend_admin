@@ -8,7 +8,7 @@ import test from 'node:test';
 
 import initSqlJs from 'sql.js';
 
-import type { SemesterDto, SemesterWeekDto } from '../src/entities/cohort/model/dto';
+import type { SemesterWeekDto } from '../src/entities/cohort/model/dto';
 import type {
   CreateSeasonRequest,
   EnrollmentList,
@@ -19,6 +19,7 @@ import { activityWeekDates, commonWeeksOf } from '../src/entities/cohort/model/s
 import { ApiError } from '../src/shared/api/apiError';
 import { recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
+import { listSemesters } from '../src/shared/api/mock/queries';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
 
@@ -75,26 +76,9 @@ async function setup() {
   return { db, call, dataOf, createDraft };
 }
 
-test('반기 목록의 includePreparing은 true·false만 받는다', async () => {
-  const { call } = await setup();
-
-  expectApiError(
-    () => call('GET', '/api/v1/semesters?includePreparing=yes'),
-    400,
-    'INVALID_INPUT_VALUE',
-  );
-  assert.deepEqual(
-    call<SemesterDto[]>('GET', '/api/v1/semesters').map((semester) => semester.semester),
-    ['26-2', '26-1'],
-  );
-});
-
 test('진행·종료 반기의 기간·ADV 기수는 옛 반기 수정 API로도 바꿀 수 없다(409 SEMESTER_LOCKED). 진행 예정 반기는 바꿀 수 있다', async () => {
-  const { call, createDraft } = await setup();
-  const semesterOf = (label: string) =>
-    call<SemesterDto[]>('GET', '/api/v1/semesters?includePreparing=true').find(
-      (s) => s.semester === label,
-    );
+  const { db, call, createDraft } = await setup();
+  const semesterOf = (label: string) => listSemesters(db, true).find((s) => s.semester === label);
   const before = semesterOf('26-2');
 
   expectApiError(

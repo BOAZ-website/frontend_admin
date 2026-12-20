@@ -3,7 +3,8 @@ import { MAX_VOID_WEEKS } from '@/entities/cohort/model/schedule';
 
 import {
   cancelEnrollment,
-  createEnrollment,
+  createEnrollments,
+  enrollmentErrorMemberIds,
   fetchSeasonWeeks,
   setWeekVoid,
   updateEnrollment,
@@ -136,8 +137,10 @@ export interface ExistingSemesterState {
   saveToast: ToastMessage | null;
   closeSaveToast: () => void;
   handleToggleExcluded: (userId: string) => void;
-  /** 고른 사람을 명단에 바로 저장한다(ATT-19, 한 명씩). 모두 저장했으면 true. */
-  handleAddMembers: (members: readonly MemberSummary[]) => Promise<boolean>;
+  /** 고른 사람을 명단에 넣는다. 실패하면 걸린 회원 id(failedIds)를 함께 준다. */
+  handleAddMembers: (
+    members: readonly MemberSummary[],
+  ) => Promise<{ isSaved: boolean; failedIds: string[] }>;
   handleSaveRoster: () => void;
 }
 
@@ -161,6 +164,10 @@ function voidSaveConfirmMessage(
 interface UseExistingSemesterOptions {
   season: Season;
   onChanged: () => void;
+  /** 반기 설정(일정, 휴강, 이름)을 고칠 권한(SEASON_CONFIG_WRITE). 없으면 보기만 한다. */
+  canConfig: boolean;
+  /** 명단을 추가, 수정, 취소할 권한(ATTENDANCE_ROSTER_WRITE). */
+  canWriteRoster: boolean;
 }
 
 /**
@@ -170,10 +177,14 @@ interface UseExistingSemesterOptions {
 export function useExistingSemester({
   season,
   onChanged,
+  canConfig,
+  canWriteRoster,
 }: UseExistingSemesterOptions): ExistingSemesterState {
   const { name } = season;
   const isLocked = season.status !== 'DRAFT';
-  const isEditable = season.status !== 'ARCHIVED';
+  // 권한이 없으면 그 부분은 종료 반기처럼 보기만 한다(버튼을 숨긴다). 실제 검사는 서버가 한다.
+  const isEditable = season.status !== 'ARCHIVED' && canConfig;
+  const isRosterWritable = season.status !== 'ARCHIVED' && canWriteRoster;
   const scheduleState = useSeasonSchedule(season.id);
   const rosterState = useSeasonRoster(season.id);
   const saved = scheduleState.data;
@@ -459,8 +470,8 @@ export function useExistingSemester({
     reloadRoster: rosterState.reload,
     excludedIds: draftExcludedIds,
     // 진행 예정 반기도 진행 반기처럼 편집을 눌러야 명단을 고친다(취소·저장은 명단 탭 줄 오른쪽).
-    isRosterReadOnly: !isEditable || !isRosterEditing,
-    canStartRosterEdit: isEditable && !isRosterEditing,
+    isRosterReadOnly: !isRosterWritable || !isRosterEditing,
+    canStartRosterEdit: isRosterWritable && !isRosterEditing,
     isRosterEditing,
     handleStartRosterEdit: () => setIsRosterEditing(true),
     handleCancelRosterEdit: () => {
@@ -475,10 +486,10 @@ export function useExistingSemester({
     basics,
     basicsErrors: shownFieldErrors(basicsErrors, touched, isAttempted),
     handleChangeBasics: (patch) => {
-      if (busy === null && basics) setBasicsDraft({ ...basics, ...patch });
+      if (busy === null && basics && isEditable) setBasicsDraft({ ...basics, ...patch });
     },
     handleRename: (nextName) => {
-      if (busy !== null || !basics) return;
+      if (busy !== null || !basics || !isEditable) return;
       setBasicsDraft({
         ...basics,
         name: nextName,
@@ -523,33 +534,28 @@ export function useExistingSemester({
       if (!next.delete(userId)) next.add(userId);
       setDraftExcludedIds(next);
     },
-    handleAddMembers: (members) =>
-      // shortcut: 등록 API가 한 명씩 받아(ATT-19) 차례로 보낸다. 백엔드가 여러 명을 한 번에 받게 바뀌면 이 반복을 그 요청 하나로 바꾼다.
-      // 한 사람이 실패해도 나머지는 계속 보낸다. 저장된 사람은 명단을 다시 읽으면 체크에서 빠지고, 실패한 사람만 체크가 남는다.
-      // 첫 실패의 오류를 알리고, 한 명이라도 저장됐으면 상위 화면에도 바뀐 것을 알린다. 병행·비고는 저장 뒤 명단 편집(ATT-21)에서 정한다.
-      run('roster', async () => {
-        let firstError: unknown = null;
-        let savedCount = 0;
-        for (const member of members) {
-          const kind = kindOf(member.term);
-          try {
-            await createEnrollment(
-              season.id,
-              member.id,
-              kind === 'EXTRA' ? 'COMPLETED' : kind,
-              null,
-              { menmenJoined: true, note: null },
-            );
-            savedCount += 1;
-          } catch (error) {
-            firstError ??= error;
-          }
+    handleAddMembers: async (members) => {
+      // 고른 사람을 한 번에 보낸다(ATT-19). 실패하면 아무도 들어가지 않으므로 체크는 그대로 두고,
+      // 걸린 회원(data.member_ids)을 돌려줘 표시한다. 걸린 회원이 없는 실패면 명단이 바뀌었을 수 있어 다시 읽는다.
+      let failedIds: string[] = [];
+      const isSaved = await run('roster', async () => {
+        try {
+          await createEnrollments(
+            season.id,
+            members.map((member) => {
+              const kind = kindOf(member.term);
+              return { memberId: member.id, seasonRole: kind === 'EXTRA' ? 'COMPLETED' : kind };
+            }),
+          );
+        } catch (error) {
+          failedIds = enrollmentErrorMemberIds(error);
+          if (failedIds.length === 0) rosterState.reload();
+          throw error;
         }
         rosterState.reload();
-        if (firstError === null) return;
-        if (savedCount > 0) onChanged();
-        throw firstError;
-      }),
+      });
+      return { isSaved, failedIds };
+    },
     handleSaveRoster: () => void saveRoster(),
   };
 }

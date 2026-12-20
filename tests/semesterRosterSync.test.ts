@@ -56,8 +56,7 @@ function enrollInCurrentSeason(
     'SELECT cohort FROM cohorts WHERE is_current = 1',
   );
   call('POST', `/api/v1/admin/attendance/seasons/${cohort}/enrollments`, {
-    member_id: memberId,
-    season_role: 'BASE',
+    enrollments: [{ member_id: memberId, season_role: 'BASE' }],
   });
 }
 

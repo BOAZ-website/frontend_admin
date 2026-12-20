@@ -110,8 +110,7 @@ test('MEM-01로 받은 member_id를 반기 명단 등록(ATT-19)에 보내면 �
   assert.ok(!rosterIds().includes(picked.member_id));
 
   call('POST', `${BASE}/seasons/${id}/enrollments`, {
-    member_id: picked.member_id,
-    season_role: 'COMPLETED',
+    enrollments: [{ member_id: picked.member_id, season_role: 'COMPLETED' }],
   });
 
   assert.ok(rosterIds().includes(picked.member_id));

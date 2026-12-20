@@ -190,6 +190,8 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
       // 2026-11-05 권한 매트릭스 최신화(협의 0-1): 반기 관리 화면의 조회·저장
       { key: 'ATTENDANCE_ROSTER_WRITE', label: '반기 CUD', base: 'OOOOOXX' },
       { key: 'ATTENDANCE_ROSTER_READ', label: '반기 조회', base: 'OOOOOXX' },
+      // 반기 설정(확정, 수정, 활성화, 휴강, 종료, 삭제). 명단 CUD와 따로다. 대표진은 갖지 않는다(ATT-03, BE 6차 회의 3-6).
+      { key: 'SEASON_CONFIG_WRITE', label: '반기 설정 CUD', base: 'OXXXOXX' },
     ],
   },
   {

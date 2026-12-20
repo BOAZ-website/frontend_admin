@@ -38,12 +38,14 @@ async function toApiError(response: Response): Promise<ApiError> {
       error_code?: unknown;
       code?: unknown;
       message?: unknown;
+      data?: unknown;
     };
     const code = data.error_code ?? data.code;
     return new ApiError(
       response.status,
       typeof code === 'string' ? code : 'HTTP_ERROR',
       typeof data.message === 'string' ? data.message : fallback,
+      data.data ?? null,
     );
   } catch {
     return new ApiError(response.status, 'HTTP_ERROR', fallback);

@@ -31,6 +31,23 @@ export function archiveBlockMessage(
   return `${currentName} 반기를 종료할 수 없어 ${nextName} 반기를 활성화하지 않았습니다.\n${lines.join('\n')}`;
 }
 
+/**
+ * 방학 스터디에 속하지 않은 신입이 있으면 종료 전에 물을 문구를 만든다. 없으면 null.
+ * 종료를 막지는 않는다(ATT-10 경고). 스터디를 하지 않은 신입은 점수에서 5점을 뺀다(ATT-72).
+ */
+export function newbieStudyWarning(
+  currentName: string,
+  readiness: SeasonArchiveReadiness,
+): string | null {
+  const missing = readiness.newbieStudyMissing;
+  if (missing.length === 0) return null;
+  const lines = missing.map((member) => `- ${member.term}기 ${member.name}`);
+  return `${currentName} 반기에 방학 스터디에 들지 않은 신입이 ${missing.length}명 있습니다.
+이대로 종료하면 이 신입들은 스터디 점수에서 5점이 빠집니다.
+${lines.join('\n')}
+그래도 종료할까요?`;
+}
+
 interface ActivateActions {
   checkArchive: (season: Season) => Promise<SeasonArchiveReadiness>;
   archive: (season: Season) => Promise<void>;
@@ -66,6 +83,8 @@ ${name} 반기를 진행 반기로 만듭니다.`;
           window.alert(blocked);
           return false;
         }
+        const warning = newbieStudyWarning(current.name, readiness);
+        if (warning && !window.confirm(warning)) return false;
         await actions.archive(current);
       }
     } catch (error) {

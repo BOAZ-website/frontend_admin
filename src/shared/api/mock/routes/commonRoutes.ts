@@ -5,7 +5,6 @@
  */
 import type { Database } from 'sql.js';
 
-import type { WeekStatus } from '@/entities/attendance/model/week';
 import type { AttendanceMetaResponse } from '@/entities/attendance/model/dto';
 import type { SemesterDto } from '@/entities/cohort/model/dto';
 import { execute, queryAll } from '@/shared/db/createDatabase';
@@ -15,7 +14,6 @@ import {
   currentSemester,
   canCreateNextSemester,
   defaultWeekNumOf,
-  findSemesterWeek,
   listSemesters,
   insertSemester,
   nextSemester,
@@ -23,7 +21,6 @@ import {
   semesterByCohort,
   semesterWeeks,
   STUDY_PERIODS,
-  weekIdOf,
 } from '../queries';
 import { ApiError, type MockRoute } from '../router';
 import { assertPreparing, makeSemesterCurrent } from '../semesterOps';
@@ -33,13 +30,10 @@ import {
   optionalBoolean,
   optionalNumber,
   optionalString,
-  parsePositiveInt,
   readBody,
   requiredString,
-  weekDatesOf,
 } from '../validate';
 
-const WEEK_STATUSES: readonly WeekStatus[] = ['CLOSED', 'OPEN', 'UPCOMING'];
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const SEMESTER_PATTERN = /^\d{2}-[12]$/;
 
@@ -98,18 +92,6 @@ export const commonRoutes: MockRoute[] = [
       };
       return response;
     },
-  },
-  {
-    method: 'GET',
-    pattern: '/api/v1/semesters',
-    summary:
-      '반기 목록(진행·종료 반기, 큰 기수부터. includePreparing=true면 준비 반기도): 반기 표기·기간·상태·ADV 기수·점수 집계 대상 기수·지금 주차와 기간',
-    handler: ({ db, query }) =>
-      listSemesters(
-        db,
-        oneOf(query.get('includePreparing') ?? undefined, ['true', 'false'], 'includePreparing') ===
-          'true',
-      ),
   },
   {
     method: 'POST',
@@ -204,60 +186,5 @@ export const commonRoutes: MockRoute[] = [
     pattern: '/api/v1/semesters/:semester/weeks',
     summary: '반기의 주차별 진행 상태(종료·진행 중·진행 예정)와 날짜',
     handler: ({ db, params }) => semesterWeeks(db, resolveSemester(db, params.semester).cohort),
-  },
-  {
-    method: 'PATCH',
-    pattern: '/api/v1/semesters/:semester/weeks/:weekNum',
-    summary: '반기의 한 주차 진행 상태·날짜 변경(주차 열기·마감)',
-    handler: ({ db, params, body }) => {
-      const { cohort } = resolveSemester(db, params.semester);
-      const weekNum = parsePositiveInt(params.weekNum, 'weekNum') as number;
-      const weekId = weekIdOf(db, weekNum);
-      const input = readBody(body);
-      const status = oneOf(optionalString(input, 'status'), WEEK_STATUSES, 'status');
-      if (status) {
-        execute(
-          db,
-          `INSERT INTO semester_weeks (cohort, week_id, status) VALUES (?, ?, ?)
-           ON CONFLICT(cohort, week_id) DO UPDATE SET status = excluded.status`,
-          [cohort, weekId, status],
-        );
-      }
-      if ('date' in input) {
-        const date = dateOf(input, 'date');
-        if (date) {
-          execute(
-            db,
-            `INSERT INTO cohort_week_dates (cohort, week_num, date) VALUES (?, ?, ?)
-             ON CONFLICT(cohort, week_num) DO UPDATE SET date = excluded.date`,
-            [cohort, weekNum, date],
-          );
-        } else {
-          execute(db, 'DELETE FROM cohort_week_dates WHERE cohort = ? AND week_num = ?', [
-            cohort,
-            weekNum,
-          ]);
-        }
-      }
-      return findSemesterWeek(db, cohort, weekNum);
-    },
-  },
-  {
-    method: 'PUT',
-    pattern: '/api/v1/semesters/:semester/week-dates',
-    summary: '반기의 주차별 날짜 한 번에 저장(본문에 없는 주차의 날짜는 삭제)',
-    handler: ({ db, params, body }) => {
-      const { cohort } = resolveSemester(db, params.semester);
-      const weekDates = weekDatesOf(readBody(body)) ?? {};
-      execute(db, 'DELETE FROM cohort_week_dates WHERE cohort = ?', [cohort]);
-      Object.entries(weekDates).forEach(([weekNum, date]) =>
-        execute(db, 'INSERT INTO cohort_week_dates (cohort, week_num, date) VALUES (?, ?, ?)', [
-          cohort,
-          Number(weekNum),
-          date,
-        ]),
-      );
-      return semesterWeeks(db, cohort);
-    },
   },
 ];

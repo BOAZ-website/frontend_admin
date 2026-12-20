@@ -280,6 +280,78 @@ export function seasonWeeksOf(db: Database, row: SeasonRow): SeasonWeek[] {
   });
 }
 
+type CurrentState =
+  'NO_ACTIVE_SEASON' | 'BEFORE_SEASON' | 'IN_WEEK' | 'BETWEEN_PERIODS' | 'AFTER_SEASON';
+
+/** ATT-06 지금 반기와 주차. 오늘(한국 시각)이 든 주차를 찾고, 기간 사이나 시작 전이면 다음 주차를 준다. */
+export function currentSeasonOf(db: Database) {
+  const row = listSeasonRows(db).find((item) => item.status === 'ACTIVE');
+  if (!row) {
+    const state: CurrentState = 'NO_ACTIVE_SEASON';
+    return { season: null, state, period_type: null, current_week: null, next_week: null };
+  }
+  const now = todayKst();
+  const weeks = seasonWeeksOf(db, row);
+  const current = weeks.find((week) => week.is_current) ?? null;
+  const next = current ? null : (weeks.find((week) => week.start_date > now) ?? null);
+  const state: CurrentState = current
+    ? 'IN_WEEK'
+    : weeks.length === 0 || next === null
+      ? 'AFTER_SEASON'
+      : next === weeks[0]
+        ? 'BEFORE_SEASON'
+        : 'BETWEEN_PERIODS';
+  // 주차 객체에서 activity_week_no·is_adv_leader_entry_start(ATT-08 전용)는 뺀다.
+  const weekOf = (week: SeasonWeek | null) =>
+    week && {
+      week_id: week.week_id,
+      week_no: week.week_no,
+      period_type: week.period_type,
+      period_week_no: week.period_week_no,
+      start_date: week.start_date,
+      end_date: week.end_date,
+      is_void: week.is_void,
+      is_current: week.is_current,
+      is_closed: week.is_closed,
+      activity_week_nos: week.activity_week_nos,
+      is_adv_leader_entry_open: week.is_adv_leader_entry_open,
+    };
+  return {
+    season: { season_id: row.id, name: row.name, status: row.status },
+    state,
+    period_type: current?.period_type ?? null,
+    current_week: weekOf(current),
+    next_week: weekOf(next),
+  };
+}
+
+const ROLE_ORDER: readonly SeasonRoleValue[] = ['BASE', 'ADV', 'COMPLETED'];
+
+/** ATT-07 반기 명단의 기수별 인원. 기수 내림차순, 구분은 BASE → ADV → COMPLETED 순. 취소한 등록은 빼고 센다. */
+export function termOptionsOf(db: Database, seasonId: number) {
+  const rows = queryAll<{ term: number; season_role: SeasonRoleValue; count: number }>(
+    db,
+    `SELECT u.term, e.season_role, COUNT(*) AS count
+       FROM member_enrollment e JOIN users u ON u.id = e.member_id
+      WHERE e.activity_season_id = ? AND e.deleted_at IS NULL
+      GROUP BY u.term, e.season_role`,
+    [seasonId],
+  );
+  const terms = [...new Set(rows.map((row) => row.term))].sort((a, b) => b - a);
+  return terms.map((term) => {
+    const roleCounts = ROLE_ORDER.flatMap((role) => {
+      const found = rows.find((row) => row.term === term && row.season_role === role);
+      return found ? [{ season_role: role, count: found.count }] : [];
+    });
+    return {
+      term,
+      count: roleCounts.reduce((sum, item) => sum + item.count, 0),
+      season_roles: roleCounts.map((item) => item.season_role),
+      role_counts: roleCounts,
+    };
+  });
+}
+
 interface EnrollmentRow extends Record<string, unknown> {
   enrollment_id: number;
   member_id: string;

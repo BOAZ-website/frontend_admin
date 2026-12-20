@@ -250,6 +250,10 @@ export async function fetchArchiveReadiness(seasonId: number): Promise<SeasonArc
       weekNo: item.week_no,
       roundNo: item.round_no,
     })),
+    newbieStudyMissing: readiness.newbie_study_missing.map((member) => ({
+      name: displayNameOf(member.name, member.name_suffix),
+      term: member.term,
+    })),
   };
 }
 
@@ -320,25 +324,28 @@ export async function fetchEnrollments(seasonId: number): Promise<RosterEntryDto
   return list.enrollments.map(toRosterEntry);
 }
 
-/** 회원 한 명을 반기 명단에 넣는다(ATT-19, 협의 중). */
-export async function createEnrollment(
+/**
+ * 회원 여러 명을 한 번에 반기 명단에 넣는다(ATT-19). 한 명이라도 실패하면 아무도 들어가지 않는다.
+ * 회원 때문에 실패하면 오류의 data.member_ids에 걸린 회원이 온다(enrollmentErrorMemberIds).
+ * 멘멘 참여는 기본값(true), 병행·비고는 저장 뒤 명단 편집(ATT-21)에서 정한다. 친바 참여는 보내지 않는다.
+ */
+export async function createEnrollments(
   seasonId: number,
-  memberId: string,
-  seasonRole: SeasonRoleValue,
-  parallelTrack: Track | null,
-  options: { menmenJoined: boolean; note: string | null },
+  members: readonly { memberId: string; seasonRole: SeasonRoleValue }[],
 ): Promise<void> {
   await api.post(`${BASE}/seasons/${seasonId}/enrollments`, {
-    member_id: memberId,
-    season_role: seasonRole,
-    menmen_joined: options.menmenJoined,
-    // 친바 참여는 보내지 않는다. 멘멘 그룹 구성원이면 모두 친바 대상이다(ATT-19).
-    note: options.note,
-    // 수료 기수는 병행 부문을 정할 수 없다(ATT-19).
-    ...(seasonRole !== 'COMPLETED' && {
-      parallel_track: parallelTrack,
-    }),
+    enrollments: members.map(({ memberId, seasonRole }) => ({
+      member_id: memberId,
+      season_role: seasonRole,
+    })),
   });
+}
+
+/** ATT-19 실패 응답에서 걸린 회원 id를 읽는다. 회원 때문이 아닌 실패면 빈 배열. */
+export function enrollmentErrorMemberIds(error: unknown): string[] {
+  if (!(error instanceof ApiError)) return [];
+  const ids = (error.data as { member_ids?: unknown } | null)?.member_ids;
+  return Array.isArray(ids) ? ids.map(String) : [];
 }
 
 /**

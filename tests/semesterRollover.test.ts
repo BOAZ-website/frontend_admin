@@ -175,8 +175,7 @@ test('반기 전환은 HOST 계정과 맡은 그룹 외의 데이터는 변경�
 /** 반기 명단에 회원 한 명을 넣는다(ATT-19). 반기 id는 27-1의 BASE 기수 28이다. */
 function enroll(db: Parameters<typeof router.dispatch>[0], memberId: string, role: 'BASE' | 'ADV') {
   router.dispatch(db, 'POST', '/api/v1/admin/attendance/seasons/28/enrollments', {
-    member_id: memberId,
-    season_role: role,
+    enrollments: [{ member_id: memberId, season_role: role }],
   });
 }
 

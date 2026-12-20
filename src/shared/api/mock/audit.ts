@@ -424,22 +424,6 @@ export const AUDIT_RULES: readonly AuditRule[] = [
     targets: semesterOf,
     detail: changedFields,
   },
-  {
-    method: 'PATCH',
-    pattern: '/api/v1/semesters/:semester/weeks/:weekNum',
-    action: 'SEMESTER_WEEK_UPDATE',
-    targetType: 'SEMESTER',
-    targets: semesterOf,
-    detail: (r) => ({ week: Number(r.params.weekNum) }),
-  },
-  {
-    method: 'PUT',
-    pattern: '/api/v1/semesters/:semester/week-dates',
-    action: 'SEMESTER_WEEK_DATES',
-    targetType: 'SEMESTER',
-    targets: semesterOf,
-  },
-
   // 스터디·팀(그룹별 경로), 주차 출결 입력
   ...GROUP_RULES,
 ];

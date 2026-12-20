@@ -127,9 +127,10 @@ test('반기 종료부터 점수 조회까지 이어 가면 지난 반기는 읽
       LIMIT 1`,
     [next.id],
   )[0];
-  const added = call<Enrollment>('POST', `${BASE}/seasons/${next.id}/enrollments`, {
-    member_id: member.id,
-    season_role: 'COMPLETED',
+  const {
+    enrollments: [added],
+  } = call<{ enrollments: Enrollment[] }>('POST', `${BASE}/seasons/${next.id}/enrollments`, {
+    enrollments: [{ member_id: member.id, season_role: 'COMPLETED' }],
   });
   assert.equal(rosterOf(next.id).length, autoRoster.length + 1);
 
@@ -213,8 +214,7 @@ test('반기 종료부터 점수 조회까지 이어 가면 지난 반기는 읽
   expectApiError(
     () =>
       router.dispatch(db, 'POST', `${BASE}/seasons/${PREV}/enrollments`, {
-        member_id: member.id,
-        season_role: 'COMPLETED',
+        enrollments: [{ member_id: member.id, season_role: 'COMPLETED' }],
       }),
     409,
   );

@@ -22,8 +22,8 @@ interface RosterPickerProps {
   inRosterIds: ReadonlySet<string>;
   /** 저장하는 중. 그동안 추가를 막는다. */
   isSaving: boolean;
-  /** 체크한 사람들을 명단에 저장한다. 모두 저장했으면 true. */
-  onAdd: (members: MemberSummary[]) => Promise<boolean>;
+  /** 체크한 사람들을 명단에 한 번에 저장한다. 실패하면 걸린 회원 id를 준다. */
+  onAdd: (members: MemberSummary[]) => Promise<{ isSaved: boolean; failedIds: string[] }>;
   /** 추가 버튼을 그릴 자리(탭 줄 오른쪽, 명단 탭의 편집 버튼 자리). */
   actionSlot: HTMLElement | null;
 }
@@ -53,6 +53,8 @@ export function RosterPicker({ inRosterIds, isSaving, onAdd, actionSlot }: Roste
   const [query, setQuery] = useState('');
   const [isPicking, setIsPicking] = useState(false);
   const [checkedIds, setCheckedIds] = useState<ReadonlySet<string>>(new Set());
+  /** 마지막 저장에서 등록을 거부당한 사람(ATT-19 data.member_ids). 이름을 빨갛게 보인다. */
+  const [failedIds, setFailedIds] = useState<ReadonlySet<string>>(new Set());
   const resize = useColumnResize({
     columnIds: COLUMN_IDS,
     storageKey: 'boaz_table_columns:roster-picker',
@@ -89,6 +91,7 @@ export function RosterPicker({ inRosterIds, isSaving, onAdd, actionSlot }: Roste
   const stopPicking = () => {
     setIsPicking(false);
     setCheckedIds(new Set());
+    setFailedIds(new Set());
     setLastIndex(null);
   };
   // 명단 탭의 편집과 같이: 「추가」를 누르면 체크 칸이 열리고, 「저장」을 누르면 체크한 사람을 한꺼번에 보낸다.
@@ -107,10 +110,10 @@ export function RosterPicker({ inRosterIds, isSaving, onAdd, actionSlot }: Roste
         className={PILL_OUTLINE}
         disabled={isSaving || picked.length === 0}
         onClick={() => {
-          // 등록 API는 한 명씩 받아 차례로 보낸다(ATT-19). 실패하면 체크를 그대로 두고, 저장된 사람은
-          // 명단을 다시 읽으면 후보에서 빠지므로 다시 누르면 남은 사람만 보낸다.
-          void onAdd(picked).then((isSaved) => {
+          // 고른 사람을 한 번에 보낸다(ATT-19). 실패하면 아무도 들어가지 않아 체크를 그대로 두고, 걸린 사람을 표시한다.
+          void onAdd(picked).then(({ isSaved, failedIds: failed }) => {
             if (isSaved) stopPicking();
+            else setFailedIds(new Set(failed));
           });
         }}
       >
@@ -264,8 +267,12 @@ export function RosterPicker({ inRosterIds, isSaving, onAdd, actionSlot }: Roste
                         <span className="text-xs tabular-nums text-slate-500">{index + 1}</span>
                       )}
                     </td>
-                    <td className="px-2 py-4 text-center text-sm font-semibold text-slate-900">
+                    {/* 마지막 저장에서 거부당한 사람은 이름을 빨갛게 보인다(이유는 알림창에 나온다). */}
+                    <td
+                      className={`px-2 py-4 text-center text-sm font-semibold ${failedIds.has(c.id) ? 'text-red-600' : 'text-slate-900'}`}
+                    >
                       <FadeOverflowText text={c.name} />
+                      {failedIds.has(c.id) && <span className="sr-only">(등록 안 됨)</span>}
                     </td>
                     <td className="px-2 py-4 text-center text-sm tabular-nums text-[#4b4d52]">
                       {c.term}기

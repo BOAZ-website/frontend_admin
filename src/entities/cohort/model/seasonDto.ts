@@ -137,6 +137,7 @@ export interface CreateSeasonResult {
   total_week_count: number;
   void_weeks: SeasonDetail['void_weeks'];
   first_weeks: FirstWeeks;
+  adv_leader_entry_from_week_no: number | null;
   adv_leader_entry_from_week: AdvLeaderEntryWeek | null;
   roster_summary: RosterSummaryItem[];
 }
@@ -260,20 +261,17 @@ export interface ArchiveReadiness {
     round_no: number | null;
     submission_id: number | null;
   }[];
-  warnings: {
-    study_round_shortfalls: {
-      group_id: number;
-      group_name: string;
-      period_type: PeriodTypeValue;
-      required_count: number;
-      planned_sessions: number;
-      void_round_count: number;
-      valid_planned_count: number;
-      confirmed_round_count: number;
-      shortfall_count: number;
-    }[];
-    unverifiable_study_groups: { group_id: number; group_name: string }[];
-  };
+  /** 방학 스터디에 하나도 속하지 않은 신입. 종료를 막지 않는 경고다. */
+  newbie_study_missing: {
+    enrollment_id: number;
+    member_id: string;
+    name: string;
+    name_suffix: string | null;
+    term: number;
+    track: Track;
+    /** 멘멘 참여 속성. false면 일반 스터디에 배정할 대상. */
+    menmen_joined: boolean;
+  }[];
 }
 
 /** ATT-12 점수 규칙 버전 한 줄(협의 중). */

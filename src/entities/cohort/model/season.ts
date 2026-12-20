@@ -121,6 +121,8 @@ export interface SeasonArchiveReadiness {
     weekNo: number | null;
     roundNo: number | null;
   }[];
+  /** 방학 스터디에 하나도 속하지 않은 신입(경고. 종료는 막지 않는다). 이름은 동명이인 표시까지 붙인 값. */
+  newbieStudyMissing: { name: string; term: number }[];
 }
 
 /** 점수 규칙 버전 선택지(ATT-12). */
