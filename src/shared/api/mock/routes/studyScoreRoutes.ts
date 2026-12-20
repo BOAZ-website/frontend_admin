@@ -237,9 +237,7 @@ export function studyScoreSummary(
     rows: [...rows.values()]
       .map((row) => {
         const noneCompletedPenalty =
-          period === undefined &&
-          isFinal &&
-          lacksValidVacationStudy(studiesByUser.get(row.userId) ?? [])
+          period === undefined && lacksValidVacationStudy(studiesByUser.get(row.userId) ?? [])
             ? studyRuleValue(rule, 'studyNoneCompletedPenalty')
             : 0;
         return {

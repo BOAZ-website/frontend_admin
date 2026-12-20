@@ -489,19 +489,15 @@ function calculate(
         addDetail(studyDetails, 'STUDY_CHINBA_PRESENT', study.chinba_present_count, 0.5);
     }
     addDetail(studyDetails, 'STUDY_LEADER', leaderCount, leaderPoints);
-    if (
-      final &&
+    // 반기 진행 중에도 예상값으로 보이고, 반기가 끝나면 확정한다(BE 회의 2026-12-19 가-5).
+    const nonePenalty =
       unit === 'SEASON' &&
       lacksValidVacationStudy(
         allStudies.map((study) => ({ periodType: study.period_type, result: study.study_result })),
       )
-    )
-      addDetail(
-        studyDetails,
-        'STUDY_NONE_COMPLETED',
-        1,
-        studyRuleValue(rule, 'studyNoneCompletedPenalty'),
-      );
+        ? studyRuleValue(rule, 'studyNoneCompletedPenalty')
+        : 0;
+    if (nonePenalty) addDetail(studyDetails, 'STUDY_NONE_COMPLETED', 1, nonePenalty);
     const scores = [
       section('SESSION', sessionDetails),
       section('EVENT', eventDetails),
@@ -549,6 +545,7 @@ function calculate(
       scores,
       study_status: study_groups.length ? 'ASSIGNED' : leaderCount ? 'LEADER_ONLY' : 'NOT_ASSIGNED',
       study_leader_bonus: { points: leaderCount * leaderPoints, is_final: final },
+      study_none_penalty: { points: nonePenalty, is_final: final },
       study_groups,
       warnings: unexcused >= 3 ? ['UNEXCUSED_ABSENCE_3'] : [],
     });

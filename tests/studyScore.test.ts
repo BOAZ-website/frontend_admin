@@ -41,18 +41,19 @@ const ended = (present: number, planned: number, min: number, held = planned) =>
     minSessions: min,
   });
 
-test('필요 출석은 max(최소 회차, 계획 회차의 70% 올림)이다(엑셀 3-2)', () => {
-  assert.equal(studyRequiredPresent(7, 7), 7);
-  assert.equal(studyRequiredPresent(10, 7), 7);
-  assert.equal(studyRequiredPresent(12, 7), 9);
-  assert.equal(studyRequiredPresent(10, 10), 10);
-  assert.equal(studyRequiredPresent(15, 10), 11);
+test('필요 출석은 계획 회차의 70% 올림이다(BE 회의 2026-11-26)', () => {
+  assert.equal(studyRequiredPresent(7), 5);
+  assert.equal(studyRequiredPresent(8), 6);
+  assert.equal(studyRequiredPresent(10), 7);
+  assert.equal(studyRequiredPresent(12), 9);
+  assert.equal(studyRequiredPresent(15), 11);
 });
 
-test('최소 회차를 70%보다 먼저 본다: 방학 계획 7회 중 5회는 미이수, 학기 계획 10회 중 7회도 미이수다', () => {
-  assert.equal(ended(5, 7, 7), 'FAIL');
-  assert.equal(ended(7, 10, 10), 'FAIL');
-  assert.equal(ended(9, 10, 10), 'FAIL');
+test('방학 계획 7회 중 5회는 이수, 4회는 미이수다. 학기 계획 10회 중 7회는 이수다', () => {
+  assert.equal(ended(5, 7, 7), 'COMPLETE');
+  assert.equal(ended(4, 7, 7), 'FAIL');
+  assert.equal(ended(7, 10, 10), 'COMPLETE');
+  assert.equal(ended(6, 10, 10), 'FAIL');
 });
 
 test('방학 계획 10회는 7회 출석이면 이수, 6회는 미이수, 10회는 개근이다', () => {
@@ -235,7 +236,7 @@ test('반기가 진행 중이어도 스터디 운영 기간이 끝나면 판정�
   assert.equal(group?.points, 0);
 });
 
-// 운영 기준(엑셀 3-1·3-2): 방학 최소 7회를 못 채운 스터디(계획 5·6회)는 무효, 계획 7회는 7회 모두 출석해야 이수다.
+// 방학 최소 7회를 못 채운 스터디(계획 5·6회)는 무효(엑셀 3-1), 이수는 계획 회차의 70%(계획 7회면 5회)다.
 test('개발 시드의 26-1 스터디 예시를 운영 기준으로 계산한다', async () => {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schema, seed);
@@ -250,7 +251,7 @@ test('개발 시드의 26-1 스터디 예시를 운영 기준으로 계산한다
   assert.equal(totalOf('김가온'), 10.5);
   assert.equal(totalOf('정마루'), -3);
   assert.equal(totalOf('한빛솔'), 1.5);
-  assert.equal(totalOf('문새봄'), 2);
+  assert.equal(totalOf('문새봄'), 8);
   assert.equal(totalOf('홍여름'), 0);
 });
 

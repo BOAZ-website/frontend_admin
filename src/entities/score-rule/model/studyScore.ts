@@ -1,12 +1,13 @@
 /**
  * 스터디 활동점수 판정(백엔드 ATT-72). 점수 현황·팀별 점수·점수표 API가 모두 이 판정을 쓴다(studyScoreRoutes.ts).
  *
- * 운영지원팀 운영 기준(엑셀 "BOAZ 세션·스터디 운영 정리" 3-1·3-2)에 따라 스터디마다:
+ * 스터디마다(BE 회의 2026-11-26·12-19 결정, 무효는 운영지원팀 엑셀 3-1):
  *   - 운영 기간이 끝났는데 진행한 회차가 최소 회차(방학 7회, 학기 10회)보다 적음 → 무효(점수 0, 팀장 가점도 0)
  *   - 계획 회차를 모두 출석 → 개근 가점(studyPerfectBonus, 기본 +3)
- *   - 필요 출석 = max(최소 회차, 계획 회차 × 70% 올림) 이상 → 이수 가점(studyPassBonus, 기본 +1)
+ *   - 계획 회차의 70%(올림) 이상 출석 → 이수 가점(studyPassBonus, 기본 +1)
  *   - 그 밖 → 미이수 감점(studyFailPenalty, 기본 -5)
- * 반기가 끝났는데 유효한(무효가 아닌) 방학 스터디가 하나도 없으면 → 감점 한 번(studyNoneCompletedPenalty, 기본 -5). 학기는 감점 없음
+ * 유효한(무효가 아닌) 방학 스터디가 하나도 없으면 → 감점 한 번(studyNoneCompletedPenalty, 기본 -5). 학기는 감점 없음.
+ *   반기 진행 중에는 예상값, 반기가 끝나면 확정값이다(BE 회의 2026-12-19 가-5).
  * 본인 이수와 상관없이, 팀장을 맡은 유효한 스터디마다 → 가점(studyLeaderBonus, 기본 +1)
  *
  * 스터디 안에서 지각·조퇴로 처리해도 활동점수상으로는 출석으로 본다.
@@ -56,9 +57,9 @@ export function studyMinSessionsOf(period: '방학' | '학기' | 'VACATION' | 'S
     : STUDY_MIN_SESSIONS.학기;
 }
 
-/** 이수에 필요한 출석 회차 = max(최소 회차, 계획 회차의 70% 올림). 정수로 계산해 10회의 70%가 7회가 되게 한다. */
-export function studyRequiredPresent(plannedSessions: number, minSessions: number): number {
-  return Math.max(minSessions, Math.ceil((plannedSessions * 7) / 10));
+/** 이수에 필요한 출석 회차 = 계획 회차의 70% 올림. 정수로 계산해 10회의 70%가 7회가 되게 한다. */
+export function studyRequiredPresent(plannedSessions: number): number {
+  return Math.ceil((plannedSessions * 7) / 10);
 }
 
 export interface StudyResultInput {
@@ -93,7 +94,7 @@ export function studyResultOf({
   if (!isFinal && roundCount === 0) return 'NOT_EVALUATED';
   if (isStudyVoid(isFinal, heldCount, minSessions)) return 'VOID';
   if (presentCount >= plannedSessions) return 'PERFECT';
-  if (presentCount >= studyRequiredPresent(plannedSessions, minSessions)) return 'COMPLETE';
+  if (presentCount >= studyRequiredPresent(plannedSessions)) return 'COMPLETE';
   return 'FAIL';
 }
 

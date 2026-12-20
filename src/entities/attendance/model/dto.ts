@@ -252,7 +252,7 @@ export interface StudyScoreRowDto {
   /** 소속 스터디가 없으면 NOT_ASSIGNED. 반기 합계에서는 방학 감점 대상이다. */
   studyStatus: 'ASSIGNED' | 'NOT_ASSIGNED';
   studyGroups: StudyScoreGroupDto[];
-  /** 반기 종료 고정본에서 유효한 방학 스터디가 0개일 때만 감점 값, 그 밖은 0. */
+  /** 반기 합계에서 유효한 방학 스터디가 0개일 때 감점 값, 그 밖은 0. 반기 진행 중에는 예상값이다. */
   noneCompletedPenalty: number;
   totalScore: number;
 }

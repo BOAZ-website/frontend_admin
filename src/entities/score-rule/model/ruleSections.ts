@@ -58,14 +58,19 @@ export const SCORE_FIELDS: readonly {
   },
   { key: 'unexcusedAbsentPenalty', category: '출결', label: '무단결석', default: -4 },
   { key: 'studyPerfectBonus', category: '스터디', label: '모두 출석', default: 3 },
-  { key: 'studyPassBonus', category: '스터디', label: '이수(필요 출석 이상)', default: 1 },
+  { key: 'studyPassBonus', category: '스터디', label: '이수(계획 회차의 70% 이상)', default: 1 },
   {
     key: 'studyPassMaxAbsences',
     category: '스터디',
     label: '최대 결석 횟수(회, 판정에 쓰지 않음)',
     default: 2,
   },
-  { key: 'studyFailPenalty', category: '스터디', label: '미이수(필요 출석 미만)', default: -5 },
+  {
+    key: 'studyFailPenalty',
+    category: '스터디',
+    label: '미이수(계획 회차의 70% 미만)',
+    default: -5,
+  },
   {
     key: 'studyNoneCompletedPenalty',
     category: '스터디',
@@ -206,13 +211,13 @@ export function ruleSectionsOf(rule: ScoreRule): RuleSection[] {
         },
         {
           item: '이수',
-          condition: '필요 출석 이상. 필요 출석 = max(최소 회차, 계획 회차의 70% 올림)',
+          condition: '계획 회차의 70% 이상 출석',
           score: score('studyPassBonus'),
           field: 'studyPassBonus',
         },
         {
           item: '미이수',
-          condition: '필요 출석 미만',
+          condition: '계획 회차의 70% 미만 출석',
           score: score('studyFailPenalty'),
           field: 'studyFailPenalty',
         },
@@ -223,7 +228,8 @@ export function ruleSectionsOf(rule: ScoreRule): RuleSection[] {
         },
         {
           item: '방학 스터디 없음',
-          condition: '반기 종료 때 유효한 방학 스터디가 하나도 없음(한 번만). 학기는 감점 없음',
+          condition:
+            '유효한 방학 스터디가 하나도 없음(한 번만, 진행 중에는 예상값). 학기는 감점 없음',
           score: score('studyNoneCompletedPenalty'),
           field: 'studyNoneCompletedPenalty',
         },
