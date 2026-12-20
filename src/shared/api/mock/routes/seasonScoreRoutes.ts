@@ -675,6 +675,16 @@ export function readSeasonScores(
       row.scores.push(payload.section);
       snapshotRows.set(row.enrollment_id, row);
     }
+    // 필드 추가 전에 확정된 저장본은 study_none_penalty가 없다. 확정 점수는 다시 계산하지 않고 저장된 감점 상세로 채운다.
+    for (const row of snapshotRows.values()) {
+      row.study_none_penalty ??= {
+        points:
+          row.scores
+            .find((score) => score.kind === 'STUDY')
+            ?.details.find((detail) => detail.rule_key === 'STUDY_NONE_COMPLETED')?.subtotal ?? 0,
+        is_final: true,
+      };
+    }
     score_rule_set = frozenRule ?? ruleMetadata(season, ruleOf(db, season));
     data = { rows: [...snapshotRows.values()], not_scored: notScored };
   }

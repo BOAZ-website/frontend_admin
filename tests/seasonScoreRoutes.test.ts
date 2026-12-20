@@ -74,6 +74,10 @@ test('ATT-72 reads LIVE and frozen SNAPSHOT scores, with filters preserving rank
     () => call(27, '?unit=UNKNOWN'),
     (error) => error instanceof ApiError && error.code === 'INVALID_PARAMETER_TYPE',
   );
+  // 필드 추가 전에 확정된 저장본도 같은 study_none_penalty를 돌려준다(저장된 감점 상세 기준, 재계산 없음).
+  assert.ok(archived.rows.every((row) => row.study_none_penalty.is_final));
+  db.run("UPDATE score_snapshot SET payload = json_remove(payload, '$.row.study_none_penalty')");
+  assert.deepEqual(call(26).data, archived);
   db.run("UPDATE activity_group SET planned_sessions = 100 WHERE group_type = 'STUDY'");
   assert.deepEqual(call(26).data, archived);
 });
