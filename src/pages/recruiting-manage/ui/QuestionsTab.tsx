@@ -22,8 +22,6 @@ import {
   type Recruitment,
 } from '@/entities/recruitment/model/types';
 import { alertApiError } from '@/shared/lib/alertApiError';
-import { finishOnEnter } from '@/shared/lib/finishOnEnter';
-import { dropIndexOf, useDragReorder } from '@/shared/lib/useDragReorder';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
@@ -41,6 +39,8 @@ import {
   nextOrderNum,
   reorderQuestionChanges,
 } from '../model/recruitmentView';
+import { finishOnEnter } from './finishOnEnter';
+import { dropIndexOf, useDragReorder } from '../model/useDragReorder';
 import { RecruitingDialog } from './RecruitingDialog';
 
 const TYPE_LABEL: Record<QuestionType, string> = {

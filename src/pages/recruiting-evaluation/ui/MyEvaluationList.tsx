@@ -1,7 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 
-import { centerRowOnKeyboardFocus, openRowOnKey } from '@/shared/lib/rowKeyboard';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { FilterDropdown, type FilterDropdownOption } from '@/shared/ui/FilterDropdown';
@@ -28,6 +27,7 @@ import {
   type TrackType,
 } from '../model/types';
 import { ListLoadError } from './ListLoadError';
+import { centerRowOnKeyboardFocus, openRowOnKey } from './rowKeyboard';
 import { ValueText } from './ValueText';
 
 interface MyEvaluationListProps {

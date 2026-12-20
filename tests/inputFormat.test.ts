@@ -6,8 +6,6 @@ import {
   EMAIL_ERROR,
   EMAIL_MAX_LENGTH,
   formatPhone,
-  isPhoneLabel,
-  normalizeAnswer,
   PASSWORD_ERROR,
   PHONE_ERROR,
   phoneMatches,
@@ -17,6 +15,7 @@ import {
   validatePassword,
   validatePhone,
 } from '../src/shared/lib/inputFormat';
+import { isPhoneLabel, normalizeAnswer } from '../src/pages/attendance-events/model/phoneColumn';
 
 test('비밀번호: 8자 이상이고 영문·숫자·!@#$%^&* 각 1개 이상이면 통과한다', () => {
   assert.equal(validatePassword('abcd123!'), null);

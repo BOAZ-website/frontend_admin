@@ -7,7 +7,6 @@ import type { RecruitmentsState } from '@/entities/recruitment/model/useRecruitm
 import type { Recruitment } from '@/entities/recruitment/model/types';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { nowKst } from '@/shared/lib/clock';
-import { finishOnEnter } from '@/shared/lib/finishOnEnter';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
@@ -43,6 +42,7 @@ import {
   type StepPhase,
 } from '../model/recruitmentView';
 import { RecruitingDialog } from './RecruitingDialog';
+import { finishOnEnter } from './finishOnEnter';
 
 /** 상태 태그와 일정 점을 다시 계산하는 간격. */
 const NOW_REFRESH_MS = 60_000;

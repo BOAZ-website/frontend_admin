@@ -4,12 +4,13 @@
  */
 
 import {
-  isPhoneLabel,
   stripHyphens,
   validateCohort,
   validateEmail,
   validatePhone,
 } from '@/shared/lib/inputFormat';
+
+import { isPhoneLabel } from './phoneColumn';
 
 export const NAME_REQUIRED_ERROR = '이름을 입력해 주세요.';
 
