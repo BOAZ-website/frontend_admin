@@ -18,9 +18,12 @@ import {
   STUDY_CHINBA_POINTS,
   STUDY_MIN_SESSIONS,
   isStudyPeriodEnded,
+  lacksValidVacationStudy,
+  studyLeaderPoints,
   studyResultOf,
   studyResultPoints,
   studyRuleValue,
+  type StudyResult,
 } from '@/entities/score-rule/model/studyScore';
 import type { ScoreRule } from '@/entities/score-rule/model/types';
 import type { Track } from '@/entities/track/model/track';
@@ -131,10 +134,18 @@ export function groupScores(
     const stored = storedScores?.get(member.user_id);
     // 새 출결 저장소에 그룹이 있으면 그 판정(반기 점수 집계와 같은 계산)을 쓴다.
     const studyResult =
-      stored?.study_result ?? studyResultOf(presentCount, planned, sessions.size, isFinal);
+      stored?.study_result ??
+      studyResultOf({
+        presentCount,
+        plannedSessions: planned,
+        roundCount: sessions.size,
+        heldCount: sessions.size,
+        isFinal,
+        minSessions: STUDY_MIN_SESSIONS[team.period],
+      });
     const points = stored ? stored.points : studyResultPoints(rule, studyResult);
     const isLeader = team.leaderId === member.user_id;
-    const leaderBonus = isLeader ? studyRuleValue(rule, 'studyLeaderBonus') : 0;
+    const leaderBonus = studyLeaderPoints(rule, isLeader, studyResult);
 
     return {
       member: { userId: member.user_id, name: member.name, term: member.term, track: member.track },
@@ -198,11 +209,19 @@ export function studyScoreSummary(
   ).forEach((user) =>
     rowOf({ userId: user.id, name: user.name, term: user.term, track: user.track }),
   );
+  const studiesByUser = new Map<
+    string,
+    { periodType: 'VACATION' | 'SEMESTER'; result: StudyResult }[]
+  >();
   listTeams(db, { semesterCohort: semester.cohort, group: 'STUDY', period }).forEach((team) =>
     groupScores(db, team, rule, isFinal).forEach(({ member, group }) => {
       const row = rowOf(member);
       row.studyStatus = 'ASSIGNED';
       row.studyGroups.push(group);
+      studiesByUser.set(member.userId, [
+        ...(studiesByUser.get(member.userId) ?? []),
+        { periodType: team.period === '방학' ? 'VACATION' : 'SEMESTER', result: group.studyResult },
+      ]);
     }),
   );
 
@@ -212,11 +231,10 @@ export function studyScoreSummary(
     isFinal,
     rows: [...rows.values()]
       .map((row) => {
-        const hasCompleted = row.studyGroups.some(
-          (group) => group.studyResult === 'PERFECT' || group.studyResult === 'COMPLETE',
-        );
         const noneCompletedPenalty =
-          period === undefined && isFinal && row.studyStatus === 'ASSIGNED' && !hasCompleted
+          period === undefined &&
+          isFinal &&
+          lacksValidVacationStudy(studiesByUser.get(row.userId) ?? [])
             ? studyRuleValue(rule, 'studyNoneCompletedPenalty')
             : 0;
         return {

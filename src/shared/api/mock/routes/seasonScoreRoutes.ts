@@ -13,6 +13,9 @@ import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { regularRuleValue, regularWeekPoints } from '@/entities/score-rule/model/attendanceScore';
 import {
   isStudyPeriodEnded,
+  lacksValidVacationStudy,
+  studyLeaderPoints,
+  studyMinSessionsOf,
   studyResultOf,
   studyResultPoints,
   studyRuleValue,
@@ -204,6 +207,9 @@ function studyScoresOf(
       today,
     );
     const ended = final || periodEnded;
+    const minSessions = studyMinSessionsOf(group.period_type);
+    // 무효는 스터디 단위라 그룹원 모두 같다. 팀장 가점도 이 값으로 정한다.
+    const isVoid = ended && confirmed.size < minSessions;
     const groupsByEnrollment = new Map(
       members.map(({ enrollment_id, member_id }) => {
         const presentIn = (row: string) =>
@@ -220,17 +226,18 @@ function studyScoresOf(
           ).size;
         const present_count = presentIn(rows[0]);
         const chinba = group.study_kind === 'MENMEN' ? presentIn('CHINBA') : null;
-        const result = studyResultOf(
-          present_count,
-          group.planned_sessions,
-          confirmed.size + missing,
-          ended,
-        );
+        const result = studyResultOf({
+          presentCount: present_count,
+          plannedSessions: group.planned_sessions,
+          roundCount: confirmed.size + missing,
+          heldCount: confirmed.size,
+          isFinal: ended,
+          minSessions,
+        });
         const score: SeasonStudyGroup = {
           group_id: group.group_id,
           is_leader: member_id === group.leader_id,
-          leader_bonus_points:
-            member_id === group.leader_id ? studyRuleValue(rule, 'studyLeaderBonus') : 0,
+          leader_bonus_points: studyLeaderPoints(rule, member_id === group.leader_id, result),
           name: group.name,
           study_kind: group.study_kind,
           period_type: group.period_type,
@@ -251,6 +258,7 @@ function studyScoresOf(
     return {
       groupsByEnrollment,
       leaderId: group.leader_id,
+      isVoid,
       visible: unit === 'SEASON' || group.period_type === unit,
     };
   });
@@ -470,7 +478,7 @@ function calculate(
       .filter((group) => group.visible)
       .flatMap((group) => group.groupsByEnrollment.get(identity.enrollment_id) ?? []);
     const leaderCount = groups.filter(
-      (group) => group.visible && group.leaderId === user_id,
+      (group) => group.visible && !group.isVoid && group.leaderId === user_id,
     ).length;
     const leaderPoints = studyRuleValue(rule, 'studyLeaderBonus');
     const studyDetails: SeasonScoreDetail[] = [];
@@ -484,9 +492,8 @@ function calculate(
     if (
       final &&
       unit === 'SEASON' &&
-      allStudies.length &&
-      allStudies.every(
-        (group) => group.study_result !== 'COMPLETE' && group.study_result !== 'PERFECT',
+      lacksValidVacationStudy(
+        allStudies.map((study) => ({ periodType: study.period_type, result: study.study_result })),
       )
     )
       addDetail(

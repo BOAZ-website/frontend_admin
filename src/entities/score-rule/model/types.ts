@@ -25,11 +25,11 @@ export interface ScoreRule {
 
   // 스터디 배점 항목(스터디마다 매긴다. 계산은 studyScore.ts)
   studyPerfectBonus?: number; // 진행한 회차 모두 출석 (기본: +3)
-  studyPassBonus?: number; // 결석이 studyPassMaxAbsences회 이하 (기본: +1)
-  studyPassMaxAbsences?: number; // 수료로 보는 최대 결석 횟수 (기본: 2)
-  studyFailPenalty?: number; // 결석이 studyPassMaxAbsences회보다 많음 (기본: -5)
-  studyNoneCompletedPenalty?: number; // 스터디를 하나도 이수(참여)하지 않음 (기본: -5)
-  studyLeaderBonus?: number; // 스터디 팀장, 이수와 상관없이 (기본: +1)
+  studyPassBonus?: number; // 필요 출석 이상 (기본: +1)
+  studyPassMaxAbsences?: number; // 판정에 쓰지 않음. 운영 기준은 최소 회차·70% (기본: 2)
+  studyFailPenalty?: number; // 필요 출석 미만 (기본: -5)
+  studyNoneCompletedPenalty?: number; // 반기 종료 때 유효한 방학 스터디가 하나도 없음 (기본: -5)
+  studyLeaderBonus?: number; // 스터디 팀장, 이수와 상관없이. 무효 스터디 제외 (기본: +1)
 
   // 기본점수·신입 특칙형 행사·컨퍼런스 가점 항목(「관리자 시스템 관련 현행 운영 방식」 문서 기준)
   baseScore?: number; // 기본 활동점수(최초 가입 시 1회, 기본: +10)

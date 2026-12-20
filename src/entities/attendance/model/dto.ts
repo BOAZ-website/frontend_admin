@@ -230,7 +230,7 @@ export interface StudyScoreGroupDto {
   /** 출석률(%) = presentCount / plannedSessions × 100, 반올림 전 값. */
   attendanceRate: number;
   studyResult: StudyResult;
-  /** 판정 점수(개근·이수 가점, 미이수 감점). 판정 전이면 null. */
+  /** 판정 점수(개근·이수 가점, 미이수 감점, 무효 0). 판정 전이면 null. */
   points: number | null;
   /** 멘멘만. 일반 스터디는 null. */
   chinbaPresentCount: number | null;
@@ -249,10 +249,10 @@ export interface StudyScoreRowDto {
   name: string;
   term: number;
   track: Track;
-  /** 소속 스터디가 없으면 NOT_ASSIGNED(0점, 감점 없음). */
+  /** 소속 스터디가 없으면 NOT_ASSIGNED. 반기 합계에서는 방학 감점 대상이다. */
   studyStatus: 'ASSIGNED' | 'NOT_ASSIGNED';
   studyGroups: StudyScoreGroupDto[];
-  /** 반기 종료 고정본에서 이수한 스터디가 0개일 때만 감점 값, 그 밖은 0. */
+  /** 반기 종료 고정본에서 유효한 방학 스터디가 0개일 때만 감점 값, 그 밖은 0. */
   noneCompletedPenalty: number;
   totalScore: number;
 }
