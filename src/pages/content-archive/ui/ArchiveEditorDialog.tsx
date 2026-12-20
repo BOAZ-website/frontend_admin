@@ -5,6 +5,7 @@ import { createArchive, deleteArchive, updateArchive } from '@/entities/archive/
 import type { ArchiveItem } from '@/entities/archive/model/types';
 import { isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import { DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
 import { isoDateOf } from '@/shared/lib/date';
 import { DatePickerField } from '@/shared/ui/DatePickerField';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
@@ -101,7 +102,7 @@ export function ArchiveEditorDialog({
   function handleClose() {
     // 저장 중에 닫고 다른 항목을 열면, 끝난 요청의 onDone이 새로 연 창을 닫아 버린다.
     if (isSaving) return;
-    if (isFormChanged(form, initialForm) && !window.confirm('변경사항을 저장하지 않고 닫을까요?')) {
+    if (isFormChanged(form, initialForm) && !window.confirm(DISCARD_INPUT_MESSAGE)) {
       return;
     }
     onClose();
@@ -148,7 +149,7 @@ export function ArchiveEditorDialog({
       } else if (form.image) {
         await createArchive(config.category, createRequestOf(form, type), form.image);
       }
-      onDone(`${config.label}가 저장되었습니다.`);
+      onDone(`${config.label} 항목을 저장했습니다.`);
     } catch (error) {
       alertApiError(error);
       if (isApiError(error, { code: 'TIMEOUT' })) {
@@ -160,11 +161,17 @@ export function ArchiveEditorDialog({
   }
 
   async function handleDelete() {
-    if (!item || !window.confirm(`정말 이 ${config.label}를 삭제하시겠습니까?`)) return;
+    if (
+      !item ||
+      !window.confirm(
+        `이 ${config.label} 항목을 삭제할까요?\n등록한 이미지도 함께 지워지고, 되돌릴 수 없습니다.`,
+      )
+    )
+      return;
     setIsSaving(true);
     try {
       await deleteArchive(config.category, item.id);
-      onDone(`${config.label}가 삭제되었습니다.`);
+      onDone(`${config.label} 항목을 삭제했습니다.`);
     } catch (error) {
       alertApiError(error);
       if (isApiError(error, { code: 'TIMEOUT' })) {

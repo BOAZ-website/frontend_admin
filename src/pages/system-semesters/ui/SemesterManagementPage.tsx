@@ -105,7 +105,7 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
     // 진행 예정 반기는 한 번에 하나만 둔다.
     if (preparing.length > 0) {
       window.alert(
-        `진행 예정 반기(${preparing[0].name})가 이미 있습니다. 활성화하거나 삭제한 뒤 새 반기를 시작하세요.`,
+        `진행 예정 반기(${preparing[0].name})가 이미 있습니다. 그 반기를 활성화하거나 삭제한 뒤 새 반기를 시작해 주세요.`,
       );
       return;
     }
@@ -141,7 +141,7 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
   const handleRemove = async (season: Season) => {
     // 활성화하는 중에 그 반기를 지우면 진행 반기만 종료되고 활성화가 실패한다.
     if (isActivating) {
-      window.alert('활성화가 끝난 뒤 다시 시도하세요.');
+      window.alert('반기를 활성화하는 중입니다. 활성화가 끝난 뒤 다시 삭제해 주세요.');
       return;
     }
     if (!(await confirmAndRemovePreparing(season, seasonsState.remove))) return;

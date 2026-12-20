@@ -163,6 +163,13 @@ function withRoParticle(word: string): string {
   return `${word}${hasFinal && !isRieul ? '으로' : '로'}`;
 }
 
+/** 낱말 뒤에 붙는 '을'·'를'. 받침이 있으면 '을'이다. */
+function withObjectParticle(word: string): string {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  const hasFinal = code >= 0 && code <= 11171 && code % 28 !== 0;
+  return `${word}${hasFinal ? '을' : '를'}`;
+}
+
 /**
  * 수정 모드에서 출결을 바꾸기 전에 무엇을 무엇으로 바꾸는지 한 번 더 묻는다.
  * 같은 값을 다시 고르면 묻지 않고 바꾸지도 않는다.
@@ -441,8 +448,8 @@ const DEFAULT_EXPORT_COLUMNS: ExportColumnConfig[] = [
   { id: 'totalScore', label: '총점', enabled: true },
 ];
 
-/** 팀 생성 결과: 서버가 만든 팀 id, 또는 사용자에게 보여줄 실패 사유. */
-export type CreateTeamResult = { teamId: string } | { error: string };
+/** 팀 생성 결과: 서버가 만든 팀 id, 또는 실패. 실패는 API 오류이거나, 요청 전에 막은 사유 문구다. */
+export type CreateTeamResult = { teamId: string } | { error: unknown };
 
 export interface InternalCategoryAttendancePageProps {
   category: InternalCategory;
@@ -888,7 +895,9 @@ export function InternalCategoryAttendancePage({
   const [showCreateAttendanceModal, setShowCreateAttendanceModal] = useState(false);
   const [showCreateAdvModal, setShowCreateAdvModal] = useState(false);
   const notifyCreated = (cohort: number, what: string) => {
-    showToast(`${cohortLabelOf(cohortLabels, cohort)} 반기에 ${what}을 만들었습니다.`);
+    showToast(
+      `${cohortLabelOf(cohortLabels, cohort)} 반기에 ${withObjectParticle(what)} 만들었습니다.`,
+    );
   };
 
   // 현재(진행 중) 주차 제출: 그 팀·주차의 상태값을 서버로 보내고, 성공하면 제출 완료로 바꾼다.
@@ -904,7 +913,7 @@ export function InternalCategoryAttendancePage({
     const unmarked = countUnmarked(submission);
     if (
       unmarked > 0 &&
-      !window.confirm(`출결이 미정인 인원이 ${unmarked}명 있습니다.\n그대로 제출하시겠습니까?`)
+      !window.confirm(`출결이 미정인 인원이 ${unmarked}명 있습니다.\n그대로 제출할까요?`)
     ) {
       return;
     }
@@ -917,8 +926,8 @@ export function InternalCategoryAttendancePage({
       setEditingWeekKey(null);
       showToast(
         wasEditing
-          ? `${selectedWeek}주차 수정 내용이 제출되었습니다.`
-          : `${selectedWeek}주차 출결이 제출되었습니다.`,
+          ? `${selectedWeek}주차 수정 내용을 제출했습니다.`
+          : `${selectedWeek}주차 출결을 제출했습니다.`,
       );
     } catch (error) {
       alertApiError(error);
@@ -949,7 +958,8 @@ export function InternalCategoryAttendancePage({
     });
     if (!result) return;
     if ('error' in result) {
-      alert(result.error);
+      if (typeof result.error === 'string') alert(result.error);
+      else alertApiError(result.error);
       return;
     }
     setShowCreateAdvModal(false);
@@ -982,7 +992,8 @@ export function InternalCategoryAttendancePage({
     });
     if (!result) return;
     if ('error' in result) {
-      alert(result.error);
+      if (typeof result.error === 'string') alert(result.error);
+      else alertApiError(result.error);
       return;
     }
     setShowCreateAttendanceModal(false);
@@ -990,6 +1001,7 @@ export function InternalCategoryAttendancePage({
   };
   const [newStudyName, setNewStudyName] = useState('');
   const [newStudyNameError, setNewStudyNameError] = useState<string>();
+  const [newStudyLeaderError, setNewStudyLeaderError] = useState<string>();
   const [newStudySelection, setNewStudySelection] =
     useState<MemberSelection>(EMPTY_MEMBER_SELECTION);
   const [newStudyKind, setNewStudyKind] = useState<'MENTORING' | 'GENERAL'>('GENERAL');
@@ -1074,7 +1086,7 @@ export function InternalCategoryAttendancePage({
     if (!canSaveSettings || settingsSelection.leaderId === null) return;
     if (!isGroupSettings) {
       if (!teamSettingsTeamId || !onSaveAdvSettings) return;
-      if (!window.confirm('팀 설정 변경을 적용할까요?')) return;
+      if (!window.confirm('팀 설정 변경(이름·팀장·팀원)을 적용할까요?')) return;
       setIsSavingSettings(true);
       try {
         const saved = await onSaveAdvSettings(
@@ -1114,10 +1126,12 @@ export function InternalCategoryAttendancePage({
       ...(leader === undefined && leaderUser ? [leaderUser] : []),
     ].map((user) => user.name);
     if (missingNames.length > 0) {
-      alert(`반기 명단에서 찾지 못한 회원이 있어 저장하지 않았습니다: ${missingNames.join(', ')}`);
+      alert(
+        `${missingNames.join(', ')}님이 이 반기 명단에 없어 저장하지 않았습니다. 반기 관리에서 명단에 먼저 추가해 주세요.`,
+      );
       return;
     }
-    if (!window.confirm('팀 설정 변경을 적용할까요?')) return;
+    if (!window.confirm('스터디 설정 변경(이름·스터디장·스터디원·회차)을 적용할까요?')) return;
     setIsSavingSettings(true);
     try {
       const saved = await groupSettings.saveSettings({
@@ -1144,6 +1158,7 @@ export function InternalCategoryAttendancePage({
   const openCreateStudyModal = () => {
     setNewStudyName('');
     setNewStudyNameError(undefined);
+    setNewStudyLeaderError(undefined);
     setNewStudySelection(EMPTY_MEMBER_SELECTION);
     setNewStudyKind('GENERAL');
     setNewStudyTrack(null);
@@ -1167,8 +1182,17 @@ export function InternalCategoryAttendancePage({
     const leaderEnrollmentId = newStudySelection.leaderId
       ? enrollmentOf(newStudySelection.leaderId)
       : undefined;
+    if (!newStudySelection.leaderId) {
+      setNewStudyLeaderError('스터디장을 골라 주세요.');
+      return;
+    }
     if (leaderEnrollmentId === undefined) {
-      alert('스터디장을 골라 주세요.');
+      const leaderName = newStudySelection.members.find(
+        (member) => member.id === newStudySelection.leaderId,
+      )?.name;
+      alert(
+        `${leaderName ?? '스터디장'}님이 이 반기 명단에 없어 스터디를 만들지 않았습니다. 반기 관리에서 명단에 먼저 추가해 주세요.`,
+      );
       return;
     }
     // 등록 id를 못 찾은 회원이 있으면 그 회원이 빠진 채 만들어지지 않게 멈춘다.
@@ -1177,7 +1201,7 @@ export function InternalCategoryAttendancePage({
       .map((member) => member.name);
     if (missingNames.length > 0) {
       alert(
-        `반기 명단에서 찾지 못한 회원이 있어 스터디를 만들지 않았습니다: ${missingNames.join(', ')}`,
+        `${missingNames.join(', ')}님이 이 반기 명단에 없어 스터디를 만들지 않았습니다. 반기 관리에서 명단에 먼저 추가해 주세요.`,
       );
       return;
     }
@@ -1201,7 +1225,8 @@ export function InternalCategoryAttendancePage({
     }).finally(() => setIsCreatingStudy(false));
     if (!result) return;
     if ('error' in result) {
-      alert(result.error);
+      if (typeof result.error === 'string') alert(result.error);
+      else alertApiError(result.error);
       return;
     }
     // 새 스터디가 목록에 들어온 뒤에 고른다. 먼저 고르면 목록의 첫 스터디로 잠깐 바뀌었다가 돌아와 화면이 깜빡인다.
@@ -2158,9 +2183,7 @@ export function InternalCategoryAttendancePage({
       })
         // 사유 창은 저장에 성공했을 때만 닫는다. 실패하면 입력한 사유를 두고 다시 저장하게 한다.
         .then(() => setPendingStudyChange(null))
-        .catch((error: unknown) =>
-          alert(error instanceof Error ? error.message : '출결을 저장하지 못했습니다.'),
-        )
+        .catch(alertApiError)
         .finally(() => {
           setIsSavingStudyCell(false);
           reloadStudySheet();
@@ -2224,10 +2247,11 @@ export function InternalCategoryAttendancePage({
   }
 
   function handleDeleteAttendee(attendeeId: string) {
-    if (!window.confirm('정말 이 부원을 명단에서 제외하시겠습니까?')) {
+    const memberId = attendeeId.split('_w')[0];
+    const name = attendees.find((a) => a.id === memberId)?.name ?? '이 부원';
+    if (!window.confirm(`${name}님을 이 스터디 명단에서 제외할까요?`)) {
       return;
     }
-    const memberId = attendeeId.split('_w')[0];
     const teamId = attendees.find((a) => a.id === memberId)?.teamId;
     if (teamId) onRemoveStudyMember?.(teamId, memberId);
   }
@@ -2793,8 +2817,8 @@ export function InternalCategoryAttendancePage({
     const team = (studyTeams ?? []).find((info) => info.id === teamId);
     const confirmed = window.confirm(
       category === 'STUDY'
-        ? `${team ? studyDisplayName(team) + ' ' : ''}스터디를 삭제할까요?`
-        : `${team ? `'${studyDisplayName(team)}'` : '이'} 팀을 정말 삭제할까요?\n출결 기록과 팀장 계정도 함께 삭제되며 되돌릴 수 없습니다.`,
+        ? `${team ? studyDisplayName(team) + ' ' : ''}스터디를 삭제할까요?\n출결 기록이 있거나 승인 대기 제출이 있으면 삭제할 수 없습니다. 스터디장의 HOST 계정은 다른 스터디를 맡고 있지 않을 때만 함께 삭제됩니다.`
+        : `${team ? `'${studyDisplayName(team)}'` : '이'} 팀을 삭제할까요?\n팀장의 HOST 계정은 다른 팀을 맡고 있지 않을 때만 함께 삭제됩니다. 되돌릴 수 없습니다.`,
     );
     if (!confirmed || !(await onDeleteTeam(teamId))) return false;
     if (selectedTeamId === teamId) {
@@ -5135,7 +5159,16 @@ export function InternalCategoryAttendancePage({
                 </div>
               </div>
 
-              <SelectedStudyMembers value={newStudySelection} onChange={setNewStudySelection} />
+              <div>
+                <SelectedStudyMembers
+                  value={newStudySelection}
+                  onChange={(next) => {
+                    setNewStudySelection(next);
+                    setNewStudyLeaderError(undefined);
+                  }}
+                />
+                <FieldError id="new-study-leader-error" error={newStudyLeaderError} />
+              </div>
             </div>
             {/* 왼쪽 스터디 정보와 오른쪽 스터디원 고르기를 세로 선으로 나눈다. */}
             <div className="min-w-0 space-y-3 lg:border-l lg:border-slate-200 lg:pl-6">

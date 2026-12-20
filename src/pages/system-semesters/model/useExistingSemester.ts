@@ -217,7 +217,7 @@ export function useExistingSemester({
   const isScheduleDirty = isSettingsDirty || draftVoidDates !== null;
   const isDirty = isScheduleDirty || rowDrafts.size > 0 || draftExcludedIds.size > 0;
   const isRosterDirty = rowDrafts.size > 0 || draftExcludedIds.size > 0;
-  const discardMessage = `${name}의 저장하지 않은 변경을 버리고 나갈까요?`;
+  const discardMessage = `${name} 반기의 저장하지 않은 변경을 버리고 나갈까요?`;
   // 다른 메뉴·다른 반기로 옮길 때: 설정을 고쳤으면 저장할지 묻고(취소하면 머묾), 명단만 고쳤으면 버릴지 묻는다.
   // 확인 함수가 지금 초안을 읽어야 하므로 렌더마다 다시 등록한다(등록은 변수 하나를 바꿀 뿐이다).
   useEffect(() => {
@@ -354,7 +354,7 @@ export function useExistingSemester({
       const savedName = draftBasics?.name ?? name;
       setSaveToast({
         id: Date.now(),
-        message: `${savedName} ${isSettingsDirty ? '설정' : '휴강'}을 저장했습니다.`,
+        message: `${savedName} 반기 ${isSettingsDirty ? '설정' : '휴강'}을 저장했습니다.`,
         tone: 'success',
       });
       return true;
@@ -419,7 +419,12 @@ export function useExistingSemester({
       proceed();
       return false;
     }
-    if (!window.confirm(`${name}에서 수정한 내역을 저장할까요?`)) return false;
+    if (
+      !window.confirm(
+        `${name} 반기에서 고친 내용을 저장하고 옮길까요?\n취소하면 이 화면에 머뭅니다.`,
+      )
+    )
+      return false;
     void saveSchedule().then((isSaved) => {
       if (isSaved) proceed();
     });
@@ -444,7 +449,9 @@ export function useExistingSemester({
       const weekId = weekIdOf(weekNo);
       // API 오류가 아니라 화면이 가진 주차 목록의 문제라, 요청 없이 직접 안내한다.
       if (weekId === undefined) {
-        window.alert(`${weekNo}주차를 찾지 못했습니다. 다시 불러와 주세요.`);
+        window.alert(
+          `${weekNo}주차 정보를 찾지 못했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.`,
+        );
         return;
       }
       void run('void', async () => {
@@ -476,7 +483,7 @@ export function useExistingSemester({
     handleStartRosterEdit: () => setIsRosterEditing(true),
     handleCancelRosterEdit: () => {
       const hasChanges = draftExcludedIds.size > 0 || rowDrafts.size > 0;
-      if (hasChanges && !window.confirm('바꾼 명단을 버리고 수정을 끝낼까요?')) return;
+      if (hasChanges && !window.confirm('바꾼 명단을 저장하지 않고 수정을 끝낼까요?')) return;
       setDraftExcludedIds(new Set());
       setRowDrafts(new Map());
       setIsRosterEditing(false);

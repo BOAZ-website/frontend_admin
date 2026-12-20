@@ -31,7 +31,8 @@ export function shouldUseMockApi(): boolean {
 
 /** 서버 오류 응답 본문에서 오류 코드와 문구를 읽는다. 형식이 다르면 상태 코드로 기본 문구를 만든다. */
 async function toApiError(response: Response): Promise<ApiError> {
-  const fallback = `요청을 처리하지 못했습니다. (${response.status})`;
+  const fallback =
+    '요청을 처리하지 못했습니다. 잠시 후 다시 시도하고, 계속되면 서비스운영팀에 문의해 주세요.';
   try {
     // 백엔드 공통 오류 응답은 error_code를 쓴다. 옛 임시 API 모양(code)도 읽는다.
     const data = (await response.json()) as {
@@ -72,13 +73,13 @@ async function sendRequest(baseUrl: string, { method, path, body }: ApiRequest):
       throw new ApiError(
         0,
         'TIMEOUT',
-        '서버 응답이 늦어 저장 결과를 확인하지 못했습니다. 목록에서 저장됐는지 먼저 확인해 주세요.',
+        '응답이 늦어 처리됐는지 확인하지 못했습니다. 다시 누르기 전에 화면에서 반영됐는지 확인해 주세요.',
       );
     }
     throw new ApiError(
       0,
       'NETWORK_ERROR',
-      '서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+      '연결하지 못했습니다. 잠시 후 다시 시도하고, 계속되면 서비스운영팀에 문의해 주세요. 저장·삭제였다면 다시 하기 전에 반영됐는지 확인해 주세요.',
     );
   }
   return response;
@@ -91,7 +92,12 @@ async function readResponse<T>(response: Response): Promise<T> {
   try {
     return (text ? JSON.parse(text) : undefined) as T;
   } catch {
-    throw new ApiError(response.status, 'HTTP_ERROR', '서버 응답 형식이 올바르지 않습니다.');
+    // 2xx 뒤 본문만 못 읽은 경우라 서버는 이미 처리했을 수 있다. 다시 시도하라고 하지 않는다.
+    throw new ApiError(
+      response.status,
+      'HTTP_ERROR',
+      '처리 결과를 확인하지 못했습니다. 다시 누르기 전에 화면에서 반영됐는지 확인해 주세요. 계속되면 서비스운영팀에 문의해 주세요.',
+    );
   }
 }
 

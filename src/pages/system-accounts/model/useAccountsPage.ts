@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import {
   changeAdminPassword,
@@ -16,6 +16,7 @@ import { buildAccountDelivery } from '@/features/account-delivery/model/accountD
 import { isApiError } from '@/shared/api/apiError';
 import { PAGE_LABELS } from '@/shared/config/pageLabels';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import { useToast } from '@/shared/ui/useToast';
 
 import type { IssueCredentials } from '../ui/CredentialIssueModal';
 import type { AccountActions } from '../ui/OperatorRosterTable';
@@ -95,6 +96,8 @@ export interface AccountsPageState {
   delivery: Delivery | null;
   setDelivery: (delivery: Delivery | null) => void;
   handleChangeDeliveryText: (text: string) => void;
+  /** 성공 안내 토스트. 화면이 한 번 그린다. */
+  toastNode: ReactNode;
 }
 
 /**
@@ -103,6 +106,7 @@ export interface AccountsPageState {
  */
 export function useAccountsPage(onSelfDeleted: () => void): AccountsPageState {
   const { data, error, reload } = useAdminConsole();
+  const { showToast, toastNode } = useToast();
   /**
    * 권한 창을 연 사람(AccountHolder.key, 회원 id). 주소 '#system-accounts/<key>'에 남겨,
    * 새로고침하거나 다른 화면(감사 로그의 이름)에서 그 주소로 들어와도 창이 열린 채 시작한다.
@@ -181,10 +185,10 @@ export function useAccountsPage(onSelfDeleted: () => void): AccountsPageState {
       const isReloaded = await reload();
       if (!isReloaded) {
         window.alert(
-          `${successMessage ?? '저장했습니다.'} 다만 목록을 다시 불러오지 못해 화면이 최신이 아닙니다. 위쪽 "다시 시도"를 눌러 주세요.`,
+          `${successMessage ?? '저장했습니다.'} 목록을 새로 불러오지 못했으니 위쪽 "다시 시도"를 눌러 주세요.`,
         );
       } else if (successMessage) {
-        window.alert(successMessage);
+        showToast(successMessage);
       }
       return true;
     };
@@ -314,5 +318,6 @@ export function useAccountsPage(onSelfDeleted: () => void): AccountsPageState {
     setDelivery,
     handleChangeDeliveryText: (text: string) =>
       setDelivery((current) => (current ? { ...current, text } : current)),
+    toastNode,
   };
 }

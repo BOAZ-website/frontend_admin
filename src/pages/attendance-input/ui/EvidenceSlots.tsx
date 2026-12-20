@@ -80,7 +80,7 @@ export function PhotoSlot({
       return;
     }
     if (!file.type.startsWith('image/')) {
-      window.alert('이미지 파일만 첨부할 수 있습니다.');
+      window.alert('사진 파일만 첨부할 수 있습니다.');
       return;
     }
     if (file.size > MAX_IMAGE_SIZE_BYTES) {

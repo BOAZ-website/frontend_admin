@@ -117,7 +117,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
       focusFirstRuleError('rule-settings', errors);
       return;
     }
-    if (!window.confirm('규칙 설정을 정말 변경하시겠습니까?')) return;
+    if (!window.confirm('규칙 이름과 적용 기간을 바꿀까요?\n배점은 그대로 남습니다.')) return;
 
     setIsSavingMetadata(true);
     updateScoreRule(ruleIdOf(metadataRule), {
@@ -163,7 +163,9 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
     // 기수는 입력칸이 아니라 지금 보는 규칙에서 오는 값이라 칸 아래가 아닌 안내창으로 알린다.
     const termError = validateCohort(String(termNum));
     if (termError) {
-      window.alert(termError);
+      window.alert(
+        '기준 규칙의 기수를 알 수 없어 새 규칙을 만들 수 없습니다. 기수가 있는 규칙을 고른 뒤 다시 만들어 주세요.',
+      );
       return;
     }
     const errors = ruleErrorsOf(
@@ -177,7 +179,12 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
       focusFirstRuleError('new-rule', errors);
       return;
     }
-    if (!window.confirm('새 점수 규칙을 생성하고 적용하시겠습니까?')) return;
+    if (
+      !window.confirm(
+        `새 점수 규칙을 만들고 ${newRuleForm.startDate}부터 적용할까요?\n지금 적용 중인 규칙은 적용이 끝나고, 목록에는 그대로 남습니다.`,
+      )
+    )
+      return;
     createScoreRule({
       term: termNum,
       name: newRuleForm.name.trim(),

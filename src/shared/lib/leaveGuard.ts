@@ -6,6 +6,9 @@
  */
 type LeaveGuard = (proceed: () => void) => boolean;
 
+/** 입력 중인 창을 닫기 전 확인 문구. 창 닫기 확인은 모두 이 문구를 쓴다. */
+export const DISCARD_INPUT_MESSAGE = '입력한 내용을 저장하지 않고 닫을까요?';
+
 let currentGuard: LeaveGuard | null = null;
 
 /** 확인 함수를 등록한다. 돌려준 함수를 부르면 등록을 푼다(그 사이 다른 화면이 등록했으면 건드리지 않는다). */

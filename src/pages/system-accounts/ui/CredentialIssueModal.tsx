@@ -20,7 +20,9 @@ import {
   MODAL_CONFIRM_BTN,
 } from '@/shared/ui/systemStyles';
 import { getTrackLabel } from '@/entities/track/model/track';
-import { formatApiError } from '@/shared/lib/formatApiError';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
+import { DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
 
 import { matchesFilter, parseTerm } from '../model/credentialCandidates';
 
@@ -82,11 +84,12 @@ const PERSON_ROW = 'grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,2fr)] g
 
 /**
  * 운영진 계정을 만들 수 있는 회원(MEM-05)을 창을 열 때 한 번 읽는다.
- * 읽지 못하면 브라우저 확인 창으로 새로고침을 묻고, 취소하면 목록 자리에 오류를 보인다.
+ * 읽지 못하면 목록 자리에 불러오기 실패 안내와 다시 시도 버튼을 보인다(R10-5).
  */
 function useMemberOptions() {
   const [options, setOptions] = useState<MemberOptionItem[] | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let isCancelled = false;
     fetchMemberOptions()
@@ -94,18 +97,17 @@ function useMemberOptions() {
         if (!isCancelled) setOptions(loaded);
       })
       .catch((loadError: unknown) => {
-        if (isCancelled) return;
-        if (window.confirm('동아리원 목록을 불러오지 못했습니다.\n새로고침할까요?')) {
-          window.location.reload();
-          return;
-        }
-        setError(loadError);
+        if (!isCancelled) setError(loadError);
       });
     return () => {
       isCancelled = true;
     };
-  }, []);
-  return { options, error };
+  }, [attempt]);
+  const retry = () => {
+    setError(null);
+    setAttempt((value) => value + 1);
+  };
+  return { options, error, retry };
 }
 
 /**
@@ -116,7 +118,7 @@ function useMemberOptions() {
  * 아이디 형식·중복과 비밀번호 규칙 검사는 서버가 한다.
  */
 export function CredentialIssueModal({ teamNames, onClose, onSubmit }: CredentialIssueModalProps) {
-  const { options: candidates, error: membersError } = useMemberOptions();
+  const { options: candidates, error: membersError, retry: retryMembers } = useMemberOptions();
   const sortedTeamNames = useMemo(() => [...teamNames].sort(compareTeamNames), [teamNames]);
   /** 이름·기수·부문 칸에 쓴 글자. 아래 목록을 거르기만 한다. */
   const [nameInput, setNameInput] = useState('');
@@ -254,16 +256,11 @@ export function CredentialIssueModal({ teamNames, onClose, onSubmit }: Credentia
   const isDirty = Boolean(nameInput || termInput || trackInput || password || pickedId);
   const handleClose = () => {
     if (isSaving) return;
-    if (isDirty && !window.confirm('입력한 내용을 저장하지 않고 닫을까요?')) return;
+    if (isDirty && !window.confirm(DISCARD_INPUT_MESSAGE)) return;
     onClose();
   };
   const panelRef = useRef<HTMLFormElement>(null);
   useDialogKeyboard(panelRef, handleClose);
-
-  /** 동아리원 목록을 읽기 전이거나 읽지 못했을 때 목록 자리에 보이는 안내. */
-  const listNotice = membersError
-    ? formatApiError(membersError)
-    : '동아리원 목록을 불러오는 중입니다.';
 
   return (
     <div
@@ -378,8 +375,14 @@ export function CredentialIssueModal({ teamNames, onClose, onSubmit }: Credentia
               {/* 동아리원 목록은 처음부터 펼쳐 둔다. 위 세 칸에 쓴 글자로 화면에서 거른다.
                   칸과 목록 사이에 안내 줄을 끼우지 않아 목록 위치가 바뀌지 않는다. */}
               <div id="issue-candidates" className={`mt-4 ${RESULT_LIST}`}>
-                {candidates === null ? (
-                  <p className={RESULT_NOTICE}>{listNotice}</p>
+                {candidates === null && membersError ? (
+                  <LoadFailureNotice
+                    failure={toLoadFailure(membersError)}
+                    onRetry={retryMembers}
+                    title="동아리원 명단을 불러오지 못했습니다."
+                  />
+                ) : candidates === null ? (
+                  <p className={RESULT_NOTICE}>동아리원 명단을 불러오는 중입니다.</p>
                 ) : visibleCandidates.length === 0 ? (
                   // 맞는 사람이 없으면 그 까닭(명단에 없음, 활동기수 아님 등)을 목록 자리 가운데에 알린다.
                   <p id="issue-name-help" role="status" className={RESULT_NOTICE}>

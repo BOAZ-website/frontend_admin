@@ -434,7 +434,7 @@ function ensureMember(db: Database, member: Member): { memberId: string; userId:
     throw new ApiError(
       400,
       'INVALID_TRACK',
-      `팀원의 부문이 백엔드 부문 코드가 아닙니다: ${member.name}(${member.track ?? '없음'})`,
+      `${member.name}님의 부문을 알 수 없습니다. 동아리원 명단에서 부문을 고친 뒤 다시 시도해 주세요.`,
     );
   }
   if (!existing)

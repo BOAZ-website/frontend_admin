@@ -140,7 +140,7 @@ export function EvaluatorResultsTab({
       setIsEditing(false);
       return;
     }
-    if (!window.confirm('수정한 평가를 저장하시겠습니까?')) {
+    if (!window.confirm('수정한 평가를 저장할까요?\n취소하면 수정한 내용이 사라집니다.')) {
       editing.onCancel();
       setIsEditing(false);
       return;

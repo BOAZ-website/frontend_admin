@@ -425,7 +425,7 @@ function StudyRoundPanel({
             onSelect={(file) => {
               releaseDraft(pdfDraft);
               setPdfDraft(draftOf(file));
-              showToast('PDF 첨부가 완료되었습니다.');
+              showToast('PDF를 첨부했습니다. 제출해야 저장됩니다.');
             }}
             onRemove={
               pdfDraft

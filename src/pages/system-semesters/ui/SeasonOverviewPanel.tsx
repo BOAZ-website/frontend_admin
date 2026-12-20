@@ -163,7 +163,8 @@ export function SeasonOverviewPanel(props: SeasonOverviewPanelProps) {
         // 일정 탭에서 고친 휴강이 있으면 탭을 옮길 때처럼 먼저 저장할지 묻는다(취소하면 머물고 칸을 열지 않는다).
         onStartEdit={() => {
           if (isSettingsTab) return true;
-          if (!window.confirm('설정 탭으로 가서 수정할까요?')) return false;
+          if (!window.confirm('반기 이름은 설정 탭에서 고칩니다. 설정 탭으로 옮길까요?'))
+            return false;
           return new Promise<boolean>((resolve) => {
             const moveAndEdit = () => {
               slideToSettings();

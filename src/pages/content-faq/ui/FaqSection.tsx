@@ -363,7 +363,7 @@ export function FaqSection() {
   );
 
   function cancel() {
-    if (isDirty && !window.confirm('고친 내용이 사라집니다. 취소할까요?')) return;
+    if (isDirty && !window.confirm('고친 내용을 저장하지 않고 편집을 끝낼까요?')) return;
     setDraft(null);
     setShowErrors(false);
     closeToast();
@@ -389,7 +389,14 @@ export function FaqSection() {
       setDraft(null);
       return;
     }
-    if (!window.confirm('FAQ를 저장할까요?')) return;
+    if (
+      !window.confirm(
+        deleted.length > 0
+          ? 'FAQ를 저장할까요?\n지운 항목은 저장하면 되돌릴 수 없습니다.'
+          : 'FAQ를 저장할까요?',
+      )
+    )
+      return;
     void send(next);
   }
 
@@ -405,7 +412,7 @@ export function FaqSection() {
       for (const step of saveStepsOf(faqs, next)) await sendStep(step, createdIds);
       setSaved(await loadFaqs());
       setDraft(null);
-      showToast('FAQ가 저장되었습니다.');
+      showToast('FAQ를 저장했습니다.');
     } catch (error) {
       alertApiError(error);
       setDraft(
