@@ -111,7 +111,7 @@ D5-1에 따라 1단계(값 정리)가 끝나기 전에는 `admin/`으로 옮기�
 | 입력칸 | `field/FieldError.tsx`, `FormField.tsx`, `StepperInput.tsx`, `ClearFieldButton.tsx`, `PasswordVisibilityButton.tsx`, `DateTextInput.tsx`, `DatePickerField.tsx`, `SearchInput.tsx`, `FIELD_*` | ○ (한국어 기본 문구 '검색', '비밀번호 보기'는 업무 무관) | ○ (`DatePickerField`는 `lib/calendar`·`lib/date` 동반) | △ | `DateTextInput.tsx` 오류 테두리 `rose-*`: 6-3절 메모가 "예외로 둘지 [확인 필요]". 입력 요소 직접 사용 26개 파일은 #115·#116 | 2 일부 완료 |
 | 드롭다운 | `SelectDropdown.tsx`, `FilterDropdown.tsx`, `useListboxKeyboard.ts` | ○ | ○ (`lib/isScrolledOut` 동반) | ○ | 없음 | 2 대기 |
 | 팝업 틀 | `dialog/Dialog.tsx`, `EditDialogFooter.tsx`, `modalStyles.ts` | ○ (기본 문구 '저장'·'등록'·'창 닫기') | ○ (`lib/useDialogKeyboard` 동반) | ○ | 없음 | 2 일부 완료 |
-| 직접 만든 팝업 | `PdfPreviewModal.tsx` | ○ | ○ | ○ | 틀을 따로 가져(R12-17 기존 위반) `Dialog` 위로 합친 뒤 후보. `FormDialog.tsx`는 쓰는 곳이 없어 지움(#248) | 2 대기 |
+| 직접 만든 팝업 | `PdfPreviewModal.tsx` | ○ | ○ | △ | 틀을 따로 가져(R12-17 기존 위반) `Dialog` 위로 합치고, 오류 문구의 `text-rose-700`을 6-3절 오류 색으로 바꾼 뒤 후보. `FormDialog.tsx`는 쓰는 곳이 없어 지움(#248) | 2 대기 |
 | 여러 개 고르기 | `CheckListPopover.tsx` | ○ | ○ | ○ | Radix Popover·Checkbox 의존(이미 `package.json`에 있음). 2절 "정함" | 2 정함 |
 | 말풍선 | `Tooltip.tsx` | ○ | ○ (`lib/hoverCard` 동반) | △ | `text-rose-300`이 6-3절 밖 | 2 대기 |
 | 분할 화면 | `SplitView.tsx` | ○ (주석 예시에만 업무 단어) | ○ (`lib/useSplitRatio` 동반) | ○ | JSDoc 예시 문구 정리 정도 | 2 대기 |
