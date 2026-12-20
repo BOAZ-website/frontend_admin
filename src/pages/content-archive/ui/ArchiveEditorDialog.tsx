@@ -152,7 +152,8 @@ export function ArchiveEditorDialog({
       onDone(`${config.label} 항목을 저장했습니다.`);
     } catch (error) {
       alertApiError(error);
-      if (isApiError(error, { code: 'TIMEOUT' })) {
+      // 전송 뒤 결과를 알 수 없는 오류는 목록을 다시 불러와 반영 여부를 보이게 함
+      if (isApiError(error, { code: 'TIMEOUT' }) || isApiError(error, { code: 'NETWORK_ERROR' })) {
         onResultUnknown();
         return;
       }
@@ -174,7 +175,8 @@ export function ArchiveEditorDialog({
       onDone(`${config.label} 항목을 삭제했습니다.`);
     } catch (error) {
       alertApiError(error);
-      if (isApiError(error, { code: 'TIMEOUT' })) {
+      // 전송 뒤 결과를 알 수 없는 오류는 목록을 다시 불러와 반영 여부를 보이게 함
+      if (isApiError(error, { code: 'TIMEOUT' }) || isApiError(error, { code: 'NETWORK_ERROR' })) {
         onResultUnknown();
         return;
       }

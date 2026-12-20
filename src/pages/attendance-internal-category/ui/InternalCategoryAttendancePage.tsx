@@ -2817,8 +2817,8 @@ export function InternalCategoryAttendancePage({
     const team = (studyTeams ?? []).find((info) => info.id === teamId);
     const confirmed = window.confirm(
       category === 'STUDY'
-        ? `${team ? studyDisplayName(team) + ' ' : ''}스터디를 삭제할까요?\n출결 기록이 있거나 승인 대기 제출이 있으면 삭제할 수 없습니다. 스터디장의 HOST 계정은 다른 스터디를 맡고 있지 않을 때만 함께 삭제됩니다.`
-        : `${team ? `'${studyDisplayName(team)}'` : '이'} 팀을 삭제할까요?\n팀장의 HOST 계정은 다른 팀을 맡고 있지 않을 때만 함께 삭제됩니다. 되돌릴 수 없습니다.`,
+        ? `${team ? studyDisplayName(team) + ' ' : ''}스터디를 삭제할까요?\n출결 기록이 있거나 승인 대기 제출이 있으면 삭제할 수 없습니다. 스터디장의 HOST 계정은 시작 전이거나 진행 중인 다른 스터디·팀을 맡고 있지 않을 때만 함께 삭제됩니다.`
+        : `${team ? `'${studyDisplayName(team)}'` : '이'} 팀을 삭제할까요?\n출결 기록이 있거나 승인 대기 제출이 있으면 삭제할 수 없습니다. 팀장의 HOST 계정은 시작 전이거나 진행 중인 다른 스터디·팀을 맡고 있지 않을 때만 함께 삭제됩니다. 되돌릴 수 없습니다.`,
     );
     if (!confirmed || !(await onDeleteTeam(teamId))) return false;
     if (selectedTeamId === teamId) {

@@ -181,7 +181,7 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
     }
     if (
       !window.confirm(
-        `새 점수 규칙을 만들고 ${newRuleForm.startDate}부터 적용할까요?\n지금 적용 중인 규칙은 적용이 끝나고, 목록에는 그대로 남습니다.`,
+        `새 점수 규칙을 만들고 바로 적용할까요?\n지금 적용 중인 규칙은 적용이 끝나고, 목록에는 그대로 남습니다.`,
       )
     )
       return;
