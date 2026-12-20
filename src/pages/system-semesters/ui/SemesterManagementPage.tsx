@@ -19,6 +19,8 @@ import {
   type SemesterDraft,
 } from '../model/semesterDraft';
 import { emptySemesterDraft } from '../model/useNewSemesterForm';
+import { useMyPermission } from '@/entities/admin-account/model/useMyPermission';
+
 import { loadSelectedSeasonId, saveSelectedSeasonId } from '../model/viewMemory';
 import { SeasonOverviewPanel } from './SeasonOverviewPanel';
 import { NewSemesterPanel } from './NewSemesterPanel';
@@ -56,6 +58,9 @@ interface SemesterManagementPageProps {
 export function SemesterManagementPage({ onSemesterChanged }: SemesterManagementPageProps) {
   const seasonsState = useSeasons();
   const { seasons: semesters, error, reload } = seasonsState;
+  // 권한이 없으면 그 버튼을 숨긴다(반기 설정: 생성, 활성화, 삭제, 일정 수정 / 명단: 추가, 편집).
+  const canConfig = useMyPermission('SEASON_CONFIG_WRITE');
+  const canWriteRoster = useMyPermission('ATTENDANCE_ROSTER_WRITE');
   // undefined는 아직 아무것도 고르지 않은 처음 상태다. 이때는 진행 반기를 열어 둔다.
   // 새로고침하면 마지막으로 연 반기를 다시 연다(viewMemory).
   const [chosen, setChosen] = useState<Selection | undefined>(() => {
@@ -160,7 +165,8 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
 
   const list = (
     <div className="space-y-2">
-      {(draft || preparing.length > 0) && (
+      {/* 권한이 없어 초안을 숨기면 초안만 있는 "예정" 묶음도 그리지 않는다. */}
+      {((canConfig && draft) || preparing.length > 0) && (
         <div className="space-y-2">
           <p className={GROUP_TITLE}>{PREPARING_LABEL}</p>
           {preparing.map((s) => (
@@ -171,7 +177,8 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
               onSelect={() => handleSelect({ kind: 'semester', id: s.id })}
             />
           ))}
-          {draft && (
+          {/* 저장해 둔 초안은 브라우저에 남으므로 권한이 없는 계정에는 보이지 않게 한다. */}
+          {canConfig && draft && (
             <SplitListItem
               label={draft.name || '새 반기'}
               isSelected={selection?.kind === 'new'}
@@ -209,7 +216,7 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
     <div className="space-y-6">
       <div className={TITLE_ROW_CLASS}>
         {TITLE}
-        <CreateButton label="반기 생성" onClick={handleNew} />
+        {canConfig && <CreateButton label="반기 생성" onClick={handleNew} />}
       </div>
       <SplitView
         listLabel="반기 목록"
@@ -221,9 +228,9 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
         isOpen={isOpen}
         panelTitle={selection?.kind === 'new' ? draft?.name || '새 반기' : (selected?.name ?? '')}
         // 진행 예정 반기는 패널(SeasonOverviewPanel)이 제목 자리에 이름을 고치는 제목을 그린다.
-        titleSlotRef={selected?.status === 'DRAFT' ? setTitleSlot : undefined}
+        titleSlotRef={canConfig && selected?.status === 'DRAFT' ? setTitleSlot : undefined}
       >
-        {selection?.kind === 'new' && draft && (
+        {canConfig && selection?.kind === 'new' && draft && (
           <NewSemesterPanel
             initialDraft={draft}
             onDraftChange={handleDraftChange}
@@ -246,12 +253,20 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
               onSemesterChanged();
             }}
             onActivate={
-              selected.status === 'DRAFT' ? () => void handleActivate(selected) : undefined
+              canConfig && selected.status === 'DRAFT'
+                ? () => void handleActivate(selected)
+                : undefined
             }
             isActivating={isActivating}
             // 진행 예정 반기의 삭제는 목록 휴지통 대신 패널 탭 줄에 둔다.
-            onRemove={selected.status === 'DRAFT' ? () => void handleRemove(selected) : undefined}
+            onRemove={
+              canConfig && selected.status === 'DRAFT'
+                ? () => void handleRemove(selected)
+                : undefined
+            }
             titleSlot={titleSlot}
+            canConfig={canConfig}
+            canWriteRoster={canWriteRoster}
           />
         )}
       </SplitView>

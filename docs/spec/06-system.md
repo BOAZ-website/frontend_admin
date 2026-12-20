@@ -8,7 +8,7 @@
 | 상태 | **v1.5** — §4.6 반기 관리(SYS-SEM)와 임시 API 계약 초안 추가(2026-11-05). v1.4에서 §3.4 기능별 권한 매트릭스로 대표진·차기대표진(SUPER) 기본 세트 확정(SYS-A-5 해결). v1.3에서 SYS-ACC와 SYS-PERM을 사이드바 `권한 관리` 한 화면으로 합치고, 권한 편집을 작은 창(팝업)으로 바꾼 구성 반영(2026-10-22 결정, SYS-B-1 수정). v1.2에서 4.2 진입 방식·편집 방식과 역할별 기본 권한 조회 반영. v1.1에서 권한 재설계 문서 기준으로 4.2 · 3장 · 6장 정리. 화면 레이아웃은 PoC |
 | 미결 항목 | 매트릭스 행 확인 1건(`SYS-A-6` 콘텐츠 조회·본인 계정 조회 행) · 백엔드 협의 2건(`SYS-A-2` 감사 로그, `SYS-A-7` 기본 세트 조회 API) · 기획·디자인 정리 3건 (6장) |
 
-> **이 문서는 당위 문서이며, 권한 체계의 정본이다.** [`spec/02-role-model.md`](02-role-model.md) §2의 Permission 10종을 **50개 카탈로그로 대체한다.** 역할 4종(`MASTER` · `SUPER` · `TEAM` · `HOST`) 정의는 그대로 유효하며, `TeamName`에 `그룹리더`가 추가된다.
+> **이 문서는 당위 문서이며, 권한 체계의 정본이다.** [`spec/02-role-model.md`](02-role-model.md) §2의 Permission 10종을 **52개 카탈로그로 대체한다.** 역할 4종(`MASTER` · `SUPER` · `TEAM` · `HOST`) 정의는 그대로 유효하며, `TeamName`에 `그룹리더`가 추가된다.
 > 현재 화면에 무엇이 구현되어 있는지는 [`screens/05-system.md`](../screens/05-system.md), 개발 순서와 규모는 [`01-wbs.md`](../01-wbs.md)의 Epic 4를 본다.
 > 본 문서의 화면 ID(`SYS-*`)와 기능 ID(`ACC-01` 등)는 WBS의 티켓 키·하위 항목과 1:1로 대응한다.
 
@@ -33,7 +33,7 @@
 | 계정 및 권한 | 권한 관리 — 권한 편집 창 · 권한 매트릭스(역할별 기본 권한 조회) | SYS-PERM | 편집은 `ADMIN_PERMISSION_WRITE` 보유자, 없으면 조회만 |
 | 보안 | 보안 감사 로그 | SYS-LOG | `AUDIT_LOG_READ` 보유자 (**권한 재설계 범위 밖 · 별도 착수**) |
 | 회원 | 회원(User) 관리 | SYS-MEM | MASTER · SUPER (**신규 · PoC 없음**) |
-| 출결 기준 | 반기 관리 | SYS-SEM | `ATTENDANCE_ROSTER_READ` 보유자, 저장·새 반기 시작은 `ATTENDANCE_ROSTER_WRITE` (**2026-11-05 기준 임시 API는 권한을 검사하지 않음**) |
+| 출결 기준 | 반기 관리 | SYS-SEM | `ATTENDANCE_ROSTER_READ` 보유자, 명단 추가·수정·취소는 `ATTENDANCE_ROSTER_WRITE`, 반기 확정·수정·활성화·휴강·종료·삭제는 `SEASON_CONFIG_WRITE`(ATT-03). 권한이 없으면 그 버튼을 숨긴다 (**임시 API는 권한을 검사하지 않음**) |
 
 > 화면 상단에 현재 로그인 사용자와 보유 권한 배지가 표시된다.
 >
@@ -74,7 +74,7 @@
 - `HOST` 계정 발급은 **출결 관리 탭 소관**이다. 이 탭은 운영진 계정만 다룬다.
     - 화면 정의서가 가리키던 `SET-HOST`는 출결 v2.0에서 **`ATT-GROUP` 스터디·팀 관리에 흡수**됐다 → [`spec/05-attendance.md`](05-attendance.md) §4.10
 
-### 3.3 Permission 카탈로그 (50개)
+### 3.3 Permission 카탈로그 (52개)
 
 | 묶음 | permission |
 | --- | --- |
@@ -84,13 +84,13 @@
 | 평가·합불 | `EVALUATION_OWN_TRACK_WRITE` `EVALUATION_ALL_TRACK_WRITE` `FINAL_DECISION_READ/WRITE` |
 | 출결 관리 | `ATTENDANCE_{BASE,ADV,STUDY,EVENT,SCORE}_{READ,WRITE}` |
 | 출결 입력탭 | `ATTENDANCE_{ADV,STUDY}_ENTRY_{READ,WRITE}` · `ATTENDANCE_{ADV,STUDY}_ENTRY_OWN_GROUP_{READ,WRITE}` |
-| 기타 | `HOST_ACCOUNT_READ/WRITE` `SCORE_RULE_READ/WRITE` `ATTENDANCE_ROSTER_READ/WRITE` |
+| 기타 | `HOST_ACCOUNT_READ/WRITE` `SCORE_RULE_READ/WRITE` `ATTENDANCE_ROSTER_READ/WRITE` `SEASON_CONFIG_WRITE` |
 | 동아리원 | `CLUB_MEMBER_ALL_READ/WRITE`(전체 기수 목록) `CLUB_MEMBER_ACTIVE_READ/WRITE`(활동 기수 목록) |
 
 - 이름 규칙 `<대상>_<동작>`, 동작은 `READ` / `WRITE` 둘뿐.
 - 서비스운영팀장(MASTER) 계정은 계정별 권한 수정 대상이 아니다(400 `PERMISSION_CUSTOM_NOT_ALLOWED`). 서비스운영팀장 계정은 운영진 추가로 만들 수 없고(400 `MASTER_NOT_CREATABLE`), 이월은 DB에서 직접 바꾼다. 서비스운영팀장은 권한 관리에서 다른 팀으로 옮길 수 있고(본인이어도), 옮기면 그 팀 역할이 되며 서비스운영팀장 자리는 잠시 비어도 된다. 서비스운영팀장 계정을 운영진에서 빼는 것(계정 삭제)은 400 `CANNOT_MOVE_MASTER`이고 DB에서 직접 지운다(2026-11-06 결정). 역할·팀 조합이 정해진 조합이 아니면 400 `INVALID_ROLE_TEAM_COMBINATION`이다(2026-11-05 백엔드 협의). 운영진 팀·팀장·로그인 계정은 권한 관리 탭(계정 발급·이동 창)에서 정하고, 동아리원 정보 수정 창에서는 바꾸지 않는다. 팀마다 팀장은 0~1명이며 대표진·차기대표진은 팀장을 두지 않는다(400 `TEAM_HAS_NO_LEAD`).
 - `_OWN_GROUP_` 4개는 기본 세트에 없고 **담당 그룹에서 계산**된다. 계정별 권한 화면에서 체크로 켜고 끌 수 없다.
-- PoC 화면의 `ACCOUNT_MANAGE` · `CONTENT_MANAGE` 등 10개 묶음 이름은 **폐기**. 실제 키는 위 50개다. `ATTENDANCE_ROSTER_READ/WRITE`(반기 조회·CUD)는 2026-11-05 권한 매트릭스 최신화로 더했다. `ADMIN_ACCOUNT_SELF_READ` · `CLUB_MEMBER_{ALL,ACTIVE}_{READ,WRITE}` · `PERMISSION_MANAGE_READ/WRITE`는 2026-11-06 권한 매트릭스 최신화로 더했고, 키 이름은 프론트엔드가 붙인 초안이라 백엔드 enum 이름과 맞춰야 한다.
+- PoC 화면의 `ACCOUNT_MANAGE` · `CONTENT_MANAGE` 등 10개 묶음 이름은 **폐기**. 실제 키는 위 52개다. `ATTENDANCE_ROSTER_READ/WRITE`(반기 조회·CUD)는 2026-11-05 권한 매트릭스 최신화로 더했다. `ADMIN_ACCOUNT_SELF_READ` · `CLUB_MEMBER_{ALL,ACTIVE}_{READ,WRITE}` · `PERMISSION_MANAGE_READ/WRITE`는 2026-11-06 권한 매트릭스 최신화로 더했고, 키 이름은 프론트엔드가 붙인 초안이라 백엔드 enum 이름과 맞춰야 한다. `SEASON_CONFIG_WRITE`(반기 설정 CUD)는 2026-12-20 백엔드 명세 ATT-03에 맞춰 더했다.
 
 ### 3.4 기능별 권한 매트릭스
 
@@ -140,6 +140,7 @@
 | 점수 규칙 조회 (R) | O | O | O | X | O | X | X | X |
 | 반기 CUD `ATTENDANCE_ROSTER_WRITE` | O | O | O | O | O | X | X | X |
 | 반기 조회 (R) `ATTENDANCE_ROSTER_READ` | O | O | O | O | O | X | X | X |
+| 반기 설정 CUD(확정, 수정, 활성화, 휴강, 종료, 삭제) `SEASON_CONFIG_WRITE` | O | X | X | X | O | X | X | X |
 | 본인 부문 서류 평가 CRUD | O | O | O | O | O | O | X | X |
 | 다른 부문 서류 평가 CRUD | X | X | O | X | X | X | X | X |
 | 최종 합불 CUD | X | O | O | X | X | X | X | X |
@@ -152,7 +153,7 @@
 | 권한 관리 CUD `PERMISSION_MANAGE_WRITE` | O | X | X | O | X | X | X | X |
 
 - 스터디장·ADV 팀장 열의 출결 입력 권한은 기본 세트가 아니라 담당 그룹에서 계산되는 리더십 파생 권한이다(§3.1).
-- 코드는 이 표를 §3.3의 permission 50개 단위로 옮긴다. 열은 §3.2의 기본 세트 키 7개이며, 스터디장·ADV 팀장 열은 그룹리더 하나로 합치고 출결 입력 칸은 담당 그룹에서 계산한다. 백엔드는 `DefaultPermissions.java`, 프로토타입은 `src/entities/admin-account/model/permissions.ts`가 이 표를 담는다.
+- 코드는 이 표를 §3.3의 permission 52개 단위로 옮긴다. 열은 §3.2의 기본 세트 키 7개이며, 스터디장·ADV 팀장 열은 그룹리더 하나로 합치고 출결 입력 칸은 담당 그룹에서 계산한다. 백엔드는 `DefaultPermissions.java`, 프로토타입은 `src/entities/admin-account/model/permissions.ts`가 이 표를 담는다.
 - 기타 운영진 열은 이름으로 정한 자리가 없는 TEAM 팀 전부에 적용된다(현재 기획팀·대외협력팀·디자인팀·자료연구팀). 운영진 팀이 새로 생겨도 이 표와 코드를 고치지 않으며, 그 팀의 권한이 기타 운영진과 달라야 할 때만 기본 세트 키를 추가한다.
 - **권한 재설계 문서와 행 구성이 한 군데 다르다(`SYS-A-6`).** 재설계 문서의 43행에는 `콘텐츠 조회` 행이 있고(`CONTENT_READ`) `본인 계정 정보 조회` 행은 없다("내 정보 보기"는 permission 없이 `/me`). 이 표는 반대다. 확인 전까지 프로토타입은 `CONTENT_READ`를 `CONTENT_WRITE`와 같은 값으로 두고, `/me`는 로그인한 계정 모두에게 연다.
 
@@ -275,12 +276,12 @@ API는 하나다: `PATCH /api/v1/admin/accounts/{id}/password`(ADMIN-06). 경로
 
 | ID | 기능 | 설명 |
 | --- | --- | --- |
-| PERM-01 | 권한 목록 렌더 | `Permission.values()` API로 50개를 두 목록으로 렌더: 왼쪽은 그 계정이 가진 권한, 오른쪽은 추가할 수 있는 권한. 버튼으로 두 목록 사이를 옮긴다. **프론트 하드코딩 없음.** 3.3절 8묶음으로 그룹핑 |
+| PERM-01 | 권한 목록 렌더 | `Permission.values()` API로 52개를 두 목록으로 렌더: 왼쪽은 그 계정이 가진 권한, 오른쪽은 추가할 수 있는 권한. 버튼으로 두 목록 사이를 옮긴다. **프론트 하드코딩 없음.** 3.3절 8묶음으로 그룹핑 |
 | PERM-02 | 기본 세트 표시 | 해당 계정 `(role, teamName)` 기본 세트가 왼쪽 목록의 시작값. 오버라이드로 바뀐 항목만 **표시** — 기본에 없는데 더한 권한은 왼쪽에 `추가`, 기본인데 뺀 권한은 오른쪽에 `기본에서 제외`. 표시된 것이 곧 커스텀 내역 |
 | PERM-03 | 리더십 파생 표시 | `_OWN_GROUP_` 4개는 담당 그룹에서 계산되므로 **읽기 전용**, 체크 불가. 담당 그룹 목록 함께 표시 |
 | PERM-04 | 저장 | 체크된 **최종 집합**을 PUT. GRANT/REVOKE 계산은 서버. 저장 시 해당 계정 오버라이드 전삭제 후 재삽입 |
 | PERM-05 | 오류 처리 | 자기 자신의 `ADMIN_ACCOUNT_WRITE`·`ADMIN_PERMISSION_WRITE` 회수 거부 · 마지막 보유자 회수 거부 → 사유 표시 |
-| PERM-06 | 역할별 기본 권한 조회 | 권한 50개 × 기본 세트 7개 표. 기본 세트에 포함된 칸만 표시하고, 리더십 파생 권한은 그룹리더 열에 `자동`으로 표시. **조회 전용**, 계정별 예외는 보여 주지 않음 |
+| PERM-06 | 역할별 기본 권한 조회 | 권한 52개 × 기본 세트 7개 표. 기본 세트에 포함된 칸만 표시하고, 리더십 파생 권한은 그룹리더 열에 `자동`으로 표시. **조회 전용**, 계정별 예외는 보여 주지 않음 |
 
 **접근**: `ADMIN_PERMISSION_WRITE` 보유자 (기본 세트에서는 `(MASTER, 서비스운영팀)`)
 
@@ -362,33 +363,35 @@ API는 하나다: `PATCH /api/v1/admin/accounts/{id}/password`(ADMIN-06). 경로
 - 진행 예정 반기만 모든 설정을 고치고 지울 수 있다. 진행 반기는 명단(병행 정보 추가, 스터디에 참여하는 수료 기수 추가)과 휴강 주차만 고치고, 나머지 설정(반기 이름·상반기·하반기, 기수, 기간, 1주차 시작일, ADV 팀장 입력 시작 주차, 점수 규칙 버전)은 고칠 수 없다. 진행 예정이 아닌 반기를 고치면 서버가 409 `SEASON_NOT_DRAFT`로 막는다(2026-11-20 정리, 백엔드 ATT-04). 종료 반기는 서비스운영팀장(MASTER)을 포함해 모든 계정이 조회만 하고, 서버도 409 `SEMESTER_LOCKED`로 막는다(2026-11-13 변경. 이전에는 진행 반기도 조회만 했다).
 - 반기 삭제는 행을 지우지 않는다(soft delete, `cohorts.deleted_at`). 지운 반기는 목록·조회·중복 검사에서 빠진다.
 - 활성화는 진행 반기를 자동으로 종료하지 않는다. 진행 반기가 있으면 409 `ACTIVE_SEMESTER_EXISTS`이고, 종료 점검(백엔드 ATT-10) → 종료(ATT-11)를 먼저 한다. 화면은 활성화 버튼 하나로 세 API를 차례로 부른다(백엔드 ATT-05, 2026-11-13).
-- 종료 점검은 진행 반기의 마지막 주차가 마감됐는지와 막는 항목(승인 대기·미해결 반려·필수 제출 누락)을 본다. 임시 API는 제출 승인 상태가 없어 마지막 주차(16주차) 마감만 본다. 반기 관리 화면에는 주차 마감 버튼이 없고, 주차 상태는 기존 주차 상태 변경 API(`PATCH /api/v1/semesters/:semester/weeks/:weekNum`)로 바꾼다.
+- 종료 점검은 진행 반기의 마지막 주차가 마감됐는지와 막는 항목(승인 대기·미해결 반려·필수 제출 누락)을 본다. 임시 API는 제출 승인 상태가 없어 마지막 주차가 끝났는지만 본다. 주차 마감은 날짜로만 판정한다(주차 종료일 다음 날부터 마감, 백엔드 ATT-08). 반기 관리 화면에는 주차 마감 버튼이 없다.
 - 진행 반기를 종료하면 맡은 그룹 연결을 비우고, 시작 전·진행 중인 그룹을 맡지 않은 HOST 계정을 지운다(진행 예정 반기 팀장으로 미리 지정된 계정은 남는다). 팀·출결 기록은 남는다.
-- 반기 관리와 모든 출결 화면의 반기 선택은 같은 반기 목록(`GET /api/v1/semesters`, 진행·종료 반기 전체)을 쓴다. 반기 관리만 `includePreparing=true`로 진행 예정 반기도 받는다. 출결 기록이 없는 반기도 보인다.
+- 반기 관리는 반기 목록(백엔드 ATT-01, `GET .../seasons`)으로 진행 예정·진행·종료 반기를 모두 받는다. 출결 화면의 반기 선택은 출결 메타 API(`GET /api/v1/attendance/meta`)를 쓴다. 출결 기록이 없는 반기도 보인다.
 - 출결 화면(BASE·ADV·스터디 출결 관리)의 주차는 반기 관리의 1주차 시작일·휴강과 따로 관리한다. 출결 화면은 주차 API(`GET /api/v1/semesters/:semester/weeks`)의 값만 쓰고, 반기 일정을 저장해도 그 값은 바뀌지 않는다(2026-11-06 결정). 실제 주차 목록은 백엔드 API로 받는다.
 
-**임시 API 계약 (백엔드 명세 ATT-01~05·08~12·18·19·21·22·82·83 그대로, 2026-11-20)**
+**임시 API 계약 (백엔드 명세 ATT-01~12·18·19·21·22·82·83 기준, 2026-12-20)**
 
-경로 앞의 `...`는 `/api/v1/admin/attendance`다. 성공 응답은 `{ status, data }`로 감싸고, 필드는 snake_case다. 출결 화면은 아직 옛 반기 API(`GET /api/v1/semesters`, `GET /api/v1/semesters/:semester/weeks`)를 쓴다.
+경로 앞의 `...`는 `/api/v1/admin/attendance`다. 성공 응답은 `{ status, data }`로 감싸고, 필드는 snake_case다. 출결 화면은 아직 옛 주차 조회 API(`GET /api/v1/semesters/:semester/weeks`)를 쓴다. 명세 주차(ATT-08)로 옮기는 일은 #293에서 한다.
 
 | 메서드 · 경로 | 요청 | 응답 | 오류 |
 | --- | --- | --- | --- |
 | `GET /api/v1/admin/attendance/seasons` (ATT-01) | — | `{ status, data: [{ id, name, year, half, status(DRAFT·ACTIVE·ARCHIVED), base_term, adv_term, start_date, end_date, is_editable }] }`. 진행 예정 → 진행 → 종료, 최근 반기부터 | — |
+| `GET .../seasons/current` (ATT-06) | — | `{ season, state, period_type, current_week, next_week }`. `state`는 `NO_ACTIVE_SEASON` · `BEFORE_SEASON` · `IN_WEEK` · `BETWEEN_PERIODS` · `AFTER_SEASON`. 진행 반기가 없어도 200 | — |
+| `GET .../seasons/:seasonId/term-options` (ATT-07) | — | `[{ term, count, season_roles, role_counts }]`. 기수 내림차순, 등록 취소한 줄은 세지 않음 | 404 `SEASON_NOT_FOUND` |
 | `GET .../seasons/:seasonId` (ATT-02) | — | 반기 상세: 기본값, 활동별 1주차 시작일(`*_start_on`), `first_weeks`, `adv_leader_entry_from_week`, `score_rule_set`, `periods`, `void_weeks`, `roster_summary` | 404 `SEASON_NOT_FOUND` |
 | `GET .../seasons/:seasonId/weeks` (ATT-08) | — | 공통 주차 `[{ week_id, week_no, period_type, period_week_no, start_date, end_date, is_void, is_current, is_closed, activity_week_nos, ... }]` | 404 |
 | `POST .../seasons/preview` (ATT-82) | ATT-03 본문에서 `score_rule_set_id`를 뺀 것 | 저장하지 않은 주차·자동 명단(`roster_members`)·중복 여부(`conflicts`) | 400 `INVALID_INPUT_VALUE` · `SEASON_PERIOD_OVERLAP` · `SEASON_VOID_WEEK_LIMIT_EXCEEDED` |
-| `POST .../seasons` (ATT-03) | `{ name, half, base_term, adv_term, score_rule_set_id, periods[2](월요일 시작·일요일 끝), base_start_on, adv_start_on, vacation_study_start_on, semester_study_start_on, void_week_nos(최대 2) }` | 201. DRAFT 반기. 명단은 BASE·ADV 기수의 활동 중 회원으로 서버가 만든다. ADV 팀장 입력 시작 주차는 ADV 4주차 | 400 위와 같음, 409 `DUPLICATE_ACTIVITY_SEASON` · `DUPLICATE_BASE_TERM`, 404 `SCORE_RULE_SET_NOT_FOUND` |
+| `POST .../seasons` (ATT-03) | `{ name, half, base_term, adv_term, score_rule_set_id, periods[2](월요일 시작·일요일 끝), base_start_on, adv_start_on, vacation_study_start_on, semester_study_start_on, void_week_nos }` | 201. DRAFT 반기. 응답에 `adv_leader_entry_from_week_no`와 `adv_leader_entry_from_week`를 담는다. 명단은 BASE·ADV 기수의 활동 중 회원으로 서버가 만든다. ADV 팀장 입력 시작 주차는 ADV 4주차 | 400 위와 같음, 409 `DUPLICATE_ACTIVITY_SEASON` · `DUPLICATE_BASE_TERM`, 404 `SCORE_RULE_SET_NOT_FOUND` |
 | `PATCH .../seasons/:seasonId` (ATT-04) | 보낸 칸만 바꿈: `name`, `half`, `*_start_on`, `adv_leader_entry_from_week_id`(null이면 닫음), `score_rule_set_id`, `periods`. 기수는 받지 않음 | ATT-02 모양에서 `void_weeks`를 뺀 것. 기간을 바꾸면 같은 달력 주의 주차 id·휴강을 그대로 둔다 | 409 `SEASON_NOT_DRAFT` · `SEASON_ADV_ENTRY_WEEK_CHANGED` · `SEASON_WEEK_IN_USE`, 400 `INVALID_INPUT_VALUE` |
 | `DELETE .../seasons/:seasonId` (ATT-83) | — | `{ status: 200, data: null }`. 기간·주차·명단·그룹을 함께 지운다 | 409 `SEASON_NOT_DELETABLE`(진행 예정이 아니거나 출결 기록이 있음) |
-| `PATCH .../seasons/:seasonId/activate` (ATT-05) | 본문 없음 | `{ id, name, year, half, status: ACTIVE, is_editable: false }` | 409 `ACTIVE_SEASON_EXISTS` · `SEASON_NOT_DRAFT` |
-| `GET .../seasons/:seasonId/archive-readiness` (ATT-10) | `period_id`(선택) | `{ season_id, season_status, season_block_reason, can_archive, last_week, blocking_items, warnings, ... }`. 임시 API는 마지막 주차가 끝났는지만 본다 | 404 |
+| `PATCH .../seasons/:seasonId/activate` (ATT-05) | 본문 없음 | `{ id, name, year, half, status: ACTIVE, is_editable: false }` | 409 `ACTIVE_SEASON_EXISTS`(`data`에 `active_season_id`, `active_season_name`) · `SEASON_NOT_DRAFT` |
+| `GET .../seasons/:seasonId/archive-readiness` (ATT-10) | `period_id`(선택) | `{ season_id, season_status, season_block_reason, can_archive, last_week, period, blocker_counts, blocking_items, newbie_study_missing }`. `newbie_study_missing`은 방학 스터디에 하나도 속하지 않은 신입(종료를 막지 않는 경고, 학기 기간 점검이면 빈 배열). 임시 API는 막는 항목으로 마지막 주차가 끝났는지만 본다 | 404 |
 | `PATCH .../seasons/:seasonId/archive` (ATT-11) | `{ confirm: true }` | `{ id, name, status: ARCHIVED, ... }`. 맡은 그룹이 없어진 HOST 계정을 지운다 | 409 `SEASON_NOT_FINISHED` · `SEASON_ARCHIVED` · `SEASON_NOT_ACTIVE` |
-| `PATCH .../weeks/:weekId/void?dry_run=` (ATT-09) | `{ is_void }` | `{ week_id, is_void, changed, dry_run, impact }`. 반기 전체 2주까지 | 400 `SEASON_VOID_WEEK_LIMIT_EXCEEDED`, 409 `SEASON_ARCHIVED` |
+| `PATCH .../weeks/:weekId/void?dry_run=` (ATT-09) | `{ is_void }` | `{ week_id, is_void, changed, dry_run, impact }`. 명세는 반기 전체 2주까지이고, 임시 API는 운영 기준(중간·기말 2주씩)에 따라 4주까지 받는다 | 400 `SEASON_VOID_WEEK_LIMIT_EXCEEDED`, 409 `SEASON_ARCHIVED` · `SEASON_WEEK_IN_USE`(방학 스터디 기간 주차이고 그 주 이후에 멘멘 제출·기록이 있음, `dry_run`도 막음) |
 | `GET .../score-rule-sets` (ATT-12, 협의 중) | — | `{ rule_sets: [{ id, name, ... }] }` | — |
 | `GET .../seasons/:seasonId/enrollments` (ATT-18, 협의 중) | `term`, `season_role`, `track`, `keyword`, `include_cancelled` | `{ summary, total_count, enrollments: [{ enrollment_id, member_id, ..., parallel_track, version }] }` | 400 `INVALID_PARAMETER_TYPE` |
-| `POST .../seasons/:seasonId/enrollments` (ATT-19, 협의 중) | `{ member_id, season_role, ... }` | 201. 등록 취소한 회원이면 다시 살린다(`is_rejoined`) | 409 `DUPLICATE_ENROLLMENT` · `MEMBER_WITHDRAWN` · `SEASON_ARCHIVED`, 404 `MEMBER_NOT_FOUND` |
-| `PATCH .../enrollments/:enrollmentId` (ATT-21, 협의 중) | `{ version, season_role?, parallel_track?, menmen_joined?, chinba_joined?, note? }` | 바꾼 명단 줄(`version` + 1) | 409 `OPTIMISTIC_LOCK_CONFLICT` · `ENROLLMENT_IN_USE` |
-| `DELETE .../enrollments/:enrollmentId?version=` (ATT-22, 협의 중) | — | `{ status: 200, data: null }` | 409 `ENROLLMENT_IN_USE`(출결 기록 있음) · `OPTIMISTIC_LOCK_CONFLICT`, 400 `MISSING_PARAMETER` |
+| `POST .../seasons/:seasonId/enrollments` (ATT-19, 협의 중) | `{ enrollments: [{ member_id, season_role, menmen_joined?, parallel_track?, note? }] }`. 여러 명을 한 번에 보내고, 한 명이라도 실패하면 아무도 넣지 않는다 | 201. `{ enrollments: [...] }`. 등록 취소한 회원이면 다시 살린다(`is_rejoined`) | 404 `MEMBER_NOT_FOUND`, 409 `MEMBER_WITHDRAWN` · `MEMBER_EXPELLED` · `DUPLICATE_ENROLLMENT`(이 넷은 `data.member_ids`에 걸린 회원), 409 `SEASON_ARCHIVED`, 400 `INVALID_INPUT_VALUE`(빈 배열, 같은 회원 중복) |
+| `PATCH .../enrollments/:enrollmentId` (ATT-21, 협의 중) | `{ version, season_role?, parallel_track?, menmen_joined?, note? }` | 바꾼 명단 줄(`version` + 1) | 409 `OPTIMISTIC_LOCK_CONFLICT` · `ENROLLMENT_IN_USE` |
+| `DELETE .../enrollments/:enrollmentId` (ATT-22, 협의 중) | `{ version }` | `{ status: 200, data: null }` | 409 `ENROLLMENT_IN_USE`(출결 기록 있음) · `OPTIMISTIC_LOCK_CONFLICT`, 400 `INVALID_INPUT_VALUE`(`version` 없음) |
 
 > 날짜는 모두 `YYYY-MM-DD`다. 쓰기 API는 감사 로그에 `SEMESTER_CREATE`(적용) · `SEMESTER_ARCHIVE`(종료) · `SEMESTER_ACTIVATE`(활성화) · `SEMESTER_SCHEDULE_SET` · `SEMESTER_MEMBERS_SET` · `SEMESTER_DELETE`로 남는다.
 > 무효 주차의 변경 이력 표시(WBS SYS-SEM RULE-02)는 2026-11-05 기준 화면에 없다.
@@ -402,7 +405,7 @@ API는 하나다: `PATCH /api/v1/admin/accounts/{id}/password`(ADMIN-06). 경로
 | API | 내용 | 사용 화면 |
 | --- | --- | --- |
 | `GET /admin/accounts/me` | 유효 permission 목록 포함 → 프론트 게이팅 근거 | 전 화면 |
-| `Permission.values()` 엔드포인트 | 50개 전체 목록 | SYS-PERM |
+| `Permission.values()` 엔드포인트 | 52개 전체 목록 | SYS-PERM |
 | 권한 커스텀 API | 최종 집합 PUT, 서버 diff | SYS-PERM |
 | 기본 세트 조회 **(협의 필요, `SYS-A-7`)** | 기본 세트 7개의 권한 목록 (`DefaultPermissions` 기준). 백엔드와 합의하기 전까지 확정된 API가 아니다 | SYS-PERM (PERM-06) |
 | `AdminAccountResponse` · `AdminMeResponse` 확장 | 리더십 행 기준 소속 표시 | SYS-ACC |

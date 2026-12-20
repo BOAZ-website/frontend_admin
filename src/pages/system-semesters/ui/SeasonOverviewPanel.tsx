@@ -57,6 +57,10 @@ interface SeasonOverviewPanelProps {
   onRemove?: () => void;
   /** 패널 제목 자리(SplitView titleSlotRef). 진행 예정 반기는 여기에 이름을 고치는 제목을 그린다. */
   titleSlot?: HTMLElement | null;
+  /** 반기 설정 권한(SEASON_CONFIG_WRITE). 없으면 일정, 휴강을 보기만 한다. */
+  canConfig: boolean;
+  /** 명단 권한(ATTENDANCE_ROSTER_WRITE). 없으면 명단 편집, 명단 추가를 숨긴다. */
+  canWriteRoster: boolean;
 }
 
 /** 페이지가 포커스를 가질 때(확인 창을 닫은 뒤 되찾은 때 포함) 다음 차례에 풀린다. */
@@ -543,6 +547,7 @@ function SettingsForm({ view, season }: SettingsFormProps) {
                         </span>
                         <SelectDropdown
                           ariaLabel={`${trackLabel} 활동 요일`}
+                          disabled={view.isScheduleReadOnly}
                           value={dayOfWeek}
                           options={WEEKDAY_OPTIONS}
                           buttonClassName="h-10 w-16 text-left"
@@ -609,12 +614,17 @@ function SettingsForm({ view, season }: SettingsFormProps) {
                 weeks={commonWeeksOfForm(form)}
                 voidDates={view.voidDates}
                 rows={activityRowsOf(calendarMarksOf(form, basics.baseWeekdays))}
-                onChange={(dates, week) => {
-                  view.handleChangeVoidDates(dates);
-                  // 날짜 칸에서 휴강 칸으로 옮겨 왔으면 날짜 표시를 지우고 누른 주의 달을 보인다.
-                  setFocusedField(null);
-                  setVoidJumpDate(week.startDate);
-                }}
+                // 설정 권한이 없으면 휴강 칸을 끈다(누를 수 없게 보인다).
+                onChange={
+                  view.isScheduleReadOnly
+                    ? undefined
+                    : (dates, week) => {
+                        view.handleChangeVoidDates(dates);
+                        // 날짜 칸에서 휴강 칸으로 옮겨 왔으면 날짜 표시를 지우고 누른 주의 달을 보인다.
+                        setFocusedField(null);
+                        setVoidJumpDate(week.startDate);
+                      }
+                }
                 isBusy={view.pending !== null}
                 listClassName="grid-cols-[repeat(auto-fill,2.5rem)] gap-1"
                 chipClassName="h-8 text-sm"
@@ -635,6 +645,7 @@ function SettingsForm({ view, season }: SettingsFormProps) {
                   </span>
                   <SelectDropdown
                     ariaLabel="ADV 출결 제출 시작 주차"
+                    disabled={view.isScheduleReadOnly}
                     value={String(basics.advLeaderEntryWeekNo ?? ENTRY_CLOSED)}
                     options={[
                       ...view.advEntryWeekOptions.map((week) => ({
@@ -658,6 +669,7 @@ function SettingsForm({ view, season }: SettingsFormProps) {
                   </span>
                   <SelectDropdown
                     ariaLabel="점수 규칙 버전"
+                    disabled={view.isScheduleReadOnly}
                     value={String(basics.scoreRuleSetId ?? '')}
                     options={(ruleSets.data ?? []).map((rule) => ({
                       value: String(rule.id),

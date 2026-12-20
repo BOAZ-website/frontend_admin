@@ -4,12 +4,15 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  /** 실패 응답의 data. 대부분 null이고, 일부 오류만 값을 담는다(ATT-05 진행 반기, ATT-19 member_ids). */
+  readonly data: unknown;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, data: unknown = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.data = data;
   }
 }
 

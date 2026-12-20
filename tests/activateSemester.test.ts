@@ -13,6 +13,7 @@ const READY: SeasonArchiveReadiness = {
   canArchive: true,
   lastWeek: { weekNo: 27, isClosed: true },
   blockingItems: [],
+  newbieStudyMissing: [],
 };
 
 const seasonOf = (name: string, status: Season['status']): Season => ({
@@ -120,4 +121,42 @@ test('종료한 뒤 활성화만 실패하면 다시 누르라고 알리고, 반
 
 test('종료할 수 있으면 막힘 문구가 없다', () => {
   assert.equal(archiveBlockMessage('26-2', '27-1', READY), null);
+});
+
+test('방학 스터디에 들지 않은 신입이 있으면 이름을 보여 묻고, 취소하면 종료·활성화를 부르지 않는다', async () => {
+  const warned: SeasonArchiveReadiness = {
+    ...READY,
+    newbieStudyMissing: [
+      { name: '홍길동', term: 27 },
+      { name: '김민수98', term: 27 },
+    ],
+  };
+  const asked: string[] = [];
+  // 첫 확인(활성화할까요?)은 확인, 신입 경고는 취소.
+  globalThis.window = {
+    confirm: (message: string) => {
+      asked.push(message);
+      return asked.length === 1;
+    },
+    alert: (message: string) => alerts.push(message),
+  } as unknown as Window & typeof globalThis;
+
+  const isChanged = await confirmAndActivate(NEXT, CURRENT, actionsWith(warned));
+
+  assert.equal(isChanged, false);
+  assert.deepEqual(calls, ['check:26-2']);
+  assert.match(asked[1], /신입이 2명/);
+  assert.match(asked[1], /- 27기 김민수98/);
+});
+
+test('신입 경고에서 확인하면 그대로 종료하고 활성화한다', async () => {
+  const warned: SeasonArchiveReadiness = {
+    ...READY,
+    newbieStudyMissing: [{ name: '홍길동', term: 27 }],
+  };
+
+  const isChanged = await confirmAndActivate(NEXT, CURRENT, actionsWith(warned));
+
+  assert.equal(isChanged, true);
+  assert.deepEqual(calls, ['check:26-2', 'archive:26-2', 'activate:27-1']);
 });

@@ -26,7 +26,7 @@ export async function readRequestBody(request: Request): Promise<unknown> {
 
 type RunMockRequest = (method: HttpMethod, path: string, body: unknown) => Promise<unknown>;
 
-/** MSW 핸들러 본문. `run`은 mockRequest(browser.ts가 넘김). 임시 DB(WASM)를 Node 테스트에서 불러오지 않으려고 직접 가져오지 않는다. 임시 API 결과를 JSON(없으면 204)으로, 오류를 `{ error_code, message }`로 돌려준다. */
+/** MSW 핸들러 본문. `run`은 mockRequest(browser.ts가 넘김). 임시 DB(WASM)를 Node 테스트에서 불러오지 않으려고 직접 가져오지 않는다. 임시 API 결과를 JSON(없으면 204)으로, 오류를 `{ status, data, error_code, message }`로 돌려준다(백엔드 공통 오류 형식). */
 export async function handleMockRequest(request: Request, run: RunMockRequest): Promise<Response> {
   try {
     if (!isHttpMethod(request.method)) {
@@ -40,7 +40,7 @@ export async function handleMockRequest(request: Request, run: RunMockRequest): 
   } catch (error) {
     if (error instanceof ApiError) {
       return HttpResponse.json(
-        { error_code: error.code, message: error.message },
+        { status: error.status, data: error.data, error_code: error.code, message: error.message },
         { status: error.status },
       );
     }
@@ -49,7 +49,12 @@ export async function handleMockRequest(request: Request, run: RunMockRequest): 
       error instanceof Error ? `${error.name}: ${error.message}` : String(error),
     );
     return HttpResponse.json(
-      { error_code: 'INTERNAL_SERVER_ERROR', message: '임시 API 요청을 처리하지 못했습니다.' },
+      {
+        status: 500,
+        data: null,
+        error_code: 'INTERNAL_SERVER_ERROR',
+        message: '임시 API 요청을 처리하지 못했습니다.',
+      },
       { status: 500 },
     );
   }

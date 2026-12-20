@@ -29,7 +29,7 @@ import {
   type TrackType,
 } from '../model/types';
 import { useEvaluationData } from '../model/useEvaluationData';
-import { useMyPermission } from '../model/useMyPermission';
+import { useMyPermission } from '@/entities/admin-account/model/useMyPermission';
 import { ApplicantReviewDetail, type ReviewDetailTab } from './ApplicantReviewDetail';
 import { ApplicantsOverview } from './ApplicantsOverview';
 import { MemberRegistrationList } from './MemberRegistrationList';

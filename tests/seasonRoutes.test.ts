@@ -186,6 +186,7 @@ test('ATT-03: 확정하면 DRAFT 반기와 BASE·ADV 기수 활동 회원 명단
   assert.equal(created.status, 'DRAFT');
   assert.equal(created.void_weeks[0].week_no, 7);
   assert.equal(created.adv_leader_entry_from_week?.week_no, created.first_weeks.adv.week_no + 3);
+  assert.equal(created.adv_leader_entry_from_week_no, 4);
   const roster = enrollmentsOf(created.id);
   const activeCount = queryAll<{ n: number }>(
     db,
@@ -373,6 +374,53 @@ test('ATT-09: 휴강은 반기 전체 4주까지이고, dry_run은 저장하지 
   );
 });
 
+test('ATT-09: 방학 스터디 기간 주차는 그 주 이후에 멘멘 제출이 있으면 휴강을 바꿀 수 없다(409 SEASON_WEEK_IN_USE)', async () => {
+  const { data, call, weeksOf, db } = await setup();
+  const [studyStart] = queryAll<{ vacation_study_start_on: string }>(
+    db,
+    'SELECT vacation_study_start_on FROM activity_season WHERE id = 27',
+  ).map((row) => row.vacation_study_start_on);
+  const vacation = weeksOf(27).filter(
+    (week) => week.period_type === 'VACATION' && !week.is_void && week.end_date >= studyStart,
+  );
+  assert.ok(vacation.length >= 3);
+  const [early, submitted, late] = vacation;
+  const [period] = queryAll<{ id: number }>(
+    db,
+    "SELECT id FROM season_period WHERE activity_season_id = 27 AND period_type = 'VACATION'",
+  );
+  execute(
+    db,
+    `INSERT INTO activity_group (id, activity_season_id, season_period_id, group_type, study_kind, name, track)
+     VALUES (9002, 27, ?, 'STUDY', 'MENMEN', '시험용 멘멘', 'ANALYSIS')`,
+    [period.id],
+  );
+  execute(
+    db,
+    "INSERT INTO attendance_submission (group_id, week_id, round_no, status, submitted_at) VALUES (9002, ?, 1, 'PENDING', '2026-08-01')",
+    [submitted.week_id],
+  );
+
+  // 제출이 있는 주와 그 앞 주는 막고, 미리보기(dry_run)도 같이 막는다.
+  for (const week of [early, submitted]) {
+    expectApiError(
+      () => call('PATCH', `${BASE}/weeks/${week.week_id}/void`, { is_void: true }),
+      409,
+      'SEASON_WEEK_IN_USE',
+    );
+  }
+  expectApiError(
+    () => call('PATCH', `${BASE}/weeks/${early.week_id}/void?dry_run=true`, { is_void: true }),
+    409,
+    'SEASON_WEEK_IN_USE',
+  );
+  // 제출보다 뒤 주와 학기 주는 바꿀 수 있다.
+  data('PATCH', `${BASE}/weeks/${late.week_id}/void`, { is_void: true });
+  const semester = weeksOf(27).find((week) => week.period_type === 'SEMESTER' && !week.is_void);
+  assert.ok(semester);
+  data('PATCH', `${BASE}/weeks/${semester.week_id}/void?dry_run=true`, { is_void: true });
+});
+
 test('ATT-08: BASE·ADV 주차 번호는 휴강 주를 건너뛰고, 스터디는 휴강 없이 그 주도 센다', async () => {
   const { weeksOf } = await setup();
   const weeks = weeksOf(27);
@@ -390,6 +438,145 @@ test('ATT-08: BASE·ADV 주차 번호는 휴강 주를 건너뛰고, 스터디�
   assert.equal(byNo(13).activity_week_nos.base, 12);
   // 방학 스터디는 학기 주에 번호가 없다.
   assert.equal(byNo(13).activity_week_nos.vacation_study, null);
+});
+
+interface CurrentSeason {
+  season: { season_id: number; name: string; status: string } | null;
+  state: string;
+  period_type: string | null;
+  current_week: { week_no: number; start_date: string; activity_week_nos: object } | null;
+  next_week: { week_no: number; start_date: string } | null;
+}
+
+test('ATT-06: 오늘이 든 주차, 기간 사이면 다음 주차, 진행 반기가 없으면 NO_ACTIVE_SEASON', async () => {
+  const { db, data } = await setup();
+  const current = () => data<CurrentSeason>('GET', `${BASE}/seasons/current`);
+
+  // 2026-12-01(고정 시각)은 26-2 학기 주차 안이다.
+  const inWeek = current();
+  assert.equal(inWeek.state, 'IN_WEEK');
+  assert.deepEqual(inWeek.season, { season_id: 27, name: '26-2', status: 'ACTIVE' });
+  assert.equal(inWeek.period_type, 'SEMESTER');
+  assert.equal(inWeek.current_week?.start_date, '2026-11-30');
+  assert.equal(inWeek.next_week, null);
+  assert.ok(!('activity_week_no' in (inWeek.current_week ?? {})));
+
+  // 방학(~08-23)과 학기(08-31~) 사이 주는 지금 주차 없이 다음 주차(학기 첫 주)를 준다.
+  mock.timers.setTime(new Date('2026-08-26T12:00:00+09:00').getTime());
+  const between = current();
+  assert.equal(between.state, 'BETWEEN_PERIODS');
+  assert.equal(between.current_week, null);
+  assert.equal(between.next_week?.start_date, '2026-08-31');
+
+  mock.timers.setTime(new Date('2027-01-10T12:00:00+09:00').getTime());
+  assert.equal(current().state, 'AFTER_SEASON');
+  mock.timers.setTime(new Date('2026-12-01T12:00:00+09:00').getTime());
+
+  execute(db, "UPDATE activity_season SET status = 'ARCHIVED' WHERE id = 27");
+  assert.deepEqual(current(), {
+    season: null,
+    state: 'NO_ACTIVE_SEASON',
+    period_type: null,
+    current_week: null,
+    next_week: null,
+  });
+});
+
+test('ATT-07: 반기 명단의 기수별 인원은 기수 내림차순이고 취소한 등록은 빼고 센다. 없는 반기는 404', async () => {
+  const { call, data, enrollmentsOf } = await setup();
+  type TermOption = {
+    term: number;
+    count: number;
+    season_roles: string[];
+    role_counts: { season_role: string; count: number }[];
+  };
+  const optionsOf = () => data<TermOption[]>('GET', `${BASE}/seasons/27/term-options`);
+
+  const options = optionsOf();
+  const terms = options.map((option) => option.term);
+  assert.deepEqual(
+    terms,
+    [...terms].sort((a, b) => b - a),
+  );
+  const rows = enrollmentsOf(27);
+  assert.equal(
+    options.reduce((sum, option) => sum + option.count, 0),
+    rows.length,
+  );
+  const top = options[0];
+  assert.deepEqual(
+    top.season_roles,
+    top.role_counts.map((item) => item.season_role),
+  );
+
+  const target = rows.find((row) => row.term === top.term)!;
+  data('DELETE', `${BASE}/enrollments/${target.enrollment_id}`, { version: target.version });
+  assert.equal(optionsOf().find((option) => option.term === top.term)?.count ?? 0, top.count - 1);
+
+  expectApiError(() => call('GET', `${BASE}/seasons/999/term-options`), 404, 'SEASON_NOT_FOUND');
+});
+
+test('ATT-10: 방학 스터디에 하나도 속하지 않은 신입(BASE)을 경고로 주고, 종료 가능 여부에는 영향이 없다', async () => {
+  const { db, data, create } = await setup();
+  const readiness = () => data<ArchiveReadiness>('GET', `${BASE}/seasons/27/archive-readiness`);
+  const before = readiness();
+  assert.ok(!('warnings' in before));
+  const missing = before.newbie_study_missing;
+  assert.ok(missing.every((member) => typeof member.menmen_joined === 'boolean'));
+  // 기대값은 DB에서 직접 센다: 26-2 BASE 등록 중 방학 스터디 소속이 없는 사람.
+  const expected = queryAll<{ id: number }>(
+    db,
+    `SELECT e.id FROM member_enrollment e JOIN users u ON u.id = e.member_id
+      WHERE e.activity_season_id = 27 AND e.deleted_at IS NULL AND e.season_role = 'BASE'
+        AND u.club_status NOT IN ('WITHDRAWN', 'EXPELLED')
+        AND e.id NOT IN (SELECT m.enrollment_id FROM group_membership m
+                           JOIN activity_group g ON g.id = m.group_id
+                           JOIN season_period p ON p.id = g.season_period_id
+                          WHERE g.group_type = 'STUDY' AND g.deleted_at IS NULL
+                            AND p.period_type = 'VACATION')`,
+  ).map((row) => row.id);
+  assert.deepEqual(missing.map((m) => m.enrollment_id).sort(), expected.sort());
+
+  assert.ok(missing.length > 0);
+
+  // 한 명을 방학 일반 스터디에 넣으면 경고에서 빠지고, 종료 가능 여부는 그대로다.
+  const vacation = queryAll<{ id: number }>(
+    db,
+    "SELECT id FROM season_period WHERE activity_season_id = 27 AND period_type = 'VACATION'",
+  )[0];
+  execute(
+    db,
+    `INSERT INTO activity_group (id, activity_season_id, season_period_id, group_type, study_kind, name)
+     VALUES (9001, 27, ?, 'STUDY', 'GENERAL', '시험용 방학 스터디')`,
+    [vacation.id],
+  );
+  execute(db, 'INSERT INTO group_membership (group_id, enrollment_id) VALUES (9001, ?)', [
+    missing[0].enrollment_id,
+  ]);
+  const after = readiness();
+  assert.equal(after.newbie_study_missing.length, missing.length - 1);
+  assert.equal(after.can_archive, before.can_archive);
+
+  // 기간 점검: 방학이면 같은 목록, 학기면 비운다.
+  const periodOf = (type: string) =>
+    queryAll<{ id: number }>(
+      db,
+      'SELECT id FROM season_period WHERE activity_season_id = 27 AND period_type = ?',
+      [type],
+    )[0].id;
+  const byPeriod = (type: string) =>
+    data<ArchiveReadiness>(
+      'GET',
+      `${BASE}/seasons/27/archive-readiness?period_id=${periodOf(type)}`,
+    ).newbie_study_missing.length;
+  assert.equal(byPeriod('VACATION'), after.newbie_study_missing.length);
+  assert.equal(byPeriod('SEMESTER'), 0);
+
+  // 진행 예정 반기는 방학 스터디가 없어도 목록을 비운다(DRAFT·ARCHIVED는 목록 비움).
+  const { id: draftId } = create();
+  const draft = data<ArchiveReadiness>('GET', `${BASE}/seasons/${draftId}/archive-readiness`);
+  assert.equal(draft.season_block_reason, 'SEASON_NOT_ACTIVE');
+  assert.deepEqual(draft.newbie_study_missing, []);
 });
 
 test('ATT-10·11·05: 마지막 주차가 끝나야 종료할 수 있고, 진행 반기가 없어야 활성화된다', async () => {
@@ -455,7 +642,7 @@ test('ATT-83: 점수 규칙이 term으로 가리키는 진행 예정 반기도 �
   assert.equal(queryAll(db, "SELECT 1 FROM score_rules WHERE id = 'rule-next'").length, 1);
 });
 
-test('ATT-18·19·21·22: 명단 추가·병행 수정·취소는 행마다 하고, version이 다르면 409', async () => {
+test('ATT-18·19·21·22: 명단 추가는 여러 명을 한 번에(하나라도 실패하면 아무도 안 넣음), 병행 수정·취소는 행마다 하고 version이 다르면 409', async () => {
   const { data, call, enrollmentsOf, db } = await setup();
   const roster = enrollmentsOf(27);
   // 26-2 명단에 없는 탈동 회원.
@@ -477,31 +664,63 @@ test('ATT-18·19·21·22: 명단 추가·병행 수정·취소는 행마다 하�
   assert.ok(target);
 
   // 수료 회원을 스터디 참여로 더한다.
-  const added = data<{ enrollment_id: number; season_role: string; is_rejoined: boolean }>(
-    'POST',
-    `${BASE}/seasons/27/enrollments`,
-    { member_id: completed, season_role: 'COMPLETED' },
-  );
+  type Added = { enrollment_id: number; season_role: string; is_rejoined: boolean };
+  const enroll = (...enrollments: { member_id: string; season_role: string }[]) =>
+    call('POST', `${BASE}/seasons/27/enrollments`, { enrollments });
+  const {
+    enrollments: [added],
+  } = data<{ enrollments: Added[] }>('POST', `${BASE}/seasons/27/enrollments`, {
+    enrollments: [{ member_id: completed, season_role: 'COMPLETED' }],
+  });
   assert.equal(added.season_role, 'COMPLETED');
   assert.equal(added.is_rejoined, false);
   expectApiError(
-    () =>
-      call('POST', `${BASE}/seasons/27/enrollments`, {
-        member_id: completed,
-        season_role: 'COMPLETED',
-      }),
+    () => enroll({ member_id: completed, season_role: 'COMPLETED' }),
     409,
     'DUPLICATE_ENROLLMENT',
   );
   expectApiError(
-    () =>
-      call('POST', `${BASE}/seasons/27/enrollments`, {
-        member_id: withdrawn,
-        season_role: 'ADV',
-      }),
+    () => enroll({ member_id: withdrawn, season_role: 'ADV' }),
     409,
     'MEMBER_WITHDRAWN',
   );
+  expectApiError(
+    () => call('POST', `${BASE}/seasons/27/enrollments`, { enrollments: [] }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+  expectApiError(
+    () =>
+      enroll(
+        { member_id: completed, season_role: 'COMPLETED' },
+        { member_id: completed, season_role: 'COMPLETED' },
+      ),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+
+  // 한 명이라도 걸리면 아무도 넣지 않고, 먼저 걸린 오류(없는 회원)와 그 회원들을 data.member_ids로 준다.
+  const fresh = 'u_test_fresh';
+  execute(
+    db,
+    "INSERT INTO users (id, name, term, track, club_status) VALUES (?, '이신규', 24, 'ANALYSIS', 'COMPLETED')",
+    [fresh],
+  );
+  const sizeBefore = enrollmentsOf(27).length;
+  try {
+    enroll(
+      { member_id: fresh, season_role: 'COMPLETED' },
+      { member_id: 'u_none_2', season_role: 'COMPLETED' },
+      { member_id: withdrawn, season_role: 'COMPLETED' },
+      { member_id: 'u_none_1', season_role: 'COMPLETED' },
+    );
+    assert.fail('실패해야 한다');
+  } catch (error) {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.code, 'MEMBER_NOT_FOUND');
+    assert.deepEqual(error.data, { member_ids: ['u_none_1', 'u_none_2'] });
+  }
+  assert.equal(enrollmentsOf(27).length, sizeBefore);
 
   const parallel = target.track === 'ANALYSIS' ? 'ENGINEERING' : 'ANALYSIS';
   data('PATCH', `${BASE}/enrollments/${target.enrollment_id}`, {
@@ -528,11 +747,16 @@ test('ATT-18·19·21·22: 명단 추가·병행 수정·취소는 행마다 하�
   );
   data('DELETE', `${BASE}/enrollments/${added.enrollment_id}`, { version: 0 });
   assert.ok(!enrollmentsOf(27).some((row) => row.enrollment_id === added.enrollment_id));
-  const rejoined = data<{ is_rejoined: boolean }>('POST', `${BASE}/seasons/27/enrollments`, {
-    member_id: completed,
-    season_role: 'COMPLETED',
+  const rejoined = data<{ enrollments: Added[] }>('POST', `${BASE}/seasons/27/enrollments`, {
+    enrollments: [
+      { member_id: completed, season_role: 'COMPLETED' },
+      { member_id: fresh, season_role: 'COMPLETED' },
+    ],
   });
-  assert.equal(rejoined.is_rejoined, true);
+  assert.deepEqual(
+    rejoined.enrollments.map((row) => row.is_rejoined),
+    [true, false],
+  );
 });
 
 test('ATT-22: 출결 기록이 있는 회원은 명단에서 뺄 수 없다(409 ENROLLMENT_IN_USE)', async () => {
