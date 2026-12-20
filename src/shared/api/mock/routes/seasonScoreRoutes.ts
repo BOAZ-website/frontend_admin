@@ -13,6 +13,7 @@ import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { regularRuleValue, regularWeekPoints } from '@/entities/score-rule/model/attendanceScore';
 import {
   isStudyPeriodEnded,
+  isStudyVoid,
   lacksValidVacationStudy,
   studyLeaderPoints,
   studyMinSessionsOf,
@@ -208,8 +209,7 @@ function studyScoresOf(
     );
     const ended = final || periodEnded;
     const minSessions = studyMinSessionsOf(group.period_type);
-    // 무효는 스터디 단위라 그룹원 모두 같다. 팀장 가점도 이 값으로 정한다.
-    const isVoid = ended && confirmed.size < minSessions;
+    const isVoid = isStudyVoid(ended, confirmed.size, minSessions);
     const groupsByEnrollment = new Map(
       members.map(({ enrollment_id, member_id }) => {
         const presentIn = (row: string) =>

@@ -20,6 +20,7 @@ import {
   isStudyPeriodEnded,
   lacksValidVacationStudy,
   studyLeaderPoints,
+  studyMinSessionsOf,
   studyResultOf,
   studyResultPoints,
   studyRuleValue,
@@ -93,6 +94,10 @@ export function groupScores(
       .map((session) => [session.weekNum - weekOffset, session]),
   );
   const isMentoring = team.kind === 'MENTORING';
+  // 진행 회차: 출석부만 있고 아무도 입력하지 않은 회차는 세지 않는다(새 저장소의 인정 회차와 맞춤).
+  const heldCount = [...sessions.values()].filter((session) =>
+    session.records.some((record) => record.status !== 'unmarked'),
+  ).length;
   const members = queryAll<GroupMemberRow>(
     db,
     `SELECT tm.id, tm.user_id, u.name, COALESCE(m.term, u.term) AS term,
@@ -139,9 +144,9 @@ export function groupScores(
         presentCount,
         plannedSessions: planned,
         roundCount: sessions.size,
-        heldCount: sessions.size,
+        heldCount,
         isFinal,
-        minSessions: STUDY_MIN_SESSIONS[team.period],
+        minSessions: studyMinSessionsOf(team.period),
       });
     const points = stored ? stored.points : studyResultPoints(rule, studyResult);
     const isLeader = team.leaderId === member.user_id;

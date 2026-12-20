@@ -121,3 +121,37 @@ test('ATT-72 counts a DIRECT round only after every current member is recorded',
   assert.equal(score()?.confirmed_round_count, 1);
   assert.equal(score()?.present_count, 1);
 });
+
+test('#266 팀장 가점은 무효 스터디를 빼고, 회원 합계와 스터디별 가점의 합이 같다', async () => {
+  const SQL = await initSqlJs();
+  const db = createDatabase(
+    SQL,
+    [read('schema.sql'), read('event-schema.sql')].join('\n'),
+    [read('seed.sql'), read('event-seed.sql'), read('seed-dev.sql')].join('\n'),
+  );
+  seedArchivedSeasonScores(db);
+  const router = createRouter([...seasonScoreRoutes, ...adminAccountRoutes]);
+  router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
+  const rows = [26, 27].flatMap(
+    (id) =>
+      (
+        router.dispatch(db, 'GET', `/api/v1/admin/attendance/seasons/${id}/scores`, undefined) as {
+          data: SeasonScores;
+        }
+      ).data.rows,
+  );
+  const groups = rows.flatMap((row) => row.study_groups);
+  // 시드에 무효 스터디의 팀장이 있어야 이 테스트가 의미가 있다.
+  assert.ok(groups.some((group) => group.is_leader && group.study_result === 'VOID'));
+  assert.ok(
+    groups.every((group) => group.study_result !== 'VOID' || group.leader_bonus_points === 0),
+  );
+  for (const row of rows) {
+    const leader =
+      row.scores
+        .find((score) => score.kind === 'STUDY')
+        ?.details.find((detail) => detail.rule_key === 'STUDY_LEADER')?.subtotal ?? 0;
+    const perGroup = row.study_groups.reduce((sum, group) => sum + group.leader_bonus_points, 0);
+    assert.equal(leader, perGroup, `${row.name} 팀장 가점`);
+  }
+});

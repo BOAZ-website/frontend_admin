@@ -46,7 +46,7 @@ export type StudyResult = 'NOT_EVALUATED' | 'PERFECT' | 'COMPLETE' | 'FAIL' | 'V
 /** 친바 출석 1건의 가점(ATT-72 `STUDY_CHINBA_PRESENT`). 임시 DB 점수 규칙에는 아직 칸이 없다. */
 export const STUDY_CHINBA_POINTS = 0.5;
 
-/** 계획 회차가 없을 때 쓰는 기간 최소 회차(방학 7회, 학기 10회). */
+/** 기간 최소 회차(방학 7회, 학기 10회). 무효 판정 기준이고, 계획 회차가 없을 때 계획 회차로도 쓴다. */
 export const STUDY_MIN_SESSIONS = { 방학: 7, 학기: 10 } as const;
 
 /** 기간 종류(화면용 한글 또는 API 값)의 최소 회차. */
@@ -76,6 +76,11 @@ export interface StudyResultInput {
   minSessions: number;
 }
 
+/** 운영 기간이 끝났는데 진행 회차가 최소 회차보다 적으면 무효다. 스터디 단위라 그룹원 모두 같다. */
+export function isStudyVoid(isFinal: boolean, heldCount: number, minSessions: number): boolean {
+  return isFinal && heldCount < minSessions;
+}
+
 /** 스터디 하나의 판정. 진행 중이고 인정 회차가 없으면 판정 전이다. */
 export function studyResultOf({
   presentCount,
@@ -86,7 +91,7 @@ export function studyResultOf({
   minSessions,
 }: StudyResultInput): StudyResult {
   if (!isFinal && roundCount === 0) return 'NOT_EVALUATED';
-  if (isFinal && heldCount < minSessions) return 'VOID';
+  if (isStudyVoid(isFinal, heldCount, minSessions)) return 'VOID';
   if (presentCount >= plannedSessions) return 'PERFECT';
   if (presentCount >= studyRequiredPresent(plannedSessions, minSessions)) return 'COMPLETE';
   return 'FAIL';

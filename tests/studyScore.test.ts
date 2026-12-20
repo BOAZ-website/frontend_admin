@@ -310,3 +310,21 @@ test('방학 감점은 반기 합계에만 한 번 반영하고, 유효한 방�
   assert.equal(penalty('t_none'), -5);
   assert.equal(penalty('t_none', '방학'), 0);
 });
+
+test('출석부만 있고 아무도 입력하지 않은 회차는 진행 회차로 세지 않는다(구형 출결 경로)', async () => {
+  const response = await dispatch(
+    '/api/v1/attendance/study-scores?semester=26-1&period=방학',
+    `
+    INSERT INTO users (id, name, term, track) VALUES ('t_empty', '시험빈출석부', 26, 'ANALYSIS');
+    INSERT INTO teams (id, group_type, cohort, semester_cohort, track, team_name, study_name, leader_id, period, kind, planned_sessions, created_at)
+    VALUES ('t_blank', 'STUDY', 26, 26, 'ANALYSIS', '시험 빈 출석부', '시험 빈 출석부', 't_empty', '방학', 'GENERAL', 7, '2026-01-01');
+    INSERT INTO team_members (id, team_id, user_id, sort_order, is_mentor) VALUES ('tm_empty', 't_blank', 't_empty', 0, 0);
+    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 7)
+    INSERT INTO attendance_sessions (team_id, week_id) SELECT 't_blank', 'w' || i FROM n;
+  `,
+  );
+  const group = response.rows.find((row) => row.userId === 't_empty')?.studyGroups[0];
+  assert.equal(group?.studyResult, 'VOID');
+  assert.equal(group?.points, 0);
+  assert.equal(group?.leaderBonus, 0);
+});

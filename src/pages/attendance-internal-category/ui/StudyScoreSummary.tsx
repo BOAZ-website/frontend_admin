@@ -358,9 +358,8 @@ async function loadRows(cohort: number, period: StudyPeriod, view: StudyScoreVie
     const studyGroups = row.study_groups.map<StudyScoreGroupDto>((score) => {
       const group = activeGroups.find((item) => Number(item.group_id) === score.group_id);
       const isLeader = group?.leader?.enrollment_id === row.enrollment_id;
-      const leaderBonus = isLeader
-        ? (study?.details.find((detail) => detail.rule_key === 'STUDY_LEADER')?.points ?? 0)
-        : 0;
+      // 무효 스터디는 팀장 가점이 0이라 회원 합계가 아니라 스터디별 값을 쓴다.
+      const leaderBonus = score.leader_bonus_points;
       const rounds = Array.from({ length: score.planned_sessions }, (_, index) => {
         const cell = sheets
           .get(score.group_id)
