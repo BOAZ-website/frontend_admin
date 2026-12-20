@@ -1,10 +1,6 @@
 import type { Database } from 'sql.js';
 
-import {
-  isStudyPeriodEnded,
-  studyMinSessionsOf,
-  studyResultOf,
-} from '@/entities/score-rule/model/studyScore';
+import { isStudyPeriodEnded, studyResultOf } from '@/entities/score-rule/model/studyScore';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 import { todayKst } from '@/shared/lib/clock';
 
@@ -474,7 +470,6 @@ export const studyAttendanceRoutes: MockRoute[] = [
             presentCount: present_count,
             plannedSessions: group.planned_sessions,
             roundCount: confirmed_round_count + missing_submission_count,
-            heldCount: confirmed_round_count,
             // 반기 종료가 아니라 스터디 운영 기간 종료로 최종 판정한다(ATT-72).
             isFinal:
               group.season_status === 'ARCHIVED' ||
@@ -484,7 +479,6 @@ export const studyAttendanceRoutes: MockRoute[] = [
                 group.period_end_date,
                 todayKst(),
               ),
-            minSessions: studyMinSessionsOf(group.period_type),
           }),
         };
       });

@@ -18,9 +18,8 @@ import {
   STUDY_CHINBA_POINTS,
   STUDY_MIN_SESSIONS,
   isStudyPeriodEnded,
-  lacksValidVacationStudy,
+  lacksVacationStudy,
   studyLeaderPoints,
-  studyMinSessionsOf,
   studyResultOf,
   studyResultPoints,
   studyRuleValue,
@@ -94,10 +93,6 @@ export function groupScores(
       .map((session) => [session.weekNum - weekOffset, session]),
   );
   const isMentoring = team.kind === 'MENTORING';
-  // 진행 회차: 출석부만 있고 아무도 입력하지 않은 회차는 세지 않는다(새 저장소의 인정 회차와 맞춤).
-  const heldCount = [...sessions.values()].filter((session) =>
-    session.records.some((record) => record.status !== 'unmarked'),
-  ).length;
   const members = queryAll<GroupMemberRow>(
     db,
     `SELECT tm.id, tm.user_id, u.name, COALESCE(m.term, u.term) AS term,
@@ -144,13 +139,11 @@ export function groupScores(
         presentCount,
         plannedSessions: planned,
         roundCount: sessions.size,
-        heldCount,
         isFinal,
-        minSessions: studyMinSessionsOf(team.period),
       });
     const points = stored ? stored.points : studyResultPoints(rule, studyResult);
     const isLeader = team.leaderId === member.user_id;
-    const leaderBonus = studyLeaderPoints(rule, isLeader, studyResult);
+    const leaderBonus = studyLeaderPoints(rule, isLeader);
 
     return {
       member: { userId: member.user_id, name: member.name, term: member.term, track: member.track },
@@ -237,7 +230,7 @@ export function studyScoreSummary(
     rows: [...rows.values()]
       .map((row) => {
         const noneCompletedPenalty =
-          period === undefined && lacksValidVacationStudy(studiesByUser.get(row.userId) ?? [])
+          period === undefined && lacksVacationStudy(studiesByUser.get(row.userId) ?? [])
             ? studyRuleValue(rule, 'studyNoneCompletedPenalty')
             : 0;
         return {

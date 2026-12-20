@@ -13,10 +13,8 @@ import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { regularRuleValue, regularWeekPoints } from '@/entities/score-rule/model/attendanceScore';
 import {
   isStudyPeriodEnded,
-  isStudyVoid,
-  lacksValidVacationStudy,
+  lacksVacationStudy,
   studyLeaderPoints,
-  studyMinSessionsOf,
   studyResultOf,
   studyResultPoints,
   studyRuleValue,
@@ -208,8 +206,6 @@ function studyScoresOf(
       today,
     );
     const ended = final || periodEnded;
-    const minSessions = studyMinSessionsOf(group.period_type);
-    const isVoid = isStudyVoid(ended, confirmed.size, minSessions);
     const groupsByEnrollment = new Map(
       members.map(({ enrollment_id, member_id }) => {
         const presentIn = (row: string) =>
@@ -230,14 +226,12 @@ function studyScoresOf(
           presentCount: present_count,
           plannedSessions: group.planned_sessions,
           roundCount: confirmed.size + missing,
-          heldCount: confirmed.size,
           isFinal: ended,
-          minSessions,
         });
         const score: SeasonStudyGroup = {
           group_id: group.group_id,
           is_leader: member_id === group.leader_id,
-          leader_bonus_points: studyLeaderPoints(rule, member_id === group.leader_id, result),
+          leader_bonus_points: studyLeaderPoints(rule, member_id === group.leader_id),
           name: group.name,
           study_kind: group.study_kind,
           period_type: group.period_type,
@@ -258,7 +252,6 @@ function studyScoresOf(
     return {
       groupsByEnrollment,
       leaderId: group.leader_id,
-      isVoid,
       visible: unit === 'SEASON' || group.period_type === unit,
     };
   });
@@ -478,7 +471,7 @@ function calculate(
       .filter((group) => group.visible)
       .flatMap((group) => group.groupsByEnrollment.get(identity.enrollment_id) ?? []);
     const leaderCount = groups.filter(
-      (group) => group.visible && !group.isVoid && group.leaderId === user_id,
+      (group) => group.visible && group.leaderId === user_id,
     ).length;
     const leaderPoints = studyRuleValue(rule, 'studyLeaderBonus');
     const studyDetails: SeasonScoreDetail[] = [];
@@ -492,9 +485,7 @@ function calculate(
     // 반기 진행 중에도 예상값으로 보이고, 반기가 끝나면 확정한다(BE 회의 2026-12-19 가-5).
     const nonePenalty =
       unit === 'SEASON' &&
-      lacksValidVacationStudy(
-        allStudies.map((study) => ({ periodType: study.period_type, result: study.study_result })),
-      )
+      lacksVacationStudy(allStudies.map((study) => ({ periodType: study.period_type })))
         ? studyRuleValue(rule, 'studyNoneCompletedPenalty')
         : 0;
     if (nonePenalty) addDetail(studyDetails, 'STUDY_NONE_COMPLETED', 1, nonePenalty);

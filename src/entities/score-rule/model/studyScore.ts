@@ -1,12 +1,11 @@
 /**
  * 스터디 활동점수 판정(백엔드 ATT-72). 점수 현황·팀별 점수·점수표 API가 모두 이 판정을 쓴다(studyScoreRoutes.ts).
  *
- * 스터디마다(BE 회의 2026-11-26·12-19 결정, 무효는 운영지원팀 엑셀 3-1):
- *   - 운영 기간이 끝났는데 진행한 회차가 최소 회차(방학 7회, 학기 10회)보다 적음 → 무효(점수 0, 팀장 가점도 0)
+ * 스터디마다(ATT-72, BE 회의 2026-11-26·12-19 결정). 분모는 항상 계획 회차이고, 진행하지 않은 회차는 결석이다:
  *   - 계획 회차를 모두 출석 → 개근 가점(studyPerfectBonus, 기본 +3)
  *   - 계획 회차의 70%(올림) 이상 출석 → 이수 가점(studyPassBonus, 기본 +1)
  *   - 그 밖 → 미이수 감점(studyFailPenalty, 기본 -5)
- * 유효한(무효가 아닌) 방학 스터디가 하나도 없으면 → 감점 한 번(studyNoneCompletedPenalty, 기본 -5). 학기는 감점 없음.
+ * 방학 스터디에 하나도 참여하지 않았으면 → 감점 한 번(studyNoneCompletedPenalty, 기본 -5). 학기는 감점 없음.
  *   반기 진행 중에는 예상값, 반기가 끝나면 확정값이다(BE 회의 2026-12-19 가-5).
  * 본인 이수와 상관없이, 팀장을 맡은 유효한 스터디마다 → 가점(studyLeaderBonus, 기본 +1)
  *
@@ -41,21 +40,14 @@ export function studyRuleValue(rule: Pick<ScoreRule, StudyScoreKey>, key: StudyS
 
 // ───────── 스터디 점수 현황(백엔드 ATT-72 study_groups[] 기준) ─────────
 
-/** 판정 전·개근·이수·미이수·무효. 무효(VOID)는 운영 기준을 반영하며 추가한 값이라 백엔드 `study_result`에도 같은 값이 필요하다. */
-export type StudyResult = 'NOT_EVALUATED' | 'PERFECT' | 'COMPLETE' | 'FAIL' | 'VOID';
+/** 판정 전·개근·이수·미이수(ATT-72 `study_result`). */
+export type StudyResult = 'NOT_EVALUATED' | 'PERFECT' | 'COMPLETE' | 'FAIL';
 
 /** 친바 출석 1건의 가점(ATT-72 `STUDY_CHINBA_PRESENT`). 임시 DB 점수 규칙에는 아직 칸이 없다. */
 export const STUDY_CHINBA_POINTS = 0.5;
 
-/** 기간 최소 회차(방학 7회, 학기 10회). 무효 판정 기준이고, 계획 회차가 없을 때 계획 회차로도 쓴다. */
+/** 기간 최소 회차(방학 7회, 학기 10회). 계획 회차의 하한이고, 계획 회차가 없을 때 계획 회차로 쓴다. */
 export const STUDY_MIN_SESSIONS = { 방학: 7, 학기: 10 } as const;
-
-/** 기간 종류(화면용 한글 또는 API 값)의 최소 회차. */
-export function studyMinSessionsOf(period: '방학' | '학기' | 'VACATION' | 'SEMESTER'): number {
-  return period === '방학' || period === 'VACATION'
-    ? STUDY_MIN_SESSIONS.방학
-    : STUDY_MIN_SESSIONS.학기;
-}
 
 /** 이수에 필요한 출석 회차 = 계획 회차의 70% 올림. 정수로 계산해 10회의 70%가 7회가 되게 한다. */
 export function studyRequiredPresent(plannedSessions: number): number {
@@ -67,19 +59,8 @@ export interface StudyResultInput {
   plannedSessions: number;
   /** 판정 전 여부에 쓰는 회차 수(인정 회차 + 제출 누락 회차). */
   roundCount: number;
-  /**
-   * 무효 판정에 쓰는 진행 회차 수(인정 회차만, 제출 누락 제외).
-   * 가정: 운영지원팀이 정정으로 인정한 회차는 인정 회차에 들어 있다고 봄(#266 확인 필요).
-   */
-  heldCount: number;
-  /** 스터디 운영 기간이 끝났는지. 가정: 무효는 기간이 끝난 뒤에만 정함(#266 확인 필요). */
+  /** 스터디 운영 기간이 끝났는지. 끝나면 출석 0회여도 판정한다. */
   isFinal: boolean;
-  minSessions: number;
-}
-
-/** 운영 기간이 끝났는데 진행 회차가 최소 회차보다 적으면 무효다. 스터디 단위라 그룹원 모두 같다. */
-export function isStudyVoid(isFinal: boolean, heldCount: number, minSessions: number): boolean {
-  return isFinal && heldCount < minSessions;
 }
 
 /** 스터디 하나의 판정. 진행 중이고 인정 회차가 없으면 판정 전이다. */
@@ -87,34 +68,27 @@ export function studyResultOf({
   presentCount,
   plannedSessions,
   roundCount,
-  heldCount,
   isFinal,
-  minSessions,
 }: StudyResultInput): StudyResult {
   if (!isFinal && roundCount === 0) return 'NOT_EVALUATED';
-  if (isStudyVoid(isFinal, heldCount, minSessions)) return 'VOID';
   if (presentCount >= plannedSessions) return 'PERFECT';
   if (presentCount >= studyRequiredPresent(plannedSessions)) return 'COMPLETE';
   return 'FAIL';
 }
 
-/** 팀장 가점. 본인 이수와 상관없고, 스터디가 무효면 0이다. */
-export function studyLeaderPoints(
-  rule: Pick<ScoreRule, StudyScoreKey>,
-  isLeader: boolean,
-  result: StudyResult,
-): number {
-  return isLeader && result !== 'VOID' ? studyRuleValue(rule, 'studyLeaderBonus') : 0;
+/** 팀장 가점. 본인 이수와 상관없이 팀장을 맡은 스터디마다 준다(12-19 가-7). */
+export function studyLeaderPoints(rule: Pick<ScoreRule, StudyScoreKey>, isLeader: boolean): number {
+  return isLeader ? studyRuleValue(rule, 'studyLeaderBonus') : 0;
 }
 
 /**
- * 방학 감점 대상인지. 반기 종료 뒤 유효한(무효가 아닌) 방학 스터디가 하나도 없으면 대상이다.
- * 가정: BASE·ADV 모두 대상이고, 휴동 회원은 아직 구분하지 못함(#266 확인 필요).
+ * 방학 스터디 미참여 감점 대상인지(12-19 가-4·가-5). 방학 스터디가 하나도 없으면 대상이다(미배정 포함, BASE·ADV).
+ * 휴동 회원은 아직 구분하지 못한다(#266 확인 필요).
  */
-export function lacksValidVacationStudy(
-  studies: readonly { periodType: 'VACATION' | 'SEMESTER'; result: StudyResult }[],
+export function lacksVacationStudy(
+  studies: readonly { periodType: 'VACATION' | 'SEMESTER' }[],
 ): boolean {
-  return !studies.some((study) => study.periodType === 'VACATION' && study.result !== 'VOID');
+  return !studies.some((study) => study.periodType === 'VACATION');
 }
 
 /**
@@ -133,7 +107,7 @@ export function isStudyPeriodEnded(
     : today > periodEndDate;
 }
 
-/** 판정 점수(개근·이수 가점 또는 미이수 감점). 무효는 0, 판정 전이면 null(미부여)이다. 개근은 이수 점수를 더하지 않는다. */
+/** 판정 점수(개근·이수 가점 또는 미이수 감점). 판정 전이면 null(미부여)이다. 개근은 이수 점수를 더하지 않는다. */
 export function studyResultPoints(
   rule: Pick<ScoreRule, StudyScoreKey>,
   result: StudyResult,
@@ -141,7 +115,6 @@ export function studyResultPoints(
   if (result === 'PERFECT') return studyRuleValue(rule, 'studyPerfectBonus');
   if (result === 'COMPLETE') return studyRuleValue(rule, 'studyPassBonus');
   if (result === 'FAIL') return studyRuleValue(rule, 'studyFailPenalty');
-  if (result === 'VOID') return 0;
   return null;
 }
 

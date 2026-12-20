@@ -222,20 +222,14 @@ export function ruleSectionsOf(rule: ScoreRule): RuleSection[] {
           field: 'studyFailPenalty',
         },
         {
-          item: '무효',
-          condition: '최소 회차(방학 7회, 학기 10회)를 진행하지 못한 스터디. 팀장 가점도 없음',
-          score: 0,
-        },
-        {
-          item: '방학 스터디 없음',
-          condition:
-            '유효한 방학 스터디가 하나도 없음(한 번만, 진행 중에는 예상값). 학기는 감점 없음',
+          item: '방학 스터디 미참여',
+          condition: '방학 스터디에 하나도 참여하지 않음(진행 중에는 예상값). 휴동 기간은 제외',
           score: score('studyNoneCompletedPenalty'),
           field: 'studyNoneCompletedPenalty',
         },
         {
           item: '스터디 팀장',
-          condition: '본인 이수와 상관없이, 무효 스터디 제외',
+          condition: '본인 이수와 상관없이 스터디마다',
           score: score('studyLeaderBonus'),
           field: 'studyLeaderBonus',
         },

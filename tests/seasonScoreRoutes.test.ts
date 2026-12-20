@@ -122,7 +122,7 @@ test('ATT-72 counts a DIRECT round only after every current member is recorded',
   assert.equal(score()?.present_count, 1);
 });
 
-test('#266 팀장 가점은 무효 스터디를 빼고, 회원 합계와 스터디별 가점의 합이 같다', async () => {
+test('#266 팀장 가점은 스터디마다 주고, 회원 합계와 스터디별 가점의 합이 같다', async () => {
   const SQL = await initSqlJs();
   const db = createDatabase(
     SQL,
@@ -141,11 +141,8 @@ test('#266 팀장 가점은 무효 스터디를 빼고, 회원 합계와 스터�
       ).data.rows,
   );
   const groups = rows.flatMap((row) => row.study_groups);
-  // 시드에 무효 스터디의 팀장이 있어야 이 테스트가 의미가 있다.
-  assert.ok(groups.some((group) => group.is_leader && group.study_result === 'VOID'));
-  assert.ok(
-    groups.every((group) => group.study_result !== 'VOID' || group.leader_bonus_points === 0),
-  );
+  // 시드에 팀장을 맡은 스터디가 있어야 이 테스트가 의미가 있다.
+  assert.ok(groups.some((group) => group.is_leader && group.leader_bonus_points === 1));
   for (const row of rows) {
     const leader =
       row.scores

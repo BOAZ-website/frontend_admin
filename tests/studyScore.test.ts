@@ -10,7 +10,7 @@ import type {
 } from '../src/entities/attendance/model/dto';
 import {
   isStudyPeriodEnded,
-  lacksValidVacationStudy,
+  lacksVacationStudy,
   STUDY_SCORE_DEFAULTS,
   studyLeaderPoints,
   studyRequiredPresent,
@@ -30,15 +30,13 @@ import { createDatabase } from '../src/shared/db/createDatabase';
 
 // ───────── 판정 함수 ─────────
 
-/** 종료된 스터디: 계획 회차만큼 진행했다고 본다. */
-const ended = (present: number, planned: number, min: number, held = planned) =>
+/** 종료된 스터디. 분모는 계획 회차이고, 진행하지 않은 회차는 결석이다(ATT-72). */
+const ended = (present: number, planned: number) =>
   studyResultOf({
     presentCount: present,
     plannedSessions: planned,
-    roundCount: held,
-    heldCount: held,
+    roundCount: planned,
     isFinal: true,
-    minSessions: min,
   });
 
 test('필요 출석은 계획 회차의 70% 올림이다(BE 회의 2026-11-26)', () => {
@@ -49,52 +47,37 @@ test('필요 출석은 계획 회차의 70% 올림이다(BE 회의 2026-11-26)',
   assert.equal(studyRequiredPresent(15), 11);
 });
 
-test('방학 계획 7회 중 5회는 이수, 4회는 미이수다. 학기 계획 10회 중 7회는 이수다', () => {
-  assert.equal(ended(5, 7, 7), 'COMPLETE');
-  assert.equal(ended(4, 7, 7), 'FAIL');
-  assert.equal(ended(7, 10, 10), 'COMPLETE');
-  assert.equal(ended(6, 10, 10), 'FAIL');
+test('방학 계획 7회 중 5회는 이수, 4회는 미이수, 7회는 개근이다. 학기 계획 10회 중 7회는 이수다', () => {
+  assert.equal(ended(5, 7), 'COMPLETE');
+  assert.equal(ended(4, 7), 'FAIL');
+  assert.equal(ended(7, 7), 'PERFECT');
+  assert.equal(ended(7, 10), 'COMPLETE');
+  assert.equal(ended(6, 10), 'FAIL');
 });
 
-test('방학 계획 10회는 7회 출석이면 이수, 6회는 미이수, 10회는 개근이다', () => {
-  assert.equal(ended(7, 10, 7), 'COMPLETE');
-  assert.equal(ended(6, 10, 7), 'FAIL');
-  assert.equal(ended(10, 10, 7), 'PERFECT');
-});
-
-test('운영 기간이 끝났는데 진행 회차가 최소 회차보다 적으면 출석과 관계없이 무효다', () => {
-  assert.equal(ended(6, 10, 7, 6), 'VOID');
-  assert.equal(ended(9, 10, 10, 9), 'VOID');
-  assert.equal(ended(7, 10, 7, 7), 'COMPLETE');
-});
-
-test('진행 중에는 무효로 보지 않고, 인정 회차가 없으면 판정 전이다', () => {
+test('진행 중에는 인정 회차가 없으면 판정 전이고, 기간이 끝나면 출석 0회여도 미이수다', () => {
   const live = (present: number, rounds: number) =>
     studyResultOf({
       presentCount: present,
       plannedSessions: 7,
       roundCount: rounds,
-      heldCount: rounds,
       isFinal: false,
-      minSessions: 7,
     });
   assert.equal(live(0, 0), 'NOT_EVALUATED');
   assert.equal(live(3, 3), 'FAIL');
-  assert.equal(ended(0, 7, 7), 'FAIL');
+  assert.equal(ended(0, 7), 'FAIL');
 });
 
-test('팀장 가점은 본인 이수와 상관없이 주고, 무효인 스터디에서만 0이다', () => {
+test('팀장 가점은 본인 이수와 상관없이 팀장을 맡은 스터디마다 준다', () => {
   const rule = STUDY_SCORE_DEFAULTS;
-  assert.equal(studyLeaderPoints(rule, true, 'FAIL'), 1);
-  assert.equal(studyLeaderPoints(rule, true, 'VOID'), 0);
-  assert.equal(studyLeaderPoints(rule, false, 'COMPLETE'), 0);
+  assert.equal(studyLeaderPoints(rule, true), 1);
+  assert.equal(studyLeaderPoints(rule, false), 0);
 });
 
-test('방학 감점은 유효한 방학 스터디가 하나도 없을 때만 대상이다. 학기 스터디는 보지 않는다', () => {
-  assert.equal(lacksValidVacationStudy([]), true);
-  assert.equal(lacksValidVacationStudy([{ periodType: 'VACATION', result: 'VOID' }]), true);
-  assert.equal(lacksValidVacationStudy([{ periodType: 'VACATION', result: 'FAIL' }]), false);
-  assert.equal(lacksValidVacationStudy([{ periodType: 'SEMESTER', result: 'COMPLETE' }]), true);
+test('방학 감점은 방학 스터디가 하나도 없을 때만 대상이다. 미이수 방학 스터디가 있으면 대상이 아니다', () => {
+  assert.equal(lacksVacationStudy([]), true);
+  assert.equal(lacksVacationStudy([{ periodType: 'VACATION' }]), false);
+  assert.equal(lacksVacationStudy([{ periodType: 'SEMESTER' }]), true);
 });
 
 test('방학 스터디는 학기 스터디 1주차 시작일 당일부터 끝나고, 학기 스터디는 끝 날짜 다음 날부터 끝난다', () => {
@@ -104,12 +87,11 @@ test('방학 스터디는 학기 스터디 1주차 시작일 당일부터 끝나
   assert.equal(isStudyPeriodEnded('SEMESTER', '2026-09-07', '2026-12-13', '2026-12-14'), true);
 });
 
-test('판정 점수: 개근 +3(이수 점수를 더하지 않음), 이수 +1, 미이수 -5, 무효 0, 판정 전은 미부여', () => {
+test('판정 점수: 개근 +3(이수 점수를 더하지 않음), 이수 +1, 미이수 -5, 판정 전은 미부여', () => {
   const rule = STUDY_SCORE_DEFAULTS;
   assert.equal(studyResultPoints(rule, 'PERFECT'), 3);
   assert.equal(studyResultPoints(rule, 'COMPLETE'), 1);
   assert.equal(studyResultPoints(rule, 'FAIL'), -5);
-  assert.equal(studyResultPoints(rule, 'VOID'), 0);
   assert.equal(studyResultPoints(rule, 'NOT_EVALUATED'), null);
 });
 
@@ -225,18 +207,18 @@ test('진행 중 반기에서 진행한 회차가 없으면 판정 전이고 점
   assert.equal(live?.totalScore, 0);
 });
 
-test('반기가 진행 중이어도 스터디 운영 기간이 끝나면 판정하고, 진행 회차가 최소 회차보다 적으면 무효다', async () => {
+test('반기가 진행 중이어도 스터디 운영 기간이 끝나면 판정하고, 진행하지 않은 회차는 결석이다', async () => {
   const { rows, isFinal } = await dispatch(
     '/api/v1/attendance/study-scores?semester=26-2&period=방학',
     "UPDATE activity_season SET semester_study_start_on = '2000-01-01' WHERE id = 27;",
   );
   assert.equal(isFinal, false);
   const group = rows.find((row) => row.userId === 't_live')?.studyGroups[0];
-  assert.equal(group?.studyResult, 'VOID');
-  assert.equal(group?.points, 0);
+  assert.equal(group?.studyResult, 'FAIL');
+  assert.equal(group?.points, -5);
 });
 
-// 방학 최소 7회를 못 채운 스터디(계획 5·6회)는 무효(엑셀 3-1), 이수는 계획 회차의 70%(계획 7회면 5회)다.
+// 분모는 계획 회차이고 진행하지 않은 회차는 결석이다. 이수는 계획 회차의 70%(계획 7회면 5회)다(ATT-72).
 test('개발 시드의 26-1 스터디 예시를 운영 기준으로 계산한다', async () => {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schema, seed);
@@ -249,9 +231,9 @@ test('개발 시드의 26-1 스터디 예시를 운영 기준으로 계산한다
   ) as StudyScoreSummaryResponse;
   const totalOf = (name: string) => rows.find((row) => row.name === name)?.totalScore;
   assert.equal(totalOf('김가온'), 10.5);
-  assert.equal(totalOf('정마루'), -3);
+  assert.equal(totalOf('정마루'), 0);
   assert.equal(totalOf('한빛솔'), 1.5);
-  assert.equal(totalOf('문새봄'), 8);
+  assert.equal(totalOf('문새봄'), 3); // 멘멘 5 + SQL 기초 3 + Kaggle 실전 4/6 출석 미이수 -5
   assert.equal(totalOf('홍여름'), 0);
 });
 
@@ -310,22 +292,4 @@ test('방학 감점은 반기 합계에만 한 번 반영하고, 유효한 방�
   // 방학 스터디가 하나도 없음: 반기 합계에서 -5, 기간별 표에서는 0
   assert.equal(penalty('t_none'), -5);
   assert.equal(penalty('t_none', '방학'), 0);
-});
-
-test('출석부만 있고 아무도 입력하지 않은 회차는 진행 회차로 세지 않는다(구형 출결 경로)', async () => {
-  const response = await dispatch(
-    '/api/v1/attendance/study-scores?semester=26-1&period=방학',
-    `
-    INSERT INTO users (id, name, term, track) VALUES ('t_empty', '시험빈출석부', 26, 'ANALYSIS');
-    INSERT INTO teams (id, group_type, cohort, semester_cohort, track, team_name, study_name, leader_id, period, kind, planned_sessions, created_at)
-    VALUES ('t_blank', 'STUDY', 26, 26, 'ANALYSIS', '시험 빈 출석부', '시험 빈 출석부', 't_empty', '방학', 'GENERAL', 7, '2026-01-01');
-    INSERT INTO team_members (id, team_id, user_id, sort_order, is_mentor) VALUES ('tm_empty', 't_blank', 't_empty', 0, 0);
-    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 7)
-    INSERT INTO attendance_sessions (team_id, week_id) SELECT 't_blank', 'w' || i FROM n;
-  `,
-  );
-  const group = response.rows.find((row) => row.userId === 't_empty')?.studyGroups[0];
-  assert.equal(group?.studyResult, 'VOID');
-  assert.equal(group?.points, 0);
-  assert.equal(group?.leaderBonus, 0);
 });

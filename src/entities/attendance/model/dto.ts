@@ -230,7 +230,7 @@ export interface StudyScoreGroupDto {
   /** 출석률(%) = presentCount / plannedSessions × 100, 반올림 전 값. */
   attendanceRate: number;
   studyResult: StudyResult;
-  /** 판정 점수(개근·이수 가점, 미이수 감점, 무효 0). 판정 전이면 null. */
+  /** 판정 점수(개근·이수 가점, 미이수 감점). 판정 전이면 null. */
   points: number | null;
   /** 멘멘만. 일반 스터디는 null. */
   chinbaPresentCount: number | null;
