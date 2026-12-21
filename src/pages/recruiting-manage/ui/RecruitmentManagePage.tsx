@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useQuestions } from '@/entities/recruitment/model/useQuestions';
 import { useRecruitments } from '@/entities/recruitment/model/useRecruitments';
@@ -21,6 +21,7 @@ import { PostsTab } from './PostsTab';
 import { QuestionsTab } from './QuestionsTab';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 
+const NOW_REFRESH_MS = 60_000;
 type RecruitingTab = 'posts' | 'questions' | 'preview' | 'csv' | 'notifications';
 
 /** 문항 분류의 긴 이름과 짧은 이름. 공고 기수로 부문 이름을 고른다(28기부터 분석은 AI). */
@@ -56,7 +57,13 @@ export function RecruitmentManagePage({
   const previewTermNumber = selectedRecruitment?.term ?? null;
   const previewTerm = selectedRecruitment ? `제${selectedRecruitment.term}기` : '';
   const [previewTrack, setPreviewTrack] = useState<Track>('ANALYSIS');
-  const csvRecruitment = selectExportRecruitment(recruitments, nowKst());
+  // CSV 탭을 열어 둔 채 다음 기수 접수가 시작되면 대상이 바뀌도록 1분마다 지금 시각을 다시 읽는다.
+  const [now, setNow] = useState(nowKst);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(nowKst()), NOW_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, []);
+  const csvRecruitment = selectExportRecruitment(recruitments, now);
   // 알림 문구 초안. 저장하지 않은 편집은 다른 탭에 다녀와도 남는다(null이면 저장된 양식을 쓴다).
   const [notifyDraft, setNotifyDraft] = useState<string | null>(null);
   const { showToast, toastNode } = useToast();
