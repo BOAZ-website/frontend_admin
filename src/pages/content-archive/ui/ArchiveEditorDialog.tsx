@@ -3,7 +3,7 @@ import { Camera } from 'lucide-react';
 
 import { createArchive, deleteArchive, updateArchive } from '@/entities/archive/api/archiveApi';
 import type { ArchiveItem } from '@/entities/archive/model/types';
-import { isApiError } from '@/shared/api/apiError';
+import { isResultUnknownError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
 import { isoDateOf } from '@/shared/lib/date';
@@ -153,7 +153,7 @@ export function ArchiveEditorDialog({
     } catch (error) {
       alertApiError(error);
       // 전송 뒤 결과를 알 수 없는 오류는 목록을 다시 불러와 반영 여부를 보이게 함
-      if (isApiError(error, { code: 'TIMEOUT' }) || isApiError(error, { code: 'NETWORK_ERROR' })) {
+      if (isResultUnknownError(error)) {
         onResultUnknown();
         return;
       }
@@ -176,7 +176,7 @@ export function ArchiveEditorDialog({
     } catch (error) {
       alertApiError(error);
       // 전송 뒤 결과를 알 수 없는 오류는 목록을 다시 불러와 반영 여부를 보이게 함
-      if (isApiError(error, { code: 'TIMEOUT' }) || isApiError(error, { code: 'NETWORK_ERROR' })) {
+      if (isResultUnknownError(error)) {
         onResultUnknown();
         return;
       }
