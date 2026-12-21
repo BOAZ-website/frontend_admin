@@ -22,7 +22,6 @@ export interface SeasonScoreSection {
 export interface SeasonStudyGroup {
   group_id: number;
   is_leader: boolean;
-  leader_bonus_points: number;
   name: string;
   study_kind: GroupStudyKind;
   period_type: PeriodType;
@@ -33,9 +32,16 @@ export interface SeasonStudyGroup {
   absent_count: number;
   attendance_rate: number | null;
   study_result: StudyResult;
+  /** 이수 점수(개근·이수). 미이수면 0, 판정 전이면 null. */
   points: number | null;
+  /** 미이수 감점(`STUDY_FAIL`). 미이수가 아니면 0. */
+  fail_penalty: number;
   chinba_present_count: number | null;
   chinba_points: number | null;
+  /** 이 그룹의 팀장 가점. 그룹장이 아니면 0. */
+  leader_points: number;
+  /** points(null이면 0) + fail_penalty + chinba_points(null이면 0) + leader_points. */
+  subtotal: number;
 }
 
 export interface SeasonAttendanceScore {
@@ -75,6 +81,10 @@ export interface SeasonScoreRow extends ScoreIdentity {
   scores: SeasonScoreSection[];
   study_status: 'ASSIGNED' | 'NOT_ASSIGNED' | 'LEADER_ONLY';
   study_leader_bonus: { points: number; is_final: boolean };
+  /** 유효한 방학 스터디가 없을 때의 감점(반기 전체 조회에서만). 반기 진행 중에는 예상값(is_final=false). */
+  study_none_penalty: { points: number; is_final: boolean };
+  /** 종류별 study_groups[].subtotal 합. MENMEN·GENERAL 두 항목을 항상 준다. 미참여 감점은 넣지 않는다. */
+  study_kind_subtotals: { study_kind: GroupStudyKind; subtotal: number }[];
   study_groups: SeasonStudyGroup[];
   warnings: string[];
 }

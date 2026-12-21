@@ -140,12 +140,6 @@ function NameCell({
   );
 }
 
-/** 판정 점수를 "스터디 점수"(가점)와 "미이수 감점"으로 나눠 보인다. */
-const splitPoints = (points: number | null) => ({
-  study: points === null ? null : Math.max(points, 0),
-  penalty: points === null ? null : Math.min(points, 0),
-});
-
 const linesOf = (rows: readonly StudyScoreRowDto[], kind: StudyScoreGroupDto['study_kind']) =>
   rows.flatMap((row) =>
     row.studyGroups.filter((group) => group.study_kind === kind).map((group) => ({ row, group })),
@@ -184,7 +178,6 @@ function MentoringTable({ rows, cohort }: { rows: StudyScoreRowDto[]; cohort: nu
         {lines.map(({ row, group }, index) => {
           const trackSpan = spanAt(lines, index, (line) => line.group.track);
           const teamSpan = spanAt(lines, index, (line) => line.group.groupId);
-          const { study, penalty } = splitPoints(group.points);
           return (
             <tr key={`${group.groupId}-${row.userId}`} className={ROW}>
               {trackSpan > 0 && (
@@ -204,8 +197,10 @@ function MentoringTable({ rows, cohort }: { rows: StudyScoreRowDto[]; cohort: nu
               <td className={TD}>{group.chinbaPresentCount ?? EMPTY}</td>
               <td className={TD}>{formatScore(group.chinbaPoints)}</td>
               <td className={TD}>{group.presentCount}</td>
-              <td className={TD}>{formatScore(study)}</td>
-              <td className={TD}>{formatScore(penalty)}</td>
+              <td className={TD}>{formatScore(group.points)}</td>
+              <td className={TD}>
+                {formatScore(group.points === null ? null : group.failPenalty)}
+              </td>
               <td className={TD}>{formatScore(group.leaderBonus)}</td>
               <TotalCell value={group.totalScore} />
             </tr>
@@ -245,7 +240,6 @@ function GeneralTable({ rows }: { rows: StudyScoreRowDto[] }) {
       <tbody className="divide-y divide-slate-200 font-mono">
         {lines.map(({ row, group }, index) => {
           const teamSpan = spanAt(lines, index, (line) => line.group.groupId);
-          const { study, penalty } = splitPoints(group.points);
           return (
             <tr key={`${group.groupId}-${row.userId}`} className={ROW}>
               {teamSpan > 0 && (
@@ -260,8 +254,10 @@ function GeneralTable({ rows }: { rows: StudyScoreRowDto[] }) {
               ))}
               <td className={TD}>{group.confirmedRoundCount}</td>
               <td className={TD}>{group.absentCount}</td>
-              <td className={TD}>{formatScore(study)}</td>
-              <td className={TD}>{formatScore(penalty)}</td>
+              <td className={TD}>{formatScore(group.points)}</td>
+              <td className={TD}>
+                {formatScore(group.points === null ? null : group.failPenalty)}
+              </td>
               <td className={TD}>{formatScore(group.leaderBonus)}</td>
               <TotalCell value={group.totalScore} />
             </tr>
@@ -290,10 +286,6 @@ function OverallTable({
     generalStudies.filter((other) => other.name === study.name).length > 1
       ? `${study.name} (${getTrackLabel(study.track, cohort)})`
       : study.name;
-  const totalOf = (row: StudyScoreRowDto, pick: (group: StudyScoreGroupDto) => boolean) => {
-    const groups = row.studyGroups.filter(pick);
-    return groups.length === 0 ? EMPTY : formatScore(groups.reduce((s, g) => s + g.totalScore, 0));
-  };
   const columns: ScoreColumn[] = [
     { id: 'term', label: '기수' },
     { id: 'name', label: '이름' },
@@ -316,11 +308,18 @@ function OverallTable({
               <FitText text={row.name} resize={resize} id="name" />
             </td>
             {hasMentoring && (
-              <td className={TD}>{totalOf(row, (group) => group.study_kind === 'MENMEN')}</td>
+              <td className={TD}>
+                {row.studyGroups.some((group) => group.study_kind === 'MENMEN')
+                  ? formatScore(row.studyKindSubtotals.MENMEN)
+                  : EMPTY}
+              </td>
             )}
             {generalStudies.map((study) => (
               <td key={study.groupId} className={TD}>
-                {totalOf(row, (group) => group.groupId === study.groupId)}
+                {formatScore(
+                  row.studyGroups.find((group) => group.groupId === study.groupId)?.totalScore ??
+                    null,
+                )}
               </td>
             ))}
             <td className={TD}>{row.studyGroups.length}</td>
@@ -358,9 +357,6 @@ async function loadRows(cohort: number, period: StudyPeriod, view: StudyScoreVie
     const studyGroups = row.study_groups.map<StudyScoreGroupDto>((score) => {
       const group = activeGroups.find((item) => Number(item.group_id) === score.group_id);
       const isLeader = group?.leader?.enrollment_id === row.enrollment_id;
-      const leaderBonus = isLeader
-        ? (study?.details.find((detail) => detail.rule_key === 'STUDY_LEADER')?.points ?? 0)
-        : 0;
       const rounds = Array.from({ length: score.planned_sessions }, (_, index) => {
         const cell = sheets
           .get(score.group_id)
@@ -387,12 +383,14 @@ async function loadRows(cohort: number, period: StudyPeriod, view: StudyScoreVie
         attendanceRate: score.attendance_rate ?? 0,
         studyResult: score.study_result,
         points: score.points,
+        failPenalty: score.fail_penalty,
         chinbaPresentCount: score.chinba_present_count,
         chinbaPoints: score.chinba_points,
         isLeader,
-        leaderBonus,
+        // 팀장 가점은 스터디마다 준다(회원 합계 study_leader_bonus가 아님).
+        leaderBonus: score.leader_points,
         rounds,
-        totalScore: (score.points ?? 0) + (score.chinba_points ?? 0) + leaderBonus,
+        totalScore: score.subtotal,
       };
     });
     return {
@@ -402,6 +400,12 @@ async function loadRows(cohort: number, period: StudyPeriod, view: StudyScoreVie
       track: row.track,
       studyStatus: row.study_status === 'NOT_ASSIGNED' ? 'NOT_ASSIGNED' : 'ASSIGNED',
       studyGroups,
+      studyKindSubtotals: {
+        MENMEN:
+          row.study_kind_subtotals.find((item) => item.study_kind === 'MENMEN')?.subtotal ?? 0,
+        GENERAL:
+          row.study_kind_subtotals.find((item) => item.study_kind === 'GENERAL')?.subtotal ?? 0,
+      },
       totalScore: study?.subtotal ?? 0,
       noneCompletedPenalty:
         study?.details.find((detail) => detail.rule_key === 'STUDY_NONE_COMPLETED')?.subtotal ?? 0,

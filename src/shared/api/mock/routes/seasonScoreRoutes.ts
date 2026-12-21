@@ -13,6 +13,8 @@ import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { regularRuleValue, regularWeekPoints } from '@/entities/score-rule/model/attendanceScore';
 import {
   isStudyPeriodEnded,
+  lacksVacationStudy,
+  studyLeaderPoints,
   studyResultOf,
   studyResultPoints,
   studyRuleValue,
@@ -220,17 +222,20 @@ function studyScoresOf(
           ).size;
         const present_count = presentIn(rows[0]);
         const chinba = group.study_kind === 'MENMEN' ? presentIn('CHINBA') : null;
-        const result = studyResultOf(
-          present_count,
-          group.planned_sessions,
-          confirmed.size + missing,
-          ended,
-        );
+        const result = studyResultOf({
+          presentCount: present_count,
+          plannedSessions: group.planned_sessions,
+          roundCount: confirmed.size + missing,
+          isFinal: ended,
+        });
+        const resultPoints = studyResultPoints(rule, result);
+        const points = result === 'FAIL' ? 0 : resultPoints;
+        const fail_penalty = result === 'FAIL' ? (resultPoints ?? 0) : 0;
+        const chinba_points = chinba === null ? null : chinba * 0.5;
+        const leader_points = studyLeaderPoints(rule, member_id === group.leader_id);
         const score: SeasonStudyGroup = {
           group_id: group.group_id,
           is_leader: member_id === group.leader_id,
-          leader_bonus_points:
-            member_id === group.leader_id ? studyRuleValue(rule, 'studyLeaderBonus') : 0,
           name: group.name,
           study_kind: group.study_kind,
           period_type: group.period_type,
@@ -241,9 +246,12 @@ function studyScoresOf(
           absent_count: (ended ? group.planned_sessions : confirmed.size + missing) - present_count,
           attendance_rate: (present_count / group.planned_sessions) * 100,
           study_result: result,
-          points: studyResultPoints(rule, result),
+          points,
+          fail_penalty,
           chinba_present_count: chinba,
-          chinba_points: chinba === null ? null : chinba * 0.5,
+          chinba_points,
+          leader_points,
+          subtotal: (points ?? 0) + fail_penalty + (chinba_points ?? 0) + leader_points,
         };
         return [enrollment_id, score] as const;
       }),
@@ -281,6 +289,16 @@ export function studyGroupScoresByUser(
       return userId === undefined ? [] : [[userId, score] as const];
     }),
   );
+}
+
+/** ATT-72 `study_kind_subtotals[]`: 종류별 그룹 소계 합. 소속 그룹이 없으면 0. */
+function studyKindSubtotals(groups: readonly SeasonStudyGroup[]) {
+  return (['MENMEN', 'GENERAL'] as const).map((study_kind) => ({
+    study_kind,
+    subtotal: groups
+      .filter((group) => group.study_kind === study_kind)
+      .reduce((sum, group) => sum + group.subtotal, 0),
+  }));
 }
 
 function calculate(
@@ -475,26 +493,21 @@ function calculate(
     const leaderPoints = studyRuleValue(rule, 'studyLeaderBonus');
     const studyDetails: SeasonScoreDetail[] = [];
     for (const study of study_groups) {
-      if (study.points !== null)
+      if (study.study_result === 'FAIL')
+        addDetail(studyDetails, 'STUDY_FAIL', 1, study.fail_penalty);
+      else if (study.points !== null)
         addDetail(studyDetails, `STUDY_${study.study_result}`, 1, study.points);
       if (study.chinba_present_count)
         addDetail(studyDetails, 'STUDY_CHINBA_PRESENT', study.chinba_present_count, 0.5);
     }
     addDetail(studyDetails, 'STUDY_LEADER', leaderCount, leaderPoints);
-    if (
-      final &&
+    // 반기 진행 중에도 예상값으로 보이고, 반기가 끝나면 확정한다(BE 회의 2026-12-19 가-5).
+    const nonePenalty =
       unit === 'SEASON' &&
-      allStudies.length &&
-      allStudies.every(
-        (group) => group.study_result !== 'COMPLETE' && group.study_result !== 'PERFECT',
-      )
-    )
-      addDetail(
-        studyDetails,
-        'STUDY_NONE_COMPLETED',
-        1,
-        studyRuleValue(rule, 'studyNoneCompletedPenalty'),
-      );
+      lacksVacationStudy(allStudies.map((study) => ({ periodType: study.period_type })))
+        ? studyRuleValue(rule, 'studyNoneCompletedPenalty')
+        : 0;
+    if (nonePenalty) addDetail(studyDetails, 'STUDY_NONE_COMPLETED', 1, nonePenalty);
     const scores = [
       section('SESSION', sessionDetails),
       section('EVENT', eventDetails),
@@ -542,6 +555,8 @@ function calculate(
       scores,
       study_status: study_groups.length ? 'ASSIGNED' : leaderCount ? 'LEADER_ONLY' : 'NOT_ASSIGNED',
       study_leader_bonus: { points: leaderCount * leaderPoints, is_final: final },
+      study_none_penalty: { points: nonePenalty, is_final: final },
+      study_kind_subtotals: studyKindSubtotals(study_groups),
       study_groups,
       warnings: unexcused >= 3 ? ['UNEXCUSED_ABSENCE_3'] : [],
     });
@@ -679,6 +694,36 @@ export function readSeasonScores(
       const row = snapshotRows.get(payload.row.enrollment_id) ?? { ...payload.row, scores: [] };
       row.scores.push(payload.section);
       snapshotRows.set(row.enrollment_id, row);
+    }
+    // 필드 추가 전에 확정된 저장본은 study_none_penalty가 없다. 확정 점수는 다시 계산하지 않고 저장된 감점 상세로 채운다.
+    for (const row of snapshotRows.values()) {
+      row.study_none_penalty ??= {
+        points:
+          row.scores
+            .find((score) => score.kind === 'STUDY')
+            ?.details.find((detail) => detail.rule_key === 'STUDY_NONE_COMPLETED')?.subtotal ?? 0,
+        is_final: true,
+      };
+      // 미이수 감점·그룹 소계 분리(ATT-72 2026-12-19) 전 저장본은 감점이 points에 음수로, 팀장 가점이 leader_bonus_points에 있다.
+      row.study_groups = row.study_groups.map((group) => {
+        if (group.fail_penalty !== undefined) return group;
+        const { leader_bonus_points, ...rest } = group as SeasonStudyGroup & {
+          leader_bonus_points?: number;
+        };
+        // 부호가 아니라 판정으로 나눈다(이수 배점도 음수로 정할 수 있다).
+        const isFail = rest.study_result === 'FAIL';
+        const points = isFail ? 0 : rest.points;
+        const fail_penalty = isFail ? (rest.points ?? 0) : 0;
+        const leader_points = leader_bonus_points ?? 0;
+        return {
+          ...rest,
+          points,
+          fail_penalty,
+          leader_points,
+          subtotal: (points ?? 0) + fail_penalty + (group.chinba_points ?? 0) + leader_points,
+        };
+      });
+      row.study_kind_subtotals ??= studyKindSubtotals(row.study_groups);
     }
     score_rule_set = frozenRule ?? ruleMetadata(season, ruleOf(db, season));
     data = { rows: [...snapshotRows.values()], not_scored: notScored };

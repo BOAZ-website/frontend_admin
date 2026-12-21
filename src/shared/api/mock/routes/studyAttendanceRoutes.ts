@@ -466,19 +466,20 @@ export const studyAttendanceRoutes: MockRoute[] = [
           absent_count,
           missing_submission_count,
           attendance_rate: (100 * present_count) / group.planned_sessions,
-          study_result: studyResultOf(
-            present_count,
-            group.planned_sessions,
-            confirmed_round_count + missing_submission_count,
+          study_result: studyResultOf({
+            presentCount: present_count,
+            plannedSessions: group.planned_sessions,
+            roundCount: confirmed_round_count + missing_submission_count,
             // 반기 종료가 아니라 스터디 운영 기간 종료로 최종 판정한다(ATT-72).
-            group.season_status === 'ARCHIVED' ||
+            isFinal:
+              group.season_status === 'ARCHIVED' ||
               isStudyPeriodEnded(
                 group.period_type,
                 group.semester_study_start_on,
                 group.period_end_date,
                 todayKst(),
               ),
-          ),
+          }),
         };
       });
       return ok({

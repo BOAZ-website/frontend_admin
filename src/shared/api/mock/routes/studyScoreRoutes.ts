@@ -18,9 +18,12 @@ import {
   STUDY_CHINBA_POINTS,
   STUDY_MIN_SESSIONS,
   isStudyPeriodEnded,
+  lacksVacationStudy,
+  studyLeaderPoints,
   studyResultOf,
   studyResultPoints,
   studyRuleValue,
+  type StudyResult,
 } from '@/entities/score-rule/model/studyScore';
 import type { ScoreRule } from '@/entities/score-rule/model/types';
 import type { Track } from '@/entities/track/model/track';
@@ -131,10 +134,23 @@ export function groupScores(
     const stored = storedScores?.get(member.user_id);
     // 새 출결 저장소에 그룹이 있으면 그 판정(반기 점수 집계와 같은 계산)을 쓴다.
     const studyResult =
-      stored?.study_result ?? studyResultOf(presentCount, planned, sessions.size, isFinal);
-    const points = stored ? stored.points : studyResultPoints(rule, studyResult);
+      stored?.study_result ??
+      studyResultOf({
+        presentCount,
+        plannedSessions: planned,
+        roundCount: sessions.size,
+        isFinal,
+      });
+    // 미이수 감점은 이수 점수와 나눠 둔다(ATT-72 2026-12-19).
+    const resultPoints = studyResultPoints(rule, studyResult);
+    const points = stored ? stored.points : studyResult === 'FAIL' ? 0 : resultPoints;
+    const failPenalty = stored
+      ? stored.fail_penalty
+      : studyResult === 'FAIL'
+        ? (resultPoints ?? 0)
+        : 0;
     const isLeader = team.leaderId === member.user_id;
-    const leaderBonus = isLeader ? studyRuleValue(rule, 'studyLeaderBonus') : 0;
+    const leaderBonus = studyLeaderPoints(rule, isLeader);
 
     return {
       member: { userId: member.user_id, name: member.name, term: member.term, track: member.track },
@@ -150,6 +166,7 @@ export function groupScores(
         attendanceRate: stored?.attendance_rate ?? (presentCount / planned) * 100,
         studyResult,
         points,
+        failPenalty,
         chinbaPresentCount: stored ? stored.chinba_present_count : chinbaPresentCount,
         chinbaPoints: stored ? stored.chinba_points : chinbaPoints,
         isLeader,
@@ -157,7 +174,10 @@ export function groupScores(
         isMentor: member.is_mentor === 1,
         rounds,
         totalScore:
-          (points ?? 0) + ((stored ? stored.chinba_points : chinbaPoints) ?? 0) + leaderBonus,
+          (points ?? 0) +
+          failPenalty +
+          ((stored ? stored.chinba_points : chinbaPoints) ?? 0) +
+          leaderBonus,
       },
     };
   });
@@ -182,6 +202,7 @@ export function studyScoreSummary(
       studyStatus: 'NOT_ASSIGNED' as const,
       studyGroups: [],
       noneCompletedPenalty: 0,
+      studyKindSubtotals: { MENMEN: 0, GENERAL: 0 },
       totalScore: 0,
     };
     rows.set(member.userId, row);
@@ -198,11 +219,19 @@ export function studyScoreSummary(
   ).forEach((user) =>
     rowOf({ userId: user.id, name: user.name, term: user.term, track: user.track }),
   );
+  const studiesByUser = new Map<
+    string,
+    { periodType: 'VACATION' | 'SEMESTER'; result: StudyResult }[]
+  >();
   listTeams(db, { semesterCohort: semester.cohort, group: 'STUDY', period }).forEach((team) =>
     groupScores(db, team, rule, isFinal).forEach(({ member, group }) => {
       const row = rowOf(member);
       row.studyStatus = 'ASSIGNED';
       row.studyGroups.push(group);
+      studiesByUser.set(member.userId, [
+        ...(studiesByUser.get(member.userId) ?? []),
+        { periodType: team.period === '방학' ? 'VACATION' : 'SEMESTER', result: group.studyResult },
+      ]);
     }),
   );
 
@@ -212,16 +241,17 @@ export function studyScoreSummary(
     isFinal,
     rows: [...rows.values()]
       .map((row) => {
-        const hasCompleted = row.studyGroups.some(
-          (group) => group.studyResult === 'PERFECT' || group.studyResult === 'COMPLETE',
-        );
         const noneCompletedPenalty =
-          period === undefined && isFinal && row.studyStatus === 'ASSIGNED' && !hasCompleted
+          period === undefined && lacksVacationStudy(studiesByUser.get(row.userId) ?? [])
             ? studyRuleValue(rule, 'studyNoneCompletedPenalty')
             : 0;
         return {
           ...row,
           noneCompletedPenalty,
+          studyKindSubtotals: {
+            MENMEN: kindTotal(row.studyGroups, 'MENMEN'),
+            GENERAL: kindTotal(row.studyGroups, 'GENERAL'),
+          },
           totalScore:
             row.studyGroups.reduce((sum, group) => sum + group.totalScore, 0) +
             noneCompletedPenalty,
@@ -230,6 +260,11 @@ export function studyScoreSummary(
       .sort((a, b) => a.term - b.term || a.name.localeCompare(b.name, 'ko')),
   };
 }
+
+const kindTotal = (groups: readonly StudyScoreGroupDto[], kind: StudyScoreGroupDto['study_kind']) =>
+  groups
+    .filter((group) => group.study_kind === kind)
+    .reduce((sum, group) => sum + group.totalScore, 0);
 
 export const studyScoreRoutes: MockRoute[] = [
   {

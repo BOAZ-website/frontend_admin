@@ -10,7 +10,10 @@ import type {
 } from '../src/entities/attendance/model/dto';
 import {
   isStudyPeriodEnded,
+  lacksVacationStudy,
   STUDY_SCORE_DEFAULTS,
+  studyLeaderPoints,
+  studyRequiredPresent,
   studyResultOf,
   studyResultPoints,
 } from '../src/entities/score-rule/model/studyScore';
@@ -27,20 +30,54 @@ import { createDatabase } from '../src/shared/db/createDatabase';
 
 // ───────── 판정 함수 ─────────
 
-test('계획 10회에서 7회 출석(정확히 70%)은 이수, 6회는 미이수다', () => {
-  assert.equal(studyResultOf(7, 10, 10, true), 'COMPLETE');
-  assert.equal(studyResultOf(6, 10, 10, true), 'FAIL');
+/** 종료된 스터디. 분모는 계획 회차이고, 진행하지 않은 회차는 결석이다(ATT-72). */
+const ended = (present: number, planned: number) =>
+  studyResultOf({
+    presentCount: present,
+    plannedSessions: planned,
+    roundCount: planned,
+    isFinal: true,
+  });
+
+test('필요 출석은 계획 회차의 70% 올림이다(BE 회의 2026-11-26)', () => {
+  assert.equal(studyRequiredPresent(7), 5);
+  assert.equal(studyRequiredPresent(8), 6);
+  assert.equal(studyRequiredPresent(10), 7);
+  assert.equal(studyRequiredPresent(12), 9);
+  assert.equal(studyRequiredPresent(15), 11);
 });
 
-test('계획 회차를 모두 출석하면 개근이고, 계획 9회에서 8회는 이수다', () => {
-  assert.equal(studyResultOf(9, 9, 9, true), 'PERFECT');
-  assert.equal(studyResultOf(8, 9, 9, true), 'COMPLETE');
+test('방학 계획 7회 중 5회는 이수, 4회는 미이수, 7회는 개근이다. 학기 계획 10회 중 7회는 이수다', () => {
+  assert.equal(ended(5, 7), 'COMPLETE');
+  assert.equal(ended(4, 7), 'FAIL');
+  assert.equal(ended(7, 7), 'PERFECT');
+  assert.equal(ended(7, 10), 'COMPLETE');
+  assert.equal(ended(6, 10), 'FAIL');
 });
 
-test('진행 중이고 인정 회차가 없으면 판정 전, 종료 뒤에는 출석 0회도 미이수다', () => {
-  assert.equal(studyResultOf(0, 7, 0, false), 'NOT_EVALUATED');
-  assert.equal(studyResultOf(0, 7, 0, true), 'FAIL');
-  assert.equal(studyResultOf(3, 10, 3, false), 'FAIL');
+test('진행 중에는 인정 회차가 없으면 판정 전이고, 기간이 끝나면 출석 0회여도 미이수다', () => {
+  const live = (present: number, rounds: number) =>
+    studyResultOf({
+      presentCount: present,
+      plannedSessions: 7,
+      roundCount: rounds,
+      isFinal: false,
+    });
+  assert.equal(live(0, 0), 'NOT_EVALUATED');
+  assert.equal(live(3, 3), 'FAIL');
+  assert.equal(ended(0, 7), 'FAIL');
+});
+
+test('팀장 가점은 본인 이수와 상관없이 팀장을 맡은 스터디마다 준다', () => {
+  const rule = STUDY_SCORE_DEFAULTS;
+  assert.equal(studyLeaderPoints(rule, true), 1);
+  assert.equal(studyLeaderPoints(rule, false), 0);
+});
+
+test('방학 감점은 방학 스터디가 하나도 없을 때만 대상이다. 미이수 방학 스터디가 있으면 대상이 아니다', () => {
+  assert.equal(lacksVacationStudy([]), true);
+  assert.equal(lacksVacationStudy([{ periodType: 'VACATION' }]), false);
+  assert.equal(lacksVacationStudy([{ periodType: 'SEMESTER' }]), true);
 });
 
 test('방학 스터디는 학기 스터디 1주차 시작일 당일부터 끝나고, 학기 스터디는 끝 날짜 다음 날부터 끝난다', () => {
@@ -170,7 +207,7 @@ test('진행 중 반기에서 진행한 회차가 없으면 판정 전이고 점
   assert.equal(live?.totalScore, 0);
 });
 
-test('반기가 진행 중이어도 스터디 운영 기간이 끝났으면 출석 0회는 미이수로 판정한다(ATT-72)', async () => {
+test('반기가 진행 중이어도 스터디 운영 기간이 끝나면 판정하고, 진행하지 않은 회차는 결석이다', async () => {
   const { rows, isFinal } = await dispatch(
     '/api/v1/attendance/study-scores?semester=26-2&period=방학',
     "UPDATE activity_season SET semester_study_start_on = '2000-01-01' WHERE id = 27;",
@@ -178,11 +215,12 @@ test('반기가 진행 중이어도 스터디 운영 기간이 끝났으면 출�
   assert.equal(isFinal, false);
   const group = rows.find((row) => row.userId === 't_live')?.studyGroups[0];
   assert.equal(group?.studyResult, 'FAIL');
-  assert.equal(group?.points, -5);
+  assert.equal(group?.points, 0);
+  assert.equal(group?.failPenalty, -5);
 });
 
-// 집계표는 일반 스터디를 결석 횟수로 판정해 계획 6회 중 4회 출석(66.7%)을 이수로 적었다. ATT-72는 70% 미만이라 미이수다.
-test('개발 시드의 26-1 스터디 예시를 ATT-72 기준으로 계산한다', async () => {
+// 분모는 계획 회차이고 진행하지 않은 회차는 결석이다. 이수는 계획 회차의 70%(계획 7회면 5회)다(ATT-72).
+test('개발 시드의 26-1 스터디 예시를 운영 기준으로 계산한다', async () => {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schema, seed);
   db.run(read('seed-dev.sql'));
@@ -225,7 +263,7 @@ test('팀별 점수 API의 스터디 점수는 점수 현황의 같은 스터디
       assert.ok(members?.length);
       const chinba = members.find((member) => member.subType === '친바');
       const study = members.find((member) => member.subType !== '친바');
-      assert.equal(study?.points, group.points);
+      assert.equal(study?.points, group.points === null ? null : group.points + group.failPenalty);
       assert.equal(study?.leader_bonus, group.leaderBonus);
       assert.equal(study?.attendedCount, group.presentCount);
       assert.equal(chinba?.chinba_points ?? null, group.chinbaPoints);
@@ -240,29 +278,19 @@ test('팀별 점수 API의 스터디 점수는 점수 현황의 같은 스터디
   assert.ok(compared > 0);
 });
 
-test('이수 0개 감점은 반기 합계에만 한 번 반영하고, 다른 기간에서 이수하면 면제한다', async () => {
+test('방학 감점은 반기 합계에만 한 번 반영하고, 유효한 방학 스터디가 있으면(미이수여도) 면제한다', async () => {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schema, seed);
   db.run(fixture);
   const semester = resolveSemester(db, '26-1');
   const rule = getActiveRule(listScoreRules(db));
   assert.ok(rule);
-  const penalty = (period?: '방학' | '학기') =>
-    studyScoreSummary(db, semester, rule, period).rows.find((row) => row.userId === 't_fail')
+  const penalty = (userId: string, period?: '방학' | '학기') =>
+    studyScoreSummary(db, semester, rule, period).rows.find((row) => row.userId === userId)
       ?.noneCompletedPenalty;
-  assert.equal(penalty(), -5);
-  assert.equal(penalty('방학'), 0);
-
-  db.run(`
-    INSERT INTO teams (id, group_type, cohort, semester_cohort, track, team_name, study_name, period, kind, planned_sessions, created_at)
-    VALUES ('t_term', 'STUDY', 26, 26, 'ANALYSIS', '시험 학기', '시험 학기', '학기', 'GENERAL', 10, '2026-01-01');
-    INSERT INTO team_members (id, team_id, user_id, sort_order) VALUES ('tm_term', 't_term', 't_fail', 0);
-    INSERT INTO attendance_sessions (team_id, week_id)
-    SELECT 't_term', id FROM weeks WHERE week_num BETWEEN 9 AND 16;
-    INSERT INTO attendance_records (team_id, week_id, member_id, status)
-    SELECT 't_term', week_id, 'tm_term', 'present' FROM attendance_sessions WHERE team_id = 't_term';
-  `);
-  assert.equal(penalty(), 0);
-  assert.equal(penalty('방학'), 0);
-  assert.equal(penalty('학기'), 0);
+  // 유일한 방학 스터디를 미이수: 스터디 -5만 받고 방학 감점은 없다(엑셀: 합계 -5)
+  assert.equal(penalty('t_fail'), 0);
+  // 방학 스터디가 하나도 없음: 반기 합계에서 -5, 기간별 표에서는 0
+  assert.equal(penalty('t_none'), -5);
+  assert.equal(penalty('t_none', '방학'), 0);
 });
