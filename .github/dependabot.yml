@@ -9,26 +9,26 @@ updates:
     schedule:
       interval: weekly
       day: monday
-      time: "09:00"
+      time: '09:00'
       timezone: Asia/Seoul
     commit-message:
-      prefix: "[Chore] "
+      prefix: '[Chore] '
     labels: []
     groups:
       minor-and-patch:
-        patterns: ["*"]
+        patterns: ['*']
         update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
       day: monday
-      time: "09:00"
+      time: '09:00'
       timezone: Asia/Seoul
     commit-message:
-      prefix: "[Chore] "
+      prefix: '[Chore] '
     labels: []
     groups:
       minor-and-patch:
-        patterns: ["*"]
+        patterns: ['*']
         update-types: [minor, patch]
