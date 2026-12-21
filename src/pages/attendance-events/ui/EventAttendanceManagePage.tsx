@@ -38,6 +38,7 @@ import {
   TRACKS,
 } from '@/entities/track/model/track';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import { formatApiError } from '@/shared/lib/formatApiError';
 import { formatPhone, phoneMatches, stripHyphens } from '@/shared/lib/inputFormat';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { FieldError } from '@/shared/ui/field/FieldError';
@@ -1466,9 +1467,9 @@ export function EventAttendanceManagePage({
           ? { ...item, member, memberCheck, name: member.name, term: member.term }
           : { ...item, memberCheck };
       });
-    } catch {
+    } catch (error) {
       alert(
-        '회원 DB를 확인하지 못해 회원 연결 없이 명단을 올렸습니다. 이름·기수·부문을 직접 확인해 주세요.',
+        `동아리원 명단과 대조하지 못해 명단만 올렸습니다. 이름·기수·부문이 맞는지 직접 확인해 주세요.\n\n${formatApiError(error)}`,
       );
       return roster;
     }
@@ -1768,7 +1769,7 @@ export function EventAttendanceManagePage({
   /** 컬럼 삭제 확인. 저장하면 그 열에 입력한 값도 함께 지워진다. */
   function confirmColumnRemoval(label: string, note = ''): boolean {
     return window.confirm(
-      `'${label}' 컬럼을 정말 삭제할까요?${note}\n저장하면 이 컬럼에 입력한 값도 함께 지워지며, 더 이상 되돌릴 수 없습니다.`,
+      `'${label}' 컬럼을 삭제할까요?${note}\n저장하면 이 컬럼에 입력한 값이 지워지고 되돌릴 수 없습니다. 참가자 명단은 그대로 남습니다.`,
     );
   }
 
@@ -1996,7 +1997,7 @@ export function EventAttendanceManagePage({
   function handleDeleteEvent(evtId: string, title: string) {
     if (
       confirm(
-        `'${title}' 행사를 삭제하시겠습니까?\n해당 행사의 출석 명단 데이터도 함께 삭제됩니다.`,
+        `'${title}' 행사를 삭제할까요?\n이 행사의 출석 명단과 출결도 함께 지워집니다. 다른 행사는 그대로 남습니다.`,
       )
     ) {
       setEvents((prev) => prev.filter((e) => e.id !== evtId));
@@ -2938,7 +2939,7 @@ export function EventAttendanceManagePage({
                                   onClick={() => {
                                     if (
                                       confirm(
-                                        `[${att.name || '참가자'}] 님을 명단에서 삭제하시겠습니까?`,
+                                        `${att.name || '참가자'}님을 이 행사 명단에서 삭제할까요?\n이 사람의 출결과 추가 컬럼 값도 함께 지워집니다.`,
                                       )
                                     ) {
                                       setAttendees((prev) => prev.filter((a) => a.id !== att.id));

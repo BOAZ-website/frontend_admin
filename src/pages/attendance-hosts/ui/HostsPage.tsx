@@ -275,7 +275,11 @@ export function HostsPage({
       document.getElementById('new-host-password')?.focus();
       return;
     }
-    if (!window.confirm(`${passwordResetTarget.name}님 계정의 비밀번호를 정말 재설정할까요?`)) {
+    if (
+      !window.confirm(
+        `${passwordResetTarget.name}님 계정의 비밀번호를 재설정할까요?\n기존 로그인이 모두 해제되고, 계정·권한은 그대로 남습니다.`,
+      )
+    ) {
       return;
     }
     setIsSaving(true);

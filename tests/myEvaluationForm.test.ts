@@ -34,7 +34,7 @@ test('내 평가가 없으면 빈 폼(점수 선택 전)이고, 있으면 저장
 });
 
 test('판정이 없으면 판정 오류만 나고, 점수는 비워도 오류가 아니다', () => {
-  assert.deepEqual(validateMyEvaluation(EMPTY_DRAFT), { decision: '평가 판정을 선택해주세요.' });
+  assert.deepEqual(validateMyEvaluation(EMPTY_DRAFT), { decision: '평가 판정을 골라 주세요.' });
   assert.deepEqual(validateMyEvaluation({ ...EMPTY_DRAFT, decision: 'HOLD' }), {});
 });
 
@@ -44,7 +44,7 @@ test('점수가 1~10 정수가 아니면 점수 오류가 난다', () => {
   for (const score of [0, 11, 7.5]) {
     assert.equal(
       validateMyEvaluation({ ...base, score }).score,
-      '점수는 1~10 사이의 정수로 입력해주세요.',
+      '점수는 1~10 사이 숫자로 골라 주세요.',
     );
   }
   assert.deepEqual(validateMyEvaluation({ ...base, score: 10 }), {});
@@ -73,23 +73,28 @@ test('저장 실패는 오류 코드로 안내 문구와 목록 복귀를 고른
     saveFailureNoticeOf(error, status);
 
   assert.deepEqual(notice(new ApiError(403, 'ACCESS_DENIED', 'x')), {
-    message: '해당 지원서를 평가할 권한이 없습니다.',
+    message: '이 지원서를 평가할 권한이 없습니다.\n\n오류: ACCESS_DENIED (403)',
     leave: false,
   });
   assert.deepEqual(notice(new ApiError(404, 'APPLICATION_NOT_FOUND', 'x')), {
-    message: '지원서를 찾을 수 없습니다.',
+    message: '지원서를 찾을 수 없어 목록으로 돌아갑니다.\n\n오류: APPLICATION_NOT_FOUND (404)',
     leave: true,
   });
   assert.equal(
     notice(new ApiError(400, 'INVALID_INPUT_VALUE', 'x'), 'DRAFT').message,
-    '제출 완료된 지원서만 평가할 수 있습니다.',
+    '제출을 마친 지원서만 평가할 수 있어 목록으로 돌아갑니다.\n\n오류: INVALID_INPUT_VALUE (400)',
   );
   assert.deepEqual(notice(new ApiError(400, 'INVALID_INPUT_VALUE', 'x')), {
-    message: '입력값이 올바르지 않습니다.',
+    message:
+      '점수나 판정이 올바르지 않습니다. 확인한 뒤 다시 저장해 주세요.\n\n오류: INVALID_INPUT_VALUE (400)',
     leave: false,
   });
   assert.deepEqual(notice(new ApiError(0, 'NETWORK_ERROR', 'x')), {
-    message: '평가를 저장하지 못했습니다. 다시 시도해주세요.',
+    message: 'x\n\n오류: NETWORK_ERROR',
+    leave: false,
+  });
+  assert.deepEqual(notice(new ApiError(500, 'INTERNAL_SERVER_ERROR', 'x')), {
+    message: '평가를 저장하지 못했습니다. 다시 시도해 주세요.\n\n오류: INTERNAL_SERVER_ERROR (500)',
     leave: false,
   });
 });

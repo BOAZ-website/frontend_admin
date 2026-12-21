@@ -276,7 +276,7 @@ export function EvaluationManagePage({
       setSelectedApplicant(updatedApplicant);
       setSavedDraft(draft);
       setShowDraftErrors(false);
-      showToast('평가가 저장되었습니다.');
+      showToast('평가를 저장했습니다.');
       setStatusRefreshKey((key) => key + 1);
       return true;
     } catch (error) {

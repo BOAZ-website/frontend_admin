@@ -26,3 +26,15 @@ export function isApiError(
   if (opts?.code !== undefined && error.code !== opts.code) return false;
   return true;
 }
+
+/**
+ * 요청을 보낸 뒤 서버 처리 결과를 알 수 없는 오류인지. 시간 초과, 연결 실패, 2xx 응답 본문을 읽지 못한 경우다.
+ * 이때는 서버가 이미 처리했을 수 있으므로 화면 목록을 다시 불러와 반영 여부를 보여 준다.
+ */
+export function isResultUnknownError(error: unknown): error is ApiError {
+  return (
+    isApiError(error, { code: 'TIMEOUT' }) ||
+    isApiError(error, { code: 'NETWORK_ERROR' }) ||
+    (isApiError(error, { code: 'HTTP_ERROR' }) && error.status >= 200 && error.status < 300)
+  );
+}

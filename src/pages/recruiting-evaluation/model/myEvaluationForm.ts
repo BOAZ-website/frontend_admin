@@ -3,6 +3,7 @@
  * 문구는 FE 기능명세 v1.1 §4.4~4.6, §8.2~8.3을 따른다.
  */
 import { isApiError } from '@/shared/api/apiError';
+import { errorCodeLine, formatApiError } from '@/shared/lib/formatApiError';
 
 import type {
   ApplicationStatus,
@@ -69,12 +70,12 @@ export interface MyEvaluationErrors {
 /** 저장 전 검증(§4.4, §7.4). 판정은 필수, 점수는 비워도 되지만 있으면 1~10 정수여야 한다. */
 export function validateMyEvaluation(draft: MyEvaluationDraft): MyEvaluationErrors {
   const errors: MyEvaluationErrors = {};
-  if (draft.decision === null) errors.decision = '평가 판정을 선택해주세요.';
+  if (draft.decision === null) errors.decision = '평가 판정을 골라 주세요.';
   if (
     draft.score !== null &&
     !(Number.isInteger(draft.score) && draft.score >= 1 && draft.score <= 10)
   ) {
-    errors.score = '점수는 1~10 사이의 정수로 입력해주세요.';
+    errors.score = '점수는 1~10 사이 숫자로 골라 주세요.';
   }
   return errors;
 }
@@ -104,23 +105,39 @@ export function saveFailureNoticeOf(
   applicantStatus: ApplicationStatus,
 ): SaveFailureNotice {
   const code = isApiError(error) ? error.code : null;
+  // 화면이 고른 문구에도 오류 코드·상태 줄을 붙인다(R10-11).
+  const withCode = (message: string): string => {
+    const line = errorCodeLine(error);
+    return line ? `${message}\n\n오류: ${line}` : message;
+  };
   if (code === 'ACCESS_DENIED') {
-    return { message: '해당 지원서를 평가할 권한이 없습니다.', leave: false };
+    return { message: withCode('이 지원서를 평가할 권한이 없습니다.'), leave: false };
   }
   if (code === 'APPLICATION_NOT_FOUND') {
-    return { message: '지원서를 찾을 수 없습니다.', leave: true };
+    return { message: withCode('지원서를 찾을 수 없어 목록으로 돌아갑니다.'), leave: true };
   }
   if (code === 'INVALID_INPUT_VALUE') {
     // 서버가 DRAFT 여부를 따로 알려 주지 않으므로 화면이 아는 지원서 상태로 문구를 고른다(§8.2 주의).
     return applicantStatus === 'DRAFT'
-      ? { message: '제출 완료된 지원서만 평가할 수 있습니다.', leave: true }
-      : { message: '입력값이 올바르지 않습니다.', leave: false };
+      ? {
+          message: withCode('제출을 마친 지원서만 평가할 수 있어 목록으로 돌아갑니다.'),
+          leave: true,
+        }
+      : {
+          message: withCode('점수나 판정이 올바르지 않습니다. 확인한 뒤 다시 저장해 주세요.'),
+          leave: false,
+        };
   }
+  // 시간 초과·연결 실패는 이미 저장됐을 수 있어 공통 문구(반영 여부 확인 안내)를 그대로 쓴다(R10-3).
   return {
-    message: '평가를 저장하지 못했습니다. 다시 시도해주세요.',
+    message:
+      isApiError(error) && error.status > 0
+        ? withCode('평가를 저장하지 못했습니다. 다시 시도해 주세요.')
+        : formatApiError(error),
     leave: false,
   };
 }
 
 /** 저장하지 않은 평가가 있을 때 다른 지원자·메뉴로 옮기기 전 확인 문구. 확인이면 저장하고 옮기고, 취소면 머문다. */
-export const UNSAVED_EVALUATION_MESSAGE = '저장하지 않은 평가 내용이 있습니다. 저장하시겠습니까?';
+export const UNSAVED_EVALUATION_MESSAGE =
+  '저장하지 않은 평가가 있습니다. 저장하고 옮길까요?\n취소하면 이 화면에 머뭅니다.';

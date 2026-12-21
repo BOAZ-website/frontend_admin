@@ -148,7 +148,7 @@ export function CurriculumSection() {
 
   function changeTrack(next: CurriculumTrack) {
     if (next === track) return;
-    if (isDirty && !window.confirm('저장하지 않은 수정 내용이 사라집니다. 부문을 바꿀까요?')) {
+    if (isDirty && !window.confirm('저장하지 않은 변경을 버리고 부문을 바꿀까요?')) {
       return;
     }
     setTrack(next);
@@ -186,7 +186,7 @@ export function CurriculumSection() {
   }
 
   function cancel() {
-    if (isDirty && !window.confirm('고친 내용이 사라집니다. 취소할까요?')) return;
+    if (isDirty && !window.confirm('고친 내용을 저장하지 않고 편집을 끝낼까요?')) return;
     closeEditor();
   }
 
@@ -207,10 +207,13 @@ export function CurriculumSection() {
       void send(() => deleteAll(shown), `${trackLabel} 커리큘럼을 삭제했습니다.`);
       return;
     }
-    if (!window.confirm(`${trackLabel} 커리큘럼을 수정하시겠습니까?`)) {
+    if (!window.confirm(`${trackLabel} 커리큘럼을 저장할까요?`)) {
       return;
     }
-    void send(() => saveCurriculumSteps(track, shown, steps), '커리큘럼이 저장되었습니다.');
+    void send(
+      () => saveCurriculumSteps(track, shown, steps),
+      `${trackLabel} 커리큘럼을 저장했습니다.`,
+    );
   }
 
   function removeAll() {

@@ -3,6 +3,7 @@
  * 회원 상태를 조회하는 API가 없어 상태는 이 화면에서 보낸 요청의 결과로만 정한다.
  */
 import { isApiError } from '@/shared/api/apiError';
+import { errorCodeLine } from '@/shared/lib/formatApiError';
 
 import { DEFAULT_REVIEW_QUERY, filterReviewList, type ReviewSort } from './applicantList';
 import type { ApplicantEvaluationDto, PromoteUsersResponse, TrackType } from './types';
@@ -74,19 +75,26 @@ export function registrationRequestFailureOf(error: unknown): {
   message: string;
   isUnknown: boolean;
 } {
+  // 화면이 고른 문구에도 오류 코드·상태 줄을 붙인다(R10-11).
+  const withCode = (message: string): string => {
+    const line = errorCodeLine(error);
+    return line ? `${message}\n\n오류: ${line}` : message;
+  };
   if (isApiError(error) && error.status >= 400 && error.status < 500) {
     return {
-      message:
+      message: withCode(
         error.code === 'ACCESS_DENIED'
           ? '부원 등록 권한이 없습니다.'
-          : '등록 요청이 거절되었습니다. 선택한 인원을 확인한 뒤 다시 시도해주세요.',
+          : '등록하지 못했습니다. 목록을 새로고침해 합격자를 확인한 뒤 다시 시도해 주세요.',
+      ),
       isUnknown: false,
     };
   }
   return {
-    message:
+    message: withCode(
       '처리 결과를 확인할 수 없습니다. 일부 인원은 등록되었을 수 있습니다.\n' +
-      '동아리원 명단에서 등록 여부를 확인한 뒤 다시 시도해주세요.',
+        '동아리원 명단에서 등록 여부를 확인한 뒤 다시 시도해 주세요.',
+    ),
     isUnknown: true,
   };
 }

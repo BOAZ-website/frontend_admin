@@ -52,7 +52,7 @@ import type { UserRole } from '@/entities/user/model/types';
 import type { ActivePage } from '@/shared/config/activePage';
 import { isActivePage, PAGE_LABELS } from '@/shared/config/pageLabels';
 import { IS_DEV_ACCOUNTS_ENABLED } from '@/shared/config/devAccounts';
-import { confirmLeave } from '@/shared/lib/leaveGuard';
+import { confirmLeave, DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
 import { formatApiError, toLoadFailure } from '@/shared/lib/formatApiError';
 import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
 import {
@@ -355,7 +355,7 @@ export default function App() {
   }, []);
 
   async function handleLogout() {
-    if (!window.confirm('로그아웃 하시겠습니까?')) return;
+    if (!window.confirm('로그아웃할까요?')) return;
     await signOut();
   }
 
@@ -555,7 +555,7 @@ export default function App() {
   function requestCloseMyProfile() {
     if (isSavingMyPw) return;
     const hasInput = myCurrentPw !== '' || myNewPw !== '' || myConfirmPw !== '';
-    if (hasInput && !window.confirm('입력한 내용을 저장하지 않고 닫을까요?')) return;
+    if (hasInput && !window.confirm(DISCARD_INPUT_MESSAGE)) return;
     closeMyProfile();
   }
 

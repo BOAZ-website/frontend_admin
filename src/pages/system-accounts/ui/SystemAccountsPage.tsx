@@ -141,6 +141,7 @@ export function SystemAccountsPage({ onSelfDeleted }: SystemAccountsPageProps) {
           onClose={() => view.setDelivery(null)}
         />
       )}
+      {view.toastNode}
     </div>
   );
 }
