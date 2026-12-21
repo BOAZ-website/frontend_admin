@@ -1,19 +1,24 @@
 import { useState } from 'react';
-import { CheckCircle2, Download } from 'lucide-react';
+import { saveAs } from 'file-saver';
+import { Download } from 'lucide-react';
 
 import { useQuestions } from '@/entities/recruitment/model/useQuestions';
 import { useRecruitments } from '@/entities/recruitment/model/useRecruitments';
-import type { Question, QuestionCategory } from '@/entities/recruitment/model/types';
+import { useDirectApplicationExport } from '@/entities/recruitment/model/useDirectApplicationExport';
+import type { QuestionCategory } from '@/entities/recruitment/model/types';
+import { TRACK_IMAGE } from '@/entities/user/model/trackImage';
 import { getTrackFullLabel, getTrackLabel } from '@/entities/track/model/track';
 import { formatPhone } from '@/shared/lib/inputFormat';
-import { toLoadFailure } from '@/shared/lib/formatApiError';
+import { toLoadFailure, formatApiError } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { FadeTd } from '@/shared/ui/table/FadeTd';
 import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
 import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
 import { useToast } from '@/shared/ui/useToast';
+import { MODAL_CONFIRM_BTN } from '@/shared/ui/systemStyles';
 
+import { buildApplicationCsv, applicationCsvFilename } from '../model/applicationCsv';
 import { NotificationsTab } from './NotificationsTab';
 import { PostsTab } from './PostsTab';
 import { QuestionsTab } from './QuestionsTab';
@@ -23,39 +28,6 @@ type TrackType = Exclude<QuestionCategory, 'COMMON'>;
 type RecruitingTab = 'posts' | 'questions' | 'preview' | 'csv' | 'notifications';
 
 const TRACKS = ['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as const satisfies readonly TrackType[];
-
-// 지원서 CSV 추출(REC-CSV)은 백엔드가 파일을 돌려주지 않아 아직 고정 예시 지원자로 동작한다(#90 범위 밖).
-interface LocalApplicant {
-  id: number;
-  term: number;
-  status: 'DRAFT' | 'SUBMITTED';
-  track: TrackType;
-  name: string;
-}
-
-const INITIAL_LOCAL_APPLICANTS: LocalApplicant[] = [
-  ...Array.from({ length: 52 }, (_, i) => ({
-    id: 100 + i,
-    term: 28,
-    status: 'SUBMITTED' as const,
-    track: (i % 3 === 0 ? 'ANALYSIS' : i % 3 === 1 ? 'ENGINEERING' : 'VISUALIZATION') as TrackType,
-    name: `지원자_${i + 1}`,
-  })),
-  ...Array.from({ length: 24 }, (_, i) => ({
-    id: 200 + i,
-    term: 28,
-    status: 'DRAFT' as const,
-    track: (i % 3 === 0 ? 'ANALYSIS' : i % 3 === 1 ? 'ENGINEERING' : 'VISUALIZATION') as TrackType,
-    name: `작성중_${i + 1}`,
-  })),
-  ...Array.from({ length: 110 }, (_, i) => ({
-    id: 300 + i,
-    term: 27,
-    status: 'SUBMITTED' as const,
-    track: (i % 3 === 0 ? 'ANALYSIS' : i % 3 === 1 ? 'ENGINEERING' : 'VISUALIZATION') as TrackType,
-    name: `27기수료_${i + 1}`,
-  })),
-];
 
 /** 문항 분류의 긴 이름과 짧은 이름. 공고 기수로 부문 이름을 고른다(28기부터 분석은 AI). */
 const categoryMetaOf = (
@@ -68,42 +40,6 @@ const categoryMetaOf = (
 
 /** 트랙 표시 배지. 트랙마다 색을 나누지 않고 보조 면(slate-100)에 둔다. */
 const TRACK_BADGE = 'rounded-sm bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700';
-
-const FIXED_CSV_HEADERS = [
-  '지원자 식별자(user_id)',
-  '지원 트랙',
-  '이름',
-  '이메일',
-  '전화번호',
-  '1차 합불결과',
-  '대학교',
-  '전공',
-  '복수전공',
-  '재학 학기',
-  '병역',
-  '생년월일',
-  '졸업예정연월',
-  '향후계획',
-  '제출일시',
-];
-
-function sanitizeCsvValue(val: any): string {
-  if (val === null || val === undefined) {
-    return '';
-  }
-  let str = String(val).trim();
-  if (
-    str.startsWith('=') ||
-    str.startsWith('+') ||
-    str.startsWith('-') ||
-    str.startsWith('@') ||
-    str.startsWith('\t') ||
-    str.startsWith('\r')
-  ) {
-    str = "'" + str;
-  }
-  return str;
-}
 
 /**
  * 리크루팅 관리 화면. 탭은 사이드바 화면(activePage)과 1:1이라 App이 initialTab으로 정하고,
@@ -126,116 +62,30 @@ export function RecruitmentManagePage({
   const previewTermNumber = selectedRecruitment?.term ?? null;
   const previewTerm = selectedRecruitment ? `제${selectedRecruitment.term}기` : '';
   const [previewTrack, setPreviewTrack] = useState<TrackType>('ANALYSIS');
-  const [csvTerm] = useState<number>(28);
-  const [csvDecision] = useState<'ALL' | 'PASS' | 'FAIL' | 'PENDING'>('ALL');
-  // CSV 머리글은 문항 탭에서 고른 공고가 아니라 CSV 대상 기수(예시 지원자의 기수)의 문항으로 만든다.
-  const csvRecruitment = recruitments.find((r) => r.term === csvTerm) ?? null;
-  const csvQuestionsState = useQuestions(csvRecruitment?.recruitment_id ?? null);
-  // 조회가 끝나 성공했을 때만 문항을 준다. 공고 목록을 읽었는데 그 기수 공고가 없으면 문항 없이 고정 열만 쓴다.
-  const csvQuestions: Question[] | null =
-    csvQuestionsState.isLoading || csvQuestionsState.error
-      ? null
-      : csvRecruitment
-        ? csvQuestionsState.questions
-        : recruitmentsState.recruitments && !recruitmentsState.isLoading
-          ? []
-          : null;
+  const csvRecruitment = recruitments[0] ?? null;
+  const csvTerm = csvRecruitment?.term ?? null;
+  const directExport = useDirectApplicationExport();
+  const csvBusy = directExport.busy;
   // 알림 문구 초안. 저장하지 않은 편집은 다른 탭에 다녀와도 남는다(null이면 저장된 양식을 쓴다).
   const [notifyDraft, setNotifyDraft] = useState<string | null>(null);
-  const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
   const { showToast, toastNode } = useToast();
 
-  function handleDownloadTrackCsv(track: TrackType) {
-    if (csvQuestions === null) return;
-    const commonQuestions = csvQuestions
-      .filter((q) => q.category === 'COMMON')
-      .sort((a, b) => a.order_num - b.order_num);
-    const trackQuestions = csvQuestions
-      .filter((q) => q.category === track)
-      .sort((a, b) => a.order_num - b.order_num);
-    const allHeaders = [
-      ...FIXED_CSV_HEADERS,
-      ...commonQuestions.map((q) => q.label),
-      ...trackQuestions.map((q) => q.label),
-    ];
-    const headerRow = allHeaders
-      .map((h) => `"${sanitizeCsvValue(h).replace(/"/g, '""')}"`)
-      .join(',');
-
-    const mockRows = [
-      [
-        'usr_101',
-        track,
-        '이도현',
-        'dohyun@snu.ac.kr',
-        '01000000001',
-        '합격',
-        '서울대학교',
-        '통계학과',
-        '컴퓨터공학 복전',
-        '4학년 1학기',
-        '군필',
-        '2001-05-14',
-        '2027-02',
-        '미정',
-        '2026-08-15 19:20',
-        '통계적 가설 검정과 ML을 응용한 데이터 분석가가 되고 싶어 지원했습니다.',
-        '해커톤에서 결측치 처리 기준 갈등을 EDA 차트로 설득하여 최우수상을 수상했습니다.',
-        track === 'ANALYSIS'
-          ? '과목/라이브러리명: Scikit-learn, PyTorch\n프로젝트 내용: 뉴스 텍스트 감성 분류'
-          : 'RDBMS 인덱스 최적화 및 데이터 파이프라인 구축',
-        '가설 설정부터 LightGBM 모델링, A/B 테스트 검증까지 진행했습니다.',
-      ],
-      [
-        'usr_102',
-        track,
-        '김서하',
-        'seoha@yonsei.ac.kr',
-        '01000000002',
-        csvDecision === 'FAIL' ? '불합격' : '합격',
-        '연세대학교',
-        '경영학과',
-        '빅데이터 응용',
-        '3학년 2학기',
-        '해당없음',
-        '2002-09-22',
-        '2027-08',
-        '진학 예정',
-        '2026-08-16 11:30',
-        '비즈니스 관점의 그로스 데이터 분석가가 되고 싶습니다.',
-        '홍보 예산 집행 시 A/B 테스트로 전환율 개선 경험',
-        track === 'ANALYSIS'
-          ? '과목/라이브러리: Pandas, SQL\n프로젝트 경험: 코호트 분석'
-          : 'Docker 컨테이너 인프라 관리',
-        '이커머스 고객 이탈 예측 모델링 수행',
-      ],
-    ];
-
-    // 예시 답변은 고정이므로 머리글 수에 맞춰 자르거나 빈 칸으로 채운다(문항 수가 바뀌어도 열이 밀리지 않게).
-    const dataRows = mockRows.map((row) =>
-      allHeaders
-        .map((_header, index) => row[index] ?? '')
-        .map((v) => `"${sanitizeCsvValue(v).replace(/"/g, '""')}"`)
-        .join(','),
-    );
-    const csvContent = '\uFEFF' + [headerRow, ...dataRows].join('\n');
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `applicants_${track}_${csvDecision}_${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-
-    setDownloadSuccess(
-      `${categoryMetaOf(track, csvTerm).short} 트랙 지원서 CSV가 성공적으로 다운로드되었습니다.`,
-    );
-    setTimeout(() => setDownloadSuccess(null), 4000);
+  async function handleCsvDownload(track: TrackType): Promise<void> {
+    if (!csvRecruitment || csvTerm === null || csvBusy) return;
+    try {
+      const data = await directExport.load(csvRecruitment.recruitment_id, track);
+      if (!data) return;
+      const content = buildApplicationCsv(track, data);
+      saveAs(
+        new Blob([content], { type: 'text/csv;charset=utf-8;' }),
+        applicationCsvFilename(track),
+      );
+    } catch (error) {
+      window.alert(
+        error instanceof Error && error.name === 'Error' ? error.message : formatApiError(error),
+      );
+    }
   }
-
   const previewQuestions = [
     ...questions.filter((q) => q.category === 'COMMON'),
     ...questions.filter((q) => q.category === previewTrack),
@@ -465,65 +315,49 @@ export function RecruitmentManagePage({
         </div>
       )}
 
-      {/* ─── TAB 4: 지원서 CSV 추출 (CSV Download) ─── */}
+      {/* ─── TAB 4: 지원서 내보내기 ─── */}
       {activeTab === 'csv' && (
         <div className="space-y-5">
           <div>
-            <h2 className="text-lg font-bold text-slate-900 tracking-tight">지원서 CSV 추출</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              기수 및 트랙별 지원서 데이터를 UTF-8 BOM 엑셀 호환 CSV 형식으로 브라우저에서 즉시
-              다운로드합니다.
-            </p>
+            <h2 className="text-lg font-bold text-slate-900 tracking-tight">지원서 내보내기</h2>
           </div>
 
-          {downloadSuccess && (
-            <div className="p-4 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2.5">
-              <CheckCircle2 size={16} className="text-emerald-600" aria-hidden="true" />
-              <span>{downloadSuccess}</span>
-            </div>
-          )}
-
-          {(recruitmentsState.error || csvQuestionsState.error) && (
+          {recruitmentsState.error && (
             <LoadFailureNotice
-              failure={toLoadFailure(recruitmentsState.error ?? csvQuestionsState.error)}
+              failure={toLoadFailure(recruitmentsState.error)}
               title="CSV 내려받기에 필요한 정보를 불러오지 못했습니다."
-              isRetrying={recruitmentsState.isLoading || csvQuestionsState.isLoading}
+              isRetrying={recruitmentsState.isLoading}
               onRetry={() => {
                 if (recruitmentsState.error) recruitmentsState.reload();
-                if (csvQuestionsState.error) csvQuestionsState.reload();
               }}
             />
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {TRACKS.map((track) => {
+            {(['ANALYSIS', 'VISUALIZATION', 'ENGINEERING'] as const).map((track) => {
               const meta = categoryMetaOf(track, csvTerm);
-              const applicants = INITIAL_LOCAL_APPLICANTS.filter(
-                (a) => a.track === track && a.term === csvTerm,
-              );
               return (
                 <div
                   key={track}
                   className="p-6 rounded-md border border-slate-200 bg-white space-y-4"
                 >
                   <div className="space-y-1">
-                    <span className={TRACK_BADGE}>{meta.label}</span>
-                    <h3 className="text-base font-bold text-slate-900 mt-2">
-                      {meta.short} 트랙 지원서
-                    </h3>
-                    <p className="text-xs text-slate-500 font-mono">
-                      제{csvTerm}기 지원자: {applicants.length}명
-                    </p>
+                    <div className="flex items-center gap-2 text-sm text-slate-600">
+                      <img src={TRACK_IMAGE[track]} alt="" className="size-5 object-contain" />
+                      <span>{meta.short}</span>
+                    </div>
+                    <h3 className="text-base font-bold text-slate-900 mt-2">서류 합격자 명단</h3>
                   </div>
 
                   <button
-                    onClick={() => handleDownloadTrackCsv(track)}
-                    disabled={csvQuestions === null}
+                    aria-label={`${meta.short} 부문 CSV 다운로드`}
+                    onClick={() => void handleCsvDownload(track)}
+                    disabled={csvBusy || !csvRecruitment || recruitmentsState.isLoading}
                     type="button"
-                    className="h-9 w-full rounded-sm bg-slate-900 text-xs font-semibold text-white flex items-center justify-center gap-2 cursor-pointer transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    className={`${MODAL_CONFIRM_BTN} flex w-full items-center justify-center gap-2 active:border-slate-400 active:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400`}
                   >
                     <Download size={14} aria-hidden="true" />
-                    <span>{meta.short} 트랙 CSV 즉시 받기</span>
+                    <span>{csvBusy ? '파일 준비 중…' : 'CSV 다운로드'}</span>
                   </button>
                 </div>
               );

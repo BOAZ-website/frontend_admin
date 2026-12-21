@@ -6,10 +6,5 @@
     "react-hooks/exhaustive-deps": {
       "count": 4
     }
-  },
-  "src/pages/recruiting-manage/ui/RecruitmentManagePage.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
   }
 }
