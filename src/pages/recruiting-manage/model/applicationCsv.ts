@@ -4,6 +4,7 @@ import type {
   ExportAnswerValue,
 } from '@/entities/recruitment/model/applicationExportData';
 import { getTrackLabel, type Track } from '@/entities/track/model/track';
+import { escapeCsvCell } from '@/shared/lib/csv';
 
 /** 백엔드 CsvService의 기본 열 순서. 직접 내보내기에도 같은 이름과 순서를 사용한다. */
 export const APPLICATION_CSV_HEADERS = [
@@ -25,10 +26,7 @@ export const APPLICATION_CSV_HEADERS = [
 ];
 
 /** 원문 공백을 보존하며 백엔드와 같은 수식 방지 및 큰따옴표 이스케이프를 적용한다. */
-export function escapeApplicationCsvCell(value: string): string {
-  const sanitized = /^[=+\-@]/.test(value.trimStart()) ? `'${value}` : value;
-  return `"${sanitized.replace(/"/g, '""')}"`;
-}
+export const escapeApplicationCsvCell = escapeCsvCell;
 
 function formatAnswer(value: ExportAnswerValue | undefined): string {
   if (value == null) return '';

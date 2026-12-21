@@ -64,8 +64,6 @@ export function RecruitmentManagePage({
     return () => window.clearInterval(timer);
   }, []);
   const csvRecruitment = selectExportRecruitment(recruitments, now);
-  // 알림 문구 초안. 저장하지 않은 편집은 다른 탭에 다녀와도 남는다(null이면 저장된 양식을 쓴다).
-  const [notifyDraft, setNotifyDraft] = useState<string | null>(null);
   const { showToast, toastNode } = useToast();
 
   const previewQuestions = [
@@ -306,14 +304,7 @@ export function RecruitmentManagePage({
           reloadRecruitments={recruitmentsState.reload}
         />
       )}
-      {activeTab === 'notifications' && (
-        <NotificationsTab
-          recruitmentsState={recruitmentsState}
-          draft={notifyDraft}
-          onDraftChange={setNotifyDraft}
-          onToast={showToast}
-        />
-      )}
+      {activeTab === 'notifications' && <NotificationsTab onToast={showToast} />}
     </div>
   );
 }

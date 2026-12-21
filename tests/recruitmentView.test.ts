@@ -4,7 +4,6 @@ import test from 'node:test';
 import type { Question } from '../src/entities/recruitment/model/types';
 import {
   changedPeriod,
-  fillMessageTemplate,
   reorderQuestionChanges,
   nextOrderNum,
   periodUpdateOf,
@@ -108,16 +107,6 @@ test('문항을 여러 칸 옮기면 맨 끝 번호로 뺀 뒤 사이 문항을 
   ]);
   // 제자리면 요청이 없다.
   assert.deepEqual(reorderQuestionChanges(questions, 2, 1), []);
-});
-
-test('메시지 양식의 치환 변수는 모두 바뀌고, 값이 없는 변수는 그대로 남는다', () => {
-  const message = fillMessageTemplate('{term}기 {term}기, {start_date}~{end_date} {name}', {
-    term: '29',
-    start_date: '2026-12-01',
-    end_date: '2026-12-20',
-  });
-
-  assert.equal(message, '29기 29기, 2026-12-01~2026-12-20 {name}');
 });
 
 test('지금 시각은 실행 환경의 시간대와 관계없이 한국 시각으로 쓴다', () => {
