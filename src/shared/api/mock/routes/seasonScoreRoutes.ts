@@ -710,8 +710,10 @@ export function readSeasonScores(
         const { leader_bonus_points, ...rest } = group as SeasonStudyGroup & {
           leader_bonus_points?: number;
         };
-        const points = rest.points === null ? null : Math.max(rest.points, 0);
-        const fail_penalty = rest.points === null ? 0 : Math.min(rest.points, 0);
+        // 부호가 아니라 판정으로 나눈다(이수 배점도 음수로 정할 수 있다).
+        const isFail = rest.study_result === 'FAIL';
+        const points = isFail ? 0 : rest.points;
+        const fail_penalty = isFail ? (rest.points ?? 0) : 0;
         const leader_points = leader_bonus_points ?? 0;
         return {
           ...rest,

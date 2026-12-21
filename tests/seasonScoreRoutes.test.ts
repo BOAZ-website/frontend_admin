@@ -101,6 +101,21 @@ test('ATT-72 reads LIVE and frozen SNAPSHOT scores, with filters preserving rank
     db.run('UPDATE score_snapshot SET payload = ? WHERE id = ?', [JSON.stringify(payload), id]);
   }
   assert.deepEqual(call(26).data, archived);
+  // 이수 배점이 음수여도 구형 저장본 변환은 부호가 아니라 판정(study_result)으로 감점을 나눈다.
+  // 저장본은 종류(SESSION·EVENT·STUDY)마다 한 줄이라 같은 등록의 줄을 모두 고친다.
+  const target = archived.rows.find((row) => row.study_groups[0]?.study_result === 'COMPLETE')!;
+  const where = "WHERE json_extract(payload, '$.row.enrollment_id') = ?";
+  db.run(
+    `UPDATE score_snapshot SET payload = json_set(payload, '$.row.study_groups[0].points', -1) ${where}`,
+    [target.enrollment_id],
+  );
+  const converted = call(26).data.rows.find((row) => row.enrollment_id === target.enrollment_id)!
+    .study_groups[0]!;
+  assert.deepEqual([converted.points, converted.fail_penalty], [-1, 0]);
+  db.run(
+    `UPDATE score_snapshot SET payload = json_set(payload, '$.row.study_groups[0].points', ?) ${where}`,
+    [target.study_groups[0]!.points, target.enrollment_id],
+  );
   db.run("UPDATE activity_group SET planned_sessions = 100 WHERE group_type = 'STUDY'");
   assert.deepEqual(call(26).data, archived);
 });
