@@ -2,14 +2,9 @@ import { useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 
 import { applicationCsvSource } from '@/entities/recruitment/api/applicationCsvSource';
-import {
-  canDownloadSampleCsv,
-  CSV_DOWNLOAD_UNAVAILABLE,
-} from '@/entities/recruitment/model/applicationCsvPolicy';
+import { CSV_DOWNLOAD_UNAVAILABLE } from '@/entities/recruitment/model/applicationCsvPolicy';
 import { TRACKS, getTrackLabel, type Track } from '@/entities/track/model/track';
 import { TRACK_IMAGE } from '@/entities/user/model/trackImage';
-import { isApiError } from '@/shared/api/apiError';
-import { alertApiError } from '@/shared/lib/alertApiError';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
@@ -39,7 +34,7 @@ export function ApplicationExportTab({
   isLoadingRecruitments,
   reloadRecruitments,
 }: ApplicationExportTabProps) {
-  const enabled = canDownloadSampleCsv(import.meta.env.DEV);
+  const enabled = import.meta.env.DEV;
   const datasets = useLoaded(
     enabled && recruitmentId !== null ? String(recruitmentId) : null,
     loadDatasets,
@@ -68,8 +63,7 @@ export function ApplicationExportTab({
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
     } catch (error) {
-      if (isApiError(error)) alertApiError(error);
-      else if (error instanceof EmptyApplicationExportError) window.alert(error.message);
+      if (error instanceof EmptyApplicationExportError) window.alert(error.message);
       else {
         console.error('CSV 파일 생성에 실패했습니다.', error);
         window.alert('CSV 파일을 만들지 못했습니다. 다시 시도해 주세요.');

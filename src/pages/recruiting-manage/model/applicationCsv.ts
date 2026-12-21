@@ -53,10 +53,9 @@ export function applicationCsvApplicants(
 ): ExportApplicant[] {
   return data.applicants
     .filter((applicant) => applicant.track === track && applicant.final_decision === 'PASS')
-    .slice()
     .sort((a, b) => (a.submitted_at ?? '').localeCompare(b.submitted_at ?? '') || a.id - b.id);
 }
-/** 실제 조회 결과로 제출 완료 합격자만 내보낸다. 답변이 없는 문항은 빈 셀이다. */
+/** 해당 부문의 합격자(PASS)만 내보낸다. 답변이 없는 문항은 빈 셀이다. */
 export function buildApplicationCsv(track: Track, data: ApplicationExportData): string {
   const questions = data.questions
     .filter((question) => question.category === 'COMMON' || question.category === track)

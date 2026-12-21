@@ -14,14 +14,13 @@ import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
 import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
 import { useToast } from '@/shared/ui/useToast';
 
-import { ApplicationExportTab } from './ApplicationExportTab';
 import { selectExportRecruitment } from '../model/exportRecruitment';
+import { ApplicationExportTab } from './ApplicationExportTab';
 import { NotificationsTab } from './NotificationsTab';
 import { PostsTab } from './PostsTab';
 import { QuestionsTab } from './QuestionsTab';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 
-type TrackType = Track;
 type RecruitingTab = 'posts' | 'questions' | 'preview' | 'csv' | 'notifications';
 
 /** 문항 분류의 긴 이름과 짧은 이름. 공고 기수로 부문 이름을 고른다(28기부터 분석은 AI). */
@@ -56,7 +55,7 @@ export function RecruitmentManagePage({
   const questions = questionsState.questions ?? [];
   const previewTermNumber = selectedRecruitment?.term ?? null;
   const previewTerm = selectedRecruitment ? `제${selectedRecruitment.term}기` : '';
-  const [previewTrack, setPreviewTrack] = useState<TrackType>('ANALYSIS');
+  const [previewTrack, setPreviewTrack] = useState<Track>('ANALYSIS');
   const csvRecruitment = selectExportRecruitment(recruitments, nowKst());
   // 알림 문구 초안. 저장하지 않은 편집은 다른 탭에 다녀와도 남는다(null이면 저장된 양식을 쓴다).
   const [notifyDraft, setNotifyDraft] = useState<string | null>(null);
@@ -124,7 +123,7 @@ export function RecruitmentManagePage({
                 실제 신입 지원자가 보게 될 공통 및 트랙별 지원서 입력 화면입니다.
               </p>
             </div>
-            <SegmentedToggle<TrackType>
+            <SegmentedToggle<Track>
               label="미리볼 트랙"
               value={previewTrack}
               onChange={setPreviewTrack}

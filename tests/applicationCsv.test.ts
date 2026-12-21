@@ -37,7 +37,12 @@ test('해당 부문 최종 합격자만 제출일 오름차순으로 내보낸�
 
 test('합격자 0명이면 파일을 생성하지 않는다', () => {
   const source = data();
-  source.applicants = [];
+  // 불합격자만 있는 부문: 필터 전 목록이 비어 있지 않아도 파일을 만들지 않아야 한다.
+  source.applicants = source.applicants.map((applicant) => ({
+    ...applicant,
+    final_decision: 'FAIL' as const,
+  }));
+  assert.ok(source.applicants.length > 0);
   source.questions.push({ ...common, question_id: 3, category: 'ENGINEERING', label: '다른 부문' });
   assert.throws(() => buildApplicationCsv('ANALYSIS', source), EmptyApplicationExportError);
 });
