@@ -1,5 +1,6 @@
 import type { Database } from 'sql.js';
 
+import { STUDY_MIN_SESSIONS } from '@/entities/score-rule/model/studyScore';
 import { execute, inTransaction, queryAll } from '@/shared/db/createDatabase';
 
 export function studyGroupIdOf(db: Database, legacyTeamId: string): number | undefined {
@@ -32,12 +33,12 @@ function writeStudyGroup(db: Database, teamId: string, migrate: boolean): number
     `SELECT t.semester_cohort AS season_id, p.id AS period_id, t.team_name AS name,
             CASE WHEN t.kind = 'MENTORING' THEN t.track END AS track,
             CASE WHEN t.kind = 'MENTORING' THEN 'MENMEN' ELSE 'GENERAL' END AS kind,
-            COALESCE(t.planned_sessions, CASE WHEN t.period = '방학' THEN 7 ELSE 10 END) AS planned,
+            COALESCE(t.planned_sessions, CASE WHEN t.period = '방학' THEN ? ELSE ? END) AS planned,
             t.version
        FROM teams t JOIN season_period p ON p.activity_season_id = t.semester_cohort
         AND p.period_type = CASE WHEN t.period = '방학' THEN 'VACATION' ELSE 'SEMESTER' END
       WHERE t.id = ? AND t.group_type = 'STUDY'`,
-    [teamId],
+    [STUDY_MIN_SESSIONS.방학, STUDY_MIN_SESSIONS.학기, teamId],
   )[0];
   if (!group) return undefined;
   let groupId = studyGroupIdOf(db, teamId);

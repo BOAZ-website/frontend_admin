@@ -14,6 +14,7 @@ import { regularRuleValue, regularWeekPoints } from '@/entities/score-rule/model
 import {
   isStudyPeriodEnded,
   lacksVacationStudy,
+  STUDY_CHINBA_POINTS,
   studyLeaderPoints,
   studyResultOf,
   studyResultPoints,
@@ -231,7 +232,7 @@ function studyScoresOf(
         const resultPoints = studyResultPoints(rule, result);
         const points = result === 'FAIL' ? 0 : resultPoints;
         const fail_penalty = result === 'FAIL' ? (resultPoints ?? 0) : 0;
-        const chinba_points = chinba === null ? null : chinba * 0.5;
+        const chinba_points = chinba === null ? null : chinba * STUDY_CHINBA_POINTS;
         const leader_points = studyLeaderPoints(rule, member_id === group.leader_id);
         const score: SeasonStudyGroup = {
           group_id: group.group_id,
@@ -498,7 +499,12 @@ function calculate(
       else if (study.points !== null)
         addDetail(studyDetails, `STUDY_${study.study_result}`, 1, study.points);
       if (study.chinba_present_count)
-        addDetail(studyDetails, 'STUDY_CHINBA_PRESENT', study.chinba_present_count, 0.5);
+        addDetail(
+          studyDetails,
+          'STUDY_CHINBA_PRESENT',
+          study.chinba_present_count,
+          STUDY_CHINBA_POINTS,
+        );
     }
     addDetail(studyDetails, 'STUDY_LEADER', leaderCount, leaderPoints);
     // 반기 진행 중에도 예상값으로 보이고, 반기가 끝나면 확정한다(BE 회의 2026-12-19 가-5).
