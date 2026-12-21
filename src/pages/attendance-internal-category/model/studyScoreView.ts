@@ -21,7 +21,7 @@ export function studyMemberScore(
     attendedCount: isChinba ? (group.chinba_present_count ?? 0) : group.present_count,
     totalScore: isChinba
       ? (group.chinba_points ?? 0)
-      : (group.points ?? 0) + (group.leader_bonus_points ?? 0),
+      : (group.points ?? 0) + group.fail_penalty + group.leader_points,
   };
 }
 

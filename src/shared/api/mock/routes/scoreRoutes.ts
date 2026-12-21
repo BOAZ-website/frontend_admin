@@ -67,7 +67,9 @@ function teamScores(
       });
       const study = studyScores?.get(member.userId);
       const isChinba = subType === '친바';
-      const points = isChinba ? null : (study?.points ?? null);
+      // 이 API의 points는 판정 점수 하나로 준다(이수 점수 + 미이수 감점).
+      const points =
+        isChinba || !study || study.points === null ? null : study.points + study.failPenalty;
       const chinbaPoints = isChinba ? (study?.chinbaPoints ?? null) : null;
       const leaderBonus = isChinba ? 0 : (study?.leaderBonus ?? 0);
       const attendedCount = study

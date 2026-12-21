@@ -141,7 +141,14 @@ export function groupScores(
         roundCount: sessions.size,
         isFinal,
       });
-    const points = stored ? stored.points : studyResultPoints(rule, studyResult);
+    // 미이수 감점은 이수 점수와 나눠 둔다(ATT-72 2026-12-19).
+    const resultPoints = studyResultPoints(rule, studyResult);
+    const points = stored ? stored.points : studyResult === 'FAIL' ? 0 : resultPoints;
+    const failPenalty = stored
+      ? stored.fail_penalty
+      : studyResult === 'FAIL'
+        ? (resultPoints ?? 0)
+        : 0;
     const isLeader = team.leaderId === member.user_id;
     const leaderBonus = studyLeaderPoints(rule, isLeader);
 
@@ -159,6 +166,7 @@ export function groupScores(
         attendanceRate: stored?.attendance_rate ?? (presentCount / planned) * 100,
         studyResult,
         points,
+        failPenalty,
         chinbaPresentCount: stored ? stored.chinba_present_count : chinbaPresentCount,
         chinbaPoints: stored ? stored.chinba_points : chinbaPoints,
         isLeader,
@@ -166,7 +174,10 @@ export function groupScores(
         isMentor: member.is_mentor === 1,
         rounds,
         totalScore:
-          (points ?? 0) + ((stored ? stored.chinba_points : chinbaPoints) ?? 0) + leaderBonus,
+          (points ?? 0) +
+          failPenalty +
+          ((stored ? stored.chinba_points : chinbaPoints) ?? 0) +
+          leaderBonus,
       },
     };
   });
@@ -191,6 +202,7 @@ export function studyScoreSummary(
       studyStatus: 'NOT_ASSIGNED' as const,
       studyGroups: [],
       noneCompletedPenalty: 0,
+      studyKindSubtotals: { MENMEN: 0, GENERAL: 0 },
       totalScore: 0,
     };
     rows.set(member.userId, row);
@@ -236,6 +248,10 @@ export function studyScoreSummary(
         return {
           ...row,
           noneCompletedPenalty,
+          studyKindSubtotals: {
+            MENMEN: kindTotal(row.studyGroups, 'MENMEN'),
+            GENERAL: kindTotal(row.studyGroups, 'GENERAL'),
+          },
           totalScore:
             row.studyGroups.reduce((sum, group) => sum + group.totalScore, 0) +
             noneCompletedPenalty,
@@ -244,6 +260,11 @@ export function studyScoreSummary(
       .sort((a, b) => a.term - b.term || a.name.localeCompare(b.name, 'ko')),
   };
 }
+
+const kindTotal = (groups: readonly StudyScoreGroupDto[], kind: StudyScoreGroupDto['study_kind']) =>
+  groups
+    .filter((group) => group.study_kind === kind)
+    .reduce((sum, group) => sum + group.totalScore, 0);
 
 export const studyScoreRoutes: MockRoute[] = [
   {

@@ -228,10 +228,14 @@ function studyScoresOf(
           roundCount: confirmed.size + missing,
           isFinal: ended,
         });
+        const resultPoints = studyResultPoints(rule, result);
+        const points = result === 'FAIL' ? 0 : resultPoints;
+        const fail_penalty = result === 'FAIL' ? (resultPoints ?? 0) : 0;
+        const chinba_points = chinba === null ? null : chinba * 0.5;
+        const leader_points = studyLeaderPoints(rule, member_id === group.leader_id);
         const score: SeasonStudyGroup = {
           group_id: group.group_id,
           is_leader: member_id === group.leader_id,
-          leader_bonus_points: studyLeaderPoints(rule, member_id === group.leader_id),
           name: group.name,
           study_kind: group.study_kind,
           period_type: group.period_type,
@@ -242,9 +246,12 @@ function studyScoresOf(
           absent_count: (ended ? group.planned_sessions : confirmed.size + missing) - present_count,
           attendance_rate: (present_count / group.planned_sessions) * 100,
           study_result: result,
-          points: studyResultPoints(rule, result),
+          points,
+          fail_penalty,
           chinba_present_count: chinba,
-          chinba_points: chinba === null ? null : chinba * 0.5,
+          chinba_points,
+          leader_points,
+          subtotal: (points ?? 0) + fail_penalty + (chinba_points ?? 0) + leader_points,
         };
         return [enrollment_id, score] as const;
       }),
@@ -282,6 +289,16 @@ export function studyGroupScoresByUser(
       return userId === undefined ? [] : [[userId, score] as const];
     }),
   );
+}
+
+/** ATT-72 `study_kind_subtotals[]`: 종류별 그룹 소계 합. 소속 그룹이 없으면 0. */
+function studyKindSubtotals(groups: readonly SeasonStudyGroup[]) {
+  return (['MENMEN', 'GENERAL'] as const).map((study_kind) => ({
+    study_kind,
+    subtotal: groups
+      .filter((group) => group.study_kind === study_kind)
+      .reduce((sum, group) => sum + group.subtotal, 0),
+  }));
 }
 
 function calculate(
@@ -476,7 +493,9 @@ function calculate(
     const leaderPoints = studyRuleValue(rule, 'studyLeaderBonus');
     const studyDetails: SeasonScoreDetail[] = [];
     for (const study of study_groups) {
-      if (study.points !== null)
+      if (study.study_result === 'FAIL')
+        addDetail(studyDetails, 'STUDY_FAIL', 1, study.fail_penalty);
+      else if (study.points !== null)
         addDetail(studyDetails, `STUDY_${study.study_result}`, 1, study.points);
       if (study.chinba_present_count)
         addDetail(studyDetails, 'STUDY_CHINBA_PRESENT', study.chinba_present_count, 0.5);
@@ -537,6 +556,7 @@ function calculate(
       study_status: study_groups.length ? 'ASSIGNED' : leaderCount ? 'LEADER_ONLY' : 'NOT_ASSIGNED',
       study_leader_bonus: { points: leaderCount * leaderPoints, is_final: final },
       study_none_penalty: { points: nonePenalty, is_final: final },
+      study_kind_subtotals: studyKindSubtotals(study_groups),
       study_groups,
       warnings: unexcused >= 3 ? ['UNEXCUSED_ABSENCE_3'] : [],
     });
@@ -684,6 +704,24 @@ export function readSeasonScores(
             ?.details.find((detail) => detail.rule_key === 'STUDY_NONE_COMPLETED')?.subtotal ?? 0,
         is_final: true,
       };
+      // 미이수 감점·그룹 소계 분리(ATT-72 2026-12-19) 전 저장본은 감점이 points에 음수로, 팀장 가점이 leader_bonus_points에 있다.
+      row.study_groups = row.study_groups.map((group) => {
+        if (group.fail_penalty !== undefined) return group;
+        const { leader_bonus_points, ...rest } = group as SeasonStudyGroup & {
+          leader_bonus_points?: number;
+        };
+        const points = rest.points === null ? null : Math.max(rest.points, 0);
+        const fail_penalty = rest.points === null ? 0 : Math.min(rest.points, 0);
+        const leader_points = leader_bonus_points ?? 0;
+        return {
+          ...rest,
+          points,
+          fail_penalty,
+          leader_points,
+          subtotal: (points ?? 0) + fail_penalty + (group.chinba_points ?? 0) + leader_points,
+        };
+      });
+      row.study_kind_subtotals ??= studyKindSubtotals(row.study_groups);
     }
     score_rule_set = frozenRule ?? ruleMetadata(season, ruleOf(db, season));
     data = { rows: [...snapshotRows.values()], not_scored: notScored };

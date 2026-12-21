@@ -215,7 +215,8 @@ test('반기가 진행 중이어도 스터디 운영 기간이 끝나면 판정�
   assert.equal(isFinal, false);
   const group = rows.find((row) => row.userId === 't_live')?.studyGroups[0];
   assert.equal(group?.studyResult, 'FAIL');
-  assert.equal(group?.points, -5);
+  assert.equal(group?.points, 0);
+  assert.equal(group?.failPenalty, -5);
 });
 
 // 분모는 계획 회차이고 진행하지 않은 회차는 결석이다. 이수는 계획 회차의 70%(계획 7회면 5회)다(ATT-72).
@@ -262,7 +263,7 @@ test('팀별 점수 API의 스터디 점수는 점수 현황의 같은 스터디
       assert.ok(members?.length);
       const chinba = members.find((member) => member.subType === '친바');
       const study = members.find((member) => member.subType !== '친바');
-      assert.equal(study?.points, group.points);
+      assert.equal(study?.points, group.points === null ? null : group.points + group.failPenalty);
       assert.equal(study?.leader_bonus, group.leaderBonus);
       assert.equal(study?.attendedCount, group.presentCount);
       assert.equal(chinba?.chinba_points ?? null, group.chinbaPoints);
