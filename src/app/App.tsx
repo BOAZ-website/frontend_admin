@@ -52,6 +52,7 @@ import type { UserRole } from '@/entities/user/model/types';
 import type { ActivePage } from '@/shared/config/activePage';
 import { isActivePage, PAGE_LABELS } from '@/shared/config/pageLabels';
 import { IS_DEV_ACCOUNTS_ENABLED } from '@/shared/config/devAccounts';
+import { shouldUseMockApi } from '@/shared/api/client';
 import { confirmLeave, DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
 import { formatApiError, toLoadFailure } from '@/shared/lib/formatApiError';
 import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
@@ -287,8 +288,8 @@ export default function App() {
   );
   // 개발 모드의 로그인 세션은 임시 API(DB의 admin)가 원본이다. 운영진 계정과 HOST 계정이 같은 표에 있다. 세션이 없으면 로그인 창만 보여 준다.
   // 브라우저에는 아이디와 로그인 여부만 남긴다. 비밀번호는 저장하지 않는다.
-  // 새로고침하면 임시 DB가 새로 만들어져 세션이 사라지는데, 비밀번호 없이 세션을 되살리는 경로는 개발 모드에만 있다.
-  // 그래서 개발 모드에서만 남긴 아이디(없으면 첫 운영진 계정)로 되살리고, 서버 주소가 없는 배포 빌드는 로그인할 수 없다.
+  // 새로고침하면 임시 API는 저장한 아이디로, 실제 서버는 Refresh Token 쿠키로 세션을 되살린다.
+  // 서버 주소가 없는 배포 빌드는 로그인할 수 없다.
   const [session, setSession] = useState<AuthSession | null>(null);
   /** 가장 최근 세션. 비동기 응답이 돌아왔을 때 요청 때의 세션과 같은지 비교하는 데 쓴다. */
   const sessionRef = useRef(session);
@@ -306,7 +307,7 @@ export default function App() {
       : null;
   });
   const [isRestoringSession, setIsRestoringSession] = useState(
-    () => IS_DEV_ACCOUNTS_ENABLED && returningUsername !== null,
+    () => returningUsername !== null && (IS_DEV_ACCOUNTS_ENABLED || !shouldUseMockApi()),
   );
   useEffect(() => {
     if (!session) return;

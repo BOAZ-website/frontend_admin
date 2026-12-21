@@ -1,5 +1,5 @@
 /**
- * 로그인 세션(POST /api/v1/auth/login 응답). 운영진 계정과 HOST 계정이 모두 admin 표에 있어 같은 모양으로 온다.
+ * 화면의 로그인 세션. 임시 로그인 응답 또는 실제 관리자 인증·내 계정 조회 결과로 구성한다.
  * 비밀번호는 담지 않는다.
  */
 export interface AuthSession {

@@ -82,6 +82,22 @@ describe('fetch 클라이언트', () => {
     });
   }
 
+  test('서버 주소가 /인 같은 도메인 설정에서도 Bearer 토큰을 전달한다', async () => {
+    const { api, setAccessToken } = await loadClient(true, '/');
+    setAccessToken('test-access-token');
+    try {
+      globalThis.fetch = async (input, init) => {
+        assert.equal(input, '/api/v1/test');
+        assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer test-access-token');
+        assert.equal(init?.credentials, 'include');
+        return Response.json({ status: 200, data: [] });
+      };
+      assert.deepEqual(await api.get('/api/v1/test'), { status: 200, data: [] });
+    } finally {
+      setAccessToken(null);
+    }
+  });
+
   for (const value of [null, 'ok', [1, 2]]) {
     test(`JSON 값 ${JSON.stringify(value)}을 그대로 돌려준다`, async () => {
       const api = await loadApi(true);

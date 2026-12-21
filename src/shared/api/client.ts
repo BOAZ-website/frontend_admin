@@ -8,6 +8,13 @@ import { ApiError, type HttpMethod } from './apiError';
 
 export { ApiError };
 
+/** 실제 관리자 인증의 Access Token. 브라우저 저장소에는 남기지 않는다. */
+let accessToken: string | null = null;
+
+export function setAccessToken(token: string | null): void {
+  accessToken = token;
+}
+
 const REQUEST_TIMEOUT_MS = 10_000;
 /** 파일을 올리는 요청(FormData)의 제한 시간. 5MB 이미지는 느린 망에서 10초를 넘기므로 길게 둔다. */
 const UPLOAD_TIMEOUT_MS = 120_000;
@@ -56,11 +63,14 @@ async function toApiError(response: Response): Promise<ApiError> {
 async function sendRequest(baseUrl: string, { method, path, body }: ApiRequest): Promise<Response> {
   // FormData(multipart)는 브라우저가 경계(boundary)를 넣은 Content-Type을 직접 붙이므로 헤더를 적지 않는다.
   const isJson = body !== undefined && !(body instanceof FormData);
+  const headers: Record<string, string> = {};
+  if (isJson) headers['Content-Type'] = 'application/json';
+  if (!shouldUseMockApi() && accessToken) headers.Authorization = `Bearer ${accessToken}`;
   let response: Response;
   try {
     response = await fetch(`${baseUrl}${path}`, {
       method,
-      headers: isJson ? { 'Content-Type': 'application/json' } : undefined,
+      headers: Object.keys(headers).length > 0 ? headers : undefined,
       body: isJson ? JSON.stringify(body) : (body as FormData | undefined),
       credentials: 'include',
       signal: AbortSignal.timeout(

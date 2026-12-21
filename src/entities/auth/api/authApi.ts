@@ -2,7 +2,10 @@
  * 로그인 API 호출. 화면은 경로를 직접 쓰지 않고 이 함수들을 부른다.
  * 비밀번호는 요청에만 쓰고 브라우저에 저장하지 않는다.
  */
-import { api } from '@/shared/api/client';
+import { api, setAccessToken, shouldUseMockApi } from '@/shared/api/client';
+import { invalidApiResponse, responseData } from '@/shared/api/responseData';
+import { fetchMyAccount } from '@/entities/admin-account/api/adminAccountApi';
+import { serverSession } from '../model/serverSession';
 
 import type { AuthSession, LoginRequest } from '../model/types';
 
@@ -10,19 +13,40 @@ import type { AuthSession, LoginRequest } from '../model/types';
  * 아이디·비밀번호로 로그인한다. 운영진 계정이 맞으면 운영진 세션, HOST 계정이 맞으면 HOST 세션이다.
  * 틀리면 401(INVALID_CREDENTIALS)로 거절된다. 정리된(삭제된) HOST 계정도 같은 401이다.
  */
-export function login(request: LoginRequest): Promise<AuthSession> {
-  return api.post('/api/v1/auth/login', request);
+export async function login(request: LoginRequest): Promise<AuthSession> {
+  if (shouldUseMockApi()) return api.post('/api/v1/auth/login', request);
+  setAccessToken(null);
+  return authenticate('/api/v1/auth/admin/login', request);
+}
+
+async function authenticate(path: string, request?: LoginRequest): Promise<AuthSession> {
+  try {
+    const response = await api.post<unknown>(path, request);
+    const { access_token } = responseData<{ access_token: string }>(response);
+    if (typeof access_token !== 'string' || !access_token) {
+      throw invalidApiResponse();
+    }
+    setAccessToken(access_token);
+    const me = await fetchMyAccount();
+    return serverSession(access_token, me);
+  } catch (error) {
+    setAccessToken(null);
+    throw error;
+  }
 }
 
 /** 로그아웃한다. 세션이 지워져 다시 로그인하기 전까지 요청자가 필요한 API는 401이다. */
-export function logout(): Promise<void> {
-  return api.post('/api/v1/auth/logout');
+export async function logout(): Promise<void> {
+  try {
+    await api.post(shouldUseMockApi() ? '/api/v1/auth/logout' : '/api/v1/auth/admin/logout');
+  } finally {
+    setAccessToken(null);
+  }
 }
 
-/**
- * [임시 API 전용·개발 모드] 저장해 둔 아이디로 세션을 되살린다. 새로고침하면 임시 DB가 새로 만들어져 세션이 사라지기 때문이다.
- * 실제 서버에서는 토큰으로 세션을 유지하므로 이 호출이 필요 없다. 배포 빌드에는 임시 API가 없어 이 호출을 쓰지 않는다.
- */
+/** 임시 API는 저장한 아이디, 실제 서버는 HttpOnly Refresh Token 쿠키로 세션을 되살린다. */
 export function restoreSession(username: string): Promise<AuthSession> {
-  return api.put('/api/v1/mock/admin-session', { username });
+  if (shouldUseMockApi()) return api.put('/api/v1/mock/admin-session', { username });
+  setAccessToken(null);
+  return authenticate('/api/v1/auth/admin/refresh');
 }

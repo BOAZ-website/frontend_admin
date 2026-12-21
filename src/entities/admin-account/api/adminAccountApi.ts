@@ -3,7 +3,8 @@
  * 경로는 백엔드 AdminController 기준이며, 권한 커스텀·카탈로그 응답 형태는 백엔드와 협의가 필요하다.
  */
 import type { ApiEnvelope } from '@/entities/cohort/model/seasonDto';
-import { api } from '@/shared/api/client';
+import { api, shouldUseMockApi } from '@/shared/api/client';
+import { invalidApiResponse, responseData } from '@/shared/api/responseData';
 
 import type {
   AdminCreateRequest,
@@ -22,8 +23,21 @@ export function fetchAccountHolders(): Promise<AccountHolder[]> {
 }
 
 /** 내 계정(ADMIN-07). HOST를 포함해 로그인한 모든 계정이 읽을 수 있다. */
-export function fetchMyAccount(): Promise<MyAccount> {
-  return api.get('/api/v1/admin/accounts/me');
+export async function fetchMyAccount(): Promise<MyAccount> {
+  const response = await api.get<MyAccount>('/api/v1/admin/accounts/me');
+  const me = shouldUseMockApi() ? response : responseData<MyAccount>(response);
+  if (
+    !me ||
+    !Number.isSafeInteger(me.admin_id) ||
+    typeof me.name !== 'string' ||
+    typeof me.display_name !== 'string' ||
+    typeof me.team_name !== 'string' ||
+    !Array.isArray(me.effective_permissions) ||
+    !me.effective_permissions.every((permission: unknown) => typeof permission === 'string')
+  ) {
+    throw invalidApiResponse();
+  }
+  return me;
 }
 
 /** 운영진 계정 목록(ADMIN-01). HOST 계정은 빠진다. */
