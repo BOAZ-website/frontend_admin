@@ -60,7 +60,7 @@
 | ② 2.3 점수 집계 | `att-scores` + `att-rules` | 분할 | `스펙 갱신` | — |
 | ② 2.4 HOST 지정 | `att-hosts` | 이동 | `스펙 갱신` | **`ATT-GROUP`에 흡수** → [`spec/05`](../spec/05-attendance.md) §4.10 |
 | ② 2.5 활동·주차·팀 편성 | — | 누락 | `스펙 갱신` | **`ATT-ROSTER`·`ATT-GROUP`·`SET-RULE` 3화면으로 분해** → [`spec/05`](../spec/05-attendance.md) §4.1 |
-| ④ 4.3 사전 알림 구독자 | `recruiting-leads` | 확장 | `스펙 갱신` | **개별 삭제 유지, 등록·발송 토글 제거** → [`spec/03`](../spec/03-recruiting.md) §4.5 |
+| ④ 4.3 사전 알림 구독자 | `recruiting-leads` | 정리 | `스펙 갱신` | **현재 API에 맞춰 전체 삭제만 제공, 문구 작성 영역 제거·전체 명단 CSV 추가** → [`spec/03`](../spec/03-recruiting.md) §4.5 |
 | ⑥ 6.2 회원(User) 관리 | — | 누락 | `스펙 갱신` | **`SYS-MEM` 신설** → [`spec/06`](../spec/06-system.md) §4.5 |
 | — | `att-events` (행사 출결) | **추가** | `스펙 갱신` | — |
 | — | `system-permissions` · `system-audit` | **추가** | `스펙 갱신` | — |
@@ -107,10 +107,10 @@
 
 | # | 항목 | 화면 | 조치 방향 | 근거 |
 | --- | --- | --- | --- | --- |
-| 1 | 사전 알림 개별 삭제 | [02](02-recruiting.md) | **유지 (결정 뒤집힘)** | `PRE_NOTIFICATION_DELETE`가 개별·전체 삭제를 모두 덮는다 → [`spec/03`](../spec/03-recruiting.md) §4.5 `ALM-02`. `ia/02` 4.3의 "개별 삭제 API 없음"은 더 이상 유효하지 않다 |
+| 1 | 사전 알림 개별 삭제 | [02](02-recruiting.md) | **이번 범위 제외** | 권한과 API 제공 여부를 구분한다. 현재 관리 API는 전체 삭제만 제공한다 → [`spec/03`](../spec/03-recruiting.md) §4.5 `ALM-02` |
 | 2 | 사전 알림 개별 발송 상태 토글 | [02](02-recruiting.md) | 제거 | 발송 상태를 저장할 필드·API가 없음 |
 | 3 | 사전 알림 개별 신청자 등록 | [02](02-recruiting.md) | 제거 | 구독은 공식 사이트에서 발생. 관리자 등록 경로가 스펙에 없음 |
-| 4 | 사전 알림 문구 템플릿 편집·저장 | [02](02-recruiting.md) | **서버 저장으로 이전 (확정)** | "축소" 선택지는 사라졌다 → [`spec/03`](../spec/03-recruiting.md) §4.5 `ALM-03` |
+| 4 | 사전 알림 문구 템플릿 편집·저장 | [02](02-recruiting.md) | **화면 제거** | 현재 API 계약에 맞춰 문구 영역을 제거한다 → [`spec/03`](../spec/03-recruiting.md) §4.5 `ALM-03` |
 | 5 | 행사 출석 양식 템플릿 관리 | [04](04-attendance.md) | **제거 확정** | 행사 유형 3종으로 대체 → [`spec/05`](../spec/05-attendance.md) §4.5 |
 | 6 | 행사 출결 동적 컬럼 | [04](04-attendance.md) | **제거 확정** | 임의 컬럼은 명단(`ROS-05`)에만 허용 → [`spec/05`](../spec/05-attendance.md) §4.5 |
 | 7 | HOST 안내문 템플릿 로컬 저장 | [04](04-attendance.md) | **미결** | 계정 발급 시 초기 비밀번호 전달 경로가 안내문 템플릿 방식인지가 먼저 정해져야 한다(`SYS-B-3`) → [`02-open-items.md`](../02-open-items.md) §3.5 |
