@@ -1047,7 +1047,7 @@ export function QuestionsTab({
     if (
       !question ||
       !window.confirm(
-        `'${question.label}' 문항을 삭제할까요?\n지원자 답변이 있는 문항은 삭제할 수 없습니다.`,
+        `'${question.label}' 문항을 삭제할까요?\n지원자 답변이 있으면 삭제되지 않습니다.`,
       )
     ) {
       return;

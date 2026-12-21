@@ -107,7 +107,13 @@ export async function fetchSeasons(): Promise<Season[]> {
  */
 export async function fetchSeasonIdOfTerm(baseTerm: number): Promise<number> {
   const season = (await fetchSeasons()).find((item) => item.baseTerm === baseTerm);
-  if (!season) throw new ApiError(404, 'SEASON_NOT_FOUND', '반기를 찾을 수 없습니다.');
+  // 프론트가 만드는 오류 코드는 HTTP_ERROR 등 세 개뿐이다(R10-3).
+  if (!season)
+    throw new ApiError(
+      404,
+      'HTTP_ERROR',
+      `${baseTerm}기 반기를 찾을 수 없습니다. 반기 관리에서 이 기수의 반기를 확인해 주세요.`,
+    );
   return season.id;
 }
 

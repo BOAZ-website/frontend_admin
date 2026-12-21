@@ -106,7 +106,9 @@ export function NotificationsTab({
 
   const handleSaveTemplate = () => {
     if (!writeStorage(TEMPLATE_STORAGE_KEY, template)) {
-      window.alert('양식을 저장하지 못했습니다. 브라우저 저장소 설정을 확인해 주세요.');
+      window.alert(
+        '이 브라우저에 양식을 저장하지 못했습니다. 사이트 데이터 저장이 막혀 있거나 저장 공간이 가득 찼는지 확인해 주세요.',
+      );
       return;
     }
     setSavedTemplate(template);
@@ -306,8 +308,7 @@ export function NotificationsTab({
                           size="xs"
                           variant="ghost"
                           onClick={async () => {
-                            if (await copyText(item.email))
-                              onToast(`${item.email}을 복사했습니다.`);
+                            if (await copyText(item.email)) onToast('이메일을 복사했습니다.');
                           }}
                         >
                           <Copy size={12} /> 복사

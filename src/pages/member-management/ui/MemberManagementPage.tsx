@@ -54,6 +54,7 @@ import { fetchUserTerms } from '@/entities/user/api/usersApi';
 import { useClubMemberTermPage } from '@/entities/club-member/model/useClubMemberTermPage';
 import { isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import { DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
 import {
   formatPhone,
   validateCohort,
@@ -458,7 +459,7 @@ export function MemberManagementPage() {
   const requestCloseModal = () => {
     // 저장 중이거나 삭제 요청이 도는 동안에는 닫지 않는다.
     if (isSaving || withdrawingId !== null) return;
-    if (isFormChanged && !window.confirm('입력한 내용을 저장하지 않고 닫을까요?')) return;
+    if (isFormChanged && !window.confirm(DISCARD_INPUT_MESSAGE)) return;
     closeModal();
   };
 

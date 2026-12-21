@@ -167,7 +167,13 @@ async function loadStudyGroups(
   const groupsBySeason = await Promise.all(
     semesters.map(async (semester) => {
       const season = seasons.find((item) => item.baseTerm === semester.cohort);
-      if (!season) throw new ApiError(404, 'SEASON_NOT_FOUND', '반기를 찾을 수 없습니다.');
+      // 프론트가 만드는 오류 코드는 HTTP_ERROR 등 세 개뿐이다(R10-3).
+      if (!season)
+        throw new ApiError(
+          404,
+          'HTTP_ERROR',
+          `${semester.cohort}기 반기를 찾을 수 없습니다. 반기 관리에서 이 기수의 반기를 확인해 주세요.`,
+        );
       const groups = await fetchGroups(season.id, 'STUDY');
       // 목록은 ATT-24만으로 그린다. 구성원은 스터디를 고를 때 출결표(ATT-48)로, 팀 설정 창은 ATT-25로 읽는다.
       return groups.map((detail): { team: TeamListItemDto; version: number } => ({
@@ -324,7 +330,7 @@ export function useCategoryAttendanceData(
         reload();
         return { teamId: created.team.id };
       } catch (error) {
-        return { error: toError(error).message };
+        return { error };
       }
     },
     [reload],
@@ -398,7 +404,11 @@ export function useCategoryAttendanceData(
       try {
         const seasonId = await fetchSeasonIdOfTerm(baseTerm);
         const seasonPeriodId = await fetchSeasonPeriodId(seasonId, periodType);
-        if (seasonPeriodId === null) return { error: '이 반기의 기간 정보를 찾지 못했습니다.' };
+        if (seasonPeriodId === null)
+          return {
+            error:
+              '이 반기에 학기·방학 기간이 없어 스터디를 만들 수 없습니다. 반기 관리에서 기간을 먼저 확인해 주세요.',
+          };
         const created = await createStudyGroup(seasonId, {
           ...request,
           season_period_id: seasonPeriodId,
@@ -406,7 +416,7 @@ export function useCategoryAttendanceData(
         reload();
         return { teamId: String(created.id) };
       } catch (error) {
-        return { error: toError(error).message };
+        return { error };
       }
     },
     createAdv: (input) =>

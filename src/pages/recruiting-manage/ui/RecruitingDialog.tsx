@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 
+import { DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { EditDialogFooter } from '@/shared/ui/dialog/EditDialogFooter';
 
@@ -41,7 +42,7 @@ export function RecruitingDialog({
   const isChanged = JSON.stringify(draft) !== initialDraft;
   const requestClose = () => {
     if (isSaving) return;
-    if (isChanged && !window.confirm('입력한 내용을 저장하지 않고 닫을까요?')) {
+    if (isChanged && !window.confirm(DISCARD_INPUT_MESSAGE)) {
       return;
     }
     onClose();

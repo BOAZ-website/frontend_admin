@@ -250,7 +250,7 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
     if (
       !recruitment ||
       !window.confirm(
-        `제${recruitment.term}기 모집 공고를 삭제할까요?\n문항이나 지원자가 있는 공고는 삭제할 수 없습니다.`,
+        `제${recruitment.term}기 모집 공고를 삭제할까요?\n문항이나 지원자가 있으면 삭제되지 않습니다.`,
       )
     ) {
       return;

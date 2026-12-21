@@ -66,8 +66,7 @@ export function AccountPermissionDialog({
   const handleDirtyChange = useCallback((value: boolean) => setIsDirty(value), []);
 
   /** 저장하지 않은 권한 변경이 있으면 버려도 되는지 묻는다. */
-  const canLeave = () =>
-    !isDirty || window.confirm('저장하지 않은 변경이 있습니다. 저장하지 않고 닫을까요?');
+  const canLeave = () => !isDirty || window.confirm('저장하지 않은 권한 변경을 버리고 나갈까요?');
   const requestClose = () => {
     if (canLeave()) onClose();
   };

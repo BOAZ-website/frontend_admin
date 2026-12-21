@@ -81,6 +81,9 @@ test('종료 점검에서 막히면 이유를 알리고 종료·활성화를 부
   assert.deepEqual(calls, ['check:26-2']);
   assert.match(alerts[0], /마지막 27주차가 아직 끝나지 않았습니다/);
   assert.match(alerts[0], /ADV 1팀 15주차: 승인 대기/);
+  assert.match(alerts[0], /마지막 주차가 끝난 뒤 다시 활성화해 주세요\./);
+  assert.match(alerts[0], /승인 대기는 출결 관리 화면에서 승인 처리한 뒤 다시 활성화해 주세요\./);
+  assert.doesNotMatch(alerts[0], /미제출은/);
   // 막힌 것은 종료하려던 진행 반기(26-2)이고, 활성화하지 않은 것은 새 반기(27-1)다.
   assert.match(alerts[0], /^26-2 반기를 종료할 수 없어 27-1 반기를 활성화하지 않았습니다\./);
 });

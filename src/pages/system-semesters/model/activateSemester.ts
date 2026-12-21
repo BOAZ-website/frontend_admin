@@ -28,7 +28,20 @@ export function archiveBlockMessage(
       return `- ${item.groupName} ${when}: ${BLOCK_REASON_LABEL[item.reason]}`;
     }),
   ];
-  return `${currentName} 반기를 종료할 수 없어 ${nextName} 반기를 활성화하지 않았습니다.\n${lines.join('\n')}`;
+  // 막힌 까닭마다 먼저 할 일이 다르다: 주차는 끝나기를 기다리고, 승인 대기·미제출은 출결 화면에서 처리한다.
+  const reasons = new Set(readiness.blockingItems.map((item) => item.reason));
+  const guides = [
+    ...(readiness.lastWeek && !readiness.lastWeek.isClosed
+      ? ['마지막 주차가 끝난 뒤 다시 활성화해 주세요.']
+      : []),
+    ...(reasons.has('PENDING')
+      ? ['승인 대기는 출결 관리 화면에서 승인 처리한 뒤 다시 활성화해 주세요.']
+      : []),
+    ...(reasons.has('NOT_SUBMITTED')
+      ? ['미제출은 출결 입력 화면에서 제출한 뒤 다시 활성화해 주세요.']
+      : []),
+  ];
+  return `${currentName} 반기를 종료할 수 없어 ${nextName} 반기를 활성화하지 않았습니다.\n${lines.join('\n')}\n\n${guides.join('\n')}`;
 }
 
 /**
