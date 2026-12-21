@@ -2,7 +2,6 @@ import { useState } from 'react';
 
 import { TRACK_IMAGE } from '@/entities/user/model/trackImage';
 import { dateTimeTextOf } from '@/shared/lib/date';
-import { centerRowOnKeyboardFocus, openRowOnKey } from '@/shared/lib/rowKeyboard';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { FilterDropdown, type FilterDropdownOption } from '@/shared/ui/FilterDropdown';
@@ -29,6 +28,7 @@ import {
 import { useVisibleTracks } from '../model/useVisibleTracks';
 import { ApplicantDetailModal } from './ApplicantDetailModal';
 import { ValueText } from './ValueText';
+import { centerRowOnKeyboardFocus, openRowOnKey } from './rowKeyboard';
 import { ListLoadError } from './ListLoadError';
 
 interface ApplicantsOverviewProps {

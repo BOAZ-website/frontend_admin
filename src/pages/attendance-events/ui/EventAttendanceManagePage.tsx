@@ -39,13 +39,7 @@ import {
 } from '@/entities/track/model/track';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { formatApiError } from '@/shared/lib/formatApiError';
-import {
-  formatPhone,
-  isPhoneLabel,
-  normalizeAnswer,
-  phoneMatches,
-  stripHyphens,
-} from '@/shared/lib/inputFormat';
+import { formatPhone, phoneMatches, stripHyphens } from '@/shared/lib/inputFormat';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { FieldError } from '@/shared/ui/field/FieldError';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
@@ -114,6 +108,7 @@ import {
   type TableColumn,
 } from '../model/tableColumns';
 import { NAME_REQUIRED_ERROR, quickAddFieldErrorOf } from '../model/quickAddValidation';
+import { isPhoneLabel, normalizeAnswer } from '../model/phoneColumn';
 import {
   AI_WORD,
   isTrackLabel,

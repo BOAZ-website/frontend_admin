@@ -4,10 +4,11 @@
  */
 
 import type { AttendanceEvent, AttendStatus } from '@/entities/event/model/types';
-import { isPhoneLabel, normalizeAnswer, validatePhone } from '@/shared/lib/inputFormat';
+import { validatePhone } from '@/shared/lib/inputFormat';
 
 import { MEMO_LABELS } from './eventFormat';
 import type { MemberCheck, MemberMatch } from './memberLookup';
+import { isPhoneLabel, normalizeAnswer } from './phoneColumn';
 
 export interface ParsedRosterItem {
   isExternal: boolean;

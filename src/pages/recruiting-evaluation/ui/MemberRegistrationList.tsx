@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 
-import { centerRowOnKeyboardFocus, openRowOnKey } from '@/shared/lib/rowKeyboard';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
@@ -34,6 +33,7 @@ import {
 } from '../model/types';
 import { ApplicantDetailModal } from './ApplicantDetailModal';
 import { ListLoadError } from './ListLoadError';
+import { centerRowOnKeyboardFocus, openRowOnKey } from './rowKeyboard';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 
 interface MemberRegistrationListProps {
