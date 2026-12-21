@@ -13,7 +13,7 @@ updates:
       timezone: Asia/Seoul
     commit-message:
       prefix: '[Chore] '
-    labels: ["🧹 CHORE", "📦 DEPENDENCIES"]
+    labels: ['🧹 CHORE', '📦 DEPENDENCIES']
     groups:
       minor-and-patch:
         patterns: ['*']
@@ -27,7 +27,7 @@ updates:
       timezone: Asia/Seoul
     commit-message:
       prefix: '[Chore] '
-    labels: ["🧹 CHORE", "📦 DEPENDENCIES"]
+    labels: ['🧹 CHORE', '📦 DEPENDENCIES']
     groups:
       minor-and-patch:
         patterns: ['*']
