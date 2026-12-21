@@ -1,5 +1,5 @@
 import type { Question } from './types';
-import type { ExportTrack } from './applicationExport';
+import type { Track } from '@/entities/track/model/track';
 import type {
   ApplicationExportData,
   ExportAnswerValue,
@@ -20,7 +20,7 @@ function sampleAnswer(question: Question, index: number): ExportAnswerValue {
 
 /** 실제 API와 같은 데이터 계약. CSV 생성기와 화면에는 예시 전용 분기를 두지 않는다. */
 export function createSampleApplicationExportData(
-  track: ExportTrack,
+  track: Track,
   questions: Question[],
 ): ApplicationExportData {
   const applicants: ExportApplicant[] = [1, 2].map((index) => ({

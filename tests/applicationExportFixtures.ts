@@ -1,7 +1,6 @@
 import type {
   ExportApplicant,
   ApplicationExportData,
-  ApplicationExportReader,
 } from '../src/entities/recruitment/model/applicationExportData';
 import type { Question } from '../src/entities/recruitment/model/types';
 
@@ -56,19 +55,5 @@ export function data(): ApplicationExportData {
         ],
       ],
     ]),
-  };
-}
-export function reader(): ApplicationExportReader {
-  return {
-    account: async () => ({
-      effective_permissions: [
-        'APPLICANT_CSV_READ',
-        'EVALUATION_ALL_TRACK_WRITE',
-        'FINAL_DECISION_READ',
-      ],
-    }),
-    applicants: async () => [{ ...applicant }],
-    questions: async () => [common, table],
-    answers: async (id) => ({ applicant_id: id, answers: [] }),
   };
 }

@@ -1,33 +1,28 @@
 import { useState } from 'react';
-import { saveAs } from 'file-saver';
-import { Download } from 'lucide-react';
 
 import { useQuestions } from '@/entities/recruitment/model/useQuestions';
 import { useRecruitments } from '@/entities/recruitment/model/useRecruitments';
-import { useDirectApplicationExport } from '@/entities/recruitment/model/useDirectApplicationExport';
 import type { QuestionCategory } from '@/entities/recruitment/model/types';
-import { TRACK_IMAGE } from '@/entities/user/model/trackImage';
-import { getTrackFullLabel, getTrackLabel } from '@/entities/track/model/track';
+import { TRACKS, getTrackFullLabel, getTrackLabel, type Track } from '@/entities/track/model/track';
+import { nowKst } from '@/shared/lib/clock';
 import { formatPhone } from '@/shared/lib/inputFormat';
-import { toLoadFailure, formatApiError } from '@/shared/lib/formatApiError';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { FadeTd } from '@/shared/ui/table/FadeTd';
 import { TABLE_BOX, TD_CLASS, TH_CLASS } from '@/shared/ui/table/tableStyles';
 import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
 import { useToast } from '@/shared/ui/useToast';
-import { MODAL_CONFIRM_BTN } from '@/shared/ui/systemStyles';
 
-import { buildApplicationCsv, applicationCsvFilename } from '../model/applicationCsv';
+import { ApplicationExportTab } from './ApplicationExportTab';
+import { selectExportRecruitment } from '../model/exportRecruitment';
 import { NotificationsTab } from './NotificationsTab';
 import { PostsTab } from './PostsTab';
 import { QuestionsTab } from './QuestionsTab';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 
-type TrackType = Exclude<QuestionCategory, 'COMMON'>;
+type TrackType = Track;
 type RecruitingTab = 'posts' | 'questions' | 'preview' | 'csv' | 'notifications';
-
-const TRACKS = ['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as const satisfies readonly TrackType[];
 
 /** 문항 분류의 긴 이름과 짧은 이름. 공고 기수로 부문 이름을 고른다(28기부터 분석은 AI). */
 const categoryMetaOf = (
@@ -62,30 +57,11 @@ export function RecruitmentManagePage({
   const previewTermNumber = selectedRecruitment?.term ?? null;
   const previewTerm = selectedRecruitment ? `제${selectedRecruitment.term}기` : '';
   const [previewTrack, setPreviewTrack] = useState<TrackType>('ANALYSIS');
-  const csvRecruitment = recruitments[0] ?? null;
-  const csvTerm = csvRecruitment?.term ?? null;
-  const directExport = useDirectApplicationExport();
-  const csvBusy = directExport.busy;
+  const csvRecruitment = selectExportRecruitment(recruitments, nowKst());
   // 알림 문구 초안. 저장하지 않은 편집은 다른 탭에 다녀와도 남는다(null이면 저장된 양식을 쓴다).
   const [notifyDraft, setNotifyDraft] = useState<string | null>(null);
   const { showToast, toastNode } = useToast();
 
-  async function handleCsvDownload(track: TrackType): Promise<void> {
-    if (!csvRecruitment || csvTerm === null || csvBusy) return;
-    try {
-      const data = await directExport.load(csvRecruitment.recruitment_id, track);
-      if (!data) return;
-      const content = buildApplicationCsv(track, data);
-      saveAs(
-        new Blob([content], { type: 'text/csv;charset=utf-8;' }),
-        applicationCsvFilename(track),
-      );
-    } catch (error) {
-      window.alert(
-        error instanceof Error && error.name === 'Error' ? error.message : formatApiError(error),
-      );
-    }
-  }
   const previewQuestions = [
     ...questions.filter((q) => q.category === 'COMMON'),
     ...questions.filter((q) => q.category === previewTrack),
@@ -315,57 +291,15 @@ export function RecruitmentManagePage({
         </div>
       )}
 
-      {/* ─── TAB 4: 지원서 내보내기 ─── */}
       {activeTab === 'csv' && (
-        <div className="space-y-5">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 tracking-tight">지원서 내보내기</h2>
-          </div>
-
-          {recruitmentsState.error && (
-            <LoadFailureNotice
-              failure={toLoadFailure(recruitmentsState.error)}
-              title="CSV 내려받기에 필요한 정보를 불러오지 못했습니다."
-              isRetrying={recruitmentsState.isLoading}
-              onRetry={() => {
-                if (recruitmentsState.error) recruitmentsState.reload();
-              }}
-            />
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {(['ANALYSIS', 'VISUALIZATION', 'ENGINEERING'] as const).map((track) => {
-              const meta = categoryMetaOf(track, csvTerm);
-              return (
-                <div
-                  key={track}
-                  className="p-6 rounded-md border border-slate-200 bg-white space-y-4"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-sm text-slate-600">
-                      <img src={TRACK_IMAGE[track]} alt="" className="size-5 object-contain" />
-                      <span>{meta.short}</span>
-                    </div>
-                    <h3 className="text-base font-bold text-slate-900 mt-2">서류 합격자 명단</h3>
-                  </div>
-
-                  <button
-                    aria-label={`${meta.short} 부문 CSV 다운로드`}
-                    onClick={() => void handleCsvDownload(track)}
-                    disabled={csvBusy || !csvRecruitment || recruitmentsState.isLoading}
-                    type="button"
-                    className={`${MODAL_CONFIRM_BTN} flex w-full items-center justify-center gap-2 active:border-slate-400 active:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400`}
-                  >
-                    <Download size={14} aria-hidden="true" />
-                    <span>{csvBusy ? '파일 준비 중…' : 'CSV 다운로드'}</span>
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <ApplicationExportTab
+          recruitmentId={csvRecruitment?.recruitment_id ?? null}
+          term={csvRecruitment?.term ?? null}
+          recruitmentError={recruitmentsState.error}
+          isLoadingRecruitments={recruitmentsState.isLoading}
+          reloadRecruitments={recruitmentsState.reload}
+        />
       )}
-
       {activeTab === 'notifications' && (
         <NotificationsTab
           recruitmentsState={recruitmentsState}

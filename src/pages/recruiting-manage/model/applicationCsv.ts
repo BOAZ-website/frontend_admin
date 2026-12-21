@@ -1,8 +1,9 @@
 import type {
   ApplicationExportData,
+  ExportApplicant,
   ExportAnswerValue,
 } from '@/entities/recruitment/model/applicationExportData';
-import type { ExportTrack } from '@/entities/recruitment/model/applicationExport';
+import { getTrackLabel, type Track } from '@/entities/track/model/track';
 
 /** 백엔드 CsvService의 기본 열 순서. 직접 내보내기에도 같은 이름과 순서를 사용한다. */
 export const APPLICATION_CSV_HEADERS = [
@@ -38,16 +39,36 @@ function formatAnswer(value: ExportAnswerValue | undefined): string {
     .trim();
 }
 
-/** 실제 조회 결과로 제출 완료 합격자만 내보낸다. 답변이 없는 문항은 빈 셀이다. */
-export function buildApplicationCsv(track: ExportTrack, data: ApplicationExportData): string {
-  const questions = data.questions
-    .filter((question) => question.category === 'COMMON' || question.category === track)
-    .sort((a, b) => a.order_num - b.order_num || a.question_id - b.question_id);
-  const headers = [...APPLICATION_CSV_HEADERS, ...questions.map((question) => question.label)];
-  const applicants = data.applicants
+export class EmptyApplicationExportError extends Error {
+  constructor() {
+    super('내보낼 합격자가 없습니다.');
+    this.name = 'EmptyApplicationExportError';
+  }
+}
+
+/** 명단 미리보기와 CSV가 같은 필터·정렬을 사용한다. */
+export function applicationCsvApplicants(
+  track: Track,
+  data: ApplicationExportData,
+): ExportApplicant[] {
+  return data.applicants
     .filter((applicant) => applicant.track === track && applicant.final_decision === 'PASS')
     .slice()
     .sort((a, b) => (a.submitted_at ?? '').localeCompare(b.submitted_at ?? '') || a.id - b.id);
+}
+/** 실제 조회 결과로 제출 완료 합격자만 내보낸다. 답변이 없는 문항은 빈 셀이다. */
+export function buildApplicationCsv(track: Track, data: ApplicationExportData): string {
+  const questions = data.questions
+    .filter((question) => question.category === 'COMMON' || question.category === track)
+    .sort(
+      (a, b) =>
+        Number(a.category !== 'COMMON') - Number(b.category !== 'COMMON') ||
+        a.order_num - b.order_num ||
+        a.question_id - b.question_id,
+    );
+  const headers = [...APPLICATION_CSV_HEADERS, ...questions.map((question) => question.label)];
+  const applicants = applicationCsvApplicants(track, data);
+  if (applicants.length === 0) throw new EmptyApplicationExportError();
   const rows = applicants.map((applicant) => {
     const answers = data.answers.get(applicant.id);
     if (!answers) throw new Error('지원서 답변 조회가 끝나지 않아 파일을 생성할 수 없습니다.');
@@ -76,9 +97,9 @@ export function buildApplicationCsv(track: ExportTrack, data: ApplicationExportD
     [headers, ...rows].map((row) => row.map(escapeApplicationCsvCell).join(',') + '\n').join('')
   );
 }
-/** S3 키에서 기수 폴더를 제외한 백엔드 파일명. 시간은 한국 시각을 사용한다. */
-export function applicationCsvFilename(track: ExportTrack, now = new Date()): string {
+/** 한글 파일명과 기수·예시 표시. 파일 기록 시각은 한국 시각이다. */
+export function applicationCsvFilename(track: Track, term: number, now = new Date()): string {
   const koreanTime = new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString();
   const timestamp = koreanTime.slice(0, 19).replace(/[-:]/g, '').replace('T', '_');
-  return `applicants_${track}_PASS_${timestamp}.csv`;
+  return `BOAZ_${term}기_${getTrackLabel(track, term)}_서류합격자명단_SAMPLE_${timestamp}.csv`;
 }

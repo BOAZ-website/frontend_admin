@@ -19,9 +19,7 @@ const BASE = '/api/v1/admin/recruitment';
 
 /** 모집 공고 목록. 기수가 큰 순서다. */
 export function fetchRecruitments(): Promise<Recruitment[]> {
-  return api
-    .get<Recruitment[] | { status: number; data: Recruitment[] }>(BASE)
-    .then((response) => (Array.isArray(response) ? response : response.data));
+  return api.get(BASE);
 }
 
 /** 같은 기수의 공고가 있으면 409 DUPLICATE_TERM으로 거절된다. */
@@ -46,9 +44,7 @@ export function deleteRecruitment(recruitmentId: number): Promise<void> {
 
 /** 한 공고의 문항 전체. 순서 번호 순이다. */
 export function fetchQuestions(recruitmentId: number): Promise<Question[]> {
-  return api
-    .get<Question[] | { status: number; data: Question[] }>(`${BASE}/${recruitmentId}/questions`)
-    .then((response) => (Array.isArray(response) ? response : response.data));
+  return api.get(`${BASE}/${recruitmentId}/questions`);
 }
 
 /** 문항을 한 번에 여러 개 등록한다. 하나라도 거절되면 모두 등록되지 않는다. */
