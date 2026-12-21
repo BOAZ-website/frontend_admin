@@ -22,7 +22,7 @@ import type { Track } from '@/entities/track/model/track';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 
 import { cleanupHostAccounts } from '../hostCleanup';
-import { listTeams, type TeamGroup } from '../queries';
+import { listTeams, PERIOD_TYPE_OF, type TeamGroup } from '../queries';
 import { ApiError, type MockRequest, type MockRoute, type RouteAudit } from '../router';
 import {
   addMembersToTeam,
@@ -51,7 +51,6 @@ type StudyKindCode = 'MENMEN' | 'GENERAL';
 type GroupType = 'ADV_TEAM' | 'STUDY';
 
 const PERIOD_OF: Record<PeriodType, '방학' | '학기'> = { VACATION: '방학', SEMESTER: '학기' };
-const PERIOD_TYPE_OF = { 방학: 'VACATION', 학기: 'SEMESTER' } as const;
 const GROUP_TYPE_OF: Record<'ADV' | 'STUDY', GroupType> = { ADV: 'ADV_TEAM', STUDY: 'STUDY' };
 /** 그룹 종류마다 읽기 권한. 그룹 쓰기 권한은 두 종류를 모두 읽는다(권한 정본 docs/spec/06-system.md). */
 const READ_PERMISSION_OF: Record<'ADV' | 'STUDY', string> = {

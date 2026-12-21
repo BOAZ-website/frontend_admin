@@ -1,6 +1,6 @@
 import type { Database } from 'sql.js';
 
-import { STUDY_MIN_SESSIONS } from '@/entities/score-rule/model/studyScore';
+import { PLANNED_SESSIONS_MIN } from '@/entities/study-team/model/groupDto';
 import { execute, inTransaction, queryAll } from '@/shared/db/createDatabase';
 
 export function studyGroupIdOf(db: Database, legacyTeamId: string): number | undefined {
@@ -38,7 +38,7 @@ function writeStudyGroup(db: Database, teamId: string, migrate: boolean): number
        FROM teams t JOIN season_period p ON p.activity_season_id = t.semester_cohort
         AND p.period_type = CASE WHEN t.period = '방학' THEN 'VACATION' ELSE 'SEMESTER' END
       WHERE t.id = ? AND t.group_type = 'STUDY'`,
-    [STUDY_MIN_SESSIONS.방학, STUDY_MIN_SESSIONS.학기, teamId],
+    [PLANNED_SESSIONS_MIN.VACATION, PLANNED_SESSIONS_MIN.SEMESTER, teamId],
   )[0];
   if (!group) return undefined;
   let groupId = studyGroupIdOf(db, teamId);

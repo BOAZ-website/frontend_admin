@@ -13,6 +13,7 @@ import type {
 } from '@/entities/attendance/model/dto';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import type { WeekInfo, WeekStatus } from '@/entities/attendance/model/week';
+import type { PeriodType } from '@/entities/study-team/model/groupDto';
 import type {
   SemesterAttendanceKind,
   SemesterDto,
@@ -44,6 +45,11 @@ export type {
 export const TEAM_GROUPS: readonly TeamGroup[] = ['STUDY', 'ADV', 'BASE'];
 export const TEAM_PATHS = TEAM_API_PATHS;
 export const STUDY_PERIODS: readonly StudyPeriod[] = ['방학', '학기'];
+/** 임시 DB의 기간 이름을 API 기간 값으로 바꾼다. */
+export const PERIOD_TYPE_OF = { 방학: 'VACATION', 학기: 'SEMESTER' } as const satisfies Record<
+  StudyPeriod,
+  PeriodType
+>;
 export const STUDY_KINDS: readonly StudyKind[] = ['GENERAL', 'MENTORING'];
 export const MENTORING_SUB_TYPES: readonly SubType[] = ['멘멘', '친바'];
 export const ATTENDANCE_STATUSES: readonly AttendanceStatus[] = [
