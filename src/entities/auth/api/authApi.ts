@@ -22,7 +22,11 @@ export async function login(request: LoginRequest): Promise<AuthSession> {
 async function authenticate(path: string, request?: LoginRequest): Promise<AuthSession> {
   try {
     const response = await api.post<unknown>(path, request);
-    const { access_token } = responseData<{ access_token: string }>(response);
+    const data = responseData<unknown>(response);
+    const access_token =
+      typeof data === 'object' && data !== null && 'access_token' in data
+        ? data.access_token
+        : undefined;
     if (typeof access_token !== 'string' || !access_token) {
       throw invalidApiResponse();
     }

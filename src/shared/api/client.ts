@@ -5,6 +5,7 @@
  * 운영 빌드에는 임시 API를 포함하지 않는다.
  */
 import { ApiError, type HttpMethod } from './apiError';
+import { invalidApiResponse } from './responseData';
 
 export { ApiError };
 
@@ -95,13 +96,15 @@ async function sendRequest(baseUrl: string, { method, path, body }: ApiRequest):
   return response;
 }
 
-async function readResponse<T>(response: Response): Promise<T> {
+async function readResponse<T>(response: Response, method: HttpMethod): Promise<T> {
   if (!response.ok) throw await toApiError(response);
   if (response.status === 204) return undefined as T;
-  const text = await response.text();
   try {
+    const text = await response.text();
     return (text ? JSON.parse(text) : undefined) as T;
   } catch {
+    // 조회는 반영된 것이 없으니 읽기 실패로 알린다.
+    if (method === 'GET') throw invalidApiResponse('read');
     // 2xx 뒤 본문만 못 읽은 경우라 서버는 이미 처리했을 수 있다. 다시 시도하라고 하지 않는다.
     throw new ApiError(
       response.status,
@@ -162,7 +165,7 @@ async function apiRequest<T = unknown>(request: ApiRequest): Promise<T> {
   }
   const response =
     baseUrl === undefined ? await sendMockRequest(request) : await sendRequest(baseUrl, request);
-  return readResponse<T>(response);
+  return readResponse<T>(response, request.method);
 }
 
 /** 경로에 쿼리 문자열을 붙인다. undefined·null·빈 문자열 값은 뺀다. */

@@ -635,6 +635,16 @@ export default function App() {
       <div className="flex min-h-screen items-center justify-center">
         <LoadFailureNotice
           failure={toLoadFailure(restoreError)}
+          title="로그인 상태를 확인하지 못했습니다."
+          secondaryAction={{
+            label: '로그인 화면으로',
+            onClick: () => {
+              clearLoginState();
+              setReturningUsername(null);
+              setRestoreError(null);
+              setIsRestoringSession(false);
+            },
+          }}
           onRetry={() => {
             setRestoreError(null);
             setIsRestoringSession(true);

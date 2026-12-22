@@ -305,3 +305,31 @@ test('임시 API 경로를 유지하고 실제 Bearer 토큰은 보내지 않는
   );
   assert.ok(calls.every(({ authorization }) => authorization === null));
 });
+
+test('로그인 응답의 data가 null이거나 access_token이 없으면 INVALID_RESPONSE로 거절한다', async () => {
+  const { auth, client } = await modules();
+  for (const data of [null, {}, { access_token: 1 }]) {
+    const calls = capture(() => envelope(data));
+    await assert.rejects(auth.login({ username: 'operator', password: 'pw' }), {
+      code: 'INVALID_RESPONSE',
+    });
+    assert.equal(calls.length, 1);
+  }
+  client.setAccessToken(null);
+});
+
+test('게이트웨이 오류 502·503·504는 결과 불명으로 보고 그 밖의 5xx는 아니다', async () => {
+  const { recruitment, errors } = await modules();
+  for (const [status, unknown] of [
+    [502, true],
+    [503, true],
+    [504, true],
+    [500, false],
+  ] as const) {
+    globalThis.fetch = async () => new Response('<html>gateway</html>', { status });
+    await assert.rejects(recruitment.deleteAllSubscriptions(), (error: unknown) => {
+      assert.equal(errors.isResultUnknownError(error), unknown);
+      return true;
+    });
+  }
+});
