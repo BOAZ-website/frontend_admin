@@ -81,3 +81,5 @@ export function isoDateOf(date: Date): string {
 export function dateTimeTextOf(value: string): string {
   return value.slice(0, 16).replace('T', ' ');
 }
+
+export const codecovCommentCheck = 1;
