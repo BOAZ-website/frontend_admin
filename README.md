@@ -151,3 +151,4 @@ npm run build
 | PR     | [dev 대상 PR 만들기](https://github.com/BOAZ-website/frontend_admin/compare/dev...)          | [PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md) |
 
 PR 템플릿은 PR을 만들 때 본문에 자동으로 채워집니다. "dev 대상 PR 만들기"에서 비교할 작업 브랜치를 고르면 됩니다.
+
