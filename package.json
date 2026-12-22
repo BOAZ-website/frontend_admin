@@ -13,7 +13,8 @@
     "lint:fix": "eslint . --fix --max-warnings=0",
     "format:check": "prettier . --check",
     "format": "prettier . --write",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "test:coverage": "tsx --test --experimental-test-coverage --test-coverage-include='src/**' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info tests/*.test.ts"
   },
   "dependencies": {
     "@hyunbinseo/holidays-kr": "5.2027.2",
