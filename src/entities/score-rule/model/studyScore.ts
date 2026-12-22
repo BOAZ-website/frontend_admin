@@ -46,9 +46,6 @@ export type StudyResult = 'NOT_EVALUATED' | 'PERFECT' | 'COMPLETE' | 'FAIL';
 /** 친바 출석 1건의 가점(ATT-72 `STUDY_CHINBA_PRESENT`). 임시 DB 점수 규칙에는 아직 칸이 없다. */
 export const STUDY_CHINBA_POINTS = 0.5;
 
-/** 기간 최소 회차(방학 7회, 학기 10회). 계획 회차의 하한이고, 계획 회차가 없을 때 계획 회차로 쓴다. */
-export const STUDY_MIN_SESSIONS = { 방학: 7, 학기: 10 } as const;
-
 /** 이수에 필요한 출석 회차 = 계획 회차의 70% 올림. 정수로 계산해 10회의 70%가 7회가 되게 한다. */
 export function studyRequiredPresent(plannedSessions: number): number {
   return Math.ceil((plannedSessions * 7) / 10);

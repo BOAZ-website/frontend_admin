@@ -58,7 +58,6 @@ test('지금 날짜를 읽는 코드는 입력 상한·기록 시각·파일명�
     'src/pages/system-audit/ui/DateFilter.tsx',
     // 내려받는 파일 이름
     'src/pages/attendance-scores/ui/ScoresPage.tsx',
-    'src/pages/recruiting-manage/ui/RecruitmentManagePage.tsx',
   ];
   const pattern =
     /isoDateOf\(new Date\(\)\)|isoOfLocalDate\(new Date\(\)\)|new Date\(\)\.toISOString\(\)\.slice\(0, ?10\)/;

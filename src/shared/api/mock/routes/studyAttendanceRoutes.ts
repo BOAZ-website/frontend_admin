@@ -1,5 +1,6 @@
 import type { Database } from 'sql.js';
 
+import { isValidReason } from '@/entities/attendance/model/reason';
 import { isStudyPeriodEnded, studyResultOf } from '@/entities/score-rule/model/studyScore';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 import { todayKst } from '@/shared/lib/clock';
@@ -49,11 +50,6 @@ interface Submission extends Record<string, unknown> {
   version: number;
   submitted_at: string;
 }
-/** 정정 사유: 공백·특수문자·이모지를 뺀 글자 5자 이상, 전체 200자 이하(ATT-50). */
-const isValidReason = (value: unknown): value is string =>
-  typeof value === 'string' &&
-  (value.trim().match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= 5 &&
-  [...value.trim()].length <= 200;
 const studyRows = (group: StudyGroup): StudyRow[] =>
   group.study_kind === 'MENMEN' ? ['MENMEN', 'CHINBA'] : ['GENERAL'];
 
