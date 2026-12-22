@@ -318,6 +318,16 @@ test('로그인 응답의 data가 null이거나 access_token이 없으면 INVALI
   client.setAccessToken(null);
 });
 
+test('로그인 응답이 200 HTML이면 쓰기 결과 불명이 아니라 INVALID_RESPONSE로 거절한다', async () => {
+  const { auth, client } = await modules();
+  const calls = capture(() => new Response('<html>spa</html>', { status: 200 }));
+  await assert.rejects(auth.login({ username: 'operator', password: 'pw' }), {
+    code: 'INVALID_RESPONSE',
+  });
+  assert.equal(calls.length, 1);
+  client.setAccessToken(null);
+});
+
 test('게이트웨이 오류 502·503·504는 결과 불명으로 보고 그 밖의 5xx는 아니다', async () => {
   const { recruitment, errors } = await modules();
   for (const [status, unknown] of [

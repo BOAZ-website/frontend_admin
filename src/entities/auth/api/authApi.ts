@@ -2,6 +2,7 @@
  * 로그인 API 호출. 화면은 경로를 직접 쓰지 않고 이 함수들을 부른다.
  * 비밀번호는 요청에만 쓰고 브라우저에 저장하지 않는다.
  */
+import { isApiError } from '@/shared/api/apiError';
 import { api, setAccessToken, shouldUseMockApi } from '@/shared/api/client';
 import { invalidApiResponse, responseData } from '@/shared/api/responseData';
 import { fetchMyAccount } from '@/entities/admin-account/api/adminAccountApi';
@@ -21,7 +22,12 @@ export async function login(request: LoginRequest): Promise<AuthSession> {
 
 async function authenticate(path: string, request?: LoginRequest): Promise<AuthSession> {
   try {
-    const response = await api.post<unknown>(path, request);
+    const response = await api.post<unknown>(path, request).catch((error: unknown) => {
+      // 2xx인데 본문을 읽지 못했다. 인증은 반영 여부를 확인할 쓰기가 아니므로 응답 불일치로 알린다.
+      throw isApiError(error, { code: 'HTTP_ERROR' }) && error.status >= 200 && error.status < 300
+        ? invalidApiResponse()
+        : error;
+    });
     const data = responseData<unknown>(response);
     const access_token =
       typeof data === 'object' && data !== null && 'access_token' in data
