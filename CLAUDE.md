@@ -103,7 +103,7 @@ npm test             # 테스트 (node:test, tsx --test tests/*.test.ts)
 검증 수단은 다섯 가지입니다.
 
 - ESLint(`eslint.config.js`), Prettier(`.prettierrc.json`), 타입 체크, 빌드, 테스트: `main`·`dev` 대상 PR에서 CI가 실행합니다(`lint.yml`, `format-check.yml`, `typecheck.yml`, `build-check.yml`, `test.yml`). Node 버전은 `.nvmrc`를 따릅니다.
-- 테스트: `tests/*.test.ts`에 `node:test`와 `node:assert/strict`로 작성합니다. 임시 API 라우트, 임시 DB 함수, `model/`의 계산 함수를 검사합니다. PR 전에 로컬에서 `npm test`로 실행하고, CI(`test.yml`)도 같은 명령을 실행합니다. 화면(컴포넌트) 테스트 도구는 없습니다.
+- 테스트: `tests/*.test.ts`에 `node:test`와 `node:assert/strict`로 작성합니다. 임시 API 라우트, 임시 DB 함수, `model/`의 계산 함수를 검사합니다. PR 전에 로컬에서 `npm test`로 실행합니다. CI(`test.yml`)는 같은 테스트를 `npm run test:coverage`로 실행해 커버리지를 Codecov에 올리고, 커버리지는 PR 댓글로만 표시합니다(머지를 막지 않음). 화면(컴포넌트) 테스트 도구는 없습니다.
 
 `lefthook`은 `commit-msg` 훅으로 커밋 메시지만 검사합니다(`lefthook.yml`, `scripts/check-commit-msg.mjs`, `npm ci` 때 `prepare`로 설치).
 
