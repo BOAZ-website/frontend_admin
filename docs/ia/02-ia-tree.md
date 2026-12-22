@@ -9,7 +9,7 @@
 > | §1 ② 출석 관리 전체 (2.1~2.5) | [`spec/05-attendance.md`](../spec/05-attendance.md) v2.0 | 화면이 5개에서 **11개**로 재편됐다. 활동 구분이 `스터디/소모임/친해지기바라/기타`에서 `BASE 세션 · ADV 세션 · 행사 · 스터디`로, 인증이 **네이버카페 링크에서 인증 사진 제출**로 바뀌었다. `2.4 HOST 지정`은 `ATT-GROUP`에 흡수되고 `2.3` 안의 배점 규칙은 `SET-RULE`로 독립했다. 명단 관리(`ATT-ROSTER`, SOT) · 행사 출결(`ATT-EVT`) · 개인 타임라인(`ATT-TL`)은 이 트리에 없던 화면이다 |
 > | §1 ③ 3.3 결과 처리 | [`02-open-items.md`](../02-open-items.md) §2.1 | 세 단계를 한 화면에 묶는 대신 **분리 구조를 유지**하고, 순서 강제는 `DEL-01`의 선행 조건 검사로 대체한다 |
 > | §1 ③ 최종 평가 노출 조건 | [`spec/04-evaluation.md`](../spec/04-evaluation.md) §4.1 | `role=SUPER`가 아니라 **`FINAL_DECISION_WRITE` 보유자** 기준이다 |
-> | §1 ④ 4.3 사전 알림 | [`spec/03-recruiting.md`](../spec/03-recruiting.md) §4.5 | 개별 삭제를 **유지**한다(`PRE_NOTIFICATION_DELETE`). 직접 등록과 발송 상태 토글은 제거한다 |
+> | §1 ④ 4.3 사전 알림 | [`spec/03-recruiting.md`](../spec/03-recruiting.md) §4.5 | 전체 삭제만 제공하며 개별 삭제는 이번 범위에서 제외한다. 직접 등록·발송 상태 토글·문구 영역을 제거하고 행별 이메일 복사·전체 CSV를 제공한다 |
 > | §1 ⑥ 6.1 평가자 계정 일괄 생성 | [`spec/06-system.md`](../spec/06-system.md) §4.4 | **폐기.** 외부 평가자를 쓰지 않으므로 운영진이 `(TEAM, *)` 폴백으로 본인 부문 평가 권한을 기본 보유한다 |
 > | §2 권한 매트릭스 | [`spec/06-system.md`](../spec/06-system.md) §3 | `Admin.Role` 2종이 **4종(`MASTER`·`SUPER`·`TEAM`·`HOST`)** 이 되고, `TeamName`에 `그룹리더`가 추가됐다. 판정 단위는 메뉴 단위 ○●◐가 아니라 **Permission 41개**다. 이 문서가 한때 대체를 넘긴 [`spec/01-attendance-system.md`](../spec/01-attendance-system.md) §2도 그 뒤 `spec/06`으로 다시 대체됐다 |
 > | §3 라우트 맵의 출결 경로 5개 | [`spec/05-attendance.md`](../spec/05-attendance.md) §2 | 화면 구성이 바뀌어 경로도 다시 짜야 한다 |

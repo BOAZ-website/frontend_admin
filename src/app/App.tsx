@@ -61,6 +61,7 @@ import {
   TAB_LOGGED_OUT_KEY,
   USERNAME_KEY,
   shouldRestoreSession,
+  shouldClearSessionOnRestoreError,
 } from './sessionRestore';
 import type { Track } from '@/entities/track/model/track';
 
@@ -309,6 +310,8 @@ export default function App() {
   const [isRestoringSession, setIsRestoringSession] = useState(
     () => returningUsername !== null && (IS_DEV_ACCOUNTS_ENABLED || !shouldUseMockApi()),
   );
+  const [restoreError, setRestoreError] = useState<unknown>(null);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
   useEffect(() => {
     if (!session) return;
     writeStorage('boaz_active_page', activePage);
@@ -336,14 +339,16 @@ export default function App() {
       .then((restored) => {
         if (!isCancelled) setSession(restored);
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (isCancelled) return;
-        // 저장한 아이디의 계정이 없어졌다(삭제·회수, 또는 새로고침으로 임시 DB가 시드 상태로 돌아가
-        // 화면에서 만든 계정이 사라짐). 임시 세션과 저장한 아이디를 지워 다음 새로고침부터는 같은 실패를
-        // 되풀이하지 않게 하고, 다시 로그인하게 한다.
-        // 임시 API 세션 정리에 실패해도 어차피 로그인 창으로 돌아가므로 무시한다.
-        void logout().catch(() => {});
-        clearLoginState();
+        // 실제 서버의 쿠키 만료·권한 회수, 임시 API의 계정 거절만 로그인 기록을 정리한다.
+        // 네트워크·시간 초과·5xx는 쿠키나 저장한 로그인 상태를 지우지 않고 재시도한다.
+        if (shouldClearSessionOnRestoreError(error)) {
+          clearLoginState();
+          setReturningUsername(null);
+        } else {
+          setRestoreError(error);
+        }
       })
       .finally(() => {
         if (!isCancelled) setIsRestoringSession(false);
@@ -351,9 +356,9 @@ export default function App() {
     return () => {
       isCancelled = true;
     };
-    // 처음 한 번만 되살린다. 로그인·로그아웃은 아래 함수가 세션을 직접 바꾼다.
+    // 처음과 사용자가 다시 시도할 때만 복구한다. 로그인·로그아웃은 아래에서 처리한다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [restoreAttempt]);
 
   async function handleLogout() {
     if (!window.confirm('로그아웃할까요?')) return;
@@ -624,6 +629,21 @@ export default function App() {
           ? 'project'
           : null;
   const isSystemPage = Boolean(activePage?.startsWith('system'));
+
+  if (restoreError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <LoadFailureNotice
+          failure={toLoadFailure(restoreError)}
+          onRetry={() => {
+            setRestoreError(null);
+            setIsRestoringSession(true);
+            setRestoreAttempt((attempt) => attempt + 1);
+          }}
+        />
+      </div>
+    );
+  }
 
   if (isRestoringSession || isTeamsInitialLoading) {
     return (

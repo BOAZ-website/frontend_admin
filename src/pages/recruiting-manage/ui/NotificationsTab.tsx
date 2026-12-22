@@ -6,6 +6,7 @@ import { TrashIcon } from '@/shared/ui/TrashIcon';
 import { useSubscriptions } from '@/entities/recruitment/model/useSubscriptions';
 import { useMyPermission } from '@/entities/admin-account/model/useMyPermission';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import { isResultUnknownError } from '@/shared/api/apiError';
 import { Btn } from '@/shared/ui/Btn';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
@@ -75,6 +76,7 @@ export function NotificationsTab({ onToast }: NotificationsTabProps) {
       await state.removeAll();
     } catch (error) {
       alertApiError(error);
+      if (isResultUnknownError(error)) state.reload();
       return;
     } finally {
       setIsDeleting(false);

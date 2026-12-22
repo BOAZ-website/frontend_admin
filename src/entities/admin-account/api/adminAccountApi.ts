@@ -24,8 +24,8 @@ export function fetchAccountHolders(): Promise<AccountHolder[]> {
 
 /** 내 계정(ADMIN-07). HOST를 포함해 로그인한 모든 계정이 읽을 수 있다. */
 export async function fetchMyAccount(): Promise<MyAccount> {
-  const response = await api.get<MyAccount>('/api/v1/admin/accounts/me');
-  const me = shouldUseMockApi() ? response : responseData<MyAccount>(response);
+  const response = await api.get<unknown>('/api/v1/admin/accounts/me');
+  const me = (shouldUseMockApi() ? response : responseData<unknown>(response)) as MyAccount;
   if (
     !me ||
     !Number.isSafeInteger(me.admin_id) ||

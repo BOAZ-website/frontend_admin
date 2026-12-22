@@ -36,19 +36,21 @@ async function modules(mock = false) {
     csv: (await server.ssrLoadModule(
       '/src/pages/recruiting-manage/model/subscriptionCsv.ts',
     )) as typeof import('../src/pages/recruiting-manage/model/subscriptionCsv'),
+    errors: (await server.ssrLoadModule(
+      '/src/shared/api/apiError.ts',
+    )) as typeof import('../src/shared/api/apiError'),
   };
 }
 
 afterEach(async () => {
   globalThis.fetch = originalFetch;
   for (const server of servers.values()) {
-    const client = await server.ssrLoadModule('/src/shared/api/client.ts');
-    client.setAccessToken(null);
+    (await server.ssrLoadModule('/src/shared/api/client.ts')).setAccessToken(null);
   }
 });
 after(async () => Promise.all([...servers.values()].map((server) => server.close())));
 
-// 표시용 토큰 payload만 재현한다. 실제 토큰 검증은 서버 역할이며 실서버에는 요청하지 않는다.
+// 서버가 인증한 뒤 표시 정보만 읽는 payload를 재현한다. 실제 토큰·실서버는 사용하지 않는다.
 const token = `header.${Buffer.from(JSON.stringify({ type: 'ADMIN', tokenType: 'ACCESS', sub: '42', username: 'operator', role: 'TEAM' })).toString('base64url')}.signature`;
 const me = {
   admin_id: 42,
@@ -62,71 +64,93 @@ const list = [
   { id: 1, email: 'first@example.com', created_at: '2026-12-21T09:00:00' },
 ];
 const envelope = (data: unknown) => Response.json({ status: 200, data });
-
-test('관리자 로그인 → Bearer 내 계정·명단 조회 → 전체 CSV가 확정 계약으로 이어진다', async () => {
-  const { auth, recruitment, csv } = await modules();
-  const calls: string[] = [];
+type Request = {
+  url: string;
+  path: string;
+  method: string;
+  credentials: RequestCredentials | undefined;
+  authorization: string | null;
+  body: BodyInit | null | undefined;
+};
+function capture(respond: (request: Request) => Response) {
+  const calls: Request[] = [];
   globalThis.fetch = async (input, init) => {
-    const path = new URL(String(input)).pathname;
-    calls.push(path);
-    assert.equal(init?.credentials, 'include');
-    if (path === '/api/v1/auth/admin/login') {
-      assert.equal(init?.method, 'POST');
-      assert.deepEqual(JSON.parse(String(init?.body)), {
-        username: 'operator',
-        password: 'test-password',
-      });
-      assert.equal(new Headers(init?.headers).has('Authorization'), false);
-      return envelope({ access_token: token });
-    }
-    assert.equal(new Headers(init?.headers).get('Authorization'), `Bearer ${token}`);
-    if (path === '/api/v1/admin/accounts/me') return envelope(me);
-    assert.equal(path, '/api/v1/admin/recruitment/subscriptions');
-    assert.equal(init?.method, 'GET');
-    return envelope(list);
+    const request = {
+      url: String(input),
+      path: new URL(String(input), 'https://api.example.test').pathname,
+      method: init?.method ?? 'GET',
+      credentials: init?.credentials,
+      authorization: new Headers(init?.headers).get('Authorization'),
+      body: init?.body,
+    };
+    calls.push(request);
+    return respond(request);
   };
+  return calls;
+}
+
+test('로그인·내 계정·명단·전체 CSV가 계약대로 연결되며 요청은 호출 뒤 검사한다', async () => {
+  const { auth, recruitment, csv } = await modules();
+  const calls = capture(({ path }) =>
+    path.endsWith('/login')
+      ? envelope({ access_token: token })
+      : path.endsWith('/me')
+        ? envelope(me)
+        : envelope(list),
+  );
   const session = await auth.login({ username: 'operator', password: 'test-password' });
+  const loaded = await recruitment.fetchSubscriptions();
   assert.equal(session.accountId, 42);
   assert.equal(session.role, 'TEAM');
-  const loaded = await recruitment.fetchSubscriptions();
   assert.deepEqual(loaded, list);
   assert.equal(
     csv.buildSubscriptionCsv(loaded),
     '\uFEFF"이메일","신청 일시"\n"second@example.com","2026-12-22 12:30:00"\n"first@example.com","2026-12-21 09:00:00"\n',
   );
-  assert.deepEqual(calls, [
-    '/api/v1/auth/admin/login',
-    '/api/v1/admin/accounts/me',
-    '/api/v1/admin/recruitment/subscriptions',
-  ]);
+  assert.deepEqual(
+    calls.map(({ path, method, authorization }) => ({ path, method, authorization })),
+    [
+      { path: '/api/v1/auth/admin/login', method: 'POST', authorization: null },
+      { path: '/api/v1/admin/accounts/me', method: 'GET', authorization: `Bearer ${token}` },
+      {
+        path: '/api/v1/admin/recruitment/subscriptions',
+        method: 'GET',
+        authorization: `Bearer ${token}`,
+      },
+    ],
+  );
+  assert.deepEqual(JSON.parse(String(calls[0].body)), {
+    username: 'operator',
+    password: 'test-password',
+  });
+  assert.ok(calls.every(({ credentials }) => credentials === 'include'));
 });
 
-test('전체 삭제는 필터·ID 없이 DELETE하고 data:null을 성공으로 받아 재조회한다', async () => {
+test('전체 삭제는 ID·필터 없이 DELETE하고 data:null 뒤 빈 명단을 읽는다', async () => {
   const { client, recruitment } = await modules();
   client.setAccessToken(token);
-  const calls: string[] = [];
-  globalThis.fetch = async (input, init) => {
-    assert.equal(String(input), 'https://api.example.test/api/v1/admin/recruitment/subscriptions');
-    assert.equal(new Headers(init?.headers).get('Authorization'), `Bearer ${token}`);
-    assert.equal(init?.body, undefined);
-    calls.push(init?.method ?? '');
-    return envelope(init?.method === 'DELETE' ? null : []);
-  };
+  const calls = capture(({ method }) => envelope(method === 'DELETE' ? null : []));
   await recruitment.deleteAllSubscriptions();
   assert.deepEqual(await recruitment.fetchSubscriptions(), []);
-  assert.deepEqual(calls, ['DELETE', 'GET']);
+  assert.deepEqual(
+    calls.map(({ method }) => method),
+    ['DELETE', 'GET'],
+  );
+  assert.ok(
+    calls.every(
+      ({ url, authorization, body }) =>
+        url === 'https://api.example.test/api/v1/admin/recruitment/subscriptions' &&
+        authorization === `Bearer ${token}` &&
+        body === undefined,
+    ),
+  );
 });
 
-test('조회·삭제 권한 거절은 예시·빈 명단으로 대체하거나 재시도하지 않는다', async () => {
+test('조회·삭제 403은 예시·빈 목록으로 바꾸거나 재전송하지 않는다', async () => {
   const { recruitment } = await modules();
-  let calls = 0;
-  globalThis.fetch = async () => {
-    calls++;
-    return Response.json(
-      { status: 403, data: null, error_code: 'ACCESS_DENIED', message: '권한 없음' },
-      { status: 403 },
-    );
-  };
+  const calls = capture(() =>
+    Response.json({ error_code: 'ACCESS_DENIED', message: '권한 없음' }, { status: 403 }),
+  );
   await assert.rejects(recruitment.fetchSubscriptions(), {
     status: 403,
     code: 'ACCESS_DENIED',
@@ -137,108 +161,147 @@ test('조회·삭제 권한 거절은 예시·빈 명단으로 대체하거나 �
     code: 'ACCESS_DENIED',
     message: '권한 없음',
   });
-  assert.equal(calls, 2);
+  assert.equal(calls.length, 2);
 });
 
-test('잘못된 응답·날짜 누락은 CSV용 목록으로 전달하지 않는다', async () => {
-  const { recruitment } = await modules();
+test('잘못된 읽기 응답은 INVALID_RESPONSE이며 쓰기 결과 불명으로 분류하지 않는다', async () => {
+  const { recruitment, errors } = await modules();
   for (const data of [null, {}, [{ id: 1, email: 'a@example.com' }]]) {
-    globalThis.fetch = async () => envelope(data);
-    await assert.rejects(recruitment.fetchSubscriptions(), { code: 'HTTP_ERROR' });
+    capture(() => envelope(data));
+    await assert.rejects(recruitment.fetchSubscriptions(), (error: unknown) => {
+      assert.ok(errors.isApiError(error, { code: 'INVALID_RESPONSE' }));
+      assert.equal(errors.isResultUnknownError(error), false);
+      assert.equal(error.message, '요청을 처리하지 못했습니다.');
+      return true;
+    });
   }
 });
 
-test('부모의 공고·문항 목록도 서버 data 배열을 읽고 잘못된 응답은 거절한다', async () => {
+test('공고·문항도 data 배열을 읽고 잘못된 래퍼는 거절한다', async () => {
   const { recruitment } = await modules();
-  globalThis.fetch = async () => envelope([]);
+  capture(() => envelope([]));
   assert.deepEqual(await recruitment.fetchRecruitments(), []);
   assert.deepEqual(await recruitment.fetchQuestions(2), []);
-  globalThis.fetch = async () => envelope(null);
-  await assert.rejects(recruitment.fetchRecruitments(), { code: 'HTTP_ERROR' });
-});
-
-test('실서버 형식에서 래퍼 누락을 허용하지 않고 삭제 응답도 확인한다', async () => {
-  const { recruitment } = await modules();
   for (const body of [[], { data: list }, { status: 200 }, { status: 500, data: list }]) {
-    globalThis.fetch = async () => Response.json(body);
-    await assert.rejects(recruitment.fetchSubscriptions(), { code: 'HTTP_ERROR' });
+    capture(() => Response.json(body));
+    await assert.rejects(recruitment.fetchSubscriptions(), { code: 'INVALID_RESPONSE' });
   }
-  globalThis.fetch = async () => envelope({});
-  await assert.rejects(recruitment.deleteAllSubscriptions(), { code: 'HTTP_ERROR' });
 });
 
-test('계정 권한 응답이 없으면 표시 권한을 추측하지 않는다', async () => {
+test('삭제의 불명확한 2xx·시간 초과는 목록 재조회가 필요한 오류로 남는다', async () => {
+  const { recruitment, errors } = await modules();
+  for (const response of [
+    () => envelope({}),
+    () => Response.json({}),
+    () => new Response('<html>unknown</html>'),
+  ]) {
+    capture(response);
+    await assert.rejects(recruitment.deleteAllSubscriptions(), (error: unknown) => {
+      assert.ok(errors.isResultUnknownError(error));
+      assert.equal(error.code, 'HTTP_ERROR');
+      return true;
+    });
+  }
+  globalThis.fetch = async () => {
+    throw new DOMException('timeout', 'TimeoutError');
+  };
+  await assert.rejects(recruitment.deleteAllSubscriptions(), (error: unknown) => {
+    assert.ok(errors.isResultUnknownError(error));
+    assert.equal(error.code, 'TIMEOUT');
+    return true;
+  });
+});
+
+test('권한 응답이 없으면 표시 권한을 추측하지 않는다', async () => {
   const { account } = await modules();
-  globalThis.fetch = async () => envelope({ ...me, effective_permissions: null });
-  await assert.rejects(account.fetchMyAccount(), { code: 'HTTP_ERROR' });
+  capture(() => envelope({ ...me, effective_permissions: null }));
+  await assert.rejects(account.fetchMyAccount(), { code: 'INVALID_RESPONSE' });
 });
 
-test('새로고침은 refresh 쿠키 요청·내 계정으로 복구하고 로그아웃 뒤 토큰을 지운다', async () => {
+test('복구는 refresh 쿠키를 쓰고 로그아웃 뒤 조회 결과와 토큰 제거를 확인한다', async () => {
   const { auth, account, client } = await modules();
   client.setAccessToken(token);
-  let loggedOut = false;
-  globalThis.fetch = async (input, init) => {
-    const path = new URL(String(input)).pathname;
-    if (path === '/api/v1/auth/admin/refresh') {
-      assert.equal(init?.method, 'POST');
-      assert.equal(init?.credentials, 'include');
-      assert.equal(new Headers(init?.headers).has('Authorization'), false);
-      assert.equal(init?.body, undefined);
-      return envelope({ access_token: token });
-    }
-    if (path === '/api/v1/auth/admin/logout') {
-      assert.equal(new Headers(init?.headers).get('Authorization'), `Bearer ${token}`);
-      loggedOut = true;
-      return envelope(null);
-    }
-    assert.equal(path, '/api/v1/admin/accounts/me');
-    assert.equal(
-      new Headers(init?.headers).get('Authorization'),
-      loggedOut ? null : `Bearer ${token}`,
-    );
-    return envelope(me);
-  };
+  const calls = capture(({ path }) =>
+    path.endsWith('/refresh')
+      ? envelope({ access_token: token })
+      : path.endsWith('/logout')
+        ? envelope(null)
+        : envelope(me),
+  );
   assert.equal((await auth.restoreSession('operator')).accountId, 42);
   assert.deepEqual(await account.fetchMyAccount(), me);
   await auth.logout();
-  await account.fetchMyAccount();
-  assert.equal(loggedOut, true);
+  assert.deepEqual(await account.fetchMyAccount(), me);
+  assert.deepEqual(
+    calls.map(({ path, authorization }) => ({ path, authorization })),
+    [
+      { path: '/api/v1/auth/admin/refresh', authorization: null },
+      { path: '/api/v1/admin/accounts/me', authorization: `Bearer ${token}` },
+      { path: '/api/v1/admin/accounts/me', authorization: `Bearer ${token}` },
+      { path: '/api/v1/auth/admin/logout', authorization: `Bearer ${token}` },
+      { path: '/api/v1/admin/accounts/me', authorization: null },
+    ],
+  );
+  assert.equal(calls[0].method, 'POST');
+  assert.equal(calls[0].credentials, 'include');
+  assert.equal(calls[0].body, undefined);
 });
 
-test('로그인 실패는 내 계정을 조회하지 않고 기존 토큰도 남기지 않는다', async () => {
+test('로그인 거절은 내 계정을 읽지 않고 기존 토큰을 제거한다', async () => {
   const { auth, client, account } = await modules();
   client.setAccessToken(token);
-  const calls: string[] = [];
-  globalThis.fetch = async (input, init) => {
-    calls.push(String(input));
-    assert.equal(new Headers(init?.headers).has('Authorization'), false);
-    if (String(input).endsWith('/login'))
-      return Response.json(
-        { error_code: 'INVALID_CREDENTIALS', message: '로그인 실패' },
-        { status: 401 },
-      );
-    return envelope(me);
-  };
+  const calls = capture(({ path }) =>
+    path.endsWith('/login')
+      ? Response.json(
+          { error_code: 'INVALID_CREDENTIALS', message: '로그인 실패' },
+          { status: 401 },
+        )
+      : envelope(me),
+  );
   await assert.rejects(auth.login({ username: 'operator', password: 'wrong-password' }), {
     status: 401,
     code: 'INVALID_CREDENTIALS',
   });
   assert.equal(calls.length, 1);
-  await account.fetchMyAccount();
+  assert.deepEqual(await account.fetchMyAccount(), me);
+  assert.ok(calls.every(({ authorization }) => authorization === null));
 });
 
-test('임시 API 로그인·명단 응답은 유지하고 실제 Bearer 토큰을 보내지 않는다', async () => {
+test('로그인 중 내 계정 조회가 실패하면 얻었던 토큰도 제거한다', async () => {
+  const { auth, account } = await modules();
+  let rejectMe = true;
+  const calls = capture(({ path }) =>
+    path.endsWith('/login')
+      ? envelope({ access_token: token })
+      : rejectMe
+        ? Response.json({ error_code: 'SERVER_ERROR' }, { status: 502 })
+        : envelope(me),
+  );
+  await assert.rejects(auth.login({ username: 'operator', password: 'test-password' }), {
+    status: 502,
+    code: 'SERVER_ERROR',
+  });
+  rejectMe = false;
+  assert.deepEqual(await account.fetchMyAccount(), me);
+  assert.equal(calls.length, 3);
+  assert.equal(calls[1].authorization, `Bearer ${token}`);
+  assert.equal(calls[2].authorization, null);
+});
+
+test('임시 API 경로를 유지하고 실제 Bearer 토큰은 보내지 않는다', async () => {
   const { auth, client, recruitment } = await modules(true);
   client.setAccessToken(token);
-  globalThis.fetch = async (input, init) => {
-    assert.equal(new Headers(init?.headers).has('Authorization'), false);
-    if (input === '/api/v1/auth/login') return Response.json({ kind: 'ADMIN', accountId: 42 });
-    assert.equal(input, '/api/v1/admin/recruitment/subscriptions');
-    return Response.json(list);
-  };
+  const calls = capture(({ path }) =>
+    path.endsWith('/login') ? Response.json({ kind: 'ADMIN', accountId: 42 }) : Response.json(list),
+  );
   assert.equal(
     (await auth.login({ username: 'operator', password: 'test-password' })).accountId,
     42,
   );
   assert.deepEqual(await recruitment.fetchSubscriptions(), list);
+  assert.deepEqual(
+    calls.map(({ url }) => url),
+    ['/api/v1/auth/login', '/api/v1/admin/recruitment/subscriptions'],
+  );
+  assert.ok(calls.every(({ authorization }) => authorization === null));
 });

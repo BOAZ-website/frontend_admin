@@ -10,6 +10,13 @@
  * 쓰기·삭제가 둘 다 실패해도 탭 표식이 막는다. 용량 초과는 removeItem이 되므로 문제없다.
  * 한계: 읽기는 되는데 쓰기·삭제가 셋 다 실패하는 저장소(읽기 전용·일부만 막힌 경우)에서는 로그아웃 뒤에도 되살릴 수 있다.
  */
+import { isApiError } from '@/shared/api/apiError';
+
+/** 인증 거절일 때만 로그인 기록을 버린다. 일시 장애는 재시도한다. */
+export function shouldClearSessionOnRestoreError(error: unknown): boolean {
+  return isApiError(error, { status: 401 }) || isApiError(error, { status: 403 });
+}
+
 export const LOGIN_MARKER_KEY = 'boaz_is_logged_in';
 export const USERNAME_KEY = 'boaz_username';
 export const TAB_LOGGED_OUT_KEY = 'boaz_tab_logged_out';

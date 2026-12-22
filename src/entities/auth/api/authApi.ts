@@ -44,7 +44,7 @@ export async function logout(): Promise<void> {
   }
 }
 
-/** 임시 API는 저장한 아이디, 실제 서버는 HttpOnly Refresh Token 쿠키로 세션을 되살린다. */
+/** 임시 API는 username, 실제 서버는 HttpOnly Refresh Token 쿠키로 복구한다(실서버에서 username은 미사용). */
 export function restoreSession(username: string): Promise<AuthSession> {
   if (shouldUseMockApi()) return api.put('/api/v1/mock/admin-session', { username });
   setAccessToken(null);

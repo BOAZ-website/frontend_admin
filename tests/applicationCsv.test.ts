@@ -4,16 +4,14 @@ import {
   APPLICATION_CSV_HEADERS,
   EmptyApplicationExportError,
   buildApplicationCsv,
-  escapeApplicationCsvCell,
   applicationCsvFilename,
 } from '../src/pages/recruiting-manage/model/applicationCsv';
+import { escapeCsvCell } from '../src/shared/lib/csv';
 import { data, applicant, common } from './applicationExportFixtures';
 
 test('실제 응답의 15개 기본 열과 문항별 답변을 백엔드 형식으로 내보낸다', () => {
   const csv = buildApplicationCsv('ANALYSIS', data());
-  const headers = [...APPLICATION_CSV_HEADERS, '공통 질문', '경험']
-    .map(escapeApplicationCsvCell)
-    .join(',');
+  const headers = [...APPLICATION_CSV_HEADERS, '공통 질문', '경험'].map(escapeCsvCell).join(',');
   assert.ok(csv.startsWith('\uFEFF' + headers + '\n'));
   assert.ok(csv.includes('"100","ANALYSIS","테스트 지원자"'));
   assert.ok(csv.includes('"전공 A, 전공 B","6","COMPLETED_OR_EXEMPT","2002-01-01","2027-02","N"'));
@@ -57,9 +55,9 @@ test('답변 조회 실패와 미응답 문항을 구분한다', () => {
 
 test('수식·큰따옴표·쉼표·줄바꿈 및 원문 공백을 처리한다', () => {
   for (const prefix of ['=', '+', '-', '@'])
-    assert.equal(escapeApplicationCsvCell(`  ${prefix}1`), `"'  ${prefix}1"`);
-  assert.equal(escapeApplicationCsvCell('  일반 답변  '), '"  일반 답변  "');
-  assert.equal(escapeApplicationCsvCell('"답변",\n두 번째 줄'), '"""답변"",\n두 번째 줄"');
+    assert.equal(escapeCsvCell(`  ${prefix}1`), `"'  ${prefix}1"`);
+  assert.equal(escapeCsvCell('  일반 답변  '), '"  일반 답변  "');
+  assert.equal(escapeCsvCell('"답변",\n두 번째 줄'), '"""답변"",\n두 번째 줄"');
 });
 
 test('한글 파일명에 기수·부문·SAMPLE과 한국 시각을 포함한다', () => {
@@ -73,7 +71,7 @@ test('앞 공백과 탭 뒤 수식 시작 문자도 원문을 보존한 채 막�
   for (const whitespace of ['', ' ', '\t', '\t ']) {
     for (const symbol of ['=', '+', '-', '@']) {
       const value = `${whitespace}${symbol}1`;
-      assert.equal(escapeApplicationCsvCell(value), `"'${value}"`);
+      assert.equal(escapeCsvCell(value), `"'${value}"`);
     }
   }
 });

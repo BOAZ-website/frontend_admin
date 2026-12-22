@@ -25,9 +25,6 @@ export const APPLICATION_CSV_HEADERS = [
   '지원서 제출 일시',
 ];
 
-/** 원문 공백을 보존하며 백엔드와 같은 수식 방지 및 큰따옴표 이스케이프를 적용한다. */
-export const escapeApplicationCsvCell = escapeCsvCell;
-
 function formatAnswer(value: ExportAnswerValue | undefined): string {
   if (value == null) return '';
   if (typeof value === 'string') return value;
@@ -90,8 +87,7 @@ export function buildApplicationCsv(track: Track, data: ApplicationExportData): 
     ];
   });
   return (
-    '\uFEFF' +
-    [headers, ...rows].map((row) => row.map(escapeApplicationCsvCell).join(',') + '\n').join('')
+    '\uFEFF' + [headers, ...rows].map((row) => row.map(escapeCsvCell).join(',') + '\n').join('')
   );
 }
 /** 한글 파일명과 기수·예시 표시. 파일 기록 시각은 한국 시각이다. */

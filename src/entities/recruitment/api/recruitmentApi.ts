@@ -104,7 +104,7 @@ export async function fetchSubscriptions(): Promise<Subscription[]> {
 /** 사전 알림 신청 명단을 모두 지운다. 한 명만 지우는 API는 없다. */
 export async function deleteAllSubscriptions(): Promise<void> {
   const response = await api.delete<unknown>(`${BASE}/subscriptions`);
-  if (!shouldUseMockApi() && responseData<unknown>(response) !== null) {
-    throw invalidApiResponse();
+  if (!shouldUseMockApi() && responseData<unknown>(response, 'write') !== null) {
+    throw invalidApiResponse('write');
   }
 }

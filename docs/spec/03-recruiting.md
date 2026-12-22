@@ -32,7 +32,7 @@
 | 공고 및 문항 | 지원서 문항 설정 | REC-QST | 지원서 문항 구성 |
 | 공고 및 문항 | 지원자 화면 미리보기 | REC-PRV | 지원자 관점 확인 (필요 여부 검토 중) |
 | 지원자 데이터 | 지원서 CSV 추출 | REC-CSV | 접수 데이터 추출 |
-| 지원자 데이터 | 사전 알림 명단 | REC-ALM | 신청자 조회·삭제, 안내 문구 생성 |
+| 지원자 데이터 | 사전 알림 명단 | REC-ALM | 신청자 조회·전체 삭제, 이메일 복사·전체 명단 CSV |
 
 **운영 흐름**
 
@@ -164,8 +164,8 @@
 
 | ID | 기능 | 설명 |
 | --- | --- | --- |
-| ALM-01 | 신청자 명단 조회 | 이메일 검색, 결과 건수 표시. 관심 분야 필터는 데이터가 없어 보류. `PRE_NOTIFICATION_READ` |
-| ALM-02 | 신청자 삭제 | 전체 삭제(`DELETE /api/v1/admin/recruitment/subscriptions`). 관리자 API가 전체 조회·전체 삭제뿐이라 개별 삭제는 **보류**. `PRE_NOTIFICATION_DELETE`, PLT-CONFIRM 확인 모달 |
+| ALM-01 | 신청자 명단 조회 | 이메일 검색, 결과 건수 표시. 관심 분야 필터는 데이터가 없어 이번 범위 제외. `PRE_NOTIFICATION_READ` |
+| ALM-02 | 신청자 삭제 | 전체 삭제(`DELETE /api/v1/admin/recruitment/subscriptions`). 관리자 API가 전체 조회·전체 삭제뿐이라 개별 삭제는 **이번 범위 제외**. `PRE_NOTIFICATION_DELETE`, PLT-CONFIRM 확인 모달 |
 | ALM-03 | 메시지 양식 편집 | 현재 백엔드 계약에 맞춰 제외. 편집·저장·복원·치환 변수 UI 제거 |
 | ALM-04 | 실시간 미리보기 | 문구 작성 영역과 함께 제거 |
 | ALM-05 | 이메일 복사·명단 CSV 다운로드 | 행별 이메일 복사. CSV는 검색 여부와 관계없이 전체 조회 명단의 이메일·신청 일시를 기존 API 응답으로 생성. S3 연동 없음 |
