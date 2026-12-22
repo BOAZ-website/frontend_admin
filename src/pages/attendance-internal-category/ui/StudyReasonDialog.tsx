@@ -1,12 +1,14 @@
 import { useState } from 'react';
 
+import {
+  isValidReason,
+  REASON_MAX_LENGTH,
+  REASON_MIN_LETTERS,
+  reasonLetterCount,
+} from '@/entities/attendance/model/reason';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { EditDialogFooter } from '@/shared/ui/dialog/EditDialogFooter';
 import { EDIT_FIELD_LABEL, FIELD_INPUT } from '@/shared/ui/systemStyles';
-
-/** 사유 규칙(백엔드 ATT-50): 공백·특수기호·이모지를 뺀 글자 5자 이상, 전체 200자 이하. */
-const MIN_LETTERS = 5;
-const MAX_LENGTH = 200;
 
 interface StudyReasonDialogProps {
   /** 무엇을 바꾸는지. 예: '홍길동 친바 스터디 1회차 결석으로 변경'. */
@@ -25,8 +27,8 @@ export function StudyReasonDialog({
   onSave,
 }: StudyReasonDialogProps) {
   const [reason, setReason] = useState('');
-  const letterCount = reason.match(/[\p{L}\p{N}]/gu)?.length ?? 0;
-  const isValid = letterCount >= MIN_LETTERS;
+  const letterCount = reasonLetterCount(reason);
+  const isValid = isValidReason(reason);
   return (
     <Dialog
       title="출결 상태 변경"
@@ -47,7 +49,7 @@ export function StudyReasonDialog({
       <input
         id="study-status-reason"
         value={reason}
-        maxLength={MAX_LENGTH}
+        maxLength={REASON_MAX_LENGTH}
         placeholder="변경 사유 입력"
         onChange={(event) => setReason(event.target.value)}
         onKeyDown={(event) => {
@@ -62,12 +64,12 @@ export function StudyReasonDialog({
         id="study-status-reason-rule"
         className="mt-1.5 flex justify-between gap-3 text-xs text-slate-500"
       >
-        <span>공백, 특수기호, 이모지를 빼고 {MIN_LETTERS}자 이상 입력해주세요</span>
+        <span>공백, 특수기호, 이모지를 빼고 {REASON_MIN_LETTERS}자 이상 입력해주세요</span>
         <span
           aria-live="polite"
           className={`shrink-0 tabular-nums ${isValid ? 'text-emerald-700' : 'text-slate-500'}`}
         >
-          {Math.min(letterCount, MIN_LETTERS)}/{MIN_LETTERS}자
+          {Math.min(letterCount, REASON_MIN_LETTERS)}/{REASON_MIN_LETTERS}자
         </span>
       </p>
     </Dialog>

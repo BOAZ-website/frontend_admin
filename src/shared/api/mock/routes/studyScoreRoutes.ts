@@ -13,10 +13,10 @@ import type {
   StudyScoreSummaryResponse,
 } from '@/entities/attendance/model/dto';
 import { getActiveRule } from '@/entities/score-rule/model/lib';
+import { PLANNED_SESSIONS_MIN } from '@/entities/study-team/model/groupDto';
 import {
   isStudyAttended,
   STUDY_CHINBA_POINTS,
-  STUDY_MIN_SESSIONS,
   isStudyPeriodEnded,
   lacksVacationStudy,
   studyLeaderPoints,
@@ -33,7 +33,14 @@ import { todayKst } from '@/shared/lib/clock';
 import type { SemesterDto } from '@/entities/cohort/model/dto';
 import type { StudyPeriod } from '@/entities/study-team/model/dto';
 
-import { listTeams, loadSessions, resolveSemester, STUDY_PERIODS, type TeamDto } from '../queries';
+import {
+  listTeams,
+  loadSessions,
+  PERIOD_TYPE_OF,
+  resolveSemester,
+  STUDY_PERIODS,
+  type TeamDto,
+} from '../queries';
 import { ApiError, type MockRoute } from '../router';
 import { oneOf } from '../validate';
 import { listScoreRules } from './scoreRuleRoutes';
@@ -58,7 +65,7 @@ interface MemberInfo {
 
 /** 이 스터디의 운영 기간이 끝났는지(ATT-72). 반기·기간 정보가 없으면 끝나지 않은 것으로 본다. */
 function isTeamPeriodEnded(db: Database, team: TeamDto): boolean {
-  const periodType = team.period === '학기' ? 'SEMESTER' : 'VACATION';
+  const periodType = PERIOD_TYPE_OF[team.period];
   const row = queryAll<{ semester_study_start_on: string | null; end_date: string }>(
     db,
     `SELECT s.semester_study_start_on, p.end_date
@@ -79,7 +86,7 @@ export function groupScores(
 ): { member: MemberInfo; group: StudyScoreGroupDto }[] {
   // 반기 종료가 아니라 스터디 운영 기간 종료로 최종 판정한다(ATT-72).
   const isFinal = isSeasonFinal || isTeamPeriodEnded(db, team);
-  const planned = team.plannedSessions ?? STUDY_MIN_SESSIONS[team.period];
+  const planned = team.plannedSessions ?? PLANNED_SESSIONS_MIN[PERIOD_TYPE_OF[team.period]];
   // ponytail: 주차 출석부의 기간 내 번호를 쓴다. ATT-48 연결 시 그룹의 회차 번호로 바꾼다.
   const weekOffset = team.period === '학기' ? 8 : 0;
   const sessions = new Map(
