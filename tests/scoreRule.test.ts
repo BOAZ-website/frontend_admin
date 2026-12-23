@@ -195,7 +195,7 @@ test('서버 응답을 해석할 때 포장·필수 항목·중복·잘못된 �
     { status: 200, data: null },
     { status: 200, data: { ...list.data, required_rule_keys: [] } },
   ])
-    assert.throws(() => readRuleSetList(response), error(502, 'INVALID_RESPONSE'));
+    assert.throws(() => readRuleSetList(response), error(200, 'INVALID_RESPONSE'));
   for (const patch of [
     { rules: [{ ...detail.data.rules[0], points: '1' }] },
     { rules: [detail.data.rules[0], detail.data.rules[0]] },
@@ -203,7 +203,7 @@ test('서버 응답을 해석할 때 포장·필수 항목·중복·잘못된 �
   ])
     assert.throws(
       () => readRuleSetDetail({ status: 200, data: { ...detail.data, ...patch } }),
-      error(502, 'INVALID_RESPONSE'),
+      error(200, 'INVALID_RESPONSE'),
     );
 });
 

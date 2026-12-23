@@ -423,7 +423,7 @@ function nonPersonLabel(db: Database, type: AuditTargetType, id: string): string
     case 'TEAM':
       return first('SELECT team_name AS value FROM teams WHERE id = ?');
     case 'SCORE_RULE':
-      return first('SELECT name AS value FROM score_rules WHERE id = ?');
+      return first('SELECT name AS value FROM score_rules WHERE rowid = ?');
     case 'HOST':
       return first('SELECT username AS value FROM admin WHERE id = ?');
     case 'EVENT':

@@ -21,8 +21,8 @@ interface StoredSet extends Record<string, unknown> {
   admin_name: string;
 }
 
-/** 기존에 입력한 배점은 유지하고, 옛 화면에 없던 키만 명세의 예시 값으로 초기화한다. */
-function migratedPoints(scope: RuleScope, key: string, legacy: Record<string, unknown>): number {
+/** 규칙 버전 배점이 대응하는 옛 score_rules 열. 옛 열이 없는 키는 undefined. */
+export function legacyColumnOf(scope: RuleScope, key: string): string | undefined {
   const regular: Record<string, string> = {
     PRESENT: 'present_score',
     LATE: 'late_penalty',
@@ -30,6 +30,7 @@ function migratedPoints(scope: RuleScope, key: string, legacy: Record<string, un
     EXCUSED_ABSENCE: 'absent_penalty',
     APPROVED_ABSENCE: 'excused_absent_score',
     UNEXCUSED_ABSENCE: 'unexcused_absent_penalty',
+    UNEXCUSED_LATE: 'unexcused_late_penalty',
     FIRST_JOIN_BONUS: 'base_score',
   };
   const newbie: Record<string, string> = {
@@ -46,14 +47,18 @@ function migratedPoints(scope: RuleScope, key: string, legacy: Record<string, un
     STUDY_NONE_COMPLETED: 'study_none_completed_penalty',
     STUDY_LEADER: 'study_leader_bonus',
   };
-  const column =
-    scope === 'STUDY'
-      ? study[key]
-      : scope === 'EVENT_NEWBIE'
-        ? newbie[key]
-        : scope === 'EVENT_CHECK' && key === 'PRESENT'
-          ? 'conference_first_bonus'
-          : regular[key];
+  return scope === 'STUDY'
+    ? study[key]
+    : scope === 'EVENT_NEWBIE'
+      ? newbie[key]
+      : scope === 'EVENT_CHECK' && key === 'PRESENT'
+        ? 'conference_first_bonus'
+        : regular[key];
+}
+
+/** 기존에 입력한 배점은 유지하고, 옛 화면에 없던 키만 명세의 예시 값으로 초기화한다. */
+function migratedPoints(scope: RuleScope, key: string, legacy: Record<string, unknown>): number {
+  const column = legacyColumnOf(scope, key);
   const value = column ? legacy[column] : undefined;
   return typeof value === 'number' ? value : defaultRulePoints(scope, key);
 }
@@ -76,7 +81,7 @@ export function ensureRuleSets(db: Database): void {
     max_absences: number;
   }>(
     db,
-    `SELECT r.rowid AS id, r.name, COALESCE(r.activated_at, r.start_date) AS created_at,
+    `SELECT r.rowid AS id, r.name, substr(COALESCE(r.activated_at, r.start_date), 1, 10) AS created_at,
       r.created_by, r.unexcused_lates_per_absence AS bundle, r.study_pass_max_absences AS max_absences
       FROM score_rules r LEFT JOIN score_rule_sets s ON s.id = r.rowid WHERE s.id IS NULL`,
   );

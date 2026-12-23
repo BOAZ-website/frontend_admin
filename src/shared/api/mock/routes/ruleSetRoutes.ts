@@ -6,7 +6,7 @@ import {
 } from '@/entities/score-rule/model/ruleSet';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 import { localDateTime } from '@/shared/lib/date';
-import { ensureRuleSets, getRuleSet, listRuleSets } from '../ruleSetStorage';
+import { ensureRuleSets, getRuleSet, legacyColumnOf, listRuleSets } from '../ruleSetStorage';
 import { ApiError, type MockRoute } from '../router';
 import { readBody, type Body } from '../validate';
 import { requireAny } from './adminAccountRoutes';
@@ -152,6 +152,19 @@ export const ruleSetRoutes: MockRoute[] = [
           'INSERT INTO score_rule_points (rule_set_id, scope, rule_key, points) VALUES (?, ?, ?, ?)',
           [next, row.scope, row.rule_key, row.points],
         );
+      // 반기 점수 집계는 옛 score_rules 열을 읽으므로 같은 배점을 옛 열에도 써 둔다. 열을 공유하는 키는 앞선 키가 우선한다.
+      const columns = new Map<string, number>([
+        ['unexcused_lates_per_absence', bundle],
+        ['study_pass_max_absences', maxAbsences],
+      ]);
+      for (const { scope, rule_keys: ruleKeys } of REQUIRED_RULE_KEYS)
+        for (const key of ruleKeys) {
+          const column = legacyColumnOf(scope, key);
+          const row = points.get(rulePointId(scope, key));
+          if (column && row && !columns.has(column)) columns.set(column, row.points);
+        }
+      for (const [column, value] of columns)
+        execute(db, `UPDATE score_rules SET ${column} = ? WHERE rowid = ?`, [value, next]);
       return ok(getRuleSet(db, next), 201);
     },
   },

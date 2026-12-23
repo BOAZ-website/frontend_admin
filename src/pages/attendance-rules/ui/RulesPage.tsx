@@ -212,7 +212,10 @@ export function RulesPage() {
                     value={draft.bundle}
                     disabled={saving || uncertain}
                     className={FIELD}
-                    onChange={(e) => setDraft({ ...draft, bundle: e.target.value })}
+                    onChange={(e) => {
+                      setDraft({ ...draft, bundle: e.target.value });
+                      setFieldError('');
+                    }}
                   />
                 </div>
               )}
@@ -238,12 +241,14 @@ export function RulesPage() {
                   editor={{
                     values: draft.values,
                     disabled: saving || uncertain,
-                    onChange: (id, value) =>
+                    onChange: (id, value) => {
                       setDraft((current) =>
                         current
                           ? { ...current, values: { ...current.values, [id]: value } }
                           : current,
-                      ),
+                      );
+                      setFieldError('');
+                    },
                   }}
                 />
               </>

@@ -35,12 +35,14 @@ import { SchedulePreviewCalendar } from './SchedulePreviewCalendar';
 import { VoidWeekGrid } from './VoidWeekGrid';
 import { RuleSetDetail } from '@/entities/score-rule/ui/RuleSetDetail';
 import { fetchScoreRuleSet } from '@/entities/score-rule/api/ruleSetApi';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { SemesterCalendar } from './SemesterCalendar';
 import { GroupList, GroupRow } from './SectionBox';
 
-/** ADV 출결 제출(팀이 올리는 출결) 시작 주차를 비우는 선택지. 그때는 제출을 열지 않는다. */
 const loadRuleSet = (id: string) => fetchScoreRuleSet(Number(id));
+/** ADV 출결 제출(팀이 올리는 출결) 시작 주차를 비우는 선택지. 그때는 제출을 열지 않는다. */
 const ENTRY_CLOSED = 'closed';
 /** 일정을 읽지 못했을 때 다시 읽기까지 기다리는 시간. */
 const SCHEDULE_RETRY_MS = 3000;
@@ -361,7 +363,14 @@ export function SeasonOverviewPanel(props: SeasonOverviewPanelProps) {
           <SettingsForm view={view} season={season} />
         )}
 
-        {/* 점수 규칙을 읽지 못하면 오류 문구 없이 비워 둔다. */}
+        {tab === 'score-rule' && scoreRules.error && (
+          <LoadFailureNotice
+            failure={toLoadFailure(scoreRules.error)}
+            onRetry={scoreRules.reload}
+            isRetrying={scoreRules.isLoading}
+            title="점수 규칙을 불러오지 못했습니다."
+          />
+        )}
         {tab === 'score-rule' &&
           !scoreRules.error &&
           (appliedRuleDetail ? (

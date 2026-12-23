@@ -29,7 +29,11 @@ interface Draft {
   name: string;
   bundle: string;
   values: Record<string, string>;
+  /** 처음 채운 입력의 스냅샷. 닫을 때 바뀐 게 있는지 비교한다. */
+  initial: string;
 }
+const snapshotOf = ({ name, bundle, values }: Omit<Draft, 'base' | 'initial'>) =>
+  JSON.stringify({ name, bundle, values });
 
 export function useRuleSetPage() {
   const me = useLoaded('score-rule-account', loadMe);
@@ -56,7 +60,12 @@ export function useRuleSetPage() {
 
   const close = () => {
     if (saving) return;
-    if (draft && !uncertain && !window.confirm('입력 중인 새 버전을 저장하지 않고 닫을까요?'))
+    if (
+      draft &&
+      !uncertain &&
+      snapshotOf(draft) !== draft.initial &&
+      !window.confirm('입력 중인 새 버전을 저장하지 않고 닫을까요?')
+    )
       return;
     setDraft(null);
     setRename(null);
@@ -84,7 +93,8 @@ export function useRuleSetPage() {
       ),
     );
     for (const [id, value] of stored) values[id] = value;
-    setDraft({ base, name: '', bundle: String(base?.unexcused_late_bundle_size ?? 3), values });
+    const bundle = String(base?.unexcused_late_bundle_size ?? 3);
+    setDraft({ base, name: '', bundle, values, initial: snapshotOf({ name: '', bundle, values }) });
     setFieldError('');
     setUncertain(false);
   };

@@ -1,4 +1,4 @@
-import { ApiError } from '@/shared/api/apiError';
+import { invalidApiResponse } from '@/shared/api/responseData';
 import { RULE_SCOPES, validPoints, type RuleSetDetail, type RuleSetList } from './ruleSet';
 
 const object = (value: unknown): value is Record<string, unknown> =>
@@ -41,11 +41,7 @@ function dataOf(response: unknown): unknown {
   return response.data;
 }
 function invalid(): never {
-  throw new ApiError(
-    502,
-    'INVALID_RESPONSE',
-    '점수 규칙 응답을 확인하지 못했습니다. 목록을 다시 조회해 주세요.',
-  );
+  throw invalidApiResponse();
 }
 export function readRuleSetList(response: unknown): RuleSetList {
   const data = dataOf(response);
