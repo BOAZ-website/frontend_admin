@@ -134,7 +134,11 @@ export function NotificationsTab({ onToast }: NotificationsTabProps) {
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="self-end pl-1.5 text-xs font-semibold text-slate-600">
+          <span
+            role="status"
+            aria-live="polite"
+            className="self-end pl-1.5 text-xs font-semibold text-slate-600"
+          >
             {isFiltered
               ? `검색 결과 ${shown.length}명 / 총 ${subscriptions.length}명`
               : `총 ${subscriptions.length}명`}

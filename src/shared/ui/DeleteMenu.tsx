@@ -130,6 +130,8 @@ export function DeleteMenu({
               window.clearTimeout(hoverTimer.current);
               setOpenedBy(null);
               onDelete();
+              // 삭제 확인을 취소했거나 끝난 뒤에도 키보드 포커스가 body로 빠지지 않게 단추로 돌려준다.
+              requestAnimationFrame(() => triggerRef.current?.focus());
             }}
             className="flex w-full cursor-pointer items-center gap-2 rounded-[calc(var(--radius-sm)-1px)] px-4 py-2 text-left text-sm text-red-600 transition-colors hover:bg-red-50 focus:bg-red-50 focus:outline-none"
           >
