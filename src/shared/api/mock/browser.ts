@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import { setupWorker } from 'msw/browser';
+import { setupWorker, type StartOptions } from 'msw/browser';
 
 import { holdMockRequests, setMockApiRestart } from '@/shared/api/client';
 import { getDatabase } from '@/shared/db/database';
@@ -18,10 +18,13 @@ const worker = setupWorker(
 
 const START_OPTIONS = {
   serviceWorker: { url: '/mockServiceWorker.js' },
-  onUnhandledRequest(request: Request, print: { error: () => void }) {
-    if (new URL(request.url).pathname.startsWith('/api/v1/')) print.error();
+  onUnhandledFrame({ frame, defaults }) {
+    if (frame.protocol !== 'http') return;
+    // frame.data는 타입이 unknown이다. protocol이 http면 request가 들어 있다.
+    const { request } = frame.data as { request: Request };
+    if (new URL(request.url).pathname.startsWith('/api/v1/')) defaults.error();
   },
-};
+} satisfies StartOptions;
 
 /** 서비스 워커가 아직 이 탭을 알아 임시 API로 답하는지. 잊었으면 요청이 개발 서버로 가 204가 아니다. */
 async function isMockApiAlive(): Promise<boolean> {
@@ -65,7 +68,7 @@ let restarting: Promise<void> | undefined;
 
 /**
  * 서비스 워커가 이 탭을 잊었을 때만 다시 맡긴다. 여러 요청이 함께 불러도 한 번만 한다.
- * worker.stop()·start()는 쓰지 않는다. stop()이 보내는 CLIENT_CLOSED를 받으면 탭이 하나뿐일 때 워커가 스스로 등록을 지운다.
+ * worker.stop()·start()는 쓰지 않는다. stop()이 보내는 CLIENT_CLOSE를 받으면 탭이 하나뿐일 때 워커가 스스로 등록을 지운다.
  */
 function restartIfForgotten(): Promise<void> {
   restarting ??= (async () => {
