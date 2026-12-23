@@ -237,9 +237,17 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
         });
       }
     } catch (error) {
-      alertApiError(error); // 입력은 그대로 둔다
-      // 서버가 이미 저장했을 수 있으니 목록을 다시 읽어 반영 여부를 보여 준다.
-      if (isResultUnknownError(error)) state.reload();
+      if (isResultUnknownError(error)) {
+        // 서버가 이미 저장했을 수 있어 같은 요청을 다시 보내면 공고가 중복될 수 있다.
+        // 창을 닫고 목록을 다시 읽어 반영 여부를 확인하게 한다(아카이빙 화면과 같은 처리).
+        window.alert(
+          '저장 결과를 확인하지 못했습니다. 다시 저장하기 전에 목록에서 공고가 반영됐는지 확인해 주세요.',
+        );
+        closeDraft();
+        state.reload();
+      } else {
+        alertApiError(error); // 입력은 그대로 둔다
+      }
       return;
     } finally {
       setIsSaving(false);

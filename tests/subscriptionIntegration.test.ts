@@ -247,6 +247,20 @@ test('복구는 refresh 쿠키를 쓰고 로그아웃 뒤 조회 결과와 토�
   assert.equal(calls[0].body, undefined);
 });
 
+test('복구한 세션이 다른 계정이면 열지 않고 토큰을 지운다', async () => {
+  const { auth, account } = await modules();
+  // 다른 탭에서 다른 계정으로 로그인해 공용 refresh 쿠키가 바뀐 경우를 재현한다.
+  const calls = capture(({ path }) =>
+    path.endsWith('/refresh') ? envelope({ access_token: token }) : envelope(me),
+  );
+  await assert.rejects(auth.restoreSession('previous-operator'), {
+    status: 401,
+    code: 'SESSION_ACCOUNT_CHANGED',
+  });
+  await account.fetchMyAccount();
+  assert.equal(calls.at(-1)?.authorization, null);
+});
+
 test('로그인 거절은 내 계정을 읽지 않고 기존 토큰을 제거한다', async () => {
   const { auth, client, account } = await modules();
   client.setAccessToken(token);

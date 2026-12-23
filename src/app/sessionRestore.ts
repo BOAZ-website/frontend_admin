@@ -17,6 +17,15 @@ export function shouldClearSessionOnRestoreError(error: unknown): boolean {
   return isApiError(error, { status: 401 }) || isApiError(error, { status: 403 });
 }
 
+/**
+ * 복구를 포기할 때 지울 공용 로그인 기록(localStorage)이 이 탭이 복구하려던 계정의 것인지.
+ * 그 사이 다른 탭에서 다른 계정으로 로그인했으면 그 계정의 기록이므로 지우지 않는다.
+ * shortcut: 같은 계정으로 다시 로그인한 경우는 구분하지 못해 지운다. 그 계정은 다음 새로고침에서 다시 로그인한다. 로그인마다 고유 표식을 둘 때 바꾼다.
+ */
+export function ownsSavedLogin(attemptUsername: string, savedUsername: string | null): boolean {
+  return savedUsername === attemptUsername;
+}
+
 export const LOGIN_MARKER_KEY = 'boaz_is_logged_in';
 export const USERNAME_KEY = 'boaz_username';
 export const TAB_LOGGED_OUT_KEY = 'boaz_tab_logged_out';
