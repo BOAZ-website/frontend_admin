@@ -35,7 +35,8 @@ export function isResultUnknownError(error: unknown): error is ApiError {
   return (
     isApiError(error, { code: 'TIMEOUT' }) ||
     isApiError(error, { code: 'NETWORK_ERROR' }) ||
-    (isApiError(error, { code: 'HTTP_ERROR' }) &&
-      ((error.status >= 200 && error.status < 300) || [502, 503, 504].includes(error.status)))
+    (isApiError(error, { code: 'HTTP_ERROR' }) && error.status >= 200 && error.status < 300) ||
+    // 게이트웨이가 본문에 error_code를 담아 보내도 서버 처리 여부는 알 수 없다.
+    (isApiError(error) && [502, 503, 504].includes(error.status))
   );
 }
