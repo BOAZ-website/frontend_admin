@@ -239,7 +239,7 @@ export function CredentialIssueModal({ teamNames, onClose, onSubmit }: Credentia
       return;
     }
     setIsSaving(true);
-    let isDone = false;
+    let isDone: boolean;
     try {
       isDone = await onSubmit(
         selected,
