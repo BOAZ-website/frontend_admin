@@ -6,6 +6,7 @@ import { CSV_DOWNLOAD_UNAVAILABLE } from '@/entities/recruitment/model/applicati
 import { TRACKS, getTrackLabel, type Track } from '@/entities/track/model/track';
 import { TRACK_IMAGE } from '@/entities/user/model/trackImage';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
+import { downloadCsv } from '@/shared/lib/csv';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { MODAL_CONFIRM_BTN } from '@/shared/ui/systemStyles';
@@ -51,17 +52,7 @@ export function ApplicationExportTab({
       // 렌더링된 명단과 같은 스냅샷을 사용한다. 클릭할 때 데이터를 다시 만들지 않는다.
       const content = buildApplicationCsv(track, datasets.data[track]);
       await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
-      const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8;' }));
-      const link = document.createElement('a');
-      try {
-        link.href = url;
-        link.download = applicationCsvFilename(track, term);
-        document.body.appendChild(link);
-        link.click();
-      } finally {
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
+      downloadCsv(content, applicationCsvFilename(track, term));
     } catch (error) {
       if (error instanceof EmptyApplicationExportError) window.alert(error.message);
       else {

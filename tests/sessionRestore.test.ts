@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { ApiError } from '../src/shared/api/apiError';
+import { shouldClearSessionOnRestoreError } from '../src/app/sessionRestore';
 import { describe, it } from 'node:test';
 import {
   LOGIN_MARKER_KEY,
@@ -25,6 +27,24 @@ function reloadAfterLogout(fail: { write?: boolean; remove?: boolean; tab?: bool
 }
 
 describe('shouldRestoreSession', () => {
+  it('복구 실패는 401·403만 로그인 기록을 버리고 일시 장애는 남긴다', () => {
+    for (const status of [401, 403]) {
+      assert.equal(
+        shouldClearSessionOnRestoreError(new ApiError(status, 'AUTH_ERROR', '거절')),
+        true,
+      );
+    }
+    for (const [status, code] of [
+      [0, 'NETWORK_ERROR'],
+      [0, 'TIMEOUT'],
+      [502, 'SERVER_ERROR'],
+      [503, 'SERVER_ERROR'],
+      [200, 'INVALID_RESPONSE'],
+    ] as const) {
+      assert.equal(shouldClearSessionOnRestoreError(new ApiError(status, code, '실패')), false);
+    }
+    assert.equal(shouldClearSessionOnRestoreError(new Error('일시 오류')), false);
+  });
   it('정상: 로그인 표식과 아이디가 있으면 되살린다', () => {
     assert.equal(
       shouldRestoreSession({ loginMarker: 'true', username: 'admin', tabLoggedOut: null }),

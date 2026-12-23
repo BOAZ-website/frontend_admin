@@ -47,10 +47,13 @@ after(async () => {
 describe('fetch 클라이언트', () => {
   test('운영 모드에서 서버 주소가 없으면 fetch를 호출하지 않고 NETWORK_ERROR로 거절한다', async () => {
     const api = await loadApi(false);
+    let calls = 0;
     globalThis.fetch = () => {
+      calls += 1;
       throw new Error('fetch를 호출하면 안 됨');
     };
     await assert.rejects(api.get('/api/v1/test'), { code: 'NETWORK_ERROR' });
+    assert.equal(calls, 0);
   });
 
   test('개발 모드에서 서버 주소가 없으면 같은 출처 경로로 JSON 본문을 POST한다', async () => {
@@ -82,6 +85,22 @@ describe('fetch 클라이언트', () => {
     });
   }
 
+  test('서버 주소가 /인 같은 도메인 설정에서도 Bearer 토큰을 전달한다', async () => {
+    const { api, setAccessToken } = await loadClient(true, '/');
+    setAccessToken('test-access-token');
+    try {
+      globalThis.fetch = async (input, init) => {
+        assert.equal(input, '/api/v1/test');
+        assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer test-access-token');
+        assert.equal(init?.credentials, 'include');
+        return Response.json({ status: 200, data: [] });
+      };
+      assert.deepEqual(await api.get('/api/v1/test'), { status: 200, data: [] });
+    } finally {
+      setAccessToken(null);
+    }
+  });
+
   for (const value of [null, 'ok', [1, 2]]) {
     test(`JSON 값 ${JSON.stringify(value)}을 그대로 돌려준다`, async () => {
       const api = await loadApi(true);
@@ -92,9 +111,13 @@ describe('fetch 클라이언트', () => {
 
   test('204 응답은 undefined를 돌려주고 임시 API를 다시 켜지 않는다', async () => {
     const { api, setMockApiRestart } = await loadClient(true);
-    setMockApiRestart(async () => assert.fail('다시 켜면 안 됨'));
+    let restarts = 0;
+    setMockApiRestart(async () => {
+      restarts += 1;
+    });
     globalThis.fetch = async () => new Response(null, { status: 204 });
     assert.equal(await api.delete('/api/v1/test'), undefined);
+    assert.equal(restarts, 0);
   });
 
   test('서버 오류 응답은 코드·상태·문구를 담은 오류로 거절한다', async () => {
@@ -108,10 +131,28 @@ describe('fetch 클라이언트', () => {
     });
   });
 
-  test('서버 주소로 보낸 요청에 JSON이 아닌 HTML 응답이 오면 HTTP_ERROR로 거절한다', async () => {
+  test('조회(GET)의 200 HTML 응답은 INVALID_RESPONSE로 거절한다', async () => {
     const api = await loadApi(true, 'https://api.example.test');
     globalThis.fetch = async () => new Response('<html>fallback</html>');
-    await assert.rejects(api.get('/api/v1/test'), { code: 'HTTP_ERROR' });
+    await assert.rejects(api.get('/api/v1/test'), { code: 'INVALID_RESPONSE' });
+  });
+
+  test('쓰기(DELETE)의 200 HTML 응답과 본문 읽기 실패는 결과 불명 HTTP_ERROR로 거절한다', async () => {
+    const api = await loadApi(true, 'https://api.example.test');
+    // vite가 따로 읽은 모듈이라 클래스 판별(instanceof) 대신 코드·상태로 확인한다.
+    const isUnknown = (error: unknown) =>
+      (error as { code?: string; status?: number }).code === 'HTTP_ERROR' &&
+      (error as { status: number }).status === 200;
+    globalThis.fetch = async () => new Response('<html>fallback</html>');
+    await assert.rejects(api.delete('/api/v1/test'), isUnknown);
+    const broken = () => {
+      const response = new Response('x');
+      response.text = () => Promise.reject(new Error('읽기 실패'));
+      return response;
+    };
+    globalThis.fetch = async () => broken();
+    await assert.rejects(api.delete('/api/v1/test'), isUnknown);
+    await assert.rejects(api.get('/api/v1/test'), { code: 'INVALID_RESPONSE' });
   });
 
   test('임시 API 요청이 개발 서버로 새면(HTML 200, 404) 임시 API를 다시 켜고 한 번 더 보낸다', async () => {
@@ -157,13 +198,17 @@ describe('fetch 클라이언트', () => {
   test('임시 API의 오류 응답(JSON)은 다시 보내지 않고 그대로 거절한다', async () => {
     const { api, setMockApiRestart } = await loadClient(true);
     let calls = 0;
-    setMockApiRestart(async () => assert.fail('다시 켜면 안 됨'));
+    let restarts = 0;
+    setMockApiRestart(async () => {
+      restarts += 1;
+    });
     globalThis.fetch = async () => {
       calls += 1;
       return Response.json({ error_code: 'NOT_FOUND', message: '없음' }, { status: 404 });
     };
     await assert.rejects(api.get('/api/v1/test'), { code: 'NOT_FOUND' });
     assert.equal(calls, 1);
+    assert.equal(restarts, 0);
   });
 
   test('fetch가 예외를 던지면 NETWORK_ERROR로 거절한다', async () => {

@@ -347,16 +347,6 @@ export function reorderQuestionChanges(
   return changes;
 }
 
-/** 양식의 {이름} 자리를 값으로 바꾼다. 값을 주지 않은 변수는 그대로 둔다. */
-export function fillMessageTemplate(
-  template: string,
-  values: Readonly<Record<string, string>>,
-): string {
-  return template.replace(/\{(\w+)\}/g, (match, key: string) =>
-    Object.hasOwn(values, key) ? values[key] : match,
-  );
-}
-
 /**
  * 지원 시작 전에 채워야 하는데 빠진 항목 이름(운영진 준비 목록: 전체 일정, 홍보 책자, 부문별 지원서 문항).
  * 서버는 비어 있어도 저장을 받으므로 막지 않고 알리기만 한다. questions가 null이면(못 읽음) 문항은 따지지 않는다.

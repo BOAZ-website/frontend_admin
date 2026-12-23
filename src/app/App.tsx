@@ -52,6 +52,7 @@ import type { UserRole } from '@/entities/user/model/types';
 import type { ActivePage } from '@/shared/config/activePage';
 import { isActivePage, PAGE_LABELS } from '@/shared/config/pageLabels';
 import { IS_DEV_ACCOUNTS_ENABLED } from '@/shared/config/devAccounts';
+import { shouldUseMockApi } from '@/shared/api/client';
 import { confirmLeave, DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
 import { formatApiError, toLoadFailure } from '@/shared/lib/formatApiError';
 import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
@@ -60,6 +61,7 @@ import {
   TAB_LOGGED_OUT_KEY,
   USERNAME_KEY,
   shouldRestoreSession,
+  shouldClearSessionOnRestoreError,
 } from './sessionRestore';
 import type { Track } from '@/entities/track/model/track';
 
@@ -287,8 +289,8 @@ export default function App() {
   );
   // 개발 모드의 로그인 세션은 임시 API(DB의 admin)가 원본이다. 운영진 계정과 HOST 계정이 같은 표에 있다. 세션이 없으면 로그인 창만 보여 준다.
   // 브라우저에는 아이디와 로그인 여부만 남긴다. 비밀번호는 저장하지 않는다.
-  // 새로고침하면 임시 DB가 새로 만들어져 세션이 사라지는데, 비밀번호 없이 세션을 되살리는 경로는 개발 모드에만 있다.
-  // 그래서 개발 모드에서만 남긴 아이디(없으면 첫 운영진 계정)로 되살리고, 서버 주소가 없는 배포 빌드는 로그인할 수 없다.
+  // 새로고침하면 임시 API는 저장한 아이디로, 실제 서버는 Refresh Token 쿠키로 세션을 되살린다.
+  // 서버 주소가 없는 배포 빌드는 로그인할 수 없다.
   const [session, setSession] = useState<AuthSession | null>(null);
   /** 가장 최근 세션. 비동기 응답이 돌아왔을 때 요청 때의 세션과 같은지 비교하는 데 쓴다. */
   const sessionRef = useRef(session);
@@ -306,8 +308,10 @@ export default function App() {
       : null;
   });
   const [isRestoringSession, setIsRestoringSession] = useState(
-    () => IS_DEV_ACCOUNTS_ENABLED && returningUsername !== null,
+    () => returningUsername !== null && (IS_DEV_ACCOUNTS_ENABLED || !shouldUseMockApi()),
   );
+  const [restoreError, setRestoreError] = useState<unknown>(null);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
   useEffect(() => {
     if (!session) return;
     writeStorage('boaz_active_page', activePage);
@@ -335,14 +339,16 @@ export default function App() {
       .then((restored) => {
         if (!isCancelled) setSession(restored);
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (isCancelled) return;
-        // 저장한 아이디의 계정이 없어졌다(삭제·회수, 또는 새로고침으로 임시 DB가 시드 상태로 돌아가
-        // 화면에서 만든 계정이 사라짐). 임시 세션과 저장한 아이디를 지워 다음 새로고침부터는 같은 실패를
-        // 되풀이하지 않게 하고, 다시 로그인하게 한다.
-        // 임시 API 세션 정리에 실패해도 어차피 로그인 창으로 돌아가므로 무시한다.
-        void logout().catch(() => {});
-        clearLoginState();
+        // 실제 서버의 쿠키 만료·권한 회수, 임시 API의 계정 거절만 로그인 기록을 정리한다.
+        // 네트워크·시간 초과·5xx는 쿠키나 저장한 로그인 상태를 지우지 않고 재시도한다.
+        if (shouldClearSessionOnRestoreError(error)) {
+          clearLoginState();
+          setReturningUsername(null);
+        } else {
+          setRestoreError(error);
+        }
       })
       .finally(() => {
         if (!isCancelled) setIsRestoringSession(false);
@@ -350,9 +356,9 @@ export default function App() {
     return () => {
       isCancelled = true;
     };
-    // 처음 한 번만 되살린다. 로그인·로그아웃은 아래 함수가 세션을 직접 바꾼다.
+    // 처음과 사용자가 다시 시도할 때만 복구한다. 로그인·로그아웃은 아래에서 처리한다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [restoreAttempt]);
 
   async function handleLogout() {
     if (!window.confirm('로그아웃할까요?')) return;
@@ -623,6 +629,31 @@ export default function App() {
           ? 'project'
           : null;
   const isSystemPage = Boolean(activePage?.startsWith('system'));
+
+  if (restoreError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <LoadFailureNotice
+          failure={toLoadFailure(restoreError)}
+          title="로그인 상태를 확인하지 못했습니다."
+          secondaryAction={{
+            label: '로그인 화면으로',
+            onClick: () => {
+              clearLoginState();
+              setReturningUsername(null);
+              setRestoreError(null);
+              setIsRestoringSession(false);
+            },
+          }}
+          onRetry={() => {
+            setRestoreError(null);
+            setIsRestoringSession(true);
+            setRestoreAttempt((attempt) => attempt + 1);
+          }}
+        />
+      </div>
+    );
+  }
 
   if (isRestoringSession || isTeamsInitialLoading) {
     return (

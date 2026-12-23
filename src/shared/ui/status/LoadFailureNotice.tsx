@@ -10,6 +10,8 @@ interface LoadFailureNoticeProps {
   title?: string;
   /** 다시 시도한 요청이 아직 끝나지 않았으면 true. 실패 안내 대신 읽는 중 안내를 보여 다시 누르지 않게 한다. */
   isRetrying?: boolean;
+  /** 다시 시도 옆에 두는 보조 버튼. 예: 복구하지 못한 세션에서 로그인 화면으로 나가기. */
+  secondaryAction?: { label: string; onClick: () => void };
 }
 
 /** 서류 평가 탭의 오류 안내와 같은 자리: 안내가 들어가는 본문 영역 가운데에 세로로 놓는다. */
@@ -25,6 +27,7 @@ export function LoadFailureNotice({
   onRetry,
   title = '데이터를 불러오지 못했습니다.',
   isRetrying = false,
+  secondaryAction,
 }: LoadFailureNoticeProps) {
   if (isRetrying) {
     return (
@@ -42,9 +45,21 @@ export function LoadFailureNotice({
         {codeLine && <p className="max-w-full break-all text-xs text-slate-500">{codeLine}</p>}
       </div>
       {!isForbidden && (
-        <button type="button" onClick={onRetry} data-keep-color className={RETRY_BTN}>
-          다시 시도
-        </button>
+        <div className="flex gap-2">
+          <button type="button" onClick={onRetry} data-keep-color className={RETRY_BTN}>
+            다시 시도
+          </button>
+          {secondaryAction && (
+            <button
+              type="button"
+              onClick={secondaryAction.onClick}
+              data-keep-color
+              className={RETRY_BTN}
+            >
+              {secondaryAction.label}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

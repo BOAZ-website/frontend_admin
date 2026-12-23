@@ -5,6 +5,7 @@ import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { useQuestions } from '@/entities/recruitment/model/useQuestions';
 import type { RecruitmentsState } from '@/entities/recruitment/model/useRecruitments';
 import type { Recruitment } from '@/entities/recruitment/model/types';
+import { isResultUnknownError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { nowKst } from '@/shared/lib/clock';
 import { CreateButton } from '@/shared/ui/CreateButton';
@@ -237,6 +238,8 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
       }
     } catch (error) {
       alertApiError(error); // 입력은 그대로 둔다
+      // 서버가 이미 저장했을 수 있으니 목록을 다시 읽어 반영 여부를 보여 준다.
+      if (isResultUnknownError(error)) state.reload();
       return;
     } finally {
       setIsSaving(false);
