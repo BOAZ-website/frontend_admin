@@ -1,3 +1,4 @@
+import { fetchScoreRuleSets as fetchRuleSetList } from '@/entities/score-rule/api/ruleSetApi';
 /**
  * 반기 관리 API 호출(백엔드 /api/v1/admin/attendance). 응답의 { status, data }를 벗기고 snake_case를 화면 모델로 바꾼다.
  * 명세 모양은 model/seasonDto.ts, 화면 모델은 model/season.ts다. 명단(ATT-18·19·21·22)은 아직 협의 중이라 바뀌면 이 파일만 고친다.
@@ -27,7 +28,6 @@ import type {
   Enrollment,
   EnrollmentList,
   PeriodInput,
-  ScoreRuleSetItem,
   SeasonDetail,
   SeasonListItem,
   SeasonPreview,
@@ -294,9 +294,7 @@ export async function previewWeekVoid(weekId: number, isVoid: boolean): Promise<
 
 /** 점수 규칙 버전 목록(ATT-12). */
 export async function fetchScoreRuleSets(): Promise<ScoreRuleSetOption[]> {
-  const { rule_sets: ruleSets } = await dataOf(
-    api.get<ApiEnvelope<{ rule_sets: ScoreRuleSetItem[] }>>(`${BASE}/score-rule-sets`),
-  );
+  const { rule_sets: ruleSets } = await fetchRuleSetList();
   return ruleSets.map(({ id, name }) => ({ id, name }));
 }
 

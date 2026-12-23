@@ -46,7 +46,6 @@ import { logout, restoreSession } from '@/entities/auth/api/authApi';
 import type { AuthSession } from '@/entities/auth/model/types';
 import type { SemesterDto } from '@/entities/cohort/model/dto';
 import type { WeekInfo } from '@/entities/attendance/model/week';
-import { useScoreRules } from '@/entities/score-rule/model/useScoreRules';
 import type { StudyTeamInfo } from '@/entities/study-team/model/types';
 import type { UserRole } from '@/entities/user/model/types';
 import type { ActivePage } from '@/shared/config/activePage';
@@ -149,10 +148,6 @@ function clearLoginState() {
 }
 
 export default function App() {
-  // 점수 규칙의 원본은 DB다. 목록을 API에서 읽고, 규칙 화면에서 바꾸면 다시 읽는다.
-  // 점수 계산은 점수 API가 적용 중인 규칙으로 하므로, 출결 화면에 규칙을 내려주지 않는다.
-  const { rules: scoreRules, reload: reloadScoreRules } = useScoreRules();
-
   const [activePage, setActivePage] = useState<ActivePage>(getInitialActivePage);
   // 사이드바 메뉴를 누른 횟수. 바뀌면 행사 출결·서류 평가 화면이 상세를 닫고 목록으로 돌아간다.
   const [listRequest, setListRequest] = useState(0);
@@ -898,9 +893,7 @@ export default function App() {
               />
             ))}
           {activePage === 'att-hosts' && <HostsPage onDataChanged={refreshTeamState} />}
-          {activePage === 'att-rules' && (
-            <RulesPage rules={scoreRules} onRulesChanged={reloadScoreRules} />
-          )}
+          {activePage === 'att-rules' && <RulesPage />}
 
           {/* 5. System Section */}
           {activePage === 'system-members' && <MemberManagementPage />}

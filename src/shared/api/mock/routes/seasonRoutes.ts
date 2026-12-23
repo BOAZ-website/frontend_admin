@@ -1157,31 +1157,6 @@ export const seasonRoutes: MockRoute[] = [
   },
   {
     method: 'GET',
-    pattern: `${BASE}/score-rule-sets`,
-    // shortcut: 반기 관리 화면이 쓰는 칸만 채운다. 점수 규칙 탭을 이 API로 옮길 때 나머지 칸(calc_version 등)을 넣는다.
-    summary: 'ATT-12 점수 규칙 버전 목록(협의 중). 만든 순서 내림차순',
-    handler: ({ db }) => {
-      const seasons = listSeasonRows(db);
-      const ruleSets = queryAll<{ id: number; name: string; created_at: string }>(
-        db,
-        'SELECT rowid AS id, name, COALESCE(activated_at, start_date) AS created_at FROM score_rules ORDER BY created_at DESC, rowid DESC',
-      ).map((rule) => {
-        const users = seasons.filter((season) => season.score_rule_set_id === rule.id);
-        return {
-          ...rule,
-          used_by_seasons: users.map((season) => ({
-            season_id: season.id,
-            name: season.name,
-            status: season.status,
-          })),
-          is_used_by_active_season: users.some((season) => season.status === 'ACTIVE'),
-        };
-      });
-      return ok({ rule_sets: ruleSets, required_rule_keys: [] });
-    },
-  },
-  {
-    method: 'GET',
     pattern: `${BASE}/seasons/:seasonId/enrollments`,
     summary: 'ATT-18 반기 명단(협의 중). 구분 → 기수 내림차순 → 이름 순',
     handler: ({ db, params, query }) => {

@@ -33,13 +33,14 @@ import { blurOutside } from './blurOutside';
 import { DateField } from './DateField';
 import { SchedulePreviewCalendar } from './SchedulePreviewCalendar';
 import { VoidWeekGrid } from './VoidWeekGrid';
-import { ScoreRuleDetail } from '@/entities/score-rule/ui/ScoreRuleDetail';
-import { fetchScoreRules } from '@/entities/score-rule/api/scoreRuleApi';
+import { RuleSetDetail } from '@/entities/score-rule/ui/RuleSetDetail';
+import { fetchScoreRuleSet } from '@/entities/score-rule/api/ruleSetApi';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { SemesterCalendar } from './SemesterCalendar';
 import { GroupList, GroupRow } from './SectionBox';
 
 /** ADV 출결 제출(팀이 올리는 출결) 시작 주차를 비우는 선택지. 그때는 제출을 열지 않는다. */
+const loadRuleSet = (id: string) => fetchScoreRuleSet(Number(id));
 const ENTRY_CLOSED = 'closed';
 /** 일정을 읽지 못했을 때 다시 읽기까지 기다리는 시간. */
 const SCHEDULE_RETRY_MS = 3000;
@@ -72,7 +73,6 @@ const pageFocused = (): Promise<void> =>
   });
 
 /** useLoaded는 load가 바뀌면 다시 읽으므로 모듈 최상위에 둔다. */
-const loadScoreRules = () => fetchScoreRules();
 
 /**
  * 반기 한 개. 탭: 설정(진행 예정만, 맨 앞), 일정(달력), 명단. 점수 규칙·활성화는 탭 줄 오른쪽에 둔다.
@@ -133,9 +133,11 @@ export function SeasonOverviewPanel(props: SeasonOverviewPanelProps) {
   // 설정이나 휴강을 고쳤으면(저장하는 동안 포함) 설정 탭은 활성화 자리에, 일정 탭은 같은 자리에 취소·저장을 둔다.
   const isSaveShown =
     (isSettingsTab || tab === 'schedule') && (view.isScheduleDirty || view.pending === 'schedule');
-  // 규칙 목록만 읽는다. 「적용 중 규칙」 API는 진행 반기가 없으면(종료 뒤 다음 반기 활성화 전) 409라 함께 읽지 않는다.
-  // 탭을 열 때만 읽는다.
-  const scoreRules = useLoaded(tab === 'score-rule' ? 'score-rules' : null, loadScoreRules);
+  // 탭을 열 때 선택한 반기의 규칙 id로 상세를 읽는다.
+  const scoreRules = useLoaded(
+    tab === 'score-rule' && view.appliedRule ? String(view.appliedRule.id) : null,
+    loadRuleSet,
+  );
   // 일정을 읽지 못하면 패널이 비므로 읽힐 때까지 SCHEDULE_RETRY_MS마다 다시 읽는다. 실패할 때마다 새 오류라 다시 건다.
   const { scheduleError, reloadSchedule } = view;
   useEffect(() => {
@@ -143,9 +145,8 @@ export function SeasonOverviewPanel(props: SeasonOverviewPanelProps) {
     const timer = window.setTimeout(reloadSchedule, SCHEDULE_RETRY_MS);
     return () => window.clearTimeout(timer);
   }, [scheduleError, reloadSchedule]);
-  // shortcut: 반기 상세는 규칙을 rowid로, 규칙 API는 문자열 id로 가리켜 이름으로 찾는다. 백엔드 규칙 id가 하나로 정해지면 id로 바꾼다.
-  const appliedRuleDetail =
-    scoreRules.data?.find((rule) => rule.name === view.appliedRule?.name) ?? null;
+  // 이름을 바꾸거나 같은 이름의 버전이 있어도 id로 같은 규칙을 조회한다.
+  const appliedRuleDetail = scoreRules.data;
 
   const titleEditor =
     isDraft &&
@@ -365,7 +366,7 @@ export function SeasonOverviewPanel(props: SeasonOverviewPanelProps) {
           !scoreRules.error &&
           (appliedRuleDetail ? (
             <div className="space-y-4">
-              <ScoreRuleDetail rule={appliedRuleDetail} />
+              <RuleSetDetail rules={appliedRuleDetail.rules} />
             </div>
           ) : (
             <p role="status" className="appear-late text-xs text-slate-500">
