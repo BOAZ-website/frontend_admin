@@ -89,7 +89,7 @@
 | Node.js | 24.15.0 | `.nvmrc`. CI가 같은 파일을 읽음 |
 | React | 19 | `package.json` |
 | TypeScript | 5.9 | `package.json` |
-| Vite | 6.3.5 | `package.json` |
+| Vite | 6.4.6 | `package.json` |
 | Tailwind CSS | 4.1.12 (`@tailwindcss/vite`) | `package.json` |
 | ESLint / Prettier | 9 / 3 | `eslint.config.js`, `eslint-suppressions.json`, `.prettierrc.json` |
 - 경로 별칭 `@/`는 `vite.config.ts`, `tsconfig.json`, `tsconfig.app.json` 세 곳에 따로 정의되어 있음. 별칭을 바꾸면 세 파일을 모두 고침
