@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { ApiError } from '../src/shared/api/apiError';
-import { ownsSavedLogin, shouldClearSessionOnRestoreError } from '../src/app/sessionRestore';
+import {
+  ownsSavedLogin,
+  restoreNoticeOf,
+  shouldClearSessionOnRestoreError,
+} from '../src/app/sessionRestore';
 import { describe, it } from 'node:test';
 import {
   LOGIN_MARKER_KEY,
@@ -94,5 +98,15 @@ describe('복구 포기 때 지울 공용 로그인 기록', () => {
   it('다른 탭에서 다른 계정으로 로그인했거나 기록이 없으면 지우지 않는다', () => {
     assert.equal(ownsSavedLogin('a-operator', 'b-operator'), false);
     assert.equal(ownsSavedLogin('a-operator', null), false);
+  });
+});
+
+describe('restoreNoticeOf', () => {
+  it('다른 계정 복구 거절은 로그인 화면 안내가 되고, 다른 오류는 안내가 없다', () => {
+    const changed = new ApiError(401, 'SESSION_ACCOUNT_CHANGED', 'x');
+    assert.equal(shouldClearSessionOnRestoreError(changed), true);
+    assert.match(restoreNoticeOf(changed) ?? '', /다른 탭에서 다른 계정/);
+    assert.equal(restoreNoticeOf(new ApiError(401, 'UNAUTHORIZED', 'x')), null);
+    assert.equal(restoreNoticeOf(new Error('x')), null);
   });
 });

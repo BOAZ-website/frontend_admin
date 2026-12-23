@@ -6,13 +6,15 @@ import { LoginShowcase } from './LoginShowcase';
 
 interface LoginScreenProps {
   onLoginSuccess: (session: AuthSession) => void;
+  /** 로그인 화면으로 오게 된 사유(예: 다른 탭에서 다른 계정으로 로그인). */
+  notice?: string | null;
 }
 
 /**
  * 로그인 전·로그아웃 뒤의 첫 화면. 팝업이 아니라 화면 전체를 쓰므로 닫을 수 없다.
  * 넓은 화면(lg 이상)에서는 화면을 반으로 나눠 왼쪽에 홈페이지 슬로건과 캐릭터를 두고, 좁은 화면에서는 로그인 칸만 둔다.
  */
-export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
+export function LoginScreen({ onLoginSuccess, notice }: LoginScreenProps) {
   return (
     <main className="appear-fade flex min-h-screen bg-white font-sans">
       <LoginShowcase />
@@ -39,6 +41,11 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
             aria-label="로그인"
             className="rounded-md border border-slate-200 bg-white px-6 py-8"
           >
+            {notice && (
+              <p role="status" className="mb-4 text-xs leading-5 text-slate-600">
+                {notice}
+              </p>
+            )}
             <LoginForm onLoginSuccess={onLoginSuccess} />
           </section>
         </div>
