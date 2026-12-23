@@ -315,7 +315,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 대상 | 값 | 출처 |
 | --- | --- | --- |
 | 입력칸, 버튼, 드롭다운(공용 조각) | `rounded-sm`(6.5px) | `src/shared/ui/SelectDropdown.tsx:144`, `src/app/main.tsx:21` |
-| 표, 카드, 목록 상자, 알림 | `rounded-md`(8.5px) | `src/shared/ui/SelectDropdown.tsx:168`, `src/shared/ui/Toast.tsx:53` |
+| 표, 카드, 목록 상자, 알림 | `rounded-md`(8.5px) | `src/shared/ui/SelectDropdown.tsx:168`, `src/shared/ui/Toast.tsx:55` |
 | 팝업 창, 사이드바 메뉴 항목, 떠 있는 사이드바 | `rounded-lg`(10.5px) | `App.tsx:601`, `:701` |
 | 배지 원형 표시, 프로필 사진, 현재 메뉴 표시선, 밑줄 탭 막대 | `rounded-full` | `review-design.css:610`, `App.tsx:141`, `:603` |
 | 서류 평가 탭 전용 조각(`.css`) | 서류 평가 앱 값 그대로: 버튼·입력칸 8px, 작은 표시(태그·상태 요약 상자·빈 목록 안내·작은 도구 버튼) 6px, 체크 표시·말풍선·표 안 입력칸 4px, 포커스를 받는 문항 10px, 큰 패널(답변·평가 양식·목록 상자) 12px, 지원자 상세 팝업 16px, 평가 도구 줄의 공용 버튼·입력칸 0.25rem(3.5px) | `review-design.css:39`, `:53`, `:87`, `:125`, `:248`, `:275`, `:299`, `:326`, `:413`, `:433`, `:625`, `:841`, `:884`, `:1404` |
@@ -333,7 +333,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 글자 버튼 | 테두리·바탕 없음, 글자 버튼 색(6-3절) semibold | `review-design.css:1349`–`:1354` | 테두리 버튼 |
 | 글자 입력칸(`input` 글자형, `textarea`, `select`) | 서류 평가 탭은 6-3절 서류 평가 탭 입력칸 값, `rounded-sm`, 글자 13px 대신 `text-xs`(12px, E1). 그 밖의 화면은 흰 바탕과 `slate-200` 테두리. 오류가 난 입력칸은 테두리 `red-600`와 입력칸 아래 문구, `aria-invalid`로 알림 | `review-design.css:50`–`:56`, `:726` | 안내 글자 `slate-400`, 테두리 `slate-200` |
 | 가져오기 오류 행 목록 | 명단 CSV에서 가져오지 않은 행을 파일 칸 바로 아래에 보여 줌. 첫 줄은 "N개 행은 가져오지 않았습니다…" `text-xs` semibold, 그 아래에 "N행: 이유"를 한 줄씩 `text-xs`로 적고, 글자색은 칸 아래 오류 문구와 같은 `red-600`. 목록은 `role="alert"`라 화면 낭독기가 바로 읽고, 96px(`max-h-24`) 높이를 넘으면 목록만 스크롤됨. 행 번호는 올린 파일의 줄 번호(머리글·빈 줄 포함). 새 파일을 고르거나 파일을 지우면 사라짐(#201) | `src/pages/attendance-events/ui/NewEventRosterSection.tsx`, `FieldError.tsx`의 `FIELD_ERROR` 색과 같음 | 없음(새 조각) |
-| 알림(Toast) | 화면 아래 가운데, `rounded-md`, `text-sm`. 성공은 어두운 바탕(6-3절) 흰 글자, 3초 뒤 사라짐(연속으로 띄우면 시간을 다시 셈. 되돌리기 같은 단추가 있으면 5초). 화면은 `useToast`(`src/shared/ui/useToast.tsx`)로 띄우고 위치·모양을 따로 만들지 않음. 실패는 흰 바탕·`slate-200` 테두리·`red-600` 글자이고 닫기 버튼을 누를 때까지 남음 | `src/shared/ui/Toast.tsx:19`–`:25`, `:53` | 실패는 `rose-700` 바탕 |
+| 알림(Toast) | 화면 아래 가운데, `rounded-md`, `text-sm`. 성공은 어두운 바탕(6-3절) 흰 글자, 아래에서 살짝 떠오르며 나타나고 3초 뒤 사라짐(연속으로 띄우면 앞 알림을 바로 없애고 새로 떠오르며 시간을 다시 셈. 되돌리기 같은 단추가 있으면 5초). 화면은 `useToast`(`src/shared/ui/useToast.tsx`)로 띄우고 위치·모양을 따로 만들지 않음. 실패는 흰 바탕·`slate-200` 테두리·`red-600` 글자이고 닫기 버튼을 누를 때까지 남음 | `src/shared/ui/Toast.tsx:19`–`:25`, `:55` | 실패는 `rose-700` 바탕 |
 | 말풍선 | 어두운 바탕(6-3절) 흰 글자, `text-xs`(12px, E1. 서류 평가 앱 11px), 4px. 공용 말풍선(`Tooltip.tsx`)은 화면 왼쪽·오른쪽 끝에서 8px 안쪽에 들어오게 가로 위치를 옮기고, 화면 폭에서 16px를 뺀 폭보다 긴 글자는 줄바꿈함(#127). 서류 평가 탭 지원자 이름 말풍선은 서류 평가 앱과 같은 CSS 말풍선(`review-design.css`의 `data-tip`)이라 Esc로 닫히지 않음(6-7절, #110) | `review-design.css:1397`–`:1409` | `Tooltip.tsx` |
 | 드롭다운 목록 | 떠 있는 그림자 `0 12px 32px -14px rgba(15, 23, 42, 0.28)`, 선택지는 모서리 없음. 고른 항목은 `slate-100` 바탕과 아래 1px `slate-100` 선, 키보드·마우스로 가리킨 항목은 `slate-200` 바탕 | `review-design.css:134`–`:152` | 화면마다 다름 |
 | 키보드 포커스 | 아래 표 | `index.css:6`–`:29`, `review-design.css:58`–`:104` | 화면마다 다름: 서류 평가 탭은 2px `#555`, 그 밖은 `focus-visible:ring-slate-300` 13곳, `focus-visible:outline-slate-600` 6곳, `ring-blue-500` 6곳 등과 기본 `outline-ring/50`(`theme.css`) |
@@ -353,7 +353,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 포커스를 받는 영역(문항, 인적사항 묶음) | 버튼과 같은 선·바탕, `rounded-md` | `review-design.css:86`–`:98` |
 | 서류 평가 표 행(`tr`) | 선 없이 `slate-100` 바탕만(6-6절 "행"). 관리자 콘솔 앱 전체 포커스 규칙(안쪽 1px 선)은 서류 평가 탭(`.evaluation-page`) 안에 걸지 않으므로, 서류 평가 탭은 서류 평가 앱 `review-design.css`의 포커스 규칙만 씀(이름·글자 버튼은 바깥 1px 선 하나) | `review-design.css:233`–`:235`, `index.css:14`–`:29`(관리자 콘솔) |
 | Windows 고대비 모드(`forced-colors: active`) | 입력칸을 포함한 모든 요소에 1px `CanvasText` 윤곽선을 되살림. 이 모드에서는 `box-shadow`와 바탕색이 지워지기 때문. 서류 평가 앱은 서류 평가 탭 입력칸에서 `.evaluation-page :is(input, select, textarea):focus`의 `outline: none !important`가 이 규칙보다 우선해 윤곽선이 사라지므로, 관리자 콘솔은 #114에서 이 우선순위를 고쳐 입력칸에도 윤곽선이 보이게 함. 예외: 밑줄 탭(`.underline-tab`)은 글자 둘레 여백 상자의 1px 테두리가 이 모드에서도 시스템 색으로 남으므로 윤곽선을 겹쳐 그리지 않음(#124) | `index.css:45`–`:49`, `review-design.css:60`–`:63` |
-| 알림 안 닫기 버튼 | 다른 버튼과 같은 안쪽 1px `slate-400` 선과 연한 바탕. 서류 평가 앱 코드의 `focus-visible:outline-red-600!`은 전역 `outline: none`에 가려 그려지지 않으므로 관리자 콘솔은 그 클래스를 두지 않음 | `src/shared/ui/Toast.tsx:62`, `index.css:9`–`:12` |
+| 알림 안 닫기 버튼 | 다른 버튼과 같은 안쪽 1px `slate-400` 선과 연한 바탕. 서류 평가 앱 코드의 `focus-visible:outline-red-600!`은 전역 `outline: none`에 가려 그려지지 않으므로 관리자 콘솔은 그 클래스를 두지 않음 | `src/shared/ui/Toast.tsx:64`, `index.css:9`–`:12` |
 
 - 적용 범위: 포커스 규칙은 앱 전체에 한 규칙으로 걸리므로 #114에서 한 번에 바꾼다. 화면 파일에 직접 붙은 포커스 클래스(`focus:border-slate-400` 등)는 맡은 화면 범위대로 #115·#116에서 지운다.
 - 공통 입력칸 클래스 `FIELD_INPUT`(`systemStyles.ts`)은 출결·시스템 및 계정 화면(회원 관리 포함)만 쓴다. 그래서 입력칸의 평소 테두리와 안내 글자 색은 #116에서 화면별로 바꾼다.

@@ -164,15 +164,15 @@
 
 | ID | 기능 | 설명 |
 | --- | --- | --- |
-| ALM-01 | 신청자 명단 조회 | 이메일 검색, 결과 건수 표시. 관심 분야 필터는 데이터가 없어 이번 범위 제외. `PRE_NOTIFICATION_READ` |
-| ALM-02 | 신청자 삭제 | 전체 삭제(`DELETE /api/v1/admin/recruitment/subscriptions`). 관리자 API가 전체 조회·전체 삭제뿐이라 개별 삭제는 **이번 범위 제외**. `PRE_NOTIFICATION_DELETE`, PLT-CONFIRM 확인 모달 |
+| ALM-01 | 신청자 명단 조회 | 이메일 검색, 메일 서비스 필터(구글, 네이버, 카카오, 다음. 한메일은 다음으로 봄). 건수는 따로 표시하지 않고 `#` 열의 순번으로 봄. 관심 분야 필터는 데이터가 없어 이번 범위 제외. `PRE_NOTIFICATION_READ` |
+| ALM-02 | 신청자 삭제 | 전체 삭제(`DELETE /api/v1/admin/recruitment/subscriptions`). 관리자 API가 전체 조회·전체 삭제뿐이라 개별 삭제는 **이번 범위 제외**. `PRE_NOTIFICATION_DELETE`(없으면 더보기 메뉴를 숨김), PLT-CONFIRM 확인 모달 |
 | ALM-03 | 메시지 양식 편집 | 현재 백엔드 계약에 맞춰 제외. 편집·저장·복원·치환 변수 UI 제거 |
 | ALM-04 | 실시간 미리보기 | 문구 작성 영역과 함께 제거 |
 | ALM-05 | 이메일 복사·명단 CSV 다운로드 | 행별 이메일 복사. CSV는 검색 여부와 관계없이 전체 조회 명단의 이메일·신청 일시를 기존 API 응답으로 생성. S3 연동 없음 |
 
 **명단 테이블 컬럼**
 
-이메일 / 신청 일시(DATE)
+`#`(지금 보이는 순서의 순번) / 이메일(누르면 복사) / 신청 일시(DATE)
 
 **PoC 대비 제거되는 기능** (권한 모델 기준 — 사전 알림은 `READ` · `DELETE` 두 permission만 존재)
 
