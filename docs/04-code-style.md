@@ -91,7 +91,7 @@
 | TypeScript | 5.9 | `package.json` |
 | Vite | 6.3.5 | `package.json` |
 | Tailwind CSS | 4.1.12 (`@tailwindcss/vite`) | `package.json` |
-| ESLint / Prettier | 9 / 3 | `eslint.config.js`, `eslint-suppressions.json`, `.prettierrc.json` |
+| ESLint / Prettier | 10 / 3 | `eslint.config.js`, `eslint-suppressions.json`, `.prettierrc.json` |
 - 경로 별칭 `@/`는 `vite.config.ts`, `tsconfig.json`, `tsconfig.app.json` 세 곳에 따로 정의되어 있음. 별칭을 바꾸면 세 파일을 모두 고침
 - Prettier 설정: 작은따옴표, 세미콜론 사용, 끝 쉼표 `all`, 들여쓰기 2칸, 줄 길이 100자, 줄 끝 LF
 - `lefthook`은 `commit-msg` 훅으로 커밋 메시지만 검사함(`lefthook.yml`, `scripts/check-commit-msg.mjs`). `npm ci` 때 `prepare` 스크립트로 설치됨
