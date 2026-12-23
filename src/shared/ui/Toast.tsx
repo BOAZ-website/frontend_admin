@@ -49,8 +49,10 @@ export function Toast({ toast, onClose }: ToastProps) {
   if (!toast) return null;
   return createPortal(
     <div
+      // 연달아 띄우면 앞 알림을 바로 없애고 새로 떠오르게 한다. 문구가 같아도 새 알림인 줄 알 수 있다.
+      key={toast.id}
       role={toast.tone === 'error' ? 'alert' : 'status'}
-      className={`fixed bottom-6 left-1/2 z-70 -translate-x-1/2 rounded-md px-4 py-3 text-sm font-normal shadow-lg ${TONE_CLASS[toast.tone]}`}
+      className={`fixed bottom-6 left-1/2 z-70 -translate-x-1/2 animate-[rise-in_180ms_ease-out] motion-reduce:animate-none rounded-md px-4 py-3 text-sm font-normal shadow-lg ${TONE_CLASS[toast.tone]}`}
     >
       {toast.tone === 'error' ? (
         <div className="flex items-center gap-3">
