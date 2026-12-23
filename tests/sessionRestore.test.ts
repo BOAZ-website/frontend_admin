@@ -88,11 +88,19 @@ describe('shouldRestoreSession', () => {
 });
 
 describe('복구 포기 때 지울 공용 로그인 기록', () => {
-  it('복구하려던 계정의 기록만 지운다', () => {
-    assert.equal(ownsSavedLogin('a-operator', 'a-operator'), true);
+  const attempt = { username: 'a-operator', loginId: 'id-1' };
+  it('복구하려던 로그인의 기록만 지운다', () => {
+    assert.equal(ownsSavedLogin(attempt, { username: 'a-operator', loginId: 'id-1' }), true);
   });
-  it('다른 탭에서 다른 계정으로 로그인했거나 기록이 없으면 지우지 않는다', () => {
-    assert.equal(ownsSavedLogin('a-operator', 'b-operator'), false);
-    assert.equal(ownsSavedLogin('a-operator', null), false);
+  it('같은 계정이어도 로그인 고유 값이 다르면 지우지 않는다', () => {
+    assert.equal(ownsSavedLogin(attempt, { username: 'a-operator', loginId: 'id-2' }), false);
+  });
+  it('다른 계정으로 로그인했거나 기록이 없으면 지우지 않는다', () => {
+    assert.equal(ownsSavedLogin(attempt, { username: 'b-operator', loginId: 'id-1' }), false);
+    assert.equal(ownsSavedLogin(attempt, { username: null, loginId: null }), false);
+  });
+  it('고유 값이 없던 예전 기록은 아이디만 같으면 지운다', () => {
+    const legacy = { username: 'a-operator', loginId: null };
+    assert.equal(ownsSavedLogin(legacy, legacy), true);
   });
 });

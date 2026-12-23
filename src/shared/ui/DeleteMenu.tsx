@@ -81,6 +81,8 @@ export function DeleteMenu({
       onClick={() => {
         window.clearTimeout(hoverTimer.current);
         setOpenedBy((current) => (current === 'click' ? null : 'click'));
+        // 눌러서 연 메뉴를 다시 눌러 닫으면 단추가 말풍선으로 감싼 새 단추로 바뀌므로, 다시 그린 뒤에 포커스를 준다.
+        if (openedBy === 'click') requestAnimationFrame(() => triggerRef.current?.focus());
       }}
       className={`cursor-pointer rounded-sm p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-40 ${isOpen ? 'bg-slate-100 text-slate-600' : ''}`}
     >
@@ -121,7 +123,7 @@ export function DeleteMenu({
         <div
           role="menu"
           aria-label={`${label} 메뉴`}
-          className="absolute right-0 top-full z-30 mt-1 w-max overflow-hidden rounded-sm border border-slate-200 bg-white shadow-[0_12px_32px_-14px_rgba(15,23,42,0.28)] animate-in fade-in slide-in-from-top-1 duration-150"
+          className="absolute right-0 top-full z-30 mt-1.5 w-max overflow-hidden rounded-sm border border-slate-200 bg-white shadow-[0_12px_32px_-14px_rgba(15,23,42,0.28)] animate-in fade-in slide-in-from-top-1 duration-150"
         >
           <button
             type="button"
@@ -133,7 +135,7 @@ export function DeleteMenu({
               // 삭제 확인을 취소했거나 끝난 뒤에도 키보드 포커스가 body로 빠지지 않게 단추로 돌려준다.
               requestAnimationFrame(() => triggerRef.current?.focus());
             }}
-            className="flex w-full cursor-pointer items-center gap-2 rounded-[calc(var(--radius-sm)-1px)] px-4 py-2 text-left text-sm text-red-600 transition-colors hover:bg-red-50 focus:bg-red-50 focus:outline-none"
+            className="flex w-full cursor-pointer items-center gap-2 rounded-[calc(var(--radius-sm)-1px)] px-4 py-2.5 text-left text-sm text-red-600 transition-colors hover:bg-red-50 focus:bg-red-50 focus:outline-none"
           >
             <TrashIcon size={14} aria-hidden="true" />
             {deleteLabel}

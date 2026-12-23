@@ -59,7 +59,9 @@ import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
 import {
   LOGIN_MARKER_KEY,
   TAB_LOGGED_OUT_KEY,
+  LOGIN_ID_KEY,
   USERNAME_KEY,
+  type LoginRecord,
   ownsSavedLogin,
   shouldRestoreSession,
   shouldClearSessionOnRestoreError,
@@ -142,17 +144,21 @@ function userRoleOf(session: AuthSession): UserRole {
 /**
  * 로그아웃 상태를 남긴다. 저장은 어느 것이든 실패할 수 있어 셋을 모두 시도하고,
  * 새로고침 때 세션을 되살릴지는 shouldRestoreSession이 정한다(일부만 성공해도 되살리지 않는다).
- * restoringUsername을 주면(복구 포기) 공용 기록은 그 계정의 것일 때만 지운다. 이 탭의 표식은 항상 남긴다.
+ * restoring을 주면(복구 포기) 공용 기록은 그 로그인(아이디와 로그인 고유 값이 같음)의 것일 때만 지운다. 이 탭의 표식은 항상 남긴다.
  */
-function clearLoginState(restoringUsername?: string) {
+function clearLoginState(restoring?: LoginRecord) {
   writeStorage(TAB_LOGGED_OUT_KEY, 'true', 'session');
   if (
-    restoringUsername !== undefined &&
-    !ownsSavedLogin(restoringUsername, readStorage(USERNAME_KEY))
+    restoring !== undefined &&
+    !ownsSavedLogin(restoring, {
+      username: readStorage(USERNAME_KEY),
+      loginId: readStorage(LOGIN_ID_KEY),
+    })
   )
     return;
   writeStorage(LOGIN_MARKER_KEY, 'false');
   removeStorage(USERNAME_KEY);
+  removeStorage(LOGIN_ID_KEY);
 }
 
 export default function App() {
@@ -314,6 +320,8 @@ export default function App() {
       ? username
       : null;
   });
+  // 복구를 시작할 때의 로그인 고유 값. 복구를 포기할 때 그 사이 같은 계정으로 다시 로그인한 기록을 지우지 않는 데 쓴다.
+  const [returningLoginId] = useState(() => readStorage(LOGIN_ID_KEY));
   const [isRestoringSession, setIsRestoringSession] = useState(
     () => returningUsername !== null && (IS_DEV_ACCOUNTS_ENABLED || !shouldUseMockApi()),
   );
@@ -352,7 +360,7 @@ export default function App() {
         // 실제 서버의 쿠키 만료·권한 회수, 임시 API의 계정 거절만 로그인 기록을 정리한다.
         // 네트워크·시간 초과·5xx는 쿠키나 저장한 로그인 상태를 지우지 않고 재시도한다.
         if (shouldClearSessionOnRestoreError(error)) {
-          clearLoginState(savedUsername);
+          clearLoginState({ username: savedUsername, loginId: returningLoginId });
           setReturningUsername(null);
         } else {
           setRestoreError(error);
@@ -508,6 +516,7 @@ export default function App() {
     removeStorage(TAB_LOGGED_OUT_KEY, 'session');
     writeStorage(LOGIN_MARKER_KEY, 'true');
     writeStorage(USERNAME_KEY, next.username);
+    writeStorage(LOGIN_ID_KEY, crypto.randomUUID());
     if (
       returningUsername === next.username ||
       (returningUsername === null && isActivePage(pageOfHash()))
@@ -647,7 +656,7 @@ export default function App() {
           secondaryAction={{
             label: '로그인 화면으로',
             onClick: () => {
-              clearLoginState(returningUsername ?? '');
+              clearLoginState({ username: returningUsername, loginId: returningLoginId });
               setReturningUsername(null);
               setRestoreError(null);
               setIsRestoringSession(false);
