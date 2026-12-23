@@ -82,7 +82,7 @@ export function DeleteMenu({
         window.clearTimeout(hoverTimer.current);
         setOpenedBy((current) => (current === 'click' ? null : 'click'));
       }}
-      className={`cursor-pointer rounded-sm p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-40 ${isOpen ? 'bg-slate-100 text-slate-600' : ''}`}
+      className={`cursor-pointer rounded-sm p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-40 ${isOpen ? 'bg-slate-100 text-slate-600' : ''}`}
     >
       <MoreHorizontal size={16} aria-hidden="true" />
     </button>

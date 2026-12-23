@@ -50,6 +50,8 @@ test('결과를 알 수 없는 오류: 시간 초과, 연결 실패, 2xx 본문 
   assert.equal(isResultUnknownError(new ApiError(500, 'HTTP_ERROR', '')), false);
   assert.equal(isResultUnknownError(new ApiError(502, 'SERVER_ERROR', '')), true);
   assert.equal(isResultUnknownError(new ApiError(503, 'HTTP_ERROR', '')), true);
+  assert.equal(isResultUnknownError(new ApiError(504, 'HTTP_ERROR', '')), true);
+  assert.equal(isResultUnknownError(new ApiError(501, 'HTTP_ERROR', '')), false);
   assert.equal(isResultUnknownError(new ApiError(500, 'SERVER_ERROR', '')), false);
   assert.equal(isResultUnknownError(new ApiError(400, 'INVALID_INPUT_VALUE', '')), false);
   assert.equal(isResultUnknownError(new Error('x')), false);

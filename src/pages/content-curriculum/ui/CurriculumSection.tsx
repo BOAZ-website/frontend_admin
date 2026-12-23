@@ -8,7 +8,7 @@ import {
 } from '@/entities/curriculum/api/curriculumApi';
 import type { Curriculum, CurriculumTrack } from '@/entities/curriculum/model/types';
 import { getCurrentTrackLabel } from '@/entities/track/model/track';
-import { isApiError } from '@/shared/api/apiError';
+import { isApiError, isResultUnknownError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
@@ -170,7 +170,7 @@ export function CurriculumSection() {
       showToast(message);
     } catch (error) {
       alertApiError(error);
-      if (isApiError(error) && STALE_ERROR_CODES.has(error.code)) {
+      if ((isApiError(error) && STALE_ERROR_CODES.has(error.code)) || isResultUnknownError(error)) {
         setSaved(null);
         closeEditor();
         curriculum.reload();

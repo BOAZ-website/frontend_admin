@@ -48,7 +48,7 @@ export function NotificationsTab({ onToast }: NotificationsTabProps) {
   const [isDeleting, setIsDeleting] = useState(false);
   const resize = useColumnResize({
     columnIds: ['index', 'email', 'createdAt'],
-    storageKey: 'boaz_table_columns:recruit-subscriptions',
+    storageKey: 'boaz_table_columns:recruit-subscriptions:v2',
   });
   // 이메일 열을 끌어 바꾸면 신청 일시 열이 남는 폭을 채운다. 신청 일시가 가장 좁은 너비가 된 뒤에만 가로로 넘긴다.
   const emailWidth = resize.widthOf('email');
@@ -66,6 +66,8 @@ export function NotificationsTab({ onToast }: NotificationsTabProps) {
       (domain === ALL_EMAIL_DOMAINS || emailDomainOf(item.email) === domain) &&
       item.email.toLowerCase().includes(keyword),
   );
+
+  const csvLabel = `전체 명단 CSV 저장 (${subscriptions.length}명)`;
 
   const handleDownload = () => {
     if (subscriptions.length === 0 || isDeleting) return;
@@ -105,13 +107,14 @@ export function NotificationsTab({ onToast }: NotificationsTabProps) {
         <div className="flex items-center gap-2">
           <h2 className="text-2xl font-bold tracking-tight text-slate-900">사전 알림 명단</h2>
           {/* 출결 관리 화면의 제목 옆 CSV 버튼과 같은 자리·모양. */}
-          <Tooltip label="CSV 저장" align="start" closesOnLeave>
+          {/* CSV는 필터·검색과 무관하게 전체 명단을 내보낸다. */}
+          <Tooltip label={csvLabel} align="start" closesOnLeave>
             <button
               type="button"
-              aria-label="CSV 저장"
+              aria-label={csvLabel}
               disabled={subscriptions.length === 0 || isDeleting}
               onClick={handleDownload}
-              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Download size={14} aria-hidden="true" />
             </button>
@@ -130,20 +133,27 @@ export function NotificationsTab({ onToast }: NotificationsTabProps) {
       </div>
 
       <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <FilterDropdown
-            ariaLabel="메일 서비스 필터"
-            title="전체 메일"
-            value={domain}
-            options={EMAIL_DOMAIN_OPTIONS}
-            onChange={setDomain}
-          />
-          <SearchInput
-            ariaLabel="이메일 검색"
-            placeholder="이메일 검색"
-            value={query}
-            onChange={setQuery}
-          />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="self-end pl-1.5 text-xs font-semibold text-slate-600">
+            {isFiltered
+              ? `검색 결과 ${shown.length}명 / 총 ${subscriptions.length}명`
+              : `총 ${subscriptions.length}명`}
+          </span>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <FilterDropdown
+              ariaLabel="메일 서비스 필터"
+              title="전체 메일"
+              value={domain}
+              options={EMAIL_DOMAIN_OPTIONS}
+              onChange={setDomain}
+            />
+            <SearchInput
+              ariaLabel="이메일 검색"
+              placeholder="이메일 검색"
+              value={query}
+              onChange={setQuery}
+            />
+          </div>
         </div>
 
         {state.error && !state.isLoading && (
@@ -171,9 +181,7 @@ export function NotificationsTab({ onToast }: NotificationsTabProps) {
                       label="#"
                       isFixedWidth
                       className={`w-14 ${TH_CLASS}`}
-                    >
-                      <span className="text-xs font-normal text-slate-500">#</span>
-                    </ResizableTh>
+                    />
                     <ResizableTh
                       resize={resize}
                       columnId="email"
@@ -206,7 +214,7 @@ export function NotificationsTab({ onToast }: NotificationsTabProps) {
                           <Copy
                             size={14}
                             aria-hidden="true"
-                            className="shrink-0 text-slate-400 transition-colors group-enabled:group-hover:text-slate-800"
+                            className="shrink-0 text-slate-500 transition-colors group-enabled:group-hover:text-slate-800"
                           />
                           <span className="min-w-0">
                             <FadeOverflowText

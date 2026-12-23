@@ -12,8 +12,11 @@ export const EMAIL_DOMAIN_OPTIONS: readonly FilterDropdownOption<string>[] = [
   { value: 'daum.net', label: '다음' },
 ];
 
-/** 이메일의 @ 뒤 도메인(소문자). 예: 'a@Naver.com' → 'naver.com'. 한메일은 다음과 같은 서비스라 'daum.net'으로 본다. */
+/** 이메일의 @ 뒤 도메인(소문자). @가 없으면 ''. 예: 'a@Naver.com' → 'naver.com'. 한메일은 다음과 같은 서비스라 'daum.net'으로 본다. */
 export function emailDomainOf(email: string): string {
-  const domain = email.slice(email.lastIndexOf('@') + 1).toLowerCase();
+  const trimmed = email.trim();
+  const at = trimmed.lastIndexOf('@');
+  if (at < 0) return '';
+  const domain = trimmed.slice(at + 1).toLowerCase();
   return domain === 'hanmail.net' ? 'daum.net' : domain;
 }
