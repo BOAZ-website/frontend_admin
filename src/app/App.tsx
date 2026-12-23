@@ -60,6 +60,7 @@ import {
   LOGIN_MARKER_KEY,
   TAB_LOGGED_OUT_KEY,
   USERNAME_KEY,
+  ownsSavedLogin,
   shouldRestoreSession,
   shouldClearSessionOnRestoreError,
 } from './sessionRestore';
@@ -141,9 +142,15 @@ function userRoleOf(session: AuthSession): UserRole {
 /**
  * 로그아웃 상태를 남긴다. 저장은 어느 것이든 실패할 수 있어 셋을 모두 시도하고,
  * 새로고침 때 세션을 되살릴지는 shouldRestoreSession이 정한다(일부만 성공해도 되살리지 않는다).
+ * restoringUsername을 주면(복구 포기) 공용 기록은 그 계정의 것일 때만 지운다. 이 탭의 표식은 항상 남긴다.
  */
-function clearLoginState() {
+function clearLoginState(restoringUsername?: string) {
   writeStorage(TAB_LOGGED_OUT_KEY, 'true', 'session');
+  if (
+    restoringUsername !== undefined &&
+    !ownsSavedLogin(restoringUsername, readStorage(USERNAME_KEY))
+  )
+    return;
   writeStorage(LOGIN_MARKER_KEY, 'false');
   removeStorage(USERNAME_KEY);
 }
@@ -330,7 +337,8 @@ export default function App() {
     if (!isRestoringSession) return;
     let isCancelled = false;
     // 되살리기로 정한 때(shouldRestoreSession)는 저장한 아이디가 있다. 못 읽으면 되살리지 않고 로그인 창으로 둔다.
-    const savedUsername = readStorage(USERNAME_KEY);
+    // 다시 시도할 때 저장소를 다시 읽지 않는다. 그 사이 다른 탭에서 로그인한 계정으로 바뀌지 않게 처음 아이디로 복구한다.
+    const savedUsername = returningUsername;
     if (!savedUsername) {
       setIsRestoringSession(false);
       return;
@@ -344,7 +352,7 @@ export default function App() {
         // 실제 서버의 쿠키 만료·권한 회수, 임시 API의 계정 거절만 로그인 기록을 정리한다.
         // 네트워크·시간 초과·5xx는 쿠키나 저장한 로그인 상태를 지우지 않고 재시도한다.
         if (shouldClearSessionOnRestoreError(error)) {
-          clearLoginState();
+          clearLoginState(savedUsername);
           setReturningUsername(null);
         } else {
           setRestoreError(error);
@@ -639,7 +647,7 @@ export default function App() {
           secondaryAction={{
             label: '로그인 화면으로',
             onClick: () => {
-              clearLoginState();
+              clearLoginState(returningUsername ?? '');
               setReturningUsername(null);
               setRestoreError(null);
               setIsRestoringSession(false);

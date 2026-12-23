@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { ApiError } from '../src/shared/api/apiError';
-import { shouldClearSessionOnRestoreError } from '../src/app/sessionRestore';
+import { ownsSavedLogin, shouldClearSessionOnRestoreError } from '../src/app/sessionRestore';
 import { describe, it } from 'node:test';
 import {
   LOGIN_MARKER_KEY,
@@ -84,5 +84,15 @@ describe('shouldRestoreSession', () => {
       shouldRestoreSession({ loginMarker: 'true', username: '', tabLoggedOut: null }),
       false,
     );
+  });
+});
+
+describe('복구 포기 때 지울 공용 로그인 기록', () => {
+  it('복구하려던 계정의 기록만 지운다', () => {
+    assert.equal(ownsSavedLogin('a-operator', 'a-operator'), true);
+  });
+  it('다른 탭에서 다른 계정으로 로그인했거나 기록이 없으면 지우지 않는다', () => {
+    assert.equal(ownsSavedLogin('a-operator', 'b-operator'), false);
+    assert.equal(ownsSavedLogin('a-operator', null), false);
   });
 });
