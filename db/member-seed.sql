@@ -88,17 +88,17 @@ INSERT INTO member (id, name, term, track) VALUES
   (70, '전혜린', 27, 'ANALYSIS');
 
 -- 행사 예시에서 쓰는 내부 회원 연락처도 member를 단일 원본으로 삼는다.
-UPDATE member SET affiliation = '연세대학교', email = 'seoha.k@yonsei.ac.kr', phone = '01055198821' WHERE id = 71;
-UPDATE member SET affiliation = '한양대학교', email = 'chaewon.j@hanyang.ac.kr', phone = '01099201182' WHERE id = 72;
-UPDATE member SET affiliation = '서강대학교', email = 'seunghyun.o@sogang.ac.kr', phone = '01033784912' WHERE id = 73;
-UPDATE member SET affiliation = '서울대학교', email = 'taeyang.k@snu.ac.kr', phone = '01018294720' WHERE id = 74;
-UPDATE member SET affiliation = '서울대학교', email = 'dohyun.l@snu.ac.kr', phone = '01038192910' WHERE id = 75;
-UPDATE member SET affiliation = '연세대학교', email = 'sujin.l@yonsei.ac.kr', phone = '01088312940' WHERE id = 76;
-UPDATE member SET affiliation = '연세대학교', email = 'minhyuk.c@yonsei.ac.kr', phone = '01055127019' WHERE id = 78;
-UPDATE member SET affiliation = '이화여자대학교', email = 'yerin.h@ewha.ac.kr', phone = '01066293810' WHERE id = 79;
-UPDATE member SET affiliation = '성균관대학교', email = 'jaehyuk.y@skku.edu', phone = '01044901822' WHERE id = 80;
-UPDATE member SET affiliation = '서울대학교', email = 'minjun.l@snu.ac.kr', phone = '01038119021' WHERE id = 83;
-UPDATE member SET affiliation = '네이버', email = 'sunghoon.p@naver.com', phone = '01091824122' WHERE id = 92;
+UPDATE member SET affiliation = '연세대학교', email = 'seoha.k@example.com', phone = '01055198821' WHERE id = 71;
+UPDATE member SET affiliation = '한양대학교', email = 'chaewon.j@example.com', phone = '01099201182' WHERE id = 72;
+UPDATE member SET affiliation = '서강대학교', email = 'seunghyun.o@example.com', phone = '01033784912' WHERE id = 73;
+UPDATE member SET affiliation = '서울대학교', email = 'taeyang.k@example.com', phone = '01018294720' WHERE id = 74;
+UPDATE member SET affiliation = '서울대학교', email = 'dohyun.l@example.com', phone = '01038192910' WHERE id = 75;
+UPDATE member SET affiliation = '연세대학교', email = 'sujin.l@example.com', phone = '01088312940' WHERE id = 76;
+UPDATE member SET affiliation = '연세대학교', email = 'minhyuk.c@example.com', phone = '01055127019' WHERE id = 78;
+UPDATE member SET affiliation = '이화여자대학교', email = 'yerin.h@example.com', phone = '01066293810' WHERE id = 79;
+UPDATE member SET affiliation = '성균관대학교', email = 'jaehyuk.y@example.com', phone = '01044901822' WHERE id = 80;
+UPDATE member SET affiliation = '서울대학교', email = 'minjun.l@example.com', phone = '01038119021' WHERE id = 83;
+UPDATE member SET affiliation = '네이버', email = 'sunghoon.p@example.com', phone = '01091824122' WHERE id = 92;
 
 -- member_history: 회원의 기수·부문 이력
 INSERT INTO member_history (id, member_id, term, track, name)

@@ -155,18 +155,15 @@ SELECT session_id, enrollment_id, CASE mark WHEN 'O' THEN 'PRESENT' ELSE 'ABSENT
 DROP TABLE study_seed_round;
 
 -- 모든 회차에 승인된 HOST 제출과 증빙을 붙인다. 제출자는 그룹장 계정이고 계정이 없으면 회장(1번)이다.
+-- 아래 시각은 한국 시각이고, 시각을 적지 않은 회차는 진행일 낮 12시다. 저장은 제출 API와 같은 UTC 형식(toISOString)으로 한다.
 WITH submitted (group_id, round_no, submitted_at) AS (VALUES
   (1, 1, '2026-08-04 21:15'), (1, 2, '2026-08-11 20:47'), (1, 3, '2026-08-18 19:32'),
   (2, 1, '2026-08-04 21:30'), (2, 2, '2026-08-11 20:50'),
   (3, 1, '2026-08-04 21:15'), (3, 2, '2026-08-11 20:47'), (3, 3, '2026-08-18 19:32'),
-  (6, 1, '2026-08-07 20:10'), (6, 2, '2026-08-14 19:55'),
-  (7, 1, '2025-07-08 20:11'), (7, 2, '2025-07-15 20:12'), (7, 3, '2025-07-22 20:13'), (7, 4, '2025-07-29 20:14'),
-  (7, 5, '2025-08-08 20:15'), (7, 6, '2025-08-15 20:16'), (7, 7, '2025-08-22 20:17'),
-  (9, 1, '2025-07-10 20:25'), (9, 2, '2025-07-17 20:26'), (9, 3, '2025-07-24 20:27'), (9, 4, '2025-07-31 20:28'),
-  (9, 5, '2025-08-10 20:29'), (9, 6, '2025-08-17 20:30'), (9, 7, '2025-08-24 20:31'), (9, 8, '2025-08-31 20:32')
+  (6, 1, '2026-08-07 20:10'), (6, 2, '2026-08-14 19:55')
 ), filled AS (
   SELECT r.group_id, w.id AS week_id, r.round_no, COALESCE(a.id, 1) AS submitted_by,
-         COALESCE(s.submitted_at, r.held_on || 'T12:00:00+09:00') AS submitted_at
+         strftime('%Y-%m-%dT%H:%M:%fZ', COALESCE(s.submitted_at, r.held_on || ' 12:00') || '+09:00') AS submitted_at
     FROM study_round r JOIN activity_group g ON g.id = r.group_id
     JOIN season_week w ON w.activity_season_id = g.activity_season_id AND r.held_on BETWEEN w.start_date AND w.end_date
     JOIN admin_group_leader l ON l.current_group_id = g.id

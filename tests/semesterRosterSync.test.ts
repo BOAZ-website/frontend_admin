@@ -57,7 +57,15 @@ function enrollInCurrentSeason(
 }
 
 test('탈동·수료 회원은 회원 선택 목록에 나오지 않지만 반기 명단에는 남는다', async () => {
-  const { db, pickable } = await setup();
+  const { db, call, pickable } = await setup();
+  const enrolled = 90;
+  assert.ok(pickable().some((user) => user.id === enrolled));
+  const [{ version }] = queryAll<{ version: number }>(
+    db,
+    'SELECT version FROM member WHERE id = ?',
+    [enrolled],
+  );
+  call('PATCH', `/api/v1/admin/members/${enrolled}`, { version, status: 'WITHDRAWN' });
   const statusOf = new Map(
     queryAll<{ id: number; status: string }>(db, 'SELECT id, status FROM member').map((row) => [
       row.id,
@@ -66,11 +74,12 @@ test('탈동·수료 회원은 회원 선택 목록에 나오지 않지만 반�
   );
 
   assert.ok(pickable().every((user) => statusOf.get(user.id) === 'ACTIVE'));
-  // 시드의 탈퇴 회원 51은 현재 반기 명단에 남아 있다(지난 출결 기록 보존).
+  // 탈퇴해도 현재 반기 명단에는 남는다(지난 출결 기록 보존).
   assert.equal(
     queryAll(
       db,
-      'SELECT 1 FROM member_enrollment WHERE member_id = 51 AND deleted_at IS NULL AND activity_season_id = (SELECT cohort FROM cohorts WHERE is_current = 1)',
+      'SELECT 1 FROM member_enrollment WHERE member_id = ? AND deleted_at IS NULL AND activity_season_id = (SELECT cohort FROM cohorts WHERE is_current = 1)',
+      [enrolled],
     ).length,
     1,
   );
