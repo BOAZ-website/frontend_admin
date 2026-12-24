@@ -63,6 +63,7 @@ import {
   clearSavedLogin,
   migrateLegacyLogin,
   newLoginId,
+  removeLegacyLogin,
   parseLoginRecord,
   serializeLoginRecord,
   shouldRestoreSession,
@@ -158,6 +159,7 @@ function clearLoginState(restoring?: LoginRecord | null) {
     },
     restoring,
   );
+  if (restoring === undefined) removeLegacyLogin({ remove: removeStorage });
 }
 
 export default function App() {

@@ -108,23 +108,32 @@ export interface KeyedStorage {
 }
 
 /**
- * 이전 버전 키를 새 기록(boaz_login)으로 옮기고 이전 키를 지운다. 시작할 때마다 부른다.
- * 새 버전은 시작할 때 이전 키를 지우므로, 이전 키가 남아 있으면 그 뒤에 이전 버전(롤백·열려 있던 옛 탭)이 쓴 값이다.
- * 그래서 이전 키가 있으면 새 기록보다 최신으로 본다.
- *  - 표식 'true'와 아이디가 있으면: 그 아이디로 새 기록을 만든다(배포 전 로그인도 새로고침 때 복구된다)
- *  - 그 밖(표식 'false', 아이디 없음): 이전 버전에서 로그아웃한 것이므로 새 기록도 지운다(롤백 중 로그아웃이 재배포 뒤에도 유지된다)
+ * 배포 전 로그인(이전 키)을 새 기록(boaz_login)으로 한 번 옮기고 이전 키를 지운다. 시작할 때마다 부른다.
+ *  - 새 기록 자리가 비어 있고(새 버전에서 로그인·로그아웃한 적 없음) 이전 표식이 'true'이며 아이디가 있을 때만 옮긴다
+ *  - 새 기록 자리에 값이 있으면(로그인 기록이든 로그아웃 값이든) 새 버전의 상태가 기준이므로 이전 키는 지우기만 한다
+ * 이전 키 때문에 새 기록을 지우거나 덮지 않는다. 그래서 두 탭이 동시에 옮기다 한쪽이 중간 상태(표식만 지워짐)를 읽거나,
+ * 이전 키를 지우다 하나만 실패해도 이미 옮겼거나 새로 로그인한 기록은 그대로 남는다.
  * 탭 로그아웃 표식(sessionStorage)은 건드리지 않으므로, 이 탭에서 로그아웃했으면 옮긴 뒤에도 복구하지 않는다.
  * 새 기록을 쓰지 못하면 이전 키를 남겨 다음 시작 때 다시 옮긴다.
+ * 한계: 롤백한 이전 버전에서 한 로그인·로그아웃은 재배포 뒤 새 기록에 반영하지 않는다(새 기록이 있으면 그것이 기준).
+ * 실제 서버는 복구에 Refresh Token 쿠키와 계정 일치가 필요하므로 로그아웃한 계정이 열리지는 않고, 임시 API에서만 다시 열릴 수 있다.
  */
 export function migrateLegacyLogin(storage: KeyedStorage) {
   const marker = storage.read(LEGACY_LOGIN_MARKER_KEY);
   const username = storage.read(LEGACY_USERNAME_KEY);
   if (marker === null && username === null) return;
-  const written =
-    marker === 'true' && username
-      ? storage.write(LOGIN_RECORD_KEY, serializeLoginRecord({ username, loginId: newLoginId() }))
-      : storage.remove(LOGIN_RECORD_KEY) || storage.write(LOGIN_RECORD_KEY, LOGGED_OUT_RECORD);
-  if (!written) return;
+  if (storage.read(LOGIN_RECORD_KEY) === null && marker === 'true' && username) {
+    const written = storage.write(
+      LOGIN_RECORD_KEY,
+      serializeLoginRecord({ username, loginId: newLoginId() }),
+    );
+    if (!written) return;
+  }
+  removeLegacyLogin(storage);
+}
+
+/** 이전 키를 지운다. 로그아웃 때도 불러, 롤백한 이전 버전이 이 로그인을 되살리지 않게 한다. */
+export function removeLegacyLogin(storage: Pick<KeyedStorage, 'remove'>) {
   storage.remove(LEGACY_LOGIN_MARKER_KEY);
   storage.remove(LEGACY_USERNAME_KEY);
 }

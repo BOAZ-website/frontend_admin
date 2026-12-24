@@ -168,66 +168,91 @@ describe('복구 포기 때 지울 공용 로그인 기록', () => {
   });
 });
 
-describe('이전 버전 로그인 기록 옮기기', () => {
-  /** 여러 키를 담는 가짜 저장소. 실패시킬 키를 고른다. */
-  function keyed(initial: Record<string, string>, failWrite = false) {
+describe('배포 전 로그인 기록 옮기기', () => {
+  /** 여러 키를 담는 가짜 저장소. 실패시킬 쓰기와 지우기 키를 고른다. */
+  function keyed(
+    initial: Record<string, string>,
+    fail: { write?: boolean; removeKeys?: string[] } = {},
+  ) {
     const map = new Map(Object.entries(initial));
     return {
       map,
       storage: {
         read: (key: string) => map.get(key) ?? null,
-        remove: (key: string) => map.delete(key) || true,
+        remove: (key: string) => {
+          if (fail.removeKeys?.includes(key)) return false;
+          map.delete(key);
+          return true;
+        },
         write: (key: string, value: string) => {
-          if (failWrite) return false;
+          if (fail.write) return false;
           map.set(key, value);
           return true;
         },
       },
     };
   }
+  const LEGACY = { [LEGACY_LOGIN_MARKER_KEY]: 'true', [LEGACY_USERNAME_KEY]: 'admin' };
+  const recordOf = (map: Map<string, string>) =>
+    parseLoginRecord(map.get(LOGIN_RECORD_KEY) ?? null);
 
   it('배포 전 로그인(표식 true와 아이디)을 새 기록으로 옮기고 이전 키를 지운다', () => {
-    const { map, storage } = keyed({
-      [LEGACY_LOGIN_MARKER_KEY]: 'true',
-      [LEGACY_USERNAME_KEY]: 'admin',
-    });
+    const { map, storage } = keyed(LEGACY);
     migrateLegacyLogin(storage);
-    assert.equal(parseLoginRecord(map.get(LOGIN_RECORD_KEY) ?? null)?.username, 'admin');
+    assert.equal(recordOf(map)?.username, 'admin');
     assert.equal(map.has(LEGACY_LOGIN_MARKER_KEY), false);
     assert.equal(map.has(LEGACY_USERNAME_KEY), false);
   });
 
   it('옮긴 뒤에도 이 탭에서 로그아웃했으면 복구하지 않는다', () => {
-    const { map, storage } = keyed({
-      [LEGACY_LOGIN_MARKER_KEY]: 'true',
-      [LEGACY_USERNAME_KEY]: 'admin',
-    });
+    const { map, storage } = keyed(LEGACY);
     migrateLegacyLogin(storage);
-    const record = parseLoginRecord(map.get(LOGIN_RECORD_KEY) ?? null);
-    assert.equal(shouldRestoreSession({ record, tabLoggedOut: 'true' }), false);
+    assert.equal(shouldRestoreSession({ record: recordOf(map), tabLoggedOut: 'true' }), false);
   });
 
-  it('롤백한 이전 버전에서 로그아웃했으면(표식 false) 남은 새 기록도 지운다', () => {
-    const { map, storage } = keyed({
-      [LOGIN_RECORD_KEY]: serializeLoginRecord(ADMIN),
-      [LEGACY_LOGIN_MARKER_KEY]: 'false',
-    });
+  it('배포 전 로그아웃(표식 false)은 기록을 만들지 않고 이전 키만 지운다', () => {
+    const { map, storage } = keyed({ [LEGACY_LOGIN_MARKER_KEY]: 'false' });
     migrateLegacyLogin(storage);
-    assert.equal(parseLoginRecord(map.get(LOGIN_RECORD_KEY) ?? null), null);
+    assert.equal(map.has(LOGIN_RECORD_KEY), false);
     assert.equal(map.has(LEGACY_LOGIN_MARKER_KEY), false);
   });
 
-  it('롤백한 이전 버전에서 다른 계정으로 로그인했으면 그 계정으로 바꾼다', () => {
-    const { map, storage } = keyed({
-      [LOGIN_RECORD_KEY]: serializeLoginRecord(ADMIN),
-      [LEGACY_LOGIN_MARKER_KEY]: 'true',
-      [LEGACY_USERNAME_KEY]: 'b-operator',
-    });
+  it('다른 탭이 옮기는 중간 상태(표식만 지워짐)를 읽어도 옮긴 기록을 지우지 않는다', () => {
+    const { map, storage } = keyed(LEGACY);
+    // 탭 A: 새 기록을 쓰고 표식만 지운 상태
+    map.set(LOGIN_RECORD_KEY, serializeLoginRecord(ADMIN));
+    map.delete(LEGACY_LOGIN_MARKER_KEY);
+    // 탭 B 시작
     migrateLegacyLogin(storage);
-    assert.equal(parseLoginRecord(map.get(LOGIN_RECORD_KEY) ?? null)?.username, 'b-operator');
+    assert.deepEqual(recordOf(map), ADMIN);
+    assert.equal(map.has(LEGACY_USERNAME_KEY), false);
   });
 
-  it('이전 키가 없으면 새 기록을 건드리지 않는다', () => {
+  it('이전 아이디 지우기만 실패해도 다음 시작에서 옮긴 기록을 지우지 않는다', () => {
+    const first = keyed(LEGACY, { removeKeys: [LEGACY_USERNAME_KEY] });
+    migrateLegacyLogin(first.storage);
+    assert.equal(first.map.get(LEGACY_USERNAME_KEY), 'admin');
+    const migrated = recordOf(first.map);
+    assert.ok(migrated);
+    const next = keyed(Object.fromEntries(first.map));
+    migrateLegacyLogin(next.storage);
+    assert.deepEqual(recordOf(next.map), migrated);
+    assert.equal(next.map.has(LEGACY_USERNAME_KEY), false);
+  });
+
+  it('새 버전 기록(로그인·로그아웃 값)이 있으면 이전 키로 덮지 않는다', () => {
+    for (const saved of [
+      serializeLoginRecord({ username: 'b-operator', loginId: 'id-9' }),
+      LOGGED_OUT_RECORD,
+    ]) {
+      const { map, storage } = keyed({ ...LEGACY, [LOGIN_RECORD_KEY]: saved });
+      migrateLegacyLogin(storage);
+      assert.equal(map.get(LOGIN_RECORD_KEY), saved);
+      assert.equal(map.has(LEGACY_USERNAME_KEY), false);
+    }
+  });
+
+  it('이전 키가 없으면 아무것도 하지 않는다', () => {
     const saved = serializeLoginRecord(ADMIN);
     const { map, storage } = keyed({ [LOGIN_RECORD_KEY]: saved });
     migrateLegacyLogin(storage);
@@ -235,10 +260,7 @@ describe('이전 버전 로그인 기록 옮기기', () => {
   });
 
   it('새 기록을 쓰지 못하면 이전 키를 남겨 다음에 다시 옮긴다', () => {
-    const { map, storage } = keyed(
-      { [LEGACY_LOGIN_MARKER_KEY]: 'true', [LEGACY_USERNAME_KEY]: 'admin' },
-      true,
-    );
+    const { map, storage } = keyed(LEGACY, { write: true });
     migrateLegacyLogin(storage);
     assert.equal(map.get(LEGACY_USERNAME_KEY), 'admin');
     assert.equal(map.has(LOGIN_RECORD_KEY), false);
