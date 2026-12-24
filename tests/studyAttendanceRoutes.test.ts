@@ -294,6 +294,50 @@ test('직접 입력한 스터디 출석은 예전 팀별 점수 API(study-scores
   assert.equal(presentBefore(), before + sheet.data.members.length);
 });
 
+test('ATT-50 운영진의 직접 입력은 그 주가 지난 뒤에도 받는다', async (context) => {
+  context.mock.timers.enable({ apis: ['Date'], now: new Date('2999-01-01T12:00:00+09:00') });
+  const db = createDatabase(await initSqlJs(), schemaSql, seedSql);
+  syncStudyStorage(db);
+  const dispatch = createRouter(MOCK_ROUTES).dispatch;
+  dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
+  const group = queryAll<{ id: number; season_period_id: number }>(
+    db,
+    `SELECT g.id,g.season_period_id FROM activity_group g
+    JOIN activity_season s ON s.id=g.activity_season_id
+    WHERE s.status='ACTIVE' AND g.group_type='STUDY' AND g.study_kind='GENERAL'
+      AND EXISTS(SELECT 1 FROM group_membership gm WHERE gm.group_id=g.id)
+    LIMIT 1`,
+  )[0];
+  const sheet = dispatch(
+    db,
+    'GET',
+    `/api/v1/admin/attendance/study/groups/${group.id}/sheet`,
+    undefined,
+  ) as {
+    data: {
+      members: { enrollment_id: number }[];
+      rounds: { round_no: number; study_round_id: number | null }[];
+    };
+  };
+  const round = sheet.data.rounds.find((r) => r.study_round_id === null);
+  const week = queryAll<{ start_date: string }>(
+    db,
+    'SELECT start_date FROM season_week WHERE period_id=? ORDER BY week_no LIMIT 1',
+    [group.season_period_id],
+  )[0];
+  assert.ok(round);
+  const update = dispatch(db, 'PUT', '/api/v1/admin/attendance/study/records', {
+    group_id: group.id,
+    round_no: round.round_no,
+    study_row: 'GENERAL',
+    held_on: week.start_date,
+    cells: [
+      { enrollment_id: sheet.data.members[0].enrollment_id, status: 'PRESENT', version: null },
+    ],
+  }) as { data: { results: { result: string }[] } };
+  assert.equal(update.data.results[0].result, 'CREATED');
+});
+
 test('ATT-70/71 운영 기간이 끝난 방학 스터디는 HOST가 조회만 하고 제출하면 403이다', async (context) => {
   const db = createDatabase(await initSqlJs(), schemaSql, seedSql);
   syncStudyStorage(db);

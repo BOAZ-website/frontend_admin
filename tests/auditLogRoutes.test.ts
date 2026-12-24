@@ -5,6 +5,7 @@ import initSqlJs from 'sql.js';
 
 import type { AdminAccount } from '../src/entities/admin-account/model/types';
 import type { AuditActorOption, AuditLogPage } from '../src/entities/audit-log/model/dto';
+import { studyGroupApi } from './groupApi';
 import { AUDIT_ACTIONS } from '../src/entities/audit-log/model/types';
 import { AUDIT_RULES, IGNORED_WRITES, recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
@@ -177,6 +178,20 @@ test('지운 팀은 기록할 때의 이름을 남긴다', async () => {
   assert.equal(teamEntry.action, 'TEAM_DELETE');
   assert.deepEqual(rowOf(teamEntry.id).targetIds, ['adv_t1']);
   assert.equal(rowOf(teamEntry.id).detail?.label, name);
+});
+
+test('그룹 API로 지운 스터디도 기록할 때의 이름을 남긴다', async () => {
+  const { db, call, latest, rowOf } = await setup();
+  const study = studyGroupApi(db, call, 'study_e');
+  const [{ name }] = queryAll<{ name: string }>(
+    db,
+    'SELECT name FROM activity_group WHERE id = ?',
+    [study.groupId ?? null],
+  );
+  study.removeWithAttendance();
+  const entry = latest();
+  assert.deepEqual(rowOf(entry.id).targetIds, [String(study.groupId)]);
+  assert.equal(rowOf(entry.id).detail?.label, name);
 });
 
 test('분류·수행자·기간·검색어로 거르고, 최신 기록부터 한 쪽씩 준다', async () => {

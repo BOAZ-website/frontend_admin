@@ -26,11 +26,12 @@ export function studyGroupApi(db: Database, call: Call, teamId: string) {
     groupId,
     /** 공식 출결이 있는 스터디는 409라 지우지 못하므로(ATT-28), 출결을 먼저 비운다. */
     removeWithAttendance: () => {
-      execute(
-        db,
-        'DELETE FROM attendance_session WHERE study_round_id IN (SELECT id FROM study_round WHERE group_id = ?)',
-        [groupId ?? null],
-      );
+      const sessions =
+        'SELECT id FROM attendance_session WHERE study_round_id IN (SELECT id FROM study_round WHERE group_id = ?)';
+      execute(db, `DELETE FROM attendance_record WHERE session_id IN (${sessions})`, [
+        groupId ?? null,
+      ]);
+      execute(db, `DELETE FROM attendance_session WHERE id IN (${sessions})`, [groupId ?? null]);
       call('DELETE', path, { version: version() });
     },
     addMember: (memberId: number) =>

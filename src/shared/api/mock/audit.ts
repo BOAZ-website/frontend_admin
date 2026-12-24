@@ -446,7 +446,11 @@ function nonPersonLabel(db: Database, type: AuditTargetType, id: string): string
   const first = (sql: string) => queryAll<{ value: string }>(db, sql, [id])[0]?.value;
   switch (type) {
     case 'TEAM':
-      return first('SELECT team_name AS value FROM teams WHERE id = ?');
+      // 그룹 API(ATT-28 등)의 대상은 activity_group의 id다.
+      return (
+        first('SELECT team_name AS value FROM teams WHERE id = ?') ??
+        first('SELECT name AS value FROM activity_group WHERE id = ?')
+      );
     case 'SCORE_RULE':
       return first('SELECT name AS value FROM score_rules WHERE id = ?');
     case 'HOST':
