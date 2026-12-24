@@ -68,9 +68,7 @@ test('새 팀원의 부문이 백엔드 코드가 아니면 분석으로 채우�
 
 test('이름·기수로만 찾는 새 팀원에 부문이 다른 동명이인이 있으면 아무나 고르지 않고 409로 막는다', async () => {
   const db = await freshDb();
-  db.run(
-    "INSERT INTO users (id, name, term, track) VALUES ('u_twin', '김서하', 27, 'ENGINEERING')",
-  );
+  db.run("INSERT INTO users (id, name, term, track) VALUES (9003, '김서하', 27, 'ENGINEERING')");
   const before = loadTeamState(db);
   const [teamId, members] = Object.entries(before.members)[0];
   const twin = { id: 'm_new_twin', name: '김서하', year: '27', track: '분석' };
@@ -84,7 +82,7 @@ test('이름·기수로만 찾는 새 팀원에 부문이 다른 동명이인이
 test('지운 동명이인은 세지 않고, 이름·기수로 찾는 새 팀원을 살아 있는 회원으로 잇는다', async () => {
   const db = await freshDb();
   db.run(
-    "INSERT INTO users (id, name, term, track, deleted_at) VALUES ('u_gone', '김서하', 27, 'ENGINEERING', datetime('now'))",
+    "INSERT INTO users (id, name, term, track, deleted_at) VALUES (9004, '김서하', 27, 'ENGINEERING', datetime('now'))",
   );
   const before = loadTeamState(db);
   // 김서하가 아직 없는 팀에 넣는다(한 팀에 같은 회원은 한 번만).
@@ -93,29 +91,29 @@ test('지운 동명이인은 세지 않고, 이름·기수로 찾는 새 팀원�
   )!;
   const twin = { id: 'm_new_twin', name: '김서하', year: '27', track: '분석' };
   persistMembers(db, before.members, { ...before.members, [teamId]: [...members, twin] });
-  const linked = queryAll<{ user_id: string }>(
+  const linked = queryAll<{ user_id: number }>(
     db,
     "SELECT user_id FROM team_members WHERE id = 'm_new_twin'",
   );
-  assert.deepEqual(linked, [{ user_id: 'u_28_01' }]);
+  assert.deepEqual(linked, [{ user_id: 71 }]);
 });
 
 test('팀장 id 없이 이름만 있으면 최근 기수의 동명이인은 잇지 않고, 지운 회원은 세지 않는다', async () => {
   const db = await freshDb();
   db.run(`INSERT INTO users (id, name, term, track) VALUES
-            ('u_lead_a', '동명팀장', 27, 'ANALYSIS'), ('u_lead_b', '동명팀장', 27, 'ENGINEERING')`);
+            (9005, '동명팀장', 27, 'ANALYSIS'), (9006, '동명팀장', 27, 'ENGINEERING')`);
   const saveLeaderByName = () => {
     const before = loadTeamState(db);
     const [team] = before.studyTeams;
     const renamed = { ...team, leaderId: undefined, leaderName: '동명팀장' };
     persistTeams(db, before.studyTeams, [renamed, ...before.studyTeams.slice(1)], 'STUDY');
-    return queryAll<{ leader_id: string | null }>(db, 'SELECT leader_id FROM teams WHERE id = ?', [
+    return queryAll<{ leader_id: number | null }>(db, 'SELECT leader_id FROM teams WHERE id = ?', [
       team.id,
     ])[0].leader_id;
   };
   assert.equal(saveLeaderByName(), null);
-  db.run("UPDATE users SET deleted_at = datetime('now') WHERE id = 'u_lead_b'");
-  assert.equal(saveLeaderByName(), 'u_lead_a');
+  db.run("UPDATE users SET deleted_at = datetime('now') WHERE id = 9006");
+  assert.equal(saveLeaderByName(), 9005);
 });
 
 test('개발용 테스트 계정 시드(*-seed-dev.sql)를 더해도 외래키를 모두 통과한다', async () => {
@@ -151,7 +149,7 @@ test('부문은 tracks 테이블의 백엔드 코드만 쓸 수 있고, FE 부�
     [...TRACKS],
   );
   assert.throws(() => db.run("UPDATE teams SET track = '기획' WHERE id = 'study_a'"));
-  assert.throws(() => db.run("UPDATE users SET track = '기획' WHERE id = 'u_26_01'"));
+  assert.throws(() => db.run("UPDATE users SET track = '기획' WHERE id = 15"));
 });
 
 test('저장소가 팀·팀원·출결을 팀 id 기준으로 읽어 온다', async () => {
@@ -167,7 +165,7 @@ test('저장소가 팀·팀원·출결을 팀 id 기준으로 읽어 온다', as
   assert.equal(teamA?.teamName, 'A조');
   assert.equal(teamA?.studyKind, 'MENTORING');
   assert.equal(teamA?.track, 'ANALYSIS');
-  assert.equal(teamA?.leaderId, 'u_26_01');
+  assert.equal(teamA?.leaderId, 15);
   assert.equal(teamA?.leaderName, '남민서');
   assert.equal(listUsers(db).find((user) => user.id === teamA?.leaderId)?.term, 26);
   // 모든 팀이 부문을 가진다

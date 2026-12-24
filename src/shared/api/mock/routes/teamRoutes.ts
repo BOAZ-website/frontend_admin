@@ -53,7 +53,7 @@ import {
   parsePositiveInt,
   readBody,
   requiredString,
-  stringArray,
+  positiveIntArray,
   weekDatesOf,
 } from '../validate';
 
@@ -88,7 +88,7 @@ function weekNumsOf(body: Readonly<Record<string, unknown>>): number[] | undefin
   return [...new Set(value as number[])].sort((a, b) => a - b);
 }
 
-function assertLeaderInMembers(leaderId: string | undefined, memberIds: readonly string[]): void {
+function assertLeaderInMembers(leaderId: number | undefined, memberIds: readonly number[]): void {
   if (leaderId && !memberIds.includes(leaderId)) {
     throw new ApiError(400, 'LEADER_NOT_MEMBER', '팀장은 팀원 중에서 골라야 합니다.');
   }
@@ -105,8 +105,8 @@ function createStudy({ db, body }: MockRequest) {
   const period = oneOf(requiredString(input, 'period'), STUDY_PERIODS, 'period');
   const { cohort } = resolveSemester(db, optionalString(input, 'semester'));
   assertNotFutureSemester(db, cohort);
-  const memberIds = stringArray(input, 'memberIds');
-  const leaderId = optionalString(input, 'leaderId');
+  const memberIds = positiveIntArray(input, 'memberIds');
+  const leaderId = optionalNumber(input, 'leaderId');
   assertTrack(db, track);
   assertLeaderInMembers(leaderId, memberIds);
   assertUniqueTeamName(db, cohort, track, name);
@@ -168,8 +168,8 @@ function createAdvTeam({ db, body }: MockRequest) {
     );
   }
   assertNotFutureSemester(db, semesterCohort);
-  const memberIds = stringArray(input, 'memberIds', { required: true });
-  const leaderId = optionalString(input, 'leaderId');
+  const memberIds = positiveIntArray(input, 'memberIds', { required: true });
+  const leaderId = optionalNumber(input, 'leaderId');
   const teamName = optionalString(input, 'teamName')?.trim() || undefined;
   assertTrack(db, track);
   assertLeaderInMembers(leaderId, memberIds);
@@ -207,7 +207,7 @@ function createBaseTrack({ db, body }: MockRequest) {
   // 반기를 생략하면 현재 반기에 만든다. 미래 반기는 여기서 만들지 않는다(새 반기 시작 때만 생긴다).
   const { cohort } = resolveSemester(db, label);
   assertNotFutureSemester(db, cohort);
-  const memberIds = stringArray(input, 'memberIds', { required: true });
+  const memberIds = positiveIntArray(input, 'memberIds', { required: true });
   assertTrack(db, track);
 
   const state = loadTeamState(db);
@@ -340,7 +340,7 @@ function teamRoutesFor(group: TeamGroup): MockRoute[] {
           );
         }
         if ('leaderId' in input) {
-          const leaderId = optionalString(input, 'leaderId') || null;
+          const leaderId = optionalNumber(input, 'leaderId') ?? null;
           const isMember = listMembers(db, team.id).some((member) => member.userId === leaderId);
           if (leaderId && !isMember) {
             throw new ApiError(400, 'LEADER_NOT_MEMBER', '팀장은 팀원 중에서 골라야 합니다.');
@@ -379,8 +379,8 @@ function teamRoutesFor(group: TeamGroup): MockRoute[] {
       handler: ({ db, params, body }) => {
         findTeam(db, params.teamId, group);
         const input = readBody(body);
-        const single = optionalString(input, 'userId');
-        const userIds = single ? [single] : stringArray(input, 'userIds', { required: true });
+        const single = optionalNumber(input, 'userId');
+        const userIds = single ? [single] : positiveIntArray(input, 'userIds', { required: true });
         const semesterCohort = queryAll<{ semester_cohort: number }>(
           db,
           'SELECT semester_cohort FROM team_semesters WHERE team_id = ?',

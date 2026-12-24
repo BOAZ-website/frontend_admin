@@ -95,7 +95,7 @@ const trackOfEvaluationPage = (page: ActivePage): TrackType | undefined =>
   );
 
 /**
- * 주소(#)의 화면 이름. '#system-accounts/u_26_08'처럼 '/' 뒤에 화면 안의 위치(고른 계정 등)를 붙일 수 있어,
+ * 주소(#)의 화면 이름. '#system-accounts/22'처럼 '/' 뒤에 화면 안의 위치(고른 계정 등)를 붙일 수 있어,
  * '/' 앞부분만 화면 이름으로 읽는다.
  */
 const pageOfHash = (): string => window.location.hash.replace(/^#/, '').split('/')[0];

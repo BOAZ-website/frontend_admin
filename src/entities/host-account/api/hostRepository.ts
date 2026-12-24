@@ -12,7 +12,7 @@ import type { GroupLeaderAccount, LeaderAccountRole } from '../model/types';
 interface LeaderRow extends Record<string, unknown> {
   team_id: string;
   group_type: 'ADV' | 'STUDY';
-  leader_id: string;
+  leader_id: number;
   admin_id: number | null;
   username: string | null;
   role: LeaderAccountRole | null;

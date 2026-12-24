@@ -96,7 +96,7 @@ test('MEM-01로 받은 member_id를 반기 명단 등록(ATT-19)에 보내면 �
     ],
   });
   const rosterIds = () =>
-    call<{ enrollments: { member_id: string }[] }>(
+    call<{ enrollments: { member_id: number }[] }>(
       'GET',
       `${BASE}/seasons/${id}/enrollments`,
     ).enrollments.map((row) => row.member_id);
@@ -121,10 +121,10 @@ async function setupWrite() {
   const call = <T>(method: string, path: string, body?: unknown) =>
     router.dispatch(db, method, path, body) as { status: number; data: T };
   const create = (body: Record<string, unknown>) =>
-    call<{ member_id: string }>('POST', BASE, body).data.member_id;
-  const patch = (id: string, body: Record<string, unknown>) =>
-    call<{ member_id: string; version: number }>('PATCH', `${BASE}/${id}`, body).data;
-  const find = (id: string) =>
+    call<{ member_id: number }>('POST', BASE, body).data.member_id;
+  const patch = (id: number, body: Record<string, unknown>) =>
+    call<{ member_id: number; version: number }>('PATCH', `${BASE}/${id}`, body).data;
+  const find = (id: number) =>
     call<MemberListItem[]>(
       'GET',
       `${BASE}?status=ACTIVE,COMPLETED,NOT_COMPLETED,WITHDRAWN,EXPELLED`,
@@ -136,7 +136,7 @@ const newMember = { name: '이동명', term: 26, track: 'ANALYSIS', status: 'COM
 
 test('등록하면 201과 member_id를 주고, 반기 명단에는 넣지 않는다', async () => {
   const { db, call, find } = await setupWrite();
-  const response = call<{ member_id: string }>('POST', BASE, {
+  const response = call<{ member_id: number }>('POST', BASE, {
     ...newMember,
     status: 'ACTIVE',
     phone: '01000000000',
@@ -201,56 +201,52 @@ test('등록 요청이 명세와 다르면 400 INVALID_INPUT_VALUE다', async ()
 
 test('수정은 version을 확인하고, 바뀐 값이 있을 때만 version을 올린다', async () => {
   const { patch, find } = await setupWrite();
-  const { version } = find('u_25_01')!;
-  expectApiError(() => patch('u_25_01', { major: '통계학' }), 400, 'INVALID_INPUT_VALUE');
-  expectApiError(() => patch('u_25_01', { version }), 400, 'INVALID_INPUT_VALUE');
-  expectApiError(() => patch('u_none', { version, major: '통계학' }), 404, 'MEMBER_NOT_FOUND');
+  const { version } = find(6)!;
+  expectApiError(() => patch(6, { major: '통계학' }), 400, 'INVALID_INPUT_VALUE');
+  expectApiError(() => patch(6, { version }), 400, 'INVALID_INPUT_VALUE');
+  expectApiError(() => patch(9999, { version, major: '통계학' }), 404, 'MEMBER_NOT_FOUND');
   expectApiError(
-    () => patch('u_25_01', { version: version + 1, major: '통계학' }),
+    () => patch(6, { version: version + 1, major: '통계학' }),
     409,
     'OPTIMISTIC_LOCK_CONFLICT',
   );
-  assert.equal(patch('u_25_01', { version, major: '통계학' }).version, version + 1);
-  assert.equal(find('u_25_01')?.major, '통계학');
+  assert.equal(patch(6, { version, major: '통계학' }).version, version + 1);
+  assert.equal(find(6)?.major, '통계학');
   // 같은 값을 다시 보내면 저장하지 않는다.
-  assert.equal(patch('u_25_01', { version: version + 1, major: '통계학' }).version, version + 1);
+  assert.equal(patch(6, { version: version + 1, major: '통계학' }).version, version + 1);
   // null은 선택 칸을 지우고, 필수 칸에는 400이다.
-  patch('u_25_01', { version: version + 1, major: null });
-  assert.equal(find('u_25_01')?.major, null);
-  expectApiError(
-    () => patch('u_25_01', { version: version + 2, name: null }),
-    400,
-    'INVALID_INPUT_VALUE',
-  );
+  patch(6, { version: version + 1, major: null });
+  assert.equal(find(6)?.major, null);
+  expectApiError(() => patch(6, { version: version + 2, name: null }), 400, 'INVALID_INPUT_VALUE');
 });
 
 test('활동 회원의 이름·기수·부문은 409 MEMBER_IDENTITY_LOCKED, 상태 변경은 계정·리더 여부로 막는다', async () => {
   const { patch, find } = await setupWrite();
-  const versionOf = (id: string) => find(id)!.version;
+  const versionOf = (id: number) => find(id)!.version;
   expectApiError(
-    () => patch('u_28_01', { version: versionOf('u_28_01'), name: '김서아' }),
+    () => patch(71, { version: versionOf(71), name: '김서아' }),
     409,
     'MEMBER_IDENTITY_LOCKED',
   );
   // 운영진 계정이 있는 회원은 수료·미수료로 바꿀 수 없다.
   expectApiError(
-    () => patch('u_25_07', { version: versionOf('u_25_07'), status: 'NOT_COMPLETED' }),
+    () => patch(12, { version: versionOf(12), status: 'NOT_COMPLETED' }),
     409,
     'MEMBER_HAS_OPERATOR_ADMIN',
   );
   // 현재 반기 팀장은 탈퇴·제명으로 바꿀 수 없다.
   expectApiError(
-    () => patch('u_27_05', { version: versionOf('u_27_05'), status: 'WITHDRAWN' }),
+    () => patch(49, { version: versionOf(49), status: 'WITHDRAWN' }),
     409,
     'MEMBER_IS_GROUP_LEADER',
   );
   expectApiError(
-    () => patch('u_25_07', { version: versionOf('u_25_07'), status: 'EXPELLED' }),
+    () => patch(12, { version: versionOf(12), status: 'EXPELLED' }),
     409,
     'MEMBER_HAS_ACTIVE_ADMIN',
   );
-  patch('u_25_01', { version: versionOf('u_25_01'), status: 'EXPELLED' });
-  assert.equal(find('u_25_01')?.status, 'EXPELLED');
+  patch(6, { version: versionOf(6), status: 'EXPELLED' });
+  assert.equal(find(6)?.status, 'EXPELLED');
 });
 
 test('생년월일을 고치면 구분값도 고치고, 이름을 고쳐 동명이인이 되면 구분값을 붙인다', async () => {
@@ -271,8 +267,8 @@ test('생년월일을 고치면 구분값도 고치고, 이름을 고쳐 동명�
 
 test('수정 요청의 형식 오류는 없는 회원·틀린 version보다 먼저 400이다', async () => {
   const { patch } = await setupWrite();
-  expectApiError(() => patch('u_28_02', { version: 99, email: 'x' }), 400, 'INVALID_INPUT_VALUE');
-  expectApiError(() => patch('u_none', { version: 0, name: ' ' }), 400, 'INVALID_INPUT_VALUE');
+  expectApiError(() => patch(72, { version: 99, email: 'x' }), 400, 'INVALID_INPUT_VALUE');
+  expectApiError(() => patch(9999, { version: 0, name: ' ' }), 400, 'INVALID_INPUT_VALUE');
 });
 
 test('출결 쪽 응답(그룹, 반기 명단, 스터디 출결표, 점수)도 회원의 구분값을 그대로 준다', async () => {
@@ -316,11 +312,11 @@ const get = <T>(
 
 test('MEM-01은 운영진 계정의 팀과 팀장 여부를 주고, 계정이 없거나 HOST면 둘 다 null이다', async () => {
   const { db, list } = await setup();
-  const operator = queryAll<{ user_id: string; is_team_lead: number }>(
+  const operator = queryAll<{ user_id: number; is_team_lead: number }>(
     db,
     "SELECT user_id, is_team_lead FROM admin WHERE role <> 'HOST' LIMIT 1",
   )[0];
-  const host = queryAll<{ user_id: string }>(
+  const host = queryAll<{ user_id: number }>(
     db,
     "SELECT user_id FROM admin WHERE role = 'HOST' LIMIT 1",
   )[0];
@@ -337,7 +333,7 @@ test('MEM-01은 운영진 계정의 팀과 팀장 여부를 주고, 계정이 �
 test('MEM-06은 탈동·미수료·제명만 기수 → 부문 → 이름 순으로 7명씩 주고, 범위 밖 쪽은 빈 목록이다', async () => {
   const { router, db } = await setup();
   // 활동 회원 10명을 탈동·미수료·제명으로 나눠 바꾼다.
-  const ids = queryAll<{ id: string }>(
+  const ids = queryAll<{ id: number }>(
     db,
     "SELECT id FROM users WHERE club_status = 'ACTIVE' AND deleted_at IS NULL LIMIT 10",
   ).map((row) => row.id);
@@ -407,11 +403,24 @@ test('MEM-07은 상태와 관계없이 한 명을 MEM-01과 같은 모양으로 
     404,
     'MEMBER_NOT_FOUND',
   );
-  expectApiError(
-    () => router.dispatch(db, 'GET', `${BASE}/no-such-member`),
-    404,
-    'MEMBER_NOT_FOUND',
-  );
+  expectApiError(() => router.dispatch(db, 'GET', `${BASE}/9999`), 404, 'MEMBER_NOT_FOUND');
+});
+
+test('경로의 회원 id가 양의 정수가 아니면 조회, 수정, 삭제 모두 400이다', async () => {
+  const { router, db } = await setup();
+  for (const id of ['no-such-member', '0', '1.5', '1e2', '0x10']) {
+    for (const [method, body] of [
+      ['GET'],
+      ['PATCH', { version: 0, major: '통계학' }],
+      ['DELETE'],
+    ] as const) {
+      expectApiError(
+        () => router.dispatch(db, method, `${BASE}/${id}`, body),
+        400,
+        'INVALID_PARAMETER_TYPE',
+      );
+    }
+  }
 });
 
 test('MEM-05는 운영진 계정이 없는 활동 회원만 기수 → 부문 → 이름 순으로 주고, HOST 계정이 있으면 admin_id를 준다', async () => {
@@ -425,15 +434,15 @@ test('MEM-05는 운영진 계정이 없는 활동 회원만 기수 → 부문 �
   router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   const options = get<MemberOptionItem[]>(router, db, `${BASE}/options`);
   const operators = new Set(
-    queryAll<{ user_id: string }>(db, "SELECT user_id FROM admin WHERE role <> 'HOST'").map(
+    queryAll<{ user_id: number }>(db, "SELECT user_id FROM admin WHERE role <> 'HOST'").map(
       (row) => row.user_id,
     ),
   );
-  const hosts = queryAll<{ id: number; user_id: string }>(
+  const hosts = queryAll<{ id: number; user_id: number }>(
     db,
     "SELECT id, user_id FROM admin WHERE role = 'HOST'",
   );
-  const active = queryAll<{ id: string }>(
+  const active = queryAll<{ id: number }>(
     db,
     "SELECT id FROM users WHERE club_status = 'ACTIVE' AND deleted_at IS NULL",
   ).filter((row) => !operators.has(row.id));
@@ -453,7 +462,7 @@ test('MEM-05는 운영진 계정이 없는 활동 회원만 기수 → 부문 �
 type Router = Awaited<ReturnType<typeof setup>>['router'];
 type Db = Awaited<ReturnType<typeof setup>>['db'];
 
-const deleteMember = (router: Router, db: Db, memberId: string) =>
+const deleteMember = (router: Router, db: Db, memberId: number) =>
   router.dispatch(db, 'DELETE', `/api/v1/admin/members/${memberId}`);
 const completeTerm = (router: Router, db: Db, body: unknown) =>
   router.dispatch(db, 'POST', '/api/v1/admin/members/completion', body) as {
@@ -462,9 +471,9 @@ const completeTerm = (router: Router, db: Db, body: unknown) =>
 
 test('MEM-04는 반기 등록이나 관리자 계정(HOST 포함)이 있으면 409, 없는 회원은 404다', async () => {
   const { router, db } = await setup();
-  expectApiError(() => deleteMember(router, db, 'u_none'), 404, 'MEMBER_NOT_FOUND');
+  expectApiError(() => deleteMember(router, db, 9999), 404, 'MEMBER_NOT_FOUND');
 
-  const enrolled = queryAll<{ id: string }>(
+  const enrolled = queryAll<{ id: number }>(
     db,
     `SELECT u.id FROM users u WHERE u.deleted_at IS NULL
         AND u.id IN (SELECT member_id FROM member_enrollment WHERE deleted_at IS NULL)
@@ -472,16 +481,18 @@ test('MEM-04는 반기 등록이나 관리자 계정(HOST 포함)이 있으면 4
   )[0].id;
   expectApiError(() => deleteMember(router, db, enrolled), 409, 'MEMBER_HAS_ENROLLMENTS');
 
-  // HOST 계정 주인(u_27_01)도 반기 등록을 지운 뒤 계정 때문에 막힌다.
-  queryAll(db, "UPDATE member_enrollment SET deleted_at = datetime('now') WHERE member_id = ?", [
-    'u_27_01',
-  ]);
-  expectApiError(() => deleteMember(router, db, 'u_27_01'), 409, 'MEMBER_HAS_ADMIN_REFERENCES');
+  // HOST 계정 주인(45)도 반기 등록을 지운 뒤 계정 때문에 막힌다.
+  queryAll(
+    db,
+    "UPDATE member_enrollment SET deleted_at = datetime('now') WHERE member_id = ?",
+    [45],
+  );
+  expectApiError(() => deleteMember(router, db, 45), 409, 'MEMBER_HAS_ADMIN_REFERENCES');
 });
 
 test('MEM-04가 성공하면 회원을 지운 것으로 표시하고(soft delete), 다시 지우면 404다', async () => {
   const { router, db } = await setup();
-  const free = queryAll<{ id: string }>(
+  const free = queryAll<{ id: number }>(
     db,
     `SELECT id FROM users WHERE deleted_at IS NULL
         AND id NOT IN (SELECT member_id FROM member_enrollment WHERE deleted_at IS NULL)
@@ -521,21 +532,21 @@ test('MEM-08은 대상 중 운영진 계정이 한 명이라도 있으면 아무
 
 test('MEM-08은 그 기수의 활동 회원만 수료로 바꾸고 version을 올리며 인원을 돌려준다(HOST 계정은 막지 않는다)', async () => {
   const { router, db, list } = await setup();
-  // 27기에서 HOST가 아닌 운영진 계정을 지워 HOST(u_27_01)만 남긴다.
+  // 27기에서 HOST가 아닌 운영진 계정을 지워 HOST(45)만 남긴다.
   queryAll(
     db,
     "DELETE FROM admin WHERE role <> 'HOST' AND user_id IN (SELECT id FROM users WHERE term = 27)",
   );
   const rowsOf = () =>
     new Map(
-      queryAll<{ id: string; version: number; club_status: string }>(
+      queryAll<{ id: number; version: number; club_status: string }>(
         db,
         'SELECT id, version, club_status FROM users WHERE term = 27 AND deleted_at IS NULL',
       ).map((row) => [row.id, row]),
     );
   const before = rowsOf();
   const activeIds = list('?status=ACTIVE&term=27').map((m) => m.member_id);
-  assert.ok(activeIds.includes('u_27_01'));
+  assert.ok(activeIds.includes(45));
   const otherTerm = list('?status=ACTIVE&term=26').length;
 
   const { data } = completeTerm(router, db, { term: 27 });

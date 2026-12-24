@@ -11,8 +11,8 @@ import type { StudyTeamInfo } from '../src/entities/study-team/model/types';
 import type { UserProfile } from '../src/entities/user/model/types';
 
 const users: UserProfile[] = [
-  { id: 'u1', name: '남민서', term: 26, track: 'ANALYSIS' },
-  { id: 'u2', name: '문지훈', term: 27, track: 'VISUALIZATION' },
+  { id: 1, name: '남민서', term: 26, track: 'ANALYSIS' },
+  { id: 2, name: '문지훈', term: 27, track: 'VISUALIZATION' },
 ];
 
 const team = (teamName: string, extra: Partial<StudyTeamInfo> = {}): StudyTeamInfo => ({

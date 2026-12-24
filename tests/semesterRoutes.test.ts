@@ -154,7 +154,7 @@ test('시드가 SQL로 만든 공통 주차는 화면·임시 API의 계산(comm
 
 test('병행 수료: BASE·ADV 등록이 모두 같은 병행 부문이고 두 반기가 종료됐고 수료 상태면 true, 아니면 false, 병행하지 않으면 null', async () => {
   const { db, dataOf } = await setup();
-  const userId = 'u_26_01';
+  const userId = 15;
   const completedOf = () =>
     dataOf<EnrollmentList>('GET', `${BASE}/seasons/27/enrollments`).enrollments.find(
       (row) => row.member_id === userId,

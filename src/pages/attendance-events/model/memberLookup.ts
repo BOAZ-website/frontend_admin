@@ -7,7 +7,7 @@ import { verifyUserName } from '@/entities/user/api/usersApi';
 import type { UserProfile } from '@/entities/user/model/types';
 
 export interface MemberMatch {
-  userId: string;
+  userId: number;
   name: string;
   term: number;
   track: string | null;

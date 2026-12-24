@@ -8,7 +8,7 @@ type MilitaryStatus = 'COMPLETED_OR_EXEMPT' | 'NOT_COMPLETED';
 
 /** DB User 테이블에서 스터디장 선택 등에 필요한 최소 프로필. */
 export interface UserProfile {
-  id: string;
+  id: number;
   provider?: OAuthProvider;
   provider_id?: string;
   nickname?: string;

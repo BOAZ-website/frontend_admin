@@ -29,7 +29,7 @@ import { execute, queryAll } from '@/shared/db/createDatabase';
 import { isValidIsoDate } from '@/shared/lib/date';
 import { isTrack, TRACKS, type Track } from '@/entities/track/model/track';
 
-import { ApiError, type MockRoute } from '../router';
+import { ApiError, type MockRequest, type MockRoute } from '../router';
 import { requireAny } from './adminAccountRoutes';
 import { readBody, type Body } from '../validate';
 
@@ -44,6 +44,15 @@ const STATUSES: readonly MemberStatusValue[] = [
 const TRACK_RANK: Record<Track, number> = { ANALYSIS: 0, VISUALIZATION: 1, ENGINEERING: 2 };
 
 const badType = (message: string) => new ApiError(400, 'INVALID_PARAMETER_TYPE', message);
+
+/** 경로의 회원 id. 백엔드의 Long 경로 변수처럼 양의 정수가 아니면 400이다. */
+function memberIdParam(params: MockRequest['params']): number {
+  const id = Number(params.memberId);
+  // Number()는 '1e2', '0x10'도 받으므로 숫자 글자만 통과시킨다.
+  if (!/^[1-9]\d*$/.test(params.memberId) || !Number.isSafeInteger(id))
+    throw badType('member_id 값은 양의 정수여야 합니다.');
+  return id;
+}
 
 /** status는 반복(status=A&status=B)과 쉼표(status=A,B)를 모두 받는다. */
 function statusesOf(query: URLSearchParams): MemberStatusValue[] {
@@ -74,7 +83,7 @@ function trackOf(query: URLSearchParams): Track | null {
 }
 
 type MemberRow = {
-  id: string;
+  id: number;
   version: number;
   name: string;
   name_suffix: string | null;
@@ -193,7 +202,7 @@ export const memberRoutes: MockRoute[] = [
     handler: ({ db }) => {
       requireAny(db, 'ADMIN_ACCOUNT_CREATE_DELETE');
       const rows = queryAll<{
-        id: string;
+        id: number;
         name: string;
         name_suffix: string | null;
         term: number;
@@ -253,7 +262,9 @@ export const memberRoutes: MockRoute[] = [
     pattern: '/api/v1/admin/members/:memberId',
     summary: 'MEM-07 동아리원 한 명(상태와 관계없이). 없거나 지운 회원은 404 MEMBER_NOT_FOUND',
     handler: ({ db, params }) => {
-      const row = queryAll<MemberRow>(db, `${MEMBER_SELECT} AND u.id = ?`, [params.memberId])[0];
+      const row = queryAll<MemberRow>(db, `${MEMBER_SELECT} AND u.id = ?`, [
+        memberIdParam(params),
+      ])[0];
       if (!row) throw new ApiError(404, 'MEMBER_NOT_FOUND', '해당 회원을 찾을 수 없습니다.');
       return { status: 200, data: listItemOf(row) };
     },
@@ -268,7 +279,7 @@ export const memberRoutes: MockRoute[] = [
       targetType: 'USER',
       targets: (_request, result) => {
         const id = (result as { data?: { member_id?: unknown } } | undefined)?.data?.member_id;
-        return typeof id === 'string' ? [id] : [];
+        return typeof id === 'number' ? [String(id)] : [];
       },
     },
     handler: ({ db, body }) => {
@@ -277,14 +288,14 @@ export const memberRoutes: MockRoute[] = [
       const term = requiredTerm(input);
       const track = requiredTrack(input);
       const status = requiredStatus(input);
-      const id = `u_${term}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       const profile = profileOf(input, EMPTY_PROFILE);
       execute(
         db,
-        `INSERT INTO users (id, name, term, track, club_status, phone, email, birth_date, university, major)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [id, name, term, track, status, ...storedProfile(profile)],
+        `INSERT INTO users (name, term, track, club_status, phone, email, birth_date, university, major)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [name, term, track, status, ...storedProfile(profile)],
       );
+      const id = queryAll<{ id: number }>(db, 'SELECT last_insert_rowid() AS id')[0].id;
       applyNameSuffix(db, { id, name, term, track, birthDate: profile.birthDate }, null, false);
       ensureMemberProfile(db, id, term, track, name);
       return { status: 201, data: { member_id: id } };
@@ -314,7 +325,7 @@ export const memberRoutes: MockRoute[] = [
       if ('track' in input) requiredTrack(input);
       if ('status' in input) requiredStatus(input);
       profileOf(input, EMPTY_PROFILE);
-      const member = findClubMember(db, params.memberId);
+      const member = findClubMember(db, memberIdParam(params));
       if (!member) throw new ApiError(404, 'MEMBER_NOT_FOUND', '해당 회원을 찾을 수 없습니다.');
       const currentVersion = versionOf(db, member.id);
       if (currentVersion !== version) {
@@ -366,7 +377,7 @@ export const memberRoutes: MockRoute[] = [
       targetType: 'USER',
       targets: ({ db, body }) => {
         const term = readBody(body).term;
-        return typeof term === 'number' ? activeMemberIdsOf(db, term) : [];
+        return typeof term === 'number' ? activeMemberIdsOf(db, term).map(String) : [];
       },
       detail: ({ body }) => ({ term: readBody(body).term }),
     },
@@ -402,7 +413,7 @@ export const memberRoutes: MockRoute[] = [
       targets: ({ params }) => [params.memberId],
     },
     handler: ({ db, params }) => {
-      const member = findClubMember(db, params.memberId);
+      const member = findClubMember(db, memberIdParam(params));
       if (!member) throw new ApiError(404, 'MEMBER_NOT_FOUND', '해당 회원을 찾을 수 없습니다.');
       const hasEnrollment =
         queryAll(
@@ -430,8 +441,8 @@ export const memberRoutes: MockRoute[] = [
 ];
 
 /** 그 기수의 지우지 않은 활동(ACTIVE) 회원 id. 일괄 수료(MEM-08)의 대상이다. */
-function activeMemberIdsOf(db: Database, term: number): string[] {
-  return queryAll<{ id: string }>(
+function activeMemberIdsOf(db: Database, term: number): number[] {
+  return queryAll<{ id: number }>(
     db,
     "SELECT id FROM users WHERE deleted_at IS NULL AND club_status = 'ACTIVE' AND term = ? ORDER BY id",
     [term],
@@ -548,7 +559,7 @@ const storedProfile = (profile: Profile) => [
   profile.major,
 ];
 
-function versionOf(db: Database, memberId: string): number {
+function versionOf(db: Database, memberId: number): number {
   return queryAll<{ version: number }>(db, 'SELECT version FROM users WHERE id = ?', [memberId])[0]
     .version;
 }

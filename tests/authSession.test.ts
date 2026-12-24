@@ -36,21 +36,21 @@ interface AuditFilters {
 
 interface AuditRow {
   actor_admin_id: number | null;
-  actor_user_id: string | null;
+  actor_user_id: number | null;
   actor_role: string | null;
   action: string;
   detail: string | null;
 }
 
-// 시드 값. 운영진 6번은 기획팀 팀장 김민정(u_26_17).
+// 시드 값. 운영진 6번은 기획팀 팀장 김민정(31).
 // HOST 계정은 admin 표에 role = 'HOST'로 있다. host_c(101)는 study_c 팀장, host_adv_ana1(102)은 adv_t1·study_d 팀장이다.
-const PLANNER = { username: 'boaz_plan_1', password: 'Boaz!2026', id: 6, userId: 'u_26_17' };
-const HOST_C = { username: 'host_c', password: 'boaz2026!c', id: 101, userId: 'u_27_01' };
+const PLANNER = { username: 'boaz_plan_1', password: 'Boaz!2026', id: 6, userId: 31 };
+const HOST_C = { username: 'host_c', password: 'boaz2026!c', id: 101, userId: 45 };
 const HOST_ADV = {
   username: 'host_adv_ana1',
   password: 'boaz2026!adv1',
   id: 102,
-  userId: 'u_27_02',
+  userId: 46,
 };
 
 async function setup() {
@@ -71,9 +71,9 @@ async function setup() {
   const write = (major: string) => {
     const [{ version }] = queryAll<{ version: number }>(
       db,
-      "SELECT version FROM users WHERE id = 'u_28_01'",
+      'SELECT version FROM users WHERE id = 71',
     );
-    return call('PATCH', '/api/v1/admin/members/u_28_01', { version, major });
+    return call('PATCH', '/api/v1/admin/members/71', { version, major });
   };
   // 임시 API는 세션이 없으면 요청자가 없다(운영진 계정 API는 401). 시험은 1번 계정으로 로그인한 채 시작한다.
   call('PUT', '/api/v1/mock/admin-session', { accountId: 1 });
@@ -145,7 +145,7 @@ test('로그인: 운영진이 팀장이면 운영진 세션에도 맡은 그룹�
 test('로그인: 계정 만들기 때 정한 아이디·초기 비밀번호로 로그인된다', async () => {
   const { call, login } = await setup();
   call('POST', '/api/v1/admin/accounts', {
-    member_id: 'u_28_11',
+    member_id: 81,
     username: 'boaz_plan_7',
     password: 'Assigned!2027',
     team_name: '기획팀',
@@ -192,8 +192,8 @@ test('로그인: 시드 35~40번 운영진도 받은 아이디와 Boaz!2026으�
 
 test('로그인: 팀장이 바뀌어 정리된 HOST 계정은 401 INVALID_CREDENTIALS', async () => {
   const { call, login } = await setup();
-  // study_c의 팀장(host_c 주인)을 같은 팀 팀원 u_28_08로 바꾼다. host_c는 다른 그룹을 맡지 않아 지워진다.
-  call('PATCH', '/api/v1/study-teams/study_c', { leaderId: 'u_28_08' });
+  // study_c의 팀장(host_c 주인)을 같은 팀 팀원 78로 바꾼다. host_c는 다른 그룹을 맡지 않아 지워진다.
+  call('PATCH', '/api/v1/study-teams/study_c', { leaderId: 78 });
 
   expectApiError(() => login(HOST_C.username, HOST_C.password), 401, 'INVALID_CREDENTIALS');
 });
@@ -317,14 +317,14 @@ test('감사 기록 어디에도 비밀번호가 남지 않는다(로그인·계
   // 로그아웃 뒤에는 운영진 계정 API가 401이므로, 계정 작업은 서비스운영팀장으로 다시 로그인해서 한다.
   login('boaz_master', 'Boaz!2026');
   call('POST', '/api/v1/admin/accounts', {
-    member_id: 'u_28_11',
+    member_id: 81,
     username: 'boaz_new_1',
     password: 'Issued!2027',
     team_name: '기획팀',
     is_leader: false,
   });
   call('PATCH', '/api/v1/admin/accounts/7/password', { new_password: 'Changed!2027' });
-  // HOST 계정 발급(adv_t9 팀장 u_28_25는 계정이 없다)
+  // HOST 계정 발급(adv_t9 팀장 95는 계정이 없다)
   call('POST', '/api/v1/hosts', {
     teamId: 'adv_t9',
     username: 'host_adv_eng3',
@@ -334,7 +334,7 @@ test('감사 기록 어디에도 비밀번호가 남지 않는다(로그인·계
   expectApiError(
     () =>
       call('POST', '/api/v1/admin/accounts', {
-        member_id: 'u_28_13',
+        member_id: 83,
         username: 'BAD NAME',
         password: 'Assigned!2027',
         team_name: '기획팀',
@@ -350,13 +350,13 @@ test('감사 기록 어디에도 비밀번호가 남지 않는다(로그인·계
 
 // ── 역할·팀장 동기화 ──────────────────────────────────────────────────
 
-const clubRoleOf = (db: Awaited<ReturnType<typeof setup>>['db'], userId: string) =>
+const clubRoleOf = (db: Awaited<ReturnType<typeof setup>>['db'], userId: number) =>
   queryAll<{ club_role: string }>(db, 'SELECT club_role FROM users WHERE id = ?', [userId])[0]
     .club_role;
 
 test('운영진 계정을 발급하면 users.club_role이 OPERATOR, 삭제하면 MEMBER가 된다', async () => {
   const { db, call } = await setup();
-  const userId = queryAll<{ id: string }>(
+  const userId = queryAll<{ id: number }>(
     db,
     `SELECT id FROM users WHERE club_role = 'MEMBER' AND club_status = 'ACTIVE'
        AND id NOT IN (SELECT user_id FROM admin) LIMIT 1`,
@@ -377,11 +377,11 @@ test('운영진 계정을 발급하면 users.club_role이 OPERATOR, 삭제하면
 
 test('시드에는 운영진 명단(admin) 없이 OPERATOR인 회원이 없고, 운영진은 모두 OPERATOR다', async () => {
   const { db } = await setup();
-  const orphans = queryAll<{ id: string }>(
+  const orphans = queryAll<{ id: number }>(
     db,
     "SELECT id FROM users WHERE club_role = 'OPERATOR' AND id NOT IN (SELECT user_id FROM admin WHERE role <> 'HOST')",
   ).map((row) => row.id);
-  const plainAdmins = queryAll<{ id: string }>(
+  const plainAdmins = queryAll<{ id: number }>(
     db,
     "SELECT u.id FROM admin a JOIN users u ON u.id = a.user_id WHERE u.club_role = 'MEMBER' AND a.role <> 'HOST'",
   ).map((row) => row.id);
@@ -429,7 +429,7 @@ test('감사 로그 필터 API는 분류 전체를 순서대로 주고, 분류�
 
 test('운영진 계정 만들기에 HOST 아이디를 쓰면 409 DUPLICATE_USERNAME', async () => {
   const { db, call } = await setup();
-  const userId = queryAll<{ id: string }>(
+  const userId = queryAll<{ id: number }>(
     db,
     "SELECT id FROM users WHERE club_status = 'ACTIVE' AND deleted_at IS NULL AND id NOT IN (SELECT user_id FROM admin) LIMIT 1",
   )[0].id;
@@ -450,7 +450,7 @@ test('운영진 계정 만들기에 HOST 아이디를 쓰면 409 DUPLICATE_USERN
 
 test('HOST 계정 발급에 운영진 아이디나 다른 HOST 아이디를 쓰면 409 DUPLICATE_USERNAME', async () => {
   const { call } = await setup();
-  // adv_t2 팀장(u_28_11)은 계정이 없어 발급 대상이다.
+  // adv_t2 팀장(81)은 계정이 없어 발급 대상이다.
   const issue = (username: string) =>
     call('POST', '/api/v1/hosts', { teamId: 'adv_t2', username, password: 'boaz2026!new' });
 

@@ -4,7 +4,7 @@
  * HOST 계정이 있으면 새 계정을 만들지 않고 그 계정을 운영진 계정으로 바꾼다.
  */
 export interface AdminCreateRequest {
-  member_id: string;
+  member_id: number;
   username?: string;
   password?: string;
   team_name: string;

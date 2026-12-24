@@ -188,7 +188,7 @@ test('ATT-03: 확정하면 DRAFT 반기와 BASE·ADV 기수 활동 회원 명단
   )[0].n;
   assert.equal(roster.length, activeCount);
   assert.ok(roster.every((row) => row.season_role === (row.term === 28 ? 'BASE' : 'ADV')));
-  assert.ok(!roster.some((row) => row.member_id === 'u_28_14'));
+  assert.ok(!roster.some((row) => row.member_id === 84));
 });
 
 test('ATT-03 실패: 이름·반기 불일치, 월~일이 아닌 기간, 겹침, 휴강 3주, 중복, 없는 점수 규칙, 모르는 필드', async () => {
@@ -640,7 +640,7 @@ test('ATT-18·19·21·22: 명단 추가는 여러 명을 한 번에(하나라도
   const { data, call, enrollmentsOf, db } = await setup();
   const roster = enrollmentsOf(27);
   // 26-2 명단에 없는 탈동 회원.
-  const withdrawn = queryAll<{ id: string }>(
+  const withdrawn = queryAll<{ id: number }>(
     db,
     `SELECT id FROM users WHERE club_status = 'WITHDRAWN'
         AND id NOT IN (SELECT member_id FROM member_enrollment
@@ -648,7 +648,7 @@ test('ATT-18·19·21·22: 명단 추가는 여러 명을 한 번에(하나라도
       LIMIT 1`,
   )[0].id;
   // 26-2 명단에 없는 수료 회원을 하나 둔다(이름은 가짜 값).
-  const completed = 'u_test_completed';
+  const completed = 9001;
   execute(
     db,
     "INSERT INTO users (id, name, term, track, club_status) VALUES (?, '김수료', 24, 'ANALYSIS', 'COMPLETED')",
@@ -659,7 +659,7 @@ test('ATT-18·19·21·22: 명단 추가는 여러 명을 한 번에(하나라도
 
   // 수료 회원을 스터디 참여로 더한다.
   type Added = { enrollment_id: number; season_role: string; is_rejoined: boolean };
-  const enroll = (...enrollments: { member_id: string; season_role: string }[]) =>
+  const enroll = (...enrollments: { member_id: number; season_role: string }[]) =>
     call('POST', `${BASE}/seasons/27/enrollments`, { enrollments });
   const {
     enrollments: [added],
@@ -694,7 +694,7 @@ test('ATT-18·19·21·22: 명단 추가는 여러 명을 한 번에(하나라도
   );
 
   // 한 명이라도 걸리면 아무도 넣지 않고, 먼저 걸린 오류(없는 회원)와 그 회원들을 data.member_ids로 준다.
-  const fresh = 'u_test_fresh';
+  const fresh = 9002;
   execute(
     db,
     "INSERT INTO users (id, name, term, track, club_status) VALUES (?, '이신규', 24, 'ANALYSIS', 'COMPLETED')",
@@ -704,15 +704,15 @@ test('ATT-18·19·21·22: 명단 추가는 여러 명을 한 번에(하나라도
   try {
     enroll(
       { member_id: fresh, season_role: 'COMPLETED' },
-      { member_id: 'u_none_2', season_role: 'COMPLETED' },
+      { member_id: 9992, season_role: 'COMPLETED' },
       { member_id: withdrawn, season_role: 'COMPLETED' },
-      { member_id: 'u_none_1', season_role: 'COMPLETED' },
+      { member_id: 9991, season_role: 'COMPLETED' },
     );
     assert.fail('실패해야 한다');
   } catch (error) {
     assert.ok(error instanceof ApiError);
     assert.equal(error.code, 'MEMBER_NOT_FOUND');
-    assert.deepEqual(error.data, { member_ids: ['u_none_1', 'u_none_2'] });
+    assert.deepEqual(error.data, { member_ids: [9991, 9992] });
   }
   assert.equal(enrollmentsOf(27).length, sizeBefore);
 
@@ -755,7 +755,7 @@ test('ATT-18·19·21·22: 명단 추가는 여러 명을 한 번에(하나라도
 
 test('ATT-22: 출결 기록이 있는 회원은 명단에서 뺄 수 없다(409 ENROLLMENT_IN_USE)', async () => {
   const { db, call, enrollmentsOf } = await setup();
-  const userId = queryAll<{ user_id: string }>(
+  const userId = queryAll<{ user_id: number }>(
     db,
     `SELECT tm.user_id FROM attendance_records r
        JOIN team_members tm ON tm.id = r.member_id JOIN teams t ON t.id = r.team_id
@@ -785,6 +785,27 @@ test('반기 쓰기는 반기 이름을 대상으로 감사 기록에 남는다'
   assert.deepEqual(JSON.parse(last.target_ids), ['27-1']);
 });
 
+test('ATT-19: 명단 추가는 넣은 회원 이름을 감사 기록에 남긴다', async () => {
+  const { db, call, create } = await setup();
+  const created = create();
+  const members = queryAll<{ id: number; name: string }>(
+    db,
+    'SELECT id, name FROM users ORDER BY id LIMIT 2',
+  );
+  const lastDetail = () =>
+    JSON.parse(
+      queryAll<{ detail: string }>(db, 'SELECT detail FROM audit_log ORDER BY id DESC LIMIT 1')[0]
+        .detail,
+    );
+  const enroll = (rows: typeof members) =>
+    call('POST', `${BASE}/seasons/${created.id}/enrollments`, {
+      enrollments: rows.map(({ id }) => ({ member_id: id, season_role: 'ADV' })),
+    });
+
+  enroll(members.slice(0, 1));
+  assert.equal(JSON.stringify(lastDetail()).includes(members[0].name), true);
+});
+
 test('ATT-21: 스터디 그룹 소속만으로는 구분 변경을 막지 않고, ADV 팀 소속을 ADV가 아닌 구분으로 바꾸면 409다', async () => {
   const { db, call, data, enrollmentsOf } = await setup();
   const teamOf = (groupType: string) =>
@@ -801,7 +822,7 @@ test('ATT-21: 스터디 그룹 소속만으로는 구분 변경을 막지 않고
     (row) => row.season_role === 'BASE' && !row.has_attendance,
   );
   assert.ok(studyOnly && inAdv);
-  const join = (teamId: string, userId: string) =>
+  const join = (teamId: string, userId: number) =>
     db.run('INSERT INTO team_members (id, team_id, user_id) VALUES (?, ?, ?)', [
       `tm_test_${userId}`,
       teamId,

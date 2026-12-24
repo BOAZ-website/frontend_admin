@@ -10,7 +10,7 @@ export function studyMemberScore(
   const isChinba = subType === '친바';
   return {
     memberId: String(row.enrollment_id),
-    userId: String(row.member_id),
+    userId: row.member_id,
     name: displayNameOf(row.name, row.name_suffix),
     term: row.term,
     track: row.track,

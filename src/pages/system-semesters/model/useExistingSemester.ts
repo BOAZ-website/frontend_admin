@@ -94,7 +94,7 @@ export interface ExistingSemesterState {
   savedMembers: RosterEntryDto[] | null;
   rosterError: Error | null;
   reloadRoster: () => void;
-  excludedIds: ReadonlySet<string>;
+  excludedIds: ReadonlySet<number>;
   isRosterReadOnly: boolean;
   /** 명단은 「편집」을 눌러야 고친다. 그 버튼을 보일지(종료 반기가 아니고 아직 고치는 중이 아님). */
   canStartRosterEdit: boolean;
@@ -117,8 +117,8 @@ export interface ExistingSemesterState {
   /** ADV 팀장 입력 시작 주차로 고를 수 있는 ADV 활동 주차 번호와 지금 가리키는 날짜. */
   advEntryWeekOptions: { weekNo: number; label: string }[];
   /** 저장된 명단 줄에서 고친(아직 저장하지 않은) 구분·병행·비고. userId별. */
-  rowDrafts: ReadonlyMap<string, RosterRowDraft>;
-  handleChangeRow: (userId: string, patch: RosterRowDraft) => void;
+  rowDrafts: ReadonlyMap<number, RosterRowDraft>;
+  handleChangeRow: (userId: number, patch: RosterRowDraft) => void;
   isDirty: boolean;
   pending: Pending | null;
   handleChangeSchedule: (form: ScheduleForm) => void;
@@ -136,11 +136,11 @@ export interface ExistingSemesterState {
   /** 설정을 저장했다는 안내. 저장하면 채우고, 토스트가 닫히면 비운다. */
   saveToast: ToastMessage | null;
   closeSaveToast: () => void;
-  handleToggleExcluded: (userId: string) => void;
+  handleToggleExcluded: (userId: number) => void;
   /** 고른 사람을 명단에 넣는다. 실패하면 걸린 회원 id(failedIds)를 함께 준다. */
   handleAddMembers: (
     members: readonly MemberSummary[],
-  ) => Promise<{ isSaved: boolean; failedIds: string[] }>;
+  ) => Promise<{ isSaved: boolean; failedIds: number[] }>;
   handleSaveRoster: () => void;
 }
 
@@ -193,8 +193,8 @@ export function useExistingSemester({
   const [draftBasics, setDraftBasics] = useState<SeasonBasics | null>(null);
   // 고르는 중인 휴강 주(월요일 날짜). 기간을 바꿔도 같은 달력 주를 가리키도록 번호 대신 날짜로 둔다(ATT-04와 같다).
   const [draftVoidDates, setDraftVoidDates] = useState<readonly string[] | null>(null);
-  const [rowDrafts, setRowDrafts] = useState<ReadonlyMap<string, RosterRowDraft>>(new Map());
-  const [draftExcludedIds, setDraftExcludedIds] = useState<ReadonlySet<string>>(new Set());
+  const [rowDrafts, setRowDrafts] = useState<ReadonlyMap<number, RosterRowDraft>>(new Map());
+  const [draftExcludedIds, setDraftExcludedIds] = useState<ReadonlySet<number>>(new Set());
   const [pending, setPending] = useState<Pending | null>(null);
   // 진행 반기 명단은 평소에는 보기만 하고, 「수정」을 누른 동안만 고친다(진행 예정 반기는 늘 고친다).
   const [isRosterEditing, setIsRosterEditing] = useState(false);
@@ -544,7 +544,7 @@ export function useExistingSemester({
     handleAddMembers: async (members) => {
       // 고른 사람을 한 번에 보낸다(ATT-19). 실패하면 아무도 들어가지 않으므로 체크는 그대로 두고,
       // 걸린 회원(data.member_ids)을 돌려줘 표시한다. 걸린 회원이 없는 실패면 명단이 바뀌었을 수 있어 다시 읽는다.
-      let failedIds: string[] = [];
+      let failedIds: number[] = [];
       const isSaved = await run('roster', async () => {
         try {
           await createEnrollments(

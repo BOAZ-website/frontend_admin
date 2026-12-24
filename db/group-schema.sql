@@ -20,7 +20,7 @@ CREATE TABLE teams (
   track       TEXT NOT NULL REFERENCES tracks (code),       -- 부문
   team_name   TEXT NOT NULL,                                -- 부문 안에서만 유일
   study_name  TEXT NOT NULL,
-  leader_id   TEXT REFERENCES users (id),                   -- 스터디장·팀장
+  leader_id   INTEGER REFERENCES users (id),                -- 스터디장·팀장
   schedule    TEXT NOT NULL DEFAULT '미정',
   period      TEXT NOT NULL CHECK (period IN ('방학', '학기')),
   kind        TEXT NOT NULL DEFAULT 'GENERAL' CHECK (kind IN ('GENERAL', 'MENTORING')),
@@ -44,7 +44,7 @@ CREATE TABLE team_members (
   id         TEXT PRIMARY KEY,                              -- 출결 기록이 가리키는 멤버 ID
   team_id    TEXT    NOT NULL REFERENCES teams (id) ON DELETE CASCADE,
   member_id  TEXT REFERENCES members (id),
-  user_id    TEXT REFERENCES users (id),                    -- 기존 시드 호환용, 이후 member_id 사용
+  user_id    INTEGER REFERENCES users (id),                 -- 기존 시드 호환용, 이후 member_id 사용
   sort_order INTEGER NOT NULL DEFAULT 0,
   -- 멘멘 스터디 멘토 여부. 점수 현황 표에서 이름 칸을 노란 바탕으로 보인다. 백엔드 응답에는 아직 없는 값이다.
   is_mentor  INTEGER NOT NULL DEFAULT 0 CHECK (is_mentor IN (0, 1)),

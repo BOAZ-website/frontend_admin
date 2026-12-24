@@ -17,10 +17,10 @@ import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-// 시드: 운영진 1번 boaz_master(u_26_01, study_a 팀장), 4번 boaz_ops_1(운영지원팀), 6번 boaz_plan_1(기획팀).
-// HOST: 101 host_c(u_27_01, study_c), 102 host_adv_ana1(u_27_02, adv_t1·study_d),
-// 103 host_adv_vis1(u_28_08, adv_t4), 104 host_adv_eng1(u_28_04, adv_t7·study_b·study_e).
-// 계정이 없는 팀장: adv_t2(u_28_11) 등.
+// 시드: 운영진 1번 boaz_master(15, study_a 팀장), 4번 boaz_ops_1(운영지원팀), 6번 boaz_plan_1(기획팀).
+// HOST: 101 host_c(45, study_c), 102 host_adv_ana1(46, adv_t1·study_d),
+// 103 host_adv_vis1(78, adv_t4), 104 host_adv_eng1(74, adv_t7·study_b·study_e).
+// 계정이 없는 팀장: adv_t2(81) 등.
 const MASTER_ID = 1;
 const OPS_ID = 4;
 const PLANNER_ID = 6;
@@ -67,7 +67,7 @@ test('표: 진행 중인 그룹마다 현재 팀장과 그 계정을 주고, 계
   assert.deepEqual(rowOf('adv_t1'), {
     teamId: 'adv_t1',
     groupType: 'ADV',
-    leaderUserId: 'u_27_02',
+    leaderUserId: 46,
     account: { id: 102, username: 'host_adv_ana1', role: 'HOST' },
   });
   assert.equal(rowOf('adv_t2')?.account, null);
@@ -110,13 +110,13 @@ test('표: "HOST 계정 발급 조회" 권한이 없으면 403이다', async () 
 test('발급: 팀의 현재 팀장에게 HOST 계정이 생기고, 그 팀장이 맡은 그룹에 바로 연결된다', async () => {
   const { db, call, rowOf } = await setup();
 
-  const issued = call<{ id: number; userId: string; username: string }>('POST', '/api/v1/hosts', {
+  const issued = call<{ id: number; userId: number; username: string }>('POST', '/api/v1/hosts', {
     teamId: 'adv_t2',
     username: 'host_adv_ana2',
     password: 'boaz2026!new',
   });
 
-  assert.equal(issued.userId, 'u_28_11');
+  assert.equal(issued.userId, 81);
   assert.equal(issued.username, 'host_adv_ana2');
   assert.ok(!('password' in issued), '응답에는 비밀번호를 담지 않는다');
   assert.deepEqual(rowOf('adv_t2')?.account, {
@@ -176,7 +176,7 @@ test('발급: 진행 중이 아닌 그룹은 409 GROUP_NOT_IN_PROGRESS, 탈퇴�
     db,
     "UPDATE season_period SET end_date = date(start_date, '+1 day') WHERE period_type = 'VACATION'",
   );
-  execute(db, "UPDATE teams SET leader_id = 'u_28_05' WHERE id = 'study_b'");
+  execute(db, "UPDATE teams SET leader_id = 75 WHERE id = 'study_b'");
   expectApiError(
     () =>
       call('POST', '/api/v1/hosts', {
@@ -188,7 +188,7 @@ test('발급: 진행 중이 아닌 그룹은 409 GROUP_NOT_IN_PROGRESS, 탈퇴�
     'GROUP_NOT_IN_PROGRESS',
   );
 
-  execute(db, "UPDATE users SET club_status = 'WITHDRAWN' WHERE id = 'u_28_11'");
+  execute(db, "UPDATE users SET club_status = 'WITHDRAWN' WHERE id = 81");
   expectApiError(
     () =>
       call('POST', '/api/v1/hosts', {
@@ -220,21 +220,21 @@ test('발급: "HOST 계정 발급 CUD" 권한이 없으면 403이다', async () 
 
 test('팀장 변경: 새 팀장에게 계정이 있으면 바로 그 팀이 맡은 그룹이 된다(권한 추가 단계 없음)', async () => {
   const { db, call } = await setup();
-  // study_c 팀원 u_28_08은 adv_t4 팀장이라 host_adv_vis1(103)이 있다.
-  call('PATCH', '/api/v1/study-teams/study_c', { leaderId: 'u_28_08' });
+  // study_c 팀원 78은 adv_t4 팀장이라 host_adv_vis1(103)이 있다.
+  call('PATCH', '/api/v1/study-teams/study_c', { leaderId: 78 });
 
   assert.deepEqual(ledGroupsOf(db, 103), ['adv_t4', 'study_c']);
 });
 
 test('팀장 변경: 다른 그룹이 없는 예전 팀장의 HOST 계정은 지우고, 다른 그룹이 있으면 남긴다', async () => {
   const { db, call } = await setup();
-  call('PATCH', '/api/v1/study-teams/study_c', { leaderId: 'u_28_08' });
+  call('PATCH', '/api/v1/study-teams/study_c', { leaderId: 78 });
   assert.equal(hostExists(db, 'host_c'), false);
 
   // host_adv_eng1은 adv_t7 말고도 study_b·study_e를 맡는다.
-  const member = queryAll<{ user_id: string }>(
+  const member = queryAll<{ user_id: number }>(
     db,
-    "SELECT user_id FROM team_members WHERE team_id = 'adv_t7' AND user_id <> 'u_28_04' LIMIT 1",
+    "SELECT user_id FROM team_members WHERE team_id = 'adv_t7' AND user_id <> 74 LIMIT 1",
   )[0].user_id;
   call('PATCH', '/api/v1/adv-teams/adv_t7', { leaderId: member });
   assert.equal(hostExists(db, 'host_adv_eng1'), true);
@@ -243,7 +243,7 @@ test('팀장 변경: 다른 그룹이 없는 예전 팀장의 HOST 계정은 지
 
 test('팀장 변경: 예전 팀장이 운영진이면 계정은 남고 맡은 그룹만 빠진다', async () => {
   const { db, call } = await setup();
-  call('PATCH', '/api/v1/study-teams/study_a', { leaderId: 'u_28_01' });
+  call('PATCH', '/api/v1/study-teams/study_a', { leaderId: 71 });
 
   assert.equal(queryAll(db, 'SELECT 1 FROM admin WHERE id = ?', [MASTER_ID]).length, 1);
   assert.deepEqual(ledGroupsOf(db, MASTER_ID), []);
@@ -261,7 +261,7 @@ test('팀원 삭제로 팀장이 해제되면 다른 그룹이 없는 HOST 계�
   const { db, call } = await setup();
   const memberId = queryAll<{ id: string }>(
     db,
-    "SELECT id FROM team_members WHERE team_id = 'study_c' AND user_id = 'u_27_01'",
+    "SELECT id FROM team_members WHERE team_id = 'study_c' AND user_id = 45",
   )[0].id;
   call('DELETE', `/api/v1/study-teams/study_c/members/${memberId}`);
 
@@ -343,21 +343,20 @@ test('HOST 계정이 있는 회원에게 운영진 계정을 만들면 그 HOST 
   actAs(MASTER_ID);
 
   call('POST', '/api/v1/admin/accounts', {
-    member_id: 'u_27_02',
+    member_id: 46,
     team_name: '기획팀',
     is_leader: false,
   });
-  assert.deepEqual(
-    db.exec("SELECT role, team_name FROM admin WHERE user_id = 'u_27_02'")[0].values,
-    [['TEAM', '기획팀']],
-  );
+  assert.deepEqual(db.exec('SELECT role, team_name FROM admin WHERE user_id = 46')[0].values, [
+    ['TEAM', '기획팀'],
+  ]);
 });
 
 // ── 담당 그룹 권한 회수(설계 5.3 2단계) ─────────────────────────────
 
 // 서비스운영팀장(MASTER) 계정의 권한은 계정별로 바꿀 수 없으므로(백엔드 협의 2026-11-05),
-// 기획팀 계정(boaz_plan_1, u_26_17)을 study_a 스터디장으로 세워 담당 그룹 권한 회수를 확인한다.
-const PLANNER_USER = 'u_26_17';
+// 기획팀 계정(boaz_plan_1, 31)을 study_a 스터디장으로 세워 담당 그룹 권한 회수를 확인한다.
+const PLANNER_USER = 31;
 const OWN_STUDY_WRITE = 'ATTENDANCE_STUDY_ENTRY_OWN_GROUP_WRITE';
 
 /** MASTER로 기획팀 계정을 study_a 스터디장으로 세우고, 그 계정의 유효 권한 읽기·권한 저장 함수를 돌려준다. */
@@ -410,7 +409,7 @@ test('담당 그룹 권한 회수: 팀장이 바뀐 뒤 다른 권한을 저장�
   const { permissionsOf, save } = plannerLeadingStudyA(call, actAs);
 
   save(permissionsOf().filter((key) => key !== OWN_STUDY_WRITE));
-  call('PATCH', '/api/v1/study-teams/study_a', { leaderId: 'u_28_01' });
+  call('PATCH', '/api/v1/study-teams/study_a', { leaderId: 71 });
   save([...permissionsOf()]);
   call('PATCH', '/api/v1/study-teams/study_a', { leaderId: PLANNER_USER });
 

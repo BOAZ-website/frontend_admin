@@ -62,7 +62,7 @@ interface EventRow extends Record<string, unknown> {
 interface AttendeeRow extends Record<string, unknown> {
   id: string;
   event_id: string;
-  user_id: string | null;
+  user_id: number | null;
   is_external: number;
   name: string;
   affiliation: string;
@@ -295,9 +295,9 @@ export function persistEvents(
  * 외부 참가자, 연결이 없는 참가자, 회원 DB에 없는 userId는 연결하지 않는다.
  * 행사 명단으로 회원을 새로 만들거나 이름으로 짐작해 연결하지 않는다.
  */
-function resolveAttendeeUserId(db: Database, attendee: AttendeeRecord): string | null {
+function resolveAttendeeUserId(db: Database, attendee: AttendeeRecord): number | null {
   if (attendee.isExternal || !attendee.userId) return null;
-  const existing = queryAll<{ id: string }>(db, 'SELECT id FROM users WHERE id = ?', [
+  const existing = queryAll<{ id: number }>(db, 'SELECT id FROM users WHERE id = ?', [
     attendee.userId,
   ]);
   return existing.length > 0 ? attendee.userId : null;
@@ -311,7 +311,7 @@ function resolveAttendeeUserId(db: Database, attendee: AttendeeRecord): string |
 function lockMemberIdentity(
   db: Database,
   attendee: AttendeeRecord,
-  userId: string,
+  userId: number,
 ): AttendeeRecord {
   const member = queryAll<{ name: string; term: number; track: string | null }>(
     db,

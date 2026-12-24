@@ -57,7 +57,7 @@ async function setup() {
   /** 반기 명단에서 아직 어느 스터디에도 없는 회원 등록 id를 n개 고른다. */
   const freeEnrollments = (n: number) => {
     const selectable = new Set(listSelectableSemesterUsers(db, SEASON).map((user) => user.id));
-    return queryAll<{ id: number; member_id: string }>(
+    return queryAll<{ id: number; member_id: number }>(
       db,
       `SELECT e.id, e.member_id FROM member_enrollment e
         WHERE e.activity_season_id = ? AND e.deleted_at IS NULL
@@ -398,7 +398,7 @@ for (const status of ['PENDING', 'CONFIRMED'] as const) {
       SELECT member_id,'host_history_test','test','HOST','그룹리더','2026-07-07','2026-07-07' FROM member_enrollment WHERE id=?`,
       [leader.enrollment_id],
     );
-    const actor = queryAll<{ admin_id: number; name: string; user_id: string }>(
+    const actor = queryAll<{ admin_id: number; name: string; user_id: number }>(
       db,
       'SELECT a.id AS admin_id, u.name, u.id AS user_id FROM admin a JOIN users u ON u.id=a.user_id WHERE u.rowid=?',
       [leader.member_id],

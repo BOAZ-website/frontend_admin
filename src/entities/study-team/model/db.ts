@@ -241,7 +241,7 @@ export interface CreateAdvTeamInput {
   weekNums?: readonly number[];
   /** 팀장으로 지정한 팀원 이름. 없으면(미지정) null. */
   leaderName?: string | null;
-  leaderId?: string | null;
+  leaderId?: number | null;
   /** 팀 이름. 없으면(null·빈 값) 그 기수·부문의 다음 번호 이름(예: 분석 3팀). */
   teamName?: string | null;
 }

@@ -46,7 +46,7 @@ const TEAM_ORDER: Record<TeamDto['group'], number> = { BASE: 0, STUDY: 1, ADV: 2
 const round1 = (value: number) => Number(value.toFixed(1));
 
 interface SheetMember {
-  userId: string;
+  userId: number;
   name: string;
   term: number;
   track: string;
@@ -170,7 +170,7 @@ function scoreSheet(
     sessionWeekNums.has(week.weekNum),
   );
 
-  const members = new Map<string, SheetMember>();
+  const members = new Map<number, SheetMember>();
   teams.forEach((team) =>
     (membersByTeam.get(team.id) ?? []).forEach((member) => {
       if (!members.has(member.userId)) {
@@ -189,7 +189,7 @@ function scoreSheet(
       .map((team) => team.leaderId)
       .filter(Boolean),
   );
-  const isMemberOf = (team: TeamDto, userId: string) =>
+  const isMemberOf = (team: TeamDto, userId: number) =>
     (membersByTeam.get(team.id) ?? []).some((member) => member.userId === userId);
 
   // 엑셀 양식도 ATT-72의 반기 STUDY 소계를 쓴다. 주차별 열은 기존 출석부에서 읽는다.
@@ -200,11 +200,11 @@ function scoreSheet(
     ]),
   );
   const memberIds = new Map(
-    queryAll<{ id: string; member_id: number }>(db, 'SELECT id, rowid AS member_id FROM users').map(
+    queryAll<{ id: number; member_id: number }>(db, 'SELECT id, rowid AS member_id FROM users').map(
       (member) => [member.id, member.member_id],
     ),
   );
-  const studyScoreOf = (userId: string) => studyTotals.get(memberIds.get(userId) ?? 0) ?? 0;
+  const studyScoreOf = (userId: number) => studyTotals.get(memberIds.get(userId) ?? 0) ?? 0;
 
   const rows = [...members.values()]
     .sort((a, b) => a.term - b.term || a.name.localeCompare(b.name, 'ko'))

@@ -18,7 +18,7 @@ export interface GroupSettingsState {
   message: string;
   clearMessage: () => void;
   /** 회원(users.id)의 반기 등록 id. 명단에 없으면 null. */
-  enrollmentOf: (memberId: string | undefined) => number | null;
+  enrollmentOf: (memberId: number | undefined) => number | null;
   addMember: (enrollmentId: number) => Promise<boolean>;
   removeMember: (enrollmentId: number) => Promise<void>;
   /** 변경사항을 차례로 보낸다. 앞 응답의 version으로 다음 요청을 보낸다. */
@@ -97,8 +97,7 @@ export function useGroupSettings(
     message,
     clearMessage: () => setMessage(''),
     enrollmentOf: (memberId) =>
-      detail?.members.find((member) => String(member.member_id) === memberId)?.enrollment_id ??
-      null,
+      detail?.members.find((member) => member.member_id === memberId)?.enrollment_id ?? null,
     addMember: (enrollmentId) => run((id, version) => addGroupMember(id, enrollmentId, version)),
     saveSettings: ({ name, plannedSessions, add, remove, leader }) =>
       run(async (id, version) => {

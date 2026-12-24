@@ -232,37 +232,36 @@ test('휴강 주차를 넣으면 번호순으로 들어가고 같은 주차를 �
   assert.equal(weekDatesByActivity(VALID).BASE[2], '2027-01-11');
 });
 
-const member = (id: string, term: number, status: ClubMember['status'], name = id): ClubMember =>
+const member = (id: number, term: number, status: ClubMember['status'], name = ''): ClubMember =>
   ({ id, name, term, track: 'ANALYSIS', status }) as ClubMember;
 
 test('명단에 더할 후보: 탈동·이미 명단에 있는 사람은 빼고, 기수와 이름으로 거르며 큰 기수부터 이름순이다', () => {
   const members = [
-    member('a', 25, 'ACTIVE', '나'),
-    member('b', 27, 'ACTIVE', '가'),
-    member('c', 25, 'WITHDRAWN', '다'),
-    member('d', 25, 'ACTIVE', '가'),
-    member('e', 27, 'ACTIVE', '라'),
+    member(1, 25, 'ACTIVE', '나'),
+    member(2, 27, 'ACTIVE', '가'),
+    member(3, 25, 'WITHDRAWN', '다'),
+    member(4, 25, 'ACTIVE', '가'),
+    member(5, 27, 'ACTIVE', '라'),
   ];
   const ids = (list: ClubMember[]) => list.map((m) => m.id);
 
-  assert.deepEqual(ids(rosterCandidates(members, new Set(['e']), { term: 'ALL', query: '' })), [
-    'b',
-    'd',
-    'a',
-  ]);
-  assert.deepEqual(ids(rosterCandidates(members, new Set(), { term: 25, query: '' })), ['d', 'a']);
-  assert.deepEqual(ids(rosterCandidates(members, new Set(), { term: 'ALL', query: ' 가 ' })), [
-    'b',
-    'd',
-  ]);
+  assert.deepEqual(
+    ids(rosterCandidates(members, new Set([5]), { term: 'ALL', query: '' })),
+    [2, 4, 1],
+  );
+  assert.deepEqual(ids(rosterCandidates(members, new Set(), { term: 25, query: '' })), [4, 1]);
+  assert.deepEqual(
+    ids(rosterCandidates(members, new Set(), { term: 'ALL', query: ' 가 ' })),
+    [2, 4],
+  );
 });
 
 test('Shift로 고르면 마지막으로 누른 줄부터 지금 줄까지 지금 줄의 새 상태로 맞춘다', () => {
-  const ids = ['a', 'b', 'c', 'd'];
+  const ids = [1, 2, 3, 4];
 
-  assert.deepEqual([...withCheckedRange(new Set(['a']), ids, 0, 2)].sort(), ['a', 'b', 'c']);
-  assert.deepEqual([...withCheckedRange(new Set(['a', 'b', 'c']), ids, 2, 1)].sort(), ['a']);
-  assert.deepEqual([...withCheckedRange(new Set(), ids, null, 3)], ['d']);
+  assert.deepEqual([...withCheckedRange(new Set([1]), ids, 0, 2)].sort(), [1, 2, 3]);
+  assert.deepEqual([...withCheckedRange(new Set([1, 2, 3]), ids, 2, 1)].sort(), [1]);
+  assert.deepEqual([...withCheckedRange(new Set(), ids, null, 3)], [4]);
 });
 
 test('달력은 시작일이 든 주(월~일)를 1주차로 그 주의 BASE·ADV 트랙 요일과 스터디 월요일에 찍고, 휴강 주는 BASE·ADV만 건너뛴다', () => {

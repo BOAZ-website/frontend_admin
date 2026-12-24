@@ -17,7 +17,7 @@ export type ClubMemberRole = 'MEMBER' | 'OPERATOR';
 
 /** 동아리원 관리 화면의 한 행. 임시 DB의 users 테이블 한 행에서 읽는다(id = users.id). */
 export interface ClubMember {
-  id: string;
+  id: number;
   name: string;
   email: string;
   phone: string;

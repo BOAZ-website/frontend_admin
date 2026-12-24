@@ -35,7 +35,7 @@ export function teamInfosOf(db: Database, group: TeamGroup): StudyTeamInfo[] {
  */
 export function resolveUsers(
   db: Database,
-  userIds: readonly string[],
+  userIds: readonly number[],
   semesterCohort: number,
 ): UserProfile[] {
   const byId = new Map(
@@ -129,7 +129,7 @@ export function addMembersToTeam(
 ): string[] {
   const team = findTeam(db, teamId);
   const existingUserIds = new Set(
-    queryAll<{ user_id: string }>(db, 'SELECT user_id FROM team_members WHERE team_id = ?', [
+    queryAll<{ user_id: number }>(db, 'SELECT user_id FROM team_members WHERE team_id = ?', [
       teamId,
     ]).map((row) => row.user_id),
   );

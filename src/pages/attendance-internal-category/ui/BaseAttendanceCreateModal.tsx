@@ -39,7 +39,7 @@ interface BaseAttendanceCreateModalProps {
     track: Track,
     users: UserProfile[],
     weekDates: Record<number, string>,
-    leaderId: string | null,
+    leaderId: number | null,
     teamName: string | null,
   ) => void;
 }

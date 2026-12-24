@@ -36,7 +36,7 @@ const CALC_VERSION = 2;
 
 type Enrollment = Omit<SeasonNotScored, 'reason'> &
   Pick<SeasonScoreRow, 'parallel_track' | 'track'> & {
-    user_id: string;
+    user_id: number;
     member_status: string;
   };
 
@@ -117,7 +117,7 @@ function studyScoresOf(
     planned_sessions: number;
     period_type: SeasonStudyGroup['period_type'];
     end_date: string;
-    leader_id: string | null;
+    leader_id: number | null;
   }>(
     db,
     `
@@ -132,7 +132,7 @@ function studyScoresOf(
     [season.id],
   );
   return groups.map((group) => {
-    const members = queryAll<{ enrollment_id: number; member_id: string }>(
+    const members = queryAll<{ enrollment_id: number; member_id: number }>(
       db,
       'SELECT gm.enrollment_id, e.member_id FROM group_membership gm JOIN member_enrollment e ON e.id = gm.enrollment_id WHERE gm.group_id = ?',
       [group.group_id],
@@ -275,7 +275,7 @@ export function studyGroupScoresByUser(
   groupId: number,
   rule: ScoreRule,
   final: boolean,
-): Map<string, SeasonStudyGroup> | null {
+): Map<number, SeasonStudyGroup> | null {
   const season = seasonOf(db, seasonId);
   const group = studyScoresOf(db, season, 'SEASON', rule, final).find((item) =>
     [...item.groupsByEnrollment.values()].some((score) => score.group_id === groupId),
@@ -326,7 +326,7 @@ function calculate(
       sessions: loadSessions(db, team.id).filter((session) => !period || session.period === period),
     }));
   const events = queryAll<{
-    user_id: string;
+    user_id: number;
     status: AttendanceStatus;
     second_status: AttendanceStatus | null;
     attendance_format: string;

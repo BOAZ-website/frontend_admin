@@ -25,7 +25,7 @@ const SELECT_CLUB_MEMBERS = `
     FROM users
    WHERE deleted_at IS NULL`;
 
-export function findClubMember(db: Database, id: string): ClubMember | undefined {
+export function findClubMember(db: Database, id: number): ClubMember | undefined {
   return queryAll<ClubMember & Record<string, unknown>>(db, `${SELECT_CLUB_MEMBERS} AND id = ?`, [
     id,
   ])[0];
@@ -45,7 +45,7 @@ export function sameNameMembers(
 }
 
 /** 회원의 지금 동명이인 구분값. 없는 회원이면 null이다. */
-export function nameSuffixOf(db: Database, memberId: string): string | null {
+export function nameSuffixOf(db: Database, memberId: number): string | null {
   return (
     queryAll<{ name_suffix: string | null }>(db, 'SELECT name_suffix FROM users WHERE id = ?', [
       memberId,
@@ -54,7 +54,7 @@ export function nameSuffixOf(db: Database, memberId: string): string | null {
 }
 
 /** 구분값을 저장한다. 구분값이 없던 동명이인에게 새로 붙이면 그 회원의 version도 올린다(백엔드와 같은 트랜잭션). */
-export function saveNameSuffix(db: Database, memberId: string, result: NameSuffixResult): void {
+export function saveNameSuffix(db: Database, memberId: number, result: NameSuffixResult): void {
   execute(db, 'UPDATE users SET name_suffix = ? WHERE id = ?', [result.suffix, memberId]);
   result.assign.forEach((suffix, id) =>
     execute(
@@ -66,14 +66,14 @@ export function saveNameSuffix(db: Database, memberId: string, result: NameSuffi
 }
 
 /** 운영진 명단(admin, HOST 계정 제외)에 있는 회원인지. 운영진은 운영진에서 먼저 빼야 탈동 처리할 수 있다. */
-export function isOperator(db: Database, userId: string): boolean {
+export function isOperator(db: Database, userId: number): boolean {
   return (
     queryAll(db, "SELECT 1 FROM admin WHERE user_id = ? AND role <> 'HOST'", [userId]).length > 0
   );
 }
 
 /** 탈동한 동아리원인지. 없는 회원이면 false다(없는 회원은 부르는 쪽이 따로 404로 막는다). */
-export function isWithdrawn(db: Database, userId: string): boolean {
+export function isWithdrawn(db: Database, userId: number): boolean {
   return (
     queryAll(db, "SELECT 1 FROM users WHERE id = ? AND club_status = 'WITHDRAWN'", [userId])
       .length > 0
@@ -84,7 +84,7 @@ export function isWithdrawn(db: Database, userId: string): boolean {
  * 운영진 계정을 만들거나 지울 때 동아리원 역할을 맞춘다. 운영진이면 OPERATOR, 아니면 MEMBER다.
  * 대표진인지는 회원 역할이 아니라 운영진 계정의 팀(대표진)으로 정한다.
  */
-export function syncOperatorRole(db: Database, userId: string, isOperator: boolean): void {
+export function syncOperatorRole(db: Database, userId: number, isOperator: boolean): void {
   execute(
     db,
     `UPDATE users

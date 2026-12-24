@@ -47,7 +47,7 @@ function buildEventScoreSheet(db: Database, semesterLabel: string | null): Event
     );
   }
   const tracks = new Map(
-    queryAll<{ id: string; track: string }>(db, 'SELECT id, track FROM users').map((user) => [
+    queryAll<{ id: number; track: string }>(db, 'SELECT id, track FROM users').map((user) => [
       user.id,
       user.track,
     ]),
@@ -62,11 +62,13 @@ function buildEventScoreSheet(db: Database, semesterLabel: string | null): Event
     );
   const attendeesOf = (event: AttendanceEvent) =>
     state.attendees.filter((attendee) => attendee.eventId === event.id && !attendee.isExternal);
+  // 회원 id(정수)와 참가자 id(문자열)를 한 가지 행 키로 쓴다.
+  const rowKeyOf = (attendee: AttendeeRecord) => String(attendee.userId ?? attendee.id);
   const memberOf = (attendee: AttendeeRecord) => {
     const term = attendee.term ?? null;
     const track = (attendee.userId && tracks.get(attendee.userId)) || null;
     return {
-      key: attendee.userId ?? attendee.id,
+      key: rowKeyOf(attendee),
       name: attendee.name,
       term,
       track,
@@ -100,7 +102,7 @@ function buildEventScoreSheet(db: Database, semesterLabel: string | null): Event
   >();
   generalEvents.forEach((event) => {
     attendeesOf(event).forEach((attendee) => {
-      const key = attendee.userId ?? attendee.id;
+      const key = rowKeyOf(attendee);
       const entry = generalByKey.get(key) ?? { attendee, statuses: new Map() };
       labelsOf(event).forEach((label) => {
         const status = recorded(
@@ -154,7 +156,7 @@ function buildEventScoreSheet(db: Database, semesterLabel: string | null): Event
     { attendee: AttendeeRecord; statuses: Map<string, AttendStatus> }
   >();
   const newcomerEntryOf = (attendee: AttendeeRecord) => {
-    const key = attendee.userId ?? attendee.id;
+    const key = rowKeyOf(attendee);
     const entry = newcomerByKey.get(key) ?? { attendee, statuses: new Map() };
     newcomerByKey.set(key, entry);
     return entry;

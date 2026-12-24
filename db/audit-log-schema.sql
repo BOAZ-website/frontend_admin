@@ -6,13 +6,13 @@ CREATE TABLE audit_log (
   id             INTEGER PRIMARY KEY,
   occurred_at    TEXT    NOT NULL,                 -- 'YYYY-MM-DD HH:MM:SS'
   actor_admin_id INTEGER,                          -- 수행자 운영진 계정 id(admin.id). 계정이 지워져도 남는다. HOST가 했으면 NULL
-  actor_user_id  TEXT,                             -- 수행자 회원 id(users.id). 계정이 지워져도 이름·기수·부문을 찾는다
+  actor_user_id  INTEGER,                          -- 수행자 회원 id(users.id). 계정이 지워져도 이름·기수·부문을 찾는다
   actor_role     TEXT CHECK (actor_role IN ('MASTER', 'SUPER', 'TEAM', 'HOST')), -- 기록할 때의 수행자 등급
   action         TEXT    NOT NULL,                 -- 액션 유형(src/entities/audit-log/model/types.ts의 AUDIT_ACTIONS)
   target_type    TEXT    NOT NULL,                 -- 대상 종류: ADMIN·USER·HOST·TEAM·EVENT·SCORE_RULE·SEMESTER·CONTENT·RECRUITMENT·APPLICATION
   target_ids     TEXT    NOT NULL DEFAULT '[]',    -- 대상 id 목록(JSON 배열)
   api_method     TEXT,                             -- 호출한 API의 메서드(POST·PUT·PATCH·DELETE). API 연결 전 예시 기록은 NULL
-  api_path       TEXT,                             -- 호출한 API의 경로(예: /api/v1/club-members/u_28_01)
+  api_path       TEXT,                             -- 호출한 API의 경로(예: /api/v1/club-members/71)
   detail         TEXT,                             -- 부가 정보(JSON). 보낸 값(request, 개인정보 값은 가림)·바뀌기 전후(changes)·이름(label)
   ip             TEXT
 );

@@ -337,7 +337,7 @@ export async function fetchEnrollments(seasonId: number): Promise<RosterEntryDto
  */
 export async function createEnrollments(
   seasonId: number,
-  members: readonly { memberId: string; seasonRole: SeasonRoleValue }[],
+  members: readonly { memberId: number; seasonRole: SeasonRoleValue }[],
 ): Promise<void> {
   await api.post(`${BASE}/seasons/${seasonId}/enrollments`, {
     enrollments: members.map(({ memberId, seasonRole }) => ({
@@ -348,10 +348,10 @@ export async function createEnrollments(
 }
 
 /** ATT-19 실패 응답에서 걸린 회원 id를 읽는다. 회원 때문이 아닌 실패면 빈 배열. */
-export function enrollmentErrorMemberIds(error: unknown): string[] {
+export function enrollmentErrorMemberIds(error: unknown): number[] {
   if (!(error instanceof ApiError)) return [];
   const ids = (error.data as { member_ids?: unknown } | null)?.member_ids;
-  return Array.isArray(ids) ? ids.map(String) : [];
+  return Array.isArray(ids) ? ids.filter((id): id is number => typeof id === 'number') : [];
 }
 
 /**

@@ -106,7 +106,7 @@ export interface RosterEntryDto {
   /** 명단 등록 id·버전(ATT-18). 화면에서 더했지만 아직 저장하지 않은 사람은 없다. */
   enrollmentId?: number;
   version?: number;
-  userId: string;
+  userId: number;
   name: string;
   term: number;
   track: Track;

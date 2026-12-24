@@ -286,7 +286,7 @@ interface TeamRow extends Record<string, unknown> {
   study_name: string;
   kind: StudyKind;
   period: StudyPeriod;
-  leader_id: string | null;
+  leader_id: number | null;
   leader_name: string | null;
   schedule: string;
   description: string;
