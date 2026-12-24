@@ -1412,6 +1412,13 @@ export const seasonRoutes: MockRoute[] = [
       if (hasAttendance(db, enrollment.activity_season_id, enrollment.member_id)) {
         throw conflict('ENROLLMENT_IN_USE', '출결 기록이 있어 명단에서 뺄 수 없습니다.');
       }
+      // 물러난 그룹장도 이력 행이 이 등록을 가리키므로 막는다(ATT-22).
+      if (
+        queryAll(db, 'SELECT 1 FROM admin_group_leader WHERE enrollment_id = ?', [enrollment.id])
+          .length > 0
+      ) {
+        throw conflict('ENROLLMENT_IN_USE', '그룹장 이력이 있어 명단에서 뺄 수 없습니다.');
+      }
       execute(
         db,
         `DELETE FROM team_members WHERE user_id = ?

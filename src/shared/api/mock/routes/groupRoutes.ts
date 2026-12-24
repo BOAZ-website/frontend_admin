@@ -685,6 +685,11 @@ export const groupRoutes: MockRoute[] = [
       const memberId = memberIdOfEnrollment(db, enrollmentIdOf(input), group.semester_cohort);
       const member = membersOf(db, group).find((item) => item.member_id === memberId);
       if (!member) throw invalid('이 그룹의 구성원이 아닙니다.');
+      if (group.leader_id === memberId)
+        throw conflict(
+          'GROUP_LEADER_NOT_REMOVABLE',
+          '그룹장은 해제할 수 없습니다. 그룹장을 먼저 바꿔 주세요.',
+        );
       if (hasPendingSubmission(db, studyGroupIdOf(group) ?? 0, member.enrollment_id ?? undefined))
         throw conflict(
           'GROUP_HAS_PENDING_SUBMISSIONS',
@@ -744,6 +749,8 @@ export const groupRoutes: MockRoute[] = [
           version: group.version,
         });
       }
+      if (!membersOf(db, group).some((item) => item.member_id === memberId))
+        throw invalid('그룹장은 이 그룹의 구성원 중에서 골라 주세요.');
       const groupId = studyGroupIdOf(group);
       if (groupId !== undefined) assignStudyLeader(db, groupId, enrollmentId);
       else execute(db, 'UPDATE teams SET leader_id = ? WHERE id = ?', [memberId, group.id]);

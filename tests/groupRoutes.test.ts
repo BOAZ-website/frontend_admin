@@ -352,23 +352,6 @@ test('ATT-24·25: ADV 읽기만 있으면 스터디를 목록에서 빼고 스�
   expectApiError(() => call('GET', `${BASE}/groups/${study.id}`), 403, 'ACCESS_DENIED');
 });
 
-test('ATT-26·30·31: 그룹장은 구성원이 아니어도 된다(명세대로 해제와 지정을 막지 않는다)', async () => {
-  const { data, createStudy, freeEnrollments } = await setup();
-  const study = createStudy();
-  const leader = study.members.find((m) => m.member_id === study.leader?.member_id) as Member;
-  // 막히면 ApiError를 던져 테스트가 실패한다.
-  data('DELETE', `${BASE}/groups/${study.id}/memberships`, {
-    enrollment_id: leader.enrollment_id,
-    version: 0,
-  });
-  const outsider = freeEnrollments(10).find(
-    (id) => !study.members.some((m) => m.enrollment_id === id),
-  );
-  data('PUT', `${BASE}/groups/${study.id}/leader`, { enrollment_id: outsider, version: 1 });
-  const detail = data<{ members: Member[] }>('GET', `${BASE}/groups/${study.id}`);
-  assert.ok(!detail.members.some((m) => m.enrollment_id === outsider));
-});
-
 for (const status of ['PENDING', 'CONFIRMED'] as const) {
   test(`ATT-31/44: ${status} 제출 이력이 있는 HOST를 바꿔도 당시 계정과 이름이 남는다`, async (context) => {
     context.mock.timers.enable({ apis: ['Date'], now: new Date('2026-07-07T12:00:00+09:00') });
@@ -619,5 +602,73 @@ test('그룹장 이력: 바꾸거나 지우면 행을 남기고 revoked_at을 �
   assert.deepEqual(
     history().map((row) => row.current),
     [0, 0],
+  );
+});
+
+test('ATT-30: 현재 그룹장은 구성원에서 해제할 수 없고(409), 그룹장을 바꾼 뒤에는 해제된다', async () => {
+  const { call, data, createStudy } = await setup();
+  const study = createStudy();
+  const leader = study.members.find((m) => m.member_id === study.leader?.member_id) as Member;
+  const other = study.members.find((m) => m.member_id !== leader.member_id) as Member;
+  const path = `${BASE}/groups/${study.id}/memberships`;
+  expectApiError(
+    () => call('DELETE', path, { enrollment_id: leader.enrollment_id, version: study.version }),
+    409,
+    'GROUP_LEADER_NOT_REMOVABLE',
+  );
+  const changed = data<{ version: number }>('PUT', `${BASE}/groups/${study.id}/leader`, {
+    enrollment_id: other.enrollment_id,
+    version: study.version,
+  });
+  call('DELETE', path, { enrollment_id: leader.enrollment_id, version: changed.version });
+  const detail = data<Detail>('GET', `${BASE}/groups/${study.id}`);
+  assert.ok(!detail.members.some((m) => m.member_id === leader.member_id));
+});
+
+test('ATT-31: 구성원이 아닌 회원은 그룹장으로 지정할 수 없다(400)', async () => {
+  const { call, data, createStudy, freeEnrollments } = await setup();
+  const study = createStudy();
+  const outsider = freeEnrollments(10).find(
+    (id) => !study.members.some((m) => m.enrollment_id === id),
+  );
+  expectApiError(
+    () =>
+      call('PUT', `${BASE}/groups/${study.id}/leader`, {
+        enrollment_id: outsider,
+        version: study.version,
+      }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+  const detail = data<Detail>('GET', `${BASE}/groups/${study.id}`);
+  assert.equal(detail.leader?.member_id, study.leader?.member_id);
+});
+
+test('ATT-22: 그룹장 이력(현재, 과거)이 있는 회원은 명단에서 뺄 수 없다(409 ENROLLMENT_IN_USE)', async () => {
+  const { db, call, data, createStudy } = await setup();
+  const study = createStudy();
+  const leader = study.members.find((m) => m.member_id === study.leader?.member_id) as Member;
+  const other = study.members.find((m) => m.member_id !== leader.member_id) as Member;
+  const cancel = (enrollmentId: number) =>
+    call('DELETE', `${BASE}/enrollments/${enrollmentId}`, {
+      version: queryAll<{ version: number }>(
+        db,
+        'SELECT version FROM member_enrollment WHERE id = ?',
+        [enrollmentId],
+      )[0].version,
+    });
+  expectApiError(() => cancel(leader.enrollment_id), 409, 'ENROLLMENT_IN_USE');
+  data('PUT', `${BASE}/groups/${study.id}/leader`, {
+    enrollment_id: other.enrollment_id,
+    version: study.version,
+  });
+  // 물러난 그룹장도 이력이 남아 뺄 수 없다.
+  expectApiError(() => cancel(leader.enrollment_id), 409, 'ENROLLMENT_IN_USE');
+  assert.equal(
+    queryAll(db, 'SELECT 1 FROM group_membership WHERE group_id = ? AND enrollment_id = ?', [
+      study.id,
+      leader.enrollment_id,
+    ]).length,
+    1,
   );
 });
