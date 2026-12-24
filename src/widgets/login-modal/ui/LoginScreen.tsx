@@ -42,7 +42,7 @@ export function LoginScreen({ onLoginSuccess, notice }: LoginScreenProps) {
             className="rounded-md border border-slate-200 bg-white px-6 py-8"
           >
             {notice && (
-              <p role="status" className="mb-4 text-xs leading-5 text-slate-600">
+              <p role="status" className="mb-4 text-xs leading-5 break-keep text-slate-600">
                 {notice}
               </p>
             )}
