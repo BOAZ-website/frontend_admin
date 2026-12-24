@@ -272,7 +272,7 @@ const CATEGORY_CONFIG: Record<
     badgeBg: '#f8fafc',
     badgeBorder: '#e2e8f0',
     teamLabel: '스터디 팀',
-    // 스터디 팀·명단은 임시 DB(db/seed.sql)에서 내려받은 값으로 채운다.
+    // 스터디 팀·명단은 임시 DB(db/group-seed.sql)에서 내려받은 값으로 채운다.
     teams: [],
     initialAttendees: [],
   },

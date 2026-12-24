@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -8,11 +7,9 @@ import type { AttendanceEvent, AttendeeRecord } from '../src/entities/event/mode
 import { createDatabase } from '../src/shared/db/createDatabase';
 import { createRouter } from '../src/shared/api/mock/router';
 import { eventRoutes } from '../src/shared/api/mock/routes/eventRoutes';
+import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 // 유저 DB + 행사 DB(앱과 같은 순서로 함께 올린다)
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-const schema = `${read('schema.sql')}\n${read('event-schema.sql')}`;
-const seed = `${read('seed.sql')}\n${read('event-seed.sql')}`;
 
 async function setup() {
   const SQL = await initSqlJs();

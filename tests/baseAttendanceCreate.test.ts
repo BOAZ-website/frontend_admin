@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -17,9 +16,7 @@ import {
 } from '../src/entities/study-team/model/db';
 import type { UserProfile } from '../src/entities/user/model/types';
 import { createDatabase } from '../src/shared/db/createDatabase';
-
-const schema = readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8');
-const seed = readFileSync(new URL('../db/seed.sql', import.meta.url), 'utf8');
+import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 async function freshDb() {
   const SQL = await initSqlJs();

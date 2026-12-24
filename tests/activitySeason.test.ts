@@ -2,18 +2,16 @@
  * 반기 표(activity_season)와 옛 화면용 호환 뷰(cohorts, semester_member_terms), 반기 확정 자동 명단(ATT-82) seed 검사.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
-
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
+import { schemaSql, seedSql } from './dbSql';
 
 async function openDb() {
   const SQL = await initSqlJs();
   const db = new SQL.Database();
-  db.exec(read('schema.sql'));
-  db.exec(read('seed.sql'));
+  db.exec(schemaSql);
+  db.exec(seedSql);
   return db;
 }
 

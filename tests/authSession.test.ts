@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -10,11 +9,9 @@ import { recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
+import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 // 2026-10-22 "시스템 및 계정 정리 계약"의 로그인·세션·역할 동기화·부문 순서·감사 로그 필터 시험.
-
-const schema = readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8');
-const seed = readFileSync(new URL('../db/seed.sql', import.meta.url), 'utf8');
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 

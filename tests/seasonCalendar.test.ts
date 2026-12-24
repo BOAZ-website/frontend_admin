@@ -3,7 +3,6 @@
  * 화면과 같은 길: 반기 확정(ATT-03) → 상세(ATT-02)·주차(ATT-08) → formFromSchedule → calendarMarksOf → activityRowsOf.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { getHolidayPreset } from '@hyunbinseo/holidays-kr';
@@ -31,8 +30,8 @@ import {
   commonWeeksOfForm,
   formFromSchedule,
 } from '../src/pages/system-semesters/model/scheduleForm';
+import { schemaSql, seedSql } from './dbSql';
 
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
 const BASE = '/api/v1/admin/attendance';
 const KEY_OF: Record<SemesterActivity, keyof SeasonWeek['activity_week_nos']> = {
   BASE: 'base',
@@ -102,11 +101,7 @@ function requestOf(year: number, half: 'H1' | 'H2', n: number): CreateSeasonRequ
 
 async function setup() {
   const SQL = await initSqlJs();
-  const db = createDatabase(
-    SQL,
-    `${read('schema.sql')}\n${read('event-schema.sql')}`,
-    `${read('seed.sql')}\n${read('event-seed.sql')}`,
-  );
+  const db = createDatabase(SQL, schemaSql, seedSql);
   const router = createRouter(MOCK_ROUTES, { aroundWrite: recordWrite });
   router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   const data = <T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown) =>

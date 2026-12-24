@@ -4,7 +4,6 @@
  * 기준 날짜는 Date를 고정해 옮긴다(종료 가능 여부·제출 가능 주차가 오늘 날짜를 따른다).
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test, { after, before, mock } from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -17,10 +16,7 @@ import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
 import { exportSnapshot, restoreSnapshot } from '../src/shared/db/devSnapshot';
-
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-const schema = `${read('schema.sql')}\n${read('event-schema.sql')}`;
-const seed = `${read('seed.sql')}\n${read('event-seed.sql')}`;
+import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 const BASE = '/api/v1/admin/attendance';
 const PREV = 27; // 시드의 26-2(진행 중)

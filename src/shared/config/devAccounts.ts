@@ -3,9 +3,9 @@
  * 임시 API와 임시 DB의 초기 데이터는 배포 빌드에서 빠진다.
  *
  * shortcut: 임시 API의 시드 계정에 기대는 개발 편의 기능이다. 실제 로그인 연동(PLT-SESSION) 뒤 이 파일과
- * db/seed-dev.sql을 지운다. 가져다 쓰는 곳은 `grep -rn "config/devAccounts" src`로 찾는다.
+ * 개발용 시드(db/*-seed-dev.sql)를 지운다. 가져다 쓰는 곳은 `grep -rn "config/devAccounts" src`로 찾는다.
  *
- * 테스트계정 boaz_dev_all(db/seed-dev.sql)은 서비스운영팀장(MASTER) 권한에 다른 부문 서류 평가·최종 합불 변경 권한을 더한 계정이라
+ * 테스트계정 boaz_dev_all(db/admin-seed-dev.sql)은 서비스운영팀장(MASTER) 권한에 다른 부문 서류 평가·최종 합불 변경 권한을 더한 계정이라
  * 권한 표보다 권한이 넓다. 화면의 권한 판단을 막지 않고 모든 기능을 둘러보는 데 쓴다.
  */
 

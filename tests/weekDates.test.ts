@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -7,9 +6,7 @@ import initSqlJs from 'sql.js';
 import { loadWeekDates, persistWeekDates } from '../src/entities/cohort/api/cohortRepository';
 import { createDatabase } from '../src/shared/db/createDatabase';
 import { formatDateInput, isValidIsoDate } from '../src/shared/lib/date';
-
-const schema = readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8');
-const seed = readFileSync(new URL('../db/seed.sql', import.meta.url), 'utf8');
+import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 async function freshDb() {
   const SQL = await initSqlJs();

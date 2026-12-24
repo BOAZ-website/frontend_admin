@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -8,15 +7,10 @@ import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { ApiError, createRouter } from '../src/shared/api/mock/router';
 import { syncStudyStorage } from '../src/shared/api/mock/studyStorage';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
-
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
+import { schemaSql, seedSql } from './dbSql';
 
 test('ATT-48/49/50 읽기와 직접 입력은 동일한 회차·출석부를 사용한다', async () => {
-  const db = createDatabase(
-    await initSqlJs(),
-    `${read('schema.sql')}\n${read('event-schema.sql')}`,
-    `${read('seed.sql')}\n${read('event-seed.sql')}`,
-  );
+  const db = createDatabase(await initSqlJs(), schemaSql, seedSql);
   const dispatch = createRouter(MOCK_ROUTES).dispatch;
   dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   syncStudyStorage(db);
@@ -67,11 +61,7 @@ test('ATT-48/49/50 읽기와 직접 입력은 동일한 회차·출석부를 사
 });
 
 test('ATT-67/70/71/43–46 HOST 제출은 승인 전까지 공식 출결을 만들지 않는다', async (context) => {
-  const db = createDatabase(
-    await initSqlJs(),
-    `${read('schema.sql')}\n${read('event-schema.sql')}`,
-    `${read('seed.sql')}\n${read('event-seed.sql')}`,
-  );
+  const db = createDatabase(await initSqlJs(), schemaSql, seedSql);
   syncStudyStorage(db);
   const dispatch = createRouter(MOCK_ROUTES).dispatch;
   const group = queryAll<{
@@ -245,11 +235,7 @@ test('ATT-67/70/71/43–46 HOST 제출은 승인 전까지 공식 출결을 만�
 });
 
 test('직접 입력한 스터디 출석은 예전 팀별 점수 API(study-scores)에도 반영된다', async () => {
-  const db = createDatabase(
-    await initSqlJs(),
-    `${read('schema.sql')}\n${read('event-schema.sql')}`,
-    `${read('seed.sql')}\n${read('event-seed.sql')}`,
-  );
+  const db = createDatabase(await initSqlJs(), schemaSql, seedSql);
   const dispatch = createRouter(MOCK_ROUTES).dispatch;
   dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   syncStudyStorage(db);
@@ -309,11 +295,7 @@ test('직접 입력한 스터디 출석은 예전 팀별 점수 API(study-scores
 });
 
 test('ATT-70/71 운영 기간이 끝난 방학 스터디는 HOST가 조회만 하고 제출하면 403이다', async (context) => {
-  const db = createDatabase(
-    await initSqlJs(),
-    `${read('schema.sql')}\n${read('event-schema.sql')}`,
-    `${read('seed.sql')}\n${read('event-seed.sql')}`,
-  );
+  const db = createDatabase(await initSqlJs(), schemaSql, seedSql);
   syncStudyStorage(db);
   const dispatch = createRouter(MOCK_ROUTES).dispatch;
   const studyOf = (periodType: string) =>
@@ -398,11 +380,7 @@ test('ATT-70/71 운영 기간이 끝난 방학 스터디는 HOST가 조회만 �
 });
 
 test('ATT-50 정정 사유는 글자 5자 이상 200자 이하만 받고, 진행일 변경 사유도 같다', async () => {
-  const db = createDatabase(
-    await initSqlJs(),
-    `${read('schema.sql')}\n${read('event-schema.sql')}`,
-    `${read('seed.sql')}\n${read('event-seed.sql')}`,
-  );
+  const db = createDatabase(await initSqlJs(), schemaSql, seedSql);
   const dispatch = createRouter(MOCK_ROUTES).dispatch;
   dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   syncStudyStorage(db);

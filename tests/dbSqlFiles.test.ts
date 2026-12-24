@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import test from 'node:test';
+
+import initSqlJs from 'sql.js';
+import type { Database } from 'sql.js';
+
+import { createDatabase } from '../src/shared/db/createDatabase';
+import { DEV_SEED_FILES, SCHEMA_FILES, SEED_FILES } from '../src/shared/db/sqlFiles';
+import { devSeedSql, schemaSql, seedSql } from './dbSql';
+
+// 영역별 SQL 파일(db/)을 sqlFiles.ts의 순서로 읽어 만든 DB가 파일을 나누기 전(#368)과 같은지 본다.
+// 시드를 일부러 바꿨으면 아래 행 수를 함께 고친다. 파일 순서만 바꿨는데 숫자가 달라지면 순서가 틀린 것이다.
+
+const count = (db: Database, table: string) =>
+  db.exec(`SELECT COUNT(*) FROM ${table}`)[0].values[0][0];
+
+const countsOf = (db: Database, tables: string[]) =>
+  Object.fromEntries(tables.map((table) => [table, count(db, table)]));
+
+const TABLES = [
+  'activity_season',
+  'season_week',
+  'users',
+  'members',
+  'member_enrollment',
+  'score_rules',
+  'teams',
+  'team_members',
+  'admin',
+  'admin_group_leader',
+  'attendance_sessions',
+  'attendance_records',
+  'recruitment',
+  'archive',
+  'audit_log',
+  'events',
+  'event_attendees',
+];
+
+// 나누기 전 원본(schema.sql, seed.sql, seed-dev.sql)으로 만든 DB에서 잰 값이다.
+const EXPECTED_OBJECTS = [
+  ['index', 68],
+  ['table', 45],
+  ['trigger', 9],
+  ['view', 5],
+];
+const EXPECTED_SEED = {
+  activity_season: 2,
+  season_week: 48,
+  users: 97,
+  members: 79,
+  member_enrollment: 86,
+  score_rules: 2,
+  teams: 24,
+  team_members: 97,
+  admin: 45,
+  admin_group_leader: 10,
+  attendance_sessions: 192,
+  attendance_records: 936,
+  recruitment: 3,
+  archive: 13,
+  audit_log: 28,
+  events: 3,
+  event_attendees: 21,
+};
+const EXPECTED_DEV = {
+  ...EXPECTED_SEED,
+  activity_season: 4,
+  season_week: 92,
+  users: 192,
+  members: 173,
+  member_enrollment: 252,
+  score_rules: 4,
+  teams: 57,
+  team_members: 240,
+  admin: 46,
+  admin_group_leader: 23,
+  attendance_sessions: 376,
+  attendance_records: 2293,
+};
+const EXPECTED_DEV_RULE_SETS = [
+  [25, 4],
+  [26, 2],
+  [27, 1],
+  [28, 3],
+];
+
+test('db/의 모든 SQL 파일이 읽는 목록(sqlFiles.ts)에 한 번씩 들어 있다', () => {
+  const listed = [...SCHEMA_FILES, ...SEED_FILES, ...DEV_SEED_FILES];
+  const onDisk = readdirSync(new URL('../db/', import.meta.url)).filter((name) =>
+    name.endsWith('.sql'),
+  );
+  assert.deepEqual([...listed].sort(), onDisk.sort());
+});
+
+test('기본 시드로 만든 DB의 표 개수와 주요 표 행 수가 기대값과 같다', async () => {
+  const SQL = await initSqlJs();
+  const db = createDatabase(SQL, schemaSql, seedSql);
+
+  assert.deepEqual(
+    db.exec('SELECT type, COUNT(*) FROM sqlite_master GROUP BY type ORDER BY type')[0].values,
+    EXPECTED_OBJECTS,
+  );
+  assert.deepEqual(countsOf(db, TABLES), EXPECTED_SEED);
+  assert.deepEqual(db.exec('PRAGMA foreign_key_check'), []);
+});
+
+test('개발용 시드를 더한 DB의 주요 표 행 수가 기대값과 같다', async () => {
+  const SQL = await initSqlJs();
+  const db = createDatabase(SQL, schemaSql, seedSql);
+  db.run(devSeedSql);
+
+  assert.deepEqual(countsOf(db, TABLES), EXPECTED_DEV);
+  assert.deepEqual(db.exec('PRAGMA foreign_key_check'), []);
+  // 반기의 점수 규칙 버전과 맡은 그룹은 앞 파일이 넣은 행의 번호로 정해지므로, 순서가 바뀌면 여기서 어긋난다.
+  assert.deepEqual(
+    db.exec('SELECT id, score_rule_set_id FROM activity_season ORDER BY id')[0].values,
+    EXPECTED_DEV_RULE_SETS,
+  );
+});

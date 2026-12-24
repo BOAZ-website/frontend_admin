@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -13,9 +12,7 @@ import { ApiError } from '../src/shared/api/apiError';
 import { createRouter, type MockRoute } from '../src/shared/api/mock/router';
 import { filesOfBody } from '../src/pages/system-audit/model/bodyFiles';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
-
-const schema = readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8');
-const seed = readFileSync(new URL('../db/seed.sql', import.meta.url), 'utf8');
+import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 async function setup() {
   const SQL = await initSqlJs();
@@ -442,14 +439,8 @@ test('응답 항목에는 지운 필드(targets·detailItems·attachments)가 �
 // ── requestBody: 기록에 남긴 보낸 값(2026-10-22 감사 로그 API Body 계약) ──
 
 test('배열 본문(행사 참가자 명단)은 명단을 복제하지 않고 인원 수와 ID 목록만 남긴다', async () => {
-  // 행사 참가자는 행사 DB에 있다. 이 시험만 유저 DB와 행사 DB를 함께 올린다(앱과 같은 순서).
-  const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
   const SQL = await initSqlJs();
-  const db = createDatabase(
-    SQL,
-    `${schema}\n${read('event-schema.sql')}`,
-    `${seed}\n${read('event-seed.sql')}`,
-  );
+  const db = createDatabase(SQL, schema, seed);
   const router = createRouter(MOCK_ROUTES, { aroundWrite: recordWrite });
   const call = <T>(method: 'GET' | 'PUT', path: string, body?: unknown) =>
     router.dispatch(db, method, path, body) as T;

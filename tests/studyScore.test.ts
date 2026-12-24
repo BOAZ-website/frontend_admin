@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -27,6 +26,7 @@ import {
   studyScoreSummary,
 } from '../src/shared/api/mock/routes/studyScoreRoutes';
 import { createDatabase } from '../src/shared/db/createDatabase';
+import { devSeedSql, schemaSql as schema, seedSql as seed } from './dbSql';
 
 // ───────── 판정 함수 ─────────
 
@@ -96,10 +96,6 @@ test('판정 점수: 개근 +3(이수 점수를 더하지 않음), 이수 +1, �
 });
 
 // ───────── 라우트 ─────────
-
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-const schema = `${read('schema.sql')}\n${read('event-schema.sql')}`;
-const seed = `${read('seed.sql')}\n${read('event-seed.sql')}`;
 
 /** 26-1(종료)과 26-2(진행 중)에 시험용 스터디·회원·출결을 넣는다. */
 const fixture = `
@@ -223,7 +219,7 @@ test('반기가 진행 중이어도 스터디 운영 기간이 끝나면 판정�
 test('개발 시드의 26-1 스터디 예시를 운영 기준으로 계산한다', async () => {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schema, seed);
-  db.run(read('seed-dev.sql'));
+  db.run(devSeedSql);
   const { rows } = createRouter(studyScoreRoutes).dispatch(
     db,
     'GET',
@@ -241,7 +237,7 @@ test('개발 시드의 26-1 스터디 예시를 운영 기준으로 계산한다
 test('팀별 점수 API의 스터디 점수는 점수 현황의 같은 스터디 점수와 같다', async () => {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schema, seed);
-  db.run(read('seed-dev.sql'));
+  db.run(devSeedSql);
   const summary = createRouter(studyScoreRoutes).dispatch(
     db,
     'GET',
