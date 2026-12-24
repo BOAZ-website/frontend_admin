@@ -101,6 +101,7 @@ import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
 import { useStudySheet } from '../model/useStudySheet';
 import { buildStudyAttendance, buildStudyView } from '../model/studyView';
 import { buildBaseTrackTeams } from '../model/baseAttendanceCreate';
+import { BLANK_CELL, type CsvCell } from '@/shared/lib/csv';
 import { buildAttendanceCsv } from '../model/attendanceCsv';
 import { CATEGORY_TITLES } from '../model/categoryTitles';
 import { AttendancePeriodTabs } from './AttendancePeriodTabs';
@@ -398,6 +399,10 @@ const EXPORT_ATTEND_STATUS_CODE: Record<AttendStatus, string> = {
   unmarked: '-',
 };
 
+/** 출결 코드 칸. 기록이 없으면 화면과 같이 `-`를 적는다(수식 방지 대상 아님). */
+const statusCodeCell = (status: AttendStatus): CsvCell =>
+  status === 'unmarked' ? BLANK_CELL : EXPORT_ATTEND_STATUS_CODE[status] || BLANK_CELL;
+
 const EXPORT_ATTEND_STATUS_STYLE: Record<AttendStatus, string> = {
   present: 'text-[#4b4d52] font-normal',
   late: 'text-[#4b4d52] font-normal',
@@ -434,7 +439,7 @@ interface ModalColItem {
   label: string;
   subLabel?: string;
   renderCell: (row: any) => React.ReactNode;
-  exportValue: (row: any) => string;
+  exportValue: (row: any) => CsvCell;
 }
 
 const DEFAULT_EXPORT_COLUMNS: ExportColumnConfig[] = [
@@ -2312,7 +2317,7 @@ export function InternalCategoryAttendancePage({
               },
               exportValue: (row: any) => {
                 const st: AttendStatus = row?.weekData?.[w.weekNum]?.status || 'unmarked';
-                return EXPORT_ATTEND_STATUS_CODE[st] || '-';
+                return statusCodeCell(st);
               },
             };
           }),
@@ -2358,7 +2363,7 @@ export function InternalCategoryAttendancePage({
                     const isLeader =
                       apiScoreOf(row.teamId, row.id.split(':')[0], row.studyTypeLabel ?? undefined)
                         ?.isLeader ?? false;
-                    return isLeader ? '1' : '-';
+                    return isLeader ? '1' : BLANK_CELL;
                   },
                 },
                 {
@@ -2382,7 +2387,7 @@ export function InternalCategoryAttendancePage({
                     );
                   },
                   exportValue: (row: (typeof displayedStudyTeamRows)[number]) =>
-                    row.hasAllStudyRounds ? String(row.totalScore) : '',
+                    row.hasAllStudyRounds ? row.totalScore : '',
                 },
               ]),
         ];
@@ -2449,9 +2454,9 @@ export function InternalCategoryAttendancePage({
             exportValue: (row: any) => {
               const isMember = row?.teamId === team.id;
               if (!isMember) {
-                return '-';
+                return BLANK_CELL;
               }
-              return String(row?.totalScore ?? 0);
+              return row?.totalScore ?? 0;
             },
           })),
           {
@@ -2473,7 +2478,7 @@ export function InternalCategoryAttendancePage({
                 </span>
               );
             },
-            exportValue: (row) => String(row?.totalScore ?? 0),
+            exportValue: (row) => row?.totalScore ?? 0,
           },
         ];
         return {
@@ -2531,7 +2536,7 @@ export function InternalCategoryAttendancePage({
             },
             exportValue: (row: any) => {
               const st: AttendStatus = row?.weekData?.[w.weekNum]?.status || 'unmarked';
-              return EXPORT_ATTEND_STATUS_CODE[st] || '-';
+              return statusCodeCell(st);
             },
           };
         }),
@@ -2541,7 +2546,7 @@ export function InternalCategoryAttendancePage({
           renderCell: (row) => (
             <span className="font-mono text-sm whitespace-nowrap">{row?.absenceCount ?? 0}</span>
           ),
-          exportValue: (row) => String(row?.absenceCount ?? 0),
+          exportValue: (row) => row?.absenceCount ?? 0,
         },
         {
           id: 'unexcusedAbsence',
@@ -2551,7 +2556,7 @@ export function InternalCategoryAttendancePage({
               {row?.unexcusedAbsenceCount ?? 0}
             </span>
           ),
-          exportValue: (row) => String(row?.unexcusedAbsenceCount ?? 0),
+          exportValue: (row) => row?.unexcusedAbsenceCount ?? 0,
         },
         {
           id: 'lateEarlyLeave',
@@ -2561,7 +2566,7 @@ export function InternalCategoryAttendancePage({
               {row?.lateEarlyLeaveCount ?? 0}
             </span>
           ),
-          exportValue: (row) => String(row?.lateEarlyLeaveCount ?? 0),
+          exportValue: (row) => row?.lateEarlyLeaveCount ?? 0,
         },
         {
           id: 'remote',
@@ -2569,7 +2574,7 @@ export function InternalCategoryAttendancePage({
           renderCell: (row) => (
             <span className="font-mono text-sm whitespace-nowrap">{row?.remoteCount ?? 0}</span>
           ),
-          exportValue: (row) => String(row?.remoteCount ?? 0),
+          exportValue: (row) => row?.remoteCount ?? 0,
         },
         {
           id: 'totalScore',
@@ -2590,7 +2595,7 @@ export function InternalCategoryAttendancePage({
               </span>
             );
           },
-          exportValue: (row) => String(row?.totalScore ?? 0),
+          exportValue: (row) => row?.totalScore ?? 0,
         },
         {
           id: 'concurrent',
@@ -2636,7 +2641,7 @@ export function InternalCategoryAttendancePage({
               {trackNameOf(row?.track, row?.term) || '-'}
             </span>
           ),
-          exportValue: (row) => trackNameOf(row?.track, row?.term) || '-',
+          exportValue: (row) => trackNameOf(row?.track, row?.term) || BLANK_CELL,
         },
         {
           id: 'name',
@@ -2665,7 +2670,7 @@ export function InternalCategoryAttendancePage({
             },
             exportValue: (row: any) => {
               const st: AttendStatus = row?.weekData?.[w.weekNum]?.status || 'unmarked';
-              return EXPORT_ATTEND_STATUS_CODE[st] || '-';
+              return statusCodeCell(st);
             },
           };
         }),
@@ -2675,7 +2680,7 @@ export function InternalCategoryAttendancePage({
           renderCell: (row) => (
             <span className="font-mono text-sm whitespace-nowrap">{row?.absenceCount ?? 0}</span>
           ),
-          exportValue: (row) => String(row?.absenceCount ?? 0),
+          exportValue: (row) => row?.absenceCount ?? 0,
         },
         {
           id: 'unexcusedAbsence',
@@ -2685,7 +2690,7 @@ export function InternalCategoryAttendancePage({
               {row?.unexcusedAbsenceCount ?? 0}
             </span>
           ),
-          exportValue: (row) => String(row?.unexcusedAbsenceCount ?? 0),
+          exportValue: (row) => row?.unexcusedAbsenceCount ?? 0,
         },
         {
           id: 'lateEarlyLeave',
@@ -2695,7 +2700,7 @@ export function InternalCategoryAttendancePage({
               {row?.lateEarlyLeaveCount ?? 0}
             </span>
           ),
-          exportValue: (row) => String(row?.lateEarlyLeaveCount ?? 0),
+          exportValue: (row) => row?.lateEarlyLeaveCount ?? 0,
         },
         {
           id: 'totalScore',
@@ -2716,7 +2721,7 @@ export function InternalCategoryAttendancePage({
               </span>
             );
           },
-          exportValue: (row) => String(row?.totalScore ?? 0),
+          exportValue: (row) => row?.totalScore ?? 0,
         },
         ...(category === 'SESSION'
           ? [

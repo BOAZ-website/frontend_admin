@@ -1,13 +1,15 @@
+import { BLANK_CELL, buildCsv } from '@/shared/lib/csv';
+
 export interface ScoreCsvRecord {
   term: number;
   trackLabel: string;
   name: string;
   sessionWeeks: readonly string[];
-  /** 지각·조퇴·결석·출석점수·스터디 점수·총 점수 순서. */
-  scores: readonly (string | number)[];
+  /** 지각·조퇴·결석·출석점수·스터디 점수·총 점수 순서. 값이 없으면 null. */
+  scores: readonly (number | null)[];
 }
 
-/** 점수 집계표 CSV 한 파일의 내용. */
+/** 점수 집계표 CSV 한 파일의 내용. 점수는 숫자 그대로, 값이 없으면 `-`를 적는다. */
 export function buildScoreCsv(weekLabels: readonly string[], records: readonly ScoreCsvRecord[]) {
   const columns = [
     '기수',
@@ -21,16 +23,14 @@ export function buildScoreCsv(weekLabels: readonly string[], records: readonly S
     '스터디 점수',
     '총 점수',
   ];
-  const rows = records.map((m) => [
-    `${m.term}기`,
-    m.trackLabel,
-    m.name,
-    ...m.sessionWeeks,
-    ...m.scores,
+  return buildCsv([
+    columns,
+    ...records.map((m) => [
+      `${m.term}기`,
+      m.trackLabel,
+      m.name,
+      ...m.sessionWeeks,
+      ...m.scores.map((score) => score ?? BLANK_CELL),
+    ]),
   ]);
-  const csvCell = (value: string | number) => {
-    if (typeof value === 'number') return String(value);
-    return `"${value.replace(/^[=+@-]/, "'$&").replace(/"/g, '""')}"`;
-  };
-  return '\uFEFF' + [columns, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
 }

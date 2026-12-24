@@ -128,7 +128,9 @@ export function ScoresPage({
         trackLabel: trackLabelOf(m.track, m.term) ?? '',
         name: m.name,
         sessionWeeks: m.sessionWeeks,
-        scores: displayScores(m, selectedSheet.group, period),
+        scores: displayScores(m, selectedSheet.group, period).map((v) =>
+          typeof v === 'number' ? v : null,
+        ),
       })),
     );
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));

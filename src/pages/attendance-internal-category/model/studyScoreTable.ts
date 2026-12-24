@@ -2,6 +2,7 @@
  * 스터디 점수 현황 표 3개(전체, 멘멘 전체, 일반 전체)의 열 구성과 줄 순서.
  * 화면 표와 CSV 내보내기가 같은 구성을 쓴다.
  */
+import { BLANK_CELL, buildCsv } from '@/shared/lib/csv';
 import type { StudyScoreGroupDto, StudyScoreRowDto } from '@/entities/attendance/model/dto';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { getTrackLabel, TRACKS } from '@/entities/track/model/track';
@@ -181,21 +182,7 @@ export function studyScoreTableCells(
   ];
 }
 
-/** 현재 인코딩(바이트 동일): 화면 글자와 같은 값. 줄 구분은 `\r\n`, 마지막 줄바꿈 없음. */
+/** 점수는 반올림한 숫자 그대로, 값이 없으면 `-`를 적는다. */
 export function buildStudyScoreCsv(cells: readonly (readonly ScoreCell[])[]): string {
-  const csv = cells
-    .map((row) =>
-      row
-        .map((cell) => {
-          const value = cell === null ? '-' : String(cell).trim();
-          const safe =
-            /^[=+@-]/.test(value) && !/^[+-]?\d+(?:\.\d+)?$/.test(value) && value !== '-'
-              ? `'${value}`
-              : value;
-          return `"${safe.replace(/"/g, '""')}"`;
-        })
-        .join(','),
-    )
-    .join('\r\n');
-  return '\uFEFF' + csv;
+  return buildCsv(cells.map((row) => row.map((cell) => cell ?? BLANK_CELL)));
 }

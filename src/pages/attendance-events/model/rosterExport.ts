@@ -1,4 +1,5 @@
 import type { AttendanceEvent, AttendeeRecord } from '@/entities/event/model/types';
+import { BLANK_CELL, buildCsv, type CsvCell } from '@/shared/lib/csv';
 import { formatPhone } from '@/shared/lib/inputFormat';
 
 import { isBaseColumnHidden } from './baseColumns';
@@ -42,7 +43,7 @@ export function buildEventRosterCsv(
         : sessions.length > 0
           ? sessions
           : ['출석 코드', '출석 상태'];
-  const statusValues = (a: AttendeeRecord): string[] =>
+  const statusValues = (a: AttendeeRecord): CsvCell[] =>
     isStatusHidden
       ? []
       : isFreeform
@@ -52,7 +53,7 @@ export function buildEventRosterCsv(
         : isConference
           ? [
               statusCodeOf(format, a.status),
-              a.secondStatus ? statusCodeOf(format, a.secondStatus) : '-',
+              a.secondStatus ? statusCodeOf(format, a.secondStatus) : BLANK_CELL,
             ]
           : sessions.length > 0
             ? sessions.map((session) => {
@@ -67,35 +68,34 @@ export function buildEventRosterCsv(
     ...statusHeaders,
     ...(isMemoColumnHidden ? [] : ['비고']),
   ];
-  const rows = evtAttendees.map((a, idx) => {
-    const extraVals = extraHeaders.map(
-      (h) =>
-        (a.customAnswers?.[h] && isTrackLabel(h)
-          ? trackFieldText(a.customAnswers[h], a.term)
-          : a.customAnswers?.[h]) ||
+  const rows = evtAttendees.map((a, idx): CsvCell[] => {
+    // 전화번호 열은 응답 값이 있어도 표시 형식(하이픈)으로 적고, 번호가 없으면 빈칸이다.
+    const extraVals = extraHeaders.map((h): CsvCell => {
+      const answer = a.customAnswers?.[h];
+      if (answer && isTrackLabel(h)) return trackFieldText(answer, a.term);
+      if (isPhoneLabel(h)) return formatPhone(answer || a.phone);
+      return (
+        answer ||
         (h.includes('소속')
           ? a.affiliation
           : h.includes('구분')
             ? a.isExternal
               ? '외부인'
               : '부원'
-            : isPhoneLabel(h)
-              ? formatPhone(a.phone)
-              : h.includes('메일')
-                ? a.email
-                : '') ||
-        '-',
-    );
+            : h.includes('메일')
+              ? a.email
+              : '') ||
+        BLANK_CELL
+      );
+    });
     return [
       idx + 1,
       a.name,
       ...extraVals,
       ...statusValues(a),
-      ...(isMemoColumnHidden ? [] : [a.memo || '-']),
-    ]
-      .map((v) => `"${String(v).replace(/"/g, '""')}"`)
-      .join(',');
+      ...(isMemoColumnHidden ? [] : [a.memo || BLANK_CELL]),
+    ];
   });
 
-  return '\uFEFF' + [headers.join(','), ...rows].join('\n');
+  return buildCsv([headers, ...rows]);
 }
