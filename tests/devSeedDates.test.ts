@@ -2,22 +2,16 @@
  * 개발 모드 시드의 날짜 옮기기(#259): 실제 날짜 기준으로 잡힌 29기 공고가 기준 날짜를 따라 "모집 중"으로 보인다.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
 
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
 import { alignSeedDatesToToday } from '../src/shared/db/devSeedDates';
-
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
+import { schemaSql, seedSql } from './dbSql';
 
 async function seededDb() {
-  return createDatabase(
-    await initSqlJs(),
-    `${read('schema.sql')}\n${read('event-schema.sql')}`,
-    `${read('seed.sql')}\n${read('event-seed.sql')}`,
-  );
+  return createDatabase(await initSqlJs(), schemaSql, seedSql);
 }
 
 const recruitment = (db: Awaited<ReturnType<typeof seededDb>>, id: number) =>

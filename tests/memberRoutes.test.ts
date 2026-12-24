@@ -1,6 +1,5 @@
 /** 회원 임시 API(MEM-01 목록, MEM-02 등록, MEM-03 수정, MEM-05 선택지, MEM-06 탈동 목록, MEM-07 한 명)와 동명이인 구분값. */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -15,12 +14,7 @@ import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { syncStudyStorage } from '../src/shared/api/mock/studyStorage';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
-
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-const schema = `${read('schema.sql')}
-${read('event-schema.sql')}`;
-const seed = `${read('seed.sql')}
-${read('event-seed.sql')}`;
+import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 async function setup() {
   const SQL = await initSqlJs();

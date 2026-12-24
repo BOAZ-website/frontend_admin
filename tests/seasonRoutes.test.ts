@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test, { after, before, mock } from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -20,17 +19,12 @@ import { recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
+import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 // 시드의 26-2 반기(학기 2026-08-31 ~ 12-13)가 아직 진행 중이라는 전제로 쓴 시험이라 기준 시각을 고정한다(#228).
 // 고정하지 않으면 학기가 끝난 뒤 실행할 때 종료 가능 여부가 바뀌어 실패한다.
 before(() => mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-01T12:00:00+09:00') }));
 after(() => mock.timers.reset());
-
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-const schema = `${read('schema.sql')}
-${read('event-schema.sql')}`;
-const seed = `${read('seed.sql')}
-${read('event-seed.sql')}`;
 
 const BASE = '/api/v1/admin/attendance';
 
@@ -631,7 +625,7 @@ test('ATT-83: 진행 예정 반기는 지울 수 있고 같은 이름으로 다�
 test('ATT-83: 점수 규칙이 term으로 가리키는 진행 예정 반기도 지우고, 점수 규칙 버전은 남긴다', async () => {
   const { data, db, create } = await setup();
   const { id } = create();
-  // 개발용 시드(seed-dev.sql)의 rule-28처럼 예정 반기를 term으로 가리키는 점수 규칙 버전.
+  // 개발용 시드(score-rule-seed-dev.sql)의 rule-28처럼 예정 반기를 term으로 가리키는 점수 규칙 버전.
   execute(
     db,
     `INSERT INTO score_rules (id, version, term, name, start_date, status, created_by)

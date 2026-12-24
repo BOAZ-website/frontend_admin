@@ -1,13 +1,13 @@
 /**
  * 시드가 DB를 만드는 실제 날짜(SQLite date('now'))를 기준으로 잡은 행을 개발용 기준 날짜(todayKst)로 옮긴다.
  * 개발 모드에서 기준 날짜를 바꿔도 "지금 모집 중" 같은 시드 상태가 그 날짜 기준으로 보이게 한다(#259).
- * db/seed.sql은 테스트가 읽으므로 고치지 않고, 개발 모드에서 시드로 새로 만들 때만 이 함수로 옮긴다.
+ * 기본 시드(db/*-seed.sql)는 테스트가 읽으므로 고치지 않고, 개발 모드에서 시드로 새로 만들 때만 이 함수로 옮긴다.
  */
 import type { Database } from 'sql.js';
 
 import { execute, queryAll } from './createDatabase';
 
-/** db/seed.sql의 29기 공고(3번). 접수 시작이 DB를 만든 날의 10일 전이다. */
+/** db/recruiting-seed.sql의 29기 공고(3번). 접수 시작이 DB를 만든 날의 10일 전이다. */
 const RELATIVE_RECRUITMENT_ID = 3;
 const RELATIVE_START_OFFSET_DAYS = -10;
 

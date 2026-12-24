@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -17,13 +17,11 @@ import { currentSemester, listSemesters, semesterWeeks } from '../src/shared/api
 import { TRACKS } from '../src/entities/track/model/track';
 import { ApiError } from '../src/shared/api/apiError';
 import { createDatabase, inTransaction, queryAll } from '../src/shared/db/createDatabase';
+import { devSeedSql, schemaSql as schema, seedSql as seed } from './dbSql';
 
 // 유저 DB + 행사 DB(앱과 같은 순서로 함께 올린다)
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-const schema = `${read('schema.sql')}\n${read('event-schema.sql')}`;
-const seed = `${read('seed.sql')}\n${read('event-seed.sql')}`;
 
-/** 시드(db/seed.sql)가 멘멘 스터디 출결에 붙여 둔 샘플 PDF 경로. */
+/** 시드(db/attendance-seed.sql)가 멘멘 스터디 출결에 붙여 둔 샘플 PDF 경로. */
 const SAMPLE_MENTORING_PDF_PATH = 'files/study/sample-mentoring-report.pdf';
 
 /** 현재 반기의 주차 목록(반기별 상태는 semester_weeks에 있다). */
@@ -120,9 +118,9 @@ test('팀장 id 없이 이름만 있으면 최근 기수의 동명이인은 잇�
   assert.equal(saveLeaderByName(), 'u_lead_a');
 });
 
-test('개발용 테스트 계정 시드(seed-dev.sql)를 더해도 외래키를 모두 통과한다', async () => {
+test('개발용 테스트 계정 시드(*-seed-dev.sql)를 더해도 외래키를 모두 통과한다', async () => {
   const db = await freshDb();
-  db.run(read('seed-dev.sql'));
+  db.run(devSeedSql);
   assert.equal(queryAll(db, 'PRAGMA foreign_key_check').length, 0);
   // 진행 26-2(27기), 진행 예정 27-1(28기), 종료 26-1·25-2. BASE 분석 묶음에 28기와 27기 회원이 함께 있다.
   assert.deepEqual(

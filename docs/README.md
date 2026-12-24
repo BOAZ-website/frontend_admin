@@ -39,7 +39,7 @@
 | 회의에서 정할 것을 찾는다 | [`02-open-items.md`](02-open-items.md) |
 | 특정 화면의 코드 위치를 찾는다 | [`screens/06-screen-inventory.md`](screens/06-screen-inventory.md) |
 | 임시 API 경로를 찾는다 | 코드가 정본: `src/shared/api/mock/routes/` (경로별 라우트 파일) |
-| 임시 DB 테이블·열·관계를 확인한다 | 코드가 정본: `db/schema.sql`, `db/seed.sql` |
+| 임시 DB 테이블·열·관계를 확인한다 | 코드가 정본: 영역별 `db/<영역>-schema.sql`, `db/<영역>-seed.sql`. 읽는 순서는 `src/shared/db/sqlFiles.ts` |
 | 일정·우선순위·담당 분야를 확인한다 | [`01-wbs.md`](01-wbs.md) — 화면 티켓은 EPIC 절, 결정 대기는 각 EPIC의 디자인 확정(`*-DSN`) 티켓과 API 확인 항목, 일정은 마일스톤 절 |
 | 서류 평가 화면의 글자 크기·여백 규칙을 다른 화면에 옮긴다 | [`screens/03-evaluation-layout.md`](screens/03-evaluation-layout.md) |
 | 코드를 쓰거나 리뷰한다 | [`04-code-style.md`](04-code-style.md) — 규칙 ID로 리뷰 코멘트를 단다. 기존 위반은 부록 A |

@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -10,10 +9,8 @@ import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { legacyStudyTeamIdOf } from '../src/shared/api/mock/studyStorage';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
+import { schemaSql as schema, seedSql as seed } from './dbSql';
 
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-const schema = `${read('schema.sql')}\n${read('event-schema.sql')}`;
-const seed = `${read('seed.sql')}\n${read('event-seed.sql')}`;
 const BASE = '/api/v1/admin/attendance';
 /** 시드의 진행 중 반기 26-2(activity_season 27)와 방학·학기 기간 id. */
 const SEASON = 27;

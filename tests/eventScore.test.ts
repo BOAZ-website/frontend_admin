@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -15,6 +14,7 @@ import { createDatabase } from '../src/shared/db/createDatabase';
 import { createRouter } from '../src/shared/api/mock/router';
 import { eventRoutes } from '../src/shared/api/mock/routes/eventRoutes';
 import { eventScoreRoutes } from '../src/shared/api/mock/routes/eventScoreRoutes';
+import { schemaSql, seedSql } from './dbSql';
 
 // 배점을 비워 문서의 기본 배점으로 계산한다.
 const rule = {} as ScoreRule;
@@ -53,15 +53,9 @@ test('컨퍼런스: 참석한 차수만 가점을 받는다', () => {
   assert.equal(conferenceBonus(rule, 'absent', 'first'), 0);
 });
 
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-
 test('행사 점수 집계 API: 기록한 출결이 방식별 표의 점수로 나온다', async () => {
   const SQL = await initSqlJs();
-  const db = createDatabase(
-    SQL,
-    `${read('schema.sql')}\n${read('event-schema.sql')}`,
-    `${read('seed.sql')}\n${read('event-seed.sql')}`,
-  );
+  const db = createDatabase(SQL, schemaSql, seedSql);
   const router = createRouter([...eventRoutes, ...eventScoreRoutes]);
   const patch = (eventId: string, attendeeId: string, body: unknown) =>
     router.dispatch(db, 'PATCH', `/api/v1/events/${eventId}/attendees/${attendeeId}`, body);
@@ -124,11 +118,7 @@ test('행사 점수 집계 API: 기록한 출결이 방식별 표의 점수로 �
 
 test('행사 점수 집계 API: 제목이 같은 일반 행사는 열을 따로 두고, 다른 반기 행사는 세지 않는다', async () => {
   const SQL = await initSqlJs();
-  const db = createDatabase(
-    SQL,
-    `${read('schema.sql')}\n${read('event-schema.sql')}`,
-    `${read('seed.sql')}\n${read('event-seed.sql')}`,
-  );
+  const db = createDatabase(SQL, schemaSql, seedSql);
   const router = createRouter([...eventRoutes, ...eventScoreRoutes]);
   const addEvent = (id: string, targetTerms: number[], status: string) => {
     router.dispatch(db, 'POST', '/api/v1/events', {

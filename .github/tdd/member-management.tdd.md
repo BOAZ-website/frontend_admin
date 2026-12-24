@@ -27,5 +27,5 @@
 
 ## 알려진 제한
 
-- 화면은 `/api/v1/club-members` API로 목록을 읽고 수정한다. `VITE_API_BASE_URL`이 없으면 임시 API가 임시 DB(`db/schema.sql`의 `users` 테이블)로 응답하며, 새로고침하면 `db/seed.sql` 상태로 돌아간다. 실제 백엔드 연동은 후속 작업이다.
+- 화면은 `/api/v1/club-members` API로 목록을 읽고 수정한다. `VITE_API_BASE_URL`이 없으면 임시 API가 임시 DB(`db/member-schema.sql`의 `users` 테이블)로 응답하며, 새로고침하면 시드(`db/*-seed.sql`) 상태로 돌아간다. 실제 백엔드 연동은 후속 작업이다.
 - 브라우저 자동화 환경을 사용할 수 없어 실제 클릭 기반 UI 검증은 수행하지 못했다.

@@ -3,7 +3,6 @@
  * 일반 계정의 권한·그룹장 판정과 "마지막 관리자" 보호는 그대로인지 본다.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -15,20 +14,16 @@ import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { ApiError, createRouter } from '../src/shared/api/mock/router';
 import { syncStudyStorage } from '../src/shared/api/mock/studyStorage';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
+import { devSeedSql, schemaSql, seedSql } from './dbSql';
 
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-const MASTER_ID = 1; // db/seed.sql의 boaz_master: 맡은 스터디(study_a)가 진행 중이 아니고 담당 그룹 권한도 없음
-const OPS_ID = 4; // db/seed.sql의 boaz_ops_1: 모든 그룹 출결 입력 권한
+const MASTER_ID = 1; // db/admin-seed.sql의 boaz_master: 맡은 스터디(study_a)가 진행 중이 아니고 담당 그룹 권한도 없음
+const OPS_ID = 4; // db/admin-seed.sql의 boaz_ops_1: 모든 그룹 출결 입력 권한
 const LEADER_GROUPS = '/api/v1/admin/attendance/leader/groups';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 async function setup() {
-  const db = createDatabase(
-    await initSqlJs(),
-    `${read('schema.sql')}\n${read('event-schema.sql')}`,
-    `${read('seed.sql')}\n${read('event-seed.sql')}\n${read('seed-dev.sql')}`,
-  );
+  const db = createDatabase(await initSqlJs(), schemaSql, `${seedSql}\n${devSeedSql}`);
   syncStudyStorage(db); // 스터디 그룹과 그룹장 연결(admin_group_leader·study_legacy_group)을 채운다
   const router = createRouter(MOCK_ROUTES);
   const call = <T>(method: Method, path: string, body?: unknown) =>

@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -9,6 +8,7 @@ import type { ScoreRule } from '../src/entities/score-rule/model/types';
 import { createRouter } from '../src/shared/api/mock/router';
 import { scoreRuleRoutes } from '../src/shared/api/mock/routes/scoreRuleRoutes';
 import { createDatabase } from '../src/shared/db/createDatabase';
+import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 test('날짜에 해당하는 최신 규칙을 적용하고 초안은 제외한다', () => {
   const draft = { version: 2, status: 'DRAFT', startDate: '2026-01-01' } as ScoreRule;
@@ -24,8 +24,6 @@ test('날짜에 해당하는 최신 규칙을 적용하고 초안은 제외한�
 
 test('규칙 정보 수정은 제목과 기간을 저장하고 배점은 유지한다', async () => {
   const SQL = await initSqlJs();
-  const schema = readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8');
-  const seed = readFileSync(new URL('../db/seed.sql', import.meta.url), 'utf8');
   const db = createDatabase(SQL, schema, seed);
   const router = createRouter(scoreRuleRoutes);
   const rules = router.dispatch(db, 'GET', '/api/v1/score-rules', undefined) as ScoreRule[];
@@ -60,8 +58,6 @@ test('규칙 정보 수정은 제목과 기간을 저장하고 배점은 유지�
 
 test('새 버전을 만들면 이전 버전은 새 시작일 전날에 종료되고 새 버전은 진행 중이다', async () => {
   const SQL = await initSqlJs();
-  const schema = readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8');
-  const seed = readFileSync(new URL('../db/seed.sql', import.meta.url), 'utf8');
   const db = createDatabase(SQL, schema, seed);
   const router = createRouter(scoreRuleRoutes);
   const created = router.dispatch(db, 'POST', '/api/v1/score-rules', {

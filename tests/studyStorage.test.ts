@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -12,16 +11,11 @@ import {
   syncStudyStorage,
 } from '../src/shared/api/mock/studyStorage';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
-
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
+import { devSeedSql, schemaSql, seedSql } from './dbSql';
 
 test('기존 스터디 시드를 회차 ERD로 옮기고 재동기화할 때 수정한 출결을 보존한다', async () => {
   const SQL = await initSqlJs();
-  const db = createDatabase(
-    SQL,
-    `${read('schema.sql')}\n${read('event-schema.sql')}`,
-    `${read('seed.sql')}\n${read('event-seed.sql')}\n${read('seed-dev.sql')}`,
-  );
+  const db = createDatabase(SQL, schemaSql, `${seedSql}\n${devSeedSql}`);
 
   syncStudyStorage(db);
   assert.ok(studyGroupIdOf(db, 'study_26a'));

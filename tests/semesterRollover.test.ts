@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -13,11 +12,9 @@ import { userRoutes } from '../src/shared/api/mock/routes/userRoutes';
 import { eventRoutes } from '../src/shared/api/mock/routes/eventRoutes';
 import { seasonRoutes } from '../src/shared/api/mock/routes/seasonRoutes';
 import { teamRoutes } from '../src/shared/api/mock/routes/teamRoutes';
+import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 // 유저 DB + 행사 DB(앱과 같은 순서로 함께 올린다)
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-const schema = `${read('schema.sql')}\n${read('event-schema.sql')}`;
-const seed = `${read('seed.sql')}\n${read('event-seed.sql')}`;
 const router = createRouter([
   ...commonRoutes,
   ...userRoutes,
