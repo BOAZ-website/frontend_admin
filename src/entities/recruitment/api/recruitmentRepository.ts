@@ -1,6 +1,6 @@
 /**
- * 임시 DB의 리크루팅 테이블(recruitment·application_question·applicant·applicant_answer·subscription)을
- * 읽고 쓰는 함수. 임시 API(shared/api/mock/routes/recruitmentRoutes.ts)만 부른다.
+ * 임시 DB의 리크루팅 테이블(recruitment·application_question·subscription)을 읽고 쓰는 함수.
+ * 지원서와 평가 테이블은 applicantRepository.ts가 맡고, 여기서는 공고와 문항을 지울 수 있는지만 본다. 임시 API(shared/api/mock/routes/recruitmentRoutes.ts)만 부른다.
  */
 import type { Database } from 'sql.js';
 
@@ -178,7 +178,7 @@ export function deleteRecruitment(db: Database, id: number): void {
 export function hasRecruitmentReferences(db: Database, id: number): boolean {
   return (
     exists(db, 'SELECT 1 FROM application_question WHERE recruitment_id = ?', [id]) ||
-    exists(db, 'SELECT 1 FROM applicant WHERE recruitment_id = ?', [id])
+    exists(db, 'SELECT 1 FROM applicants WHERE recruitment_id = ?', [id])
   );
 }
 

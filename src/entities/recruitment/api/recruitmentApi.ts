@@ -32,6 +32,11 @@ export function fetchRecruitments(): Promise<Recruitment[]> {
   return fetchList(BASE);
 }
 
+/** [REC-02] 기수로 찾는 공고 하나. 공개 API라 공고 조회 권한이 없어도 읽는다. 없으면 404 RECRUITMENT_NOT_FOUND. */
+export async function fetchRecruitmentByTerm(term: number): Promise<Recruitment> {
+  return responseData(await api.get(`/api/v1/recruitment/${term}`));
+}
+
 /** 같은 기수의 공고가 있으면 409 DUPLICATE_TERM으로 거절된다. */
 export function createRecruitment(
   request: RecruitmentCreateRequest,
