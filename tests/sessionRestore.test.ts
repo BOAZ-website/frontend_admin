@@ -4,7 +4,11 @@ import { describe, it } from 'node:test';
 import {
   LOGGED_OUT_RECORD,
   type LoginRecord,
+  LEGACY_LOGIN_MARKER_KEY,
+  LEGACY_USERNAME_KEY,
+  LOGIN_RECORD_KEY,
   clearSavedLogin,
+  migrateLegacyLogin,
   newLoginId,
   ownsSavedLogin,
   parseLoginRecord,
@@ -73,6 +77,14 @@ describe('shouldRestoreSession', () => {
 
   it('지우기만 실패해도 로그아웃 값을 써서 되살리지 않는다', () => {
     assert.equal(reloadAfterLogout({ remove: true }), false);
+  });
+
+  it('탭 표식이 없어도 지우기 실패 때 쓴 로그아웃 값만으로 막는다', () => {
+    const { box, storage } = fakeStorage(serializeLoginRecord(ADMIN), { remove: true });
+    clearSavedLogin(storage);
+    assert.equal(box.value, LOGGED_OUT_RECORD);
+    assert.equal(parseLoginRecord(box.value), null);
+    assert.equal(reloadAfterLogout({ remove: true, tab: true }), false);
   });
 
   it('지우기·쓰기가 둘 다 실패해도 탭 표식이 막는다', () => {
@@ -153,5 +165,82 @@ describe('복구 포기 때 지울 공용 로그인 기록', () => {
     const { box, storage } = fakeStorage(saved);
     clearSavedLogin(storage, null);
     assert.equal(box.value, saved);
+  });
+});
+
+describe('이전 버전 로그인 기록 옮기기', () => {
+  /** 여러 키를 담는 가짜 저장소. 실패시킬 키를 고른다. */
+  function keyed(initial: Record<string, string>, failWrite = false) {
+    const map = new Map(Object.entries(initial));
+    return {
+      map,
+      storage: {
+        read: (key: string) => map.get(key) ?? null,
+        remove: (key: string) => map.delete(key) || true,
+        write: (key: string, value: string) => {
+          if (failWrite) return false;
+          map.set(key, value);
+          return true;
+        },
+      },
+    };
+  }
+
+  it('배포 전 로그인(표식 true와 아이디)을 새 기록으로 옮기고 이전 키를 지운다', () => {
+    const { map, storage } = keyed({
+      [LEGACY_LOGIN_MARKER_KEY]: 'true',
+      [LEGACY_USERNAME_KEY]: 'admin',
+    });
+    migrateLegacyLogin(storage);
+    assert.equal(parseLoginRecord(map.get(LOGIN_RECORD_KEY) ?? null)?.username, 'admin');
+    assert.equal(map.has(LEGACY_LOGIN_MARKER_KEY), false);
+    assert.equal(map.has(LEGACY_USERNAME_KEY), false);
+  });
+
+  it('옮긴 뒤에도 이 탭에서 로그아웃했으면 복구하지 않는다', () => {
+    const { map, storage } = keyed({
+      [LEGACY_LOGIN_MARKER_KEY]: 'true',
+      [LEGACY_USERNAME_KEY]: 'admin',
+    });
+    migrateLegacyLogin(storage);
+    const record = parseLoginRecord(map.get(LOGIN_RECORD_KEY) ?? null);
+    assert.equal(shouldRestoreSession({ record, tabLoggedOut: 'true' }), false);
+  });
+
+  it('롤백한 이전 버전에서 로그아웃했으면(표식 false) 남은 새 기록도 지운다', () => {
+    const { map, storage } = keyed({
+      [LOGIN_RECORD_KEY]: serializeLoginRecord(ADMIN),
+      [LEGACY_LOGIN_MARKER_KEY]: 'false',
+    });
+    migrateLegacyLogin(storage);
+    assert.equal(parseLoginRecord(map.get(LOGIN_RECORD_KEY) ?? null), null);
+    assert.equal(map.has(LEGACY_LOGIN_MARKER_KEY), false);
+  });
+
+  it('롤백한 이전 버전에서 다른 계정으로 로그인했으면 그 계정으로 바꾼다', () => {
+    const { map, storage } = keyed({
+      [LOGIN_RECORD_KEY]: serializeLoginRecord(ADMIN),
+      [LEGACY_LOGIN_MARKER_KEY]: 'true',
+      [LEGACY_USERNAME_KEY]: 'b-operator',
+    });
+    migrateLegacyLogin(storage);
+    assert.equal(parseLoginRecord(map.get(LOGIN_RECORD_KEY) ?? null)?.username, 'b-operator');
+  });
+
+  it('이전 키가 없으면 새 기록을 건드리지 않는다', () => {
+    const saved = serializeLoginRecord(ADMIN);
+    const { map, storage } = keyed({ [LOGIN_RECORD_KEY]: saved });
+    migrateLegacyLogin(storage);
+    assert.equal(map.get(LOGIN_RECORD_KEY), saved);
+  });
+
+  it('새 기록을 쓰지 못하면 이전 키를 남겨 다음에 다시 옮긴다', () => {
+    const { map, storage } = keyed(
+      { [LEGACY_LOGIN_MARKER_KEY]: 'true', [LEGACY_USERNAME_KEY]: 'admin' },
+      true,
+    );
+    migrateLegacyLogin(storage);
+    assert.equal(map.get(LEGACY_USERNAME_KEY), 'admin');
+    assert.equal(map.has(LOGIN_RECORD_KEY), false);
   });
 });

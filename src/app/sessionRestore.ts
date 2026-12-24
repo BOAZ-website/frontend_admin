@@ -86,13 +86,47 @@ export interface LoginRecordStorage {
  * 공용 로그인 기록을 지운다. restoring을 주면(복구 포기) 그 로그인의 기록일 때만 지운다.
  * 확인과 지우기 사이에 기다림이 없고 지우기는 한 번이라, 다른 탭의 새 기록이 일부만 지워지는 일은 없다.
  * 한계: localStorage에는 비교 후 교체(CAS)가 없어 확인과 지우기 사이에 다른 탭이 쓰면 그 기록이 통째로 지워질 수 있다.
- * 이때도 그 탭은 다음 새로고침에서 다시 로그인할 뿐 다른 계정으로 열리지는 않는다.
+ * 지우기에 실패해 로그아웃 값을 쓰는 경우도 같아서, 그 사이 쓴 새 기록을 로그아웃 값으로 덮을 수 있다.
+ * 어느 쪽이든 그 탭은 다음 새로고침에서 다시 로그인할 뿐 다른 계정으로 열리지는 않는다. 막으려면 탭 사이 잠금(Web Locks)이 필요한데 이득에 비해 커서 두지 않는다.
  * 지우기에 실패하면 로그아웃 값을 쓴다. 둘 다 실패해도 탭 표식이 복구를 막는다.
  */
 export function clearSavedLogin(storage: LoginRecordStorage, restoring?: LoginRecord | null) {
   if (restoring !== undefined && !ownsSavedLogin(restoring, parseLoginRecord(storage.read())))
     return;
   if (!storage.remove()) storage.write(LOGGED_OUT_RECORD);
+}
+
+/** 이전 버전이 쓰던 로그인 기록 키(로그인 표식 'true'·'false'와 아이디). 새 버전은 boaz_login 한 값만 쓴다. */
+export const LEGACY_LOGIN_MARKER_KEY = 'boaz_is_logged_in';
+export const LEGACY_USERNAME_KEY = 'boaz_username';
+
+/** 키를 고를 수 있는 저장소 접근. App은 shared/lib/storage를 넘기고 테스트는 가짜를 넘긴다. */
+export interface KeyedStorage {
+  read: (key: string) => string | null;
+  remove: (key: string) => boolean;
+  write: (key: string, value: string) => boolean;
+}
+
+/**
+ * 이전 버전 키를 새 기록(boaz_login)으로 옮기고 이전 키를 지운다. 시작할 때마다 부른다.
+ * 새 버전은 시작할 때 이전 키를 지우므로, 이전 키가 남아 있으면 그 뒤에 이전 버전(롤백·열려 있던 옛 탭)이 쓴 값이다.
+ * 그래서 이전 키가 있으면 새 기록보다 최신으로 본다.
+ *  - 표식 'true'와 아이디가 있으면: 그 아이디로 새 기록을 만든다(배포 전 로그인도 새로고침 때 복구된다)
+ *  - 그 밖(표식 'false', 아이디 없음): 이전 버전에서 로그아웃한 것이므로 새 기록도 지운다(롤백 중 로그아웃이 재배포 뒤에도 유지된다)
+ * 탭 로그아웃 표식(sessionStorage)은 건드리지 않으므로, 이 탭에서 로그아웃했으면 옮긴 뒤에도 복구하지 않는다.
+ * 새 기록을 쓰지 못하면 이전 키를 남겨 다음 시작 때 다시 옮긴다.
+ */
+export function migrateLegacyLogin(storage: KeyedStorage) {
+  const marker = storage.read(LEGACY_LOGIN_MARKER_KEY);
+  const username = storage.read(LEGACY_USERNAME_KEY);
+  if (marker === null && username === null) return;
+  const written =
+    marker === 'true' && username
+      ? storage.write(LOGIN_RECORD_KEY, serializeLoginRecord({ username, loginId: newLoginId() }))
+      : storage.remove(LOGIN_RECORD_KEY) || storage.write(LOGIN_RECORD_KEY, LOGGED_OUT_RECORD);
+  if (!written) return;
+  storage.remove(LEGACY_LOGIN_MARKER_KEY);
+  storage.remove(LEGACY_USERNAME_KEY);
 }
 
 export const TAB_LOGGED_OUT_KEY = 'boaz_tab_logged_out';

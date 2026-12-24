@@ -61,6 +61,7 @@ import {
   TAB_LOGGED_OUT_KEY,
   type LoginRecord,
   clearSavedLogin,
+  migrateLegacyLogin,
   newLoginId,
   parseLoginRecord,
   serializeLoginRecord,
@@ -310,6 +311,7 @@ export default function App() {
   }, [session]);
   // 복구를 시작할 때 읽은 로그인 기록. 복구를 포기할 때 그 사이 다른 탭에서 다시 로그인한 기록을 지우지 않는 데 쓴다.
   const [returningRecord, setReturningRecord] = useState(() => {
+    migrateLegacyLogin({ read: readStorage, remove: removeStorage, write: writeStorage });
     const record = parseLoginRecord(readStorage(LOGIN_RECORD_KEY));
     return shouldRestoreSession({
       record,
