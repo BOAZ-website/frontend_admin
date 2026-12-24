@@ -105,8 +105,8 @@ export function groupScores(
     `SELECT tm.id, tm.user_id, u.name, COALESCE(m.term, u.term) AS term,
             COALESCE(m.track, u.track) AS track, tm.is_mentor
        FROM team_members tm
-       JOIN users u ON u.id = tm.user_id
-       LEFT JOIN members m ON m.id = tm.member_id
+       JOIN member u ON u.id = tm.user_id
+       LEFT JOIN member_history m ON m.id = tm.member_id
       WHERE tm.team_id = ?
       ORDER BY tm.sort_order, tm.id`,
     [team.id],
@@ -219,7 +219,7 @@ export function studyScoreSummary(
   queryAll<{ id: number; name: string; term: number; track: Track }>(
     db,
     `SELECT u.id, u.name, u.term, u.track
-       FROM member_enrollment e JOIN users u ON u.id = e.member_id
+       FROM member_enrollment e JOIN member u ON u.id = e.member_id
       WHERE e.activity_season_id = ? AND e.season_role IN ('BASE', 'ADV')
         AND e.deleted_at IS NULL AND u.deleted_at IS NULL`,
     [semester.cohort],

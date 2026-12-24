@@ -4,7 +4,7 @@ import type { EventActivity, GeneralEventSummary } from '@/entities/score-rule/m
 import type { AttendStatus } from './types';
 
 interface EventScoreMember {
-  /** 행 키. 회원이면 users.id, 회원 연결이 없으면 참가자 id다. */
+  /** 행 키. 회원이면 member.id, 회원 연결이 없으면 참가자 id다. */
   key: string;
   name: string;
   term: number | null;

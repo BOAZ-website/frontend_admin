@@ -229,7 +229,7 @@ const STATUS_SHEET: Readonly<Record<ClubMember['status'], MemberSheet>> = {
 
 export function MemberManagementPage() {
   // 동아리원 목록은 회원 API(MEM-01, 탈동 명단은 MEM-06)에서 읽고, 수정도 API로 한 뒤 다시 읽는다.
-  // terms(users 테이블의 기수 목록)는 기수 페이지가 없을 때 추가 팝업의 처음 기수로 쓴다.
+  // terms(member 표의 기수 목록)는 기수 페이지가 없을 때 추가 팝업의 처음 기수로 쓴다.
   const [terms, setTerms] = useState<number[]>([]);
   const [termsVersion, setTermsVersion] = useState(0);
   useEffect(() => {

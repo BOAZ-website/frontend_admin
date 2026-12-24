@@ -298,8 +298,8 @@ function scoreRuleSetIdOf(db: Database, value: unknown): number {
 const autoRosterOf = (db: Database, baseTerm: number, advTerm: number) =>
   queryAll<{ id: number; name: string; name_suffix: string | null; term: number; track: Track }>(
     db,
-    `SELECT id, name, name_suffix, term, track FROM users
-      WHERE club_status = 'ACTIVE' AND deleted_at IS NULL AND term IN (?, ?)
+    `SELECT id, name, name_suffix, term, track FROM member
+      WHERE status = 'ACTIVE' AND deleted_at IS NULL AND term IN (?, ?)
       ORDER BY CASE WHEN term = ? THEN 0 ELSE 1 END, term DESC, name`,
     [baseTerm, advTerm, baseTerm],
   );
@@ -534,9 +534,9 @@ function newbieStudyMissingOf(db: Database, seasonId: number) {
   }>(
     db,
     `SELECT e.id AS enrollment_id, e.member_id, u.name, u.name_suffix, u.term, u.track, e.menmen_joined
-       FROM member_enrollment e JOIN users u ON u.id = e.member_id
+       FROM member_enrollment e JOIN member u ON u.id = e.member_id
       WHERE e.activity_season_id = ? AND e.deleted_at IS NULL AND e.season_role = 'BASE'
-        AND u.club_status NOT IN ('WITHDRAWN', 'EXPELLED')
+        AND u.status NOT IN ('WITHDRAWN', 'EXPELLED')
         AND NOT EXISTS (
           SELECT 1 FROM group_membership m
             JOIN activity_group g ON g.id = m.group_id
@@ -686,7 +686,7 @@ const enrollmentMember = ({ db, params, body }: MockRequest) => {
           .filter((id): id is number => typeof id === 'number');
   const names = memberIds.flatMap(
     (id) =>
-      queryAll<{ name: string }>(db, 'SELECT name FROM users WHERE id = ?', [id])[0]?.name ?? [],
+      queryAll<{ name: string }>(db, 'SELECT name FROM member WHERE id = ?', [id])[0]?.name ?? [],
   );
   if (names.length === 0) return {};
   return names.length === 1 ? { member: names[0] } : { members: names };
@@ -1220,9 +1220,9 @@ export const seasonRoutes: MockRoute[] = [
       if (new Set(ids).size !== ids.length) throw invalid('같은 회원이 두 번 들어 있습니다.');
 
       const members = new Map(
-        queryAll<{ id: number; track: Track; club_status: string }>(
+        queryAll<{ id: number; track: Track; status: string }>(
           db,
-          `SELECT id, track, club_status FROM users
+          `SELECT id, track, status FROM member
             WHERE deleted_at IS NULL AND id IN (${ids.map(() => '?').join(', ')})`,
           ids,
         ).map((row) => [row.id, row]),
@@ -1242,13 +1242,13 @@ export const seasonRoutes: MockRoute[] = [
           409,
           'MEMBER_WITHDRAWN',
           '탈퇴한 회원입니다.',
-          (id) => members.get(id)?.club_status === 'WITHDRAWN',
+          (id) => members.get(id)?.status === 'WITHDRAWN',
         ],
         [
           409,
           'MEMBER_EXPELLED',
           '제명된 회원입니다.',
-          (id) => members.get(id)?.club_status === 'EXPELLED',
+          (id) => members.get(id)?.status === 'EXPELLED',
         ],
         [
           409,
@@ -1329,7 +1329,7 @@ export const seasonRoutes: MockRoute[] = [
         'season_role' in input
           ? oneOfValue(input.season_role, ROLES, 'season_role')
           : enrollment.season_role;
-      const memberTrack = queryAll<{ track: Track }>(db, 'SELECT track FROM users WHERE id = ?', [
+      const memberTrack = queryAll<{ track: Track }>(db, 'SELECT track FROM member WHERE id = ?', [
         enrollment.member_id,
       ])[0]?.track;
       const current = enrollmentsOf(db, enrollment.activity_season_id, {

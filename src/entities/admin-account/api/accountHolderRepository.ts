@@ -1,6 +1,6 @@
 /**
  * 계정 통합 목록을 임시 DB에서 만든다. 임시 API(adminAccountRoutes)만 쓴다.
- * 운영진 계정과 HOST 계정(admin.role = 'HOST')을 회원(users.id) 단위로 합치고,
+ * 운영진 계정과 HOST 계정(admin.role = 'HOST')을 회원(member.id) 단위로 합치고,
  * 이번 반기 맡은 그룹은 teams.leader_id로 찾는다. 회원 한 명에 계정은 하나라서 한 사람은 둘 중 하나만 가진다.
  */
 import type { Database } from 'sql.js';
@@ -13,7 +13,7 @@ import { listAdminRows, toAdminAccount } from './adminAccountRepository';
 
 interface HostLoginRow extends Record<string, unknown> {
   id: number;
-  user_id: number;
+  member_id: number;
   username: string;
   holder_name: string;
   holder_name_suffix: string | null;
@@ -40,9 +40,9 @@ export function listAccountHolders(db: Database): AccountHolder[] {
   const admins = listAdminRows(db).map((row) => toAdminAccount(db, row));
   const hostRows = queryAll<HostLoginRow>(
     db,
-    `SELECT a.id, a.user_id, a.username,
+    `SELECT a.id, a.member_id, a.username,
             u.name AS holder_name, u.name_suffix AS holder_name_suffix, u.term AS holder_term, u.track AS holder_track
-       FROM admin a JOIN users u ON u.id = a.user_id
+       FROM admin a JOIN member u ON u.id = a.member_id
       WHERE a.role = 'HOST'
       ORDER BY a.created_at, a.id`,
   );
@@ -57,7 +57,7 @@ export function listAccountHolders(db: Database): AccountHolder[] {
     ),
     (row) => row.leader_id,
   );
-  const hostsByKey = groupByKey(hostRows, (row) => row.user_id);
+  const hostsByKey = groupByKey(hostRows, (row) => row.member_id);
 
   const toLogins = (rows: readonly HostLoginRow[]): HostLogin[] =>
     rows.map((row) => ({

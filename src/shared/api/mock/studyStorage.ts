@@ -87,7 +87,7 @@ function writeStudyGroup(db: Database, teamId: string, migrate: boolean): number
       `INSERT OR IGNORE INTO member_enrollment (member_id, activity_season_id, season_role)
        SELECT m.user_id, s.id,
               CASE u.term WHEN s.base_term THEN 'BASE' WHEN s.adv_term THEN 'ADV' ELSE 'COMPLETED' END
-         FROM team_members m JOIN users u ON u.id = m.user_id
+         FROM team_members m JOIN member u ON u.id = m.user_id
          JOIN activity_season s ON s.id = ? WHERE m.team_id = ?`,
       [group.season_id, teamId],
     );
@@ -213,7 +213,7 @@ export function seedStudySubmissions(db: Database): void {
         AND old.week_id = 'w' || (r.round_no + CASE WHEN p.period_type = 'SEMESTER' THEN 8 ELSE 0 END)
       JOIN season_week w ON w.activity_season_id = g.activity_season_id
         AND r.held_on BETWEEN w.start_date AND w.end_date
-      LEFT JOIN admin a ON a.user_id = t.leader_id
+      LEFT JOIN admin a ON a.member_id = t.leader_id
       WHERE old.submitted = 1 AND NOT EXISTS (
         SELECT 1 FROM attendance_submission s WHERE s.group_id = r.group_id AND s.round_no = r.round_no
       )

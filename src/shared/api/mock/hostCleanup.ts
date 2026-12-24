@@ -31,12 +31,14 @@ export function cleanupHostAccounts(db: Database, userIds?: readonly (number | n
       .filter((team) => states.has(team.id) && states.get(team.id) !== 'ENDED')
       .map((team) => team.leader_id),
   );
-  const hosts = queryAll<{ id: number; user_id: number }>(
+  const hosts = queryAll<{ id: number; member_id: number }>(
     db,
-    "SELECT id, user_id FROM admin WHERE role = 'HOST'",
-  ).filter((host) => !targets || targets.includes(host.user_id));
+    "SELECT id, member_id FROM admin WHERE role = 'HOST'",
+  ).filter((host) => !targets || targets.includes(host.member_id));
 
-  const deleted = hosts.filter((host) => !leadingUserIds.has(host.user_id)).map((host) => host.id);
+  const deleted = hosts
+    .filter((host) => !leadingUserIds.has(host.member_id))
+    .map((host) => host.id);
   deleted.forEach((id) => execute(db, 'DELETE FROM admin WHERE id = ?', [id]));
   return deleted;
 }

@@ -83,11 +83,6 @@ function requestSummary(request: MockRequest): Detail {
 
 const snakeOf = (key: string) => key.replace(/[A-Z]/g, (char) => `_${char.toLowerCase()}`);
 
-/** 요청 키와 열 이름이 다른 곳. 회원 상태는 요청에서 status, users 표에서 club_status다. */
-const COLUMN_ALIASES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  users: { status: 'club_status' },
-};
-
 /** 표의 한 행에서 요청 본문의 항목(이름을 snake_case로 바꿔 찾는다)만 읽는다. 없는 열은 뺀다. */
 function rowValues(request: MockRequest, table: string, id: string | undefined): Detail {
   if (id === undefined) return {};
@@ -95,12 +90,11 @@ function rowValues(request: MockRequest, table: string, id: string | undefined):
     id,
   ])[0];
   if (!row) return {};
-  const columnOf = (key: string) => COLUMN_ALIASES[table]?.[key] ?? snakeOf(key);
   return Object.fromEntries(
     Object.keys(bodyOf(request))
       // version은 낙관적 잠금 값이라 바뀐 항목으로 남기지 않는다(명세 수정 API는 늘 보낸다).
-      .filter((key) => key !== 'version' && columnOf(key) in row)
-      .map((key) => [key, row[columnOf(key)]]),
+      .filter((key) => key !== 'version' && snakeOf(key) in row)
+      .map((key) => [key, row[snakeOf(key)]]),
   );
 }
 
@@ -480,7 +474,7 @@ function actorSnapshot(
   const admin = findAdminRow(db, session.adminId);
   return {
     actorId: session.adminId,
-    actorUserId: admin?.user_id ?? null,
+    actorUserId: admin?.member_id ?? null,
     actorRole: admin?.role ?? null,
   };
 }

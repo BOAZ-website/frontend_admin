@@ -5,9 +5,12 @@ import { execute, queryAll } from '@/shared/db/createDatabase';
 import type { ClubMember } from '../model/types';
 import type { NameSuffixResult, SameNameMember } from '../model/nameSuffix';
 
+/** 임시 DB의 동아리원 한 명. 병행 부문은 회원이 아니라 반기 등록(member_enrollment)에 있어 뺀다. */
+export type StoredClubMember = Omit<ClubMember, 'parallelTrack'>;
+
 /** 현재 반기 팀 중 이 회원이 팀장인 팀의 이름을 ', '로 이은 값. 없으면 NULL. */
 const CURRENT_LEADER_TEAMS = `(SELECT group_concat(t.team_name, ', ') FROM teams t
-   WHERE t.leader_id = users.id
+   WHERE t.leader_id = member.id
      AND t.semester_cohort = (SELECT cohort FROM cohorts WHERE is_current = 1))`;
 
 /**
@@ -16,19 +19,20 @@ const CURRENT_LEADER_TEAMS = `(SELECT group_concat(t.team_name, ', ') FROM teams
  */
 const SELECT_CLUB_MEMBERS = `
   SELECT id, name, email, phone, university, major, term, track,
-         parallel_track AS parallelTrack, birth_date AS birthDate,
-         club_status AS status, club_role AS role, version, name_suffix AS nameSuffix,
-         (SELECT a.team_name FROM admin a WHERE a.user_id = users.id AND a.role <> 'HOST') AS operatorTeam,
+         birth_date AS birthDate, status, club_role AS role, version, name_suffix AS nameSuffix,
+         (SELECT a.team_name FROM admin a WHERE a.member_id = member.id AND a.role <> 'HOST') AS operatorTeam,
          ${CURRENT_LEADER_TEAMS} AS leaderTeams,
-         (SELECT a.username FROM admin a WHERE a.user_id = users.id AND a.role = 'HOST')
+         (SELECT a.username FROM admin a WHERE a.member_id = member.id AND a.role = 'HOST')
            AS hostUsernames
-    FROM users
+    FROM member
    WHERE deleted_at IS NULL`;
 
-export function findClubMember(db: Database, id: number): ClubMember | undefined {
-  return queryAll<ClubMember & Record<string, unknown>>(db, `${SELECT_CLUB_MEMBERS} AND id = ?`, [
-    id,
-  ])[0];
+export function findClubMember(db: Database, id: number): StoredClubMember | undefined {
+  return queryAll<StoredClubMember & Record<string, unknown>>(
+    db,
+    `${SELECT_CLUB_MEMBERS} AND id = ?`,
+    [id],
+  )[0];
 }
 
 /** 같은 기수·부문·이름의 다른 회원(지운 회원 제외, 활동 상태 무관). 동명이인 구분값을 정할 때 쓴다. */
@@ -38,7 +42,7 @@ export function sameNameMembers(
 ): SameNameMember[] {
   return queryAll<SameNameMember & Record<string, unknown>>(
     db,
-    `SELECT id, name_suffix AS nameSuffix, birth_date AS birthDate FROM users
+    `SELECT id, name_suffix AS nameSuffix, birth_date AS birthDate FROM member
       WHERE term = ? AND track = ? AND name = ? AND id <> ? AND deleted_at IS NULL`,
     [member.term, member.track, member.name, member.id],
   );
@@ -47,7 +51,7 @@ export function sameNameMembers(
 /** 회원의 지금 동명이인 구분값. 없는 회원이면 null이다. */
 export function nameSuffixOf(db: Database, memberId: number): string | null {
   return (
-    queryAll<{ name_suffix: string | null }>(db, 'SELECT name_suffix FROM users WHERE id = ?', [
+    queryAll<{ name_suffix: string | null }>(db, 'SELECT name_suffix FROM member WHERE id = ?', [
       memberId,
     ])[0]?.name_suffix ?? null
   );
@@ -55,11 +59,11 @@ export function nameSuffixOf(db: Database, memberId: number): string | null {
 
 /** 구분값을 저장한다. 구분값이 없던 동명이인에게 새로 붙이면 그 회원의 version도 올린다(백엔드와 같은 트랜잭션). */
 export function saveNameSuffix(db: Database, memberId: number, result: NameSuffixResult): void {
-  execute(db, 'UPDATE users SET name_suffix = ? WHERE id = ?', [result.suffix, memberId]);
+  execute(db, 'UPDATE member SET name_suffix = ? WHERE id = ?', [result.suffix, memberId]);
   result.assign.forEach((suffix, id) =>
     execute(
       db,
-      "UPDATE users SET name_suffix = ?, version = version + 1, updated_at = datetime('now') WHERE id = ?",
+      "UPDATE member SET name_suffix = ?, version = version + 1, updated_at = datetime('now') WHERE id = ?",
       [suffix, id],
     ),
   );
@@ -68,15 +72,14 @@ export function saveNameSuffix(db: Database, memberId: number, result: NameSuffi
 /** 운영진 명단(admin, HOST 계정 제외)에 있는 회원인지. 운영진은 운영진에서 먼저 빼야 탈동 처리할 수 있다. */
 export function isOperator(db: Database, userId: number): boolean {
   return (
-    queryAll(db, "SELECT 1 FROM admin WHERE user_id = ? AND role <> 'HOST'", [userId]).length > 0
+    queryAll(db, "SELECT 1 FROM admin WHERE member_id = ? AND role <> 'HOST'", [userId]).length > 0
   );
 }
 
 /** 탈동한 동아리원인지. 없는 회원이면 false다(없는 회원은 부르는 쪽이 따로 404로 막는다). */
 export function isWithdrawn(db: Database, userId: number): boolean {
   return (
-    queryAll(db, "SELECT 1 FROM users WHERE id = ? AND club_status = 'WITHDRAWN'", [userId])
-      .length > 0
+    queryAll(db, "SELECT 1 FROM member WHERE id = ? AND status = 'WITHDRAWN'", [userId]).length > 0
   );
 }
 
@@ -87,7 +90,7 @@ export function isWithdrawn(db: Database, userId: number): boolean {
 export function syncOperatorRole(db: Database, userId: number, isOperator: boolean): void {
   execute(
     db,
-    `UPDATE users
+    `UPDATE member
         SET club_role = ?,
             updated_at = datetime('now')
       WHERE id = ?`,
@@ -96,12 +99,12 @@ export function syncOperatorRole(db: Database, userId: number, isOperator: boole
 }
 
 /** 회원 행을 고친다. */
-export function updateClubMember(db: Database, member: ClubMember): void {
+export function updateClubMember(db: Database, member: StoredClubMember): void {
   execute(
     db,
-    `UPDATE users
+    `UPDATE member
         SET name = ?, term = ?, track = ?, email = ?, phone = ?, university = ?, major = ?,
-            parallel_track = ?, birth_date = ?, club_status = ?, club_role = ?,
+            birth_date = ?, status = ?, club_role = ?,
             version = version + 1, updated_at = datetime('now')
       WHERE id = ?`,
     [
@@ -112,7 +115,6 @@ export function updateClubMember(db: Database, member: ClubMember): void {
       member.phone,
       member.university,
       member.major,
-      member.parallelTrack,
       member.birthDate,
       member.status,
       member.role,
