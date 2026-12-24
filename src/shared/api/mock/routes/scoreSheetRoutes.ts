@@ -36,7 +36,6 @@ import {
 import { ApiError, type MockRoute } from '../router';
 import { oneOf } from '../validate';
 import { listScoreRules } from './scoreRuleRoutes';
-import { queryAll } from '@/shared/db/createDatabase';
 import { readSeasonScores } from './seasonScoreRoutes';
 
 const SCORE_SHEET_GROUPS: readonly ScoreSheetGroup[] = ['BASE', 'ADV'];
@@ -199,12 +198,6 @@ function scoreSheet(
       row.scores.find(({ kind }) => kind === 'STUDY')?.subtotal ?? 0,
     ]),
   );
-  const memberIds = new Map(
-    queryAll<{ id: number; member_id: number }>(db, 'SELECT id, rowid AS member_id FROM users').map(
-      (member) => [member.id, member.member_id],
-    ),
-  );
-  const studyScoreOf = (userId: number) => studyTotals.get(memberIds.get(userId) ?? 0) ?? 0;
 
   const rows = [...members.values()]
     .sort((a, b) => a.term - b.term || a.name.localeCompare(b.name, 'ko'))
@@ -236,7 +229,7 @@ function scoreSheet(
         semesterRule,
         leaderIds.has(member.userId),
         isParallel,
-        studyScoreOf(member.userId),
+        studyTotals.get(member.userId) ?? 0,
       );
       const { lateDeduction, earlyLeaveDeduction, absentDeduction } = attendanceScoreOf(
         semesterRule,

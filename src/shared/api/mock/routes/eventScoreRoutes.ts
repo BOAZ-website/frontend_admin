@@ -47,7 +47,7 @@ function buildEventScoreSheet(db: Database, semesterLabel: string | null): Event
     );
   }
   const tracks = new Map(
-    queryAll<{ id: number; track: string }>(db, 'SELECT id, track FROM users').map((user) => [
+    queryAll<{ id: number; track: string }>(db, 'SELECT id, track FROM member').map((user) => [
       user.id,
       user.track,
     ]),

@@ -188,7 +188,7 @@ test('발급: 진행 중이 아닌 그룹은 409 GROUP_NOT_IN_PROGRESS, 탈퇴�
     'GROUP_NOT_IN_PROGRESS',
   );
 
-  execute(db, "UPDATE users SET club_status = 'WITHDRAWN' WHERE id = 81");
+  execute(db, "UPDATE member SET status = 'WITHDRAWN' WHERE id = 81");
   expectApiError(
     () =>
       call('POST', '/api/v1/hosts', {
@@ -347,7 +347,7 @@ test('HOST 계정이 있는 회원에게 운영진 계정을 만들면 그 HOST 
     team_name: '기획팀',
     is_leader: false,
   });
-  assert.deepEqual(db.exec('SELECT role, team_name FROM admin WHERE user_id = 46')[0].values, [
+  assert.deepEqual(db.exec('SELECT role, team_name FROM admin WHERE member_id = 46')[0].values, [
     ['TEAM', '기획팀'],
   ]);
 });

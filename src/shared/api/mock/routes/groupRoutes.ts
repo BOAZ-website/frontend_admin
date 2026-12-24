@@ -10,7 +10,7 @@
  *   PUT    /groups/:groupId/leader              ATT-31 그룹장 지정(기존 그룹장은 자동 해제)
  *   PATCH  /groups/:groupId/planned-sessions    ATT-32 계획 회차 정정
  *
- * 임시 DB와 백엔드 이름 대응: group_id = teams.id, enrollment_id = member_enrollment.id(member_id = users.id),
+ * 임시 DB와 백엔드 이름 대응: group_id = teams.id, enrollment_id = member_enrollment.id(member_id = member.id),
  * season_id = activity_season.id(= teams.semester_cohort), study_kind MENMEN = teams.kind MENTORING.
  * 바꾸는 요청은 모두 version을 받고(다르면 409 OPTIMISTIC_LOCK_CONFLICT) 성공하면 1 올린다.
  */
@@ -191,7 +191,7 @@ function membersOf(db: Database, group: GroupRow): MemberRow[] {
       `SELECT gm.id AS membership_id, e.id AS enrollment_id, u.id AS member_id, u.name, u.name_suffix, u.term,
               e.season_role
        FROM group_membership gm JOIN member_enrollment e ON e.id = gm.enrollment_id
-       JOIN users u ON u.id = e.member_id
+       JOIN member u ON u.id = e.member_id
        WHERE gm.group_id = ? AND e.deleted_at IS NULL ORDER BY u.term DESC, u.name, gm.id`,
       [studyGroupIdOf(db, group.id) ?? null],
     );
@@ -201,7 +201,7 @@ function membersOf(db: Database, group: GroupRow): MemberRow[] {
     `SELECT tm.id AS membership_id, e.id AS enrollment_id, tm.user_id AS member_id, u.name, u.name_suffix,
             u.term, e.season_role
        FROM team_members tm
-       JOIN users u ON u.id = tm.user_id
+       JOIN member u ON u.id = tm.user_id
        LEFT JOIN member_enrollment e
          ON e.member_id = tm.user_id AND e.activity_season_id = ? AND e.deleted_at IS NULL
       WHERE tm.team_id = ?
@@ -248,7 +248,7 @@ function leaderOf(db: Database, group: GroupRow) {
   if (!group.leader_id) return null;
   const row = queryAll<{ name: string; name_suffix: string | null; enrollment_id: number | null }>(
     db,
-    `SELECT u.name, u.name_suffix, e.id AS enrollment_id FROM users u
+    `SELECT u.name, u.name_suffix, e.id AS enrollment_id FROM member u
        LEFT JOIN member_enrollment e
          ON e.member_id = u.id AND e.activity_season_id = ? AND e.deleted_at IS NULL
       WHERE u.id = ?`,
@@ -278,16 +278,6 @@ function activityFirstWeek(db: Database, group: GroupRow) {
   );
 }
 
-function publicMemberId(db: Database, userId: number): number {
-  return (
-    queryAll<{ id: number }>(db, 'SELECT rowid AS id FROM users WHERE id = ?', [userId])[0]?.id ?? 0
-  );
-}
-
-function publicLeader(db: Database, leader: ReturnType<typeof leaderOf>) {
-  return leader && { ...leader, member_id: publicMemberId(db, leader.member_id) };
-}
-
 function publicMembers(db: Database, group: GroupRow) {
   const groupId = studyGroupIdOf(db, group.id);
   return membersOf(db, group).map((member) => ({
@@ -298,7 +288,6 @@ function publicMembers(db: Database, group: GroupRow) {
         'SELECT id FROM group_membership WHERE group_id = ? AND enrollment_id = ?',
         [groupId ?? null, member.enrollment_id],
       )[0]?.id ?? 0,
-    member_id: publicMemberId(db, member.member_id),
   }));
 }
 
@@ -318,7 +307,7 @@ function groupSummaryOf(db: Database, group: GroupRow) {
     activity_first_week: activityFirstWeek(db, group),
     planned_sessions: isStudy ? (group.planned_sessions ?? periodMinOf(group)) : null,
     member_count: membersOf(db, group).length,
-    leader: publicLeader(db, leaderOf(db, group)),
+    leader: leaderOf(db, group),
     version: group.version,
   };
 }
@@ -795,17 +784,15 @@ export const groupRoutes: MockRoute[] = [
         throw invalid('그룹장은 해제만 할 수 없습니다. 새 그룹장을 골라 주세요.');
       const memberId = memberIdOfEnrollment(db, enrollmentIdOf(input), group.semester_cohort);
       // 기존 그룹장을 해제하기 전에 새 그룹장의 탈퇴·제명을 거부한다(ATT-31).
-      const status = queryAll<{ club_status: string }>(
-        db,
-        'SELECT club_status FROM users WHERE id = ?',
-        [memberId],
-      )[0]?.club_status;
+      const status = queryAll<{ status: string }>(db, 'SELECT status FROM member WHERE id = ?', [
+        memberId,
+      ])[0]?.status;
       if (status === 'WITHDRAWN') throw conflict('MEMBER_WITHDRAWN', '탈퇴한 회원입니다.');
       if (status === 'EXPELLED') throw conflict('MEMBER_EXPELLED', '제명된 회원입니다.');
       const previous = leaderOf(db, group);
       if (group.leader_id === memberId) {
         return ok({
-          leader: publicLeader(db, previous),
+          leader: previous,
           previous_leader: null,
           previous_leader_account_removed: false,
           changed: false,
@@ -818,8 +805,8 @@ export const groupRoutes: MockRoute[] = [
       bumpVersion(db, group.id);
       const next = groupRowOrThrow(db, group.id);
       return ok({
-        leader: publicLeader(db, leaderOf(db, next)),
-        previous_leader: publicLeader(db, previous),
+        leader: leaderOf(db, next),
+        previous_leader: previous,
         previous_leader_account_removed: removed,
         changed: true,
         version: next.version,

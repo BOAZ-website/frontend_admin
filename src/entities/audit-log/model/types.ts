@@ -129,7 +129,7 @@ export interface AuditLogEntry {
   /** 'YYYY-MM-DD HH:MM:SS' */
   occurredAt: string;
   actorId: number | null;
-  /** 수행자 회원 id(users.id). 권한 화면으로 옮겨 갈 때 쓴다. 알 수 없으면 null. */
+  /** 수행자 회원 id(member.id). 권한 화면으로 옮겨 갈 때 쓴다. 알 수 없으면 null. */
   actorUserId: number | null;
   /** 수행자 이름. 회원이 지워졌으면 null. */
   actorName: string | null;

@@ -302,7 +302,7 @@ const TEAM_SELECT = `SELECT t.id, t.group_type, t.cohort, t.track, t.team_name, 
                        FROM teams t
                        JOIN team_semesters ts ON ts.team_id = t.id
                        LEFT JOIN cohorts c ON c.cohort = ts.semester_cohort
-                       LEFT JOIN users u ON u.id = t.leader_id
+                       LEFT JOIN member u ON u.id = t.leader_id
                        LEFT JOIN tracks tr ON tr.code = t.track`;
 /** ATT-28로 지운 스터디(activity_group.deleted_at)는 옛 팀 조회에서 뺀다. 뒤에 AND로 잇는다. */
 const LIVE_TEAM = `NOT EXISTS (SELECT 1 FROM study_legacy_group lg JOIN activity_group g ON g.id = lg.group_id
@@ -373,12 +373,12 @@ export function findTeam(db: Database, teamId: string, group?: TeamGroup): TeamD
 export function listMembers(db: Database, teamId: string): MemberDto[] {
   return queryAll<MemberDto & Record<string, unknown>>(
     db,
-    // 이름은 동아리원 명단(users)의 지금 값, 기수·부문은 팀에 넣을 때의 값(members, 기수별 이력)이다.
+    // 이름은 동아리원 명단(member)의 지금 값, 기수·부문은 팀에 넣을 때의 값(member_history)이다.
     `SELECT tm.id, tm.user_id AS userId, u.name AS name,
             COALESCE(m.term, u.term) AS term, COALESCE(m.track, u.track) AS track
        FROM team_members tm
-       JOIN users u ON u.id = tm.user_id
-       LEFT JOIN members m ON m.id = tm.member_id
+       JOIN member u ON u.id = tm.user_id
+       LEFT JOIN member_history m ON m.id = tm.member_id
       WHERE tm.team_id = ?
       ORDER BY tm.sort_order, tm.id`,
     [teamId],

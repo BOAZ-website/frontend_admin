@@ -167,7 +167,7 @@ const rosterSummaryOf = (db: Database, seasonId: number): RosterSummaryItem[] =>
   queryAll<{ term: number; season_role: SeasonRoleValue; count: number }>(
     db,
     `SELECT u.term, e.season_role, COUNT(*) AS count
-       FROM member_enrollment e JOIN users u ON u.id = e.member_id
+       FROM member_enrollment e JOIN member u ON u.id = e.member_id
       WHERE e.activity_season_id = ? AND e.deleted_at IS NULL
       GROUP BY u.term, e.season_role
       ORDER BY u.term DESC, ${ROLE_ORDER_SQL}`,
@@ -332,7 +332,7 @@ export function termOptionsOf(db: Database, seasonId: number) {
   const rows = queryAll<{ term: number; season_role: SeasonRoleValue; count: number }>(
     db,
     `SELECT u.term, e.season_role, COUNT(*) AS count
-       FROM member_enrollment e JOIN users u ON u.id = e.member_id
+       FROM member_enrollment e JOIN member u ON u.id = e.member_id
       WHERE e.activity_season_id = ? AND e.deleted_at IS NULL
       GROUP BY u.term, e.season_role`,
     [seasonId],
@@ -406,11 +406,11 @@ export function enrollmentsOf(
   }
   const rows = queryAll<EnrollmentRow>(
     db,
-    `SELECT e.id AS enrollment_id, e.member_id, u.name, u.name_suffix, u.term, u.track, u.club_status AS member_status,
+    `SELECT e.id AS enrollment_id, e.member_id, u.name, u.name_suffix, u.term, u.track, u.status AS member_status,
             e.season_role, e.menmen_joined, e.parallel_track, e.note, e.deleted_at,
             e.version,
             CASE WHEN e.parallel_track IS NULL THEN NULL
-                 WHEN u.club_status = 'COMPLETED'
+                 WHEN u.status = 'COMPLETED'
                   AND EXISTS (${PARALLEL_DONE_SQL('BASE')})
                   AND EXISTS (${PARALLEL_DONE_SQL('ADV')}) THEN 1
                  ELSE 0 END AS is_parallel_completed,
@@ -419,7 +419,7 @@ export function enrollmentsOf(
                       JOIN teams t ON t.id = r.team_id
                      WHERE t.semester_cohort = e.activity_season_id AND tm.user_id = e.member_id
                        AND r.status <> 'unmarked') AS has_attendance
-       FROM member_enrollment e JOIN users u ON u.id = e.member_id
+       FROM member_enrollment e JOIN member u ON u.id = e.member_id
       WHERE ${where.join(' AND ')}
       ORDER BY ${ROLE_ORDER_SQL}, u.term DESC, u.name`,
     args,

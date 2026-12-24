@@ -84,7 +84,7 @@ export const hostRoutes: MockRoute[] = [
       }
       // 계정이 생기면 트리거가 이 회원이 팀장인 현재 반기 팀을 맡은 그룹으로 붙인다.
       const id = insertAdmin(db, {
-        user_id: userId,
+        member_id: userId,
         username,
         password,
         role: 'HOST',

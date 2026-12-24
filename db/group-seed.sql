@@ -164,14 +164,13 @@ UPDATE teams
    END;
 
 -- 지난 반기는 실제 팀 소속 이력으로 복원한다. 확정한 반기(진행·진행 예정)의 활동 기수 자동 등록은 파일 끝에서 한다.
--- 구분은 회원 기수로 정한다(반기의 BASE 기수 BASE, ADV 기수 ADV, 그 밖 COMPLETED). 병행 부문은 동아리원 명단 값을 복사한다.
-INSERT OR IGNORE INTO member_enrollment (member_id, activity_season_id, season_role, parallel_track)
+-- 구분은 회원 기수로 정한다(반기의 BASE 기수 BASE, ADV 기수 ADV, 그 밖 COMPLETED). 병행 부문은 비운다.
+INSERT OR IGNORE INTO member_enrollment (member_id, activity_season_id, season_role)
 SELECT tm.user_id, ts.semester_cohort,
-       CASE WHEN u.term = c.cohort THEN 'BASE' WHEN u.term = c.adv_term THEN 'ADV' ELSE 'COMPLETED' END,
-       u.parallel_track
+       CASE WHEN u.term = c.cohort THEN 'BASE' WHEN u.term = c.adv_term THEN 'ADV' ELSE 'COMPLETED' END
   FROM team_members tm
   JOIN team_semesters ts ON ts.team_id = tm.team_id
-  JOIN users u ON u.id = tm.user_id
+  JOIN member u ON u.id = tm.user_id
   JOIN cohorts c ON c.cohort = ts.semester_cohort
  WHERE ts.semester_cohort IS NOT NULL;
 
@@ -181,8 +180,8 @@ SELECT tm.user_id, ts.semester_cohort,
 -- 회원 상태를 모두 정한 뒤에 돌리도록 파일 끝에 둔다. group-seed-dev.sql도 회원을 더한 뒤 같은 문장을 다시 돌린다.
 INSERT OR IGNORE INTO member_enrollment (member_id, activity_season_id, season_role)
 SELECT u.id, s.id, CASE WHEN u.term = s.base_term THEN 'BASE' ELSE 'ADV' END
-  FROM activity_season s JOIN users u ON u.term IN (s.base_term, s.adv_term)
- WHERE s.status IN ('DRAFT', 'ACTIVE') AND u.club_status = 'ACTIVE' AND u.deleted_at IS NULL;
+  FROM activity_season s JOIN member u ON u.term IN (s.base_term, s.adv_term)
+ WHERE s.status IN ('DRAFT', 'ACTIVE') AND u.status = 'ACTIVE' AND u.deleted_at IS NULL;
 
 -- 스터디 계획 회차 예시. 기간 최소(방학 7, 학기 10) 이상에서 스터디마다 다르게 둔다.
 -- 27기 방학 스터디는 모든 회차 확정이 끝난 예시라 7회차 그대로 둔다.

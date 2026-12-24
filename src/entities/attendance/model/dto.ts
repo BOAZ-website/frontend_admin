@@ -157,7 +157,7 @@ export type ScoreSheetGroup = 'BASE' | 'ADV';
 
 /** 회원 한 명의 점수표 행. 아직 데이터가 없는 활동 점수(친바·홍보·과제 등)는 0으로 내려온다. */
 export interface ScoreSheetMemberDto {
-  /** users.id */
+  /** member.id */
   id: number;
   name: string;
   term: number;

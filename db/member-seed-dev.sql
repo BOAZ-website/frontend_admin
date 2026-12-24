@@ -2,11 +2,11 @@
 -- 확정 자동 등록(ATT-82)은 26-2 스터디 예시를 만든 뒤에 돌려야 해서 group-seed-dev.sql 끝에 둔다.
 
 --1. 회원 정보 생성(test_user는 이름, boaz_dev_all은 id)
-INSERT INTO users (id, name, term, track, club_role)
+INSERT INTO member (id, name, term, track, club_role)
 VALUES (1073, 'test_user', '27','ENGINEERING', 'OPERATOR');
 
 -- 28기 회원(가짜 이름). 분석 부문 회원은 화면에서 'AI'로 보인다.
-INSERT INTO users (id, name, term, track) VALUES
+INSERT INTO member (id, name, term, track) VALUES
   (1001, '김하린', 28, 'ANALYSIS'),
   (1002, '이준서', 28, 'ANALYSIS'),
   (1003, '박소율', 28, 'ANALYSIS'),
@@ -14,19 +14,19 @@ INSERT INTO users (id, name, term, track) VALUES
   (1005, '정다온', 28, 'VISUALIZATION'),
   (1006, '한지율', 28, 'ENGINEERING'),
   (1007, '오시우', 28, 'ENGINEERING');
-INSERT INTO members (id, user_id, term, track, name)
-SELECT 'member_' || id, id, term, track, name FROM users WHERE id BETWEEN 1001 AND 1007;
+INSERT INTO member_history (id, member_id, term, track, name)
+SELECT 'member_' || id, id, term, track, name FROM member WHERE id BETWEEN 1001 AND 1007;
 
 -- 25-2 반기 명단: 25기는 BASE, 24기는 ADV.
-INSERT OR IGNORE INTO member_enrollment (member_id, activity_season_id, season_role, parallel_track)
-SELECT u.id, 25, CASE WHEN u.term = 25 THEN 'BASE' ELSE 'ADV' END, u.parallel_track
-  FROM users u WHERE u.term IN (24, 25);
+INSERT OR IGNORE INTO member_enrollment (member_id, activity_season_id, season_role)
+SELECT u.id, 25, CASE WHEN u.term = 25 THEN 'BASE' ELSE 'ADV' END
+  FROM member u WHERE u.term IN (24, 25);
 
--- 회원 예시(가짜 이름): 28·26·23기 15명씩, 27기 20명. 23기는 수료 회원(club_status=COMPLETED)이다.
+-- 회원 예시(가짜 이름): 28·26·23기 15명씩, 27기 20명. 23기는 수료 회원(status=COMPLETED)이다.
 -- 활동 회원은 group-seed-dev.sql 끝의 확정 자동 등록(ATT-82)으로 BASE·ADV 기수인 반기 명단에 들어가고, 그 밖의 반기에서는 명단 추가 후보가 된다.
 --   26-2(BASE 27기·ADV 26기): 27·26기는 명단에 있고, 28기·23기가 후보
 --   27-1(BASE 28기·ADV 27기): 28·27기는 명단에 있고, 26기·23기가 후보
-INSERT INTO users (id, name, term, track) VALUES
+INSERT INTO member (id, name, term, track) VALUES
   (1038, '문가온', 27, 'ANALYSIS'),
   (1039, '배새봄', 27, 'VISUALIZATION'),
   (1040, '백별하', 27, 'ENGINEERING'),
@@ -92,15 +92,15 @@ INSERT INTO users (id, name, term, track) VALUES
   (1020, '홍하윤', 23, 'ANALYSIS'),
   (1021, '조은호', 23, 'VISUALIZATION'),
   (1022, '신도윤', 23, 'ENGINEERING');
-UPDATE users SET club_status = 'COMPLETED' WHERE id BETWEEN 1008 AND 1022;
-INSERT INTO members (id, user_id, term, track, name)
-SELECT 'member_' || id, id, term, track, name FROM users WHERE id BETWEEN 1008 AND 1072;
+UPDATE member SET status = 'COMPLETED' WHERE id BETWEEN 1008 AND 1022;
+INSERT INTO member_history (id, member_id, term, track, name)
+SELECT 'member_' || id, id, term, track, name FROM member WHERE id BETWEEN 1008 AND 1072;
 
 -- ─────────────────────────── 스터디 점수 현황 예시(26-1, #174) ───────────────────────────
 -- 운영지원팀 확인용 스터디 집계 예시(가짜 이름)를 옮겼다. 멘멘 6조, 일반 스터디 5개, 스터디가 없는 회원 1명이다.
 -- 예시의 26기는 25기(ADV), 27기는 26기(BASE)로 바꿨다. 다른 반기 명단에 들어가지 않게 수료 회원으로 둔다.
 -- 일반 스터디의 계획 회차는 예시의 진행 회차(4~8회) 그대로라 최소 회차(방학 7회)보다 적은 스터디가 있다.
-INSERT INTO users (id, name, term, track, club_status) VALUES
+INSERT INTO member (id, name, term, track, status) VALUES
   (1074, '김가온', 25, 'ANALYSIS', 'COMPLETED'),
   (1075, '이나래', 25, 'ANALYSIS', 'COMPLETED'),
   (1076, '박다솜', 26, 'ANALYSIS', 'COMPLETED'),
@@ -123,7 +123,13 @@ INSERT INTO users (id, name, term, track, club_status) VALUES
   (1093, '송다온', 26, 'ANALYSIS', 'COMPLETED'),
   (1094, '양초롱', 26, 'ANALYSIS', 'COMPLETED'),
   (1095, '홍여름', 26, 'ANALYSIS', 'COMPLETED');
-INSERT INTO members (id, user_id, term, track, name)
-SELECT 'member_' || id, id, term, track, name FROM users WHERE id BETWEEN 1074 AND 1095;
+INSERT INTO member_history (id, member_id, term, track, name)
+SELECT 'member_' || id, id, term, track, name FROM member WHERE id BETWEEN 1074 AND 1095;
 INSERT INTO member_enrollment (member_id, activity_season_id, season_role)
-SELECT id, 26, CASE WHEN term = 26 THEN 'BASE' ELSE 'ADV' END FROM users WHERE id BETWEEN 1074 AND 1095;
+SELECT id, 26, CASE WHEN term = 26 THEN 'BASE' ELSE 'ADV' END FROM member WHERE id BETWEEN 1074 AND 1095;
+
+-- 28기 회원은 합격자 승격으로 들어온 회원이라 원본 계정(users)이 있다(백엔드 erd/user.md). 계정 id는 회원 id와 다른 값이다.
+UPDATE member SET source_user_id = id + 1000 WHERE term = 28;
+INSERT INTO users (id, provider, provider_id, member_type, name, track, term)
+SELECT source_user_id, 'kakao', 'dev-' || source_user_id, 'MEMBER', name, track, term
+  FROM member WHERE source_user_id IS NOT NULL;

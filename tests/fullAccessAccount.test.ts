@@ -30,7 +30,7 @@ async function setup() {
     (router.dispatch(db, method, path, body) as { data: T }).data;
   const login = (accountId: number) =>
     router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId });
-  const testAccountId = queryAll<{ id: number }>(db, 'SELECT id FROM admin WHERE user_id = ?', [
+  const testAccountId = queryAll<{ id: number }>(db, 'SELECT id FROM admin WHERE member_id = ?', [
     FULL_ACCESS_USER_ID,
   ])[0].id;
   const me = () =>

@@ -206,7 +206,7 @@ test('새 반기는 빈 회원 명단으로 시작하고 반기 API로 등록한
   );
 
   // 이름은 동아리원 명단(회원 마스터)의 지금 값을 따른다(#83).
-  db.run("UPDATE users SET name = '변경된 시스템 계정 이름' WHERE id = 45");
+  db.run("UPDATE member SET name = '변경된 시스템 계정 이름' WHERE id = 45");
   assert.equal(
     (
       router.dispatch(db, 'GET', '/api/v1/users?semester=27-1', undefined) as {

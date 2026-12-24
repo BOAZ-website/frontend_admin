@@ -101,6 +101,7 @@ git push
 
 - 시나리오를 고르면 업무상 오늘과 임시 DB를 그 시점 모양으로 바꿔 새로고침합니다. 시나리오 목록은 `src/shared/db/devScenarios.ts`에 있습니다.
 - 임시 DB의 SQL은 `db/`에 영역별로 나뉘어 있습니다(반기 season, 회원 member, 점수 규칙 score-rule, 출결 그룹 group, 운영진 계정 admin, 옛 출결 attendance, 스터디 study, 모집과 서류 평가 recruiting, 콘텐츠 content, 감사 로그 audit-log, 행사 event). 영역마다 스키마 `<영역>-schema.sql`, 시드 `<영역>-seed.sql`, 개발용 시드 `<영역>-seed-dev.sql`이 있고(없는 영역도 있음), 읽는 순서는 `src/shared/db/sqlFiles.ts`가 정합니다.
+- 회원 정보는 백엔드 ERD처럼 표 두 개로 나뉩니다. `member`는 동아리원 명단이고 API의 `member_id`가 이 표의 id입니다. `users`는 소셜 로그인 계정이고, 28기부터 승격한 회원만 `member.source_user_id`로 이어집니다. `member_history`는 팀에 넣을 때의 기수와 부문을 남기는 임시 DB 전용 표입니다.
 - 임시 DB는 시나리오마다 따로 브라우저(IndexedDB)에 저장됩니다. 다른 시나리오를 보고 돌아와도 그 시나리오에서 바꾼 데이터가 남습니다. `db/` 아래 SQL 파일이 바뀌면 저장본을 버리고 시드로 다시 시작합니다.
 - "지금 시나리오를 처음 상태로"는 지금 시나리오의 저장본만 지웁니다.
 - 29기 모집 공고의 접수 기간과 일정은 업무상 오늘에 맞춰 옮깁니다. 26-2 반기 시나리오에서는 아직 접수 전이고(28기 공고와 겹치지 않게), 실제 오늘과 새 반기 시작에서는 접수 중(시작이 10일 전)입니다.

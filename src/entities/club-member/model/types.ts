@@ -15,7 +15,7 @@ export const CLUB_MEMBER_STATUS_LABELS = {
 export type ClubMemberStatus = keyof typeof CLUB_MEMBER_STATUS_LABELS;
 export type ClubMemberRole = 'MEMBER' | 'OPERATOR';
 
-/** 동아리원 관리 화면의 한 행. 임시 DB의 users 테이블 한 행에서 읽는다(id = users.id). */
+/** 동아리원 관리 화면의 한 행. 임시 DB의 member 표 한 행에서 읽는다(id = member.id). */
 export interface ClubMember {
   id: number;
   name: string;

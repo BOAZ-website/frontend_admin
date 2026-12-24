@@ -138,7 +138,7 @@ test('ATT-67/70/71/43–46 HOST 제출은 승인 전까지 공식 출결을 만�
   };
   assert.equal(created.data.status, 'PENDING');
   const submissionId = created.data.submission_id;
-  execute(db, 'UPDATE users SET name=? WHERE id=(SELECT user_id FROM admin WHERE id=?)', [
+  execute(db, 'UPDATE member SET name=? WHERE id=(SELECT member_id FROM admin WHERE id=?)', [
     '재제출 당시 이름',
     group.admin_id,
   ]);

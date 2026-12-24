@@ -17,7 +17,7 @@ export interface GroupSettingsState {
   /** 창 안 빨간 줄에 보일 오류 문구. 없으면 빈 문자열. */
   message: string;
   clearMessage: () => void;
-  /** 회원(users.id)의 반기 등록 id. 명단에 없으면 null. */
+  /** 회원(member.id)의 반기 등록 id. 명단에 없으면 null. */
   enrollmentOf: (memberId: number | undefined) => number | null;
   addMember: (enrollmentId: number) => Promise<boolean>;
   removeMember: (enrollmentId: number) => Promise<void>;

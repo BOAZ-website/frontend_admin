@@ -2,11 +2,11 @@
 -- 계정을 넣을 때 트리거가 팀장인 팀을 맡은 그룹으로 붙이므로 group-seed.sql 다음에 실행한다.
 
 -- ─────────────────────────── 운영진 계정·권한 ───────────────────────────
--- 운영진 계정은 모두 회원(users)을 가리킨다. 이름·기수·부문은 users에서 읽는다.
+-- 운영진 계정은 모두 회원(member)을 가리킨다. 이름·기수·부문은 member에서 읽는다.
 -- 운영진 실제 명단(26·27기) 기준이다. 임시 비밀번호는 모두 'Boaz!2026'이다.
 -- 대표진 3(25기) · 차기대표진 3(26기) · 운영지원팀 6 · 대외협력팀 6 · 디자인팀 6 · 기획팀 6 · 자료연구팀 6 · 서비스운영팀 4명.
 -- 8번(전혜린)은 운영지원팀 운영진이다. 운영진이면서 스터디장·ADV 팀장인 경우는 테스트에서 팀장 데이터를 바꿔 만든다.
-INSERT INTO admin (id, user_id, username, password, role, team_name, created_by, created_at, updated_at) VALUES
+INSERT INTO admin (id, member_id, username, password, role, team_name, created_by, created_at, updated_at) VALUES
   (1, 15, 'boaz_master', 'Boaz!2026', 'MASTER', '서비스운영팀', NULL, '2026-07-01 10:00:00', '2026-07-01 10:00:00'),
   (2, 14, 'boaz_president_1', 'Boaz!2026', 'SUPER', '대표진', 1, '2026-07-01 11:00:00', '2026-07-01 11:00:00'),
   (3, 13, 'boaz_president_2', 'Boaz!2026', 'SUPER', '대표진', 1, '2026-07-01 12:00:00', '2026-07-01 12:00:00'),
@@ -55,8 +55,8 @@ UPDATE admin SET is_team_lead = 1 WHERE id IN (1, 4, 6, 7, 14, 24);
 -- 운영진 계정(admin 행)이 있는 회원은 동아리원 관리에서도 운영진 역할로 보이게 맞춘다.
 -- 역할은 운영진 계정(HOST가 아닌 admin 행)이 있는지로만 정한다(그런 행 없이 OPERATOR인 회원을 두지 않는다).
 -- 대표진인지는 회원 역할이 아니라 운영진 계정의 팀으로 정한다.
-UPDATE users SET club_role = 'OPERATOR'
- WHERE id IN (SELECT user_id FROM admin WHERE role <> 'HOST');
+UPDATE member SET club_role = 'OPERATOR'
+ WHERE id IN (SELECT member_id FROM admin WHERE role <> 'HOST');
 
 -- ─────────────────────────── HOST 계정 (mock 데이터) ───────────────────────────
 -- 스터디장·ADV 팀장의 HOST 계정. 운영진 계정과 같은 admin 표에 role = 'HOST'로 들어간다.
@@ -66,7 +66,7 @@ UPDATE users SET club_role = 'OPERATOR'
 --   · 송하늘(host_b): B조 스터디 + ADV 시각화 2팀.
 --   · A조 스터디장(회원 id 15)은 운영진 계정(boaz_master)이 있어 HOST 계정을 따로 두지 않는다.
 -- 임시 비밀번호는 아이디마다 다르다.
-INSERT INTO admin (id, user_id, username, password, role, team_name, created_by, created_at, updated_at) VALUES
+INSERT INTO admin (id, member_id, username, password, role, team_name, created_by, created_at, updated_at) VALUES
   (101, 45, 'host_c', 'boaz2026!c', 'HOST', '그룹리더', 4, '2026-07-10 10:00:00', '2026-07-10 10:00:00'),
   (102, 46, 'host_adv_ana1', 'boaz2026!adv1', 'HOST', '그룹리더', 4, '2026-07-10 10:10:00', '2026-07-10 10:10:00'),
   (103, 78, 'host_adv_vis1', 'boaz2026!adv2', 'HOST', '그룹리더', 4, '2026-07-10 10:20:00', '2026-07-10 10:20:00'),

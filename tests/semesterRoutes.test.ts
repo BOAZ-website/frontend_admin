@@ -173,7 +173,7 @@ test('병행 수료: BASE·ADV 등록이 모두 같은 병행 부문이고 두 �
     "UPDATE member_enrollment SET season_role = 'ADV', parallel_track = 'VISUALIZATION' WHERE member_id = ? AND activity_season_id = 27",
     [userId],
   );
-  run("UPDATE users SET club_status = 'COMPLETED' WHERE id = ?", [userId]);
+  run("UPDATE member SET status = 'COMPLETED' WHERE id = ?", [userId]);
   // 26-2가 아직 진행 중이라 수료가 아니다.
   assert.equal(completedOf(), false);
 

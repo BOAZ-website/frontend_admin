@@ -169,7 +169,7 @@ test('같은 기수·부문·이름이 생기면 두 사람 모두 출생연도�
 test('구분값을 정할 수 없으면 409 MEMBER_NAME_CONFLICT이고 아무것도 저장하지 않는다', async () => {
   const { db, create } = await setupWrite();
   const first = create({ ...newMember, birth_date: '1998-03-15' });
-  const count = () => queryAll(db, "SELECT 1 FROM users WHERE name = '이동명'").length;
+  const count = () => queryAll(db, "SELECT 1 FROM member WHERE name = '이동명'").length;
   expectApiError(
     () => create({ ...newMember, birth_date: '1998-11-30' }),
     409,
@@ -179,7 +179,7 @@ test('구분값을 정할 수 없으면 409 MEMBER_NAME_CONFLICT이고 아무것
   assert.equal(count(), 1);
   const suffix = queryAll<{ name_suffix: string | null }>(
     db,
-    'SELECT name_suffix FROM users WHERE id = ?',
+    'SELECT name_suffix FROM member WHERE id = ?',
     [first],
   )[0].name_suffix;
   assert.equal(suffix, null);
@@ -275,7 +275,7 @@ test('출결 쪽 응답(그룹, 반기 명단, 스터디 출결표, 점수)도 �
   const { router, db } = await setup();
   router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   syncStudyStorage(db);
-  db.run("UPDATE users SET name_suffix = '98'");
+  db.run("UPDATE member SET name_suffix = '98'");
   const group = queryAll<{ id: number; season_id: number }>(
     db,
     `SELECT g.id, g.activity_season_id AS season_id FROM activity_group g
@@ -312,20 +312,20 @@ const get = <T>(
 
 test('MEM-01은 운영진 계정의 팀과 팀장 여부를 주고, 계정이 없거나 HOST면 둘 다 null이다', async () => {
   const { db, list } = await setup();
-  const operator = queryAll<{ user_id: number; is_team_lead: number }>(
+  const operator = queryAll<{ member_id: number; is_team_lead: number }>(
     db,
-    "SELECT user_id, is_team_lead FROM admin WHERE role <> 'HOST' LIMIT 1",
+    "SELECT member_id, is_team_lead FROM admin WHERE role <> 'HOST' LIMIT 1",
   )[0];
-  const host = queryAll<{ user_id: number }>(
+  const host = queryAll<{ member_id: number }>(
     db,
-    "SELECT user_id FROM admin WHERE role = 'HOST' LIMIT 1",
+    "SELECT member_id FROM admin WHERE role = 'HOST' LIMIT 1",
   )[0];
   const all = list('?status=ACTIVE,COMPLETED,NOT_COMPLETED,WITHDRAWN,EXPELLED');
 
-  const operatorRow = all.find((m) => m.member_id === operator.user_id)!;
+  const operatorRow = all.find((m) => m.member_id === operator.member_id)!;
   assert.notEqual(operatorRow.team_name, null);
   assert.equal(operatorRow.is_leader, operator.is_team_lead === 1);
-  const hostRow = all.find((m) => m.member_id === host.user_id)!;
+  const hostRow = all.find((m) => m.member_id === host.member_id)!;
   assert.equal(hostRow.team_name, null);
   assert.equal(hostRow.is_leader, null);
 });
@@ -335,15 +335,15 @@ test('MEM-06은 탈동·미수료·제명만 기수 → 부문 → 이름 순으
   // 활동 회원 10명을 탈동·미수료·제명으로 나눠 바꾼다.
   const ids = queryAll<{ id: number }>(
     db,
-    "SELECT id FROM users WHERE club_status = 'ACTIVE' AND deleted_at IS NULL LIMIT 10",
+    "SELECT id FROM member WHERE status = 'ACTIVE' AND deleted_at IS NULL LIMIT 10",
   ).map((row) => row.id);
   ids.forEach((id, index) => {
     const status = ['WITHDRAWN', 'NOT_COMPLETED', 'EXPELLED'][index % 3];
-    db.run('UPDATE users SET club_status = ? WHERE id = ?', [status, id]);
+    db.run('UPDATE member SET status = ? WHERE id = ?', [status, id]);
   });
   const total = queryAll<{ n: number }>(
     db,
-    "SELECT COUNT(*) AS n FROM users WHERE deleted_at IS NULL AND club_status IN ('WITHDRAWN','NOT_COMPLETED','EXPELLED')",
+    "SELECT COUNT(*) AS n FROM member WHERE deleted_at IS NULL AND status IN ('WITHDRAWN','NOT_COMPLETED','EXPELLED')",
   )[0].n;
   type Page = WithdrawnMemberPage;
 
@@ -394,10 +394,10 @@ test('MEM-07은 상태와 관계없이 한 명을 MEM-01과 같은 모양으로 
   const member = list('?status=ACTIVE')[0];
   assert.deepEqual(get<MemberListItem>(router, db, `${BASE}/${member.member_id}`), member);
 
-  db.run("UPDATE users SET club_status = 'EXPELLED' WHERE id = ?", [member.member_id]);
+  db.run("UPDATE member SET status = 'EXPELLED' WHERE id = ?", [member.member_id]);
   assert.equal(get<MemberListItem>(router, db, `${BASE}/${member.member_id}`).status, 'EXPELLED');
 
-  db.run("UPDATE users SET deleted_at = '2026-12-20' WHERE id = ?", [member.member_id]);
+  db.run("UPDATE member SET deleted_at = '2026-12-20' WHERE id = ?", [member.member_id]);
   expectApiError(
     () => router.dispatch(db, 'GET', `${BASE}/${member.member_id}`),
     404,
@@ -434,25 +434,28 @@ test('MEM-05는 운영진 계정이 없는 활동 회원만 기수 → 부문 �
   router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   const options = get<MemberOptionItem[]>(router, db, `${BASE}/options`);
   const operators = new Set(
-    queryAll<{ user_id: number }>(db, "SELECT user_id FROM admin WHERE role <> 'HOST'").map(
-      (row) => row.user_id,
+    queryAll<{ member_id: number }>(db, "SELECT member_id FROM admin WHERE role <> 'HOST'").map(
+      (row) => row.member_id,
     ),
   );
-  const hosts = queryAll<{ id: number; user_id: number }>(
+  const hosts = queryAll<{ id: number; member_id: number }>(
     db,
-    "SELECT id, user_id FROM admin WHERE role = 'HOST'",
+    "SELECT id, member_id FROM admin WHERE role = 'HOST'",
   );
   const active = queryAll<{ id: number }>(
     db,
-    "SELECT id FROM users WHERE club_status = 'ACTIVE' AND deleted_at IS NULL",
+    "SELECT id FROM member WHERE status = 'ACTIVE' AND deleted_at IS NULL",
   ).filter((row) => !operators.has(row.id));
 
   assert.equal(options.length, active.length);
   assert.ok(options.every((option) => !operators.has(option.member_id)));
   assert.ok(options.every((option) => !('phone' in option) && !('email' in option)));
-  const activeHost = hosts.find((host) => options.some((o) => o.member_id === host.user_id));
+  const activeHost = hosts.find((host) => options.some((o) => o.member_id === host.member_id));
   if (activeHost) {
-    assert.equal(options.find((o) => o.member_id === activeHost.user_id)?.admin_id, activeHost.id);
+    assert.equal(
+      options.find((o) => o.member_id === activeHost.member_id)?.admin_id,
+      activeHost.id,
+    );
   }
   options.slice(1).forEach((o, i) => assert.ok(options[i].term <= o.term));
 });
@@ -475,9 +478,9 @@ test('MEM-04는 반기 등록이나 관리자 계정(HOST 포함)이 있으면 4
 
   const enrolled = queryAll<{ id: number }>(
     db,
-    `SELECT u.id FROM users u WHERE u.deleted_at IS NULL
+    `SELECT u.id FROM member u WHERE u.deleted_at IS NULL
         AND u.id IN (SELECT member_id FROM member_enrollment WHERE deleted_at IS NULL)
-        AND u.id NOT IN (SELECT user_id FROM admin WHERE user_id IS NOT NULL) LIMIT 1`,
+        AND u.id NOT IN (SELECT member_id FROM admin WHERE member_id IS NOT NULL) LIMIT 1`,
   )[0].id;
   expectApiError(() => deleteMember(router, db, enrolled), 409, 'MEMBER_HAS_ENROLLMENTS');
 
@@ -494,15 +497,15 @@ test('MEM-04가 성공하면 회원을 지운 것으로 표시하고(soft delete
   const { router, db } = await setup();
   const free = queryAll<{ id: number }>(
     db,
-    `SELECT id FROM users WHERE deleted_at IS NULL
+    `SELECT id FROM member WHERE deleted_at IS NULL
         AND id NOT IN (SELECT member_id FROM member_enrollment WHERE deleted_at IS NULL)
-        AND id NOT IN (SELECT user_id FROM admin WHERE user_id IS NOT NULL) LIMIT 1`,
+        AND id NOT IN (SELECT member_id FROM admin WHERE member_id IS NOT NULL) LIMIT 1`,
   )[0].id;
 
   assert.deepEqual(deleteMember(router, db, free), { status: 200, data: null });
   const [row] = queryAll<{ deleted_at: string | null }>(
     db,
-    'SELECT deleted_at FROM users WHERE id = ?',
+    'SELECT deleted_at FROM member WHERE id = ?',
     [free],
   );
   assert.ok(row.deleted_at);
@@ -535,13 +538,13 @@ test('MEM-08은 그 기수의 활동 회원만 수료로 바꾸고 version을 �
   // 27기에서 HOST가 아닌 운영진 계정을 지워 HOST(45)만 남긴다.
   queryAll(
     db,
-    "DELETE FROM admin WHERE role <> 'HOST' AND user_id IN (SELECT id FROM users WHERE term = 27)",
+    "DELETE FROM admin WHERE role <> 'HOST' AND member_id IN (SELECT id FROM member WHERE term = 27)",
   );
   const rowsOf = () =>
     new Map(
-      queryAll<{ id: number; version: number; club_status: string }>(
+      queryAll<{ id: number; version: number; status: string }>(
         db,
-        'SELECT id, version, club_status FROM users WHERE term = 27 AND deleted_at IS NULL',
+        'SELECT id, version, status FROM member WHERE term = 27 AND deleted_at IS NULL',
       ).map((row) => [row.id, row]),
     );
   const before = rowsOf();
@@ -556,7 +559,7 @@ test('MEM-08은 그 기수의 활동 회원만 수료로 바꾸고 version을 �
   for (const [id, row] of rowsOf()) {
     const wasActive = activeIds.includes(id);
     assert.equal(row.version, before.get(id)!.version + (wasActive ? 1 : 0));
-    assert.equal(row.club_status, wasActive ? 'COMPLETED' : before.get(id)!.club_status);
+    assert.equal(row.status, wasActive ? 'COMPLETED' : before.get(id)!.status);
   }
   // 다른 기수는 그대로다.
   assert.equal(list('?status=ACTIVE&term=26').length, otherTerm);

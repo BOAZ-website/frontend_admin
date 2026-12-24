@@ -1,6 +1,6 @@
 export interface Member {
   id: string;
-  /** 회원 id(users.id). 팀장 지정은 이 값으로 한다. */
+  /** 회원 id(member.id). 팀장 지정은 이 값으로 한다. */
   userId?: number;
   name: string;
   year: string;
@@ -11,7 +11,7 @@ type StudyPeriodType = '방학 스터디' | '학기 스터디';
 
 export interface StudyTeamInfo {
   id: string;
-  /** 팀장인 users.id. 팀장 프로필 조회는 이 FK를 우선 사용한다. */
+  /** 팀장인 member.id. 팀장 프로필 조회는 이 FK를 우선 사용한다. */
   leaderId?: number;
   teamName: string;
   studyName: string;
