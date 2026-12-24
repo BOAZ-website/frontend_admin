@@ -50,7 +50,18 @@ test('승격 원본 계정은 28기 회원에게만 있고 계정 id는 회원 i
        FROM member u JOIN users a ON a.id = u.source_user_id AND a.name = u.name`,
   );
   assert.equal(linked.length, rows.filter((row) => row.term === 28).length);
-  assert.equal(queryAll(db, 'SELECT id FROM users').length, linked.length);
+  // 나머지 계정은 아직 승격하지 않은 지원자뿐이다.
+  assert.deepEqual(
+    queryAll(
+      db,
+      `SELECT a.id, a.member_type FROM users a
+        WHERE NOT EXISTS (SELECT 1 FROM member u WHERE u.source_user_id = a.id) ORDER BY a.id`,
+    ),
+    queryAll(
+      db,
+      "SELECT user_id AS id, 'OUTSIDER' AS member_type FROM applicants ORDER BY user_id",
+    ),
+  );
   linked.forEach((row) => {
     assert.notEqual(row.id, row.user_id);
     assert.deepEqual([row.member_type, row.provider], ['MEMBER', 'kakao']);

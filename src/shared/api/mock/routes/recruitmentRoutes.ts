@@ -5,7 +5,7 @@
  *   · 문항 유형 검사는 백엔드보다 엄격하다. 백엔드는 유형을 바꿀 때만 보지만, 여기서는 저장할 때마다
  *     TEXT에 글자 수 제한이, TABLE에 표 정의가 있는지 본다(없는 채로 저장되면 백엔드 조회가 실패한다).
  *   · 사전 알림 명단은 전체 삭제만 있다(한 명만 지우는 API가 백엔드에 없다).
- * 지원서 CSV 추출과 지원서 전체 삭제는 아직 두지 않았다.
+ * 지원자와 서류 평가는 applicantRoutes.ts에 있다. 지원서 CSV 추출과 지원서 전체 삭제는 아직 두지 않았다.
  */
 import type { Database } from 'sql.js';
 
@@ -261,6 +261,17 @@ const recruitmentAudit = (
 ): RouteAudit => ({ action, targetType: 'RECRUITMENT', targets, ...extra });
 
 export const recruitmentRoutes: MockRoute[] = [
+  {
+    method: 'GET',
+    pattern: '/api/v1/recruitment/:term',
+    summary: 'REC-02 기수로 찾는 모집 공고 하나(공개). 로그인하지 않아도 읽는다. 없는 기수 404',
+    handler: ({ db, params }): { status: number; data: Recruitment } => {
+      const term = idOf(params.term, 'term');
+      const found = listRecruitments(db, nowKst()).find((item) => item.term === term);
+      if (!found) throw recruitmentNotFound();
+      return { status: 200, data: found };
+    },
+  },
   {
     method: 'GET',
     pattern: `${BASE}/subscriptions`,

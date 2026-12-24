@@ -115,7 +115,7 @@ export function EvaluationManagePage({
   }, [initialTab]);
 
   // 사이드바 메뉴로 옮기면(같은 메뉴 재클릭 포함) 상세와 입력 초안을 버린다. 이동 확인은 App이 이미 했다.
-  // 읽는 중인 내 평가 응답은 요청 번호를 올려 버린다. 목 데이터를 잃지 않도록 화면을 key로 새로 만들지 않는다.
+  // 읽는 중인 내 평가 응답은 요청 번호를 올려 버린다. 목록의 검색과 필터를 잃지 않도록 화면을 key로 새로 만들지 않는다.
   const handledListRequestRef = useRef(listRequest);
   useEffect(() => {
     if (listRequest === handledListRequestRef.current) return;

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { INITIAL_DATA } from '../src/pages/recruiting-evaluation/model/evaluationMock';
 import {
   isRetryable,
   registrationRequestFailureOf,
@@ -11,8 +10,9 @@ import {
 } from '../src/pages/recruiting-evaluation/model/memberRegistration';
 import type { ApplicantEvaluationDto } from '../src/pages/recruiting-evaluation/model/types';
 import { ApiError } from '../src/shared/api/apiError';
+import { setupApplicants } from './applicantFixtures';
 
-const base = INITIAL_DATA.applicants[0];
+const base = (await setupApplicants()).applicants()[0];
 const applicant = (patch: Partial<ApplicantEvaluationDto>): ApplicantEvaluationDto => ({
   ...base,
   final_decision: 'PASS',

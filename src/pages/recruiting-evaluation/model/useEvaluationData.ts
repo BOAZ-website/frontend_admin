@@ -1,22 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
-import {
-  applyFinalDecision,
-  applyMyEvaluation,
-  checkFinalDecisionMock,
-  checkMyEvaluationSaveMock,
-  CURRENT_EVALUATOR,
-  type EvaluationData,
-  findMyEvaluationMock,
-  INITIAL_DATA,
-  listAnswersMock,
-  listApplicantsMock,
-  listEvaluationsMock,
-  listInterviewQuestionsMock,
-  promoteUsersMock,
-  readMockScenario,
-  withRecordAggregates,
-} from './evaluationMock';
+import { fetchMyAccount } from '@/entities/admin-account/api/adminAccountApi';
+import * as applicantApi from '@/entities/recruitment/api/applicantApi';
+import { fetchRecruitmentByTerm } from '@/entities/recruitment/api/recruitmentApi';
+import { useLoaded } from '@/shared/lib/useLoaded';
+
+import { mergeApplicants } from './evaluationStatus';
+import { promotePartially, readMockScenario, throwScenarioError } from './mockScenario';
 import type {
   ApplicantAnswerDto,
   ApplicantEvaluationDto,
@@ -30,8 +20,10 @@ import type {
 } from './types';
 
 /** 서류 평가 화면의 서버 데이터와 저장 함수. 화면의 선택·필터·입력 상태는 화면이 따로 가진다. */
-export interface EvaluationDataState extends EvaluationData {
-  /** 지금 평가하는 관리자 id. 다른 평가자 결과와 구분할 때 쓴다. */
+export interface EvaluationDataState {
+  /** 마지막으로 읽은 지원자 목록. 목록 화면이 연 지원자를 id로 찾을 때 쓴다. */
+  applicants: ApplicantEvaluationDto[];
+  /** 로그인한 계정 id. 다른 평가자 결과와 구분할 때 쓴다. 읽기 전에는 0이라 어느 평가자와도 맞지 않는다. */
   currentEvaluatorId: number;
   /** [REC-ADMIN-13·14] 지원자 목록을 읽는다. useLoaded에 넘길 수 있게 참조가 바뀌지 않는다. */
   fetchApplicants: () => Promise<ApplicantEvaluationDto[]>;
@@ -43,113 +35,108 @@ export interface EvaluationDataState extends EvaluationData {
   fetchInterviewQuestions: (applicantIdKey: string) => Promise<InterviewQuestionItem[]>;
   /** [REC-ADMIN-16] 내 평가를 읽는다. 아직 평가하지 않았으면 null. */
   fetchMyEvaluation: (applicantId: number) => Promise<MyEvaluationDto | null>;
-  /** 개인 평가를 저장하고 갱신된 지원자를 돌려준다. 거절되면 ApiError를 던진다. */
+  /** [REC-ADMIN-17] 개인 평가를 저장하고 갱신된 지원자를 돌려준다. 거절되면 ApiError를 던진다. */
   saveMyEvaluation: (
     applicant: ApplicantEvaluationDto,
     input: MyEvaluationInput,
   ) => Promise<ApplicantEvaluationDto>;
   /** [REC-ADMIN-18] 지원자별 최종 판정을 바꾼다. 거절되면 ApiError를 던지고 데이터는 그대로 둔다. */
   updateFinalDecision: (applicantId: number, decision: EvaluationDecision) => Promise<void>;
-  /**
-   * 부원 등록(PATCH /api/v1/admin/users/promote). 200이면 실패 목록을 돌려주고, 4xx·5xx·연결 오류는 ApiError를 던진다.
-   * 실제 API 연동 때 이 함수 안의 목 호출만 entities API 함수 호출로 바꾼다. body는 { user_ids } 그대로 보낸다.
-   */
+  /** [USER-ADMIN-01] 부원 등록. 200이면 실패 목록을 돌려주고, 4xx·5xx·연결 오류는 ApiError를 던진다. */
   promoteUsers: (request: PromoteUsersRequest) => Promise<PromoteUsersResponse>;
 }
 
-// PoC 응답 지연. 실제 API 연동 때 지운다.
-const LOAD_DELAY_MS = 200;
-const SAVE_DELAY_MS = 300;
-const PROMOTE_DELAY_MS = 700;
+// shortcut: 서류 평가 화면에 공고를 고르는 자리가 없어 28기 공고만 본다, 공고 선택을 정하면 그 값으로 바꾼다.
+// 공고 목록(REC-ADMIN-02)은 평가 권한만 있는 계정이 읽지 못해, 기수로 찾는 공개 API(REC-02)로 공고 id를 얻는다.
+const EVALUATION_TERM = 28;
 
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-// 개발 서버에서만 주소의 ?mockScenario= 값으로 조회 실패·빈 목록을 재현한다(evaluationMock.ts).
+// 개발 서버에서만 주소의 ?mockScenario= 값으로 실패와 빈 목록을 재현한다(mockScenario.ts).
 const mockScenario = () => (import.meta.env?.DEV ? readMockScenario(window.location.search) : null);
 
-/**
- * [PoC] 목 데이터(evaluationMock.ts)를 상태로 들고 저장 함수를 제공한다. 새로고침하면 처음 데이터로 돌아간다.
- * 실제 API 연동 때는 이 Hook 안의 목 함수 호출만 entities API 함수 호출과 재조회로 바꾸고, 화면은 그대로 둔다.
- */
+// useLoaded는 참조가 바뀌지 않는 함수를 받아야 해서 읽기 함수를 모듈 최상위에 둔다.
+const loadMyAccount = () => fetchMyAccount();
+
+async function loadApplicants(): Promise<ApplicantEvaluationDto[]> {
+  const scenario = mockScenario();
+  throwScenarioError(scenario, 'applicants');
+  if (scenario === 'applicants-empty') return [];
+  const { recruitment_id } = await fetchRecruitmentByTerm(EVALUATION_TERM);
+  const [applicants, evaluations] = await Promise.all([
+    applicantApi.fetchApplicants(recruitment_id),
+    applicantApi.fetchApplicantEvaluations(recruitment_id),
+  ]);
+  return mergeApplicants(applicants, evaluations);
+}
+
+async function fetchAnswers(applicantIdKey: string): Promise<ApplicantAnswerDto[]> {
+  throwScenarioError(mockScenario(), 'answers');
+  return applicantApi.fetchAnswers(Number(applicantIdKey));
+}
+
+async function fetchEvaluations(applicantIdKey: string): Promise<EvaluatorDetailItem[]> {
+  throwScenarioError(mockScenario(), 'evaluations');
+  return applicantApi.fetchEvaluators(Number(applicantIdKey));
+}
+
+async function fetchInterviewQuestions(applicantIdKey: string): Promise<InterviewQuestionItem[]> {
+  throwScenarioError(mockScenario(), 'questions');
+  return applicantApi.fetchInterviewQuestions(Number(applicantIdKey));
+}
+
+async function fetchMyEvaluation(applicantId: number): Promise<MyEvaluationDto | null> {
+  throwScenarioError(mockScenario(), 'my-evaluation');
+  return applicantApi.fetchMyEvaluation(applicantId);
+}
+
+async function updateFinalDecision(
+  applicantId: number,
+  decision: EvaluationDecision,
+): Promise<void> {
+  throwScenarioError(mockScenario(), 'final-decision');
+  await applicantApi.updateFinalDecision(applicantId, decision);
+}
+
+async function promoteUsers(request: PromoteUsersRequest): Promise<PromoteUsersResponse> {
+  const scenario = mockScenario();
+  throwScenarioError(scenario, 'promote');
+  return scenario === 'promote-partial'
+    ? promotePartially(request, applicantApi.promoteUsers)
+    : applicantApi.promoteUsers(request);
+}
+
+/** 서류 평가 화면의 데이터를 API로 읽고 쓴다. 저장한 값은 서버(개발 모드는 임시 DB)에 남는다. */
 export function useEvaluationData(): EvaluationDataState {
-  // 목록 집계는 평가자별 기록으로 계산해 둔다. 이후 저장도 같은 함수로 다시 계산한다.
-  const [data, setData] = useState<EvaluationData>(() => withRecordAggregates(INITIAL_DATA));
-  // 읽기 함수는 참조를 고정하고, 부를 때마다 최신 데이터를 읽는다.
-  const dataRef = useRef(data);
-  useEffect(() => {
-    dataRef.current = data;
-  }, [data]);
+  const [applicants, setApplicants] = useState<ApplicantEvaluationDto[]>([]);
+  const me = useLoaded('me', loadMyAccount);
+  const loadSeq = useRef(0);
 
   const fetchApplicants = useCallback(async (): Promise<ApplicantEvaluationDto[]> => {
-    await wait(LOAD_DELAY_MS);
-    return listApplicantsMock(dataRef.current, mockScenario());
+    const seq = ++loadSeq.current;
+    const loaded = await loadApplicants();
+    // 늦게 도착한 옛 응답이 새 목록을 덮지 않게 한다.
+    if (seq === loadSeq.current) setApplicants(loaded);
+    return loaded;
   }, []);
-
-  const fetchAnswers = useCallback(
-    async (applicantIdKey: string): Promise<ApplicantAnswerDto[]> => {
-      await wait(LOAD_DELAY_MS);
-      // 실제 API 연동 때 이 줄만 REC-ADMIN-20 호출로 바꾼다. 응답 래퍼에서 답변 배열만 꺼내 화면에 준다.
-      const response = listAnswersMock(dataRef.current, Number(applicantIdKey), mockScenario());
-      return response.data.answers;
-    },
-    [],
-  );
-
-  const fetchEvaluations = useCallback(
-    async (applicantIdKey: string): Promise<EvaluatorDetailItem[]> => {
-      await wait(LOAD_DELAY_MS);
-      return listEvaluationsMock(dataRef.current, Number(applicantIdKey), mockScenario());
-    },
-    [],
-  );
-
-  const fetchInterviewQuestions = useCallback(
-    async (applicantIdKey: string): Promise<InterviewQuestionItem[]> => {
-      await wait(LOAD_DELAY_MS);
-      return listInterviewQuestionsMock(dataRef.current, Number(applicantIdKey), mockScenario());
-    },
-    [],
-  );
-
-  const fetchMyEvaluation = useCallback(
-    async (applicantId: number): Promise<MyEvaluationDto | null> => {
-      await wait(LOAD_DELAY_MS);
-      return findMyEvaluationMock(dataRef.current, applicantId, mockScenario());
-    },
-    [],
-  );
 
   const saveMyEvaluation = async (
     applicant: ApplicantEvaluationDto,
     input: MyEvaluationInput,
   ): Promise<ApplicantEvaluationDto> => {
-    await wait(SAVE_DELAY_MS);
-    // 거절되면 오류를 던지고 데이터는 그대로 둔다(저장 실패 시 입력 유지는 화면이 맡는다).
-    checkMyEvaluationSaveMock(dataRef.current, applicant.id, input, mockScenario());
-    const next = applyMyEvaluation(dataRef.current, applicant, input);
-    setData(next.data);
-    return next.applicant;
-  };
-
-  const updateFinalDecision = async (
-    applicantId: number,
-    decision: EvaluationDecision,
-  ): Promise<void> => {
-    await wait(SAVE_DELAY_MS);
-    checkFinalDecisionMock(dataRef.current, applicantId, decision, mockScenario());
-    setData((current) => applyFinalDecision(current, applicantId, decision));
-  };
-
-  const promoteUsers = async (request: PromoteUsersRequest): Promise<PromoteUsersResponse> => {
-    await wait(PROMOTE_DELAY_MS);
-    const next = promoteUsersMock(dataRef.current, request, mockScenario());
-    setData(next.data);
-    return next.response;
+    throwScenarioError(mockScenario(), 'save');
+    await applicantApi.saveMyEvaluation(applicant.id, input);
+    // 저장은 끝났으므로 집계를 다시 읽지 못해도 저장 실패로 알리지 않는다. 목록을 다시 열면 새로 읽는다.
+    const reloaded = await fetchApplicants().catch(() => []);
+    return (
+      reloaded.find((item) => item.id === applicant.id) ?? {
+        ...applicant,
+        my_decision: input.decision,
+      }
+    );
   };
 
   return {
-    ...data,
-    currentEvaluatorId: CURRENT_EVALUATOR.admin_id,
+    applicants,
+    currentEvaluatorId: me.data?.admin_id ?? 0,
     fetchApplicants,
     fetchAnswers,
     fetchEvaluations,

@@ -16,9 +16,9 @@ import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-// 시드: 공고 1번(28기, 문항 6개·지원자 있음), 2번(27기, 문항·지원자 없음), 3번(29기, 지금 모집 중, 문항 6개·지원자 없음).
+// 시드: 공고 1번(28기, 문항 9개·지원자 있음), 2번(27기, 문항·지원자 없음), 3번(29기, 지금 모집 중, 문항 6개·지원자 없음).
 // 3번은 오늘 -10일 ~ +20일이라, 새로 만드는 공고는 이 기간과 겹치지 않게 2099년을 쓴다.
-// 문항 1~3·5·6번은 답변이 있고 4번(분석2)은 답변이 없다.
+// 28기 문항(1번 등)은 답변이 있고, 29기 문항(44번 분석2 등)은 지원자가 없어 답변도 없다. 문항을 고치고 지우는 테스트는 29기로 한다.
 const BASE = '/api/v1/admin/recruitment';
 const MASTER_ID = 1;
 const HOST_ID = 101;
@@ -26,7 +26,7 @@ const TERM_28 = 1;
 const TERM_27 = 2;
 const TERM_29 = 3;
 const QUESTION_WITH_ANSWER = 1;
-const QUESTION_WITHOUT_ANSWER = 4;
+const QUESTION_WITHOUT_ANSWER = 44;
 
 async function setup() {
   const SQL = await initSqlJs();
@@ -248,7 +248,7 @@ test('공고 관리 권한이 없는 계정은 403이다', async () => {
 test('문항 목록은 순서 번호 순이고, TEXT 문항은 limit_length만, TABLE 문항은 metadata만 준다', async () => {
   const { questions } = await setup();
 
-  const list = questions(TERM_28);
+  const list = questions(TERM_29);
 
   assert.equal(list.length, 6);
   assert.deepEqual(
@@ -295,7 +295,7 @@ test('같은 공고에 같은 라벨이나 같은 분류·순서 번호가 있�
   expectApiError(
     () =>
       call('POST', `${BASE}/questions`, {
-        recruitment_id: TERM_28,
+        recruitment_id: TERM_29,
         questions: [textQuestion, { ...textQuestion, label: '공통1', order_num: 4 }],
       }),
     409,
@@ -304,13 +304,13 @@ test('같은 공고에 같은 라벨이나 같은 분류·순서 번호가 있�
   expectApiError(
     () =>
       call('POST', `${BASE}/questions`, {
-        recruitment_id: TERM_28,
+        recruitment_id: TERM_29,
         questions: [{ ...textQuestion, order_num: 1 }],
       }),
     409,
     'DUPLICATE_QUESTION_ORDER',
   );
-  assert.equal(questions(TERM_28).length, 6);
+  assert.equal(questions(TERM_29).length, 6);
 });
 
 test('TEXT 문항에 글자 수 제한이 없거나 TABLE 문항에 metadata가 없으면 400 MISSING_PARAMETER다', async () => {
@@ -330,7 +330,7 @@ test('TEXT 문항에 글자 수 제한이 없거나 TABLE 문항에 metadata가 
 test('문항 수정은 보낸 값만 바꾸고, 유형을 TABLE로 바꾸면 글자 수 제한이 지워진다', async () => {
   const { call, questions } = await setup();
   const find = () =>
-    questions(TERM_28).find((item) => item.question_id === QUESTION_WITHOUT_ANSWER);
+    questions(TERM_29).find((item) => item.question_id === QUESTION_WITHOUT_ANSWER);
 
   call('PATCH', `${BASE}/questions/${QUESTION_WITHOUT_ANSWER}`, { content: '바꾼 질문' });
   assert.equal(find()?.content, '바꾼 질문');
@@ -365,7 +365,7 @@ test('답변이 있는 문항은 삭제가 400 QUESTION_HAS_ANSWERS로 막히고
   );
   call('DELETE', `${BASE}/questions/${QUESTION_WITHOUT_ANSWER}`);
 
-  assert.equal(questions(TERM_28).length, 5);
+  assert.equal(questions(TERM_29).length, 5);
   expectApiError(() => call('DELETE', `${BASE}/questions/999`), 404, 'QUESTIONS_NOT_FOUND');
 });
 
@@ -463,7 +463,7 @@ test('리크루팅 쓰기는 대상 공고와 함께 감사 기록에 남고, �
 
   // 문항을 지우면 그 문항이 속했던 공고의 수정으로 남는다.
   call('DELETE', `${BASE}/questions/${QUESTION_WITHOUT_ANSWER}`);
-  assert.deepEqual([latest().action, latest().targetIds], ['RECRUITMENT_UPDATE', `["${TERM_28}"]`]);
+  assert.deepEqual([latest().action, latest().targetIds], ['RECRUITMENT_UPDATE', `["${TERM_29}"]`]);
 
   // 지워진 공고도 알아볼 수 있게 이름을 남긴다.
   call('DELETE', `${BASE}/${TERM_27}`);

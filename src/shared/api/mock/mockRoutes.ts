@@ -11,6 +11,7 @@ import { eventRoutes } from './routes/eventRoutes';
 import { eventScoreRoutes } from './routes/eventScoreRoutes';
 import { hostRoutes } from './routes/hostRoutes';
 import { memberRoutes } from './routes/memberRoutes';
+import { applicantRoutes } from './routes/applicantRoutes';
 import { recruitmentRoutes } from './routes/recruitmentRoutes';
 import { archiveRoutes } from './routes/archiveRoutes';
 import { curriculumRoutes } from './routes/curriculumRoutes';
@@ -49,6 +50,7 @@ export const MOCK_ROUTES: readonly MockRoute[] = [
   ...adminAccountRoutes,
   ...auditLogRoutes,
   ...recruitmentRoutes,
+  ...applicantRoutes,
   ...archiveRoutes,
   ...curriculumRoutes,
   ...faqRoutes,

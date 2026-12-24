@@ -33,6 +33,10 @@ const TABLES = [
   'attendance_sessions',
   'attendance_records',
   'recruitment',
+  'application_question',
+  'applicants',
+  'applicant_answer',
+  'applicant_eval',
   'archive',
   'audit_log',
   'events',
@@ -42,17 +46,18 @@ const TABLES = [
 // 나누기 전 원본(schema.sql, seed.sql, seed-dev.sql)으로 만든 DB에서 잰 값이다.
 // index는 users.id가 정수 기본 키가 되어 자동 색인 하나가 빠지고(#294), 회원을 users와 member로 나누며
 // users(provider, provider_id)와 member.source_user_id의 UNIQUE 색인 두 개가 늘어난 수다(#370). table은 member 하나가 늘었다.
+// 서류 평가를 임시 DB로 옮기며 applicant_eval 표 하나와 지원서, 평가의 UNIQUE 자동 색인 둘이 늘었다(#378).
 const EXPECTED_OBJECTS = [
-  ['index', 69],
-  ['table', 46],
+  ['index', 71],
+  ['table', 47],
   ['trigger', 9],
   ['view', 5],
 ];
 const EXPECTED_SEED = {
   activity_season: 2,
   season_week: 48,
-  // 승격 원본 계정은 28기부터 있어 기본 시드(27기까지)에는 없다(#370).
-  users: 0,
+  // 승격 원본 계정은 28기부터 있어 기본 시드(27기까지)에는 없고(#370), 28기 지원자 6명의 계정만 있다(#378).
+  users: 6,
   member: 97,
   member_history: 79,
   member_enrollment: 86,
@@ -64,6 +69,10 @@ const EXPECTED_SEED = {
   attendance_sessions: 192,
   attendance_records: 936,
   recruitment: 3,
+  application_question: 15,
+  applicants: 6,
+  applicant_answer: 17,
+  applicant_eval: 6,
   archive: 13,
   audit_log: 28,
   events: 3,
@@ -73,7 +82,8 @@ const EXPECTED_DEV = {
   ...EXPECTED_SEED,
   activity_season: 4,
   season_week: 92,
-  users: 22,
+  // 지원자 6명과 28기 회원 22명의 계정.
+  users: 28,
   member: 192,
   member_history: 173,
   member_enrollment: 252,
