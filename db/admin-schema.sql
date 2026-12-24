@@ -70,11 +70,9 @@ CREATE VIEW all_groups AS
    WHERE g.group_type = 'STUDY' AND g.deleted_at IS NULL;
 
 -- 위 그룹의 구성원. 반기 등록을 취소한 스터디 구성원은 뺀다.
--- shortcut: 기본 시드의 스터디 구성원(1~35번)은 BASE 출결의 병행 판정(isConcurrentBaseMember)이 찾지 못하는 id로 둔다.
--- 지금 화면의 병행 표시를 그대로 두려는 것이고, 표시를 바로잡기로 정하면 이 CASE를 지운다.
 CREATE VIEW all_group_members AS
   SELECT id, team_id, member_id, user_id, sort_order FROM team_members
   UNION ALL
-  SELECT CASE WHEN m.id <= 35 THEN 'm' || m.id ELSE m.group_id || '_' || e.member_id END,
+  SELECT m.group_id || '_' || e.member_id,
          CAST(m.group_id AS TEXT), NULL, e.member_id, m.id
     FROM group_membership m JOIN member_enrollment e ON e.id = m.enrollment_id AND e.deleted_at IS NULL;

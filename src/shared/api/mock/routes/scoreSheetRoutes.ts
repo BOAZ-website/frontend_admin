@@ -214,15 +214,12 @@ function scoreSheet(
             ?.records.find((record) => record.memberId === teamMemberId && record.subType === '')
             ?.status ?? null,
       );
-      // 병행: 회원 기수와 같은 기수의 BASE 트랙과 스터디·ADV 팀에 함께 속한 경우
-      const inSameTerm = (groups: TeamDto['group'][]) =>
-        teams.some(
-          (item) =>
-            groups.includes(item.group) &&
-            item.cohort === member.term &&
-            isMemberOf(item, member.userId),
-        );
-      const isParallel = inSameTerm(['BASE']) && inSameTerm(['STUDY', 'ADV']);
+      // 병행: 이 반기 등록에 병행 부문이 있는 사람(member_enrollment.parallel_track)
+      const isParallel = teams.some((item) =>
+        (membersByTeam.get(item.id) ?? []).some(
+          (entry) => entry.userId === member.userId && entry.parallelTrack !== null,
+        ),
+      );
       const row = buildRow(
         member,
         statuses,

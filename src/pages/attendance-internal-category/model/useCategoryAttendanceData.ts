@@ -60,8 +60,6 @@ const GROUP_OF: Record<InternalCategory, TeamGroup> = {
 
 interface Source {
   own: TeamListItemDto[];
-  base: TeamListItemDto[];
-  others: TeamListItemDto[];
   users: UserProfile[];
   weekDates: Record<number, Record<number, string>>;
   weeksByCohort: Record<number, WeekInfo[]>;
@@ -76,10 +74,6 @@ export interface CategoryAttendanceData {
   teams: StudyTeamInfo[];
   members: Record<string, Member[]>;
   attendance: AttendanceState;
-  membershipBaseTeams: StudyTeamInfo[];
-  membershipOtherTeams: StudyTeamInfo[];
-  /** 병행 판정에 쓰는 모든 구분의 팀원(팀 id → 팀원). */
-  allMembers: Record<string, Member[]>;
   users: UserProfile[];
   /** 기수(ADV는 ADV 기수) → 주차 번호 → 날짜 */
   weekDates: Record<number, Record<number, string>>;
@@ -108,8 +102,6 @@ export interface CategoryAttendanceData {
 
 const EMPTY: Source = {
   own: [],
-  base: [],
-  others: [],
   users: [],
   weekDates: {},
   weeksByCohort: {},
@@ -234,29 +226,22 @@ export function useCategoryAttendanceData(
 
   useEffect(() => {
     let isCancelled = false;
-    const listAll = (target: TeamGroup, withSessions: boolean) =>
-      fetchTeams(target, {
-        semester: 'all',
-        ...(withSessions ? { include: 'sessions' as const } : {}),
-      });
-    const otherGroups = (['STUDY', 'ADV'] as const).filter((item) => item !== group);
     Promise.all([
       group === 'STUDY'
         ? loadStudyGroups(semesters)
-        : listAll(group, true).then(({ teams }) => ({ own: teams, groupVersions: {} })),
-      group === 'BASE' ? null : listAll('BASE', false),
-      Promise.all(otherGroups.map((item) => listAll(item, false))),
+        : fetchTeams(group, { semester: 'all', include: 'sessions' }).then(({ teams }) => ({
+            own: teams,
+            groupVersions: {},
+          })),
       fetchUsers(),
       loadSemesterWeeks(semesters, group),
     ])
-      .then(([{ own, groupVersions }, base, others, users, semesterWeeks]) => {
+      .then(([{ own, groupVersions }, users, semesterWeeks]) => {
         if (isCancelled) return;
         setState({
           source: {
             own,
             groupVersions,
-            base: base ? base.teams : own,
-            others: [...(group === 'BASE' ? [] : own), ...others.flatMap((list) => list.teams)],
             users,
             ...semesterWeeks,
           },
@@ -286,15 +271,7 @@ export function useCategoryAttendanceData(
   const { source } = state;
   const view = useMemo(() => {
     const own = splitTeamList(source.own);
-    const base = splitTeamList(source.base);
-    const others = splitTeamList(source.others);
-    return {
-      teams: own.teams,
-      members: own.members,
-      membershipBaseTeams: base.teams,
-      membershipOtherTeams: others.teams,
-      allMembers: { ...base.members, ...others.members, ...own.members },
-    };
+    return { teams: own.teams, members: own.members };
   }, [source]);
 
   const semesterLabelOf = useCallback(

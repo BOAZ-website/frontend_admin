@@ -43,7 +43,7 @@ test('현재 반기가 넘어가면 HOST 계정만 삭제하고 지난 팀·출�
   const oldTeams = router.dispatch(
     db,
     'GET',
-    '/api/v1/study-teams?semester=26-2&period=all',
+    '/api/v1/adv-teams?semester=26-2',
     undefined,
   ) as TeamListResponse;
   const oldRecordCount = queryAll<{ count: number }>(
@@ -70,7 +70,7 @@ test('현재 반기가 넘어가면 HOST 계정만 삭제하고 지난 팀·출�
   const archived = router.dispatch(
     db,
     'GET',
-    '/api/v1/study-teams?semester=26-2&period=all',
+    '/api/v1/adv-teams?semester=26-2',
     undefined,
   ) as TeamListResponse;
   assert.deepEqual(

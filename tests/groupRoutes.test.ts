@@ -295,10 +295,7 @@ test('학기 계획 횟수 정정은 공통 주차 대신 그룹 회차 번호�
   );
   assert.equal(corrected.max_used_round_no, 8);
   assert.equal(corrected.min_allowed, 10);
-  const list = call('GET', '/api/v1/study-teams?semester=all') as {
-    teams: { id: string; plannedSessions?: number }[];
-  };
-  assert.equal(list.teams.find((team) => team.id === String(study.id))?.plannedSessions, 10);
+  assert.equal(data<Detail>('GET', `${BASE}/groups/${study.id}`).planned_sessions, 10);
 });
 
 test('권한이 없으면 그룹 변경은 403', async () => {
@@ -469,17 +466,17 @@ for (const status of ['PENDING', 'CONFIRMED'] as const) {
   });
 }
 
-test('ATT-28: 그룹을 지우면 상세는 404이고 옛 팀 목록·점수 조회에서도 빠진다', async () => {
+test('ATT-28: 그룹을 지우면 상세는 404이고 그룹 목록과 점수 조회에서도 빠진다', async () => {
   const { call, data, createStudy } = await setup();
   const study = createStudy({ name: '지울 스터디' });
 
   data('DELETE', `${BASE}/groups/${study.id}`, { version: study.version });
 
   expectApiError(() => call('GET', `${BASE}/groups/${study.id}`), 404, 'GROUP_NOT_FOUND');
-  const legacy = JSON.stringify(call('GET', '/api/v1/study-teams?semester=all&period=all'));
+  const legacy = JSON.stringify(call('GET', `${BASE}/seasons/${SEASON}/groups`));
   const scores = JSON.stringify(call('GET', '/api/v1/attendance/scores?group=STUDY'));
-  assert.ok(!legacy.includes('deleted:'));
-  assert.ok(!scores.includes('deleted:'));
+  assert.ok(!legacy.includes('지울 스터디'));
+  assert.ok(!scores.includes('지울 스터디'));
 });
 
 test('ATT-28: version이 다르거나 승인 대기 제출이 있으면 409이고 그룹을 지우지 않는다', async () => {

@@ -5,6 +5,8 @@ export interface Member {
   name: string;
   year: string;
   track?: string;
+  /** 그 반기의 병행 부문. 없으면 병행하지 않는다. */
+  parallelTrack?: string | null;
 }
 
 type StudyPeriodType = '방학 스터디' | '학기 스터디';

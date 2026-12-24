@@ -40,6 +40,7 @@ function toMember(member: MemberDto): Member {
     name: member.name,
     year: String(member.term),
     track: member.track,
+    parallelTrack: member.parallelTrack,
   };
 }
 

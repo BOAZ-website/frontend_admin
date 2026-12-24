@@ -370,10 +370,14 @@ export function listMembers(db: Database, teamId: string): MemberDto[] {
     db,
     // 이름은 동아리원 명단(member)의 지금 값, 기수·부문은 팀에 넣을 때의 값(member_history)이다. 스터디는 이력이 없어 지금 값을 쓴다.
     `SELECT tm.id, tm.user_id AS userId, u.name AS name,
-            COALESCE(m.term, u.term) AS term, COALESCE(m.track, u.track) AS track
+            COALESCE(m.term, u.term) AS term, COALESCE(m.track, u.track) AS track,
+            e.parallel_track AS parallelTrack
        FROM all_group_members tm
        JOIN member u ON u.id = tm.user_id
+       JOIN all_groups g ON g.id = tm.team_id
        LEFT JOIN member_history m ON m.id = tm.member_id
+       LEFT JOIN member_enrollment e
+         ON e.member_id = tm.user_id AND e.activity_season_id = g.semester_cohort AND e.deleted_at IS NULL
       WHERE tm.team_id = ?
       ORDER BY tm.sort_order, tm.id`,
     [teamId],

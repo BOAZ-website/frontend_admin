@@ -1,5 +1,3 @@
-export { isConcurrentBaseMember } from '@/entities/attendance/model/concurrent';
-
 export function shouldShowMatrixTrack(category: string, selectedTrackFilter: string): boolean {
   return category === 'SESSION' || selectedTrackFilter === 'ALL';
 }

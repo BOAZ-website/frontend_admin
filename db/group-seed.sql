@@ -128,3 +128,11 @@ INSERT OR IGNORE INTO member_enrollment (member_id, activity_season_id, season_r
 SELECT u.id, s.id, CASE WHEN u.term = s.base_term THEN 'BASE' ELSE 'ADV' END
   FROM activity_season s JOIN member u ON u.term IN (s.base_term, s.adv_term)
  WHERE s.status IN ('DRAFT', 'ACTIVE') AND u.status = 'ACTIVE' AND u.deleted_at IS NULL;
+
+-- 병행 부문(다른 부문을 함께 듣는 사람). BASE, ADV 출결 표의 병행 표시가 이 값을 읽는다.
+UPDATE member_enrollment SET parallel_track = 'ENGINEERING'
+ WHERE activity_season_id = 27
+   AND member_id IN (SELECT user_id FROM team_members WHERE team_id = 'base_27_analysis' ORDER BY sort_order LIMIT 2);
+UPDATE member_enrollment SET parallel_track = 'ANALYSIS'
+ WHERE activity_season_id = 27
+   AND member_id IN (SELECT user_id FROM team_members WHERE team_id = 'base_27_vis' ORDER BY sort_order LIMIT 1);
