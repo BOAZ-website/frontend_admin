@@ -71,7 +71,8 @@ const EXPECTED_SEED = {
   users: 6,
   member: 97,
   member_history: 79,
-  member_enrollment: 86,
+  // 탈동 회원 둘을 현재 팀, 스터디에서 빼서 자동으로 생기던 등록 2건이 없다(#393).
+  member_enrollment: 84,
   score_rules: 2,
   // 스터디 9개와 구성원 35명이 activity_group, group_membership으로 옮겨 갔다(#390).
   teams: 15,
@@ -108,7 +109,7 @@ const EXPECTED_DEV = {
   users: 28,
   member: 192,
   member_history: 173,
-  member_enrollment: 252,
+  member_enrollment: 250,
   score_rules: 4,
   teams: 19,
   team_members: 75,

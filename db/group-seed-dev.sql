@@ -13,7 +13,7 @@ INSERT INTO team_members (id, team_id, user_id, sort_order) VALUES
   ('base_28_analysis_49', 'base_28_analysis', 49, 4),
   ('base_28_vis_1004', 'base_28_vis', 1004, 0),
   ('base_28_vis_1005', 'base_28_vis', 1005, 1),
-  ('base_28_vis_51', 'base_28_vis', 51, 2),
+  ('base_28_vis_52', 'base_28_vis', 52, 2),
   ('base_28_eng_1006', 'base_28_eng', 1006, 0),
   ('base_28_eng_1007', 'base_28_eng', 1007, 1),
   ('base_28_eng_53', 'base_28_eng', 53, 2);

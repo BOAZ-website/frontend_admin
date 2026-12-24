@@ -30,7 +30,7 @@ INSERT INTO season_period (id, activity_season_id, period_type, start_date, end_
   (12, 27, 'SEMESTER', '2026-08-31', '2026-12-13');
 -- BASE·ADV는 모든 부문이 같은 주에 시작한다. 1주차 시작일은 둘 다 그 주 월요일이다.
 UPDATE activity_season SET base_start_on = '2026-01-05', adv_start_on = '2026-01-05',
-                   vacation_study_start_on = '2026-01-08', semester_study_start_on = '2026-03-04'
+                   vacation_study_start_on = '2025-12-29', semester_study_start_on = '2026-03-04'
  WHERE id = 26;
 UPDATE activity_season SET base_start_on = '2026-07-06', adv_start_on = '2026-07-06',
                    vacation_study_start_on = '2026-07-06', semester_study_start_on = '2026-09-07'

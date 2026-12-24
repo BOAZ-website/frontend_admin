@@ -41,16 +41,18 @@ async function setup() {
     };
   };
   const targetIdsOf = (entryId: number) => rowOf(entryId).targetIds;
-  /** 대상 id가 targetId인 시드 기록(한 건)의 응답 항목. */
-  const entryOfTarget = (targetId: string) => {
-    const id = queryAll<{ id: number }>(db, 'SELECT id FROM audit_log WHERE target_ids LIKE ?', [
-      '%"' + targetId + '"%',
-    ])[0].id;
+  /** 대상이 콘텐츠 targetId인 시드 기록(한 건)의 응답 항목. 콘텐츠 번호는 종류마다 따로라 액션으로도 고른다. */
+  const entryOfContent = (action: string, targetId: number) => {
+    const id = queryAll<{ id: number }>(
+      db,
+      "SELECT id FROM audit_log WHERE target_type = 'CONTENT' AND action = ? AND target_ids = ?",
+      [action, JSON.stringify([String(targetId)])],
+    )[0].id;
     return call<AuditLogPage>('GET', '/api/v1/admin/audit-logs?size=200').items.find(
       (entry) => entry.id === id,
     );
   };
-  return { db, call, logCount, latest, rowOf, targetIdsOf, entryOfTarget };
+  return { db, call, logCount, latest, rowOf, targetIdsOf, entryOfContent };
 }
 
 /** MEM-03 회원 수정. version은 DB의 지금 값을 넣는다. */
@@ -401,12 +403,12 @@ test('권한을 바꾸면 더한 권한과 뺀 권한이 남는다', async () =>
 });
 
 test('콘텐츠 기록에는 종류·제목과, Body에 올린 파일({ name, url }, 사진만 주소)이 남는다', async () => {
-  const { entryOfTarget } = await setup();
-  const entry = entryOfTarget('archive-112');
+  const { entryOfContent } = await setup();
+  const entry = entryOfContent('CONTENT_CREATE', 3);
   const files = entry?.requestBody?.files as { name: string; url: string | null }[] | undefined;
 
   assert.equal(entry?.detail?.kind, 'ARCHIVE');
-  assert.equal(entry?.detail?.label, '26기 분석 컨퍼런스 프로젝트');
+  assert.equal(entry?.detail?.label, '공모전 수상작 다시 보기 대시보드');
   assert.deepEqual(entry?.api, { method: 'POST', path: '/api/v1/admin/archiving/projects' });
   // 상세 팝업이 쓰는 모양: { name, url } 배열. 사진 1개는 주소가 있고, PDF 2개는 url이 null이다.
   assert.ok(Array.isArray(files));
@@ -424,13 +426,13 @@ test('콘텐츠 기록에는 종류·제목과, Body에 올린 파일({ name, ur
 });
 
 test('콘텐츠 삭제 기록은 Body가 없고(null), 지운 사진 2장은 기록 원본(detail.files)에 남는다', async () => {
-  const { entryOfTarget } = await setup();
-  const entry = entryOfTarget('archive-87');
+  const { entryOfContent } = await setup();
+  const entry = entryOfContent('CONTENT_DELETE', 87);
   const files = entry?.detail?.files as { name: string; url: string | null }[] | undefined;
 
   assert.deepEqual(entry?.api, {
     method: 'DELETE',
-    path: '/api/v1/admin/archiving/activities/archive-87',
+    path: '/api/v1/admin/archiving/activities/87',
   });
   assert.equal(entry?.requestBody, null);
   assert.deepEqual(

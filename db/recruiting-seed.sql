@@ -50,12 +50,12 @@ INSERT INTO users (id, provider, provider_id, member_type) VALUES
 
 -- 28기 지원자 6명(엔지니어링 4명 중 1명은 임시저장, 분석 1명, 시각화 1명).
 INSERT INTO applicants (id, recruitment_id, user_id, status, track, name, email, phone, university, major, minor_double_major, last_semester, military_status, birth_date, graduation_date, grad_school_plan, final_decision, submitted_at) VALUES
-  (101, 1, 955, 'SUBMITTED', 'ENGINEERING', '이도현', 'dohyun@snu.ac.kr', '01000000011', '서울대학교', '컴퓨터공학과', '["통계학 (복수전공)"]', 6, 'COMPLETED', '2002-05-14', '2028-02', 0, 'PASS', '2026-08-15T19:20:00'),
-  (102, 1, 956, 'SUBMITTED', 'ENGINEERING', '박성훈', 'sunghoon.p@naver.com', '01000000012', '고려대학교', '컴퓨터학과', '[]', 7, 'COMPLETED', '2001-08-20', '2027-08', 1, 'PENDING', '2026-08-16T10:15:00'),
-  (103, 1, 957, 'SUBMITTED', 'ENGINEERING', '이지원', 'jiwon.lee@snu.ac.kr', '01000000013', '서울대학교', '전기정보공학부', '[]', 5, 'NOT_APPLICABLE', '2003-02-11', '2028-02', 0, 'PENDING', '2026-08-16T11:30:00'),
-  (104, 1, 958, 'SUBMITTED', 'ANALYSIS', '김서하', 'seoha.kim@yonsei.ac.kr', '01000000014', '연세대학교', '경영학과', '["응용통계학"]', 6, 'NOT_APPLICABLE', '2002-09-22', '2027-08', 1, 'PASS', '2026-08-16T11:30:00'),
-  (105, 1, 959, 'SUBMITTED', 'VISUALIZATION', '최민혁', 'minhyuk.c@yonsei.ac.kr', '01000000015', '연세대학교', '산업공학과', '["시각디자인"]', 8, 'COMPLETED', '2001-11-03', '2027-02', 0, 'PASS', '2026-08-16T14:00:00'),
-  (106, 1, 960, 'DRAFT', 'ENGINEERING', '한소희', 'sohee.han@korea.ac.kr', '01000000016', '고려대학교', NULL, '[]', NULL, 'NOT_APPLICABLE', '2004-03-12', NULL, 0, 'PENDING', NULL);
+  (101, 1, 955, 'SUBMITTED', 'ENGINEERING', '조은결', 'eungyeol.jo@example.com', '01000000011', '서울대학교', '컴퓨터공학과', '["통계학 (복수전공)"]', 6, 'COMPLETED', '2002-05-14', '2028-02', 0, 'PASS', '2026-08-15T19:20:00'),
+  (102, 1, 956, 'SUBMITTED', 'ENGINEERING', '배성윤', 'seongyun.bae@example.com', '01000000012', '고려대학교', '컴퓨터학과', '[]', 7, 'COMPLETED', '2001-08-20', '2027-08', 1, 'PENDING', '2026-08-16T10:15:00'),
+  (103, 1, 957, 'SUBMITTED', 'ENGINEERING', '이지원', 'jiwon.lee@example.com', '01000000013', '서울대학교', '전기정보공학부', '[]', 5, 'NOT_APPLICABLE', '2003-02-11', '2028-02', 0, 'PENDING', '2026-08-16T11:30:00'),
+  (104, 1, 958, 'SUBMITTED', 'ANALYSIS', '유가은', 'gaeun.yu@example.com', '01000000014', '연세대학교', '경영학과', '["응용통계학"]', 6, 'NOT_APPLICABLE', '2002-09-22', '2027-08', 1, 'PASS', '2026-08-16T11:30:00'),
+  (105, 1, 959, 'SUBMITTED', 'VISUALIZATION', '민지후', 'jihu.min@example.com', '01000000015', '연세대학교', '산업공학과', '["시각디자인"]', 8, 'COMPLETED', '2001-11-03', '2027-02', 0, 'PENDING', '2026-08-16T14:00:00'),
+  (106, 1, 960, 'DRAFT', 'ENGINEERING', '한소희', 'sohee.han@example.com', '01000000016', '고려대학교', NULL, '[]', NULL, 'NOT_APPLICABLE', '2004-03-12', NULL, 0, 'PENDING', NULL);
 
 -- 103번 지원자는 답변이 없고, 다른 지원자도 일부 문항만 답했다.
 INSERT INTO applicant_answer (applicant_id, question_id, answer_text, answer_json) VALUES

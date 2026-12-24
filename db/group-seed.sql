@@ -23,7 +23,7 @@ INSERT INTO team_members (id, team_id, user_id, sort_order) VALUES
   ('adv_2_1', 'adv_t2', 81, 0),
   ('adv_2_2', 'adv_t2', 73, 1),
   ('adv_2_3', 'adv_t2', 48, 2),
-  ('adv_2_4', 'adv_t2', 84, 3),
+  ('adv_2_4', 'adv_t2', 56, 3),
   ('adv_3_1', 'adv_t3', 49, 0),
   ('adv_3_2', 'adv_t3', 85, 1),
   ('adv_3_3', 'adv_t3', 86, 2),
@@ -34,7 +34,7 @@ INSERT INTO team_members (id, team_id, user_id, sort_order) VALUES
   ('adv_4_4', 'adv_t4', 82, 3),
   ('adv_5_1', 'adv_t5', 80, 0),
   ('adv_5_2', 'adv_t5', 50, 1),
-  ('adv_5_3', 'adv_t5', 51, 2),
+  ('adv_5_3', 'adv_t5', 57, 2),
   ('adv_5_4', 'adv_t5', 88, 3),
   ('adv_6_1', 'adv_t6', 89, 0),
   ('adv_6_2', 'adv_t6', 90, 1),
@@ -60,9 +60,9 @@ INSERT INTO teams (id, group_type, cohort, track, team_name, study_name, leader_
   ('base_27_analysis', 'BASE', 27, 'ANALYSIS', '분석', '분석', NULL, '미정', '방학', 'GENERAL', '데이터 분석 & 머신러닝', '2026-07-01'),
   ('base_27_vis', 'BASE', 27, 'VISUALIZATION', '시각화', '시각화', NULL, '미정', '방학', 'GENERAL', '데이터 시각화 & 대시보드', '2026-07-01'),
   ('base_27_eng', 'BASE', 27, 'ENGINEERING', '엔지니어링', '엔지니어링', NULL, '미정', '방학', 'GENERAL', '데이터 엔지니어링 & MLOps', '2026-07-01'),
-  ('base_26_analysis', 'BASE', 26, 'ANALYSIS', '분석', '분석', NULL, '미정', '방학', 'GENERAL', '데이터 분석 & 머신러닝', '2025-07-01'),
-  ('base_26_vis', 'BASE', 26, 'VISUALIZATION', '시각화', '시각화', NULL, '미정', '방학', 'GENERAL', '데이터 시각화 & 대시보드', '2025-07-01'),
-  ('base_26_eng', 'BASE', 26, 'ENGINEERING', '엔지니어링', '엔지니어링', NULL, '미정', '방학', 'GENERAL', '데이터 엔지니어링 & MLOps', '2025-07-01');
+  ('base_26_analysis', 'BASE', 26, 'ANALYSIS', '분석', '분석', NULL, '미정', '방학', 'GENERAL', '데이터 분석 & 머신러닝', '2025-12-24'),
+  ('base_26_vis', 'BASE', 26, 'VISUALIZATION', '시각화', '시각화', NULL, '미정', '방학', 'GENERAL', '데이터 시각화 & 대시보드', '2025-12-24'),
+  ('base_26_eng', 'BASE', 26, 'ENGINEERING', '엔지니어링', '엔지니어링', NULL, '미정', '방학', 'GENERAL', '데이터 엔지니어링 & MLOps', '2025-12-24');
 
 INSERT INTO team_members (id, team_id, user_id, sort_order) VALUES
   ('base_27_analysis_71', 'base_27_analysis', 71, 0),
