@@ -12,12 +12,11 @@ export const ERROR_RELOAD_WINDOW_MS = 60_000;
 export const ERROR_RELOAD_LIMIT = 2;
 
 /**
- * 새로고침해도 지우지 않는 저장값. 로그인 표시·아이디(지우면 다시 로그인해야 한다)와
+ * 새로고침해도 지우지 않는 저장값. 로그인 기록(sessionRestore의 LOGIN_RECORD_KEY, 지우면 다시 로그인해야 한다)과
  * 제거된 사전 알림 UI가 과거에 저장한 문구(기존 사용자 값을 임의 삭제하지 않음)이다.
  */
 const KEPT_STORAGE_KEYS: ReadonlySet<string> = new Set([
-  'boaz_is_logged_in',
-  'boaz_username',
+  'boaz_login',
   'boaz_custom_notify_template',
 ]);
 
