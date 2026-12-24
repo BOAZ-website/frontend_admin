@@ -397,15 +397,27 @@ function countStatuses(records: readonly AttendanceRecordDto[]): StatusCounts {
 }
 
 /** 스터디의 회차별 출결을 주차 출결 모양으로 바꾼다. 공식 기록이 있는 회차만 있고, 기록이 없는 구성원은 미정이다. */
+/** 승인된 제출이 없는 회차의 완료 판정. 공식 출결표처럼 친바를 뺀 칸이 모두 직접 입력이어야 한다. */
+function isDirectComplete(
+  records: readonly { round_no: number; sub_type: SubType; source: string | null }[],
+  roundNo: number,
+): boolean {
+  const required = records.filter(
+    (record) => record.round_no === roundNo && record.sub_type !== '친바',
+  );
+  return required.length > 0 && required.every((record) => record.source === 'DIRECT');
+}
+
 function loadStudySessions(db: Database, groupId: string): SessionDto[] {
   const records = queryAll<{
     round_no: number;
     member_id: string;
     sub_type: SubType;
     status: AttendanceStatus;
+    source: string | null;
   }>(
     db,
-    `SELECT r.round_no, m.id AS member_id,
+    `SELECT r.round_no, m.id AS member_id, rec.source,
             CASE s.study_row WHEN 'MENMEN' THEN '멘멘' WHEN 'CHINBA' THEN '친바' ELSE '' END AS sub_type,
             CASE rec.status WHEN 'PRESENT' THEN 'present' WHEN 'ABSENT_STUDY' THEN 'absent' ELSE 'unmarked' END AS status
        FROM study_round r
@@ -429,7 +441,11 @@ function loadStudySessions(db: Database, groupId: string): SessionDto[] {
   }>(
     db,
     // shortcut: 학기 스터디의 n회차는 8 + n번째 주차로 본다. 예전 점수 API를 회차 기준으로 바꾸면 지운다.
-    `SELECT r.round_no, w.week_num, w.label, w.period, COALESCE(sw.status, 'UPCOMING') AS week_status,
+    // 주차 표(1~16주)에 없는 회차도 빠지지 않게 주차는 바깥 조인으로 읽고, 기간은 그룹의 기간에서 읽는다.
+    `SELECT r.round_no, r.round_no + CASE p.period_type WHEN 'SEMESTER' THEN 8 ELSE 0 END AS week_num,
+            COALESCE(w.label, r.round_no || '회차') AS label,
+            CASE p.period_type WHEN 'VACATION' THEN '방학' ELSE '학기' END AS period,
+            COALESCE(sw.status, 'UPCOMING') AS week_status,
             sub.submitted_at,
             (SELECT s3_key FROM submission_evidence x
               WHERE x.submission_id = sub.id AND x.evidence_type = 'PHOTO' AND x.replaced_at IS NULL LIMIT 1) AS photo_url,
@@ -438,7 +454,9 @@ function loadStudySessions(db: Database, groupId: string): SessionDto[] {
        FROM study_round r
        JOIN activity_group g ON g.id = r.group_id
        JOIN season_period p ON p.id = g.season_period_id
-       JOIN weeks w ON w.week_num = r.round_no + CASE p.period_type WHEN 'SEMESTER' THEN 8 ELSE 0 END
+       LEFT JOIN weeks w
+         ON w.week_num = r.round_no + CASE p.period_type WHEN 'SEMESTER' THEN 8 ELSE 0 END
+        AND w.period = CASE p.period_type WHEN 'VACATION' THEN '방학' ELSE '학기' END
        LEFT JOIN semester_weeks sw ON sw.cohort = g.activity_season_id AND sw.week_id = w.id
        LEFT JOIN attendance_submission sub ON sub.group_id = g.id AND sub.round_no = r.round_no AND sub.status = 'CONFIRMED'
       WHERE r.group_id = CAST(? AS INTEGER)
@@ -449,7 +467,7 @@ function loadStudySessions(db: Database, groupId: string): SessionDto[] {
     weekLabel: row.label,
     period: row.period,
     weekStatus: row.week_status,
-    submitted: true,
+    submitted: row.submitted_at !== null || isDirectComplete(records, row.round_no),
     submittedAt: row.submitted_at,
     photo: row.photo_url ? { url: resolveFileUrl(row.photo_url), name: null, size: null } : null,
     pdf: row.pdf_url ? { url: resolveFileUrl(row.pdf_url), name: null, size: null } : null,

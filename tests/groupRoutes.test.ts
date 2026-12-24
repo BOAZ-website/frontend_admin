@@ -6,6 +6,7 @@ import initSqlJs from 'sql.js';
 import { listSelectableSemesterUsers } from '../src/entities/user/api/usersRepository';
 import { ApiError } from '../src/shared/api/apiError';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
+import { loadSessions } from '../src/shared/api/mock/queries';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
@@ -667,5 +668,18 @@ test('ATT-22: 그룹장 이력(현재, 과거)이 있는 회원은 명단에서 
       leader.enrollment_id,
     ]).length,
     1,
+  );
+});
+
+test('옛 주차 응답: 주차 표에 없는 회차도 그룹의 기간으로 나오고, 기록이 없는 회차는 제출로 보지 않는다', async () => {
+  const { db, createStudy } = await setup();
+  const study = createStudy({ season_period_id: SEMESTER, planned_sessions: 16 });
+  execute(db, "INSERT INTO study_round (group_id, round_no, held_on) VALUES (?, 9, '2026-11-02')", [
+    study.id,
+  ]);
+  const sessions = loadSessions(db, String(study.id));
+  assert.deepEqual(
+    sessions.map(({ weekNum, period, submitted }) => ({ weekNum, period, submitted })),
+    [{ weekNum: 17, period: '학기', submitted: false }],
   );
 });
