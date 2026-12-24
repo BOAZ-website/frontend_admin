@@ -5,6 +5,7 @@
 import { api, withQuery } from '@/shared/api/client';
 
 import type { AttendeePatch } from '../model/attendeePatch';
+import type { EventScoreSheetResponse } from '../model/eventScoreDto';
 import type { AttendanceEvent, AttendeeRecord } from '../model/types';
 
 const eventPath = (eventId: string) => `/api/v1/events/${encodeURIComponent(eventId)}`;
@@ -65,4 +66,9 @@ export function saveEventAttendees(
   attendees: readonly AttendeeRecord[],
 ): Promise<AttendeeRecord[]> {
   return api.put(`${eventPath(eventId)}/attendees`, attendees);
+}
+
+/** 반기의 행사 점수 집계(출결 방식마다 표 하나). 점수는 서버가 점수 규칙으로 계산한다. */
+export function fetchEventScores(semester: string): Promise<EventScoreSheetResponse> {
+  return api.get(withQuery('/api/v1/attendance/event-scores', { semester }));
 }
