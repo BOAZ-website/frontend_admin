@@ -50,7 +50,7 @@ CREATE TABLE event_fields (
 CREATE TABLE event_attendees (
   id             TEXT PRIMARY KEY,
   event_id       TEXT    NOT NULL REFERENCES events (id) ON DELETE CASCADE,
-  user_id        TEXT,                          -- 유저 DB의 회원(users.id). 다른 DB라 외래 키가 없다. 회원이 아니면 NULL
+  user_id        INTEGER,                       -- 유저 DB의 회원(users.id). 다른 DB라 외래 키가 없다. 회원이 아니면 NULL
   position       INTEGER NOT NULL,
   is_external    INTEGER NOT NULL DEFAULT 0,
   name           TEXT    NOT NULL,

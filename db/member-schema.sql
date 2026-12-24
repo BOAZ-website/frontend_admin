@@ -2,7 +2,7 @@
 
 -- 동아리원. 스터디원·ADV 팀원·스터디장 후보는 모두 이 테이블의 사람을 가리킨다.
 CREATE TABLE users (
-  id          TEXT PRIMARY KEY,
+  id          INTEGER PRIMARY KEY,                          -- 백엔드처럼 자동 증가 정수
   provider    TEXT NOT NULL DEFAULT 'KAKAO' CHECK (provider IN ('KAKAO', 'GOOGLE', 'NAVER')),
   provider_id TEXT NOT NULL DEFAULT '',
   nickname    TEXT,
@@ -41,7 +41,7 @@ CREATE INDEX idx_users_identity ON users (term, track, name) WHERE deleted_at IS
 CREATE TABLE member_enrollment (
   id                 INTEGER PRIMARY KEY,
   -- 백엔드 member.id 자리. 임시 DB에서는 동아리원 명단(users)이다. 이름·기수·부문은 복사하지 않고 users에서 읽는다.
-  member_id          TEXT    NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
+  member_id          INTEGER NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
   activity_season_id INTEGER NOT NULL REFERENCES activity_season (id) ON DELETE CASCADE,
   -- 이번 반기 구분. 등록할 때 회원 기수로 정한다(반기의 BASE 기수 BASE, ADV 기수 ADV, 그 밖 수료 기수 COMPLETED).
   season_role        TEXT    NOT NULL CHECK (season_role IN ('BASE', 'ADV', 'COMPLETED')),
@@ -59,7 +59,7 @@ CREATE INDEX idx_member_enrollment_role ON member_enrollment (activity_season_id
 -- 동아리 활동 명단. 로그인 계정(users)과 분리해 기수별·부문별 이력을 보존한다.
 CREATE TABLE members (
   id         TEXT PRIMARY KEY,
-  user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   term       INTEGER NOT NULL CHECK (term > 0),
   track      TEXT NOT NULL REFERENCES tracks (code),
   name       TEXT NOT NULL,
