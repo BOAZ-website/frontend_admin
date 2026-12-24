@@ -61,7 +61,7 @@ function patchMember(
 ) {
   const [{ version }] = queryAll<{ version: number }>(
     db,
-    'SELECT version FROM users WHERE id = ?',
+    'SELECT version FROM member WHERE id = ?',
     [memberId],
   );
   return call('PATCH', `/api/v1/admin/members/${memberId}`, { version, ...body });
@@ -129,7 +129,7 @@ test('회원 수정(MEM-03) 기록은 바꾼 칸만 남기고 version은 남기�
   assert.equal(latest().action, 'MEMBER_CREATE');
   assert.deepEqual(rowOf(latest().id).targetIds, [String(created)]);
 
-  // 상태는 요청의 status와 users.club_status를 짝지어 바뀌기 전·후를 남긴다.
+  // 상태는 요청의 status와 member.status를 비교해 바뀌기 전·후를 남긴다.
   call('PATCH', '/api/v1/admin/members/6', { version: 1, status: 'WITHDRAWN' });
   const statusChanges = rowOf(latest().id).detail?.changes as Record<string, unknown[]>;
   assert.deepEqual(statusChanges.status, ['COMPLETED', 'WITHDRAWN']);
@@ -146,10 +146,10 @@ test('실패한 쓰기는 기록되지 않는다', async () => {
 
 test('동아리원 탈동은 "동아리원 수정"으로 기록되고, 바꾼 활동 상태를 남긴다', async () => {
   const { db, call, latest, targetIdsOf } = await setup();
-  const member = queryAll<{ id: number; name: string; term: number; club_status: string }>(
+  const member = queryAll<{ id: number; name: string; term: number; status: string }>(
     db,
-    `SELECT id, name, term, club_status FROM users
-      WHERE club_status = 'ACTIVE' AND id NOT IN (SELECT user_id FROM admin)
+    `SELECT id, name, term, status FROM member
+      WHERE status = 'ACTIVE' AND id NOT IN (SELECT member_id FROM admin)
         AND id NOT IN (SELECT leader_id FROM teams WHERE leader_id IS NOT NULL
                          AND semester_cohort = (SELECT cohort FROM cohorts WHERE is_current = 1))
       LIMIT 1`,
@@ -553,8 +553,8 @@ test('DELETE 기록의 requestBody는 null이고, 회원 삭제는 지운 회원
   const { db, call, latest, targetIdsOf } = await setup();
   const memberId = queryAll<{ id: number }>(
     db,
-    `SELECT id FROM users
-      WHERE id NOT IN (SELECT user_id FROM admin WHERE user_id IS NOT NULL)
+    `SELECT id FROM member
+      WHERE id NOT IN (SELECT member_id FROM admin WHERE member_id IS NOT NULL)
         AND id NOT IN (SELECT member_id FROM member_enrollment) LIMIT 1`,
   )[0].id;
   call('DELETE', `/api/v1/admin/members/${memberId}`);
@@ -571,11 +571,11 @@ test('기수 일괄 수료는 처리 전 그 기수의 활동 회원 전원을 �
   // 27기에서 HOST가 아닌 운영진 계정을 지워 수료 처리가 막히지 않게 한다(1번 계정은 26기라 로그인은 그대로다).
   queryAll(
     db,
-    "DELETE FROM admin WHERE role <> 'HOST' AND user_id IN (SELECT id FROM users WHERE term = 27)",
+    "DELETE FROM admin WHERE role <> 'HOST' AND member_id IN (SELECT id FROM member WHERE term = 27)",
   );
   const activeIds = queryAll<{ id: number }>(
     db,
-    "SELECT id FROM users WHERE term = 27 AND club_status = 'ACTIVE' AND deleted_at IS NULL",
+    "SELECT id FROM member WHERE term = 27 AND status = 'ACTIVE' AND deleted_at IS NULL",
   ).map((row) => String(row.id));
   assert.ok(activeIds.length > 0);
 

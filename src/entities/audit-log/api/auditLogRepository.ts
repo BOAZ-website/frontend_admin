@@ -118,7 +118,7 @@ function targetLabel(
       return (
         firstValue<string>(
           db,
-          "SELECT name || ' (' || term || '기)' AS value FROM users WHERE id = ?",
+          "SELECT name || ' (' || term || '기)' AS value FROM member WHERE id = ?",
           id,
         ) ?? '삭제된 동아리원'
       );
@@ -126,7 +126,7 @@ function targetLabel(
       return (
         firstValue<string>(
           db,
-          'SELECT u.name AS value FROM admin a JOIN users u ON u.id = a.user_id WHERE a.id = ?',
+          'SELECT u.name AS value FROM admin a JOIN member u ON u.id = a.member_id WHERE a.id = ?',
           id,
         ) ?? '삭제된 계정'
       );
@@ -171,19 +171,19 @@ type ActorFields = Pick<
  */
 function actorOf(db: Database, row: AuditRow): ActorFields {
   const adminAtLog = row.actor_admin_id === null ? undefined : findAdminRow(db, row.actor_admin_id);
-  const userId = row.actor_user_id ?? adminAtLog?.user_id ?? null;
+  const userId = row.actor_user_id ?? adminAtLog?.member_id ?? null;
   const user =
     userId === null
       ? undefined
       : queryAll<{ name: string; term: number; track: string }>(
           db,
-          'SELECT name, term, track FROM users WHERE id = ?',
+          'SELECT name, term, track FROM member WHERE id = ?',
           [userId],
         )[0];
   const adminId =
     userId === null
       ? undefined
-      : queryAll<{ id: number }>(db, 'SELECT id FROM admin WHERE user_id = ?', [userId])[0]?.id;
+      : queryAll<{ id: number }>(db, 'SELECT id FROM admin WHERE member_id = ?', [userId])[0]?.id;
   const adminNow = adminId === undefined ? undefined : findAdminRow(db, adminId);
   const hasAdminPermission = adminNow
     ? toAdminAccount(db, adminNow).effective_permissions.length > 0
@@ -335,7 +335,7 @@ export function listAuditLogs(db: Database, query: AuditLogQuery): AuditLogPage 
 
 /** 기록의 수행자 회원 id. 회원 id가 남지 않은 예전 기록은 운영진 계정의 주인이다. */
 const ACTOR_USER_ID_SQL =
-  'COALESCE(actor_user_id, (SELECT user_id FROM admin WHERE admin.id = actor_admin_id))';
+  'COALESCE(actor_user_id, (SELECT member_id FROM admin WHERE admin.id = actor_admin_id))';
 
 /**
  * 기록에 한 번이라도 나온 수행자(운영진·HOST). 운영진 계정 관리와 같은 순서(팀 → 이름)로,
@@ -347,8 +347,8 @@ export function listAuditActors(db: Database): AuditActorOption[] {
     `SELECT MAX(l.actor_admin_id) AS id, l.user_id AS userId, MAX(l.actor_role) AS role,
             u.name AS name, a.team_name AS teamName
        FROM (SELECT actor_admin_id, actor_role, ${ACTOR_USER_ID_SQL} AS user_id FROM audit_log) l
-       LEFT JOIN users u ON u.id = l.user_id
-       LEFT JOIN admin a ON a.user_id = l.user_id
+       LEFT JOIN member u ON u.id = l.user_id
+       LEFT JOIN admin a ON a.member_id = l.user_id
       WHERE l.user_id IS NOT NULL OR l.actor_admin_id IS NOT NULL
       GROUP BY COALESCE(l.user_id, 'admin:' || l.actor_admin_id)
       ORDER BY u.name IS NULL, a.team_name IS NULL, a.team_name, u.name`,

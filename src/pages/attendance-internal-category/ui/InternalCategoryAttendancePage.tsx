@@ -501,7 +501,7 @@ export interface InternalCategoryAttendancePageProps {
   onGroupChanged?: () => void;
 }
 
-/** 팀 설정 창에서 저장하는 값. 바뀐 항목만 보낸다. leaderId는 팀원의 users.id이며 null이면 팀장 해제. */
+/** 팀 설정 창에서 저장하는 값. 바뀐 항목만 보낸다. leaderId는 팀원의 member.id이며 null이면 팀장 해제. */
 export interface TeamInfoChanges {
   teamName?: string;
   /** ADV 프로젝트 이름. ADV는 팀 이름(분석 1팀)이 번호로 정해져 있어 이 값을 바꾼다. */

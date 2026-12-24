@@ -297,7 +297,7 @@ export function persistEvents(
  */
 function resolveAttendeeUserId(db: Database, attendee: AttendeeRecord): number | null {
   if (attendee.isExternal || !attendee.userId) return null;
-  const existing = queryAll<{ id: number }>(db, 'SELECT id FROM users WHERE id = ?', [
+  const existing = queryAll<{ id: number }>(db, 'SELECT id FROM member WHERE id = ?', [
     attendee.userId,
   ]);
   return existing.length > 0 ? attendee.userId : null;
@@ -305,8 +305,8 @@ function resolveAttendeeUserId(db: Database, attendee: AttendeeRecord): number |
 
 /**
  * 동아리 회원의 이름·기수·부문은 행사 출결에서 바꿀 수 없다.
- * 화면이 다른 값을 보내도 유저 DB(users) 값으로 덮어써 행사 DB에 저장한다.
- * (행사 DB와 유저 DB는 따로이며, 여기서 users를 읽는 것은 유저 DB 조회를 대신한다.)
+ * 화면이 다른 값을 보내도 유저 DB(member) 값으로 덮어써 행사 DB에 저장한다.
+ * (행사 DB와 유저 DB는 따로이며, 여기서 member를 읽는 것은 유저 DB 조회를 대신한다.)
  */
 function lockMemberIdentity(
   db: Database,
@@ -315,7 +315,7 @@ function lockMemberIdentity(
 ): AttendeeRecord {
   const member = queryAll<{ name: string; term: number; track: string | null }>(
     db,
-    'SELECT name, term, track FROM users WHERE id = ?',
+    'SELECT name, term, track FROM member WHERE id = ?',
     [userId],
   )[0];
   return member ? withMemberIdentity({ ...attendee, userId }, member) : attendee;

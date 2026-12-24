@@ -2,7 +2,7 @@
 import type { MemberStatusValue } from '@/entities/cohort/model/seasonDto';
 import type { Track } from '@/entities/track/model/track';
 
-/** MEM-01 동아리원 목록의 한 줄. member_id는 임시 DB의 users.id다. */
+/** MEM-01 동아리원 목록의 한 줄. member_id는 임시 DB의 member.id다. */
 export interface MemberListItem {
   member_id: number;
   version: number;

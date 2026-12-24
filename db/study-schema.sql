@@ -96,8 +96,8 @@ CREATE TRIGGER trg_submission_actor_on_insert
 AFTER INSERT ON attendance_submission
 BEGIN
   UPDATE attendance_submission SET
-    submitted_by_snapshot = (SELECT json_object('admin_id', a.id, 'name', u.name) FROM admin a JOIN users u ON u.id = a.user_id WHERE a.id = NEW.submitted_by),
-    reviewed_by_snapshot = (SELECT json_object('admin_id', a.id, 'name', u.name) FROM admin a JOIN users u ON u.id = a.user_id WHERE a.id = NEW.reviewed_by)
+    submitted_by_snapshot = (SELECT json_object('admin_id', a.id, 'name', u.name) FROM admin a JOIN member u ON u.id = a.member_id WHERE a.id = NEW.submitted_by),
+    reviewed_by_snapshot = (SELECT json_object('admin_id', a.id, 'name', u.name) FROM admin a JOIN member u ON u.id = a.member_id WHERE a.id = NEW.reviewed_by)
   WHERE id = NEW.id;
 END;
 
@@ -106,9 +106,9 @@ AFTER UPDATE OF submitted_by, submitted_at, reviewed_by ON attendance_submission
 BEGIN
   UPDATE attendance_submission SET
     submitted_by_snapshot = CASE WHEN NEW.submitted_by IS NOT NULL AND (NEW.submitted_by IS NOT OLD.submitted_by OR NEW.submitted_at IS NOT OLD.submitted_at)
-      THEN (SELECT json_object('admin_id', a.id, 'name', u.name) FROM admin a JOIN users u ON u.id = a.user_id WHERE a.id = NEW.submitted_by) ELSE submitted_by_snapshot END,
+      THEN (SELECT json_object('admin_id', a.id, 'name', u.name) FROM admin a JOIN member u ON u.id = a.member_id WHERE a.id = NEW.submitted_by) ELSE submitted_by_snapshot END,
     reviewed_by_snapshot = CASE WHEN NEW.reviewed_by IS NOT OLD.reviewed_by AND NEW.reviewed_by IS NOT NULL
-      THEN (SELECT json_object('admin_id', a.id, 'name', u.name) FROM admin a JOIN users u ON u.id = a.user_id WHERE a.id = NEW.reviewed_by) ELSE reviewed_by_snapshot END
+      THEN (SELECT json_object('admin_id', a.id, 'name', u.name) FROM admin a JOIN member u ON u.id = a.member_id WHERE a.id = NEW.reviewed_by) ELSE reviewed_by_snapshot END
   WHERE id = NEW.id;
 END;
 

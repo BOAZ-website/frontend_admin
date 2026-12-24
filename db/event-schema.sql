@@ -1,5 +1,5 @@
 -- 행사 DB: 행사·행사 참가자.
--- 유저 DB(다른 영역의 *-schema.sql: users·반기·팀 …)와 따로 둔다. 회원과는 user_id(users.id)로만 이어지며 외래 키·조인을 쓰지 않는다.
+-- 유저 DB(다른 영역의 *-schema.sql: 회원·반기·팀 …)와 따로 둔다. 회원과는 user_id(member.id)로만 이어지며 외래 키·조인을 쓰지 않는다.
 -- 참가자의 이름·기수·부문은 이 DB에 함께 저장한다(회원은 연결할 때 유저 DB 값으로 맞춘다).
 
 -- ─────────────────────────── 행사 출결 ───────────────────────────
@@ -50,7 +50,7 @@ CREATE TABLE event_fields (
 CREATE TABLE event_attendees (
   id             TEXT PRIMARY KEY,
   event_id       TEXT    NOT NULL REFERENCES events (id) ON DELETE CASCADE,
-  user_id        INTEGER,                       -- 유저 DB의 회원(users.id). 다른 DB라 외래 키가 없다. 회원이 아니면 NULL
+  user_id        INTEGER,                       -- 유저 DB의 회원(member.id). 다른 DB라 외래 키가 없다. 회원이 아니면 NULL
   position       INTEGER NOT NULL,
   is_external    INTEGER NOT NULL DEFAULT 0,
   name           TEXT    NOT NULL,

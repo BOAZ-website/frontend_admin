@@ -288,22 +288,22 @@ function requiredUsername(data: Body): string {
 
 /** 계정 주인 회원. 없거나 지웠으면 404, ACTIVE가 아니면 409(ADMIN-02·04). */
 function requireActiveMember(db: Database, userId: number): void {
-  const [member] = queryAll<{ club_status: string; deleted_at: string | null }>(
+  const [member] = queryAll<{ status: string; deleted_at: string | null }>(
     db,
-    'SELECT club_status, deleted_at FROM users WHERE id = ?',
+    'SELECT status, deleted_at FROM member WHERE id = ?',
     [userId],
   );
   if (!member || member.deleted_at !== null) {
     throw new ApiError(404, 'MEMBER_NOT_FOUND', '해당 회원을 찾을 수 없습니다.');
   }
-  if (member.club_status !== 'ACTIVE') {
+  if (member.status !== 'ACTIVE') {
     throw conflict('MEMBER_NOT_ACTIVE', '활동 중인 회원만 운영진 계정을 가질 수 있습니다.');
   }
 }
 
 /** 계정 주인의 기존 계정(운영진·HOST). 회원 한 명에 계정은 하나다. */
 const accountOfMember = (db: Database, userId: number): AdminRow | undefined =>
-  queryAll<{ id: number }>(db, 'SELECT id FROM admin WHERE user_id = ?', [userId])
+  queryAll<{ id: number }>(db, 'SELECT id FROM admin WHERE member_id = ?', [userId])
     .map((row) => findAdminRow(db, row.id))
     .find((row): row is AdminRow => row !== undefined);
 
@@ -433,7 +433,7 @@ export const adminAccountRoutes: MockRoute[] = [
       const password = requiredNewPassword(data, 'password');
       requireUnusedLoginUsername(db, username);
       const id = insertAdmin(db, {
-        user_id: memberId,
+        member_id: memberId,
         username,
         password,
         role,
@@ -481,7 +481,7 @@ export const adminAccountRoutes: MockRoute[] = [
       if (target.role === 'HOST') {
         throw accessDenied('HOST 계정은 운영진 계정 만들기로 운영진 계정으로 바꿔 주세요.');
       }
-      requireActiveMember(db, target.user_id);
+      requireActiveMember(db, target.member_id);
       const teamName = requestedTeam ?? target.team_name;
       const isTeamChanged = teamName !== target.team_name;
       if (isTeamChanged && isLeader === undefined) {
@@ -542,7 +542,7 @@ export const adminAccountRoutes: MockRoute[] = [
         throw badRequest('LAST_MASTER', '마지막 서비스운영팀장(MASTER) 계정은 삭제할 수 없습니다.');
       }
       deleteAdmin(db, target.id);
-      syncOperatorRole(db, target.user_id, false);
+      syncOperatorRole(db, target.member_id, false);
       return { status: 200, data: null };
     },
   },

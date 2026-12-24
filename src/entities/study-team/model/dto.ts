@@ -113,7 +113,7 @@ export interface UpdateTeamRequest {
   teamName?: string;
   /** ADV 프로젝트 이름. 스터디·BASE는 teamName을 바꾸면 함께 바뀐다. */
   studyName?: string;
-  /** null이면 팀장 해제. 팀원 중의 users.id여야 한다. */
+  /** null이면 팀장 해제. 팀원 중의 member.id여야 한다. */
   leaderId?: number | null;
   schedule?: string;
   description?: string;

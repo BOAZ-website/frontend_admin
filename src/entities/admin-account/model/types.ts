@@ -121,7 +121,7 @@ export interface HostLogin {
  * 백엔드 설계(2026-10-16)는 두 계정을 admin 하나로 합치므로, 실서버에서는 응답 형태가 바뀔 수 있다.
  */
 export interface AccountHolder {
-  /** 회원 id(users.id). */
+  /** 회원 id(member.id). */
   key: number;
   userId: number | null;
   name: string;

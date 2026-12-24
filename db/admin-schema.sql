@@ -3,14 +3,14 @@
 
 -- ─────────────────────────── 운영진 계정·권한 ───────────────────────────
 -- 운영진(관리자) 계정과 스터디장·ADV 팀장의 HOST 계정(role = 'HOST', team_name = '그룹리더').
--- 계정 주인은 모두 회원(users)이다. 회원 한 명에 계정은 하나라서, 운영진이 팀장이면 HOST 계정을 따로 두지 않는다
--- (백엔드 HOST 계정·그룹 리더 설계문서 2026-11-06판 1.2·3.1). 계정은 user_id로 회원 한 명을 가리키고, 이름·기수·부문은 users에서 읽는다
+-- 계정 주인은 모두 회원(member)이다. 회원 한 명에 계정은 하나라서, 운영진이 팀장이면 HOST 계정을 따로 두지 않는다
+-- (백엔드 HOST 계정·그룹 리더 설계문서 2026-11-06판 1.2·3.1). 계정은 member_id로 회원 한 명을 가리키고, 이름·기수·부문은 member에서 읽는다
 -- (계정에 따로 저장하지 않아 동아리원 관리에서 고친 값이 그대로 반영된다).
 -- 권한은 (role, team_name) 조합의 기본 권한 세트(코드) + 계정별 예외(admin_permission_override)
 -- + 맡은 그룹에서 계산되는 권한(admin_group_leader)으로 정해진다. docs/spec/06-system.md §3.
 CREATE TABLE admin (
   id         INTEGER PRIMARY KEY,
-  user_id    INTEGER NOT NULL UNIQUE REFERENCES users (id) ON DELETE RESTRICT, -- 계정 주인(회원). 회원 한 명에 계정 하나, 계정이 있는 회원은 지울 수 없다
+  member_id  INTEGER NOT NULL UNIQUE REFERENCES member (id) ON DELETE RESTRICT, -- 계정 주인(회원). 회원 한 명에 계정 하나, 계정이 있는 회원은 지울 수 없다
   username   TEXT    NOT NULL UNIQUE,                      -- 로그인 아이디. 운영진이면 반드시 계정이 있다(운영진 지정 때 함께 만든다)
   password   TEXT    NOT NULL,                             -- 임시 DB 전용 평문(실제 서버는 해시)
   role       TEXT    NOT NULL CHECK (role IN ('MASTER', 'SUPER', 'TEAM', 'HOST')),
@@ -54,7 +54,7 @@ WHEN NEW.group_type IN ('ADV', 'STUDY')
  AND NEW.semester_cohort = (SELECT id FROM activity_season WHERE status = 'ACTIVE')
 BEGIN
   INSERT INTO admin_group_leader (admin_id, group_id)
-  SELECT a.id, NEW.id FROM admin a WHERE a.user_id = NEW.leader_id;
+  SELECT a.id, NEW.id FROM admin a WHERE a.member_id = NEW.leader_id;
 END;
 
 CREATE TRIGGER trg_admin_group_leader_on_leader_change
@@ -64,7 +64,7 @@ BEGIN
   DELETE FROM admin_group_leader WHERE group_id = NEW.id;
   INSERT INTO admin_group_leader (admin_id, group_id)
   SELECT a.id, NEW.id FROM admin a
-   WHERE a.user_id = NEW.leader_id
+   WHERE a.member_id = NEW.leader_id
      AND NEW.semester_cohort = (SELECT id FROM activity_season WHERE status = 'ACTIVE');
 END;
 
@@ -74,7 +74,7 @@ AFTER INSERT ON admin
 BEGIN
   INSERT INTO admin_group_leader (admin_id, group_id)
   SELECT NEW.id, t.id FROM teams t
-   WHERE t.leader_id = NEW.user_id
+   WHERE t.leader_id = NEW.member_id
      AND t.group_type IN ('ADV', 'STUDY')
      AND t.semester_cohort = (SELECT id FROM activity_season WHERE status = 'ACTIVE');
 END;
@@ -87,6 +87,6 @@ WHEN NEW.status = 'ACTIVE' AND OLD.status <> 'ACTIVE'
 BEGIN
   DELETE FROM admin_group_leader;
   INSERT INTO admin_group_leader (admin_id, group_id)
-  SELECT a.id, t.id FROM teams t JOIN admin a ON a.user_id = t.leader_id
+  SELECT a.id, t.id FROM teams t JOIN admin a ON a.member_id = t.leader_id
    WHERE t.group_type IN ('ADV', 'STUDY') AND t.semester_cohort = NEW.id;
 END;

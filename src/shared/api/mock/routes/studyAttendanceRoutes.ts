@@ -81,9 +81,9 @@ function membersOf(db: Database, group: StudyGroup) {
   }>(
     db,
     `
-    SELECT e.id AS enrollment_id, u.rowid AS member_id, u.name, u.name_suffix, u.term
+    SELECT e.id AS enrollment_id, u.id AS member_id, u.name, u.name_suffix, u.term
     FROM group_membership gm JOIN member_enrollment e ON e.id = gm.enrollment_id
-    JOIN users u ON u.id = e.member_id
+    JOIN member u ON u.id = e.member_id
     WHERE gm.group_id = ? AND e.deleted_at IS NULL AND u.deleted_at IS NULL
     ORDER BY u.term, u.name, e.id
   `,

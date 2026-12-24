@@ -58,7 +58,7 @@ export function entryTeamFilter(db: Database, group: EntryGroup): (team: TeamDto
     throw accessDenied('출결 입력 탭을 조회할 권한이 없습니다.');
   }
   const states = groupStates(db);
-  return (team) => team.leaderId === actor.user_id && states.get(team.id) === 'IN_PROGRESS';
+  return (team) => team.leaderId === actor.member_id && states.get(team.id) === 'IN_PROGRESS';
 }
 
 /** 팀 한 곳의 주차 출결 쓰기 판정(설계 5.3). 통과하지 못하면 403 또는 409를 던진다. */
@@ -79,7 +79,7 @@ export function checkGroupEntryWrite(
     throw accessDenied('출결을 입력할 권한이 없습니다.');
   }
   // 3. 이 그룹의 현재 팀장인가
-  if (team.leaderId !== actor.user_id) {
+  if (team.leaderId !== actor.member_id) {
     throw accessDenied('담당 그룹이 아니라 출결을 입력할 수 없습니다.');
   }
   // 4. 진행 중인 그룹인가

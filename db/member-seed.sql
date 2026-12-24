@@ -1,8 +1,9 @@
--- 임시 DB 시드: 회원(users)과 기수별 활동 명단(members). 사람은 모두 users 테이블을 기준으로 참조한다.
+-- 임시 DB 시드: 회원(member)과 기수·부문 이력(member_history). 사람은 모두 member 표를 기준으로 참조한다.
+-- 기본 시드의 회원은 27기까지라 승격 원본 계정(source_user_id)이 없고, users 행도 넣지 않는다(백엔드 erd/member.md의 백필 기준).
 -- 반기 등록(member_enrollment)은 팀 소속을 읽어 만들므로 group-seed.sql에 둔다.
 
--- ── users ──────────────────────────────────────────────
-INSERT INTO users (id, name, term, track) VALUES
+-- ── member ─────────────────────────────────────────────
+INSERT INTO member (id, name, term, track) VALUES
   (15, '남민서', 26, 'ENGINEERING'),
   (16, '박서연', 26, 'ANALYSIS'),
   (17, '최지우', 26, 'VISUALIZATION'),
@@ -86,26 +87,26 @@ INSERT INTO users (id, name, term, track) VALUES
   (69, '형지원', 27, 'ANALYSIS'),
   (70, '전혜린', 27, 'ANALYSIS');
 
--- 행사 예시에서 쓰는 내부 회원 연락처도 users를 단일 원본으로 삼는다.
-UPDATE users SET affiliation = '연세대학교', email = 'seoha.k@yonsei.ac.kr', phone = '01055198821' WHERE id = 71;
-UPDATE users SET affiliation = '한양대학교', email = 'chaewon.j@hanyang.ac.kr', phone = '01099201182' WHERE id = 72;
-UPDATE users SET affiliation = '서강대학교', email = 'seunghyun.o@sogang.ac.kr', phone = '01033784912' WHERE id = 73;
-UPDATE users SET affiliation = '서울대학교', email = 'taeyang.k@snu.ac.kr', phone = '01018294720' WHERE id = 74;
-UPDATE users SET affiliation = '서울대학교', email = 'dohyun.l@snu.ac.kr', phone = '01038192910' WHERE id = 75;
-UPDATE users SET affiliation = '연세대학교', email = 'sujin.l@yonsei.ac.kr', phone = '01088312940' WHERE id = 76;
-UPDATE users SET affiliation = '연세대학교', email = 'minhyuk.c@yonsei.ac.kr', phone = '01055127019' WHERE id = 78;
-UPDATE users SET affiliation = '이화여자대학교', email = 'yerin.h@ewha.ac.kr', phone = '01066293810' WHERE id = 79;
-UPDATE users SET affiliation = '성균관대학교', email = 'jaehyuk.y@skku.edu', phone = '01044901822' WHERE id = 80;
-UPDATE users SET affiliation = '서울대학교', email = 'minjun.l@snu.ac.kr', phone = '01038119021' WHERE id = 83;
-UPDATE users SET affiliation = '네이버', email = 'sunghoon.p@naver.com', phone = '01091824122' WHERE id = 92;
+-- 행사 예시에서 쓰는 내부 회원 연락처도 member를 단일 원본으로 삼는다.
+UPDATE member SET affiliation = '연세대학교', email = 'seoha.k@yonsei.ac.kr', phone = '01055198821' WHERE id = 71;
+UPDATE member SET affiliation = '한양대학교', email = 'chaewon.j@hanyang.ac.kr', phone = '01099201182' WHERE id = 72;
+UPDATE member SET affiliation = '서강대학교', email = 'seunghyun.o@sogang.ac.kr', phone = '01033784912' WHERE id = 73;
+UPDATE member SET affiliation = '서울대학교', email = 'taeyang.k@snu.ac.kr', phone = '01018294720' WHERE id = 74;
+UPDATE member SET affiliation = '서울대학교', email = 'dohyun.l@snu.ac.kr', phone = '01038192910' WHERE id = 75;
+UPDATE member SET affiliation = '연세대학교', email = 'sujin.l@yonsei.ac.kr', phone = '01088312940' WHERE id = 76;
+UPDATE member SET affiliation = '연세대학교', email = 'minhyuk.c@yonsei.ac.kr', phone = '01055127019' WHERE id = 78;
+UPDATE member SET affiliation = '이화여자대학교', email = 'yerin.h@ewha.ac.kr', phone = '01066293810' WHERE id = 79;
+UPDATE member SET affiliation = '성균관대학교', email = 'jaehyuk.y@skku.edu', phone = '01044901822' WHERE id = 80;
+UPDATE member SET affiliation = '서울대학교', email = 'minjun.l@snu.ac.kr', phone = '01038119021' WHERE id = 83;
+UPDATE member SET affiliation = '네이버', email = 'sunghoon.p@naver.com', phone = '01091824122' WHERE id = 92;
 
--- members: 로그인 계정과 분리된 기수별 동아리원 명단
-INSERT INTO members (id, user_id, term, track, name)
-SELECT 'member_' || id, id, term, track, name FROM users;
+-- member_history: 회원의 기수·부문 이력
+INSERT INTO member_history (id, member_id, term, track, name)
+SELECT 'member_' || id, id, term, track, name FROM member;
 
 -- ── 지난 기수(26기) 스터디 아카이브 샘플 ─────────────────────
 -- 활동 기수(teams.cohort)가 26인 팀과 그 팀의 1~8주차 출결. 지난 기수라 모든 주차가 제출·확인 완료 상태다.
-INSERT INTO users (id, name, term, track) VALUES
+INSERT INTO member (id, name, term, track) VALUES
   (6, '이서준', 25, 'ANALYSIS'),
   (7, '한지민', 25, 'ANALYSIS'),
   (8, '오하린', 25, 'VISUALIZATION'),
@@ -116,7 +117,7 @@ INSERT INTO users (id, name, term, track) VALUES
 -- ── 동아리원 관리 화면 예시 값 ─────────────────────────────
 -- 탈동 명단 쪽 넘김(한 쪽 7명)을 볼 수 있게 탈동 회원을 더 넣는다. 팀·반기 명단·출결에는 넣지 않는다.
 -- 25기 이하는 모두 수료로 두므로 26기로 넣는다.
-INSERT INTO users (id, name, term, track) VALUES
+INSERT INTO member (id, name, term, track) VALUES
   (38, '김도윤', 26, 'ANALYSIS'),
   (39, '서예린', 26, 'VISUALIZATION'),
   (40, '임하준', 26, 'ENGINEERING'),
@@ -126,18 +127,18 @@ INSERT INTO users (id, name, term, track) VALUES
   (44, '문채원', 26, 'ANALYSIS');
 -- 반기 명단에 없는 수료 회원. 반기 관리 「명단」에서 스터디에 참여할 수료 기수로 더해 볼 수 있게 어느 반기에도 등록하지 않는다.
 -- 25기 이하는 아래에서 수료(COMPLETED)가 된다.
-INSERT INTO users (id, name, term, track) VALUES
+INSERT INTO member (id, name, term, track) VALUES
   (1, '고은서', 24, 'ANALYSIS'),
   (2, '노태윤', 24, 'VISUALIZATION'),
   (3, '류시아', 24, 'ENGINEERING'),
   (4, '마준혁', 24, 'ANALYSIS'),
   (5, '변소율', 24, 'ENGINEERING');
 -- 연락처가 없는 예시 회원에는 형식만 맞춘 임시 이메일·전화번호(하이픈 없는 숫자 11자리)를 채운다.
-UPDATE users SET email = 'boaz.' || id || '@example.com' WHERE email = '';
-UPDATE users SET phone = printf('0100%03d%04d', term, rowid) WHERE phone = '';
+UPDATE member SET email = 'boaz.' || id || '@example.com' WHERE email = '';
+UPDATE member SET phone = printf('0100%03d%04d', term, id) WHERE phone = '';
 -- 대학교는 소속(affiliation)에 학교 이름이 적힌 회원만 옮겨 채우고, 그 회원들에게 예시 전공을 넣는다.
-UPDATE users SET university = affiliation WHERE affiliation LIKE '%대학교';
-UPDATE users SET major = CASE id
+UPDATE member SET university = affiliation WHERE affiliation LIKE '%대학교';
+UPDATE member SET major = CASE id
   WHEN 71 THEN '응용통계학과'
   WHEN 72 THEN '컴퓨터소프트웨어학부'
   WHEN 73 THEN '경제학과'
@@ -150,8 +151,8 @@ UPDATE users SET major = CASE id
   WHEN 83 THEN '통계학과'
   ELSE major
 END;
-UPDATE users SET club_status = 'COMPLETED' WHERE term <= 25;
-UPDATE users SET club_status = 'WITHDRAWN' WHERE id IN (
+UPDATE member SET status = 'COMPLETED' WHERE term <= 25;
+UPDATE member SET status = 'WITHDRAWN' WHERE id IN (
   51, 84,
   38, 39, 40, 41, 42, 43, 44
 );

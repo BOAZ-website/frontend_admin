@@ -36,7 +36,6 @@ const CALC_VERSION = 2;
 
 type Enrollment = Omit<SeasonNotScored, 'reason'> &
   Pick<SeasonScoreRow, 'parallel_track' | 'track'> & {
-    user_id: number;
     member_status: string;
   };
 
@@ -66,9 +65,9 @@ function enrollmentsOf(db: Database, seasonId: number): Enrollment[] {
   return queryAll<Enrollment>(
     db,
     `
-    SELECT e.id AS enrollment_id, u.rowid AS member_id, u.id AS user_id, u.name, u.name_suffix,
-           u.term, u.track, e.parallel_track, e.season_role, u.club_status AS member_status
-      FROM member_enrollment e JOIN users u ON u.id = e.member_id
+    SELECT e.id AS enrollment_id, u.id AS member_id, u.name, u.name_suffix,
+           u.term, u.track, e.parallel_track, e.season_role, u.status AS member_status
+      FROM member_enrollment e JOIN member u ON u.id = e.member_id
      WHERE e.activity_season_id = ? AND e.deleted_at IS NULL AND u.deleted_at IS NULL
   `,
     [seasonId],
@@ -282,7 +281,7 @@ export function studyGroupScoresByUser(
   );
   if (!group) return null;
   const userOf = new Map(
-    enrollmentsOf(db, seasonId).map((row) => [row.enrollment_id, row.user_id] as const),
+    enrollmentsOf(db, seasonId).map((row) => [row.enrollment_id, row.member_id] as const),
   );
   return new Map(
     [...group.groupsByEnrollment].flatMap(([enrollmentId, score]) => {
@@ -348,7 +347,7 @@ function calculate(
   const not_scored: SeasonNotScored[] = [];
   const bundleSize = Math.max(1, regularRuleValue(rule, 'unexcusedLatesPerAbsence'));
   for (const enrollment of enrollmentsOf(db, season.id)) {
-    const { user_id, member_status, track, parallel_track, ...identity } = enrollment;
+    const { member_status, track, parallel_track, ...identity } = enrollment;
     const role = identity.season_role;
     if (role === 'COMPLETED' || member_status === 'WITHDRAWN' || member_status === 'EXPELLED') {
       not_scored.push({
@@ -361,9 +360,10 @@ function calculate(
       continue;
     }
     const team = teams.find(
-      (item) => item.group === role && item.members.some((member) => member.userId === user_id),
+      (item) =>
+        item.group === role && item.members.some((member) => member.userId === identity.member_id),
     );
-    const teamMember = team?.members.find((member) => member.userId === user_id);
+    const teamMember = team?.members.find((member) => member.userId === identity.member_id);
     let missing = 0;
     const statuses =
       team?.sessions.flatMap((session) => {
@@ -455,7 +455,7 @@ function calculate(
       regularRuleValue(rule, 'unexcusedLatePenalty'),
     );
     const eventDetails: SeasonScoreDetail[] = [];
-    for (const event of events.filter((item) => item.user_id === user_id)) {
+    for (const event of events.filter((item) => item.user_id === identity.member_id)) {
       if (event.attendance_format === 'CONFERENCE') {
         addDetail(
           eventDetails,
@@ -489,7 +489,7 @@ function calculate(
       .filter((group) => group.visible)
       .flatMap((group) => group.groupsByEnrollment.get(identity.enrollment_id) ?? []);
     const leaderCount = groups.filter(
-      (group) => group.visible && group.leaderId === user_id,
+      (group) => group.visible && group.leaderId === identity.member_id,
     ).length;
     const leaderPoints = studyRuleValue(rule, 'studyLeaderBonus');
     const studyDetails: SeasonScoreDetail[] = [];
@@ -531,7 +531,7 @@ function calculate(
           ORDER BY e.activity_season_id DESC LIMIT 1
        )
     `,
-            [user_id, season.id],
+            [identity.member_id, season.id],
           )[0]?.total ?? null)
         : null;
     const parallelCompleted =
@@ -546,7 +546,7 @@ function calculate(
            AND e.season_role IN ('BASE', 'ADV')
          GROUP BY e.member_id HAVING COUNT(DISTINCT e.season_role) = 2
       `,
-            [user_id, parallel_track],
+            [identity.member_id, parallel_track],
           ).length > 0;
     rows.push({
       ...identity,
