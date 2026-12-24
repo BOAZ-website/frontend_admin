@@ -113,7 +113,7 @@ test('개발용 시드를 더한 DB의 주요 표 행 수가 기대값과 같다
 
   assert.deepEqual(countsOf(db, TABLES), EXPECTED_DEV);
   assert.deepEqual(db.exec('PRAGMA foreign_key_check'), []);
-  // 반기의 점수 규칙 버전과 맡은 그룹은 앞 파일이 넣은 행의 번호로 정해지므로, 순서가 바뀌면 여기서 어긋난다.
+  // 맡은 그룹은 계정, 그룹, 점수 규칙 시드의 순서에 따라 달라져 위 행 수에서 잡힌다. 아래는 반기별 점수 규칙 버전 값을 고정한다.
   assert.deepEqual(
     db.exec('SELECT id, score_rule_set_id FROM activity_season ORDER BY id')[0].values,
     EXPECTED_DEV_RULE_SETS,
