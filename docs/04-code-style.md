@@ -46,7 +46,7 @@
 | API 함수 | `entities/<데이터>/api/<데이터>Api.ts`에 있는 서버 요청 함수. 예: `fetchClubMembers` |
 | dto | API 요청·응답 모양을 나타내는 타입. `entities/<데이터>/model/dto.ts`에 둠 |
 | 임시 API | 백엔드 대신 응답하는 코드. `shared/api/mock/`. 라우트는 `shared/api/mock/routes/<데이터>Routes.ts` |
-| 임시 DB | 브라우저 안에서 도는 SQLite(sql.js). 스키마 `db/schema.sql`, 초기 데이터 `db/seed.sql` |
+| 임시 DB | 브라우저 안에서 도는 SQLite(sql.js). 영역별 파일로 나뉨: 스키마 `db/<영역>-schema.sql`, 초기 데이터 `db/<영역>-seed.sql`, 개발용 데이터 `db/<영역>-seed-dev.sql`. 읽는 순서는 `src/shared/db/sqlFiles.ts` |
 | 임시 DB 함수 | 임시 DB를 읽고 쓰는 함수. `entities/<데이터>/api/<데이터>Repository.ts`. 임시 API만 부름 |
 | 서버 데이터 | API로 받아 온 데이터(목록, 상세). 화면이 직접 만든 값이 아님 |
 | 기존 위반 | 2026-10-31 이전 코드에 이미 있는 규칙 위반. 부록 A 목록 |
@@ -471,7 +471,7 @@ MSW는 `/mockServiceWorker.js`를 개발 서버에서만 제공함. 이전 워�
 | R8-4 | **반드시** "할 수 없다"는 제약(권한, 탈퇴 불가 조건, 중복, 형식 검사 등)은 임시 API에서 먼저 막음. 화면과 같은 형식 검사를 `inputFormat.ts`로 두고 어기면 400으로 거절함(R10-15·R10-19). 화면에서 버튼을 숨기거나 막는 것은 그다음에 더함(11절) | 리뷰 |
 | R8-5 | **반드시** 쓰기 API(POST·PUT·PATCH·DELETE)를 추가하면 그 라우트의 `audit`에 감사 기록(액션·대상)을 적음. 기록하지 않는 쓰기는 `audit: null`로 적음. **금지**: 새 라우트의 감사 규칙을 `shared/api/mock/audit.ts`에 추가하는 것(R3-10) | 테스트 |
 | R8-6 | **반드시** 임시 DB 함수는 임시 API에서만 부름. **금지**: 화면·Hook·API 함수가 임시 DB 함수를 부르는 것 | 리뷰 |
-| R8-7 | **반드시** 테이블을 바꾸면 `db/schema.sql`과 `db/seed.sql`을 같은 PR에서 고침 | 테스트 |
+| R8-7 | **반드시** 테이블을 바꾸면 그 영역의 `db/<영역>-schema.sql`과 `db/<영역>-seed.sql`(개발용 데이터가 있으면 `db/<영역>-seed-dev.sql`)을 같은 PR에서 고침. SQL 파일을 더하거나 지우면 `src/shared/db/sqlFiles.ts`의 목록도 고침 | 테스트 |
 | R8-8 | **반드시** 초기 데이터의 사람 이름·연락처·이메일은 가짜 값을 씀. **금지**: 실제 회원 정보를 넣는 것 | 리뷰 |
 | R8-9 | **반드시** 새 라우트에는 `tests/<데이터>Routes.test.ts`에 성공 1건과 거절 1건 이상의 테스트를 추가함 | 리뷰 |
 | R8-10 | **금지**: 이 저장소에서 API마다 MSW 핸들러를 따로 만드는 것. 새 API는 R8-1대로 `MockRoute`로 추가함. 다시 볼 때: API 단위 실제 연동을 시작할 때 | 리뷰 |
@@ -603,7 +603,7 @@ function readDraft(): ScoreRuleDraft | null {
 | R11-8 | **반드시** 본인 비밀번호는 화면 위 프로필의 내 계정 창에서만 바꿈. 다른 계정의 비밀번호 재설정은 그 계정을 다루는 탭(운영진: 권한 관리, HOST: 그룹 계정 관리)에서 권한(`ADMIN_ACCOUNT_WRITE`, `HOST_ACCOUNT_WRITE`)으로 판단함. 등급(MASTER 등)으로 판단하지 않음. 예외: 서비스운영팀장(MASTER) 계정은 본인만 바꿈. 표는 `docs/spec/06-system.md` 3.5절(계정 권한: 화면·API·백엔드 대조) | 리뷰 |
 | R11-9 | **반드시** 개발용 계정 값(개발 모드 기본 계정 id, 개발용 기능 켜기 여부)은 `src/shared/config/devAccounts.ts`에만 둠. **금지**: 다른 파일에서 `import.meta.env.DEV`로 개발용 계정 동작을 따로 켜는 것 | 리뷰 |
 - 근거: 2026-10-31 기준 역할별 메뉴 제한은 사이드바에만 걸려 있어 주소 해시로 다른 화면에 들어가는 것을 막지 않음(프로젝트 `CLAUDE.md`). 관리자 콘솔은 회원 개인정보와 평가 내용을 다룸 R11-8·R11-9(2026-11-23, #92): 본인 비밀번호를 바꾸는 곳이 내 계정 창과 권한 관리 화면 두 곳이었고, HOST 계정 재설정 버튼은 권한을 보지 않았음. 개발용 계정 값은 로그인 창·인증 API·App·임시 DB 네 곳에 흩어져 있었음
-- 다시 볼 때: permission 기반 화면 게이팅(SYS-GATE)을 구현할 때 R11-1·R11-2를 그 방식으로 구체화함 R11-9: 실제 로그인 연동(PLT-SESSION) 뒤 `devAccounts.ts`와 `db/seed-dev.sql`을 지우고 R11-9도 지움. R11-8: 백엔드 ADMIN-06이 `HOST_ACCOUNT_WRITE`를 받게 되면 표를 그 기준으로 다시 확인함
+- 다시 볼 때: permission 기반 화면 게이팅(SYS-GATE)을 구현할 때 R11-1·R11-2를 그 방식으로 구체화함 R11-9: 실제 로그인 연동(PLT-SESSION) 뒤 `devAccounts.ts`와 개발용 시드(`db/*-seed-dev.sql`)를 지우고 R11-9도 지움. R11-8: 백엔드 ADMIN-06이 `HOST_ACCOUNT_WRITE`를 받게 되면 표를 그 기준으로 다시 확인함
 
 ## 12. 화면 스타일과 팝업
 
