@@ -1,11 +1,10 @@
 /**
- * 리크루팅 관리(모집 공고·지원서 문항·사전 알림 명단) API.
- * 경로·응답 키(snake_case)·오류 코드는 백엔드 RecruitmentAdminController와 RecruitmentService를 따른다.
+ * 리크루팅 관리(모집 공고·지원서 문항·사전 알림 명단) API. REC-ADMIN-02~09, 11, 12와 REC-02.
+ * 경로, 응답 키(snake_case), 오류 코드, 검사 순서는 backend-docs 명세를 따르고 응답은 { status, data }로 감싼다.
  *   · 공고 상태(예정·진행·마감)는 값으로 저장하지 않는다. is_active만 접수 기간으로 계산해 준다.
- *   · 문항 유형 검사는 백엔드보다 엄격하다. 백엔드는 유형을 바꿀 때만 보지만, 여기서는 저장할 때마다
- *     TEXT에 글자 수 제한이, TABLE에 표 정의가 있는지 본다(없는 채로 저장되면 백엔드 조회가 실패한다).
  *   · 사전 알림 명단은 전체 삭제만 있다(한 명만 지우는 API가 백엔드에 없다).
- * 지원자와 서류 평가는 applicantRoutes.ts에 있다. 지원서 CSV 추출과 지원서 전체 삭제는 아직 두지 않았다.
+ * 지원자와 서류 평가는 applicantRoutes.ts에 있다. 지원서 파일 생성(REC-ADMIN-01)과 지원서 전체 삭제(REC-ADMIN-10)는
+ * 부르는 화면이 없어 두지 않았다(REC-ADMIN-01은 파일을 응답으로 주지 않아 지금의 내려받기 화면이 쓸 수 없다).
  */
 import type { Database } from 'sql.js';
 
@@ -50,7 +49,7 @@ import { nowKst } from '@/shared/lib/clock';
 import { isValidIsoDate } from '@/shared/lib/date';
 
 import { ApiError, type MockRequest, type MockRoute, type RouteAudit } from '../router';
-import { parsePositiveInt, readBody, type Body } from '../validate';
+import { readBody, type Body } from '../validate';
 import { requireAny } from './adminAccountRoutes';
 
 const BASE = '/api/v1/admin/recruitment';
@@ -66,9 +65,22 @@ const missingParameter = () =>
 const recruitmentNotFound = () =>
   new ApiError(404, 'RECRUITMENT_NOT_FOUND', '해당 모집 공고를 찾을 수 없습니다.');
 const questionNotFound = () => new ApiError(404, 'QUESTIONS_NOT_FOUND', '등록된 질문이 없습니다.');
+const duplicateLabel = () =>
+  new ApiError(409, 'DUPLICATE_QUESTION_LABEL', '이미 존재하는 질문 label입니다.');
+const duplicateOrder = () =>
+  new ApiError(409, 'DUPLICATE_QUESTION_ORDER', '이미 사용 중인 순서 번호입니다.');
 
-/** 경로의 id. 숫자가 아니면 400이고, 0은 어떤 행과도 맞지 않아 404로 이어진다. */
-const idOf = (value: string | undefined, key: string): number => parsePositiveInt(value, key) ?? 0;
+const ok = <T>(data: T) => ({ status: 200, data });
+const created = <T>(data: T) => ({ status: 201, data });
+
+/** 경로의 숫자. 숫자가 아니면 400 INVALID_PARAMETER_TYPE이고, 0과 음수는 어떤 행과도 맞지 않아 404로 이어진다. */
+function idOf(value: string, key: string): number {
+  const id = Number(value);
+  if (!Number.isInteger(id)) {
+    throw new ApiError(400, 'INVALID_PARAMETER_TYPE', `${key} 값은 정수여야 합니다.`);
+  }
+  return id;
+}
 
 // ── 값 읽기: 형식이 틀리면 400 INVALID_INPUT_VALUE ──────────────────
 
@@ -98,7 +110,7 @@ function dateTime(value: unknown, key: string): string {
   return value;
 }
 
-/** 홍보 책자 주소. 백엔드는 형식을 검사하지 않고 보낸 글자를 그대로 저장한다(빈 글자 포함). */
+/** 홍보 책자 주소와 문항 설명. 백엔드는 형식을 검사하지 않고 보낸 글자를 그대로 저장한다(빈 글자 포함). */
 function anyText(value: unknown, key: string): string {
   if (typeof value !== 'string') throw invalidInput(`${key} 값은 글자여야 합니다.`);
   return value;
@@ -139,21 +151,16 @@ type Parse<T> = (value: unknown, key: string) => T;
 
 /**
  * 요청 본문에서 값을 읽는 함수 묶음. current는 수정할 때의 지금 값이다(등록이면 없다).
- *   · required: 키가 없으면 지금 값을 쓰고, 지금 값도 없으면(등록) 400이다. null은 값으로 보고 거절한다.
+ *   · kept: 키가 없거나 null이면 지금 값을 둔다. 지금 값이 없으면(등록) 400이다.
  *   · nullable: 키가 없으면 지금 값을 두고, null을 보내면 지운다.
- *   · kept: required와 같고, 수정할 때 null을 보내면 보내지 않은 것처럼 지금 값을 둔다(모집 공고 PATCH, 백엔드 Recruitment.update).
  */
 function reader(input: Body) {
   const sent = (key: string) => input[key] !== undefined && input[key] !== null;
-  const required = <T>(key: string, parse: Parse<T>, current: T | undefined): T => {
-    if (input[key] !== undefined) return parse(input[key], key);
-    if (current === undefined) throw invalidInput(`${key} 값이 필요합니다.`);
-    return current;
-  };
   return {
-    required,
     kept<T>(key: string, parse: Parse<T>, current: T | undefined): T {
-      return input[key] === null && current !== undefined ? current : required(key, parse, current);
+      if (sent(key)) return parse(input[key], key);
+      if (current === undefined) throw invalidInput(`${key} 값이 필요합니다.`);
+      return current;
     },
     nullable<T>(key: string, parse: Parse<T>, current: T | null | undefined): T | null {
       if (!(key in input)) return current ?? null;
@@ -196,39 +203,34 @@ function recruitmentValues(
 
 /** 저장할 문항 값을 만든다. 유형에 맞지 않는 값(TEXT의 표 정의, TABLE의 글자 수 제한)은 비운다. */
 function questionValues(item: unknown, current?: QuestionValues): QuestionValues {
-  const { required, nullable } = reader(readBody(item));
-  const type = required('type', oneOf(QUESTION_TYPES), current?.type);
-  const values: QuestionValues = {
-    label: required('label', label, current?.label),
-    category: required('category', oneOf(QUESTION_CATEGORIES), current?.category),
+  const { kept, nullable } = reader(readBody(item));
+  const type = kept('type', oneOf(QUESTION_TYPES), current?.type);
+  return {
+    label: kept('label', label, current?.label),
+    category: kept('category', oneOf(QUESTION_CATEGORIES), current?.category),
     type,
-    content: required('content', text, current?.content),
-    description: nullable('description', text, current?.description),
+    content: kept('content', text, current?.content),
+    description: nullable('description', anyText, current?.description),
     limit_length:
       type === 'TEXT' ? nullable('limit_length', positiveInt, current?.limit_length) : null,
     metadata: type === 'TABLE' ? nullable('metadata', metadata, current?.metadata) : null,
-    order_num: required('order_num', positiveInt, current?.order_num),
-    is_required: required('is_required', flag, current?.is_required),
+    order_num: kept('order_num', positiveInt, current?.order_num),
+    is_required: kept('is_required', flag, current?.is_required),
   };
-  if (type === 'TEXT' ? values.limit_length === null : values.metadata === null) {
-    throw missingParameter();
-  }
-  return values;
 }
 
-/** 같은 공고 안에서 라벨과 (분류, 순서 번호)가 겹치지 않는지 본다. exceptId는 수정 중인 문항 자신이다. */
-function requireUniqueQuestion(
-  db: Database,
-  recruitmentId: number,
-  values: QuestionValues,
-  exceptId?: number,
-): void {
-  if (isQuestionLabelTaken(db, recruitmentId, values.label, exceptId)) {
-    throw new ApiError(409, 'DUPLICATE_QUESTION_LABEL', '이미 존재하는 질문 label입니다.');
+/** TEXT에 글자 수 제한이, TABLE에 표 정의가 있는지 본다. */
+function requireTypeValue(values: QuestionValues): void {
+  if (values.type === 'TEXT' ? values.limit_length === null : values.metadata === null) {
+    throw missingParameter();
   }
-  if (isQuestionOrderTaken(db, recruitmentId, values.category, values.order_num, exceptId)) {
-    throw new ApiError(409, 'DUPLICATE_QUESTION_ORDER', '이미 사용 중인 순서 번호입니다.');
-  }
+}
+
+/** 함께 등록하는 문항끼리 라벨이나 (분류, 순서 번호)가 겹치지 않는지 본다. */
+function requireDistinct(items: readonly QuestionValues[]): void {
+  const hasRepeat = (keys: string[]) => new Set(keys).size < keys.length;
+  if (hasRepeat(items.map((item) => item.label))) throw duplicateLabel();
+  if (hasRepeat(items.map((item) => `${item.category}:${item.order_num}`))) throw duplicateOrder();
 }
 
 // 등록 순서에 뜻이 있다. '/subscriptions'와 '/questions'가 '/:id'보다 앞에 있어야
@@ -269,75 +271,91 @@ export const recruitmentRoutes: MockRoute[] = [
       const term = idOf(params.term, 'term');
       const found = listRecruitments(db, nowKst()).find((item) => item.term === term);
       if (!found) throw recruitmentNotFound();
-      return { status: 200, data: found };
+      return ok(found);
     },
   },
   {
     method: 'GET',
     pattern: `${BASE}/subscriptions`,
-    summary: '사전 알림 신청 명단(이메일·신청 시각). 최근 신청 순',
-    handler: ({ db }): Subscription[] => {
+    summary: 'REC-ADMIN-11 사전 알림 신청 명단(이메일·신청 시각). 최근 신청 순',
+    handler: ({ db }): { status: number; data: Subscription[] } => {
       requireAny(db, 'PRE_NOTIFICATION_READ');
-      return listSubscriptions(db);
+      return ok(listSubscriptions(db));
     },
   },
   {
     method: 'DELETE',
     pattern: `${BASE}/subscriptions`,
-    summary: '사전 알림 신청 명단 전체 삭제',
+    summary: 'REC-ADMIN-12 사전 알림 신청 명단 전체 삭제',
     // 명단 전체가 대상이라 대상 ID가 없다.
     audit: recruitmentAudit('PRE_NOTIFICATION_DELETE', () => []),
-    handler: ({ db }): void => {
+    handler: ({ db }): { status: number; data: null } => {
       requireAny(db, 'PRE_NOTIFICATION_DELETE');
       deleteAllSubscriptions(db);
+      return ok(null);
     },
   },
   {
     method: 'POST',
     pattern: `${BASE}/questions`,
     summary:
-      '문항 여러 개 등록 { recruitment_id, questions[] }. 하나라도 거절되면 모두 등록되지 않는다. 없는 공고 404, 라벨·순서 번호 중복 409, 유형에 맞는 값 없음 400',
+      'REC-ADMIN-06 문항 여러 개 등록 { recruitment_id, questions[] }. 하나라도 거절되면 모두 등록되지 않는다. 없는 공고 404, 라벨·순서 번호 중복 409, 유형에 맞는 값 없음 400',
     audit: recruitmentAudit('RECRUITMENT_UPDATE', recruitmentOfBody),
-    handler: ({ db, body }): QuestionIdsResponse => {
+    handler: ({ db, body }): { status: number; data: QuestionIdsResponse } => {
       requireAny(db, 'RECRUITMENT_NOTICE_WRITE');
       const input = readBody(body);
       const recruitmentId = positiveInt(input.recruitment_id, 'recruitment_id');
-      if (!findRecruitmentValues(db, recruitmentId)) throw recruitmentNotFound();
       if (!Array.isArray(input.questions) || input.questions.length === 0) {
         throw invalidInput('questions 값은 비어 있을 수 없습니다.');
       }
       const items = input.questions.map((item: unknown) => questionValues(item));
-      // 앞에서 넣은 문항과도 겹치는지 보도록 하나씩 검사하고 넣는다. 실패하면 라우터가 모두 되돌린다.
+      if (!findRecruitmentValues(db, recruitmentId)) throw recruitmentNotFound();
+      requireDistinct(items);
+      // 하나씩 검사하고 넣는다. 중간에 실패하면 라우터가 앞에서 넣은 문항까지 되돌린다.
       const ids = items.map((values) => {
-        requireUniqueQuestion(db, recruitmentId, values);
+        requireTypeValue(values);
+        if (isQuestionLabelTaken(db, recruitmentId, values.label)) throw duplicateLabel();
+        if (isQuestionOrderTaken(db, recruitmentId, values.category, values.order_num)) {
+          throw duplicateOrder();
+        }
         return insertQuestion(db, recruitmentId, values);
       });
-      return { ids };
+      return created({ ids });
     },
   },
   {
     method: 'PATCH',
     pattern: `${BASE}/questions/:questionId`,
     summary:
-      '문항 수정. 보낸 값만 바뀌고 description·limit_length·metadata는 null로 지운다. 없는 문항 404, 라벨·순서 번호 중복 409',
+      'REC-ADMIN-08 문항 수정. 보낸 값만 바뀐다. description은 null로 지우고, 유형에 필요한 limit_length나 metadata를 null로 보내면 400이다. 없는 문항 404, 라벨·순서 번호 중복 409',
     audit: recruitmentAudit('RECRUITMENT_UPDATE', recruitmentOfQuestion, { detail: changedFields }),
-    handler: ({ db, params, body }): QuestionIdResponse => {
+    handler: ({ db, params, body }): { status: number; data: QuestionIdResponse } => {
       requireAny(db, 'RECRUITMENT_NOTICE_WRITE');
       const questionId = idOf(params.questionId, 'questionId');
       const current = findQuestion(db, questionId);
       if (!current) throw questionNotFound();
-      const values = questionValues(body, current.values);
-      requireUniqueQuestion(db, current.recruitmentId, values, questionId);
+      const input = readBody(body);
+      const { recruitmentId } = current;
+      const values = questionValues(input, current.values);
+      if (isQuestionLabelTaken(db, recruitmentId, values.label, questionId)) throw duplicateLabel();
+      // 명세대로 순서 번호를 보냈을 때만 겹침을 본다(분류만 바꾸면 보지 않는다).
+      if (
+        typeof input.order_num === 'number' &&
+        isQuestionOrderTaken(db, recruitmentId, values.category, values.order_num, questionId)
+      ) {
+        throw duplicateOrder();
+      }
+      requireTypeValue(values);
       updateQuestion(db, questionId, values);
-      return { question_id: questionId };
+      return ok({ question_id: questionId });
     },
   },
   {
     method: 'DELETE',
     pattern: `${BASE}/questions/:questionId`,
-    summary: '문항 삭제. 없는 문항 404, 답변이 있는 문항 400',
+    summary: 'REC-ADMIN-09 문항 삭제. 없는 문항 404, 답변이 있는 문항 400',
     audit: recruitmentAudit('RECRUITMENT_UPDATE', recruitmentOfQuestion),
-    handler: ({ db, params }): void => {
+    handler: ({ db, params }): { status: number; data: null } => {
       requireAny(db, 'RECRUITMENT_NOTICE_WRITE');
       const questionId = idOf(params.questionId, 'questionId');
       if (!findQuestion(db, questionId)) throw questionNotFound();
@@ -349,65 +367,66 @@ export const recruitmentRoutes: MockRoute[] = [
         );
       }
       deleteQuestion(db, questionId);
+      return ok(null);
     },
   },
   {
     method: 'GET',
     pattern: `${BASE}/:recruitmentId/questions`,
-    summary: '한 공고의 문항 전체. 순서 번호 순. 없는 공고 404',
-    handler: ({ db, params }): Question[] => {
+    summary: 'REC-ADMIN-07 한 공고의 문항 전체. 순서 번호 순. 없는 공고 404',
+    handler: ({ db, params }): { status: number; data: Question[] } => {
       requireAny(db, 'RECRUITMENT_NOTICE_READ');
       const recruitmentId = idOf(params.recruitmentId, 'recruitmentId');
       if (!findRecruitmentValues(db, recruitmentId)) throw recruitmentNotFound();
-      return listQuestions(db, recruitmentId);
+      return ok(listQuestions(db, recruitmentId));
     },
   },
   {
     method: 'GET',
     pattern: BASE,
-    summary: '모집 공고 목록. 기수가 큰 순서. is_active는 지금이 접수 기간 안인지다',
-    handler: ({ db }): Recruitment[] => {
+    summary: 'REC-ADMIN-02 모집 공고 목록. 기수가 큰 순서. is_active는 지금이 접수 기간 안인지다',
+    handler: ({ db }): { status: number; data: Recruitment[] } => {
       requireAny(db, 'RECRUITMENT_NOTICE_READ');
-      return listRecruitments(db, nowKst());
+      return ok(listRecruitments(db, nowKst()));
     },
   },
   {
     method: 'POST',
     pattern: BASE,
     summary:
-      '모집 공고 등록 { term, start_date, end_date, schedule[], brochure_url? }. 기수 중복 409, 마감이 시작보다 늦지 않으면 400, 다른 공고와 기간이 겹치면 400 RECRUITMENT_PERIOD_OVERLAP',
+      'REC-ADMIN-03 모집 공고 등록 { term, start_date, end_date, schedule[], brochure_url? }. 기수 중복 409, 마감이 시작보다 늦지 않으면 400, 다른 공고와 기간이 겹치면 400 RECRUITMENT_PERIOD_OVERLAP',
     audit: recruitmentAudit('RECRUITMENT_CREATE', (_request, result) =>
-      idList(readBody(result).recruitment_id),
+      idList((result as { data: RecruitmentIdResponse } | undefined)?.data.recruitment_id),
     ),
-    handler: ({ db, body }): RecruitmentIdResponse => {
+    handler: ({ db, body }): { status: number; data: RecruitmentIdResponse } => {
       requireAny(db, 'RECRUITMENT_NOTICE_WRITE');
-      return { recruitment_id: insertRecruitment(db, recruitmentValues(db, body)) };
+      return created({ recruitment_id: insertRecruitment(db, recruitmentValues(db, body)) });
     },
   },
   {
     method: 'PATCH',
     pattern: `${BASE}/:id`,
     summary:
-      '모집 공고 수정. 보낸 값만 바뀌고 brochure_url은 null로 지운다. 없는 공고 404, 기수 중복 409, 다른 공고(자기 제외)와 기간이 겹치면 400 RECRUITMENT_PERIOD_OVERLAP',
+      'REC-ADMIN-04 모집 공고 수정. 보낸 값만 바뀌고 brochure_url은 null로 지운다. 없는 공고 404, 기수 중복 409, 다른 공고(자기 제외)와 기간이 겹치면 400 RECRUITMENT_PERIOD_OVERLAP',
     audit: recruitmentAudit('RECRUITMENT_UPDATE', recruitmentOfPath, {
       detail: changedFields,
       compareTable: 'recruitment',
     }),
-    handler: ({ db, params, body }): RecruitmentIdResponse => {
+    handler: ({ db, params, body }): { status: number; data: RecruitmentIdResponse } => {
       requireAny(db, 'RECRUITMENT_NOTICE_WRITE');
       const id = idOf(params.id, 'id');
       const current = findRecruitmentValues(db, id);
       if (!current) throw recruitmentNotFound();
       updateRecruitment(db, id, recruitmentValues(db, body, current, id));
-      return { recruitment_id: id };
+      return ok({ recruitment_id: id });
     },
   },
   {
     method: 'DELETE',
     pattern: `${BASE}/:id`,
-    summary: '모집 공고 삭제. 없는 공고 404, 문항이나 지원자가 있는 공고 400',
+    summary: 'REC-ADMIN-05 모집 공고 삭제. 없는 공고 404, 문항이나 지원자가 있는 공고 400',
     audit: recruitmentAudit('RECRUITMENT_DELETE', recruitmentOfPath),
-    handler: ({ db, params }): void => {
+    handler: ({ db, params }): { status: number; data: null } => {
       requireAny(db, 'RECRUITMENT_NOTICE_WRITE');
       const id = idOf(params.id, 'id');
       if (!findRecruitmentValues(db, id)) throw recruitmentNotFound();
@@ -419,6 +438,7 @@ export const recruitmentRoutes: MockRoute[] = [
         );
       }
       deleteRecruitment(db, id);
+      return ok(null);
     },
   },
 ];

@@ -47,8 +47,9 @@ const TABLES = [
 // index는 users.id가 정수 기본 키가 되어 자동 색인 하나가 빠지고(#294), 회원을 users와 member로 나누며
 // users(provider, provider_id)와 member.source_user_id의 UNIQUE 색인 두 개가 늘어난 수다(#370). table은 member 하나가 늘었다.
 // 서류 평가를 임시 DB로 옮기며 applicant_eval 표 하나와 지원서, 평가의 UNIQUE 자동 색인 둘이 늘었다(#378).
+// 모집 표를 ERD에 맞추며 문항의 UNIQUE 자동 색인 둘이 빠지고 사전 알림 이메일의 UNIQUE 자동 색인 하나가 늘었다(#379).
 const EXPECTED_OBJECTS = [
-  ['index', 71],
+  ['index', 70],
   ['table', 47],
   ['trigger', 9],
   ['view', 5],
