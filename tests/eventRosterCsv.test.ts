@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { AttendanceEvent, AttendeeRecord } from '../src/entities/event/model/types';
-import { buildEventRosterCsv } from '../src/pages/attendance-events/model/rosterExport';
+import {
+  buildEventRosterCsv,
+  exportPhone,
+} from '../src/pages/attendance-events/model/rosterExport';
 
 const event = {
   id: 'e1',
@@ -48,4 +51,15 @@ test('행사 출석부 CSV는 머리글을 인용하고 이름·비고 수식을
       `3,"'홍","","'\t탭","1","출석","-"\n` +
       '4,"김","010-9999-8888","-","1","출석","-"\n',
   );
+});
+
+test('내보내는 전화번호는 지역번호에도 하이픈을 넣어 앞자리 0을 지키고 그 밖의 값은 그대로 둔다', () => {
+  assert.equal(exportPhone('01012345678'), '010-1234-5678');
+  assert.equal(exportPhone('0212345678'), '02-1234-5678');
+  assert.equal(exportPhone('021234567'), '02-123-4567');
+  assert.equal(exportPhone('0312345678'), '031-234-5678');
+  assert.equal(exportPhone('03112345678'), '031-1234-5678');
+  assert.equal(exportPhone('02-1234-5678'), '02-1234-5678');
+  assert.equal(exportPhone('+82 10 1234 5678'), '+82 10 1234 5678');
+  assert.equal(exportPhone(''), '');
 });

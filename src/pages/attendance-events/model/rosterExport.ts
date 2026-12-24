@@ -7,6 +7,16 @@ import { statusCodeOf, statusLabelOf, usesFreeformColumns } from './eventFormat'
 import { isTrackLabel, trackFieldText } from './eventTrack';
 import { isPhoneLabel } from './phoneColumn';
 
+/**
+ * 내보내는 전화번호. 01x 휴대폰은 하이픈 형식이고, 02·0xx 지역번호도 하이픈을 넣어
+ * 스프레드시트가 숫자로 읽어 앞자리 0을 지우지 않게 한다(화면 표시 형식은 바꾸지 않는다).
+ */
+export function exportPhone(raw: string): string {
+  const shown = formatPhone(raw);
+  const area = /^(02|0\d{2})(\d{3,4})(\d{4})$/.exec(shown);
+  return area ? `${area[1]}-${area[2]}-${area[3]}` : shown;
+}
+
 /** 행사 출석부 CSV 한 파일의 내용. 화면의 숨긴 열·출결 방식을 그대로 따른다. */
 export function buildEventRosterCsv(
   evt: AttendanceEvent,
@@ -73,7 +83,7 @@ export function buildEventRosterCsv(
     const extraVals = extraHeaders.map((h): CsvCell => {
       const answer = a.customAnswers?.[h];
       if (answer && isTrackLabel(h)) return trackFieldText(answer, a.term);
-      if (isPhoneLabel(h)) return formatPhone(answer || a.phone);
+      if (isPhoneLabel(h)) return exportPhone(answer || a.phone);
       return (
         answer ||
         (h.includes('소속')
