@@ -157,7 +157,8 @@ export function updateRecruitment(db: Database, id: number, values: RecruitmentV
   execute(
     db,
     `UPDATE recruitment
-        SET term = ?, start_date = ?, end_date = ?, schedule = ?, brochure_url = ?
+        SET term = ?, start_date = ?, end_date = ?, schedule = ?, brochure_url = ?,
+            updated_at = datetime('now')
       WHERE id = ?`,
     [
       values.term,
@@ -295,7 +296,7 @@ export function updateQuestion(db: Database, id: number, values: QuestionValues)
     db,
     `UPDATE application_question
         SET label = ?, category = ?, type = ?, content = ?, description = ?, limit_length = ?,
-            metadata = ?, order_num = ?, is_required = ?
+            metadata = ?, order_num = ?, is_required = ?, updated_at = datetime('now')
       WHERE id = ?`,
     [...questionParams(values), id],
   );

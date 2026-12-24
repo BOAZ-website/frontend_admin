@@ -61,7 +61,7 @@ test('공고는 기수로 찾고 로그인하지 않아도 읽으며, 없는 기
 
   assert.equal(call<Recruitment>('GET', '/api/v1/recruitment/28').data.recruitment_id, 1);
   expectApiError(() => call('GET', '/api/v1/recruitment/99'), 404, 'RECRUITMENT_NOT_FOUND');
-  expectApiError(() => call('GET', '/api/v1/recruitment/abc'), 400, 'INVALID_INPUT_VALUE');
+  expectApiError(() => call('GET', '/api/v1/recruitment/abc'), 400, 'INVALID_PARAMETER_TYPE');
   expectApiError(() => call('GET', LIST), 401, 'TOKEN_NOT_FOUND');
 });
 
