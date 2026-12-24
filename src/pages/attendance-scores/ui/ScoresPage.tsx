@@ -18,6 +18,7 @@ import type { SemesterDto, SemesterWeekDto } from '@/entities/cohort/model/dto';
 import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { getTrackFilterLabel, trackLabelOf, type Track } from '@/entities/track/model/track';
+import { buildScoreCsv } from '../model/scoreCsv';
 
 /** CSV 저장을 아직 할 수 없는 이유. 저장 버튼에 마우스를 올리면 보인다. */
 const CSV_BLOCKED_REASON = '활동 점수가 아직 연결되지 않아 저장할 수 없습니다';
@@ -120,32 +121,16 @@ export function ScoresPage({
   const handleDownloadCsv = () => {
     if (!selectedSheet) return;
     const weekEntries = scoreWeekEntries(selectedSheet, period, scheduledWeeks);
-    const columns = [
-      '기수',
-      '부문',
-      '이름',
-      ...weekEntries.map(({ week }) => week.label),
-      '지각',
-      '조퇴',
-      '결석',
-      '출석점수',
-      '스터디 점수',
-      '총 점수',
-    ];
-    const rows = scoreRecords(selectedSheet, weekEntries, searchQuery, termFilter, trackFilter).map(
-      (m) => [
-        `${m.term}기`,
-        trackLabelOf(m.track, m.term) ?? '',
-        m.name,
-        ...m.sessionWeeks,
-        ...displayScores(m, selectedSheet.group, period),
-      ],
+    const csv = buildScoreCsv(
+      weekEntries.map(({ week }) => week.label),
+      scoreRecords(selectedSheet, weekEntries, searchQuery, termFilter, trackFilter).map((m) => ({
+        term: m.term,
+        trackLabel: trackLabelOf(m.track, m.term) ?? '',
+        name: m.name,
+        sessionWeeks: m.sessionWeeks,
+        scores: displayScores(m, selectedSheet.group, period),
+      })),
     );
-    const csvCell = (value: string | number) => {
-      if (typeof value === 'number') return String(value);
-      return `"${value.replace(/^[=+@-]/, "'$&").replace(/"/g, '""')}"`;
-    };
-    const csv = '\uFEFF' + [columns, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
     const link = document.createElement('a');
     link.href = url;

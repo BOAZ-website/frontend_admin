@@ -1,0 +1,101 @@
+import type { AttendanceEvent, AttendeeRecord } from '@/entities/event/model/types';
+import { formatPhone } from '@/shared/lib/inputFormat';
+
+import { isBaseColumnHidden } from './baseColumns';
+import { statusCodeOf, statusLabelOf, usesFreeformColumns } from './eventFormat';
+import { isTrackLabel, trackFieldText } from './eventTrack';
+import { isPhoneLabel } from './phoneColumn';
+
+/** 행사 출석부 CSV 한 파일의 내용. 화면의 숨긴 열·출결 방식을 그대로 따른다. */
+export function buildEventRosterCsv(
+  evt: AttendanceEvent,
+  evtAttendees: readonly AttendeeRecord[],
+): string {
+  const extraHeaders = (evt.customFields || [])
+    .filter(
+      (f) =>
+        f.label !== '이름' &&
+        f.label !== '비고' &&
+        f.label !== '출석 상태' &&
+        f.label !== '출석상태',
+    )
+    .map((f) => f.label);
+  // 출결은 운영지원팀 명단 파일과 같은 코드로 적는다. 컨퍼런스는 1차·2차를 따로 적는다.
+  const format = evt.attendanceFormat;
+  const isConference = format === 'CONFERENCE';
+  // 일반 행사형에서 여러 행사를 함께 관리하면 행사마다 출결 코드 열을 하나씩 적는다(기록 없음은 빈칸).
+  const sessions = evt.sessionLabels ?? [];
+  const isFreeform = usesFreeformColumns(format);
+  // 기타 방식에서 백엔드가 출결 값을 보냈으면 출결 열 하나에 고른 값의 이름을 적는다.
+  const customOptions = isFreeform ? (evt.statusOptions ?? []) : [];
+  // 컬럼 설정에서 지운 출결·비고 열은 내보내지 않는다.
+  const isStatusHidden = isBaseColumnHidden(evt, 'STATUS');
+  const isMemoColumnHidden = isBaseColumnHidden(evt, 'MEMO');
+  const statusHeaders = isStatusHidden
+    ? []
+    : isFreeform
+      ? customOptions.length > 0
+        ? ['출결']
+        : []
+      : isConference
+        ? ['1차 출석 확인', '2차 출석 확인']
+        : sessions.length > 0
+          ? sessions
+          : ['출석 코드', '출석 상태'];
+  const statusValues = (a: AttendeeRecord): string[] =>
+    isStatusHidden
+      ? []
+      : isFreeform
+        ? customOptions.length > 0
+          ? [customOptions.find((option) => option.code === a.customStatus)?.label ?? '미정']
+          : []
+        : isConference
+          ? [
+              statusCodeOf(format, a.status),
+              a.secondStatus ? statusCodeOf(format, a.secondStatus) : '-',
+            ]
+          : sessions.length > 0
+            ? sessions.map((session) => {
+                const status = a.sessionStatuses?.[session];
+                return status ? statusCodeOf(format, status) : '';
+              })
+            : [statusCodeOf(format, a.status), statusLabelOf(format, a.status)];
+  const headers = [
+    '번호',
+    '이름',
+    ...extraHeaders,
+    ...statusHeaders,
+    ...(isMemoColumnHidden ? [] : ['비고']),
+  ];
+  const rows = evtAttendees.map((a, idx) => {
+    const extraVals = extraHeaders.map(
+      (h) =>
+        (a.customAnswers?.[h] && isTrackLabel(h)
+          ? trackFieldText(a.customAnswers[h], a.term)
+          : a.customAnswers?.[h]) ||
+        (h.includes('소속')
+          ? a.affiliation
+          : h.includes('구분')
+            ? a.isExternal
+              ? '외부인'
+              : '부원'
+            : isPhoneLabel(h)
+              ? formatPhone(a.phone)
+              : h.includes('메일')
+                ? a.email
+                : '') ||
+        '-',
+    );
+    return [
+      idx + 1,
+      a.name,
+      ...extraVals,
+      ...statusValues(a),
+      ...(isMemoColumnHidden ? [] : [a.memo || '-']),
+    ]
+      .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+      .join(',');
+  });
+
+  return '\uFEFF' + [headers.join(','), ...rows].join('\n');
+}

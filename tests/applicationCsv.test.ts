@@ -75,3 +75,12 @@ test('앞 공백과 탭 뒤 수식 시작 문자도 원문을 보존한 채 막�
     }
   }
 });
+
+test('서류 합격자 CSV 전체가 백엔드 CsvService와 같은 리터럴 결과다', () => {
+  const header = [...APPLICATION_CSV_HEADERS, '공통 질문', '경험'].map((h) => `"${h}"`).join(',');
+  const row =
+    '"100","ANALYSIS","테스트 지원자","test@example.com","01000000000","합격","테스트대학교","테스트학과",' +
+    '"전공 A, 전공 B","6","COMPLETED_OR_EXEMPT","2002-01-01","2027-02","N","2026-08-15T19:20:01",' +
+    '"실제 조회된 답변 형식","경험: 통계, 분석\n프로젝트: 데이터 분석"';
+  assert.equal(buildApplicationCsv('ANALYSIS', data()), `\uFEFF${header}\n${row}\n`);
+});

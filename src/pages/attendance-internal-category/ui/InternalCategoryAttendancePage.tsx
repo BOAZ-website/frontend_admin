@@ -101,6 +101,7 @@ import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
 import { useStudySheet } from '../model/useStudySheet';
 import { buildStudyAttendance, buildStudyView } from '../model/studyView';
 import { buildBaseTrackTeams } from '../model/baseAttendanceCreate';
+import { buildAttendanceCsv } from '../model/attendanceCsv';
 import { CATEGORY_TITLES } from '../model/categoryTitles';
 import { AttendancePeriodTabs } from './AttendancePeriodTabs';
 import { BaseAttendanceCreateModal } from './BaseAttendanceCreateModal';
@@ -2781,14 +2782,7 @@ export function InternalCategoryAttendancePage({
   }, [defaultModalCols, customColOrder]);
 
   function handleExportCsv() {
-    const headers = activeModalCols.map((col) => col.label);
-    const exportData = previewRows.map((row) => activeModalCols.map((col) => col.exportValue(row)));
-    const csvContent =
-      '\uFEFF' +
-      [
-        headers.join(','),
-        ...exportData.map((row) => row.map((c) => `"${(c ?? '').replace(/"/g, '""')}"`).join(',')),
-      ].join('\n');
+    const csvContent = buildAttendanceCsv(activeModalCols, previewRows);
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
