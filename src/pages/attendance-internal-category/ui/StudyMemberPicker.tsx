@@ -31,7 +31,7 @@ interface StudyMemberPickerProps {
   selectTermMembers?: boolean;
   showSelectAll?: boolean;
   /** 저장된 팀원을 필터 결과의 맨 위에 둔다. */
-  savedMemberIds?: ReadonlySet<string>;
+  savedMemberIds?: ReadonlySet<number>;
   /** 후보 표 높이 클래스. 기본 h-96. */
   tableHeightClass?: string;
 }

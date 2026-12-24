@@ -34,8 +34,8 @@ function inProgressTeamIds(db: Database): Set<string> {
 }
 
 /** 발급 대상 팀의 현재 팀장. 진행 중인 그룹이 아니거나 팀장이 없으면 409다. */
-function leaderOfIssuableTeam(db: Database, teamId: string): string {
-  const team = queryAll<{ leader_id: string | null }>(
+function leaderOfIssuableTeam(db: Database, teamId: string): number {
+  const team = queryAll<{ leader_id: number | null }>(
     db,
     "SELECT leader_id FROM teams WHERE id = ? AND group_type IN ('ADV', 'STUDY')",
     [teamId],

@@ -41,9 +41,9 @@ const DETAIL_BTN =
 
 interface AuditLogPageProps {
   /** 권한 관리 화면에서 수행자의 권한 창을 연다(회원 id). */
-  onOpenPermissions: (userId: string) => void;
+  onOpenPermissions: (userId: number) => void;
   /** 수행자를 동아리원 관리에서 찾아 연다(회원 id). */
-  onOpenMember: (userId: string) => void;
+  onOpenMember: (userId: number) => void;
 }
 
 /**

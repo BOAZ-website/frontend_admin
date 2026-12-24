@@ -7,7 +7,7 @@
  *
  * shortcut: 임시 API에서만 통한다. 실제 로그인 연동(PLT-SESSION) 뒤 개발용 시드(db/*-seed-dev.sql)와 함께 지운다.
  */
-export const FULL_ACCESS_USER_ID = 'u_dev_full_access';
+export const FULL_ACCESS_USER_ID = 1073;
 
-export const isFullAccessAccount = (row: { user_id: string }): boolean =>
+export const isFullAccessAccount = (row: { user_id: number }): boolean =>
   row.user_id === FULL_ACCESS_USER_ID;

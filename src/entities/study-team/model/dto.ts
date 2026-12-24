@@ -28,7 +28,7 @@ export interface TeamDto {
   studyName: string;
   kind: StudyKind;
   period: StudyPeriod;
-  leaderId: string | null;
+  leaderId: number | null;
   leaderName: string | null;
   schedule: string;
   description: string;
@@ -39,7 +39,7 @@ export interface TeamDto {
 export interface MemberDto {
   /** 팀 소속 id(team_members.id). 출결 기록은 이 값으로 사람을 가리킨다. */
   id: string;
-  userId: string;
+  userId: number;
   name: string;
   term: number;
   track: string;
@@ -93,8 +93,8 @@ export interface CreateAdvTeamRequest {
   teamName?: string;
   /** ADV 팀원의 회원 기수. 생략하면 현재 반기의 ADV 기수. 아직 시작하지 않은 반기의 기수면 409. */
   term?: number;
-  memberIds: string[];
-  leaderId?: string;
+  memberIds: number[];
+  leaderId?: number;
   /** 출결을 만들 주차 번호. 생략하면 1~8주차. */
   weekNums?: number[];
   weekDates?: WeekDates;
@@ -104,7 +104,7 @@ export interface CreateBaseTrackRequest {
   track: string;
   /** 활동 반기(예: '27-1'). 생략하면 현재 반기. 아직 시작하지 않은 반기면 409. */
   semester?: string;
-  memberIds: string[];
+  memberIds: number[];
   weekNums?: number[];
   weekDates?: WeekDates;
 }
@@ -114,7 +114,7 @@ export interface UpdateTeamRequest {
   /** ADV 프로젝트 이름. 스터디·BASE는 teamName을 바꾸면 함께 바뀐다. */
   studyName?: string;
   /** null이면 팀장 해제. 팀원 중의 users.id여야 한다. */
-  leaderId?: string | null;
+  leaderId?: number | null;
   schedule?: string;
   description?: string;
 }

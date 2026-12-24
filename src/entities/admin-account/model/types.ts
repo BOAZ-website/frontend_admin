@@ -44,7 +44,7 @@ export const ADMIN_TEAM_NAMES: readonly string[] = [
 export interface AdminAccount {
   admin_id: number;
   /** 계정 주인(회원) id. 이름·기수·부문은 회원 정보에서 온다. */
-  member_id: string;
+  member_id: number;
   /** 로그인 아이디. 만든 뒤에는 바뀌지 않는다. */
   username: string;
   role: AccountRole;
@@ -122,8 +122,8 @@ export interface HostLogin {
  */
 export interface AccountHolder {
   /** 회원 id(users.id). */
-  key: string;
-  userId: string | null;
+  key: number;
+  userId: number | null;
   name: string;
   term: number | null;
   track: string | null;

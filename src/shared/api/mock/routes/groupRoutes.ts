@@ -84,7 +84,7 @@ interface GroupRow extends Record<string, unknown> {
   team_name: string;
   kind: 'GENERAL' | 'MENTORING';
   period: '방학' | '학기';
-  leader_id: string | null;
+  leader_id: number | null;
   planned_sessions: number | null;
   version: number;
 }
@@ -92,7 +92,7 @@ interface GroupRow extends Record<string, unknown> {
 interface MemberRow extends Record<string, unknown> {
   membership_id: string;
   enrollment_id: number | null;
-  member_id: string;
+  member_id: number;
   name: string;
   name_suffix: string | null;
   term: number;
@@ -171,8 +171,8 @@ function enrollmentIdOf(input: Body, key = 'enrollment_id'): number {
 }
 
 /** 등록 id를 회원 id로 바꾼다. 다른 반기 등록이면 400, 없거나 취소된 등록이면 404. */
-function memberIdOfEnrollment(db: Database, enrollmentId: number, seasonId: number): string {
-  const row = queryAll<{ member_id: string; activity_season_id: number }>(
+function memberIdOfEnrollment(db: Database, enrollmentId: number, seasonId: number): number {
+  const row = queryAll<{ member_id: number; activity_season_id: number }>(
     db,
     'SELECT member_id, activity_season_id FROM member_enrollment WHERE id = ? AND deleted_at IS NULL',
     [enrollmentId],
@@ -278,7 +278,7 @@ function activityFirstWeek(db: Database, group: GroupRow) {
   );
 }
 
-function publicMemberId(db: Database, userId: string): number {
+function publicMemberId(db: Database, userId: number): number {
   return (
     queryAll<{ id: number }>(db, 'SELECT rowid AS id FROM users WHERE id = ?', [userId])[0]?.id ?? 0
   );
@@ -537,7 +537,7 @@ export const groupRoutes: MockRoute[] = [
       syncStudyStorage(db);
       assertStudyNameAvailable(db, seasonId, periodIdOf(db, seasonId, PERIOD_OF[periodType]), name);
       if (kind === 'MENMEN') {
-        const already = queryAll<{ user_id: string }>(
+        const already = queryAll<{ user_id: number }>(
           db,
           // ATT-29와 같이 지운 그룹은 빼고 본다.
           `SELECT e.member_id AS user_id FROM group_membership gm

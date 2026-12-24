@@ -211,14 +211,11 @@ function sheetOfHash(): MemberSheet {
  * 주소 '#system-members/member/<회원 id>'로 들어오면 그 사람의 행을 찾아 보여 준다(보안 감사 로그의 이름 클릭).
  * 회원 id가 없으면 null.
  */
-function focusIdOfHash(): string | null {
+function focusIdOfHash(): number | null {
   const [page, sheet, memberId] = window.location.hash.replace(/^#/, '').split('/');
   if (page !== MEMBERS_HASH || sheet !== 'member' || !memberId) return null;
-  try {
-    return decodeURIComponent(memberId);
-  } catch {
-    return null;
-  }
+  const id = Number(memberId);
+  return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 /** 사람이 들어 있는 상태 명단(활동기수·수료기수·탈동). */
@@ -317,14 +314,14 @@ export function MemberManagementPage() {
    */
   const [hasSaved, setHasSaved] = useState(false);
   /** 탈동 처리를 보내는 중인 동아리원 id. 버튼을 연달아 눌러 같은 요청이 두 번 가지 않게 한다. */
-  const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
+  const [withdrawingId, setWithdrawingId] = useState<number | null>(null);
   /** 방금 운영진 팀이 바뀐 동아리원. 잠깐 줄 바탕을 칠한다. */
-  const [freshBadgeIds, setFreshBadgeIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [freshBadgeIds, setFreshBadgeIds] = useState<ReadonlySet<number>>(() => new Set());
 
   // 다른 화면에서 사람을 지정해 들어왔으면(MEM-07로 찾아) 그 사람이 든 명단을 열고 필터를 풀어 행을 보여 준다.
   // 주소는 첫 렌더에서 읽어 둔다. 주소 맞추기 effect가 먼저 돌며 주소를 명단 주소로 바꾸기 때문이다.
   const [initialFocusId] = useState(focusIdOfHash);
-  const [scrollTargetId, setScrollTargetId] = useState<string | null>(null);
+  const [scrollTargetId, setScrollTargetId] = useState<number | null>(null);
   useEffect(() => {
     const targetId = initialFocusId;
     if (targetId === null) return undefined;

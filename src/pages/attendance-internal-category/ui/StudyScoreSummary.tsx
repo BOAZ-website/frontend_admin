@@ -394,7 +394,7 @@ async function loadRows(cohort: number, period: StudyPeriod, view: StudyScoreVie
       };
     });
     return {
-      userId: String(row.member_id),
+      userId: row.member_id,
       name: displayNameOf(row.name, row.name_suffix),
       term: row.term,
       track: row.track,

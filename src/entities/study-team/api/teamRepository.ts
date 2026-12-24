@@ -45,7 +45,7 @@ interface TeamRow extends Record<string, unknown> {
   team_name: string;
   study_name: string;
   leader_name: string | null;
-  leader_id: string | null;
+  leader_id: number | null;
   schedule: string;
   period: '방학' | '학기';
   kind: 'GENERAL' | 'MENTORING';
@@ -84,7 +84,7 @@ export function loadTeamState(
   const memberRows = queryAll<{
     id: string;
     team_id: string;
-    user_id: string;
+    user_id: number;
     name: string;
     term: number;
     track: string;
@@ -374,9 +374,9 @@ function teamExists(db: Database, teamId: string): boolean {
 }
 
 /** 팀장 이름으로 가장 최근 기수의 회원을 찾는다(지운 회원 제외). 그 기수에 동명이인이 있으면 누구인지 가릴 수 없어 null이다. */
-function findUserId(db: Database, name: string): string | null {
+function findUserId(db: Database, name: string): number | null {
   if (!name) return null;
-  const [first, second] = queryAll<{ id: string; term: number }>(
+  const [first, second] = queryAll<{ id: number; term: number }>(
     db,
     'SELECT id, term FROM users WHERE name = ? AND deleted_at IS NULL ORDER BY term DESC LIMIT 2',
     [name],
@@ -390,8 +390,8 @@ function uniqueByNameTerm(
   db: Database,
   name: string,
   term: number,
-): { id: string; track: string } | undefined {
-  const rows = queryAll<{ id: string; track: string }>(
+): { id: number; track: string } | undefined {
+  const rows = queryAll<{ id: number; track: string }>(
     db,
     'SELECT id, track FROM users WHERE name = ? AND term = ? AND deleted_at IS NULL',
     [name, term],
@@ -411,21 +411,18 @@ function uniqueByNameTerm(
  * 회원은 id로 찾는다(member.userId, 없으면 이미 저장된 팀원 행의 회원). 이름으로 찾으면 개명한 회원 대신
  * 예전 이름의 새 회원이 생기므로, 이름·기수로 찾는 것은 회원 id를 모를 때(예전 데이터)만 한다.
  */
-function ensureMember(db: Database, member: Member): { memberId: string; userId: string } {
+function ensureMember(db: Database, member: Member): { memberId: string; userId: number } {
   const term = Number(member.year) || 0;
   const knownUserId =
     member.userId ??
-    queryAll<{ user_id: string }>(db, 'SELECT user_id FROM team_members WHERE id = ?', [
+    queryAll<{ user_id: number }>(db, 'SELECT user_id FROM team_members WHERE id = ?', [
       member.id,
     ])[0]?.user_id;
   const existing = knownUserId
-    ? queryAll<{ id: string; track: string }>(db, 'SELECT id, track FROM users WHERE id = ?', [
+    ? queryAll<{ id: number; track: string }>(db, 'SELECT id, track FROM users WHERE id = ?', [
         knownUserId,
       ])[0]
     : uniqueByNameTerm(db, member.name, term);
-  const userId =
-    existing?.id ??
-    `u_${term}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
   // 부문은 백엔드 코드만 받는다. 모르는 값을 아무 부문으로 채우지 않는다.
   // 이미 있는 회원은 팀원 행이 아니라 회원 명단(users)이 부문의 기준이라, 요청 값이 코드가 아니어도 회원의 부문으로 이어 간다.
@@ -438,12 +435,13 @@ function ensureMember(db: Database, member: Member): { memberId: string; userId:
     );
   }
   if (!existing)
-    execute(db, 'INSERT INTO users (id, name, term, track) VALUES (?, ?, ?, ?)', [
-      userId,
+    execute(db, 'INSERT INTO users (name, term, track) VALUES (?, ?, ?)', [
       member.name,
       term,
       track,
     ]);
+  const userId =
+    existing?.id ?? queryAll<{ id: number }>(db, 'SELECT last_insert_rowid() AS id')[0].id;
   return { memberId: ensureMemberProfile(db, userId, term, track, member.name), userId };
 }
 
@@ -453,7 +451,7 @@ function ensureMember(db: Database, member: Member): { memberId: string; userId:
  */
 export function ensureMemberProfile(
   db: Database,
-  userId: string,
+  userId: number,
   term: number,
   track: string,
   name: string,

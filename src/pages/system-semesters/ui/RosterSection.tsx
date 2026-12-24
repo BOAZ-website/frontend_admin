@@ -105,15 +105,15 @@ interface RosterSectionProps {
   /** 저장된 명단(새 반기 작성에서는 확인한 자동 명단). */
   saved: readonly RosterEntryDto[];
   /** 저장된 명단에서 뺄 사람(저장 전). */
-  excludedIds: ReadonlySet<string>;
+  excludedIds: ReadonlySet<number>;
   /** 고칠 수 없는 반기(서비스운영팀장이 아닌 계정이 보는 종료 반기)면 값만 보인다. */
   isReadOnly: boolean;
   /** 명단을 저장하는 중. 그동안 예외 버튼을 막는다. */
   isSaving: boolean;
-  onToggleExcluded?: (userId: string) => void;
+  onToggleExcluded?: (userId: number) => void;
   /** 저장된 줄에서 고친(저장 전) 구분·병행·비고. 주면 고치는 동안 세 칸을 입력으로 그린다(ATT-21). */
-  rowDrafts?: ReadonlyMap<string, RosterRowDraft>;
-  onChangeRow?: (userId: string, patch: RosterRowDraft) => void;
+  rowDrafts?: ReadonlyMap<number, RosterRowDraft>;
+  onChangeRow?: (userId: number, patch: RosterRowDraft) => void;
   /** 명단만 따로 저장한다. 없으면 저장 버튼을 그리지 않는다(새 반기 작성은 반기를 만들 때 함께 보낸다). */
   onSave?: () => void;
   /** 「명단」 제목 오른쪽 버튼(진행 반기의 「수정」·「취소」). */
@@ -368,7 +368,7 @@ export function RosterSection({
               columns={columns}
               data={shownRows}
               empty="조건에 맞는 사람이 없습니다."
-              getRowId={({ entry }) => entry.userId}
+              getRowId={({ entry }) => String(entry.userId)}
               rowClassName={(row) =>
                 // 제외한 줄은 바탕을 한 단계 진하게 칠하고 글자를 흐리게 한다. 칸 경계선(slate-200)이 보이게 바탕은 그보다 옅게 두고,
                 // 되돌리기(+) 버튼이 있는 관리 칸(마지막 칸)은 흐리게 하지 않는다.

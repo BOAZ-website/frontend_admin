@@ -23,7 +23,7 @@ import type { AccountRole, AdminAccount, MyAccount } from '../model/types';
 /** admin 테이블의 열과, 계정 주인 회원(users)에서 합쳐 읽는 이름·기수·부문. */
 export interface AdminFields {
   id: number;
-  user_id: string;
+  user_id: number;
   username: string;
   /** 임시 DB 전용 평문(실제 서버는 해시). */
   password: string;
@@ -64,7 +64,7 @@ export const findAdminRow = (db: Database, id: number): AdminRow | undefined =>
   queryAll<AdminRow>(db, `${SELECT_ADMIN} WHERE a.id = ?`, [id])[0];
 
 /** 그 회원에게 이미 계정(운영진·HOST)이 있는지(회원 한 명에 계정 하나). */
-export const hasAdminAccount = (db: Database, userId: string): boolean =>
+export const hasAdminAccount = (db: Database, userId: number): boolean =>
   queryAll(db, 'SELECT 1 FROM admin WHERE user_id = ?', [userId]).length > 0;
 
 /** 계정별 예외를 권한 이름 → 추가(true)·제외(false) 형태로 읽는다. */

@@ -102,7 +102,7 @@ export interface SeasonPreviewResult {
   totalWeekCount: number;
   rosterSummary: { term: number; kind: 'BASE' | 'ADV'; count: number }[];
   rosterMembers: {
-    memberId: string;
+    memberId: number;
     name: string;
     term: number;
     track: Track;

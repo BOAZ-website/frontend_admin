@@ -99,7 +99,7 @@ interface AuditLogDetailProps {
   entry: AuditLogEntry;
   onClose: () => void;
   /** 권한 관리 화면에서 수행자의 권한 창을 연다(회원 id). */
-  onOpenPermissions: (userId: string) => void;
+  onOpenPermissions: (userId: number) => void;
 }
 
 /**

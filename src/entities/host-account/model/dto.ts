@@ -10,6 +10,6 @@ export interface HostIssueRequest {
 export interface HostIssueResponse {
   /** admin.id */
   id: number;
-  userId: string;
+  userId: number;
   username: string;
 }

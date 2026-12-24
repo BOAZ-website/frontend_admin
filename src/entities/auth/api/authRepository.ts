@@ -12,7 +12,7 @@ import type { AuthSession } from '../model/types';
 
 interface AdminLoginRow extends Record<string, unknown> {
   id: number;
-  user_id: string;
+  user_id: number;
   username: string;
   password: string;
   role: AccountRole;

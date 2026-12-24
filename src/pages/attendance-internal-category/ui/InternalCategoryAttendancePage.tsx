@@ -491,7 +491,7 @@ export interface InternalCategoryAttendancePageProps {
   onSaveAdvSettings?: (
     teamId: string,
     changes: TeamInfoChanges,
-    add: readonly string[],
+    add: readonly number[],
     remove: readonly string[],
   ) => Promise<boolean>;
   /** 출결 그룹 관리 권한(ATTENDANCE_GROUP_WRITE). 없으면 스터디 생성·설정·삭제 버튼을 숨긴다. */
@@ -506,7 +506,7 @@ export interface TeamInfoChanges {
   teamName?: string;
   /** ADV 프로젝트 이름. ADV는 팀 이름(분석 1팀)이 번호로 정해져 있어 이 값을 바꾼다. */
   studyName?: string;
-  leaderId?: string | null;
+  leaderId?: number | null;
 }
 
 export function InternalCategoryAttendancePage({
@@ -783,7 +783,7 @@ export function InternalCategoryAttendancePage({
     if (!team || !shownStudySheet) return [];
     const members = shownStudySheet.members.map<Member>((member) => ({
       id: String(member.enrollment_id),
-      userId: String(member.member_id),
+      userId: member.member_id,
       name: displayNameOf(member.name, member.name_suffix),
       year: String(member.term),
       track: team.track,
@@ -853,7 +853,7 @@ export function InternalCategoryAttendancePage({
     isGroupSettings && settingsDetail
       ? settingsDetail.members.map((member) => ({
           id: String(member.enrollment_id ?? member.membership_id),
-          userId: String(member.member_id),
+          userId: member.member_id,
           name: displayNameOf(member.name, member.name_suffix),
           year: member.term,
           track: settingsDetail.track ?? '',
@@ -864,7 +864,7 @@ export function InternalCategoryAttendancePage({
   const settingsLeaderId =
     isGroupSettings && settingsDetail
       ? settingsDetail.leader
-        ? String(settingsDetail.leader.member_id)
+        ? settingsDetail.leader.member_id
         : null
       : teamSettingsLeaderId;
   // 스터디 팀원 후보는 이 반기 명단(ATT-18)이다.
@@ -942,7 +942,7 @@ export function InternalCategoryAttendancePage({
     track: Track,
     picked: UserProfile[],
     dates: Record<number, string>,
-    leaderId: string | null,
+    leaderId: number | null,
     teamName: string | null,
   ) => {
     const leaderName = picked.find((user) => user.id === leaderId)?.name ?? null;
@@ -1106,10 +1106,10 @@ export function InternalCategoryAttendancePage({
       }
       return;
     }
-    const enrollmentOfUser = (userId: string) =>
+    const enrollmentOfUser = (userId: number) =>
       seasonRoster?.find((entry) => entry.userId === userId)?.enrollmentId;
     // 해제할 팀원은 이미 이 팀 구성원이므로 그룹 상세(ATT-25)의 등록 id를 쓴다.
-    const memberEnrollmentOf = (userId: string) => {
+    const memberEnrollmentOf = (userId: number) => {
       const id = settingsMembers.find((member) => rosterUserOf(member.id)?.id === userId)?.id;
       return id === undefined ? undefined : Number(id);
     };
@@ -1177,7 +1177,7 @@ export function InternalCategoryAttendancePage({
       document.getElementById('new-study-name')?.focus();
       return;
     }
-    const enrollmentOf = (userId: string) =>
+    const enrollmentOf = (userId: number) =>
       seasonRoster?.find((entry) => entry.userId === userId)?.enrollmentId;
     const leaderEnrollmentId = newStudySelection.leaderId
       ? enrollmentOf(newStudySelection.leaderId)

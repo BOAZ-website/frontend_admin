@@ -125,7 +125,7 @@ export function CredentialIssueModal({ teamNames, onClose, onSubmit }: Credentia
   const [termInput, setTermInput] = useState('');
   const [trackInput, setTrackInput] = useState('');
   /** 목록에서 고른 사람. 세 칸 중 하나라도 직접 고치면 풀린다. */
-  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [pickedId, setPickedId] = useState<number | null>(null);
   /**
    * 목록에서 고르기 직전 세 칸에 쓰여 있던 글자. 고르면 세 칸이 그 사람 값으로 채워지는데, 그 값으로 목록을
    * 다시 거르면 한 줄만 남으므로, 고른 동안에는 이 글자로 거른 목록을 그대로 두고 고른 줄만 표시한다.

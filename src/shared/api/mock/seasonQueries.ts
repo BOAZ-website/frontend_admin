@@ -354,7 +354,7 @@ export function termOptionsOf(db: Database, seasonId: number) {
 
 interface EnrollmentRow extends Record<string, unknown> {
   enrollment_id: number;
-  member_id: string;
+  member_id: number;
   name: string;
   name_suffix: string | null;
   term: number;
@@ -425,7 +425,7 @@ export function enrollmentsOf(
     args,
   );
   const groups = queryAll<{
-    user_id: string;
+    user_id: number;
     group_id: string;
     name: string;
     group_type: 'ADV' | 'STUDY';

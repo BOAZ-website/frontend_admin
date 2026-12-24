@@ -58,7 +58,7 @@ import {
   optionalPassword,
   readBody,
   requiredNewPassword,
-  requiredString,
+  requiredPositiveInt,
   stringArray,
 } from '../validate';
 
@@ -287,7 +287,7 @@ function requiredUsername(data: Body): string {
 }
 
 /** 계정 주인 회원. 없거나 지웠으면 404, ACTIVE가 아니면 409(ADMIN-02·04). */
-function requireActiveMember(db: Database, userId: string): void {
+function requireActiveMember(db: Database, userId: number): void {
   const [member] = queryAll<{ club_status: string; deleted_at: string | null }>(
     db,
     'SELECT club_status, deleted_at FROM users WHERE id = ?',
@@ -302,7 +302,7 @@ function requireActiveMember(db: Database, userId: string): void {
 }
 
 /** 계정 주인의 기존 계정(운영진·HOST). 회원 한 명에 계정은 하나다. */
-const accountOfMember = (db: Database, userId: string): AdminRow | undefined =>
+const accountOfMember = (db: Database, userId: number): AdminRow | undefined =>
   queryAll<{ id: number }>(db, 'SELECT id FROM admin WHERE user_id = ?', [userId])
     .map((row) => findAdminRow(db, row.id))
     .find((row): row is AdminRow => row !== undefined);
@@ -400,7 +400,7 @@ export const adminAccountRoutes: MockRoute[] = [
       const actor = requireAny(db, 'ADMIN_ACCOUNT_CREATE_DELETE');
       const data = readBody(body);
       rejectUnknownFields(data, ['member_id', 'username', 'password', 'team_name', 'is_leader']);
-      const memberId = requiredString(data, 'member_id');
+      const memberId = requiredPositiveInt(data, 'member_id');
       const teamName = operatorTeamOf(data.team_name);
       const isLeader = optionalBoolean(data, 'is_leader');
       if (isLeader === undefined) {

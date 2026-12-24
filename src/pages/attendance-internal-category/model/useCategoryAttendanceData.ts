@@ -97,7 +97,7 @@ export interface CategoryAttendanceData {
   saveAdvSettings: (
     teamId: string,
     changes: TeamInfoChanges,
-    add: readonly string[],
+    add: readonly number[],
     remove: readonly string[],
   ) => Promise<boolean>;
   /** 스터디 생성(ATT-26). */
@@ -188,7 +188,7 @@ async function loadStudyGroups(
           studyName: detail.name,
           kind: detail.study_kind === 'MENMEN' ? 'MENTORING' : 'GENERAL',
           period: detail.period_type === 'SEMESTER' ? '학기' : '방학',
-          leaderId: detail.leader ? String(detail.leader.member_id) : null,
+          leaderId: detail.leader ? detail.leader.member_id : null,
           leaderName: detail.leader
             ? displayNameOf(detail.leader.name, detail.leader.name_suffix)
             : null,

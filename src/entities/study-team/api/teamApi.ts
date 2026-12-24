@@ -59,7 +59,7 @@ export function updateTeam(
 export function addTeamMembers(
   group: TeamGroup,
   teamId: string,
-  userIds: readonly string[],
+  userIds: readonly number[],
 ): Promise<AddTeamMembersResponse> {
   return api.post(`${teamPath(group, teamId)}/members`, { userIds });
 }

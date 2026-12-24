@@ -13,7 +13,7 @@ import { listAdminRows, toAdminAccount } from './adminAccountRepository';
 
 interface HostLoginRow extends Record<string, unknown> {
   id: number;
-  user_id: string;
+  user_id: number;
   username: string;
   holder_name: string;
   holder_name_suffix: string | null;
@@ -22,15 +22,15 @@ interface HostLoginRow extends Record<string, unknown> {
 }
 
 interface LeaderGroupRow extends Record<string, unknown> {
-  leader_id: string;
+  leader_id: number;
   id: string;
   team_name: string;
   group_type: 'ADV' | 'STUDY';
   kind: 'MENTORING' | 'GENERAL';
 }
 
-const groupByKey = <T>(rows: readonly T[], keyOf: (row: T) => string): Map<string, T[]> => {
-  const grouped = new Map<string, T[]>();
+const groupByKey = <T>(rows: readonly T[], keyOf: (row: T) => number): Map<number, T[]> => {
+  const grouped = new Map<number, T[]>();
   rows.forEach((row) => grouped.set(keyOf(row), [...(grouped.get(keyOf(row)) ?? []), row]));
   return grouped;
 };
@@ -67,7 +67,7 @@ export function listAccountHolders(db: Database): AccountHolder[] {
       active: true,
       lastLogin: null,
     }));
-  const toGroups = (userId: string | null): LeaderGroup[] =>
+  const toGroups = (userId: number | null): LeaderGroup[] =>
     (userId ? (groups.get(userId) ?? []) : []).map((row) => ({
       teamId: row.id,
       name: row.team_name,

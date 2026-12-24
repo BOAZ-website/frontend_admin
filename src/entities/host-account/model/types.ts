@@ -18,7 +18,7 @@ export interface GroupLeaderAccount {
   teamId: string;
   groupType: 'ADV' | 'STUDY';
   /** 현재 팀장(users.id) */
-  leaderUserId: string;
+  leaderUserId: number;
   /** 팀장의 계정. 없으면 null이고 표에 "발급 필요"로 보인다. */
   account: LeaderAccount | null;
 }

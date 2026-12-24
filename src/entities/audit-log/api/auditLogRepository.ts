@@ -27,7 +27,7 @@ interface AuditRow {
   id: number;
   occurred_at: string;
   actor_admin_id: number | null;
-  actor_user_id: string | null;
+  actor_user_id: number | null;
   actor_role: AuditActorRole | null;
   action: string;
   target_type: AuditTargetType;
@@ -42,7 +42,7 @@ export interface AuditLogInsert {
   occurredAt: string;
   actorId: number | null;
   /** 기록할 때의 수행자 회원 id와 등급. 계정이 지워져도 누가 어떤 등급으로 했는지 남긴다. */
-  actorUserId: string | null;
+  actorUserId: number | null;
   actorRole: AuditActorRole | null;
   action: AuditAction;
   targetType: AuditTargetType;

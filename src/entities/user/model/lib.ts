@@ -27,7 +27,7 @@ export function filterUsers(users: readonly UserProfile[], filter: UserFilter): 
 /** 스터디 생성 시 고른 스터디원 목록과 그중 스터디장 1명. 스터디장은 항상 스터디원에 포함된다. */
 export interface MemberSelection {
   members: readonly UserProfile[];
-  leaderId: string | null;
+  leaderId: number | null;
 }
 
 export const EMPTY_MEMBER_SELECTION: MemberSelection = { members: [], leaderId: null };

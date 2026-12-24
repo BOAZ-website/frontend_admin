@@ -18,20 +18,20 @@ import { groupStates } from './groupState';
  * 맡은 그룹이 없는 HOST 계정을 지우고, 지운 계정 id를 돌려준다.
  * userIds를 주면 그 회원의 계정만 본다(팀장 변경·해제·팀 삭제의 예전 팀장). 주지 않으면 모든 HOST 계정을 본다(반기 전환).
  */
-export function cleanupHostAccounts(db: Database, userIds?: readonly (string | null)[]): number[] {
-  const targets = userIds?.filter((id): id is string => Boolean(id));
+export function cleanupHostAccounts(db: Database, userIds?: readonly (number | null)[]): number[] {
+  const targets = userIds?.filter((id): id is number => id !== null);
   if (targets?.length === 0) return [];
 
   const states = groupStates(db);
   const leadingUserIds = new Set(
-    queryAll<{ id: string; leader_id: string }>(
+    queryAll<{ id: string; leader_id: number }>(
       db,
       "SELECT id, leader_id FROM teams WHERE leader_id IS NOT NULL AND group_type IN ('ADV', 'STUDY')",
     )
       .filter((team) => states.has(team.id) && states.get(team.id) !== 'ENDED')
       .map((team) => team.leader_id),
   );
-  const hosts = queryAll<{ id: number; user_id: string }>(
+  const hosts = queryAll<{ id: number; user_id: number }>(
     db,
     "SELECT id, user_id FROM admin WHERE role = 'HOST'",
   ).filter((host) => !targets || targets.includes(host.user_id));

@@ -4,7 +4,7 @@
  */
 
 export interface SameNameMember {
-  id: string;
+  id: number;
   nameSuffix: string | null;
   birthDate: string | null;
 }
@@ -13,7 +13,7 @@ export interface NameSuffixResult {
   /** 대상 회원의 구분값 */
   suffix: string | null;
   /** 구분값이 없던 동명이인에게 새로 붙일 값(회원 id → 구분값) */
-  assign: ReadonlyMap<string, string>;
+  assign: ReadonlyMap<number, string>;
 }
 
 /** 구분값을 정할 수 없는 경우(생년월일이 없거나 구분값이 겹침). 부르는 쪽이 409 MEMBER_NAME_CONFLICT로 바꾼다. */
@@ -49,7 +49,7 @@ export function resolveNameSuffix(
   const target = birthDateChanged || currentSuffix === null ? suffixOf(birthDate) : currentSuffix;
   if (target === null) throw new NameSuffixConflict();
   const seen = new Set([target]);
-  const assign = new Map<string, string>();
+  const assign = new Map<number, string>();
   for (const other of others) {
     let suffix = other.nameSuffix;
     if (suffix === null) {

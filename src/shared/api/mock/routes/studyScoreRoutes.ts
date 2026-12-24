@@ -49,7 +49,7 @@ import { studyGroupIdOf } from '../studyStorage';
 
 interface GroupMemberRow extends Record<string, unknown> {
   id: string;
-  user_id: string;
+  user_id: number;
   name: string;
   term: number;
   track: Track;
@@ -57,7 +57,7 @@ interface GroupMemberRow extends Record<string, unknown> {
 }
 
 interface MemberInfo {
-  userId: string;
+  userId: number;
   name: string;
   term: number;
   track: Track;
@@ -202,7 +202,7 @@ export function studyScoreSummary(
 ): StudyScoreSummaryResponse {
   const isFinal = semester.status === 'ENDED';
 
-  const rows = new Map<string, StudyScoreRowDto>();
+  const rows = new Map<number, StudyScoreRowDto>();
   const rowOf = (member: MemberInfo) => {
     const row = rows.get(member.userId) ?? {
       ...member,
@@ -216,7 +216,7 @@ export function studyScoreSummary(
     return row;
   };
   // 반기 명단(BASE·ADV)은 소속 스터디가 없어도 미배정으로 한 줄씩 보인다.
-  queryAll<{ id: string; name: string; term: number; track: Track }>(
+  queryAll<{ id: number; name: string; term: number; track: Track }>(
     db,
     `SELECT u.id, u.name, u.term, u.track
        FROM member_enrollment e JOIN users u ON u.id = e.member_id
@@ -227,7 +227,7 @@ export function studyScoreSummary(
     rowOf({ userId: user.id, name: user.name, term: user.term, track: user.track }),
   );
   const studiesByUser = new Map<
-    string,
+    number,
     { periodType: 'VACATION' | 'SEMESTER'; result: StudyResult }[]
   >();
   listTeams(db, { semesterCohort: semester.cohort, group: 'STUDY', period }).forEach((team) =>
