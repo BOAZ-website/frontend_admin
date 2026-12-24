@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import { fetchMyAccount } from '@/entities/admin-account/api/adminAccountApi';
 import * as applicantApi from '@/entities/recruitment/api/applicantApi';
@@ -108,10 +108,13 @@ async function promoteUsers(request: PromoteUsersRequest): Promise<PromoteUsersR
 export function useEvaluationData(): EvaluationDataState {
   const [applicants, setApplicants] = useState<ApplicantEvaluationDto[]>([]);
   const me = useLoaded('me', loadMyAccount);
+  const loadSeq = useRef(0);
 
   const fetchApplicants = useCallback(async (): Promise<ApplicantEvaluationDto[]> => {
+    const seq = ++loadSeq.current;
     const loaded = await loadApplicants();
-    setApplicants(loaded);
+    // 늦게 도착한 옛 응답이 새 목록을 덮지 않게 한다.
+    if (seq === loadSeq.current) setApplicants(loaded);
     return loaded;
   }, []);
 

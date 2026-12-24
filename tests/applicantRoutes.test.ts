@@ -454,6 +454,44 @@ test('등록한 부원은 동아리원 명단 API에 28기로 나오고, 원본 
   ]);
 });
 
+test('부원 등록 중 한 사람의 이름이 겹쳐 구분할 수 없으면 그 사람만 실패하고 나머지는 등록된다', async () => {
+  const { db, call, actAs } = await setupApplicants();
+  actAs(MASTER_ID);
+  const passed = queryAll<{ user_id: number; track: string; name: string; birth_date: string }>(
+    db,
+    "SELECT user_id, track, name, birth_date FROM applicants WHERE final_decision = 'PASS' AND status = 'SUBMITTED' ORDER BY id",
+  );
+  assert.ok(passed.length >= 2);
+  const [blocked, other] = passed;
+  // 같은 기수, 부문, 이름에 생년월일까지 같은 회원이 있으면 구분값을 정할 수 없다.
+  db.run('INSERT INTO member (term, track, name, birth_date) VALUES (28, ?, ?, ?)', [
+    blocked.track,
+    blocked.name,
+    blocked.birth_date,
+  ]);
+  const memberCount = () => queryAll(db, 'SELECT id FROM member').length;
+  const before = memberCount();
+
+  const { failed_user_ids } = call<PromoteUsersResponse>('PATCH', PROMOTE, {
+    user_ids: [blocked.user_id, other.user_id],
+  }).data;
+
+  assert.deepEqual(failed_user_ids, [
+    { user_id: blocked.user_id, error_code: 'MEMBER_NAME_CONFLICT' },
+  ]);
+  assert.equal(memberCount(), before + 1);
+  assert.deepEqual(
+    queryAll<{ id: number; member_type: string }>(
+      db,
+      'SELECT id, member_type FROM users WHERE id IN (?, ?) ORDER BY id',
+      [blocked.user_id, other.user_id],
+    ).map((row) => [row.id, row.member_type]),
+    [blocked.user_id, other.user_id]
+      .sort((a, b) => a - b)
+      .map((id) => [id, id === blocked.user_id ? 'OUTSIDER' : 'MEMBER']),
+  );
+});
+
 test('부원 등록은 빈 목록과 숫자가 아닌 id를 400으로 거절한다', async () => {
   const { call, actAs } = await setupApplicants();
   actAs(MASTER_ID);

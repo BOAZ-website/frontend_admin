@@ -44,6 +44,7 @@ import { ensureMemberProfile } from '@/entities/study-team/api/teamRepository';
 import type { Track } from '@/entities/track/model/track';
 
 import { ApiError, type MockRequest, type MockRoute } from '../router';
+import { inTransaction } from '@/shared/db/createDatabase';
 import {
   oneOf,
   optionalNumber,
@@ -161,6 +162,16 @@ function promote(db: Database, userId: number): string | null {
   applyNameSuffix(db, { id, name, term, track, birthDate: birth_date }, null, false);
   ensureMemberProfile(db, id, term, track, name);
   return null;
+}
+
+/** 사람마다 따로 처리한다(USER-ADMIN-01). 한 사람이 도중에 실패해도 그 사람만 되돌리고 실패 목록에 넣는다. */
+function promoteAlone(db: Database, userId: number): string | null {
+  try {
+    return inTransaction(db, () => promote(db, userId));
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    return error.code;
+  }
 }
 
 /** 요청한 계정 중 실제로 등록된 사람의 회원 id(감사 기록의 USER 대상은 member.id다). 처리 전에는 결과가 없어 빈 목록이다. */
@@ -327,7 +338,7 @@ export const applicantRoutes: MockRoute[] = [
       if (userIds.length === 0) throw invalidInput('승격할 유저 ID 목록을 입력해주세요.');
       return ok({
         failed_user_ids: userIds.flatMap((user_id) => {
-          const error_code = promote(db, user_id);
+          const error_code = promoteAlone(db, user_id);
           return error_code ? [{ user_id, error_code }] : [];
         }),
       });
