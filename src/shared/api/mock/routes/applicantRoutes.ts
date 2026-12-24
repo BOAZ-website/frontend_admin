@@ -13,10 +13,12 @@ import {
 import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import {
   findApplicant,
+  findApplicationOfMember,
   findEvaluation,
+  findMemberIdOfAccount,
+  findMemberType,
   findSubmittedApplication,
   insertMemberFromApplication,
-  isMember,
   listAnswers,
   listApplicantEvaluations,
   listApplicants,
@@ -148,24 +150,27 @@ function evaluatorsOf(
 
 /** 한 사람을 부원으로 등록한다. 등록하지 못하면 사유 코드를 돌려준다. */
 function promote(db: Database, userId: number): string | null {
-  if (isMember(db, userId)) return 'ALREADY_MEMBER';
+  const memberType = findMemberType(db, userId);
+  if (memberType === undefined) return 'USER_NOT_FOUND';
+  if (memberType === 'MEMBER') return 'ALREADY_MEMBER';
   const application = findSubmittedApplication(db, userId);
   if (!application) return 'APPLICATION_NOT_FOUND';
   if (application.final_decision !== 'PASS') return 'APPLICANT_NOT_PASSED';
   const { name, term, track, birth_date } = application;
-  insertMemberFromApplication(db, application.id);
-  applyNameSuffix(db, { id: userId, name, term, track, birthDate: birth_date }, null, false);
-  ensureMemberProfile(db, userId, term, track, name);
+  const id = insertMemberFromApplication(db, application.id);
+  applyNameSuffix(db, { id, name, term, track, birthDate: birth_date }, null, false);
+  ensureMemberProfile(db, id, term, track, name);
   return null;
 }
 
-/** 요청한 사람 중 실제로 등록된 사람. 처리 전에는 결과가 없어 빈 목록이다. */
-function promotedIds({ body }: MockRequest, result: unknown): string[] {
+/** 요청한 계정 중 실제로 등록된 사람의 회원 id(감사 기록의 USER 대상은 member.id다). 처리 전에는 결과가 없어 빈 목록이다. */
+function promotedIds({ db, body }: MockRequest, result: unknown): string[] {
   const failed = (result as { data?: PromoteUsersResponse } | undefined)?.data?.failed_user_ids;
   if (!failed) return [];
   const failedIds = new Set(failed.map((item) => item.user_id));
   return positiveIntArray(readBody(body), 'user_ids')
     .filter((id) => !failedIds.has(id))
+    .flatMap((id) => findMemberIdOfAccount(db, id) ?? [])
     .map(String);
 }
 
@@ -308,7 +313,7 @@ export const applicantRoutes: MockRoute[] = [
       targets: promotedIds,
       detail: ({ db }, { targetIds }) => {
         const applications = targetIds.flatMap(
-          (id) => findSubmittedApplication(db, Number(id)) ?? [],
+          (id) => findApplicationOfMember(db, Number(id)) ?? [],
         );
         return {
           applicationIds: applications.map((item) => item.id),

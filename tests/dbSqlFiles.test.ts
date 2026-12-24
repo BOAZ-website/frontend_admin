@@ -56,8 +56,8 @@ const EXPECTED_OBJECTS = [
 const EXPECTED_SEED = {
   activity_season: 2,
   season_week: 48,
-  // 승격 원본 계정은 28기부터 있어 기본 시드(27기까지)에는 없다(#370).
-  users: 0,
+  // 승격 원본 계정은 28기부터 있어 기본 시드(27기까지)에는 없고(#370), 28기 지원자 6명의 계정만 있다(#378).
+  users: 6,
   member: 97,
   member_history: 79,
   member_enrollment: 86,
@@ -82,7 +82,8 @@ const EXPECTED_DEV = {
   ...EXPECTED_SEED,
   activity_season: 4,
   season_week: 92,
-  users: 22,
+  // 지원자 6명과 28기 회원 22명의 계정.
+  users: 28,
   member: 192,
   member_history: 173,
   member_enrollment: 252,

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import type { MemberListItem } from '../src/entities/club-member/model/memberDto';
 import type {
   ApplicantAnswersResponse,
   ApplicantEvaluationSummaryDto,
@@ -358,7 +359,7 @@ test('답변은 공통과 자기 부문 문항만 순서 번호 순으로 주고
 
 // ── 부원 등록(USER-ADMIN-01) ────────────────────────────────────────
 
-test('부원 등록은 합격자만 회원으로 만들고, 이미 회원·미합격·지원서 없음은 실패 목록에 담는다', async () => {
+test('부원 등록은 합격자만 회원으로 만들고, 이미 회원·미합격·지원서 없음·계정 없음은 실패 목록에 담는다', async () => {
   const { db, call, actAs, applicants } = await setupApplicants();
   const all = applicants();
   const userIdOf = (id: number) => all.find((item) => item.id === id)?.user_id ?? 0;
@@ -370,12 +371,13 @@ test('부원 등록은 합격자만 회원으로 만들고, 이미 회원·미�
   assert.deepEqual(failedOf([userIdOf(PASSED), userIdOf(PENDING), userIdOf(DRAFT), 9999]), [
     { user_id: userIdOf(PENDING), error_code: 'APPLICANT_NOT_PASSED' },
     { user_id: userIdOf(DRAFT), error_code: 'APPLICATION_NOT_FOUND' },
-    { user_id: 9999, error_code: 'APPLICATION_NOT_FOUND' },
+    { user_id: 9999, error_code: 'USER_NOT_FOUND' },
   ]);
 
-  const member = queryAll<Record<string, unknown>>(
+  const { id: memberId, ...member } = queryAll<Record<string, unknown> & { id: number }>(
     db,
-    'SELECT name, term, track, member_type, club_status, military_status FROM users WHERE id = ?',
+    `SELECT m.id, m.name, m.term, m.track, u.member_type, m.status, u.military_status
+       FROM member m JOIN users u ON u.id = m.source_user_id WHERE u.id = ?`,
     [userIdOf(PASSED)],
   )[0];
   assert.deepEqual(member, {
@@ -383,14 +385,16 @@ test('부원 등록은 합격자만 회원으로 만들고, 이미 회원·미�
     term: 28,
     track: 'ENGINEERING',
     member_type: 'MEMBER',
-    club_status: 'ACTIVE',
+    status: 'ACTIVE',
     military_status: 'COMPLETED_OR_EXEMPT',
   });
   const log = queryAll<{ action: string; target_ids: string; detail: string }>(
     db,
     'SELECT action, target_ids, detail FROM audit_log ORDER BY id DESC LIMIT 1',
   )[0];
-  assert.deepEqual([log.action, log.target_ids], ['PROMOTION', `["${userIdOf(PASSED)}"]`]);
+  // 감사 기록의 동아리원 대상은 계정 id가 아니라 회원 id다(기록 화면이 member에서 이름을 찾는다).
+  assert.notEqual(memberId, userIdOf(PASSED));
+  assert.deepEqual([log.action, log.target_ids], ['PROMOTION', `["${memberId}"]`]);
   const detail = JSON.parse(log.detail) as { applicationIds: number[]; term: number };
   assert.deepEqual([detail.applicationIds, detail.term], [[PASSED], 28]);
 
@@ -406,6 +410,48 @@ test('부원 등록은 합격자만 회원으로 만들고, 이미 회원·미�
     [PASSED],
   );
   assert.equal(applicants().length, all.length);
+});
+
+test('등록한 부원은 동아리원 명단 API에 28기로 나오고, 원본 계정은 지원자의 계정이다', async () => {
+  const { db, call, actAs, applicants } = await setupApplicants();
+  const applicant = applicants().find((item) => item.id === PASSED);
+  assert.ok(applicant);
+  const listed = () =>
+    call<MemberListItem[]>('GET', '/api/v1/admin/members?status=ACTIVE&term=28').data.map(
+      (item) => ({
+        member_id: item.member_id,
+        name: item.name,
+        term: item.term,
+        track: item.track,
+        status: item.status,
+        email: item.email,
+        birth_date: item.birth_date,
+      }),
+    );
+  actAs(MASTER_ID);
+  assert.deepEqual(listed(), []);
+
+  call('PATCH', PROMOTE, { user_ids: [applicant.user_id] });
+
+  const linked = queryAll<{ id: number; source_user_id: number }>(
+    db,
+    'SELECT id, source_user_id FROM member WHERE source_user_id IS NOT NULL',
+  );
+  assert.deepEqual(
+    linked.map((row) => row.source_user_id),
+    [applicant.user_id],
+  );
+  assert.deepEqual(listed(), [
+    {
+      member_id: linked[0].id,
+      name: applicant.name,
+      term: 28,
+      track: applicant.track,
+      status: 'ACTIVE',
+      email: applicant.email,
+      birth_date: applicant.birth_date,
+    },
+  ]);
 });
 
 test('부원 등록은 빈 목록과 숫자가 아닌 id를 400으로 거절한다', async () => {

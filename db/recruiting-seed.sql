@@ -39,8 +39,16 @@ INSERT INTO application_question (id, recruitment_id, label, category, type, con
   (45, 3, '엔지니어링1', 'ENGINEERING', 'TEXT', '데이터 파이프라인 구축 또는 백엔드/클라우드 인프라 운영 경험을 기술해 주세요.', NULL, 1000, NULL, 1, 1),
   (46, 3, '시각화1', 'VISUALIZATION', 'TEXT', '데이터를 효과적으로 전달하기 위해 UI/UX 또는 대시보드를 직접 기획/개발한 경험을 기술해 주세요.', NULL, 1000, NULL, 1, 1);
 
+-- 지원자의 소셜 로그인 계정(users). 부원으로 등록하기 전이라 개인정보 칸은 비어 있다(백엔드 erd/user.md).
+INSERT INTO users (id, provider, provider_id, member_type) VALUES
+  (955, 'kakao', 'applicant-955', 'OUTSIDER'),
+  (956, 'kakao', 'applicant-956', 'OUTSIDER'),
+  (957, 'kakao', 'applicant-957', 'OUTSIDER'),
+  (958, 'kakao', 'applicant-958', 'OUTSIDER'),
+  (959, 'kakao', 'applicant-959', 'OUTSIDER'),
+  (960, 'kakao', 'applicant-960', 'OUTSIDER');
+
 -- 28기 지원자 6명(엔지니어링 4명 중 1명은 임시저장, 분석 1명, 시각화 1명).
--- user_id는 회원 명단(users)에 없는 번호를 쓴다. 부원으로 등록하면 그 번호로 회원이 생긴다.
 INSERT INTO applicants (id, recruitment_id, user_id, status, track, name, email, phone, university, major, minor_double_major, last_semester, military_status, birth_date, graduation_date, grad_school_plan, final_decision, submitted_at) VALUES
   (101, 1, 955, 'SUBMITTED', 'ENGINEERING', '이도현', 'dohyun@snu.ac.kr', '01000000011', '서울대학교', '컴퓨터공학과', '["통계학 (복수전공)"]', 6, 'COMPLETED', '2002-05-14', '2028-02', 0, 'PASS', '2026-08-15T19:20:00'),
   (102, 1, 956, 'SUBMITTED', 'ENGINEERING', '박성훈', 'sunghoon.p@naver.com', '01000000012', '고려대학교', '컴퓨터학과', '[]', 7, 'COMPLETED', '2001-08-20', '2027-08', 1, 'PENDING', '2026-08-16T10:15:00'),

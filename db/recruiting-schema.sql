@@ -34,8 +34,7 @@ CREATE TABLE application_question (
 CREATE TABLE applicants (
   id                 INTEGER PRIMARY KEY,
   recruitment_id     INTEGER NOT NULL REFERENCES recruitment(id),
-  -- 지원한 계정. 임시 DB의 users는 동아리원 명단이라 지원자가 없어 외래 키를 걸지 않는다. 부원으로 등록하면 이 id로 users 행이 생긴다.
-  user_id            INTEGER NOT NULL,
+  user_id            INTEGER NOT NULL REFERENCES users(id), -- 지원한 소셜 로그인 계정. 부원으로 등록하면 member.source_user_id가 이 계정을 가리킨다
   status             TEXT    NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'SUBMITTED')),
   track              TEXT    NOT NULL REFERENCES tracks (code),
   name               TEXT    NOT NULL,

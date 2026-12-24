@@ -86,8 +86,9 @@ export function listApplicantEvaluations(
             COUNT(CASE WHEN e.decision = 'FAIL' THEN 1 END) AS fail_count,
             COALESCE(SUM(e.score), 0) AS total_score,
             MAX(CASE WHEN e.admin_id = ? THEN e.decision END) AS my_decision,
-            EXISTS (SELECT 1 FROM users u WHERE u.id = a.user_id) AS is_member
+            u.member_type = 'MEMBER' AS is_member
        FROM applicants a
+       JOIN users u ON u.id = a.user_id
        LEFT JOIN applicant_eval e ON e.applicant_id = a.id
       WHERE a.recruitment_id = ? AND a.status = 'SUBMITTED' AND (? IS NULL OR a.track = ?)
       GROUP BY a.id ${APPLICANT_ORDER}`,
@@ -197,9 +198,10 @@ export function listAnswers(db: Database, applicantId: number, track: Track): Ap
   }));
 }
 
-/** 그 번호의 회원이 있는지. 임시 DB의 users는 동아리원 명단이라 행이 있으면 이미 부원이다. */
-export const isMember = (db: Database, userId: number): boolean =>
-  queryAll(db, 'SELECT 1 FROM users WHERE id = ?', [userId]).length > 0;
+/** 소셜 로그인 계정이 외부인(OUTSIDER)인지 동아리원(MEMBER)인지. 계정이 없으면 undefined. */
+export const findMemberType = (db: Database, userId: number): string | undefined =>
+  queryAll<{ member_type: string }>(db, 'SELECT member_type FROM users WHERE id = ?', [userId])[0]
+    ?.member_type;
 
 export interface SubmittedApplication extends Record<string, unknown> {
   id: number;
@@ -224,20 +226,52 @@ export function findSubmittedApplication(
   )[0];
 }
 
-/** 지원서의 값으로 회원을 만든다. 회원 번호는 지원서의 user_id이고 기수는 공고의 기수다. */
-export function insertMemberFromApplication(db: Database, applicationId: number): void {
+/**
+ * 지원서의 값을 계정(users)에 복사해 동아리원으로 바꾸고, 그 계정에서 동아리원(member)을 만든다. 새 회원 id를 돌려준다.
+ * 기수는 공고의 기수다.
+ */
+export function insertMemberFromApplication(db: Database, applicationId: number): number {
   execute(
     db,
-    `INSERT INTO users (id, member_type, name, term, track, affiliation, email, phone, university, major,
-                        minor_double_major, last_semester, military_status, birth_date,
-                        graduation_date, grad_school_plan)
-     SELECT a.user_id, 'MEMBER', a.name, r.term, a.track, a.university, a.email, a.phone, a.university,
-            COALESCE(a.major, ''), a.minor_double_major, a.last_semester,
-            CASE a.military_status WHEN 'COMPLETED' THEN 'COMPLETED_OR_EXEMPT'
-                                   WHEN 'EXEMPTED' THEN 'COMPLETED_OR_EXEMPT'
-                                   WHEN 'UNFULFILLED' THEN 'NOT_COMPLETED' END,
-            a.birth_date, a.graduation_date, a.grad_school_plan
-       FROM applicants a JOIN recruitment r ON r.id = a.recruitment_id WHERE a.id = ?`,
+    `UPDATE users
+        SET member_type = 'MEMBER', name = a.name, email = a.email, phone = a.phone,
+            university = a.university, major = a.major, minor_double_major = a.minor_double_major,
+            last_semester = a.last_semester,
+            military_status = CASE a.military_status WHEN 'COMPLETED' THEN 'COMPLETED_OR_EXEMPT'
+                                                     WHEN 'EXEMPTED' THEN 'COMPLETED_OR_EXEMPT'
+                                                     WHEN 'UNFULFILLED' THEN 'NOT_COMPLETED' END,
+            birth_date = a.birth_date, graduation_date = a.graduation_date,
+            grad_school_plan = a.grad_school_plan, track = a.track, term = r.term,
+            updated_at = datetime('now')
+       FROM applicants a JOIN recruitment r ON r.id = a.recruitment_id
+      WHERE a.id = ? AND users.id = a.user_id`,
     [applicationId],
   );
+  execute(
+    db,
+    `INSERT INTO member (name, term, track, affiliation, phone, email, birth_date, university, major,
+                         source_user_id, status)
+     SELECT u.name, u.term, u.track, u.university, u.phone, u.email, u.birth_date, u.university,
+            COALESCE(u.major, ''), u.id, 'ACTIVE'
+       FROM users u JOIN applicants a ON a.user_id = u.id WHERE a.id = ?`,
+    [applicationId],
+  );
+  return queryAll<{ id: number }>(db, 'SELECT last_insert_rowid() AS id')[0].id;
+}
+
+/** 그 계정에서 승격한 동아리원의 id(member.id). */
+export const findMemberIdOfAccount = (db: Database, userId: number): number | undefined =>
+  queryAll<{ id: number }>(db, 'SELECT id FROM member WHERE source_user_id = ?', [userId])[0]?.id;
+
+/** 동아리원으로 승격할 때 쓴 지원서. */
+export function findApplicationOfMember(
+  db: Database,
+  memberId: number,
+): SubmittedApplication | undefined {
+  const userId = queryAll<{ source_user_id: number | null }>(
+    db,
+    'SELECT source_user_id FROM member WHERE id = ?',
+    [memberId],
+  )[0]?.source_user_id;
+  return userId ? findSubmittedApplication(db, userId) : undefined;
 }
