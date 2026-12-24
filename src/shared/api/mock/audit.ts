@@ -10,7 +10,7 @@ import { findAdminRow, toAdminAccount } from '@/entities/admin-account/api/admin
 import { insertAuditLog, type AuditLogInsert } from '@/entities/audit-log/api/auditLogRepository';
 import type { AuditAction, AuditTargetType } from '@/entities/audit-log/model/types';
 import { loadEventState } from '@/entities/event/api/eventRepository';
-import { TEAM_API_PATHS } from '@/entities/study-team/model/dto';
+import { TEAM_API_PATHS, type TeamApiGroup } from '@/entities/study-team/model/dto';
 import { queryAll } from '@/shared/db/createDatabase';
 
 import type { HttpMethod, MockRequest, MockRoute, RouteAudit } from './router';
@@ -190,7 +190,8 @@ const firstTarget = (_request: MockRequest, targetIds: readonly string[]) => tar
 /** 바꾼 항목의 이름만 남긴다(값은 남기지 않는다. 비밀번호·연락처 같은 값이 기록에 들어가지 않게 한다). */
 const changedFields = (request: MockRequest): Detail => ({ fields: Object.keys(bodyOf(request)) });
 
-const GROUP_RULES = (Object.keys(TEAM_API_PATHS) as (keyof typeof TEAM_API_PATHS)[]).flatMap(
+// 스터디 쓰기는 그룹 라우트가 자기 audit으로 남긴다.
+const GROUP_RULES = (['ADV', 'BASE'] as const satisfies readonly TeamApiGroup[]).flatMap(
   (group): AuditRule[] => {
     const base = TEAM_API_PATHS[group];
     const team = { targetType: 'TEAM' as const, targets: param('teamId') };

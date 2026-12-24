@@ -10,6 +10,7 @@ import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
+import { studyGroupApi } from './groupApi';
 
 // 2026-10-22 "시스템 및 계정 정리 계약"의 로그인·세션·역할 동기화·부문 순서·감사 로그 필터 시험.
 
@@ -191,9 +192,9 @@ test('로그인: 시드 35~40번 운영진도 받은 아이디와 Boaz!2026으�
 });
 
 test('로그인: 팀장이 바뀌어 정리된 HOST 계정은 401 INVALID_CREDENTIALS', async () => {
-  const { call, login } = await setup();
+  const { db, call, login } = await setup();
   // study_c의 팀장(host_c 주인)을 같은 팀 팀원 78로 바꾼다. host_c는 다른 그룹을 맡지 않아 지워진다.
-  call('PATCH', '/api/v1/study-teams/study_c', { leaderId: 78 });
+  studyGroupApi(db, call, 'study_c').setLeader(78);
 
   expectApiError(() => login(HOST_C.username, HOST_C.password), 401, 'INVALID_CREDENTIALS');
 });

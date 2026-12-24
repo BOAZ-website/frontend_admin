@@ -10,6 +10,7 @@ import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
+import { studyGroupApi } from './groupApi';
 
 // 그룹 계정 관리(HOST 계정): 백엔드 HOST 계정·그룹 리더 설계문서 2026-11-06판 2·3절.
 
@@ -221,14 +222,14 @@ test('발급: "HOST 계정 발급 CUD" 권한이 없으면 403이다', async () 
 test('팀장 변경: 새 팀장에게 계정이 있으면 바로 그 팀이 맡은 그룹이 된다(권한 추가 단계 없음)', async () => {
   const { db, call } = await setup();
   // study_c 팀원 78은 adv_t4 팀장이라 host_adv_vis1(103)이 있다.
-  call('PATCH', '/api/v1/study-teams/study_c', { leaderId: 78 });
+  studyGroupApi(db, call, 'study_c').setLeader(78);
 
   assert.deepEqual(ledGroupsOf(db, 103), ['adv_t4', 'study_c']);
 });
 
 test('팀장 변경: 다른 그룹이 없는 예전 팀장의 HOST 계정은 지우고, 다른 그룹이 있으면 남긴다', async () => {
   const { db, call } = await setup();
-  call('PATCH', '/api/v1/study-teams/study_c', { leaderId: 78 });
+  studyGroupApi(db, call, 'study_c').setLeader(78);
   assert.equal(hostExists(db, 'host_c'), false);
 
   // host_adv_eng1은 adv_t7 말고도 study_b·study_e를 맡는다.
@@ -243,7 +244,7 @@ test('팀장 변경: 다른 그룹이 없는 예전 팀장의 HOST 계정은 지
 
 test('팀장 변경: 예전 팀장이 운영진이면 계정은 남고 맡은 그룹만 빠진다', async () => {
   const { db, call } = await setup();
-  call('PATCH', '/api/v1/study-teams/study_a', { leaderId: 71 });
+  studyGroupApi(db, call, 'study_a').setLeader(71);
 
   assert.equal(queryAll(db, 'SELECT 1 FROM admin WHERE id = ?', [MASTER_ID]).length, 1);
   assert.deepEqual(ledGroupsOf(db, MASTER_ID), []);
@@ -251,9 +252,9 @@ test('팀장 변경: 예전 팀장이 운영진이면 계정은 남고 맡은 �
 
 test('팀 삭제: 다른 그룹이 없는 팀장의 HOST 계정을 지운다', async () => {
   const { db, call } = await setup();
-  const result = call<{ deletedHostIds: number[] }>('DELETE', '/api/v1/study-teams/study_c');
+  studyGroupApi(db, call, 'study_c').removeWithAttendance();
 
-  assert.deepEqual(result.deletedHostIds, [101]);
+  assert.equal(queryAll(db, 'SELECT 1 FROM admin WHERE id = 101').length, 0);
   assert.equal(hostExists(db, 'host_c'), false);
 });
 
@@ -261,11 +262,11 @@ test('팀원 삭제로 팀장이 해제되면 다른 그룹이 없는 HOST 계�
   const { db, call } = await setup();
   const memberId = queryAll<{ id: string }>(
     db,
-    "SELECT id FROM team_members WHERE team_id = 'study_c' AND user_id = 45",
+    "SELECT id FROM team_members WHERE team_id = 'adv_t4' AND user_id = 78",
   )[0].id;
-  call('DELETE', `/api/v1/study-teams/study_c/members/${memberId}`);
+  call('DELETE', `/api/v1/adv-teams/adv_t4/members/${memberId}`);
 
-  assert.equal(hostExists(db, 'host_c'), false);
+  assert.equal(hostExists(db, 'host_adv_vis1'), false);
 });
 
 test('반기 전환: 지난 반기 그룹만 맡던 HOST 계정은 지우고, 다음 반기 팀장 계정은 남긴다', async () => {
@@ -361,12 +362,13 @@ const OWN_STUDY_WRITE = 'ATTENDANCE_STUDY_ENTRY_OWN_GROUP_WRITE';
 
 /** MASTER로 기획팀 계정을 study_a 스터디장으로 세우고, 그 계정의 유효 권한 읽기·권한 저장 함수를 돌려준다. */
 const plannerLeadingStudyA = (
+  db: Database,
   call: Awaited<ReturnType<typeof setup>>['call'],
   actAs: Awaited<ReturnType<typeof setup>>['actAs'],
 ) => {
   actAs(MASTER_ID);
-  call('POST', '/api/v1/study-teams/study_a/members', { userId: PLANNER_USER });
-  call('PATCH', '/api/v1/study-teams/study_a', { leaderId: PLANNER_USER });
+  studyGroupApi(db, call, 'study_a').addMember(PLANNER_USER);
+  studyGroupApi(db, call, 'study_a').setLeader(PLANNER_USER);
   const permissionsOf = () =>
     call<{ admin_id: number; effective_permissions: string[] }[]>(
       'GET',
@@ -378,8 +380,8 @@ const plannerLeadingStudyA = (
 };
 
 test('담당 그룹 권한 회수: 팀장 자리는 두고 출결 입력 권한만 빼고, 다시 켜면 돌아온다', async () => {
-  const { call, actAs } = await setup();
-  const { permissionsOf, save } = plannerLeadingStudyA(call, actAs);
+  const { db, call, actAs } = await setup();
+  const { permissionsOf, save } = plannerLeadingStudyA(db, call, actAs);
 
   const held = permissionsOf();
   assert.ok(held.includes(OWN_STUDY_WRITE));
@@ -405,13 +407,13 @@ test('담당 그룹 권한 회수: 그룹을 맡지 않은 계정에 더해도 �
 });
 
 test('담당 그룹 권한 회수: 팀장이 바뀐 뒤 다른 권한을 저장해도 회수는 남아, 다시 팀장이 되어도 빠져 있다', async () => {
-  const { call, actAs } = await setup();
-  const { permissionsOf, save } = plannerLeadingStudyA(call, actAs);
+  const { db, call, actAs } = await setup();
+  const { permissionsOf, save } = plannerLeadingStudyA(db, call, actAs);
 
   save(permissionsOf().filter((key) => key !== OWN_STUDY_WRITE));
-  call('PATCH', '/api/v1/study-teams/study_a', { leaderId: 71 });
+  studyGroupApi(db, call, 'study_a').setLeader(71);
   save([...permissionsOf()]);
-  call('PATCH', '/api/v1/study-teams/study_a', { leaderId: PLANNER_USER });
+  studyGroupApi(db, call, 'study_a').setLeader(PLANNER_USER);
 
   assert.ok(permissionsOf().includes('ATTENDANCE_STUDY_ENTRY_OWN_GROUP_READ'));
   assert.ok(!permissionsOf().includes(OWN_STUDY_WRITE));

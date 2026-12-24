@@ -44,7 +44,7 @@ export interface RouteAudit {
 
 export interface MockRoute {
   method: HttpMethod;
-  /** 예: '/api/v1/study-teams/:teamId/members/:memberId' */
+  /** 예: '/api/v1/adv-teams/:teamId/members/:memberId' */
   pattern: string;
   /** 어떤 기능의 API인지 한 줄 설명. 엔드포인트 목록을 볼 때 쓴다. */
   summary: string;

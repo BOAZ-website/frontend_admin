@@ -167,12 +167,16 @@ test('동아리원 탈동은 "동아리원 수정"으로 기록되고, 바꾼 �
 });
 
 test('지운 팀은 기록할 때의 이름을 남긴다', async () => {
-  const { call, latest, rowOf } = await setup();
-  call('DELETE', '/api/v1/study-teams/study_e');
+  const { db, call, latest, rowOf } = await setup();
+  const [{ name }] = queryAll<{ name: string }>(
+    db,
+    "SELECT team_name AS name FROM teams WHERE id = 'adv_t1'",
+  );
+  call('DELETE', '/api/v1/adv-teams/adv_t1');
   const teamEntry = latest();
   assert.equal(teamEntry.action, 'TEAM_DELETE');
-  assert.deepEqual(rowOf(teamEntry.id).targetIds, ['study_e']);
-  assert.equal(rowOf(teamEntry.id).detail?.label, '쿠버네티스 스터디');
+  assert.deepEqual(rowOf(teamEntry.id).targetIds, ['adv_t1']);
+  assert.equal(rowOf(teamEntry.id).detail?.label, name);
 });
 
 test('분류·수행자·기간·검색어로 거르고, 최신 기록부터 한 쪽씩 준다', async () => {

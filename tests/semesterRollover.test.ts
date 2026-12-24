@@ -241,12 +241,9 @@ test('팀에는 해당 반기 명단에 등록된 회원만 추가할 수 있다
 
   assert.throws(
     () =>
-      router.dispatch(db, 'POST', '/api/v1/study-teams', {
+      router.dispatch(db, 'POST', '/api/v1/base-tracks', {
         semester: '27-1',
-        name: '새 반기 스터디',
         track: 'ANALYSIS',
-        studyKind: 'GENERAL',
-        period: '방학',
         memberIds: [72],
       }),
     /해당 반기 명단에 등록되지 않은 회원/,

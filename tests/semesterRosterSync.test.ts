@@ -120,7 +120,7 @@ test('탈동·수료 회원은 API를 직접 불러도 팀원으로 추가할 �
   )[0].id;
 
   assert.throws(
-    () => call('POST', '/api/v1/study-teams/study_c/members', { userId: alumniId }),
+    () => call('POST', '/api/v1/adv-teams/adv_t1/members', { userId: alumniId }),
     (error: unknown) => error instanceof Error && 'status' in error && error.status === 400,
   );
 });

@@ -9,10 +9,12 @@ import type { MyAccount } from '@/entities/admin-account/model/types';
 import { fetchGroupLeaderAccounts, issueHostAccount } from '@/entities/host-account/api/hostApi';
 import type { HostIssueRequest } from '@/entities/host-account/model/dto';
 import type { GroupLeaderAccount } from '@/entities/host-account/model/types';
+import { fetchEnrollments, fetchSeasonIdOfTerm } from '@/entities/cohort/api/seasonApi';
+import type { RosterEntryDto } from '@/entities/cohort/model/dto';
 import { fetchTeams } from '@/entities/study-team/api/teamApi';
-import { splitTeamList } from '@/entities/study-team/model/adapters';
+import { splitTeamList, studiesOfRoster } from '@/entities/study-team/model/adapters';
 import type { TeamListItemDto } from '@/entities/study-team/model/dto';
-import type { StudyTeamInfo } from '@/entities/study-team/model/types';
+import type { RosterStudy, StudyTeamInfo } from '@/entities/study-team/model/types';
 import { fetchUsers } from '@/entities/user/api/usersApi';
 import type { UserProfile } from '@/entities/user/model/types';
 
@@ -21,7 +23,8 @@ interface HostsPageSource {
   me: MyAccount | null;
   leaders: GroupLeaderAccount[];
   advTeams: TeamListItemDto[];
-  studyTeams: TeamListItemDto[];
+  /** 현재 반기 명단(ATT-18). 스터디 이름과 유형, 스터디장 이름을 여기서 읽는다. */
+  roster: RosterEntryDto[];
   users: UserProfile[];
 }
 
@@ -35,7 +38,7 @@ export interface HostsPageData {
   /** 진행 중인 그룹마다 현재 팀장과 그 계정(표의 행). */
   leaders: GroupLeaderAccount[];
   advTeams: StudyTeamInfo[];
-  studyTeams: StudyTeamInfo[];
+  studyTeams: (RosterStudy & { leaderName: string })[];
   users: UserProfile[];
   /** 계정이 없는 팀장에게 HOST 계정을 발급한다. */
   issueAccount: (request: HostIssueRequest) => Promise<void>;
@@ -47,7 +50,7 @@ const EMPTY_SOURCE: HostsPageSource = {
   me: null,
   leaders: [],
   advTeams: [],
-  studyTeams: [],
+  roster: [],
   users: [],
 };
 
@@ -68,18 +71,19 @@ export function useHostsPageData(onChanged?: () => void): HostsPageData {
     let isCancelled = false;
     Promise.all([
       fetchGroupLeaderAccounts(),
-      fetchTeams('ADV'),
-      // 스터디 목록 API는 기간을 생략하면 지금 기간(방학·학기) 스터디만 준다.
-      // 표에 어떤 팀을 보일지는 계정 API(진행 중인 그룹)가 정하므로 두 기간을 모두 읽어 둔다.
-      fetchTeams('STUDY', { period: 'all' }),
+      // 팀 목록 응답의 반기(현재 반기)로 그 반기 명단을 읽는다.
+      fetchTeams('ADV').then(async ({ semester, teams }) => ({
+        teams,
+        roster: await fetchEnrollments(await fetchSeasonIdOfTerm(semester.cohort)),
+      })),
       fetchUsers(),
       // 내 권한은 버튼을 미리 막는 데만 쓴다. 못 읽어도 화면은 열고 재설정 가능 여부는 서버가 판정한다.
       fetchMyAccount().catch(() => null),
     ])
-      .then(([leaders, adv, study, users, me]) => {
+      .then(([leaders, { teams, roster }, users, me]) => {
         if (!isCancelled) {
           setState({
-            source: { me, leaders, advTeams: adv.teams, studyTeams: study.teams, users },
+            source: { me, leaders, advTeams: teams, roster, users },
             status: 'ready',
             error: null,
           });
@@ -113,7 +117,11 @@ export function useHostsPageData(onChanged?: () => void): HostsPageData {
   const view = useMemo(
     () => ({
       advTeams: splitTeamList(source.advTeams).teams,
-      studyTeams: splitTeamList(source.studyTeams).teams,
+      studyTeams: studiesOfRoster(source.roster).map((study) => {
+        const leader = source.leaders.find(({ teamId }) => teamId === study.id);
+        const entry = source.roster.find(({ userId }) => userId === leader?.leaderUserId);
+        return { ...study, leaderName: entry?.name ?? '' };
+      }),
     }),
     [source],
   );

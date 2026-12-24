@@ -1,13 +1,14 @@
 /**
- * 팀의 주차 출결 쓰기 API. 스터디·ADV·BASE가 같은 경로 구조를 쓴다.
+ * 팀의 주차 출결 쓰기 API. ADV와 BASE가 같은 경로 구조를 쓴다. 스터디 출결은 studyAttendanceRoutes.ts가 맡는다.
  *   PUT  .../:teamId/weeks/:weekNum/attendance          출결·비고 저장(제출 전 임시 저장, 운영진의 수정)
  *   POST .../:teamId/weeks/:weekNum/submit              출결 + 활동 사진 + PDF를 한 번에 제출(재제출 가능)
- * ADV·스터디는 요청자의 담당 그룹 판정(groupEntry.ts)을 거친다. 로그인하지 않았으면 401이다.
+ * ADV는 요청자의 담당 그룹 판정(groupEntry.ts)을 거친다. 로그인하지 않았으면 401이다.
  */
 import type { Database } from 'sql.js';
 
 import type { SubmitWeekResponse } from '@/entities/attendance/model/dto';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
+import type { TeamApiGroup } from '@/entities/study-team/model/dto';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 import { localDateTime } from '@/shared/lib/date';
 import { toFilePath } from '@/shared/lib/file';
@@ -25,7 +26,6 @@ import {
   type SubType,
   TEAM_PATHS,
   type TeamDto,
-  type TeamGroup,
   weekIdOf,
 } from '../queries';
 import { ApiError, type MockRequest, type MockRoute } from '../router';
@@ -57,7 +57,7 @@ interface WeekContext {
   weekNum: number;
 }
 
-function resolveWeekContext(db: Database, request: MockRequest, group: TeamGroup): WeekContext {
+function resolveWeekContext(db: Database, request: MockRequest, group: TeamApiGroup): WeekContext {
   const team = findTeam(db, request.params.teamId, group);
   const weekNum = parsePositiveInt(request.params.weekNum, 'weekNum') as number;
   if (!team.semester) {
@@ -77,7 +77,7 @@ function resolveWeekContext(db: Database, request: MockRequest, group: TeamGroup
     );
   }
   // 그룹·주차 검증 뒤에 요청자 판정을 한다(설계 5.5). BASE는 출결 입력 탭이 없어 판정하지 않는다.
-  if (group !== 'BASE') checkGroupEntryWrite(db, team, group, week);
+  if (group === 'ADV') checkGroupEntryWrite(db, team, week);
   return { team, weekId: weekIdOf(db, weekNum), weekNum };
 }
 
@@ -194,7 +194,7 @@ function currentSession(db: Database, context: WeekContext) {
   return loadSessions(db, context.team.id, context.weekNum)[0];
 }
 
-function attendanceRoutesFor(group: TeamGroup): MockRoute[] {
+function attendanceRoutesFor(group: TeamApiGroup): MockRoute[] {
   const base = `${TEAM_PATHS[group]}/:teamId/weeks/:weekNum`;
 
   return [
@@ -251,6 +251,6 @@ function attendanceRoutesFor(group: TeamGroup): MockRoute[] {
   ];
 }
 
-export const teamAttendanceRoutes: MockRoute[] = (['STUDY', 'ADV', 'BASE'] as const).flatMap(
+export const teamAttendanceRoutes: MockRoute[] = (['ADV', 'BASE'] as const).flatMap(
   attendanceRoutesFor,
 );
