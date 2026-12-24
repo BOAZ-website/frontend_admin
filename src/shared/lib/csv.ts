@@ -14,18 +14,27 @@ export const BLANK_CELL: PlainCell = { plain: '-' };
 
 const quote = (text: string) => `"${text.replace(/"/g, '""')}"`;
 
-/** 원문 맨 앞의 탭·CR, 또는 앞 공백 뒤의 `=` `+` `-` `@`로 시작하면 수식으로 읽힌다. */
-const isFormulaLike = (text: string) => /^[\t\r]/.test(text) || /^\s*[=+\-@]/.test(text);
+export interface CsvOptions {
+  /** 탭·CR로만 시작하는 값은 막지 않는다. 백엔드 CsvService와 같은 결과를 내야 하는 파일에 쓴다. */
+  matchesBackend?: boolean;
+}
 
-export function encodeCsvCell(cell: CsvCell): string {
+/** 앞 공백 뒤의 `=` `+` `-` `@`, 그리고(백엔드 규칙이 아니면) 원문 맨 앞의 탭·CR은 수식으로 읽힌다. */
+const isFormulaLike = (text: string, { matchesBackend }: CsvOptions) =>
+  (!matchesBackend && /^[\t\r]/.test(text)) || /^\s*[=+\-@]/.test(text);
+
+export function encodeCsvCell(cell: CsvCell, options: CsvOptions = {}): string {
   if (typeof cell === 'number') return String(cell);
-  if (typeof cell === 'string') return quote(isFormulaLike(cell) ? `'${cell}` : cell);
+  if (typeof cell === 'string') return quote(isFormulaLike(cell, options) ? `'${cell}` : cell);
   return quote(cell.plain);
 }
 
 /** 머리글을 포함한 모든 줄을 같은 방식으로 인코딩한다. BOM 한 번, 줄 구분 `\n`, 마지막 줄바꿈 포함. */
-export function buildCsv(rows: readonly (readonly CsvCell[])[]): string {
-  return '\uFEFF' + rows.map((row) => row.map(encodeCsvCell).join(',') + '\n').join('');
+export function buildCsv(rows: readonly (readonly CsvCell[])[], options: CsvOptions = {}): string {
+  return (
+    '\uFEFF' +
+    rows.map((row) => row.map((cell) => encodeCsvCell(cell, options)).join(',') + '\n').join('')
+  );
 }
 
 export function downloadCsv(content: string, filename: string): void {

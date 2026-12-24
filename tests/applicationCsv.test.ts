@@ -96,3 +96,24 @@ test('서류 합격자 CSV는 답변 -를 사용자 입력으로 보고 막으�
   );
   assert.ok(csv.includes('\n"100","ANALYSIS",'));
 });
+
+test('서류 합격자 CSV는 백엔드와 같이 탭·CR로만 시작하는 답변은 막지 않고 앞 공백 뒤 수식 문자는 막는다', () => {
+  const source = data();
+  source.answers = new Map([
+    [
+      10,
+      [
+        { question_id: 1, answer: '\t일반' },
+        { question_id: 2, answer: '\t=1' },
+      ],
+    ],
+  ]);
+  const csv = buildApplicationCsv('ANALYSIS', source);
+  assert.ok(csv.endsWith(`"2026-08-15T19:20:01","\t일반","'\t=1"\n`));
+  assert.ok(
+    buildApplicationCsv('ANALYSIS', {
+      ...source,
+      answers: new Map([[10, [{ question_id: 1, answer: '\r' }]]]),
+    }).endsWith(`"\r",""\n`),
+  );
+});
