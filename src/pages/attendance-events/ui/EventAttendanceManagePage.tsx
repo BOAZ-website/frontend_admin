@@ -1,13 +1,20 @@
 import { measureColumnWidth } from '@/shared/ui/table/measureColumnWidth';
 import { STATUS_SEGMENT_BUTTON, STATUS_SEGMENT_GROUP } from '@/shared/ui/StatusSegment';
+import * as Popover from '@radix-ui/react-popover';
 import { useEffect, useRef, useState } from 'react';
 import { readStorage, writeStorage } from '@/shared/lib/storage';
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
+
+import type { EventScoreSheetResponse } from '@/entities/event/model/eventScoreDto';
 import {
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Maximize2,
+  MoreHorizontal,
+  Plus,
+  Minimize2,
   Info,
   Lock,
   Download,
@@ -47,6 +54,7 @@ import { CreateButton } from '@/shared/ui/CreateButton';
 import { PILL_OUTLINE } from '@/shared/ui/systemStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
+import { FadeScrollRow } from '@/shared/ui/FadeScrollRow';
 import { ColumnResizeHandle } from '@/shared/ui/table/ColumnResizeHandle';
 import type { ColumnResizeHandleProps } from '@/shared/ui/table/ColumnResizeHandle';
 import { SearchInput } from '@/shared/ui/SearchInput';
@@ -56,6 +64,7 @@ import {
   CONFERENCE_SHEETS,
   conferenceSheetOf,
   DEFAULT_EVENT_FORMAT,
+  EVENT_FORMAT_OPTIONS,
   eventFormatOptionOf,
   importedStatusesOf,
   MEMO_LABELS,
@@ -119,9 +128,13 @@ import {
 import { AutoWidthInput } from './AutoWidthInput';
 import { ComboInput, type ComboInputOption } from './ComboInput';
 import { InlineEditableCell } from './InlineEditableCell';
+import { EventScoreTables, type EventScoreView } from './EventScoreTables';
 import { NewEventRosterSection } from './NewEventRosterSection';
 import { withoutKeys } from '@/shared/lib/object';
+import { useSplitRatio } from '@/shared/lib/useSplitRatio';
+import { SplitDivider } from '@/shared/ui/SplitView';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+import { UnderlineTabs } from '@/shared/ui/tabs/UnderlineTabs';
 
 // ─── 그룹 계정 관리 화면(HostsPage)과 같은 버튼·입력칸·표 스타일 ───
 /** 팝업 제목 옆 닫기 버튼. */
@@ -238,6 +251,8 @@ function formatEventDate(date: string): string {
  * 둘 다 없으면 '-'를 보여, 모든 카드의 높이와 제목 위치를 같게 한다.
  */
 function EventMeta({ event }: { event: AttendanceEvent }) {
+  // 일자와 장소를 한 줄에 둔다. 일자는 줄이지 않고, 남는 폭에 장소를 두어 넘치면 끝을 흐리게 지운다.
+  // 일자도 다 들어가지 않을 만큼 좁으면(@container 100px 미만) 장소를 빼고 일자만 흐리게 지운다.
   const parts = [event.date ? formatEventDate(event.date) : '', event.location].filter(Boolean);
   if (parts.length === 0) {
     return <p className="flex min-h-4 items-center text-xs text-slate-500">-</p>;
@@ -245,10 +260,15 @@ function EventMeta({ event }: { event: AttendanceEvent }) {
   return (
     <p className="flex min-h-4 min-w-0 items-center gap-2.5 text-xs text-slate-500">
       {parts.map((part, idx) => (
-        <span key={part} className="flex min-w-0 items-center gap-2.5">
+        <span
+          key={part}
+          className={`min-w-0 items-center gap-2.5 ${idx > 0 ? 'hidden @[100px]:flex' : 'flex'} ${
+            idx === 0 && event.date ? '@[100px]:shrink-0' : ''
+          }`}
+        >
           {idx > 0 && <span className="h-3 w-px shrink-0 bg-slate-300" aria-hidden="true" />}
-          <span className={idx === 0 && event.date ? 'shrink-0 tabular-nums' : 'min-w-0'}>
-            <FadeOverflowText text={part} />
+          <span className={idx === 0 && event.date ? 'min-w-0 tabular-nums' : 'min-w-0'}>
+            <FadeOverflowText text={part} closesOnLeave />
           </span>
         </span>
       ))}
@@ -435,11 +455,31 @@ export interface EventAttendanceManagePageProps {
   listRequest?: number;
   /** 행사 한 건을 서버에서 다시 읽는다. 출석 명단 표 컬럼 설정 창을 열 때 쓴다. */
   loadEvent: (eventId: string) => Promise<AttendanceEvent>;
+  /** 저장 요청이 끝난 뒤 행사 점수 집계를 읽는다. */
+  loadEventScores: (semester: string) => Promise<EventScoreSheetResponse>;
   /** 참가자 한 명을 바꾸고 바뀐 칸만 부분 저장한다(출결 버튼·뒤풀이 비용 등). */
   patchAttendee: (attendeeId: string, update: (attendee: AttendeeRecord) => AttendeeRecord) => void;
   /** 참가자 한 명을 명단 맨 앞에 추가하고 한 명 추가 API(POST)로 저장한다(참가자 추가 창). */
   createAttendee: (attendee: AttendeeRecord) => void;
 }
+
+const EVENT_MENU_ITEM =
+  'block w-full cursor-pointer rounded-sm px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-100';
+const SCORE_VIEW_TITLE_ALL = '행사 최종 집계';
+/**
+ * 행사 목록에서 쓰는 종류 이름. 출결 방식 이름(EVENT_FORMAT_OPTIONS의 '~형')은 새 행사 창에서 방식을 고를 때만 쓰고,
+ * 목록의 소제목과 집계 카드는 운영진이 부르는 행사 종류 이름으로 적는다.
+ * 컨퍼런스는 세 기수가 참여한다: 신입 기수는 신입 행사로, BASE와 ADV는 컨퍼런스로 점수를 센다.
+ */
+const EVENT_KIND_LABELS: Record<EventAttendanceFormat, { section: string; score: string }> = {
+  NEWCOMER: { section: '신입 행사', score: '신입 행사(OT, 컨퍼런스) 점수' },
+  CONFERENCE: { section: '컨퍼런스', score: '컨퍼런스(BASE, ADV) 점수' },
+  GENERAL: { section: '일반 행사', score: '일반 행사 점수' },
+  OTHER: { section: '기타', score: '기타' },
+};
+
+/** 점수 집계를 열었을 때 왼쪽 행사 목록의 처음 비율(%). 표가 넓어 목록은 제목이 보일 만큼만 둔다. */
+const SCORE_LIST_RATIO = 16;
 
 /** 행사 출결 화면. 행사·참가자는 EventAttendanceContainer가 API로 읽어 넘겨 주고, 바꾸면 API로 저장한다. */
 export function EventAttendanceManagePage({
@@ -453,12 +493,56 @@ export function EventAttendanceManagePage({
   loadEventTerms,
   listRequest = 0,
   loadEvent,
+  loadEventScores,
   patchAttendee,
   createAttendee,
 }: EventAttendanceManagePageProps) {
   const [selectedCohort, setSelectedCohort] = useState(currentCohort);
   // 탭에 들어올 때마다 행사 목록부터 보여 준다.
   const [subTab, setSubTab] = useState<'events' | 'live'>('events');
+  // 행사 목록 화면 오른쪽에 반기의 행사 점수 집계 표를 연다(스터디 출결 관리의 점수 집계 카드와 같은 배치).
+  // 고른 점수 집계 카드: 최종 집계 또는 출결 방식 하나. 패널은 닫지 않아 표 하나가 늘 보인다.
+  // 'EVENT'는 고른 행사(selectedEventId)의 출결을 패널에 보여 준다.
+  const [scoreView, setScoreView] = useState<EventScoreView | 'EVENT'>('ALL');
+  // 일반 행사형에서 고른 행사(세션) 탭. 그 행사에 없는 값이면 첫 탭을 쓴다.
+  const [generalSession, setGeneralSession] = useState('');
+  // 점수 집계 카드(스터디 출결 관리의 점수 집계 카드와 같은 모양).
+  const renderScoreCard = (view: EventScoreView, title: string) => {
+    const isSelected = scoreView === view;
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          // 행사 출결을 보다가 넘어갈 때는 저장하지 않은 수정 내용을 먼저 묻는다.
+          if (scoreView === 'EVENT' && !leaveGuardRef.current()) return;
+          setScoreView(view);
+        }}
+        aria-pressed={isSelected}
+        className={`group w-full cursor-pointer rounded-md border p-4 text-left transition-all select-none ${
+          isSelected
+            ? 'border-slate-300 bg-slate-100/80 shadow-2xs'
+            : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-2xs'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="min-w-0 flex-1 text-sm font-semibold text-slate-900">
+            <FadeOverflowText text={title} closesOnLeave />
+          </h3>
+          <ChevronRight
+            size={16}
+            className={`shrink-0 transition-transform ${
+              isSelected
+                ? 'translate-x-0.5 text-slate-500'
+                : 'text-slate-300 group-hover:text-slate-500'
+            }`}
+          />
+        </div>
+      </button>
+    );
+  };
+  // 집계 패널을 전체 화면으로 키우면 왼쪽 목록과 폭 조절 막대를 숨긴다.
+  const [isScoreFullScreen, setIsScoreFullScreen] = useState(false);
+  const { containerRef, listStyle, divider } = useSplitRatio(SCORE_LIST_RATIO);
 
   const [selectedEventId, setSelectedEventId] = useState<string>(() => {
     const saved = readStorage('boaz_event_selected_id');
@@ -485,9 +569,9 @@ export function EventAttendanceManagePage({
       const state = e.state;
       const isLeavingDetail = !(state && state.subTab === 'detail');
       if (isLeavingDetail && !leaveGuardRef.current()) {
-        // 머물기로 했으면 방금 뒤로 간 기록을 다시 쌓아 행사 화면에 남는다.
+        // 머물기로 했으면 방금 뒤로 간 기록을 다시 쌓아 이 화면에 남는다. 행사는 목록 화면의 패널로 열려 있다.
         window.history.pushState(
-          { page: 'att-events', subTab: 'detail', eventId: latestEventIdRef.current, tab: 'live' },
+          { page: 'att-events', subTab: 'events' },
           '',
           window.location.href,
         );
@@ -508,20 +592,6 @@ export function EventAttendanceManagePage({
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  function handleSelectEvent(eventId: string) {
-    if (eventId !== selectedEventId && !leaveGuardRef.current()) {
-      return;
-    }
-    setSelectedEventId(eventId);
-    setSubTab('live');
-    setConferenceSheet('CURRENT');
-    window.history.pushState(
-      { page: 'att-events', subTab: 'detail', eventId, tab: 'live' },
-      '',
-      window.location.href,
-    );
-  }
-
   // 사이드바의 행사 출결 메뉴를 다시 누르면 행사 목록으로 돌아간다(처음 열 때는 이미 목록이다).
   const handledListRequestRef = useRef(listRequest);
   useEffect(() => {
@@ -529,6 +599,16 @@ export function EventAttendanceManagePage({
     handledListRequestRef.current = listRequest;
     if (subTab !== 'events') handleGoBackToList();
   });
+
+  /** 행사 목록에서 행사를 누르면 오른쪽 패널에 그 행사 출결을 연다. */
+  function handlePeekEvent(eventId: string) {
+    const isSameEvent = scoreView === 'EVENT' && eventId === selectedEventId;
+    if (isSameEvent || !leaveGuardRef.current()) return;
+    setSelectedEventId(eventId);
+    setConferenceSheet('CURRENT');
+    setFocusedIndex(0);
+    setScoreView('EVENT');
+  }
 
   function handleGoBackToList() {
     if (!leaveGuardRef.current()) {
@@ -809,8 +889,10 @@ export function EventAttendanceManagePage({
   const editModeKey = `${selectedEvent.id}:${isConferenceEvent ? conferenceSheet : 'ALL'}`;
   const isTableEditMode = editModeKeys.includes(editModeKey);
 
-  // 출석 탭의 컨퍼런스 행사는 엑셀처럼 화면 맨 아래에 시트 탭을 둔다.
-  const hasSheetTabs = subTab === 'live' && isConferenceEvent;
+  // 행사 출결이 화면에 보이는지: 전체 화면이거나, 목록 화면의 패널에 떠 있거나.
+  const isEventShown = subTab === 'live' || scoreView === 'EVENT';
+  // 목록 화면에서 패널을 전체 화면으로 키웠는지.
+  const isPanelExpanded = subTab === 'events' && isScoreFullScreen;
 
   /**
    * 다른 시트로 넘어간다. 지금 시트에 저장하지 않은 수정 내용이 있으면 브라우저 확인 창으로 묻는다.
@@ -1132,7 +1214,12 @@ export function EventAttendanceManagePage({
   const isMemoHidden = isBaseColumnHidden(selectedEvent, 'MEMO');
 
   /** 출석 표의 출결 열(컨퍼런스 1차·2차, 일반 행사형의 행사별 열). */
-  const statusColumns = statusColumnsOf(selectedEvent, isExternalSheet);
+  // 여러 행사를 묶은 일반 행사형은 행사(세션)마다 탭을 두고, 고른 행사의 출결 열 하나만 보인다.
+  const sessionTabs = selectedEvent.sessionLabels ?? [];
+  const activeSession = sessionTabs.includes(generalSession) ? generalSession : sessionTabs[0];
+  const statusColumns = statusColumnsOf(selectedEvent, isExternalSheet).filter(
+    (column) => column.kind !== 'session' || column.session === activeSession,
+  );
   /**
    * 정해진 출결 값(출석·지각 …)을 쓰는 출결 열이 있는지. 출결 통계·출결 필터·빠른 추가의 출석 상태가 이 값을 쓴다.
    * 기타 방식은 백엔드가 보낸 출결 값(custom 열)만 있거나 출결 열이 아예 없다.
@@ -1153,12 +1240,11 @@ export function EventAttendanceManagePage({
   const statusToggleKey = (column: StatusColumn) =>
     isExternalSheet ? `external_${column.key}` : column.key;
   /**
-   * 처음에 닫혀 있는 출결 열: 일반 행사형의 행사 열, 컨퍼런스 내부 시트의 1차·2차 출결.
+   * 처음에 닫혀 있는 출결 열: 컨퍼런스 내부 시트의 1차·2차 출결.
    * 나머지 출결 열은 처음에 열려 있다. 모든 출결 열은 머리글을 눌러 열고 닫는다.
    */
   const isCollapsedByDefault = (column: StatusColumn) =>
-    column.kind === 'session' ||
-    (isConferenceEvent && !isExternalSheet && (column.kind === 'main' || column.kind === 'second'));
+    isConferenceEvent && !isExternalSheet && (column.kind === 'main' || column.kind === 'second');
   const isColumnCollapsed = (column: StatusColumn) =>
     isCollapsedByDefault(column) !== toggledColumnKeys.includes(statusToggleKey(column));
   /** 선택 컬럼(뒤풀이 비용 O/X 등)은 처음에 열려 있고, 닫으면 고른 값만 글자로 보여 준다. */
@@ -1307,7 +1393,7 @@ export function EventAttendanceManagePage({
   // ─── 단축키: 방식별 출결 코드 키(첫 번째 출결 열), ↑/↓ 이동 ───
   useEffect(() => {
     if (
-      subTab !== 'live' ||
+      !isEventShown ||
       !isKeyboardModeActive ||
       editingEvent ||
       showQuickAddDrawer ||
@@ -1352,7 +1438,7 @@ export function EventAttendanceManagePage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     eventFormat,
-    subTab,
+    isEventShown,
     isKeyboardModeActive,
     focusedIndex,
     filteredAttendees,
@@ -1972,6 +2058,7 @@ export function EventAttendanceManagePage({
       }
       clearAllNewEventCsv();
       setSelectedEventId(editingEvent.id);
+      setConferenceSheet('CURRENT');
     } else {
       // 컬럼 설정은 창을 열 때 서버에서 읽은 행사와 비교한다(지운 열의 값을 비우는 기준).
       const before =
@@ -2003,6 +2090,8 @@ export function EventAttendanceManagePage({
       setEvents((prev) => prev.filter((e) => e.id !== evtId));
       setAttendees((prev) => prev.filter((a) => a.eventId !== evtId));
       if (selectedEventId === evtId) {
+        // 패널에 띄운 행사를 지우면 패널은 최종 집계로 돌아간다.
+        setScoreView('ALL');
         const remaining = cohortEvents.filter((e) => e.id !== evtId);
         if (remaining.length > 0) {
           setSelectedEventId(remaining[0].id);
@@ -2115,14 +2204,760 @@ export function EventAttendanceManagePage({
     handleExportEventCsv(selectedEvent);
   }
 
+  // 고른 행사의 출결 현황(총 등록, 출결별 인원, 출석률). 전체 화면은 출결 구역 첫 줄에, 목록 화면은 '+ 행사' 줄에 둔다.
+  const eventStats = (
+    <>
+      <div className="flex items-center gap-1">
+        <span>총 등록</span>
+        <span className="font-bold text-slate-900 text-sm">{totalRosterCount}명</span>
+      </div>
+
+      {/* 기타 방식은 출결 열이 없어 출결 통계를 보여 주지 않는다 */}
+      {hasStatusColumns && (
+        <>
+          <span className="text-slate-200 select-none">·</span>
+
+          <div className="flex items-center gap-1">
+            <span>출석</span>
+            <span className="font-bold text-slate-900 text-sm">
+              {presentCount}
+              {countUnit}
+            </span>
+          </div>
+
+          <span className="text-slate-200 select-none">·</span>
+
+          <div className="flex items-center gap-1">
+            <span>지각</span>
+            <span className="font-bold text-slate-900 text-sm">
+              {lateCount}
+              {countUnit}
+            </span>
+          </div>
+
+          <span className="text-slate-200 select-none">·</span>
+
+          <div className="flex items-center gap-1">
+            <span>조퇴</span>
+            <span className="font-bold text-slate-900 text-sm">
+              {earlyLeaveCount}
+              {countUnit}
+            </span>
+          </div>
+
+          <span className="text-slate-200 select-none">·</span>
+
+          <div className="flex items-center gap-1">
+            <span>결석</span>
+            <span className="font-bold text-slate-900 text-sm">
+              {absentCount}
+              {countUnit}
+            </span>
+          </div>
+
+          <span className="text-slate-200 select-none">·</span>
+
+          <div className="flex items-center gap-1">
+            <span>인정결석</span>
+            <span className="font-bold text-slate-900 text-sm">
+              {excusedAbsentCount}
+              {countUnit}
+            </span>
+          </div>
+
+          <span className="text-slate-200 select-none">·</span>
+
+          <div className="flex items-center gap-1">
+            <span>무단지각</span>
+            <span className="font-bold text-slate-900 text-sm">
+              {unexcusedLateCount}
+              {countUnit}
+            </span>
+          </div>
+
+          <span className="text-slate-200 select-none">·</span>
+
+          <div className="flex items-center gap-1">
+            <span>무단결석</span>
+            <span className="font-bold text-slate-900 text-sm">
+              {unexcusedAbsentCount}
+              {countUnit}
+            </span>
+          </div>
+
+          <span className="text-slate-200 select-none">·</span>
+
+          <div className="flex items-center gap-1">
+            <span>출석률</span>
+            <span className="font-bold text-slate-900 text-sm">{attendanceRate}%</span>
+          </div>
+        </>
+      )}
+    </>
+  );
+
+  // 참가자 추가와 일괄 수정 버튼.
+  /** 참가자 추가 창을 연다(현장에서 명단에 없는 사람을 한 명씩 추가). */
+  function openQuickAdd() {
+    // 외부 참석자는 컨퍼런스만 받는다. 컨퍼런스는 보고 있는 시트에 맞춰 정해 둔다.
+    setQuickAdd((prev) => ({ ...prev, isExternal: isExternalSheet }));
+    setHasTriedQuickAdd(false);
+    setShowQuickAddDrawer(true);
+  }
+
+  const eventActions = (
+    <div className="flex shrink-0 items-center gap-2">
+      {/* 참가자 추가는 '편집'을 누른 동안 표 맨 아래 줄에서 한다. 편집이 없는 기타 방식만 버튼을 따로 둔다. */}
+      {usesFreeformColumns(eventFormat) && (
+        <CreateButton label="참가자" aria-label="참가자 추가" onClick={openQuickAdd} />
+      )}
+
+      {/* 수정 모드 전환 버튼. 평소 '편집', 수정 중 '적용'(두 글자라 상태가 바뀌어도 너비가 같다). */}
+      {/* 기타 방식은 칸을 눌러 바로 입력하므로 일괄 수정이 없다. */}
+      {!usesFreeformColumns(eventFormat) && (
+        <button
+          type="button"
+          onClick={() => {
+            toggleTableEditMode();
+          }}
+          aria-pressed={isTableEditMode}
+          className={PILL_OUTLINE}
+        >
+          {isTableEditMode ? '적용' : '편집'}
+        </button>
+      )}
+    </div>
+  );
+
+  // 고른 행사의 출결 구역(통계, 필터, 출석 표, 시트 탭). 전체 화면과 목록 화면의 오른쪽 패널이 같이 쓴다.
+  const eventContent = (
+    <div className="space-y-4">
+      {/* 컨퍼런스 명단 시트: 참석자 구분마다 따로 관리한다. 반기 관리처럼 제목 아래 밑줄 탭으로 고른다. */}
+      {isConferenceEvent && (
+        <UnderlineTabs
+          label="명단 시트"
+          items={CONFERENCE_SHEETS.map((sheet) => ({ id: sheet.value, label: sheet.label }))}
+          value={conferenceSheet}
+          onChange={handleChangeConferenceSheet}
+        />
+      )}
+      {sessionTabs.length > 0 && (
+        <UnderlineTabs
+          label="행사"
+          items={sessionTabs.map((session) => ({ id: session, label: session }))}
+          value={activeSession}
+          onChange={setGeneralSession}
+        />
+      )}
+      {/* 전체 화면의 첫 줄: 현황과 생성·편집 버튼. 목록 화면의 패널에서는 현황은 '+ 행사' 줄, 버튼은 패널 제목 줄에 둔다. */}
+      {subTab === 'live' && (
+        <div className="flex items-center gap-2.5 sm:gap-3.5 py-1 px-1 text-xs text-slate-500 flex-wrap border-b border-slate-100 pb-3 font-normal">
+          {eventStats}
+          <div className="ml-auto">{eventActions}</div>
+        </div>
+      )}
+
+      {/* 필터 줄: 필터와 검색칸을 표 바로 위 오른쪽에 모은다. */}
+      <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+        {/* 기수 드롭다운 (API 연동 드롭다운). 외부 참석자 시트는 기수를 받지 않는다. */}
+        {!isExternalSheet && (
+          <FilterDropdown
+            ariaLabel="기수 필터"
+            title="기수"
+            value={activeTermFilter}
+            options={termFilterOptions}
+            onChange={(next) => {
+              setTermFilter(next);
+              setFocusedIndex(0);
+            }}
+          />
+        )}
+
+        {/* 출결 상태 필터 드롭다운 (기수 바로 옆 배치). 출결 열이 없는 기타 방식에는 없다. */}
+        {hasStatusColumns && (
+          <FilterDropdown
+            ariaLabel="출결 필터"
+            title="출결"
+            value={activeStatusFilter}
+            options={attendStatusFilterOptions}
+            onChange={(next) => {
+              setAttendStatusFilter(next);
+              setFocusedIndex(0);
+            }}
+          />
+        )}
+
+        {/* 부문 필터 드롭다운. 외부 참석자 시트에는 부문이 없다. */}
+        {!isExternalSheet && (
+          <FilterDropdown
+            ariaLabel="부문 필터"
+            title="부문"
+            value={activeCategoryFilter}
+            options={categoryFilterOptions}
+            onChange={(next) => {
+              setAttendeeCategoryFilter(next);
+              setFocusedIndex(0);
+            }}
+          />
+        )}
+        <SearchInput
+          ariaLabel="참가자 검색"
+          value={attendeeSearch}
+          onChange={(value) => {
+            setAttendeeSearch(value);
+            setFocusedIndex(0);
+          }}
+        />
+      </div>
+
+      {/* Table Container */}
+      <div className="rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
+        {/* 가로 스크롤 끝에서 튕기거나(트랙패드) 브라우저 뒤로 가기 제스처로 번지지 않게 막는다 */}
+        <ScrollTableBox className="overscroll-x-none select-none relative">
+          <table className="text-sm min-w-full w-max table-fixed border-collapse">
+            <colgroup>
+              <col style={{ width: `${colWidths.index || 48}px` }} />
+              {(() => {
+                const renderCol = (cf: CustomFormField) => (
+                  <col key={cf.id} style={{ width: `${extraColWidth(cf)}px` }} />
+                );
+                return (
+                  <>
+                    {eventExtraCols.slice(0, statusColumnAt).map(renderCol)}
+                    <col style={{ width: `${colWidths.name || 130}px` }} />
+                    {statusColumns.map((column) => (
+                      <col key={column.key} style={{ width: `${statusColumnWidth(column)}px` }} />
+                    ))}
+                    {eventExtraCols.slice(statusColumnAt).map(renderCol)}
+                  </>
+                );
+              })()}
+              {!isMemoHidden && <col style={{ width: `${colWidths.memo || 240}px` }} />}
+              <col style={{ width: '80px', minWidth: '80px', maxWidth: '80px' }} />
+            </colgroup>
+            <thead className="bg-slate-100 select-none">
+              <tr className="border-b border-slate-200 divide-x divide-slate-200 bg-slate-100 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-11">
+                <th
+                  style={{ width: `${colWidths.index || 48}px`, minWidth: '48px' }}
+                  className="relative text-center px-2 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
+                >
+                  #
+                  <ColumnResizeHandle {...resizeHandleProps('index', '#')} />
+                </th>
+                {(() => {
+                  const renderExtraTh = (cf: CustomFormField) => {
+                    const colKey = `custom_${cf.id}`;
+                    const isCollapsed = isExtraColumnCollapsed(cf);
+                    return (
+                      <th
+                        key={cf.id}
+                        style={{
+                          width: `${extraColWidth(cf)}px`,
+                          minWidth: `${isCollapsed ? COLLAPSED_STATUS_WIDTH : 120}px`,
+                        }}
+                        className="relative text-center px-2 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
+                      >
+                        {isSelectColumn(cf) ? (
+                          // 선택 컬럼은 눌러서 열고 닫는다. 닫으면 고른 값만 글자로 보여 준다.
+                          <ColumnToggleButton
+                            label={cf.label}
+                            isCollapsed={isCollapsed}
+                            onToggle={() => toggleColumnCollapsed(colKey)}
+                          />
+                        ) : (
+                          cf.label
+                        )}
+                        {!isCollapsed && (
+                          <ColumnResizeHandle {...resizeHandleProps(colKey, cf.label)} />
+                        )}
+                      </th>
+                    );
+                  };
+                  const statusTh = statusColumns.map((column) => (
+                    <th
+                      key={column.key}
+                      style={{
+                        width: `${statusColumnWidth(column)}px`,
+                        minWidth: `${isColumnCollapsed(column) ? COLLAPSED_STATUS_WIDTH : defaultStatusWidth}px`,
+                      }}
+                      className="relative text-center px-2 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
+                    >
+                      {/* 출결 열은 눌러서 열고 닫는다. 닫으면 고른 출결만 글자로 보여 준다. */}
+                      <ColumnToggleButton
+                        label={column.label}
+                        isCollapsed={isColumnCollapsed(column)}
+                        onToggle={() => toggleColumnCollapsed(statusToggleKey(column))}
+                      />
+                      {!isColumnCollapsed(column) && (
+                        <ColumnResizeHandle {...resizeHandleProps(column.key, column.label)} />
+                      )}
+                    </th>
+                  ));
+                  return (
+                    <>
+                      {eventExtraCols.slice(0, statusColumnAt).map(renderExtraTh)}
+                      <th
+                        style={{ width: `${colWidths.name || 130}px` }}
+                        className="relative text-center px-2 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
+                      >
+                        이름
+                        <ColumnResizeHandle {...resizeHandleProps('name', '이름')} />
+                      </th>
+                      {statusTh}
+                      {eventExtraCols.slice(statusColumnAt).map(renderExtraTh)}
+                    </>
+                  );
+                })()}
+                {!isMemoHidden && (
+                  <th
+                    style={{ width: `${colWidths.memo || 240}px` }}
+                    className="relative text-center px-3 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
+                  >
+                    비고
+                    <ColumnResizeHandle {...resizeHandleProps('memo', '비고')} />
+                  </th>
+                )}
+                {/* Fixed Sticky Right Action Column */}
+                <th
+                  style={{ width: '80px', minWidth: '80px', maxWidth: '80px' }}
+                  className="sticky right-0 top-0 bg-slate-200 z-20 px-2 py-3 w-20 min-w-[80px] max-w-[80px] text-center select-none border-l border-slate-300 shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.08)]"
+                >
+                  <div className="flex items-center justify-center mx-auto">
+                    <Tooltip label="컬럼 설정" align="end">
+                      <button
+                        aria-label="컬럼 설정"
+                        type="button"
+                        onClick={() => void handleOpenColumnSettings(selectedEvent.id)}
+                        className="p-1 rounded-sm hover:bg-slate-200/70 text-slate-400 hover:text-slate-800 transition-colors cursor-pointer flex items-center justify-center"
+                      >
+                        <Settings size={14} />
+                      </button>
+                    </Tooltip>
+                  </div>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {filteredAttendees.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={(isMemoHidden ? 3 : 4) + statusColumns.length + eventExtraCols.length}
+                  >
+                    {isAttendeeFiltered ? (
+                      <EmptyState
+                        variant="filtered"
+                        title="조건에 맞는 참가자가 없습니다."
+                        onReset={() => {
+                          setAttendeeSearch('');
+                          setTermFilter('ALL');
+                          setAttendeeCategoryFilter('ALL');
+                          setAttendStatusFilter('ALL');
+                          setFocusedIndex(0);
+                        }}
+                      />
+                    ) : (
+                      <EmptyState variant="table" title="등록된 참가자가 없습니다." />
+                    )}
+                  </td>
+                </tr>
+              ) : (
+                filteredAttendees.map((rowAttendee, idx) => {
+                  // 저장 전 수정본이 있으면 글자 칸은 수정본으로 보여 준다(출결은 지금 값).
+                  const att = drafts[rowAttendee.id]
+                    ? withDraftText(rowAttendee, drafts[rowAttendee.id])
+                    : rowAttendee;
+                  const extraCols = eventExtraCols;
+                  const isRowEditing = isTableEditMode || editingRowId === att.id;
+                  // 기타 방식은 수정 모드 없이 엑셀처럼 칸을 눌러 바로 입력한다.
+                  const isInlineEditing = usesFreeformColumns(eventFormat);
+                  // 동아리 회원의 이름·기수·부문은 회원 DB 기준이라 수정 모드에서도 고칠 수 없다.
+                  const isMember = isLinkedMember(att);
+
+                  const renderExtraCell = (cf: CustomFormField) => {
+                    const val = getAttendeeFieldValue(att, cf.label, cf.id);
+                    const isLockedCell = isMember && MEMBER_IDENTITY_LABELS.includes(cf.label);
+
+                    return (
+                      <td
+                        key={cf.id}
+                        className="relative text-center px-2 py-1.5 h-[50px] text-sm text-[#4b4d52]"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {isExtraColumnCollapsed(cf) ? (
+                          // 닫힌 선택 컬럼: 고른 값만 글자로 보여 준다. 고르지 않았으면 -.
+                          <div className="h-9 flex items-center justify-center">
+                            {val ? (
+                              <span className="text-sm font-semibold text-[#4b4d52]">{val}</span>
+                            ) : (
+                              <span className="text-sm text-[#4b4d52]">-</span>
+                            )}
+                          </div>
+                        ) : isSelectColumn(cf) ? (
+                          // 선택 컬럼(예: 뒤풀이 비용 O/X)은 출결과 같은 버튼으로 고른다. 고른 값을 다시 누르면 비운다.
+                          <div className="h-9 flex items-center justify-center">
+                            <div
+                              role="radiogroup"
+                              aria-label={`${att.name} ${cf.label}`}
+                              className={STATUS_BTN_GROUP}
+                            >
+                              {(cf.options ?? []).map((option) => {
+                                const isCurrent = val === option;
+                                return withOptionTooltip(
+                                  option,
+                                  option,
+                                  <button
+                                    key={option}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={isCurrent}
+                                    onClick={() => {
+                                      const nextVal = isCurrent ? '' : option;
+                                      // 한 사람의 한 칸만 바꾸므로 바뀐 값만 부분 저장(PATCH)한다.
+                                      patchAttendee(att.id, (a) => ({
+                                        ...a,
+                                        customAnswers: {
+                                          ...(a.customAnswers || {}),
+                                          [cf.id]: nextVal,
+                                          [cf.label]: nextVal,
+                                        },
+                                      }));
+                                    }}
+                                    className={`${STATUS_BTN} ${
+                                      isCurrent ? OPTION_BTN_ACTIVE : OPTION_BTN_INACTIVE
+                                    }`}
+                                  >
+                                    <span className="line-clamp-2 min-w-0 break-keep wrap-break-word whitespace-normal">
+                                      {option}
+                                    </span>
+                                  </button>,
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ) : isInlineEditing && !isLockedCell ? (
+                          // 기타 방식: 칸을 누르면 바로 입력하고, 다른 곳을 누르면 저장한다.
+                          <InlineEditableCell
+                            value={val}
+                            ariaLabel={`${att.name} ${cf.label}`}
+                            onCommit={(next) => updateExtraField(att.id, cf, next)}
+                          />
+                        ) : isRowEditing && !isLockedCell ? (
+                          <input
+                            value={val}
+                            onChange={(e) => updateExtraField(att.id, cf, e.target.value)}
+                            placeholder={`${cf.label}`}
+                            className="w-full text-center h-8 px-2.5 text-xs rounded-sm outline-none bg-white border border-slate-300 text-slate-800 placeholder:text-slate-500 shadow-2xs font-normal"
+                          />
+                        ) : (
+                          <LockedOrPlainCell
+                            isLocked={isLockedCell && (isRowEditing || isInlineEditing)}
+                            onLockedClick={() => setNotice(MEMBER_LOCK_HINT)}
+                            className="text-[#4b4d52] font-normal"
+                          >
+                            {(val && (isPhoneLabel(cf.label) ? formatPhone(val) : val)) || (
+                              <span className="text-[#4b4d52]">-</span>
+                            )}
+                          </LockedOrPlainCell>
+                        )}
+                      </td>
+                    );
+                  };
+                  const statusCell = statusColumns.map((column) => {
+                    // 컨퍼런스 외부 참석자는 1차·2차를 나누지 않으므로 2차 칸이 비어 있다.
+                    const current = statusIn(att, column);
+                    const hasValue = current !== undefined;
+                    const options = statusOptionsFor(att);
+                    const isCollapsed = isColumnCollapsed(column);
+                    return (
+                      <td key={column.key} className="relative text-center px-2 py-1.5 h-[50px]">
+                        <div className="h-9 flex items-center justify-center">
+                          {column.kind === 'custom' && isCollapsed ? (
+                            // 닫힌 기타 방식 출결 열: 고른 출결 코드의 이름만 보여 준다. 고르지 않았으면 미정.
+                            (() => {
+                              const picked = column.options.find(
+                                (option) => option.code === customStatusIn(att),
+                              );
+                              return picked ? (
+                                <span className="text-sm font-semibold text-[#4b4d52]">
+                                  {picked.label}
+                                </span>
+                              ) : (
+                                <span className="text-sm font-normal text-[#4b4d52]">미정</span>
+                              );
+                            })()
+                          ) : column.kind === 'custom' ? (
+                            // 기타 방식: 행사에 저장된 출결 코드로 고른다(출결 버튼과 같은 크기, 중립 색).
+                            // 맨 끝의 미정은 아무것도 고르지 않은 상태이며 기본값이다.
+                            <div
+                              role="radiogroup"
+                              aria-label={`${att.name} ${column.label}`}
+                              className={STATUS_BTN_GROUP}
+                            >
+                              {column.options.map((option) => {
+                                const isCurrent = customStatusIn(att) === option.code;
+                                return withOptionTooltip(
+                                  option.code,
+                                  option.label,
+                                  <button
+                                    key={option.code}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={isCurrent}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      changeCustomStatus(att.id, option.code);
+                                    }}
+                                    className={`${STATUS_BTN} ${
+                                      isCurrent ? OPTION_BTN_ACTIVE : OPTION_BTN_INACTIVE
+                                    }`}
+                                  >
+                                    <span className="line-clamp-2 min-w-0 break-keep wrap-break-word whitespace-normal">
+                                      {option.label}
+                                    </span>
+                                  </button>,
+                                );
+                              })}
+                              <button
+                                type="button"
+                                role="radio"
+                                aria-checked={customStatusIn(att) === undefined}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  clearCustomStatus(att.id);
+                                }}
+                                className={`${STATUS_BTN} ${
+                                  customStatusIn(att) === undefined
+                                    ? OPTION_BTN_ACTIVE
+                                    : OPTION_BTN_INACTIVE
+                                }`}
+                              >
+                                <span>미정</span>
+                              </button>
+                            </div>
+                          ) : isCollapsed ? (
+                            // 닫힌 출결 열: 고른 출결만 글자로 보여 준다. 칸이 없으면(외부 참석자의 2차) -.
+                            current === undefined ? (
+                              <span className="text-sm text-[#4b4d52]">-</span>
+                            ) : (
+                              <span
+                                className={`text-sm font-semibold ${collapsedStatusTextClass(current)}`}
+                              >
+                                {statusLabelOf(eventFormat, current)}
+                              </span>
+                            )
+                          ) : hasValue ? (
+                            <div
+                              role="radiogroup"
+                              aria-label={`${att.name} ${column.label}`}
+                              className={STATUS_BTN_GROUP}
+                            >
+                              {options.map((option) => {
+                                const st = option.value;
+                                const isCurrent = current === st;
+                                const styleCfg = ATTEND_STATUS_STYLES[st];
+
+                                return (
+                                  <button
+                                    key={st}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={isCurrent}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      // 열려 있는 첫 출결 열은 단축키처럼 다음 사람으로 넘어간다.
+                                      if (column.key === editableStatusColumns[0]?.key) {
+                                        changeStatusAndMoveNext(att.id, st);
+                                      } else {
+                                        changeColumnStatus(att.id, column, st);
+                                      }
+                                    }}
+                                    className={`${STATUS_BTN} ${
+                                      isCurrent ? styleCfg?.active || '' : styleCfg?.inactive || ''
+                                    }`}
+                                  >
+                                    <span>{option.label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <span className="text-sm text-[#4b4d52]">-</span>
+                          )}
+                        </div>
+                      </td>
+                    );
+                  });
+
+                  return (
+                    <tr
+                      key={att.id}
+                      className={`transition-colors divide-x divide-slate-200 ${
+                        isRowEditing ? 'bg-slate-50/90' : 'hover:bg-slate-50/70'
+                      }`}
+                    >
+                      <td className="relative text-center px-3 py-2 h-[50px] text-[#4b4d52] text-sm">
+                        <div className="h-8 flex items-center justify-center">{idx + 1}</div>
+                      </td>
+
+                      {/* 추가 컬럼과 출결 컬럼(CSV로 만든 행사는 CSV의 출결 열 자리) */}
+                      {extraCols.slice(0, statusColumnAt).map(renderExtraCell)}
+                      {/* 이름: 운영지원팀 명단처럼 출결 열 바로 앞에 둔다 */}
+                      <td
+                        className="relative text-center px-2 py-1.5 h-[50px] text-sm text-[#4b4d52]"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {isInlineEditing && !isMember ? (
+                          <InlineEditableCell
+                            value={att.name}
+                            isBold
+                            ariaLabel={`${att.name || '참가자'} 이름`}
+                            onCommit={(next) => updateAttendeeText(att.id, 'name', next)}
+                          />
+                        ) : isRowEditing && !isMember ? (
+                          <input
+                            value={att.name}
+                            onChange={(e) => updateAttendeeText(att.id, 'name', e.target.value)}
+                            placeholder="이름"
+                            className="w-full text-center h-8 px-2.5 text-xs font-bold rounded-sm outline-none bg-white border border-slate-300 text-slate-900 placeholder:text-slate-500 shadow-2xs"
+                          />
+                        ) : (
+                          <LockedOrPlainCell
+                            isLocked={isMember && (isRowEditing || isInlineEditing)}
+                            onLockedClick={() => setNotice(MEMBER_LOCK_HINT)}
+                            className="font-semibold text-slate-900"
+                          >
+                            {att.name || '-'}
+                          </LockedOrPlainCell>
+                        )}
+                      </td>
+                      {statusCell}
+                      {extraCols.slice(statusColumnAt).map(renderExtraCell)}
+
+                      {/* Remarks / Memo Input. 컬럼 설정에서 비고를 지웠으면 없다. */}
+                      {!isMemoHidden && (
+                        <td
+                          className="relative text-center px-3 py-2 h-[50px]"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {isInlineEditing ? (
+                            <InlineEditableCell
+                              value={att.memo ?? ''}
+                              ariaLabel={`${att.name} 비고`}
+                              onCommit={(next) => updateAttendeeText(att.id, 'memo', next)}
+                            />
+                          ) : isRowEditing ? (
+                            <input
+                              value={att.memo || ''}
+                              onChange={(e) => updateAttendeeText(att.id, 'memo', e.target.value)}
+                              placeholder="비고 입력"
+                              className="w-full text-center h-8 px-2.5 text-xs rounded-sm outline-none bg-white border border-slate-300 text-slate-800 placeholder:text-slate-500 shadow-2xs"
+                            />
+                          ) : (
+                            <div className="w-full h-8 px-2.5 border border-transparent flex items-center justify-center text-sm text-[#4b4d52]">
+                              {att.memo ? (
+                                <span className="min-w-0">
+                                  <FadeOverflowText text={att.memo} />
+                                </span>
+                              ) : (
+                                <span className="text-[#4b4d52]">-</span>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      )}
+
+                      {/* Fixed Sticky Right Action Cell */}
+                      <td
+                        className="sticky right-0 bg-slate-50 group-hover:bg-slate-100 transition-colors z-10 w-20 min-w-[80px] max-w-[80px] px-2 py-2 h-[50px] text-center border-l border-slate-300 shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.08)]"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="h-8 flex items-center justify-center mx-auto gap-1.5">
+                          {editingRowId === att.id ? (
+                            <Tooltip label="수정 완료" align="end">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  commitDrafts([att.id]);
+                                  setEditingRowId(null);
+                                }}
+                                className="w-7 h-7 rounded-sm border border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50 flex items-center justify-center cursor-pointer transition-colors"
+                                aria-label="수정 완료"
+                              >
+                                <Check size={14} />
+                              </button>
+                            </Tooltip>
+                          ) : (
+                            // 기타 방식은 칸을 눌러 바로 입력하므로 행 수정 버튼이 없다.
+                            !isTableEditMode &&
+                            !isInlineEditing && (
+                              <Tooltip label="수정" align="end">
+                                <button
+                                  aria-label="수정"
+                                  type="button"
+                                  onClick={() => setEditingRowId(att.id)}
+                                  className="w-7 h-7 rounded-sm text-slate-400 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+                                >
+                                  <Edit3 size={13} />
+                                </button>
+                              </Tooltip>
+                            )
+                          )}
+                          <Tooltip label="삭제" align="end">
+                            <button
+                              aria-label="삭제"
+                              type="button"
+                              onClick={() => {
+                                if (
+                                  confirm(
+                                    `${att.name || '참가자'}님을 이 행사 명단에서 삭제할까요?\n이 사람의 출결과 추가 컬럼 값도 함께 지워집니다.`,
+                                  )
+                                ) {
+                                  setAttendees((prev) => prev.filter((a) => a.id !== att.id));
+                                }
+                              }}
+                              className="w-7 h-7 rounded-sm text-slate-400 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+                            >
+                              <TrashIcon size={13} />
+                            </button>
+                          </Tooltip>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+              {/* 편집 중에는 표 맨 아래 줄에서 참가자를 추가한다. */}
+              {isTableEditMode && (
+                <tr>
+                  <td
+                    colSpan={(isMemoHidden ? 3 : 4) + statusColumns.length + eventExtraCols.length}
+                    className="p-0"
+                  >
+                    <button
+                      type="button"
+                      onClick={openQuickAdd}
+                      className="flex h-[50px] w-full cursor-pointer items-center gap-1.5 px-4 text-sm text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                    >
+                      <Plus size={14} aria-hidden="true" />
+                      참가자 추가
+                    </button>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </ScrollTableBox>
+      </div>
+    </div>
+  );
+
   return (
-    <div
-      // 시트 탭이 있으면 화면 높이를 채우고 아래 여백을 없애, 시트 탭 막대가 화면 맨 아래까지 닿게 한다
-      // (헤더 3.5rem + 본문 위 여백 1.75rem을 뺀 높이).
-      className={`space-y-6 w-full ${hasSheetTabs ? '-mb-7 flex min-h-[calc(100dvh-5.25rem)] flex-col' : ''}`}
-    >
+    <div className="space-y-6 w-full">
       {/* ─── 1. Top Breadcrumb & Navigation Bar ─── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200/80">
+      {/* 패널을 전체 화면으로 키우면 스터디 출결 관리처럼 제목 줄도 가려 패널이 본문 전체를 차지한다. */}
+      <div
+        className={`${isPanelExpanded ? 'hidden' : 'flex'} flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200/80`}
+      >
         {/* Breadcrumb Hierarchy - Standardized matching all pages */}
         <div className="flex items-center gap-2.5">
           {subTab === 'events' ? (
@@ -2244,6 +3079,7 @@ export function EventAttendanceManagePage({
                 .sort((a, b) => eventSortTime(b) - eventSortTime(a))[0];
               setSelectedEventId(firstEvent?.id ?? '');
               setSubTab('events');
+              setScoreView('ALL');
               setIsBreadcrumbMenuOpen(false);
             }}
           />
@@ -2251,826 +3087,196 @@ export function EventAttendanceManagePage({
       </div>
 
       {/* ─── TAB 1: 현장 출석 체크 ─── */}
-      {subTab === 'live' && (
-        <div className={`space-y-4 ${hasSheetTabs ? 'flex flex-1 flex-col' : ''}`}>
-          {/* Clean Inline Stats Text */}
-          <div className="flex items-center gap-2.5 sm:gap-3.5 py-1 px-1 text-xs text-slate-500 flex-wrap border-b border-slate-100 pb-3 font-normal">
-            <div className="flex items-center gap-1">
-              <span>총 등록</span>
-              <span className="font-bold text-slate-900 text-sm">{totalRosterCount}명</span>
-            </div>
-
-            {/* 기타 방식은 출결 열이 없어 출결 통계를 보여 주지 않는다 */}
-            {hasStatusColumns && (
-              <>
-                <span className="text-slate-200 select-none">·</span>
-
-                <div className="flex items-center gap-1">
-                  <span>출석</span>
-                  <span className="font-bold text-slate-900 text-sm">
-                    {presentCount}
-                    {countUnit}
-                  </span>
-                </div>
-
-                <span className="text-slate-200 select-none">·</span>
-
-                <div className="flex items-center gap-1">
-                  <span>지각</span>
-                  <span className="font-bold text-slate-900 text-sm">
-                    {lateCount}
-                    {countUnit}
-                  </span>
-                </div>
-
-                <span className="text-slate-200 select-none">·</span>
-
-                <div className="flex items-center gap-1">
-                  <span>조퇴</span>
-                  <span className="font-bold text-slate-900 text-sm">
-                    {earlyLeaveCount}
-                    {countUnit}
-                  </span>
-                </div>
-
-                <span className="text-slate-200 select-none">·</span>
-
-                <div className="flex items-center gap-1">
-                  <span>결석</span>
-                  <span className="font-bold text-slate-900 text-sm">
-                    {absentCount}
-                    {countUnit}
-                  </span>
-                </div>
-
-                <span className="text-slate-200 select-none">·</span>
-
-                <div className="flex items-center gap-1">
-                  <span>인정결석</span>
-                  <span className="font-bold text-slate-900 text-sm">
-                    {excusedAbsentCount}
-                    {countUnit}
-                  </span>
-                </div>
-
-                <span className="text-slate-200 select-none">·</span>
-
-                <div className="flex items-center gap-1">
-                  <span>무단지각</span>
-                  <span className="font-bold text-slate-900 text-sm">
-                    {unexcusedLateCount}
-                    {countUnit}
-                  </span>
-                </div>
-
-                <span className="text-slate-200 select-none">·</span>
-
-                <div className="flex items-center gap-1">
-                  <span>무단결석</span>
-                  <span className="font-bold text-slate-900 text-sm">
-                    {unexcusedAbsentCount}
-                    {countUnit}
-                  </span>
-                </div>
-
-                <span className="text-slate-200 select-none">·</span>
-
-                <div className="flex items-center gap-1">
-                  <span>출석률</span>
-                  <span className="font-bold text-slate-900 text-sm">{attendanceRate}%</span>
-                </div>
-              </>
-            )}
-
-            {/* 생성·편집 버튼: 다른 탭처럼 통계 줄 오른쪽 끝에 둔다. */}
-            <div className="ml-auto flex shrink-0 items-center gap-2">
-              {/* 참가자 추가 버튼(현장에서 명단에 없는 사람을 한 명씩 추가). 다른 탭의 생성 버튼과 같은 알약 버튼이다. */}
-              <CreateButton
-                label="참가자"
-                aria-label="참가자 추가"
-                onClick={() => {
-                  // 외부 참석자는 컨퍼런스만 받는다. 컨퍼런스는 보고 있는 시트에 맞춰 정해 둔다.
-                  setQuickAdd((prev) => ({ ...prev, isExternal: isExternalSheet }));
-                  setHasTriedQuickAdd(false);
-                  setShowQuickAddDrawer(true);
-                }}
-              />
-
-              {/* 수정 모드 전환 버튼. 평소 '편집', 수정 중 '적용'(두 글자라 상태가 바뀌어도 너비가 같다). */}
-              {/* 기타 방식은 칸을 눌러 바로 입력하므로 일괄 수정이 없다. */}
-              {!usesFreeformColumns(eventFormat) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    toggleTableEditMode();
-                  }}
-                  aria-pressed={isTableEditMode}
-                  className={PILL_OUTLINE}
-                >
-                  {isTableEditMode ? '적용' : '편집'}
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* 필터 줄: 필터와 검색칸을 표 바로 위 오른쪽에 모은다. */}
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-            {/* 기수 드롭다운 (API 연동 드롭다운). 외부 참석자 시트는 기수를 받지 않는다. */}
-            {!isExternalSheet && (
-              <FilterDropdown
-                ariaLabel="기수 필터"
-                title="기수"
-                value={activeTermFilter}
-                options={termFilterOptions}
-                onChange={(next) => {
-                  setTermFilter(next);
-                  setFocusedIndex(0);
-                }}
-              />
-            )}
-
-            {/* 출결 상태 필터 드롭다운 (기수 바로 옆 배치). 출결 열이 없는 기타 방식에는 없다. */}
-            {hasStatusColumns && (
-              <FilterDropdown
-                ariaLabel="출결 필터"
-                title="출결"
-                value={activeStatusFilter}
-                options={attendStatusFilterOptions}
-                onChange={(next) => {
-                  setAttendStatusFilter(next);
-                  setFocusedIndex(0);
-                }}
-              />
-            )}
-
-            {/* 부문 필터 드롭다운. 외부 참석자 시트에는 부문이 없다. */}
-            {!isExternalSheet && (
-              <FilterDropdown
-                ariaLabel="부문 필터"
-                title="부문"
-                value={activeCategoryFilter}
-                options={categoryFilterOptions}
-                onChange={(next) => {
-                  setAttendeeCategoryFilter(next);
-                  setFocusedIndex(0);
-                }}
-              />
-            )}
-            <SearchInput
-              ariaLabel="참가자 검색"
-              value={attendeeSearch}
-              onChange={(value) => {
-                setAttendeeSearch(value);
-                setFocusedIndex(0);
-              }}
-            />
-          </div>
-
-          {/* Table Container */}
-          <div className="rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
-            {/* 가로 스크롤 끝에서 튕기거나(트랙패드) 브라우저 뒤로 가기 제스처로 번지지 않게 막는다 */}
-            <ScrollTableBox className="overscroll-x-contain select-none relative">
-              <table className="text-sm min-w-full w-max table-fixed border-collapse">
-                <colgroup>
-                  <col style={{ width: `${colWidths.index || 48}px` }} />
-                  {(() => {
-                    const renderCol = (cf: CustomFormField) => (
-                      <col key={cf.id} style={{ width: `${extraColWidth(cf)}px` }} />
-                    );
-                    return (
-                      <>
-                        {eventExtraCols.slice(0, statusColumnAt).map(renderCol)}
-                        <col style={{ width: `${colWidths.name || 130}px` }} />
-                        {statusColumns.map((column) => (
-                          <col
-                            key={column.key}
-                            style={{ width: `${statusColumnWidth(column)}px` }}
-                          />
-                        ))}
-                        {eventExtraCols.slice(statusColumnAt).map(renderCol)}
-                      </>
-                    );
-                  })()}
-                  {!isMemoHidden && <col style={{ width: `${colWidths.memo || 240}px` }} />}
-                  <col style={{ width: '80px', minWidth: '80px', maxWidth: '80px' }} />
-                </colgroup>
-                <thead className="bg-slate-100 select-none">
-                  <tr className="border-b border-slate-200 divide-x divide-slate-200 bg-slate-100 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-11">
-                    <th
-                      style={{ width: `${colWidths.index || 48}px`, minWidth: '48px' }}
-                      className="relative text-center px-2 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
-                    >
-                      #
-                      <ColumnResizeHandle {...resizeHandleProps('index', '#')} />
-                    </th>
-                    {(() => {
-                      const renderExtraTh = (cf: CustomFormField) => {
-                        const colKey = `custom_${cf.id}`;
-                        const isCollapsed = isExtraColumnCollapsed(cf);
-                        return (
-                          <th
-                            key={cf.id}
-                            style={{
-                              width: `${extraColWidth(cf)}px`,
-                              minWidth: `${isCollapsed ? COLLAPSED_STATUS_WIDTH : 120}px`,
-                            }}
-                            className="relative text-center px-2 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
-                          >
-                            {isSelectColumn(cf) ? (
-                              // 선택 컬럼은 눌러서 열고 닫는다. 닫으면 고른 값만 글자로 보여 준다.
-                              <ColumnToggleButton
-                                label={cf.label}
-                                isCollapsed={isCollapsed}
-                                onToggle={() => toggleColumnCollapsed(colKey)}
-                              />
-                            ) : (
-                              cf.label
-                            )}
-                            {!isCollapsed && (
-                              <ColumnResizeHandle {...resizeHandleProps(colKey, cf.label)} />
-                            )}
-                          </th>
-                        );
-                      };
-                      const statusTh = statusColumns.map((column) => (
-                        <th
-                          key={column.key}
-                          style={{
-                            width: `${statusColumnWidth(column)}px`,
-                            minWidth: `${isColumnCollapsed(column) ? COLLAPSED_STATUS_WIDTH : defaultStatusWidth}px`,
-                          }}
-                          className="relative text-center px-2 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
-                        >
-                          {/* 출결 열은 눌러서 열고 닫는다. 닫으면 고른 출결만 글자로 보여 준다. */}
-                          <ColumnToggleButton
-                            label={column.label}
-                            isCollapsed={isColumnCollapsed(column)}
-                            onToggle={() => toggleColumnCollapsed(statusToggleKey(column))}
-                          />
-                          {!isColumnCollapsed(column) && (
-                            <ColumnResizeHandle {...resizeHandleProps(column.key, column.label)} />
-                          )}
-                        </th>
-                      ));
-                      return (
-                        <>
-                          {eventExtraCols.slice(0, statusColumnAt).map(renderExtraTh)}
-                          <th
-                            style={{ width: `${colWidths.name || 130}px` }}
-                            className="relative text-center px-2 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
-                          >
-                            이름
-                            <ColumnResizeHandle {...resizeHandleProps('name', '이름')} />
-                          </th>
-                          {statusTh}
-                          {eventExtraCols.slice(statusColumnAt).map(renderExtraTh)}
-                        </>
-                      );
-                    })()}
-                    {!isMemoHidden && (
-                      <th
-                        style={{ width: `${colWidths.memo || 240}px` }}
-                        className="relative text-center px-3 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
-                      >
-                        비고
-                        <ColumnResizeHandle {...resizeHandleProps('memo', '비고')} />
-                      </th>
-                    )}
-                    {/* Fixed Sticky Right Action Column */}
-                    <th
-                      style={{ width: '80px', minWidth: '80px', maxWidth: '80px' }}
-                      className="sticky right-0 top-0 bg-slate-200 z-20 px-2 py-3 w-20 min-w-[80px] max-w-[80px] text-center select-none border-l border-slate-300 shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.08)]"
-                    >
-                      <div className="flex items-center justify-center mx-auto">
-                        <Tooltip label="컬럼 설정" align="end">
-                          <button
-                            aria-label="컬럼 설정"
-                            type="button"
-                            onClick={() => void handleOpenColumnSettings(selectedEvent.id)}
-                            className="p-1 rounded-sm hover:bg-slate-200/70 text-slate-400 hover:text-slate-800 transition-colors cursor-pointer flex items-center justify-center"
-                          >
-                            <Settings size={14} />
-                          </button>
-                        </Tooltip>
-                      </div>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {filteredAttendees.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={
-                          (isMemoHidden ? 3 : 4) + statusColumns.length + eventExtraCols.length
-                        }
-                      >
-                        {isAttendeeFiltered ? (
-                          <EmptyState
-                            variant="filtered"
-                            title="조건에 맞는 참가자가 없습니다."
-                            onReset={() => {
-                              setAttendeeSearch('');
-                              setTermFilter('ALL');
-                              setAttendeeCategoryFilter('ALL');
-                              setAttendStatusFilter('ALL');
-                              setFocusedIndex(0);
-                            }}
-                          />
-                        ) : (
-                          <EmptyState variant="table" title="등록된 참가자가 없습니다." />
-                        )}
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredAttendees.map((rowAttendee, idx) => {
-                      // 저장 전 수정본이 있으면 글자 칸은 수정본으로 보여 준다(출결은 지금 값).
-                      const att = drafts[rowAttendee.id]
-                        ? withDraftText(rowAttendee, drafts[rowAttendee.id])
-                        : rowAttendee;
-                      const extraCols = eventExtraCols;
-                      const isRowEditing = isTableEditMode || editingRowId === att.id;
-                      // 기타 방식은 수정 모드 없이 엑셀처럼 칸을 눌러 바로 입력한다.
-                      const isInlineEditing = usesFreeformColumns(eventFormat);
-                      // 동아리 회원의 이름·기수·부문은 회원 DB 기준이라 수정 모드에서도 고칠 수 없다.
-                      const isMember = isLinkedMember(att);
-
-                      const renderExtraCell = (cf: CustomFormField) => {
-                        const val = getAttendeeFieldValue(att, cf.label, cf.id);
-                        const isLockedCell = isMember && MEMBER_IDENTITY_LABELS.includes(cf.label);
-
-                        return (
-                          <td
-                            key={cf.id}
-                            className="relative text-center px-2 py-1.5 h-[50px] text-sm text-[#4b4d52]"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            {isExtraColumnCollapsed(cf) ? (
-                              // 닫힌 선택 컬럼: 고른 값만 글자로 보여 준다. 고르지 않았으면 -.
-                              <div className="h-9 flex items-center justify-center">
-                                {val ? (
-                                  <span className="text-sm font-semibold text-[#4b4d52]">
-                                    {val}
-                                  </span>
-                                ) : (
-                                  <span className="text-sm text-[#4b4d52]">-</span>
-                                )}
-                              </div>
-                            ) : isSelectColumn(cf) ? (
-                              // 선택 컬럼(예: 뒤풀이 비용 O/X)은 출결과 같은 버튼으로 고른다. 고른 값을 다시 누르면 비운다.
-                              <div className="h-9 flex items-center justify-center">
-                                <div
-                                  role="radiogroup"
-                                  aria-label={`${att.name} ${cf.label}`}
-                                  className={STATUS_BTN_GROUP}
-                                >
-                                  {(cf.options ?? []).map((option) => {
-                                    const isCurrent = val === option;
-                                    return withOptionTooltip(
-                                      option,
-                                      option,
-                                      <button
-                                        key={option}
-                                        type="button"
-                                        role="radio"
-                                        aria-checked={isCurrent}
-                                        onClick={() => {
-                                          const nextVal = isCurrent ? '' : option;
-                                          // 한 사람의 한 칸만 바꾸므로 바뀐 값만 부분 저장(PATCH)한다.
-                                          patchAttendee(att.id, (a) => ({
-                                            ...a,
-                                            customAnswers: {
-                                              ...(a.customAnswers || {}),
-                                              [cf.id]: nextVal,
-                                              [cf.label]: nextVal,
-                                            },
-                                          }));
-                                        }}
-                                        className={`${STATUS_BTN} ${
-                                          isCurrent ? OPTION_BTN_ACTIVE : OPTION_BTN_INACTIVE
-                                        }`}
-                                      >
-                                        <span className="line-clamp-2 min-w-0 break-keep wrap-break-word whitespace-normal">
-                                          {option}
-                                        </span>
-                                      </button>,
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            ) : isInlineEditing && !isLockedCell ? (
-                              // 기타 방식: 칸을 누르면 바로 입력하고, 다른 곳을 누르면 저장한다.
-                              <InlineEditableCell
-                                value={val}
-                                ariaLabel={`${att.name} ${cf.label}`}
-                                onCommit={(next) => updateExtraField(att.id, cf, next)}
-                              />
-                            ) : isRowEditing && !isLockedCell ? (
-                              <input
-                                value={val}
-                                onChange={(e) => updateExtraField(att.id, cf, e.target.value)}
-                                placeholder={`${cf.label}`}
-                                className="w-full text-center h-8 px-2.5 text-xs rounded-sm outline-none bg-white border border-slate-300 text-slate-800 placeholder:text-slate-500 shadow-2xs font-normal"
-                              />
-                            ) : (
-                              <LockedOrPlainCell
-                                isLocked={isLockedCell && (isRowEditing || isInlineEditing)}
-                                onLockedClick={() => setNotice(MEMBER_LOCK_HINT)}
-                                className="text-[#4b4d52] font-normal"
-                              >
-                                {(val && (isPhoneLabel(cf.label) ? formatPhone(val) : val)) || (
-                                  <span className="text-[#4b4d52]">-</span>
-                                )}
-                              </LockedOrPlainCell>
-                            )}
-                          </td>
-                        );
-                      };
-                      const statusCell = statusColumns.map((column) => {
-                        // 컨퍼런스 외부 참석자는 1차·2차를 나누지 않으므로 2차 칸이 비어 있다.
-                        const current = statusIn(att, column);
-                        const hasValue = current !== undefined;
-                        const options = statusOptionsFor(att);
-                        const isCollapsed = isColumnCollapsed(column);
-                        return (
-                          <td
-                            key={column.key}
-                            className="relative text-center px-2 py-1.5 h-[50px]"
-                          >
-                            <div className="h-9 flex items-center justify-center">
-                              {column.kind === 'custom' && isCollapsed ? (
-                                // 닫힌 기타 방식 출결 열: 고른 출결 코드의 이름만 보여 준다. 고르지 않았으면 미정.
-                                (() => {
-                                  const picked = column.options.find(
-                                    (option) => option.code === customStatusIn(att),
-                                  );
-                                  return picked ? (
-                                    <span className="text-sm font-semibold text-[#4b4d52]">
-                                      {picked.label}
-                                    </span>
-                                  ) : (
-                                    <span className="text-sm font-normal text-[#4b4d52]">미정</span>
-                                  );
-                                })()
-                              ) : column.kind === 'custom' ? (
-                                // 기타 방식: 행사에 저장된 출결 코드로 고른다(출결 버튼과 같은 크기, 중립 색).
-                                // 맨 끝의 미정은 아무것도 고르지 않은 상태이며 기본값이다.
-                                <div
-                                  role="radiogroup"
-                                  aria-label={`${att.name} ${column.label}`}
-                                  className={STATUS_BTN_GROUP}
-                                >
-                                  {column.options.map((option) => {
-                                    const isCurrent = customStatusIn(att) === option.code;
-                                    return withOptionTooltip(
-                                      option.code,
-                                      option.label,
-                                      <button
-                                        key={option.code}
-                                        type="button"
-                                        role="radio"
-                                        aria-checked={isCurrent}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          changeCustomStatus(att.id, option.code);
-                                        }}
-                                        className={`${STATUS_BTN} ${
-                                          isCurrent ? OPTION_BTN_ACTIVE : OPTION_BTN_INACTIVE
-                                        }`}
-                                      >
-                                        <span className="line-clamp-2 min-w-0 break-keep wrap-break-word whitespace-normal">
-                                          {option.label}
-                                        </span>
-                                      </button>,
-                                    );
-                                  })}
-                                  <button
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={customStatusIn(att) === undefined}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      clearCustomStatus(att.id);
-                                    }}
-                                    className={`${STATUS_BTN} ${
-                                      customStatusIn(att) === undefined
-                                        ? OPTION_BTN_ACTIVE
-                                        : OPTION_BTN_INACTIVE
-                                    }`}
-                                  >
-                                    <span>미정</span>
-                                  </button>
-                                </div>
-                              ) : isCollapsed ? (
-                                // 닫힌 출결 열: 고른 출결만 글자로 보여 준다. 칸이 없으면(외부 참석자의 2차) -.
-                                current === undefined ? (
-                                  <span className="text-sm text-[#4b4d52]">-</span>
-                                ) : (
-                                  <span
-                                    className={`text-sm font-semibold ${collapsedStatusTextClass(current)}`}
-                                  >
-                                    {statusLabelOf(eventFormat, current)}
-                                  </span>
-                                )
-                              ) : hasValue ? (
-                                <div
-                                  role="radiogroup"
-                                  aria-label={`${att.name} ${column.label}`}
-                                  className={STATUS_BTN_GROUP}
-                                >
-                                  {options.map((option) => {
-                                    const st = option.value;
-                                    const isCurrent = current === st;
-                                    const styleCfg = ATTEND_STATUS_STYLES[st];
-
-                                    return (
-                                      <button
-                                        key={st}
-                                        type="button"
-                                        role="radio"
-                                        aria-checked={isCurrent}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          // 열려 있는 첫 출결 열은 단축키처럼 다음 사람으로 넘어간다.
-                                          if (column.key === editableStatusColumns[0]?.key) {
-                                            changeStatusAndMoveNext(att.id, st);
-                                          } else {
-                                            changeColumnStatus(att.id, column, st);
-                                          }
-                                        }}
-                                        className={`${STATUS_BTN} ${
-                                          isCurrent
-                                            ? styleCfg?.active || ''
-                                            : styleCfg?.inactive || ''
-                                        }`}
-                                      >
-                                        <span>{option.label}</span>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              ) : (
-                                <span className="text-sm text-[#4b4d52]">-</span>
-                              )}
-                            </div>
-                          </td>
-                        );
-                      });
-
-                      return (
-                        <tr
-                          key={att.id}
-                          className={`transition-colors divide-x divide-slate-200 ${
-                            isRowEditing ? 'bg-slate-50/90' : 'hover:bg-slate-50/70'
-                          }`}
-                        >
-                          <td className="relative text-center px-3 py-2 h-[50px] text-[#4b4d52] text-sm">
-                            <div className="h-8 flex items-center justify-center">{idx + 1}</div>
-                          </td>
-
-                          {/* 추가 컬럼과 출결 컬럼(CSV로 만든 행사는 CSV의 출결 열 자리) */}
-                          {extraCols.slice(0, statusColumnAt).map(renderExtraCell)}
-                          {/* 이름: 운영지원팀 명단처럼 출결 열 바로 앞에 둔다 */}
-                          <td
-                            className="relative text-center px-2 py-1.5 h-[50px] text-sm text-[#4b4d52]"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            {isInlineEditing && !isMember ? (
-                              <InlineEditableCell
-                                value={att.name}
-                                isBold
-                                ariaLabel={`${att.name || '참가자'} 이름`}
-                                onCommit={(next) => updateAttendeeText(att.id, 'name', next)}
-                              />
-                            ) : isRowEditing && !isMember ? (
-                              <input
-                                value={att.name}
-                                onChange={(e) => updateAttendeeText(att.id, 'name', e.target.value)}
-                                placeholder="이름"
-                                className="w-full text-center h-8 px-2.5 text-xs font-bold rounded-sm outline-none bg-white border border-slate-300 text-slate-900 placeholder:text-slate-500 shadow-2xs"
-                              />
-                            ) : (
-                              <LockedOrPlainCell
-                                isLocked={isMember && (isRowEditing || isInlineEditing)}
-                                onLockedClick={() => setNotice(MEMBER_LOCK_HINT)}
-                                className="font-semibold text-slate-900"
-                              >
-                                {att.name || '-'}
-                              </LockedOrPlainCell>
-                            )}
-                          </td>
-                          {statusCell}
-                          {extraCols.slice(statusColumnAt).map(renderExtraCell)}
-
-                          {/* Remarks / Memo Input. 컬럼 설정에서 비고를 지웠으면 없다. */}
-                          {!isMemoHidden && (
-                            <td
-                              className="relative text-center px-3 py-2 h-[50px]"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              {isInlineEditing ? (
-                                <InlineEditableCell
-                                  value={att.memo ?? ''}
-                                  ariaLabel={`${att.name} 비고`}
-                                  onCommit={(next) => updateAttendeeText(att.id, 'memo', next)}
-                                />
-                              ) : isRowEditing ? (
-                                <input
-                                  value={att.memo || ''}
-                                  onChange={(e) =>
-                                    updateAttendeeText(att.id, 'memo', e.target.value)
-                                  }
-                                  placeholder="비고 입력"
-                                  className="w-full text-center h-8 px-2.5 text-xs rounded-sm outline-none bg-white border border-slate-300 text-slate-800 placeholder:text-slate-500 shadow-2xs"
-                                />
-                              ) : (
-                                <div className="w-full h-8 px-2.5 border border-transparent flex items-center justify-center text-sm text-[#4b4d52]">
-                                  {att.memo ? (
-                                    <span className="min-w-0">
-                                      <FadeOverflowText text={att.memo} />
-                                    </span>
-                                  ) : (
-                                    <span className="text-[#4b4d52]">-</span>
-                                  )}
-                                </div>
-                              )}
-                            </td>
-                          )}
-
-                          {/* Fixed Sticky Right Action Cell */}
-                          <td
-                            className="sticky right-0 bg-slate-50 group-hover:bg-slate-100 transition-colors z-10 w-20 min-w-[80px] max-w-[80px] px-2 py-2 h-[50px] text-center border-l border-slate-300 shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.08)]"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <div className="h-8 flex items-center justify-center mx-auto gap-1.5">
-                              {editingRowId === att.id ? (
-                                <Tooltip label="수정 완료" align="end">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      commitDrafts([att.id]);
-                                      setEditingRowId(null);
-                                    }}
-                                    className="w-7 h-7 rounded-sm border border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50 flex items-center justify-center cursor-pointer transition-colors"
-                                    aria-label="수정 완료"
-                                  >
-                                    <Check size={14} />
-                                  </button>
-                                </Tooltip>
-                              ) : (
-                                // 기타 방식은 칸을 눌러 바로 입력하므로 행 수정 버튼이 없다.
-                                !isTableEditMode &&
-                                !isInlineEditing && (
-                                  <Tooltip label="수정" align="end">
-                                    <button
-                                      aria-label="수정"
-                                      type="button"
-                                      onClick={() => setEditingRowId(att.id)}
-                                      className="w-7 h-7 rounded-sm text-slate-400 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
-                                    >
-                                      <Edit3 size={13} />
-                                    </button>
-                                  </Tooltip>
-                                )
-                              )}
-                              <Tooltip label="삭제" align="end">
-                                <button
-                                  aria-label="삭제"
-                                  type="button"
-                                  onClick={() => {
-                                    if (
-                                      confirm(
-                                        `${att.name || '참가자'}님을 이 행사 명단에서 삭제할까요?\n이 사람의 출결과 추가 컬럼 값도 함께 지워집니다.`,
-                                      )
-                                    ) {
-                                      setAttendees((prev) => prev.filter((a) => a.id !== att.id));
-                                    }
-                                  }}
-                                  className="w-7 h-7 rounded-sm text-slate-400 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
-                                >
-                                  <TrashIcon size={13} />
-                                </button>
-                              </Tooltip>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </ScrollTableBox>
-          </div>
-
-          {/* 컨퍼런스 명단 시트: 엑셀처럼 화면 맨 아래에 고정된 시트 탭으로 참석자 구분마다 따로 관리한다.
-              탭을 키워(h-14) 글자가 화면 끝에서 떨어져 있게 하고, 작업 표시줄·Dock 쪽 가장자리까지 가지 않아도 누를 수 있게 한다.
-              본문(main)의 아래 여백(1.75rem) 안쪽에 멈추지 않도록 그만큼 아래로 내린다(-bottom-7). */}
-          {isConferenceEvent && (
-            <div
-              role="tablist"
-              aria-label="명단 시트"
-              className="sticky -bottom-7 z-30 -mx-8 mt-auto flex items-stretch gap-px border-t border-slate-200 bg-slate-100 px-8"
-            >
-              {CONFERENCE_SHEETS.map((sheet) => {
-                const isActive = conferenceSheet === sheet.value;
-                return (
-                  <button
-                    key={sheet.value}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => handleChangeConferenceSheet(sheet.value)}
-                    className={`-mt-px inline-flex h-14 items-center border-x px-5 text-sm whitespace-nowrap transition-colors cursor-pointer ${
-                      isActive
-                        ? 'border-slate-200 bg-white font-bold text-slate-900 shadow-[inset_0_-2px_0_0_var(--color-slate-900)]'
-                        : 'border-transparent font-normal text-slate-500 hover:bg-white/70 hover:text-slate-800'
-                    }`}
-                  >
-                    {sheet.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
+      {subTab === 'live' && eventContent}
 
       {/* ─── TAB 2: 전체 행사 목록 ─── */}
       {subTab === 'events' && (
         <div className="space-y-4">
           {/* 새 행사 생성은 행사 목록 화면에서만 한다. 스터디 출결 관리처럼 반기 줄 아래 오른쪽에 둔다. */}
-          <div className="flex shrink-0 items-center justify-end px-1">
-            <CreateButton label="행사" aria-label="새 행사" onClick={handleOpenNewEvent} />
-          </div>
-          <div className="grid grid-cols-1 gap-3">
-            {sortedEvents.length === 0 && (
-              <EmptyState
-                variant="first"
-                title={`${cohortLabelOf(cohortLabels, selectedCohort)} 반기에 등록된 행사가 없습니다.`}
-                description="새 행사를 생성하면 선택한 반기에 등록됩니다."
-              />
+          <div
+            className={`${isPanelExpanded ? 'hidden' : 'flex'} shrink-0 items-center gap-4 px-1`}
+          >
+            {scoreView === 'EVENT' && (
+              <FadeScrollRow
+                label="출결 현황"
+                className="flex items-center gap-2.5 text-xs text-slate-500 sm:gap-3.5 [&>*]:shrink-0"
+              >
+                {eventStats}
+              </FadeScrollRow>
             )}
-            {sortedEvents.map((evt) => {
-              return (
-                <div
-                  key={evt.id}
-                  onClick={() => handleSelectEvent(evt.id)}
-                  className="flex items-center justify-between rounded-md border border-slate-200/90 bg-white shadow-2xs hover:border-slate-300 hover:bg-slate-50/70 hover:shadow-xs px-6 py-5 transition-all cursor-pointer group"
-                >
-                  {/* 일자·장소는 입력한 것만 보여 준다 */}
-                  <div className="space-y-1 min-w-0 flex-1 pr-4">
-                    <h3 className="text-base font-bold text-slate-900 group-hover:text-slate-950 transition-colors">
-                      <FadeOverflowText text={evt.title} />
-                    </h3>
-                    <EventMeta event={evt} />
-                  </div>
+            <div className="ml-auto shrink-0">
+              <CreateButton label="행사" aria-label="새 행사" onClick={handleOpenNewEvent} />
+            </div>
+          </div>
+          <div
+            ref={containerRef}
+            // 높이를 화면에 맞춰 고정하고(위 제목·버튼 줄과 아래 여백을 뺀 높이), 목록과 패널이 따로 스크롤된다.
+            // 전체 화면일 때는 헤더(3.5rem)와 본문 위아래 여백(1.75rem씩)만 뺀다.
+            className={`flex min-h-[420px] ${isPanelExpanded ? 'h-[calc(100dvh-7rem)]' : 'h-[calc(100dvh-15.5rem)]'}`}
+          >
+            <div
+              style={listStyle}
+              hidden={isScoreFullScreen}
+              className="h-full shrink-0 space-y-4 overflow-y-auto overscroll-contain pr-2"
+            >
+              {renderScoreCard('ALL', SCORE_VIEW_TITLE_ALL)}
+              <div className="space-y-5">
+                {sortedEvents.length === 0 && (
+                  <EmptyState
+                    variant="first"
+                    title={`${cohortLabelOf(cohortLabels, selectedCohort)} 반기에 등록된 행사가 없습니다.`}
+                    description="새 행사를 생성하면 선택한 반기에 등록됩니다."
+                  />
+                )}
+                {/* 행사를 출결 방식별로 묶는다. 세 방식은 행사가 없어도 자리를 두고, 기타는 행사가 있을 때만 보인다. */}
+                {sortedEvents.length > 0 &&
+                  [...EVENT_FORMAT_OPTIONS, { value: 'OTHER', label: '기타' } as const].map(
+                    (option) => {
+                      const groupEvents = sortedEvents.filter(
+                        (evt) => (evt.attendanceFormat ?? 'GENERAL') === option.value,
+                      );
+                      if (option.value === 'OTHER' && groupEvents.length === 0) return null;
+                      return (
+                        <section key={option.value} className="space-y-2.5">
+                          <h2 className="px-1 text-xs font-bold text-slate-500 select-none">
+                            <FadeOverflowText
+                              text={EVENT_KIND_LABELS[option.value].section}
+                              closesOnLeave
+                            />
+                          </h2>
+                          {option.value !== 'OTHER' &&
+                            renderScoreCard(option.value, EVENT_KIND_LABELS[option.value].score)}
+                          {groupEvents.length === 0 && (
+                            <EmptyState variant="group" title="등록된 행사가 없습니다." />
+                          )}
+                          {groupEvents.map((evt) => {
+                            return (
+                              <div
+                                key={evt.id}
+                                onClick={() => handlePeekEvent(evt.id)}
+                                className={`flex items-center justify-between rounded-md border p-4 transition-all cursor-pointer group ${
+                                  scoreView === 'EVENT' && selectedEventId === evt.id
+                                    ? 'border-slate-300 bg-slate-100/80 shadow-2xs'
+                                    : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-2xs'
+                                }`}
+                              >
+                                {/* 일자·장소는 입력한 것만 보여 준다 */}
+                                <div className="@container space-y-1 min-w-0 flex-1 overflow-hidden pr-4">
+                                  <h3 className="text-sm font-semibold text-slate-900 group-hover:text-slate-950 transition-colors">
+                                    <FadeOverflowText text={evt.title} closesOnLeave />
+                                  </h3>
+                                  <EventMeta event={evt} />
+                                </div>
 
-                  {/* 액션 아이콘들 (다운로드 -> 톱니바퀴 -> 휴지통) */}
+                                {/* 목록이 좁아 CSV·설정·삭제는 스터디 카드처럼 메뉴 하나로 묶는다. */}
+                                <Popover.Root>
+                                  <Popover.Trigger asChild>
+                                    <button
+                                      type="button"
+                                      aria-label={`${evt.title} 행사 관리`}
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="shrink-0 cursor-pointer rounded-sm p-1.5 text-slate-500 transition-colors hover:bg-slate-300/30 hover:text-slate-700 data-[state=open]:bg-slate-200/70 data-[state=open]:text-slate-900"
+                                    >
+                                      <MoreHorizontal size={16} aria-hidden="true" />
+                                    </button>
+                                  </Popover.Trigger>
+                                  <Popover.Portal>
+                                    <Popover.Content
+                                      aria-label={`${evt.title} 행사 관리`}
+                                      side="right"
+                                      align="start"
+                                      sideOffset={6}
+                                      collisionPadding={8}
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="z-50 w-44 rounded-md border border-slate-200 bg-white p-1 shadow-lg"
+                                    >
+                                      <Popover.Close asChild>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleExportEventCsv(evt)}
+                                          className={EVENT_MENU_ITEM}
+                                        >
+                                          출석부 CSV 다운로드
+                                        </button>
+                                      </Popover.Close>
+                                      <Popover.Close asChild>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleOpenBasicInfoSettings(evt)}
+                                          className={EVENT_MENU_ITEM}
+                                        >
+                                          행사 기본 정보 수정
+                                        </button>
+                                      </Popover.Close>
+                                      <Popover.Close asChild>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleDeleteEvent(evt.id, evt.title)}
+                                          className={`${EVENT_MENU_ITEM} text-red-600 hover:bg-red-50`}
+                                        >
+                                          행사 삭제
+                                        </button>
+                                      </Popover.Close>
+                                    </Popover.Content>
+                                  </Popover.Portal>
+                                </Popover.Root>
+                              </div>
+                            );
+                          })}
+                        </section>
+                      );
+                    },
+                  )}
+              </div>
+            </div>
+            {!isScoreFullScreen && <SplitDivider {...divider} />}
+            <div
+              className={`${isScoreFullScreen ? '' : 'ml-2'} h-full min-w-0 flex-1 overflow-y-auto overscroll-contain rounded-md border border-slate-200/90 bg-white p-6 lg:p-7`}
+            >
+              {scoreView === 'EVENT' ? (
+                <div className="space-y-4">
                   <div
-                    className="flex items-center gap-1.5 shrink-0"
-                    onClick={(e) => e.stopPropagation()}
+                    className={`flex items-center justify-between gap-4 ${isConferenceEvent || sessionTabs.length > 0 ? '' : 'border-b border-slate-200/80 pb-4'}`}
                   >
-                    {/* 1. 다운로드 (CSV 저장) */}
-                    <Tooltip label="출석부 CSV 다운로드">
+                    <h2 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+                      <FadeOverflowText text={selectedEvent.title} />
+                    </h2>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {eventActions}
                       <button
-                        aria-label="출석부 CSV 다운로드"
                         type="button"
-                        onClick={() => handleExportEventCsv(evt)}
-                        className="p-2 rounded-sm text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                        onClick={() => setIsScoreFullScreen((prev) => !prev)}
+                        className="flex shrink-0 cursor-pointer items-center rounded-sm p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800"
+                        aria-label={isScoreFullScreen ? '분할 뷰로 축소' : '전체 화면으로 확장'}
                       >
-                        <Download size={16} />
+                        {isScoreFullScreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
                       </button>
-                    </Tooltip>
-
-                    {/* 2. 톱니바퀴 (행사 설정) */}
-                    <Tooltip label="행사 기본 정보 수정">
-                      <button
-                        aria-label="행사 기본 정보 수정"
-                        type="button"
-                        onClick={() => handleOpenBasicInfoSettings(evt)}
-                        className="p-2 rounded-sm text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer group/btn"
-                      >
-                        <Settings
-                          size={16}
-                          className="group-hover/btn:rotate-45 transition-transform duration-200"
-                        />
-                      </button>
-                    </Tooltip>
-
-                    {/* 3. 휴지통 (행사 삭제) */}
-                    <Tooltip label="행사 삭제">
-                      <button
-                        aria-label="행사 삭제"
-                        type="button"
-                        onClick={() => handleDeleteEvent(evt.id, evt.title)}
-                        className="p-2 rounded-sm text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-                      >
-                        <TrashIcon size={16} />
-                      </button>
-                    </Tooltip>
+                    </div>
                   </div>
+                  {eventContent}
                 </div>
-              );
-            })}
+              ) : (
+                <EventScoreTables
+                  view={scoreView}
+                  title={
+                    scoreView === 'ALL' ? SCORE_VIEW_TITLE_ALL : EVENT_KIND_LABELS[scoreView].score
+                  }
+                  semester={cohortLabelOf(cohortLabels, selectedCohort)}
+                  load={loadEventScores}
+                  refreshKey={events}
+                  headerAction={
+                    <button
+                      type="button"
+                      onClick={() => setIsScoreFullScreen((prev) => !prev)}
+                      className="flex cursor-pointer items-center rounded-sm p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800"
+                      aria-label={isScoreFullScreen ? '분할 뷰로 축소' : '전체 화면으로 확장'}
+                    >
+                      {isScoreFullScreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                    </button>
+                  }
+                />
+              )}
+            </div>
           </div>
         </div>
       )}
