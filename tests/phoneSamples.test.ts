@@ -8,7 +8,6 @@ import { DEV_SEED_FILES, SEED_FILES } from '../src/shared/db/sqlFiles';
 const HYPHENATED_PHONE = /\b0\d{1,2}-\d{3,4}-\d{4}\b/;
 const FILES = [
   ...[...SEED_FILES, ...DEV_SEED_FILES].map((name) => `../db/${name}`),
-  '../src/pages/recruiting-evaluation/model/evaluationMock.ts',
   '../src/pages/recruiting-manage/ui/RecruitmentManagePage.tsx',
 ];
 

@@ -1,5 +1,5 @@
 -- ─────────────────────────── 리크루팅 ───────────────────────────
--- 모집 공고·지원서 문항·사전 알림 신청. 테이블·열 이름은 백엔드 recruitment 도메인과 맞춘다.
+-- 모집 공고, 지원서 문항, 지원서와 서류 평가, 사전 알림 신청. 테이블·열 이름은 백엔드 recruitment 도메인과 맞춘다.
 -- 기수 중복, 문항 라벨·순서 번호 중복은 임시 API가 백엔드와 같은 오류 코드로 먼저 막는다(recruitmentRoutes.ts).
 
 -- 모집 공고. 공고 상태(예정·진행·마감)는 열이 없고 접수 기간으로 계산한다.
@@ -30,15 +30,57 @@ CREATE TABLE application_question (
   UNIQUE (recruitment_id, category, order_num)
 );
 
--- 지원자와 답변. 공고·문항을 지울 수 있는지 판정하는 데 필요한 열만 둔다(평가 화면이 붙을 때 넓힌다).
-CREATE TABLE applicant (
-  id             INTEGER PRIMARY KEY,
-  recruitment_id INTEGER NOT NULL REFERENCES recruitment(id)
+-- 지원서. 임시저장(DRAFT)도 한 줄이고, 한 사람은 한 공고에 한 번만 지원한다.
+CREATE TABLE applicants (
+  id                 INTEGER PRIMARY KEY,
+  recruitment_id     INTEGER NOT NULL REFERENCES recruitment(id),
+  -- 지원한 계정. 임시 DB의 users는 동아리원 명단이라 지원자가 없어 외래 키를 걸지 않는다. 부원으로 등록하면 이 id로 users 행이 생긴다.
+  user_id            INTEGER NOT NULL,
+  status             TEXT    NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'SUBMITTED')),
+  track              TEXT    NOT NULL REFERENCES tracks (code),
+  name               TEXT    NOT NULL,
+  email              TEXT    NOT NULL,
+  phone              TEXT    NOT NULL,
+  university         TEXT    NOT NULL,
+  major              TEXT,
+  minor_double_major TEXT    NOT NULL DEFAULT '[]',       -- JSON 배열
+  last_semester      INTEGER,
+  -- 화면이 쓰는 네 값. 백엔드는 COMPLETED_OR_EXEMPT, NOT_COMPLETED 두 값이라 실제 API 연동 때 맞춘다.
+  military_status    TEXT    CHECK (military_status IN ('COMPLETED', 'EXEMPTED', 'UNFULFILLED', 'NOT_APPLICABLE')),
+  birth_date         TEXT,
+  graduation_date    TEXT,                                -- 'YYYY-MM'
+  grad_school_plan   INTEGER NOT NULL DEFAULT 0 CHECK (grad_school_plan IN (0, 1)),
+  final_decision     TEXT    NOT NULL DEFAULT 'PENDING' CHECK (final_decision IN ('PASS', 'FAIL', 'HOLD', 'PENDING')),
+  submitted_at       TEXT,                                -- 'YYYY-MM-DDTHH:MM:SS'. 임시저장이면 NULL
+  created_at         TEXT    NOT NULL DEFAULT (datetime('now')),
+  updated_at         TEXT    NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (user_id, recruitment_id)
 );
+
+-- 문항별 답변. TEXT 문항은 answer_text, TABLE 문항은 answer_json만 채운다. 답하지 않은 문항은 줄이 없다.
 CREATE TABLE applicant_answer (
   id           INTEGER PRIMARY KEY,
-  applicant_id INTEGER NOT NULL REFERENCES applicant(id),
-  question_id  INTEGER NOT NULL REFERENCES application_question(id)
+  applicant_id INTEGER NOT NULL REFERENCES applicants(id),
+  question_id  INTEGER NOT NULL REFERENCES application_question(id),
+  answer_text  TEXT,
+  answer_json  TEXT,
+  created_at   TEXT    NOT NULL DEFAULT (datetime('now')),
+  updated_at   TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 운영진 한 명이 지원서 하나에 남긴 서류 평가.
+CREATE TABLE applicant_eval (
+  id                 INTEGER PRIMARY KEY,
+  applicant_id       INTEGER NOT NULL REFERENCES applicants(id),
+  -- 임시 API는 계정을 지울 때 행을 지우므로 평가도 함께 지운다(막으면 평가한 운영진 계정을 지울 수 없다).
+  admin_id           INTEGER NOT NULL REFERENCES admin(id) ON DELETE CASCADE,
+  decision           TEXT    NOT NULL CHECK (decision IN ('PASS', 'FAIL', 'HOLD', 'PENDING')),
+  score              INTEGER CHECK (score BETWEEN 1 AND 10),
+  memo               TEXT,
+  interview_question TEXT,
+  created_at         TEXT    NOT NULL DEFAULT (datetime('now')),
+  updated_at         TEXT    NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (applicant_id, admin_id)
 );
 
 -- 사전 알림 신청. 공개 사이트 신청 폼으로만 들어오고, 보관하는 값은 이메일과 신청 시각뿐이다.

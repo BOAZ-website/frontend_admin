@@ -32,6 +32,10 @@ const TABLES = [
   'attendance_sessions',
   'attendance_records',
   'recruitment',
+  'application_question',
+  'applicants',
+  'applicant_answer',
+  'applicant_eval',
   'archive',
   'audit_log',
   'events',
@@ -40,9 +44,10 @@ const TABLES = [
 
 // 나누기 전 원본(schema.sql, seed.sql, seed-dev.sql)으로 만든 DB에서 잰 값이다.
 // index는 users.id가 정수 기본 키가 되어 자동 색인 하나가 빠진 수다(#294).
+// 서류 평가를 임시 DB로 옮기며 applicant_eval 표 하나와 지원서, 평가의 UNIQUE 자동 색인 둘이 늘었다(#378).
 const EXPECTED_OBJECTS = [
-  ['index', 67],
-  ['table', 45],
+  ['index', 69],
+  ['table', 46],
   ['trigger', 9],
   ['view', 5],
 ];
@@ -60,6 +65,10 @@ const EXPECTED_SEED = {
   attendance_sessions: 192,
   attendance_records: 936,
   recruitment: 3,
+  application_question: 15,
+  applicants: 6,
+  applicant_answer: 17,
+  applicant_eval: 6,
   archive: 13,
   audit_log: 28,
   events: 3,

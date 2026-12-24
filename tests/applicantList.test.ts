@@ -13,10 +13,10 @@ import {
   summarizeApplicants,
   visibleTracksOf,
 } from '../src/pages/recruiting-evaluation/model/applicantList';
-import { INITIAL_DATA } from '../src/pages/recruiting-evaluation/model/evaluationMock';
 import { dateTimeTextOf } from '../src/shared/lib/date';
+import { setupApplicants } from './applicantFixtures';
 
-const applicants = INITIAL_DATA.applicants;
+const applicants = (await setupApplicants()).applicants();
 
 test('기본 조건은 DRAFT를 포함한 전체를 제출일 최신순으로 두고 DRAFT는 맨 뒤에 둔다', () => {
   const rows = filterApplicants(applicants, DEFAULT_APPLICANT_QUERY);
@@ -149,7 +149,7 @@ test('계정 부문은 백엔드의 영어 코드와 임시 API의 한글 이름
 });
 
 test('인적사항은 기본으로 제출일을 빼고, withSubmittedAt이면 끝에 붙인다', () => {
-  const applicant = INITIAL_DATA.applicants.find((row) => row.submitted_at !== null)!;
+  const applicant = applicants.find((row) => row.submitted_at !== null)!;
   const labels = applicantInfoFields(applicant).map(([label]) => label);
   assert.equal(labels.includes('제출일'), false);
   const withDate = applicantInfoFields(applicant, { withSubmittedAt: true });
