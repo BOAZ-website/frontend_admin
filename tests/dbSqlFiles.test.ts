@@ -22,7 +22,8 @@ const TABLES = [
   'activity_season',
   'season_week',
   'users',
-  'members',
+  'member',
+  'member_history',
   'member_enrollment',
   'score_rules',
   'teams',
@@ -39,18 +40,21 @@ const TABLES = [
 ];
 
 // 나누기 전 원본(schema.sql, seed.sql, seed-dev.sql)으로 만든 DB에서 잰 값이다.
-// index는 users.id가 정수 기본 키가 되어 자동 색인 하나가 빠진 수다(#294).
+// index는 users.id가 정수 기본 키가 되어 자동 색인 하나가 빠지고(#294), 회원을 users와 member로 나누며
+// users(provider, provider_id)와 member.source_user_id의 UNIQUE 색인 두 개가 늘어난 수다(#370). table은 member 하나가 늘었다.
 const EXPECTED_OBJECTS = [
-  ['index', 67],
-  ['table', 45],
+  ['index', 69],
+  ['table', 46],
   ['trigger', 9],
   ['view', 5],
 ];
 const EXPECTED_SEED = {
   activity_season: 2,
   season_week: 48,
-  users: 97,
-  members: 79,
+  // 승격 원본 계정은 28기부터 있어 기본 시드(27기까지)에는 없다(#370).
+  users: 0,
+  member: 97,
+  member_history: 79,
   member_enrollment: 86,
   score_rules: 2,
   teams: 24,
@@ -69,8 +73,9 @@ const EXPECTED_DEV = {
   ...EXPECTED_SEED,
   activity_season: 4,
   season_week: 92,
-  users: 192,
-  members: 173,
+  users: 22,
+  member: 192,
+  member_history: 173,
   member_enrollment: 252,
   score_rules: 4,
   teams: 57,

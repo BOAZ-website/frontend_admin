@@ -72,11 +72,11 @@ const accountOf = (call: Awaited<ReturnType<typeof setup>>['call'], memberId: nu
   accountsOf(call).find((account) => account.member_id === memberId);
 
 const clubRoleOf = (db: Awaited<ReturnType<typeof setup>>['db'], userId: number) =>
-  db.exec('SELECT club_role FROM users WHERE id = ?', [userId])[0]?.values[0]?.[0];
+  db.exec('SELECT club_role FROM member WHERE id = ?', [userId])[0]?.values[0]?.[0];
 
 /** HOST 계정만 있는 회원 78의 계정 id. */
 const hostIdOf = (db: Awaited<ReturnType<typeof setup>>['db']) =>
-  queryAll<{ id: number }>(db, "SELECT id FROM admin WHERE user_id = 78 AND role = 'HOST'")[0].id;
+  queryAll<{ id: number }>(db, "SELECT id FROM admin WHERE member_id = 78 AND role = 'HOST'")[0].id;
 
 // ─── ADMIN-01 목록 ───
 test('계정 목록은 명세 필드(snake_case)와 권한 화면용 값을 싣고, HOST 계정은 빠진다', async () => {
@@ -134,7 +134,7 @@ test('계정 목록은 팀(enum 순) → 팀장 먼저 → 부문 → 이름(글
 
 test('동명이인 계정은 display_name에 구분값을 붙이고 name은 원본이다', async () => {
   const { db, call } = await setup();
-  execute(db, "UPDATE users SET name_suffix = '98' WHERE id = 31");
+  execute(db, "UPDATE member SET name_suffix = '98' WHERE id = 31");
   const planner = accountOf(call, 31)!;
   assert.equal(planner.display_name, `${planner.name}98`);
 });
@@ -183,7 +183,7 @@ test('계정 상세는 본인 계정 조회로 본인을, 운영진 계정 조�
 
 test('계정의 이름·기수·부문은 회원 정보에서 오고, 회원 정보를 고치면 그대로 반영된다', async () => {
   const { db, call } = await setup();
-  execute(db, "UPDATE users SET term = 27, track = 'VISUALIZATION' WHERE id = 15");
+  execute(db, "UPDATE member SET term = 27, track = 'VISUALIZATION' WHERE id = 15");
   const master = call<AdminAccount>('GET', '/api/v1/admin/accounts/1');
   assert.deepEqual([master.name, master.term, master.track], ['남민서', 27, 'VISUALIZATION']);
 });
@@ -309,13 +309,13 @@ test('없는 회원은 404, 활동 중이 아닌 회원은 409, 이미 운영진
     404,
     'MEMBER_NOT_FOUND',
   );
-  execute(db, "UPDATE users SET deleted_at = '2026-11-01 00:00:00' WHERE id = 82");
+  execute(db, "UPDATE member SET deleted_at = '2026-11-01 00:00:00' WHERE id = 82");
   expectApiError(
     () => call('POST', '/api/v1/admin/accounts', { ...NEW_ACCOUNT, member_id: 82 }),
     404,
     'MEMBER_NOT_FOUND',
   );
-  execute(db, "UPDATE users SET club_status = 'WITHDRAWN' WHERE id = 81");
+  execute(db, "UPDATE member SET status = 'WITHDRAWN' WHERE id = 81");
   expectApiError(
     () => call('POST', '/api/v1/admin/accounts', NEW_ACCOUNT),
     409,
@@ -442,7 +442,7 @@ test('본인 계정은 403 CANNOT_MODIFY_OWN_ROLE, MASTER·HOST 계정은 403 AC
 
 test('계정 주인이 활동 중이 아니면 팀을 바꿀 수 없다(409 MEMBER_NOT_ACTIVE)', async () => {
   const { db, call } = await setup();
-  execute(db, "UPDATE users SET club_status = 'COMPLETED' WHERE id = 31");
+  execute(db, "UPDATE member SET status = 'COMPLETED' WHERE id = 31");
   expectApiError(
     () => call('PATCH', '/api/v1/admin/accounts/6', { is_leader: true }),
     409,
@@ -632,7 +632,7 @@ test('새 비밀번호가 규칙에 맞지 않으면 400 INVALID_INPUT_VALUE이�
 
 test('운영진 계정이 있는 회원은 회원 DB에서 지울 수 없다(외래 키)', async () => {
   const { db } = await setup();
-  assert.throws(() => execute(db, 'DELETE FROM users WHERE id = 15'), /FOREIGN KEY/);
+  assert.throws(() => execute(db, 'DELETE FROM member WHERE id = 15'), /FOREIGN KEY/);
 });
 
 test('팀장이 바뀌면 맡은 그룹도 새 팀장의 운영진 계정으로 옮겨진다', async () => {

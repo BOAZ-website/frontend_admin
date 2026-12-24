@@ -382,7 +382,7 @@ for (const status of ['PENDING', 'CONFIRMED'] as const) {
       (id) =>
         queryAll(
           db,
-          'SELECT 1 FROM member_enrollment e JOIN admin a ON a.user_id=e.member_id WHERE e.id=?',
+          'SELECT 1 FROM member_enrollment e JOIN admin a ON a.member_id=e.member_id WHERE e.id=?',
           [id],
         ).length === 0,
     )!;
@@ -394,13 +394,13 @@ for (const status of ['PENDING', 'CONFIRMED'] as const) {
     const next = study.members.find((m) => m !== leader)!;
     execute(
       db,
-      `INSERT INTO admin(user_id,username,password,role,team_name,created_at,updated_at)
+      `INSERT INTO admin(member_id,username,password,role,team_name,created_at,updated_at)
       SELECT member_id,'host_history_test','test','HOST','그룹리더','2026-07-07','2026-07-07' FROM member_enrollment WHERE id=?`,
       [leader.enrollment_id],
     );
     const actor = queryAll<{ admin_id: number; name: string; user_id: number }>(
       db,
-      'SELECT a.id AS admin_id, u.name, u.id AS user_id FROM admin a JOIN users u ON u.id=a.user_id WHERE u.rowid=?',
+      'SELECT a.id AS admin_id, u.name, u.id AS user_id FROM admin a JOIN member u ON u.id=a.member_id WHERE u.rowid=?',
       [leader.member_id],
     )[0];
     assert.ok(actor);
@@ -432,7 +432,7 @@ for (const status of ['PENDING', 'CONFIRMED'] as const) {
       VALUES (last_insert_rowid(),?,'PRESENT','SUBMISSION',?)`,
       [leader.enrollment_id, actor.admin_id],
     );
-    execute(db, 'UPDATE users SET name=? WHERE id=?', ['변경한 이름', actor.user_id]);
+    execute(db, 'UPDATE member SET name=? WHERE id=?', ['변경한 이름', actor.user_id]);
     const changed = data<{ previous_leader_account_removed: boolean }>(
       'PUT',
       `${BASE}/groups/${study.id}/leader`,
@@ -479,7 +479,7 @@ for (const status of ['PENDING', 'CONFIRMED'] as const) {
       execute(db, 'UPDATE attendance_submission SET reviewed_by=1 WHERE id=?', [submissionId]);
       const reviewer = queryAll<{ name: string }>(
         db,
-        'SELECT u.name FROM admin a JOIN users u ON u.id=a.user_id WHERE a.id=1',
+        'SELECT u.name FROM admin a JOIN member u ON u.id=a.member_id WHERE a.id=1',
       )[0];
       assert.deepEqual(
         data<{ reviewed_by: unknown }>('GET', `${BASE}/submissions/${submissionId}`).reviewed_by,
@@ -577,7 +577,7 @@ test('ATT-31: 탈퇴한 회원은 그룹장으로 지정할 수 없다(409 MEMBE
   const other = study.members.find((m) => m.member_id !== study.leader?.member_id) as Member;
   execute(
     db,
-    `UPDATE users SET club_status='WITHDRAWN'
+    `UPDATE member SET status='WITHDRAWN'
       WHERE id=(SELECT member_id FROM member_enrollment WHERE id=?)`,
     [other.enrollment_id],
   );

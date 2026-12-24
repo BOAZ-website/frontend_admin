@@ -99,7 +99,7 @@ test('판정 점수: 개근 +3(이수 점수를 더하지 않음), 이수 +1, �
 
 /** 26-1(종료)과 26-2(진행 중)에 시험용 스터디·회원·출결을 넣는다. */
 const fixture = `
-INSERT INTO users (id, name, term, track) VALUES
+INSERT INTO member (id, name, term, track) VALUES
   (9101, '시험팀장', 26, 'ANALYSIS'), (9102, '시험미이수', 26, 'ANALYSIS'),
   (9103, '시험멘토', 25, 'ANALYSIS'), (9104, '시험미배정', 26, 'ANALYSIS'),
   (9105, '시험진행', 27, 'ANALYSIS');

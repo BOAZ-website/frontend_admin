@@ -71,7 +71,7 @@ async function setup() {
   const write = (major: string) => {
     const [{ version }] = queryAll<{ version: number }>(
       db,
-      'SELECT version FROM users WHERE id = 71',
+      'SELECT version FROM member WHERE id = 71',
     );
     return call('PATCH', '/api/v1/admin/members/71', { version, major });
   };
@@ -351,15 +351,15 @@ test('감사 기록 어디에도 비밀번호가 남지 않는다(로그인·계
 // ── 역할·팀장 동기화 ──────────────────────────────────────────────────
 
 const clubRoleOf = (db: Awaited<ReturnType<typeof setup>>['db'], userId: number) =>
-  queryAll<{ club_role: string }>(db, 'SELECT club_role FROM users WHERE id = ?', [userId])[0]
+  queryAll<{ club_role: string }>(db, 'SELECT club_role FROM member WHERE id = ?', [userId])[0]
     .club_role;
 
-test('운영진 계정을 발급하면 users.club_role이 OPERATOR, 삭제하면 MEMBER가 된다', async () => {
+test('운영진 계정을 발급하면 member.club_role이 OPERATOR, 삭제하면 MEMBER가 된다', async () => {
   const { db, call } = await setup();
   const userId = queryAll<{ id: number }>(
     db,
-    `SELECT id FROM users WHERE club_role = 'MEMBER' AND club_status = 'ACTIVE'
-       AND id NOT IN (SELECT user_id FROM admin) LIMIT 1`,
+    `SELECT id FROM member WHERE club_role = 'MEMBER' AND status = 'ACTIVE'
+       AND id NOT IN (SELECT member_id FROM admin) LIMIT 1`,
   )[0].id;
 
   const created = call<{ data: { admin_id: number } }>('POST', '/api/v1/admin/accounts', {
@@ -379,11 +379,11 @@ test('시드에는 운영진 명단(admin) 없이 OPERATOR인 회원이 없고, 
   const { db } = await setup();
   const orphans = queryAll<{ id: number }>(
     db,
-    "SELECT id FROM users WHERE club_role = 'OPERATOR' AND id NOT IN (SELECT user_id FROM admin WHERE role <> 'HOST')",
+    "SELECT id FROM member WHERE club_role = 'OPERATOR' AND id NOT IN (SELECT member_id FROM admin WHERE role <> 'HOST')",
   ).map((row) => row.id);
   const plainAdmins = queryAll<{ id: number }>(
     db,
-    "SELECT u.id FROM admin a JOIN users u ON u.id = a.user_id WHERE u.club_role = 'MEMBER' AND a.role <> 'HOST'",
+    "SELECT u.id FROM admin a JOIN member u ON u.id = a.member_id WHERE u.club_role = 'MEMBER' AND a.role <> 'HOST'",
   ).map((row) => row.id);
 
   assert.deepEqual(orphans, []);
@@ -431,7 +431,7 @@ test('운영진 계정 만들기에 HOST 아이디를 쓰면 409 DUPLICATE_USERN
   const { db, call } = await setup();
   const userId = queryAll<{ id: number }>(
     db,
-    "SELECT id FROM users WHERE club_status = 'ACTIVE' AND deleted_at IS NULL AND id NOT IN (SELECT user_id FROM admin) LIMIT 1",
+    "SELECT id FROM member WHERE status = 'ACTIVE' AND deleted_at IS NULL AND id NOT IN (SELECT member_id FROM admin) LIMIT 1",
   )[0].id;
   expectApiError(
     () =>
@@ -445,7 +445,7 @@ test('운영진 계정 만들기에 HOST 아이디를 쓰면 409 DUPLICATE_USERN
     409,
     'DUPLICATE_USERNAME',
   );
-  assert.equal(queryAll(db, 'SELECT id FROM admin WHERE user_id = ?', [userId]).length, 0);
+  assert.equal(queryAll(db, 'SELECT id FROM admin WHERE member_id = ?', [userId]).length, 0);
 });
 
 test('HOST 계정 발급에 운영진 아이디나 다른 HOST 아이디를 쓰면 409 DUPLICATE_USERNAME', async () => {

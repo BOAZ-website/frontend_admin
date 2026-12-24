@@ -118,7 +118,7 @@ test('반기 종료부터 점수 조회까지 이어 가면 지난 반기는 읽
   assert.ok(autoRoster.every((row) => row.term !== 26));
   const member = queryAll<{ id: number }>(
     db,
-    `SELECT id FROM users WHERE club_status = 'ACTIVE' AND term = 26
+    `SELECT id FROM member WHERE status = 'ACTIVE' AND term = 26
         AND id NOT IN (SELECT member_id FROM member_enrollment WHERE activity_season_id = ?)
       LIMIT 1`,
     [next.id],
@@ -133,7 +133,7 @@ test('반기 종료부터 점수 조회까지 이어 가면 지난 반기는 읽
   // 4. 그룹 만들기: 방학 일반 스터디(그룹장 포함 3명).
   // 그룹장은 아직 계정이 없는 회원이어야 HOST 계정을 발급할 수 있다.
   const hasAccount = new Set(
-    queryAll<{ user_id: number }>(db, 'SELECT user_id FROM admin').map((row) => row.user_id),
+    queryAll<{ member_id: number }>(db, 'SELECT member_id FROM admin').map((row) => row.member_id),
   );
   const [leader, ...others] = [
     ...autoRoster.filter((row) => !hasAccount.has(row.member_id)),

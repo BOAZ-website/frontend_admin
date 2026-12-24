@@ -226,7 +226,7 @@ test('올릴 때 연결한 회원만 저장되고, 이름이 같아도 연결 �
   const db = await freshDb();
   const state = loadEventState(db);
   persistEvents(db, state.events, [newEvent(), ...state.events]);
-  const usersBefore = queryAll<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM users')[0].n;
+  const usersBefore = queryAll<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM member')[0].n;
 
   const linked = newAttendee('att_linked', { name: '김서하', term: 27, userId: 71 });
   // 회원과 이름·기수가 같지만 올릴 때 연결하지 않은 참가자(예: 회원 확인 실패)
@@ -238,13 +238,13 @@ test('올릴 때 연결한 회원만 저장되고, 이름이 같아도 연결 �
   assert.equal(after.find((a) => a.id === 'att_linked')?.userId, 71);
   assert.equal(after.find((a) => a.id === 'att_unlinked')?.userId, undefined);
   assert.equal(after.find((a) => a.id === 'att_unknown')?.userId, undefined);
-  assert.equal(queryAll<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM users')[0].n, usersBefore);
+  assert.equal(queryAll<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM member')[0].n, usersBefore);
 });
 
 test('행사 참가자는 행사 DB만 읽는다(유저 DB와 조인하지 않는다)', async () => {
   const db = await freshDb();
   // 유저 DB의 회원 정보가 바뀌어도, 행사 DB에 저장된 참가자 정보로 읽는다.
-  queryAll(db, "UPDATE users SET name = '바뀐 이름' WHERE id = 71");
+  queryAll(db, "UPDATE member SET name = '바뀐 이름' WHERE id = 71");
   const member = loadEventState(db).attendees.find((a) => a.id === 'att_ex_cf1');
   assert.equal(member?.userId, 71);
   assert.equal(member?.name, '김서하');

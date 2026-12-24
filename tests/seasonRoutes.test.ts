@@ -184,7 +184,7 @@ test('ATT-03: 확정하면 DRAFT 반기와 BASE·ADV 기수 활동 회원 명단
   const roster = enrollmentsOf(created.id);
   const activeCount = queryAll<{ n: number }>(
     db,
-    "SELECT COUNT(*) AS n FROM users WHERE term IN (28, 27) AND club_status = 'ACTIVE' AND deleted_at IS NULL",
+    "SELECT COUNT(*) AS n FROM member WHERE term IN (28, 27) AND status = 'ACTIVE' AND deleted_at IS NULL",
   )[0].n;
   assert.equal(roster.length, activeCount);
   assert.ok(roster.every((row) => row.season_role === (row.term === 28 ? 'BASE' : 'ADV')));
@@ -520,9 +520,9 @@ test('ATT-10: 방학 스터디에 하나도 속하지 않은 신입(BASE)을 경
   // 기대값은 DB에서 직접 센다: 26-2 BASE 등록 중 방학 스터디 소속이 없는 사람.
   const expected = queryAll<{ id: number }>(
     db,
-    `SELECT e.id FROM member_enrollment e JOIN users u ON u.id = e.member_id
+    `SELECT e.id FROM member_enrollment e JOIN member u ON u.id = e.member_id
       WHERE e.activity_season_id = 27 AND e.deleted_at IS NULL AND e.season_role = 'BASE'
-        AND u.club_status NOT IN ('WITHDRAWN', 'EXPELLED')
+        AND u.status NOT IN ('WITHDRAWN', 'EXPELLED')
         AND e.id NOT IN (SELECT m.enrollment_id FROM group_membership m
                            JOIN activity_group g ON g.id = m.group_id
                            JOIN season_period p ON p.id = g.season_period_id
@@ -642,7 +642,7 @@ test('ATT-18·19·21·22: 명단 추가는 여러 명을 한 번에(하나라도
   // 26-2 명단에 없는 탈동 회원.
   const withdrawn = queryAll<{ id: number }>(
     db,
-    `SELECT id FROM users WHERE club_status = 'WITHDRAWN'
+    `SELECT id FROM member WHERE status = 'WITHDRAWN'
         AND id NOT IN (SELECT member_id FROM member_enrollment
                         WHERE activity_season_id = 27 AND deleted_at IS NULL)
       LIMIT 1`,
@@ -651,7 +651,7 @@ test('ATT-18·19·21·22: 명단 추가는 여러 명을 한 번에(하나라도
   const completed = 9001;
   execute(
     db,
-    "INSERT INTO users (id, name, term, track, club_status) VALUES (?, '김수료', 24, 'ANALYSIS', 'COMPLETED')",
+    "INSERT INTO member (id, name, term, track, status) VALUES (?, '김수료', 24, 'ANALYSIS', 'COMPLETED')",
     [completed],
   );
   const target = roster.find((row) => row.season_role === 'BASE' && row.groups.length === 0);
@@ -697,7 +697,7 @@ test('ATT-18·19·21·22: 명단 추가는 여러 명을 한 번에(하나라도
   const fresh = 9002;
   execute(
     db,
-    "INSERT INTO users (id, name, term, track, club_status) VALUES (?, '이신규', 24, 'ANALYSIS', 'COMPLETED')",
+    "INSERT INTO member (id, name, term, track, status) VALUES (?, '이신규', 24, 'ANALYSIS', 'COMPLETED')",
     [fresh],
   );
   const sizeBefore = enrollmentsOf(27).length;
@@ -790,7 +790,7 @@ test('ATT-19: 명단 추가는 넣은 회원 이름을 감사 기록에 남긴�
   const created = create();
   const members = queryAll<{ id: number; name: string }>(
     db,
-    'SELECT id, name FROM users ORDER BY id LIMIT 2',
+    'SELECT id, name FROM member ORDER BY id LIMIT 2',
   );
   const lastDetail = () =>
     JSON.parse(

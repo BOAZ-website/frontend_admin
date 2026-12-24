@@ -59,9 +59,10 @@ function enrollInCurrentSeason(
 test('탈동·수료 회원은 회원 선택 목록에 나오지 않지만 반기 명단에는 남는다', async () => {
   const { db, pickable } = await setup();
   const statusOf = new Map(
-    queryAll<{ id: number; club_status: string }>(db, 'SELECT id, club_status FROM users').map(
-      (row) => [row.id, row.club_status],
-    ),
+    queryAll<{ id: number; status: string }>(db, 'SELECT id, status FROM member').map((row) => [
+      row.id,
+      row.status,
+    ]),
   );
 
   assert.ok(pickable().every((user) => statusOf.get(user.id) === 'ACTIVE'));
@@ -76,9 +77,9 @@ test('탈동·수료 회원은 회원 선택 목록에 나오지 않지만 반�
 });
 
 // 활동 회원의 이름은 화면·API로 고치지 않고 DB에서 직접 고친다(백엔드 협의 2026-11-05).
-// 그래서 개명은 users 표를 직접 고쳐 만들고, 다른 목록이 users의 이름을 읽는지 확인한다.
+// 그래서 개명은 member 표를 직접 고쳐 만들고, 다른 목록이 member의 이름을 읽는지 확인한다.
 const renameInDb = (db: Awaited<ReturnType<typeof setup>>['db'], userId: number, name: string) =>
-  execute(db, 'UPDATE users SET name = ? WHERE id = ?', [name, userId]);
+  execute(db, 'UPDATE member SET name = ? WHERE id = ?', [name, userId]);
 
 test('회원 이름을 고치면 회원 선택 목록에도 바뀐 이름이 나온다', async () => {
   const { db, pickable } = await setup();
@@ -91,7 +92,7 @@ test('수료 회원을 활동으로 되돌리고 반기 명단에 넣으면 회�
   const { db, call, pickable } = await setup();
   const alumni = queryAll<{ id: number; version: number }>(
     db,
-    "SELECT id, version FROM users WHERE club_status = 'COMPLETED' AND deleted_at IS NULL LIMIT 1",
+    "SELECT id, version FROM member WHERE status = 'COMPLETED' AND deleted_at IS NULL LIMIT 1",
   )[0];
   // 반기 명단에 없는 수료 회원으로 만든다(수료 기수는 명단에 등록하지 않는다).
   execute(db, 'DELETE FROM member_enrollment WHERE member_id = ?', [alumni.id]);
@@ -107,7 +108,7 @@ test('수료 회원을 활동으로 되돌리고 반기 명단에 넣으면 회�
   assert.ok(pickable().some((user) => user.id === alumni.id));
 
   // 다시 수료로 바꾸면 목록에서 빠진다.
-  execute(db, "UPDATE users SET club_status = 'COMPLETED' WHERE id = ?", [alumni.id]);
+  execute(db, "UPDATE member SET status = 'COMPLETED' WHERE id = ?", [alumni.id]);
   assert.ok(!pickable().some((user) => user.id === alumni.id));
 });
 
@@ -115,7 +116,7 @@ test('탈동·수료 회원은 API를 직접 불러도 팀원으로 추가할 �
   const { db, call } = await setup();
   const alumniId = queryAll<{ id: number }>(
     db,
-    "SELECT id FROM users WHERE club_status = 'COMPLETED' AND id IN (SELECT member_id FROM member_enrollment WHERE deleted_at IS NULL) LIMIT 1",
+    "SELECT id FROM member WHERE status = 'COMPLETED' AND id IN (SELECT member_id FROM member_enrollment WHERE deleted_at IS NULL) LIMIT 1",
   )[0].id;
 
   assert.throws(
@@ -128,10 +129,10 @@ test('탈동·수료 회원은 API를 직접 불러도 팀원으로 추가할 �
 const freeVisMembers = (db: Awaited<ReturnType<typeof setup>>['db']) =>
   queryAll<{ id: number }>(
     db,
-    `SELECT u.id FROM users u
+    `SELECT u.id FROM member u
        JOIN member_enrollment sm ON sm.member_id = u.id AND sm.deleted_at IS NULL
         AND sm.activity_season_id = (SELECT cohort FROM cohorts WHERE is_current = 1)
-      WHERE u.club_status = 'ACTIVE' AND u.track = 'VISUALIZATION'
+      WHERE u.status = 'ACTIVE' AND u.track = 'VISUALIZATION'
         AND u.id NOT IN (SELECT user_id FROM team_members WHERE team_id = 'base_27_vis')
       LIMIT 2`,
   ).map((row) => row.id);
@@ -154,7 +155,7 @@ test('개명한 팀원이 있는 BASE 트랙에 회원을 더해도 새 회원�
   const [renamedId, addedId] = freeVisMembers(db);
   call('POST', '/api/v1/base-tracks', { track: 'VISUALIZATION', memberIds: [renamedId] });
   renameInDb(db, renamedId, '개명한이름');
-  const userCount = () => queryAll<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM users')[0].n;
+  const userCount = () => queryAll<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM member')[0].n;
   const before = userCount();
 
   call('POST', '/api/v1/base-tracks', { track: 'VISUALIZATION', memberIds: [addedId] });
