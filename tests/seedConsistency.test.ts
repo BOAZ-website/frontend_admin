@@ -19,10 +19,12 @@ const CROSS_TRACK_MEMBER_ID = 15;
 /** 어긋난 행을 찾는 질의. 결과가 없어야 한다. */
 const MISMATCHES: { name: string; sql: string }[] = [
   {
-    name: '주차 날짜는 그 반기의 휴강이 아닌 공통 주차 안에 있다',
-    sql: `SELECT d.* FROM cohort_week_dates d WHERE NOT EXISTS (
-        SELECT 1 FROM season_week w WHERE w.activity_season_id = d.cohort AND w.is_void = 0
-          AND d.date BETWEEN w.start_date AND w.end_date)`,
+    name: '주차 날짜는 BASE 1주차 시작일부터 센 n번째 휴강 아닌 공통 주차의 월요일이다',
+    sql: `SELECT d.* FROM cohort_week_dates d JOIN activity_season a ON a.id = d.cohort
+        WHERE (SELECT count(*) FROM season_week w WHERE w.activity_season_id = d.cohort AND w.is_void = 0
+                AND w.start_date BETWEEN a.base_start_on AND d.date) <> d.week_num
+           OR NOT EXISTS (SELECT 1 FROM season_week w WHERE w.activity_season_id = d.cohort
+                AND w.is_void = 0 AND w.start_date = d.date)`,
   },
   {
     name: 'BASE·ADV 출결 제출은 주차 날짜 이후, 반기 기간 안이다',
@@ -30,7 +32,7 @@ const MISMATCHES: { name: string; sql: string }[] = [
         FROM attendance_sessions s JOIN teams t ON t.id = s.team_id
         JOIN cohorts c ON c.cohort = t.semester_cohort JOIN weeks w ON w.id = s.week_id
         LEFT JOIN cohort_week_dates d ON d.cohort = t.semester_cohort AND d.week_num = w.week_num
-       WHERE substr(s.submitted_at, 1, 10) < d.date
+       WHERE d.date IS NULL OR substr(s.submitted_at, 1, 10) < d.date
           OR substr(s.submitted_at, 1, 10) NOT BETWEEN c.start_date AND c.end_date`,
   },
   {

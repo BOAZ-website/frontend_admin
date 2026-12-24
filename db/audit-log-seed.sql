@@ -5,7 +5,8 @@
 -- 콘텐츠 API가 붙으면 그 API가 파일을 올린 뒤 받은 주소(S3 URL)를 같은 모양으로 기록에 남긴다.
 -- API 경로(api_method·api_path)는 임시 API에 있는 경로만 적고, 아직 API가 없는 화면의 기록은 NULL로 둔다.
 -- 수행자는 위 운영진 계정(admin.id), 대상은 위 시드 데이터의 id다.
--- 대상 id와 보낸 값은 임시 API가 남기는 모양(audit.ts와 각 라우트의 audit)과 같고, 시각은 대상이 만들어진 시각과 맞춘다.
+-- 대상 id는 시드에 있는 id이고, 시각은 대상이 만들어진 시각과 맞춘다.
+-- 상세(detail)는 화면 예시라 임시 API가 실제로 남기는 모양(audit.ts와 각 라우트의 audit)보다 간단한 행이 있다.
 -- 지운 콘텐츠(87번)만 시드에 대상이 없다.
 INSERT INTO audit_log (occurred_at, actor_admin_id, action, target_type, target_ids, api_method, api_path, detail, ip) VALUES
   ('2026-07-20 14:02:11', 9, 'RECRUITMENT_CREATE', 'RECRUITMENT', '["1"]', NULL, NULL, '{"label":"28기 모집 공고"}', '10.0.12.31'),
