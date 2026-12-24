@@ -282,7 +282,7 @@ test('ATT-32: 이미 쓴 회차보다 줄이면 409, 하한 미만이면 400, �
 });
 
 test('학기 계획 횟수 정정은 공통 주차 대신 그룹 회차 번호를 사용한다', async () => {
-  const { db, call, createStudy, data } = await setup();
+  const { db, createStudy, data } = await setup();
   const study = createStudy({ season_period_id: SEMESTER, planned_sessions: 16 });
   execute(db, "INSERT INTO study_round (group_id, round_no, held_on) VALUES (?, 8, '2026-10-26')", [
     study.id,
