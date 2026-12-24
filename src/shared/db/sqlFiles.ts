@@ -24,6 +24,7 @@ export const SEED_FILES = [
   'group-seed.sql',
   'admin-seed.sql',
   'attendance-seed.sql',
+  'study-seed.sql',
   'recruiting-seed.sql',
   'content-seed.sql',
   'audit-log-seed.sql',
@@ -38,6 +39,7 @@ export const DEV_SEED_FILES = [
   'group-seed-dev.sql',
   'admin-seed-dev.sql',
   'attendance-seed-dev.sql',
+  'study-seed-dev.sql',
 ] as const;
 
 /** 파일 이름 목록 순서대로 SQL을 이어 붙인다. 목록에 있는데 읽지 못한 파일이 있으면 던진다. */

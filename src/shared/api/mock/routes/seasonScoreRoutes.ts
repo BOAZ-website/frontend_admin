@@ -26,7 +26,6 @@ import { todayKst } from '@/shared/lib/clock';
 
 import { listMembers, listTeams, loadSessions } from '../queries';
 import { ApiError, type MockRoute } from '../router';
-import { syncStudyStorage } from '../studyStorage';
 import { requireAny } from './adminAccountRoutes';
 import { listScoreRules } from './scoreRuleRoutes';
 
@@ -121,10 +120,10 @@ function studyScoresOf(
     db,
     `
     SELECT g.id AS group_id, g.name, g.study_kind, g.planned_sessions, p.period_type, p.end_date,
-           t.leader_id
+           e.member_id AS leader_id
       FROM activity_group g JOIN season_period p ON p.id = g.season_period_id
-      LEFT JOIN study_legacy_group bridge ON bridge.group_id = g.id
-      LEFT JOIN teams t ON t.id = bridge.legacy_team_id
+      LEFT JOIN admin_group_leader l ON l.current_group_id = g.id
+      LEFT JOIN member_enrollment e ON e.id = l.enrollment_id
      WHERE g.activity_season_id = ? AND g.group_type = 'STUDY' AND g.deleted_at IS NULL
      ORDER BY CASE p.period_type WHEN 'VACATION' THEN 0 ELSE 1 END, g.name, g.id
   `,
@@ -309,7 +308,6 @@ function calculate(
   final: boolean,
   today: string = todayKst(),
 ): { rows: SeasonScoreRow[]; not_scored: SeasonNotScored[] } {
-  syncStudyStorage(db);
   const groups = studyScoresOf(db, season, unit, rule, final, today);
   const period = unit === 'VACATION' ? '방학' : unit === 'SEMESTER' ? '학기' : undefined;
   const weeks = queryAll<{ week_no: number; is_void: number; end_date: string }>(

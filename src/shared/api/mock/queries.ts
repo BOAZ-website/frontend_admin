@@ -106,7 +106,7 @@ function toSemesterDto(db: Database, row: SemesterRow): SemesterDto {
 function attendanceKindsOf(db: Database, cohort: number): SemesterAttendanceKind[] {
   const teamGroups = queryAll<{ group_type: 'BASE' | 'ADV' | 'STUDY' }>(
     db,
-    'SELECT DISTINCT group_type FROM teams WHERE semester_cohort = ?',
+    'SELECT group_type FROM all_groups WHERE semester_cohort = ? GROUP BY group_type ORDER BY group_type',
     [cohort],
   ).map((row) => row.group_type);
   const hasEvents =
@@ -298,15 +298,11 @@ interface TeamRow extends Record<string, unknown> {
 
 const TEAM_SELECT = `SELECT t.id, t.group_type, t.cohort, t.track, t.team_name, t.study_name, t.kind, t.period,
                             t.leader_id, u.name AS leader_name, t.schedule, t.description, t.created_at,
-                            ts.semester_cohort, c.semester_label, t.planned_sessions
-                       FROM teams t
-                       JOIN team_semesters ts ON ts.team_id = t.id
-                       LEFT JOIN cohorts c ON c.cohort = ts.semester_cohort
+                            t.semester_cohort, c.semester_label, t.planned_sessions
+                       FROM all_groups t
+                       LEFT JOIN cohorts c ON c.cohort = t.semester_cohort
                        LEFT JOIN member u ON u.id = t.leader_id
                        LEFT JOIN tracks tr ON tr.code = t.track`;
-/** ATT-28로 지운 스터디(activity_group.deleted_at)는 옛 팀 조회에서 뺀다. 뒤에 AND로 잇는다. */
-const LIVE_TEAM = `NOT EXISTS (SELECT 1 FROM study_legacy_group lg JOIN activity_group g ON g.id = lg.group_id
-                                 WHERE lg.legacy_team_id = t.id AND g.deleted_at IS NOT NULL)`;
 
 const toTeamDto = (row: TeamRow): TeamDto => ({
   id: row.id,
@@ -330,7 +326,7 @@ export interface TeamFilter {
   group?: TeamGroup;
   /** 팀이 출결을 진행하는 반기의 기수 번호. */
   semesterCohort?: number;
-  /** teams.cohort(ADV는 회원 기수). */
+  /** 활동 기수(ADV는 회원 기수). */
   cohort?: number;
   period?: StudyPeriod;
   kind?: StudyKind;
@@ -342,14 +338,13 @@ export function listTeams(db: Database, filter: TeamFilter): TeamDto[] {
   return queryAll<TeamRow>(
     db,
     `${TEAM_SELECT}
-      WHERE ${LIVE_TEAM}
-        AND (?1 IS NULL OR t.group_type = ?1)
-        AND (?2 IS NULL OR ts.semester_cohort = ?2)
+      WHERE (?1 IS NULL OR t.group_type = ?1)
+        AND (?2 IS NULL OR t.semester_cohort = ?2)
         AND (?3 IS NULL OR t.period = ?3)
         AND (?4 IS NULL OR t.kind = ?4)
         AND (?5 IS NULL OR t.track = ?5)
         AND (?6 IS NULL OR t.cohort = ?6)
-      ORDER BY CASE t.kind WHEN 'MENTORING' THEN 0 ELSE 1 END, tr.sort_order, t.rowid`,
+      ORDER BY CASE t.kind WHEN 'MENTORING' THEN 0 ELSE 1 END, tr.sort_order, t.sort_no`,
     [
       filter.group ?? null,
       filter.semesterCohort ?? null,
@@ -363,7 +358,7 @@ export function listTeams(db: Database, filter: TeamFilter): TeamDto[] {
 
 /** 팀을 찾는다. group을 주면 그 구분의 팀이 아닐 때도 404로 본다(다른 경로로 접근한 경우). */
 export function findTeam(db: Database, teamId: string, group?: TeamGroup): TeamDto {
-  const row = queryAll<TeamRow>(db, `${TEAM_SELECT} WHERE ${LIVE_TEAM} AND t.id = ?`, [teamId])[0];
+  const row = queryAll<TeamRow>(db, `${TEAM_SELECT} WHERE t.id = ?`, [teamId])[0];
   if (!row || (group && row.group_type !== group)) throw notFound('팀을 찾을 수 없습니다.');
   return toTeamDto(row);
 }
@@ -373,10 +368,10 @@ export function findTeam(db: Database, teamId: string, group?: TeamGroup): TeamD
 export function listMembers(db: Database, teamId: string): MemberDto[] {
   return queryAll<MemberDto & Record<string, unknown>>(
     db,
-    // 이름은 동아리원 명단(member)의 지금 값, 기수·부문은 팀에 넣을 때의 값(member_history)이다.
+    // 이름은 동아리원 명단(member)의 지금 값, 기수·부문은 팀에 넣을 때의 값(member_history)이다. 스터디는 이력이 없어 지금 값을 쓴다.
     `SELECT tm.id, tm.user_id AS userId, u.name AS name,
             COALESCE(m.term, u.term) AS term, COALESCE(m.track, u.track) AS track
-       FROM team_members tm
+       FROM all_group_members tm
        JOIN member u ON u.id = tm.user_id
        LEFT JOIN member_history m ON m.id = tm.member_id
       WHERE tm.team_id = ?
@@ -397,8 +392,81 @@ function countStatuses(records: readonly AttendanceRecordDto[]): StatusCounts {
   return counts;
 }
 
+/** 스터디의 회차별 출결을 주차 출결 모양으로 바꾼다. 공식 기록이 있는 회차만 있고, 기록이 없는 구성원은 미정이다. */
+function loadStudySessions(db: Database, groupId: string): SessionDto[] {
+  const records = queryAll<{
+    round_no: number;
+    member_id: string;
+    sub_type: SubType;
+    status: AttendanceStatus;
+  }>(
+    db,
+    `SELECT r.round_no, m.id AS member_id,
+            CASE s.study_row WHEN 'MENMEN' THEN '멘멘' WHEN 'CHINBA' THEN '친바' ELSE '' END AS sub_type,
+            CASE rec.status WHEN 'PRESENT' THEN 'present' WHEN 'ABSENT_STUDY' THEN 'absent' ELSE 'unmarked' END AS status
+       FROM study_round r
+       JOIN attendance_session s ON s.study_round_id = r.id
+       JOIN all_group_members m ON m.team_id = ?1
+       JOIN member_enrollment e ON e.member_id = m.user_id AND e.activity_season_id = s.activity_season_id
+       LEFT JOIN attendance_record rec ON rec.session_id = s.id AND rec.enrollment_id = e.id
+      WHERE r.group_id = CAST(?1 AS INTEGER)
+      ORDER BY m.sort_order, m.id, sub_type`,
+    [groupId],
+  );
+  return queryAll<{
+    round_no: number;
+    week_num: number;
+    label: string;
+    period: StudyPeriod;
+    week_status: WeekInfo['status'];
+    submitted_at: string | null;
+    photo_url: string | null;
+    pdf_url: string | null;
+  }>(
+    db,
+    // shortcut: 학기 스터디의 n회차는 8 + n번째 주차로 본다. 예전 점수 API를 회차 기준으로 바꾸면 지운다.
+    `SELECT r.round_no, w.week_num, w.label, w.period, COALESCE(sw.status, 'UPCOMING') AS week_status,
+            sub.submitted_at,
+            (SELECT s3_key FROM submission_evidence x
+              WHERE x.submission_id = sub.id AND x.evidence_type = 'PHOTO' AND x.replaced_at IS NULL LIMIT 1) AS photo_url,
+            (SELECT s3_key FROM submission_evidence x
+              WHERE x.submission_id = sub.id AND x.evidence_type = 'PDF' AND x.replaced_at IS NULL LIMIT 1) AS pdf_url
+       FROM study_round r
+       JOIN activity_group g ON g.id = r.group_id
+       JOIN season_period p ON p.id = g.season_period_id
+       JOIN weeks w ON w.week_num = r.round_no + CASE p.period_type WHEN 'SEMESTER' THEN 8 ELSE 0 END
+       LEFT JOIN semester_weeks sw ON sw.cohort = g.activity_season_id AND sw.week_id = w.id
+       LEFT JOIN attendance_submission sub ON sub.group_id = g.id AND sub.round_no = r.round_no AND sub.status = 'CONFIRMED'
+      WHERE r.group_id = CAST(? AS INTEGER)
+      ORDER BY r.round_no`,
+    [groupId],
+  ).map((row) => ({
+    weekNum: row.week_num,
+    weekLabel: row.label,
+    period: row.period,
+    weekStatus: row.week_status,
+    submitted: true,
+    submittedAt: row.submitted_at,
+    photo: row.photo_url ? { url: resolveFileUrl(row.photo_url), name: null, size: null } : null,
+    pdf: row.pdf_url ? { url: resolveFileUrl(row.pdf_url), name: null, size: null } : null,
+    records: records
+      .filter((record) => record.round_no === row.round_no)
+      .map((record) => ({
+        memberId: record.member_id,
+        subType: record.sub_type,
+        status: record.status,
+        memo: null,
+      })),
+  }));
+}
+
 /** 팀의 주차별 출결(제출 상태·사진·PDF·팀원별 기록). weekNum을 주면 그 주차만 돌려준다. */
 export function loadSessions(db: Database, teamId: string, weekNum?: number): SessionDto[] {
+  // 숫자 id는 스터디(activity_group.id)다. teams.id는 모두 글자로 시작한다.
+  if (/^\d+$/.test(teamId))
+    return loadStudySessions(db, teamId).filter(
+      (session) => weekNum === undefined || session.weekNum === weekNum,
+    );
   const records = queryAll<{
     week_id: string;
     member_id: string;

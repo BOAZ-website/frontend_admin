@@ -182,7 +182,7 @@ test('지운 팀은 기록할 때의 이름을 남긴다', async () => {
 
 test('그룹 API로 지운 스터디도 기록할 때의 이름을 남긴다', async () => {
   const { db, call, latest, rowOf } = await setup();
-  const study = studyGroupApi(db, call, 'study_e');
+  const study = studyGroupApi(db, call, 6);
   const [{ name }] = queryAll<{ name: string }>(
     db,
     'SELECT name FROM activity_group WHERE id = ?',

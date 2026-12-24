@@ -15,6 +15,7 @@ import { createRouter } from '../src/shared/api/mock/router';
 import { adminAccountRoutes } from '../src/shared/api/mock/routes/adminAccountRoutes';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
+import { ledGroupsOf, setStudyLeader } from './groupApi';
 
 // 시드의 26-2 반기(학기 2026-08-31 ~ 12-13)가 아직 진행 중이라는 전제로 쓴 시험이라 기준 시각을 고정한다(#228).
 // 고정하지 않으면 학기가 끝난 뒤 실행할 때 맡은 그룹·종료 가능 여부가 바뀌어 실패한다.
@@ -46,11 +47,12 @@ function expectApiError(work: () => unknown, status: number, code?: string) {
 
 /**
  * 운영진이면서 스터디장·ADV 팀장인 경우를 만든다. 시드의 출결 데이터는 건드리지 않고, 이 테스트 DB에서만
- * 고준서가 맡던 그룹(adv_t1·study_d)을 운영지원팀 운영진 전혜린(8번 계정)에게 옮긴다.
+ * 고준서가 맡던 그룹(adv_t1과 5번 스터디)을 운영지원팀 운영진 전혜린(8번 계정)에게 옮긴다.
  * 회원 한 명에 계정은 하나라 운영진에게는 HOST 계정을 따로 두지 않으므로, 고준서의 HOST 계정(host_adv_ana1)은 지운다.
  */
 function makeDualLeader(db: Awaited<ReturnType<typeof setup>>['db']) {
-  execute(db, "UPDATE teams SET leader_id = 70 WHERE id IN ('adv_t1', 'study_d')");
+  execute(db, "UPDATE teams SET leader_id = 70 WHERE id = 'adv_t1'");
+  setStudyLeader(db, 5, 70);
   execute(db, "DELETE FROM admin WHERE username = 'host_adv_ana1'");
 }
 
@@ -641,18 +643,20 @@ test('팀장이 바뀌면 맡은 그룹도 새 팀장의 운영진 계정으로 
     call<AdminAccount[]>('GET', '/api/v1/admin/accounts').find((a) => a.admin_id === accountId)!
       .leadership;
 
-  const leaderAccountOf = (groupId: string) =>
-    db.exec('SELECT admin_id FROM admin_group_leader WHERE group_id = ?', [groupId])[0]?.values;
+  const leaderAccountsOf = (groupId: string) =>
+    queryAll<{ id: number }>(db, 'SELECT id FROM admin')
+      .map((row) => row.id)
+      .filter((id) => ledGroupsOf(db, id).includes(groupId));
 
   makeDualLeader(db);
   execute(db, "UPDATE teams SET leader_id = 22 WHERE id = 'adv_t1'");
   assert.deepEqual(leadershipOf(8), ['STUDY']);
-  assert.deepEqual(leaderAccountOf('adv_t1'), [[4]]);
+  assert.deepEqual(leaderAccountsOf('adv_t1'), [4]);
 
   // 운영진 계정이 없는 회원이 팀장이 되면 그 팀은 어느 계정에도 붙지 않는다.
-  execute(db, "UPDATE teams SET leader_id = 83 WHERE id = 'study_d'");
+  setStudyLeader(db, 5, 83);
   assert.deepEqual(leadershipOf(8), []);
-  assert.equal(leaderAccountOf('study_d'), undefined);
+  assert.deepEqual(leaderAccountsOf('5'), []);
 });
 
 test('현재 반기가 바뀌면 맡은 그룹을 새 현재 반기 팀 기준으로 다시 만든다', async () => {
@@ -716,7 +720,7 @@ test('계정 통합 목록은 운영진 계정과 HOST 계정을 회원 단위�
   const dual = holders.find((holder) => holder.userId === 70)!;
   assert.equal(dual.adminAccount?.team_name, '운영지원팀');
   assert.deepEqual(dual.hostLogins, []);
-  assert.deepEqual(dual.leaderGroups.map((group) => group.teamId).sort(), ['adv_t1', 'study_d']);
+  assert.deepEqual(dual.leaderGroups.map((group) => group.teamId).sort(), ['5', 'adv_t1']);
 
   // HOST 계정만 있는 사람은 운영진 계정이 없다
   const hostOnly = holders.find((holder) => holder.userId === 78)!;

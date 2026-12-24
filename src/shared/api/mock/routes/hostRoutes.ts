@@ -37,7 +37,7 @@ function inProgressTeamIds(db: Database): Set<string> {
 function leaderOfIssuableTeam(db: Database, teamId: string): number {
   const team = queryAll<{ leader_id: number | null }>(
     db,
-    "SELECT leader_id FROM teams WHERE id = ? AND group_type IN ('ADV', 'STUDY')",
+    "SELECT leader_id FROM all_groups WHERE id = ? AND group_type IN ('ADV', 'STUDY')",
     [teamId],
   )[0];
   if (!team) throw notFound('팀을 찾을 수 없습니다.');
@@ -82,7 +82,7 @@ export const hostRoutes: MockRoute[] = [
       if (hasAdminAccount(db, userId)) {
         throw conflict('DUPLICATE_MEMBER_ACCOUNT', '이 팀장은 이미 계정이 있습니다.');
       }
-      // 계정이 생기면 트리거가 이 회원이 팀장인 현재 반기 팀을 맡은 그룹으로 붙인다.
+      // 맡은 그룹은 저장하지 않는다. 이 회원이 팀장인 현재 반기 그룹의 권한이 바로 생긴다.
       const id = insertAdmin(db, {
         member_id: userId,
         username,

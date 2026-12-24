@@ -37,7 +37,7 @@ CREATE TABLE attendance_session (
   )
 );
 CREATE INDEX idx_attendance_session_season_type ON attendance_session(activity_season_id, activity_type);
--- 스터디 회차로 세션을 찾는 조인(studyStorage.ts 출결 옮기기)이 표 전체를 훑지 않게 한다. 없으면 첫 로딩이 1초 넘게 걸린다.
+-- 스터디 회차로 세션을 찾는 조인(출결표, 점수 집계)이 표 전체를 훑지 않게 한다.
 CREATE INDEX idx_attendance_session_study_round ON attendance_session(study_round_id);
 
 CREATE TABLE attendance_record (

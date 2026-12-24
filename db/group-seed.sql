@@ -1,20 +1,7 @@
--- 임시 DB 시드: 출결 그룹(스터디, ADV 팀, BASE 트랙)과 팀원.
+-- 임시 DB 시드: 출결 그룹(ADV 팀, BASE 트랙)과 팀원. 스터디는 study-seed.sql에 있다.
 -- 반기 등록(member_enrollment)은 팀 소속과 반기를 읽어 만들므로 회원 시드가 아니라 이 파일 끝에 둔다.
 
 -- ── teams ──────────────────────────────────────────────
--- 멘멘 스터디: 'A조', 'B조'처럼 조 이름만 쓴다 (kind=MENTORING, 부문 track 필수, 팀원마다 멘멘/친바 두 줄 출결)
-INSERT INTO teams (id, group_type, track, team_name, study_name, leader_id, schedule, period, kind, description, created_at) VALUES
-  ('study_a', 'STUDY', 'ANALYSIS', 'A조', 'A조', 15, '매주 화요일 19:00', '방학', 'MENTORING', '논문 리뷰 및 캐글 경진대회 베이스라인 구축', '2026-08-01'),
-  ('study_m2', 'STUDY', 'VISUALIZATION', 'B조', 'B조', 50, '매주 수요일 20:00', '방학', 'MENTORING', '시각화 논문 리뷰 및 대시보드 프로젝트', '2026-08-01');
-
--- 일반 스터디: '테라폼 스터디'처럼 스터디 이름만 쓴다 (kind=GENERAL)
--- study_c와 ADV 팀 adv_t7의 이름은 그룹 이름 최대 길이(50자, ATT-26)로 둬서 화면이 가장 긴 이름을 어떻게 보이는지 확인한다.
-INSERT INTO teams (id, group_type, track, team_name, study_name, leader_id, schedule, period, kind, description, created_at) VALUES
-  ('study_b', 'STUDY', 'ENGINEERING', '테라폼 스터디', '테라폼 스터디', 74, '매주 목요일 19:30', '방학', 'GENERAL', '테라폼(IaC) 기반 클라우드 인프라 자동화 실습', '2026-08-01'),
-  ('study_c', 'STUDY', 'VISUALIZATION', '태블로 & D3.js 스터디: 인터랙티브 웹 데이터 시각화와 대시보드 설계 실습 및 발표회', '태블로 & D3.js 스터디: 인터랙티브 웹 데이터 시각화와 대시보드 설계 실습 및 발표회', 45, '매주 수요일 20:00', '학기', 'GENERAL', '인터랙티브 웹 데이터 시각화 & 대시보드', '2026-08-01'),
-  ('study_d', 'STUDY', 'ANALYSIS', 'LLM Agent & RAG 스터디', 'LLM Agent & RAG 스터디', 46, '매주 토요일 14:00', '학기', 'GENERAL', 'LangChain & LlamaIndex 기반 프로덕션 RAG', '2026-08-01'),
-  ('study_e', 'STUDY', 'ENGINEERING', '쿠버네티스 스터디', '쿠버네티스 스터디', 74, '매주 금요일 19:00', '방학', 'GENERAL', '컨테이너 오케스트레이션과 쿠버네티스 클러스터 운영 실습', '2026-08-01');
-
 -- ADV 프로젝트 팀 (group_type=ADV). 팀장(leader_id)은 반드시 아래 team_members에 있는 그 팀의 팀원이어야 한다.
 INSERT INTO teams (id, group_type, track, team_name, study_name, leader_id, schedule, period, kind, description, created_at) VALUES
   ('adv_t1', 'ADV', 'ANALYSIS', '분석 1팀', 'LLM Agentic 워크플로우', 46, '매주 화요일 19:00', '방학', 'GENERAL', 'LangGraph 기반 다중 에이전트 협업 시스템 구축', '2026-08-15'),
@@ -29,22 +16,6 @@ INSERT INTO teams (id, group_type, track, team_name, study_name, leader_id, sche
 
 -- ── team_members ───────────────────────────────────────
 INSERT INTO team_members (id, team_id, user_id, sort_order) VALUES
-  ('a1', 'study_a', 15, 0),
-  ('a2', 'study_a', 71, 1),
-  ('a3', 'study_a', 72, 2),
-  ('a4', 'study_a', 73, 3),
-  ('b1', 'study_b', 74, 0),
-  ('b2', 'study_b', 75, 1),
-  ('b3', 'study_b', 76, 2),
-  ('b4', 'study_b', 77, 3),
-  ('c1', 'study_c', 45, 0),
-  ('c2', 'study_c', 78, 1),
-  ('c3', 'study_c', 79, 2),
-  ('c4', 'study_c', 80, 3),
-  ('d1', 'study_d', 46, 0),
-  ('d2', 'study_d', 47, 1),
-  ('d3', 'study_d', 81, 2),
-  ('d4', 'study_d', 82, 3),
   ('adv_1_1', 'adv_t1', 46, 0),
   ('adv_1_2', 'adv_t1', 71, 1),
   ('adv_1_3', 'adv_t1', 83, 2),
@@ -80,35 +51,7 @@ INSERT INTO team_members (id, team_id, user_id, sort_order) VALUES
   ('adv_9_1', 'adv_t9', 95, 0),
   ('adv_9_2', 'adv_t9', 96, 1),
   ('adv_9_3', 'adv_t9', 53, 2),
-  ('adv_9_4', 'adv_t9', 97, 3),
-  ('bj1', 'study_m2', 50, 0),
-  ('bj2', 'study_m2', 51, 1),
-  ('bj3', 'study_m2', 52, 2),
-  ('bj4', 'study_m2', 17, 3),
-  ('e1', 'study_e', 18, 0),
-  ('e2', 'study_e', 53, 1),
-  ('e3', 'study_e', 47, 2),
-  ('e4', 'study_e', 76, 3),
-  -- 강태양은 테라폼 스터디장이면서 쿠버네티스 스터디장도 맡는다(스터디 여러 개를 맡은 예시).
-  ('e5', 'study_e', 74, 4);
-
--- ── 지난 기수(26기) 스터디 아카이브 샘플 ─────────────────────
-INSERT INTO teams (id, group_type, cohort, track, team_name, study_name, leader_id, schedule, period, kind, description, created_at) VALUES
-  ('study_26a', 'STUDY', 26, 'ANALYSIS', 'A조', 'A조', 15, '매주 화요일 19:00', '방학', 'MENTORING', '통계 기반 데이터 분석 논문 리뷰', '2025-07-01'),
-  ('study_26b', 'STUDY', 26, 'ENGINEERING', '데이터 파이프라인 스터디', '데이터 파이프라인 스터디', 18, '매주 목요일 19:30', '학기', 'GENERAL', 'Airflow · Spark 기반 배치 파이프라인 구축', '2025-07-01'),
-  ('study_26c', 'STUDY', 26, 'VISUALIZATION', '태블로 대시보드 스터디', '태블로 대시보드 스터디', 17, '매주 수요일 20:00', '방학', 'GENERAL', 'Tableau 기반 KPI 대시보드 설계', '2025-07-01');
-
-INSERT INTO team_members (id, team_id, user_id, sort_order) VALUES
-  ('y26a1', 'study_26a', 15, 0),
-  ('y26a2', 'study_26a', 6, 1),
-  ('y26a3', 'study_26a', 7, 2),
-  ('y26a4', 'study_26a', 16, 3),
-  ('y26b1', 'study_26b', 18, 0),
-  ('y26b2', 'study_26b', 10, 1),
-  ('y26b3', 'study_26b', 11, 2),
-  ('y26c1', 'study_26c', 17, 0),
-  ('y26c2', 'study_26c', 8, 1),
-  ('y26c3', 'study_26c', 9, 2);
+  ('adv_9_4', 'adv_t9', 97, 3);
 
 -- ── BASE Term: 기수별 트랙 · 트랙원 · 1~8주차 출결 ───────────────────────
 -- BASE 출결 화면(전체 주차·주차별·생성·수정·제출)은 모두 이 데이터를 읽고 쓴다.
@@ -173,6 +116,9 @@ SELECT tm.user_id, ts.semester_cohort,
   JOIN member u ON u.id = tm.user_id
   JOIN cohorts c ON c.cohort = ts.semester_cohort
  WHERE ts.semester_cohort IS NOT NULL;
+-- 스터디에만 속한 26-2 ADV 기수 회원. 아래 자동 등록으로도 들어가지만, 등록 id(47~49번)가 바뀌지 않게 먼저 넣는다.
+INSERT INTO member_enrollment (member_id, activity_season_id, season_role) VALUES
+  (15, 27, 'ADV'), (18, 27, 'ADV'), (17, 27, 'ADV');
 
 -- ── 반기 확정 때의 명단 자동 등록(ATT-82) ─────────────────────
 -- 확정한 반기(진행 예정 DRAFT·진행 ACTIVE)는 BASE 기수의 활동 회원을 BASE로, ADV 기수의 활동 회원을 ADV로 명단에 넣는다.
@@ -182,13 +128,3 @@ INSERT OR IGNORE INTO member_enrollment (member_id, activity_season_id, season_r
 SELECT u.id, s.id, CASE WHEN u.term = s.base_term THEN 'BASE' ELSE 'ADV' END
   FROM activity_season s JOIN member u ON u.term IN (s.base_term, s.adv_term)
  WHERE s.status IN ('DRAFT', 'ACTIVE') AND u.status = 'ACTIVE' AND u.deleted_at IS NULL;
-
--- 스터디 계획 회차 예시. 기간 최소(방학 7, 학기 10) 이상에서 스터디마다 다르게 둔다.
--- 27기 방학 스터디는 모든 회차 확정이 끝난 예시라 7회차 그대로 둔다.
-UPDATE teams SET planned_sessions = CASE id
-    WHEN 'study_c' THEN 16
-    WHEN 'study_d' THEN 12
-    WHEN 'study_26b' THEN 14
-    WHEN 'study_26c' THEN 10
-  END
-WHERE kind = 'GENERAL' AND id IN ('study_c', 'study_d', 'study_26b', 'study_26c');

@@ -304,7 +304,6 @@ function teamRoutesFor(group: TeamApiGroup): MockRoute[] {
           const previousLeaderId = team.leaderId ?? null;
           const isLeaderChange =
             group !== 'BASE' && previousLeaderId !== null && leaderId !== previousLeaderId;
-          // 팀장이 바뀌면 트리거가 이 팀의 리더 연결(admin_group_leader)을 새 팀장 계정으로 바꾼다.
           // 새 팀장에게 계정이 있으면 바로 이 팀 권한이 생기고, 없으면 그룹 계정 관리에서 발급한다.
           execute(db, 'UPDATE teams SET leader_id = ? WHERE id = ?', [leaderId, team.id]);
           // 예전 팀장은 팀원으로 남고, 맡은 그룹이 더 없는 HOST 계정이면 지운다(설계 3.3).

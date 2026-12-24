@@ -324,7 +324,7 @@ export const AUDIT_RULES: readonly AuditRule[] = [
     detail: (r) => {
       const row = queryAll<{ team_name: string; group_type: string }>(
         r.db,
-        'SELECT team_name, group_type FROM teams WHERE id = ?',
+        'SELECT team_name, group_type FROM all_groups WHERE id = ?',
         [String(bodyOf(r).teamId ?? '')],
       )[0];
       return row ? { teamName: row.team_name, group: row.group_type } : {};

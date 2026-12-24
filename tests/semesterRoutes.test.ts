@@ -165,8 +165,10 @@ test('병행 수료: BASE·ADV 등록이 모두 같은 병행 부문이고 두 �
   assert.equal(completedOf(), null);
 
   run(
-    `INSERT OR REPLACE INTO member_enrollment (member_id, activity_season_id, season_role, parallel_track)
-     VALUES (?, 26, 'BASE', 'VISUALIZATION')`,
+    `INSERT INTO member_enrollment (member_id, activity_season_id, season_role, parallel_track)
+     VALUES (?, 26, 'BASE', 'VISUALIZATION')
+     ON CONFLICT (member_id, activity_season_id) DO UPDATE SET
+       season_role = excluded.season_role, parallel_track = excluded.parallel_track`,
     [userId],
   );
   run(

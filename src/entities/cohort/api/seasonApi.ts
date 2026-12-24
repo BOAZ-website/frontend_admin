@@ -315,7 +315,7 @@ export const toRosterEntry = (item: Enrollment): RosterEntryDto => ({
   hasAttendance: item.has_attendance,
   note: item.note,
   groups: item.groups.map((group) => ({
-    groupId: group.group_id,
+    groupId: String(group.group_id),
     name: group.name,
     groupType: group.group_type === 'ADV_TEAM' ? 'ADV' : 'STUDY',
     studyKind: group.study_kind,

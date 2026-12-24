@@ -45,7 +45,6 @@ import { ApiError, type MockRoute } from '../router';
 import { oneOf } from '../validate';
 import { listScoreRules } from './scoreRuleRoutes';
 import { studyGroupScoresByUser } from './seasonScoreRoutes';
-import { studyGroupIdOf } from '../studyStorage';
 
 interface GroupMemberRow extends Record<string, unknown> {
   id: string;
@@ -53,7 +52,7 @@ interface GroupMemberRow extends Record<string, unknown> {
   name: string;
   term: number;
   track: Track;
-  is_mentor: number;
+  season_role: string;
 }
 
 interface MemberInfo {
@@ -103,20 +102,23 @@ export function groupScores(
   const members = queryAll<GroupMemberRow>(
     db,
     `SELECT tm.id, tm.user_id, u.name, COALESCE(m.term, u.term) AS term,
-            COALESCE(m.track, u.track) AS track, tm.is_mentor
-       FROM team_members tm
+            COALESCE(m.track, u.track) AS track, e.season_role
+       FROM all_group_members tm
        JOIN member u ON u.id = tm.user_id
+       JOIN member_enrollment e ON e.member_id = tm.user_id AND e.activity_season_id = ?
        LEFT JOIN member_history m ON m.id = tm.member_id
       WHERE tm.team_id = ?
       ORDER BY tm.sort_order, tm.id`,
-    [team.id],
+    [team.cohort, team.id],
   );
 
-  const storedGroupId = studyGroupIdOf(db, team.id);
-  const storedScores =
-    storedGroupId === undefined
-      ? null
-      : studyGroupScoresByUser(db, team.cohort, storedGroupId, rule, isSeasonFinal);
+  const storedScores = studyGroupScoresByUser(
+    db,
+    team.cohort,
+    Number(team.id),
+    rule,
+    isSeasonFinal,
+  );
 
   return members.map((member) => {
     const statusOf = (round: number, subType: '' | '멘멘' | '친바') =>
@@ -165,7 +167,8 @@ export function groupScores(
         groupId: team.id,
         name: team.teamName,
         study_kind: isMentoring ? 'MENMEN' : 'GENERAL',
-        track: team.track as Track,
+        // 일반 스터디에는 부문이 없어 회원의 부문을 쓴다.
+        track: (team.track || member.track) as Track,
         plannedSessions: planned,
         confirmedRoundCount: stored?.confirmed_round_count ?? sessions.size,
         presentCount: stored?.present_count ?? presentCount,
@@ -178,7 +181,8 @@ export function groupScores(
         chinbaPoints: stored ? stored.chinba_points : chinbaPoints,
         isLeader,
         leaderBonus,
-        isMentor: member.is_mentor === 1,
+        // ERD에는 멘토 표시가 없다. 멘멘 조에서 BASE가 아닌 구성원을 멘토로 본다.
+        isMentor: isMentoring && member.season_role !== 'BASE',
         rounds,
         totalScore:
           (points ?? 0) +

@@ -30,6 +30,14 @@ const TABLES = [
   'team_members',
   'admin',
   'admin_group_leader',
+  'activity_group',
+  'group_membership',
+  'study_round',
+  'attendance_session',
+  'attendance_record',
+  'attendance_submission',
+  'submission_item',
+  'submission_evidence',
   'attendance_sessions',
   'attendance_records',
   'recruitment',
@@ -47,10 +55,12 @@ const TABLES = [
 // index는 users.id가 정수 기본 키가 되어 자동 색인 하나가 빠지고(#294), 회원을 users와 member로 나누며
 // users(provider, provider_id)와 member.source_user_id의 UNIQUE 색인 두 개가 늘어난 수다(#370). table은 member 하나가 늘었다.
 // 서류 평가를 임시 DB로 옮기며 applicant_eval 표 하나와 지원서, 평가의 UNIQUE 자동 색인 둘이 늘었다(#378).
+// 스터디를 ERD 표에만 두며 study_legacy_group(표 하나, 자동 색인 둘)이 빠지고 admin_group_leader의 색인이 하나 늘었다.
+// 그룹장을 맞추던 트리거 넷이 빠졌다. 뷰는 스터디 종류별 둘이 빠지고 두 그룹 표를 합쳐 읽는 둘이 늘어 수가 같다(#390).
 const EXPECTED_OBJECTS = [
-  ['index', 71],
-  ['table', 47],
-  ['trigger', 9],
+  ['index', 70],
+  ['table', 46],
+  ['trigger', 5],
   ['view', 5],
 ];
 const EXPECTED_SEED = {
@@ -62,12 +72,23 @@ const EXPECTED_SEED = {
   member_history: 79,
   member_enrollment: 86,
   score_rules: 2,
-  teams: 24,
-  team_members: 97,
+  // 스터디 9개와 구성원 35명이 activity_group, group_membership으로 옮겨 갔다(#390).
+  teams: 15,
+  team_members: 62,
   admin: 45,
-  admin_group_leader: 10,
-  attendance_sessions: 192,
-  attendance_records: 936,
+  // 계정과 상관없이 스터디마다 현재 그룹장 한 명이다. ADV 팀장은 teams.leader_id에만 있다(#390).
+  admin_group_leader: 9,
+  activity_group: 9,
+  group_membership: 35,
+  study_round: 25,
+  attendance_session: 37,
+  attendance_record: 131,
+  attendance_submission: 0,
+  submission_item: 0,
+  submission_evidence: 0,
+  // 스터디 출결이 위 회차 표로 옮겨 가고 ADV, BASE만 남았다(#390).
+  attendance_sessions: 120,
+  attendance_records: 496,
   recruitment: 3,
   application_question: 15,
   applicants: 6,
@@ -88,12 +109,18 @@ const EXPECTED_DEV = {
   member_history: 173,
   member_enrollment: 252,
   score_rules: 4,
-  teams: 57,
-  team_members: 240,
+  teams: 19,
+  team_members: 75,
   admin: 46,
-  admin_group_leader: 23,
-  attendance_sessions: 376,
-  attendance_records: 2293,
+  admin_group_leader: 38,
+  activity_group: 38,
+  group_membership: 165,
+  study_round: 227,
+  attendance_session: 360,
+  attendance_record: 1603,
+  attendance_submission: 227,
+  submission_item: 1603,
+  submission_evidence: 341,
 };
 const EXPECTED_DEV_RULE_SETS = [
   [25, 4],

@@ -103,31 +103,32 @@ INSERT INTO member (id, name, term, track) VALUES
   (9101, '시험팀장', 26, 'ANALYSIS'), (9102, '시험미이수', 26, 'ANALYSIS'),
   (9103, '시험멘토', 25, 'ANALYSIS'), (9104, '시험미배정', 26, 'ANALYSIS'),
   (9105, '시험진행', 27, 'ANALYSIS');
-INSERT INTO member_enrollment (member_id, activity_season_id, season_role) VALUES (9104, 26, 'BASE');
-INSERT INTO teams (id, group_type, cohort, semester_cohort, track, team_name, study_name, leader_id, period, kind, planned_sessions, created_at) VALUES
-  ('t_gen', 'STUDY', 26, 26, 'ANALYSIS', '시험 일반', '시험 일반', 9101, '방학', 'GENERAL', 10, '2026-01-01'),
-  ('t_men', 'STUDY', 26, 26, 'ANALYSIS', '시험 멘멘', '시험 멘멘', NULL, '방학', 'MENTORING', 7, '2026-01-01'),
-  ('t_live_gen', 'STUDY', 27, 27, 'ANALYSIS', '시험 진행', '시험 진행', NULL, '방학', 'GENERAL', 7, '2026-07-01');
-INSERT INTO team_members (id, team_id, user_id, sort_order, is_mentor) VALUES
-  ('tm_lead', 't_gen', 9101, 0, 0), ('tm_fail', 't_gen', 9102, 1, 0),
-  ('tm_mentor', 't_men', 9103, 0, 1), ('tm_live', 't_live_gen', 9105, 0, 0);
+INSERT INTO member_enrollment (id, member_id, activity_season_id, season_role) VALUES
+  (9101, 9101, 26, 'BASE'), (9102, 9102, 26, 'BASE'), (9103, 9103, 26, 'ADV'), (9104, 9104, 26, 'BASE'),
+  (9105, 9105, 27, 'BASE');
+INSERT INTO activity_group (id, activity_season_id, season_period_id, group_type, study_kind, name, track, planned_sessions) VALUES
+  (901, 26, 1, 'STUDY', 'GENERAL', '시험 일반', NULL, 10),
+  (902, 26, 1, 'STUDY', 'MENMEN', '시험 멘멘', 'ANALYSIS', 7),
+  (903, 27, 11, 'STUDY', 'GENERAL', '시험 진행', NULL, 7);
+INSERT INTO group_membership (group_id, enrollment_id) VALUES (901, 9101), (901, 9102), (902, 9103), (903, 9105);
+INSERT INTO admin_group_leader (group_id, enrollment_id, activity_season_id) VALUES (901, 9101, 26);
 WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 8)
-INSERT INTO attendance_sessions (team_id, week_id) SELECT 't_gen', 'w' || i FROM n;
-WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 7)
-INSERT INTO attendance_sessions (team_id, week_id) SELECT 't_men', 'w' || i FROM n;
-INSERT INTO attendance_sessions (team_id, week_id) VALUES ('t_live_gen', 'w5');
--- 팀장: 8회 중 7회 출석(계획 10회의 70%), 미이수: 6회 출석
-WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 8)
-INSERT INTO attendance_records (team_id, week_id, member_id, status)
-SELECT 't_gen', 'w' || i, 'tm_lead', CASE WHEN i <= 7 THEN 'present' ELSE 'absent' END FROM n
-UNION ALL
-SELECT 't_gen', 'w' || i, 'tm_fail', CASE WHEN i <= 6 THEN 'present' ELSE 'absent' END FROM n;
--- 멘토: 멘멘 7회 모두 출석, 친바 3회 출석
-WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 7)
-INSERT INTO attendance_records (team_id, week_id, member_id, sub_type, status)
-SELECT 't_men', 'w' || i, 'tm_mentor', '멘멘', 'present' FROM n
-UNION ALL
-SELECT 't_men', 'w' || i, 'tm_mentor', '친바', CASE WHEN i <= 3 THEN 'present' ELSE 'absent' END FROM n;
+INSERT INTO study_round (group_id, round_no, held_on)
+SELECT g.id, n.i, date(p.start_date, '+' || ((n.i - 1) * 7) || ' days')
+  FROM n JOIN activity_group g ON (g.id = 901) OR (g.id = 902 AND n.i <= 7)
+  JOIN season_period p ON p.id = g.season_period_id;
+INSERT INTO attendance_session (activity_season_id, activity_type, study_round_id, study_row)
+SELECT 26, 'STUDY', id, 'GENERAL' FROM study_round WHERE group_id = 901
+UNION ALL SELECT 26, 'STUDY', id, 'MENMEN' FROM study_round WHERE group_id = 902
+UNION ALL SELECT 26, 'STUDY', id, 'CHINBA' FROM study_round WHERE group_id = 902;
+-- 팀장(9101): 8회 중 7회 출석(계획 10회의 70%), 미이수(9102): 6회 출석. 멘토(9103): 멘멘 7회 모두 출석, 친바 3회 출석
+INSERT INTO attendance_record (session_id, enrollment_id, status, source)
+SELECT s.id, m.enrollment_id,
+       CASE WHEN r.round_no <= CASE WHEN m.enrollment_id = 9101 THEN 7 WHEN m.enrollment_id = 9102 THEN 6
+                                    WHEN s.study_row = 'CHINBA' THEN 3 ELSE 7 END
+            THEN 'PRESENT' ELSE 'ABSENT_STUDY' END, 'DIRECT'
+  FROM attendance_session s JOIN study_round r ON r.id = s.study_round_id
+  JOIN group_membership m ON m.group_id = r.group_id WHERE r.group_id IN (901, 902);
 `;
 
 async function dispatch(path: string, extraSql = ''): Promise<StudyScoreSummaryResponse> {

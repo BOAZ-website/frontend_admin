@@ -1,5 +1,5 @@
 /**
- * 스터디·ADV 팀, 팀원, 주차별 출결을 임시 DB(SQLite)에서 읽고 쓰는 저장소 계층.
+ * ADV 팀과 BASE 트랙, 팀원, 주차별 출결을 임시 DB(SQLite)에서 읽고 쓰는 저장소 계층.
  * 화면은 DB를 직접 다루지 않고 이 함수들로만 조회·저장한다. 백엔드가 붙으면 이 파일만 API 호출로 바꾸면 된다.
  */
 import type { Database } from 'sql.js';
@@ -19,7 +19,6 @@ import type { Member, StudyTeamInfo } from '../model/types';
 
 export interface TeamDbState {
   users: UserProfile[];
-  studyTeams: StudyTeamInfo[];
   advTeams: StudyTeamInfo[];
   /** BASE Term 트랙(기수마다 분석·시각화·엔지니어링). 트랙원과 출결은 members·attendance에 함께 담긴다. */
   baseTeams: StudyTeamInfo[];
@@ -35,7 +34,7 @@ export interface TeamDbState {
   weekDates: CohortWeekDates;
 }
 
-type GroupType = 'STUDY' | 'ADV' | 'BASE';
+type GroupType = 'ADV' | 'BASE';
 
 interface TeamRow extends Record<string, unknown> {
   id: string;
@@ -57,7 +56,7 @@ interface TeamRow extends Record<string, unknown> {
 
 export function loadTeamState(
   db: Database,
-): Pick<TeamDbState, 'studyTeams' | 'advTeams' | 'baseTeams' | 'members' | 'attendance'> {
+): Pick<TeamDbState, 'advTeams' | 'baseTeams' | 'members' | 'attendance'> {
   const teamRows = queryAll<TeamRow>(
     db,
     `SELECT t.*, u.name AS leader_name
@@ -113,7 +112,6 @@ export function loadTeamState(
   });
 
   return {
-    studyTeams: teamRows.filter((row) => row.group_type === 'STUDY').map(toInfo),
     advTeams: teamRows.filter((row) => row.group_type === 'ADV').map(toInfo),
     baseTeams: teamRows.filter((row) => row.group_type === 'BASE').map(toInfo),
     members,

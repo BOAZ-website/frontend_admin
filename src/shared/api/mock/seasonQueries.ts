@@ -414,11 +414,12 @@ export function enrollmentsOf(
                   AND EXISTS (${PARALLEL_DONE_SQL('BASE')})
                   AND EXISTS (${PARALLEL_DONE_SQL('ADV')}) THEN 1
                  ELSE 0 END AS is_parallel_completed,
-            EXISTS (SELECT 1 FROM attendance_records r
-                      JOIN team_members tm ON tm.id = r.member_id
-                      JOIN teams t ON t.id = r.team_id
-                     WHERE t.semester_cohort = e.activity_season_id AND tm.user_id = e.member_id
-                       AND r.status <> 'unmarked') AS has_attendance
+            (EXISTS (SELECT 1 FROM attendance_records r
+                       JOIN team_members tm ON tm.id = r.member_id
+                       JOIN teams t ON t.id = r.team_id
+                      WHERE t.semester_cohort = e.activity_season_id AND tm.user_id = e.member_id
+                        AND r.status <> 'unmarked')
+             OR EXISTS (SELECT 1 FROM attendance_record sr WHERE sr.enrollment_id = e.id)) AS has_attendance
        FROM member_enrollment e JOIN member u ON u.id = e.member_id
       WHERE ${where.join(' AND ')}
       ORDER BY ${ROLE_ORDER_SQL}, u.term DESC, u.name`,
@@ -433,7 +434,7 @@ export function enrollmentsOf(
   }>(
     db,
     `SELECT tm.user_id, t.id AS group_id, t.study_name AS name, t.group_type, t.kind
-       FROM team_members tm JOIN teams t ON t.id = tm.team_id
+       FROM all_group_members tm JOIN all_groups t ON t.id = tm.team_id
       WHERE t.semester_cohort = ? AND t.group_type IN ('ADV', 'STUDY')
       ORDER BY t.group_type, t.study_name`,
     [seasonId],
@@ -456,7 +457,7 @@ export function enrollmentsOf(
     groups: groups
       .filter((group) => group.user_id === row.member_id)
       .map((group) => ({
-        group_id: group.group_id,
+        group_id: group.group_type === 'STUDY' ? Number(group.group_id) : group.group_id,
         name: group.name,
         group_type: group.group_type === 'ADV' ? 'ADV_TEAM' : 'STUDY',
         study_kind:

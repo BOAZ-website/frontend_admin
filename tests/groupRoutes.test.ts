@@ -6,7 +6,6 @@ import initSqlJs from 'sql.js';
 import { listSelectableSemesterUsers } from '../src/entities/user/api/usersRepository';
 import { ApiError } from '../src/shared/api/apiError';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
-import { legacyStudyTeamIdOf } from '../src/shared/api/mock/studyStorage';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
@@ -61,7 +60,7 @@ async function setup() {
       db,
       `SELECT e.id, e.member_id FROM member_enrollment e
         WHERE e.activity_season_id = ? AND e.deleted_at IS NULL
-          AND e.member_id NOT IN (SELECT tm.user_id FROM team_members tm JOIN teams t ON t.id = tm.team_id
+          AND e.member_id NOT IN (SELECT tm.user_id FROM all_group_members tm JOIN all_groups t ON t.id = tm.team_id
                                    WHERE t.semester_cohort = ? AND t.kind = 'MENTORING')
         ORDER BY e.id`,
       [SEASON, SEASON],
@@ -299,10 +298,7 @@ test('학기 계획 횟수 정정은 공통 주차 대신 그룹 회차 번호�
   const list = call('GET', '/api/v1/study-teams?semester=all') as {
     teams: { id: string; plannedSessions?: number }[];
   };
-  assert.equal(
-    list.teams.find((team) => team.id === legacyStudyTeamIdOf(db, study.id))?.plannedSessions,
-    10,
-  );
+  assert.equal(list.teams.find((team) => team.id === String(study.id))?.plannedSessions, 10);
 });
 
 test('권한이 없으면 그룹 변경은 403', async () => {
@@ -591,4 +587,37 @@ test('ATT-31: 탈퇴한 회원은 그룹장으로 지정할 수 없다(409 MEMBE
   );
   const detail = call('GET', `${BASE}/groups/${study.id}`) as { data: Detail };
   assert.equal(detail.data.leader?.member_id, study.leader?.member_id);
+});
+
+test('그룹장 이력: 바꾸거나 지우면 행을 남기고 revoked_at을 채우며, 현재 그룹장은 한 명이다', async () => {
+  const { db, data, createStudy } = await setup();
+  const study = createStudy();
+  const history = () =>
+    queryAll<{ enrollment_id: number; current: number }>(
+      db,
+      'SELECT enrollment_id, revoked_at IS NULL AS current FROM admin_group_leader WHERE group_id = ? ORDER BY id',
+      [study.id],
+    );
+  const [first, second] = queryAll<{ enrollment_id: number }>(
+    db,
+    'SELECT enrollment_id FROM group_membership WHERE group_id = ? ORDER BY id',
+    [study.id],
+  ).map((row) => row.enrollment_id);
+  const [leader] = history();
+  const next = leader.enrollment_id === first ? second : first;
+
+  const changed = data<Detail>('PUT', `${BASE}/groups/${study.id}/leader`, {
+    enrollment_id: next,
+    version: study.version,
+  });
+  assert.deepEqual(history(), [
+    { enrollment_id: leader.enrollment_id, current: 0 },
+    { enrollment_id: next, current: 1 },
+  ]);
+
+  data('DELETE', `${BASE}/groups/${study.id}`, { version: changed.version });
+  assert.deepEqual(
+    history().map((row) => row.current),
+    [0, 0],
+  );
 });

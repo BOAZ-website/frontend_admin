@@ -21,7 +21,7 @@ import { devSeedSql, schemaSql as schema, seedSql as seed } from './dbSql';
 
 // 유저 DB + 행사 DB(앱과 같은 순서로 함께 올린다)
 
-/** 시드(db/attendance-seed.sql)가 멘멘 스터디 출결에 붙여 둔 샘플 PDF 경로. */
+/** 개발용 시드(db/study-seed-dev.sql)가 멘멘 스터디 제출에 붙여 둔 샘플 PDF 경로. */
 const SAMPLE_MENTORING_PDF_PATH = 'files/study/sample-mentoring-report.pdf';
 
 /** 현재 반기의 주차 목록(반기별 상태는 semester_weeks에 있다). */
@@ -32,15 +32,15 @@ async function freshDb(): Promise<Database> {
   return createDatabase(SQL, schema, seed);
 }
 
-/** 화면이 스터디를 만들 때와 같은 순서로 팀 → 팀원 → 출결을 저장한다. */
-function createStudy(
+/** 팀 → 팀원 → 출결 순서로 저장한다. 스터디는 이 저장소에 없어(activity_group) ADV 팀으로 확인한다. */
+function createTeam(
   db: Database,
   input: Parameters<typeof createStudyRecords>[0],
 ): ReturnType<typeof createStudyRecords> {
   const before = loadTeamState(db);
   const created = createStudyRecords(input);
   inTransaction(db, () => {
-    persistTeams(db, before.studyTeams, [...before.studyTeams, created.team], 'STUDY');
+    persistTeams(db, before.advTeams, [...before.advTeams, created.team], 'ADV');
     persistMembers(db, before.members, { ...before.members, [created.team.id]: created.members });
     persistAttendance(db, before.attendance, { ...before.attendance, ...created.attendance });
   });
@@ -104,9 +104,9 @@ test('팀장 id 없이 이름만 있으면 최근 기수의 동명이인은 잇�
             (9005, '동명팀장', 27, 'ANALYSIS'), (9006, '동명팀장', 27, 'ENGINEERING')`);
   const saveLeaderByName = () => {
     const before = loadTeamState(db);
-    const [team] = before.studyTeams;
+    const [team] = before.advTeams;
     const renamed = { ...team, leaderId: undefined, leaderName: '동명팀장' };
-    persistTeams(db, before.studyTeams, [renamed, ...before.studyTeams.slice(1)], 'STUDY');
+    persistTeams(db, before.advTeams, [renamed, ...before.advTeams.slice(1)], 'ADV');
     return queryAll<{ leader_id: number | null }>(db, 'SELECT leader_id FROM teams WHERE id = ?', [
       team.id,
     ])[0].leader_id;
@@ -148,7 +148,7 @@ test('부문은 tracks 테이블의 백엔드 코드만 쓸 수 있고, FE 부�
     ),
     [...TRACKS],
   );
-  assert.throws(() => db.run("UPDATE teams SET track = '기획' WHERE id = 'study_a'"));
+  assert.throws(() => db.run("UPDATE teams SET track = '기획' WHERE id = 'adv_t1'"));
   assert.throws(() => db.run("UPDATE member SET track = '기획' WHERE id = 15"));
 });
 
@@ -156,40 +156,71 @@ test('저장소가 팀·팀원·출결을 팀 id 기준으로 읽어 온다', as
   const db = await freshDb();
   const state = loadTeamState(db);
 
-  // 현재 기수(27기) 6개 + 지난 기수(26기) 3개
-  assert.equal(state.studyTeams.length, 9);
-  assert.equal(state.studyTeams.filter((t) => t.cohort === 27).length, 6);
-  assert.equal(state.studyTeams.filter((t) => t.cohort === 26).length, 3);
   assert.equal(state.advTeams.length, 9);
-  const teamA = state.studyTeams.find((t) => t.id === 'study_a');
-  assert.equal(teamA?.teamName, 'A조');
-  assert.equal(teamA?.studyKind, 'MENTORING');
-  assert.equal(teamA?.track, 'ANALYSIS');
-  assert.equal(teamA?.leaderId, 15);
-  assert.equal(teamA?.leaderName, '남민서');
-  assert.equal(listUsers(db).find((user) => user.id === teamA?.leaderId)?.term, 26);
+  const team1 = state.advTeams.find((t) => t.id === 'adv_t1');
+  assert.equal(team1?.teamName, '분석 1팀');
+  assert.equal(team1?.studyKind, 'GENERAL');
+  assert.equal(team1?.track, 'ANALYSIS');
+  assert.equal(team1?.leaderId, 46);
+  assert.equal(team1?.leaderName, '고준서');
+  assert.equal(listUsers(db).find((user) => user.id === team1?.leaderId)?.term, 27);
   // 모든 팀이 부문을 가진다
   assert.ok(
-    [...state.studyTeams, ...state.advTeams].every((t) =>
+    state.advTeams.every((t) =>
       ['ANALYSIS', 'VISUALIZATION', 'ENGINEERING'].includes(t.track ?? ''),
     ),
   );
 
-  assert.equal(state.members['study_a'].length, 4);
-  assert.equal(state.members['study_a'][0].year, '26');
+  assert.equal(state.members['adv_t1'].length, 4);
+  assert.equal(state.members['adv_t1'][0].year, '27');
 
-  const week1 = state.attendance['w1|study|study_a'];
+  const week1 = state.attendance['w1|study|adv_t1'];
   assert.equal(week1.submitted, true);
-  assert.match(week1.photoUrl ?? '', /images\/study\/sample-study-photo\.jpg$/);
-  assert.ok('a1:멘멘' in week1.statuses && 'a1:친바' in week1.statuses);
+  assert.match(week1.photoUrl ?? '', /images\/.+\.jpg$/);
+  assert.ok('adv_1_1' in week1.statuses);
 });
 
-test('스터디를 만들면 팀·팀원·전 주차 출결이 DB에 저장되고 다시 읽힌다', async () => {
+test('스터디는 옛 표에 없고, 시드의 그룹과 구성원이 ERD 표에 그대로 있다', async () => {
   const db = await freshDb();
-  const { team, members } = createStudy(db, {
-    id: 'study_new',
-    name: '새 스터디',
-    studyKind: 'MENTORING',
+  // 현재 기수(27기) 6개 + 지난 기수(26기) 3개
+  assert.deepEqual(
+    queryAll(
+      db,
+      `SELECT activity_season_id AS season, COUNT(*) AS n FROM activity_group GROUP BY 1 ORDER BY 1`,
+    ),
+    [
+      { season: 26, n: 3 },
+      { season: 27, n: 6 },
+    ],
+  );
+  assert.deepEqual(
+    queryAll(
+      db,
+      `SELECT g.name, g.study_kind, g.track, u.id, u.name AS leader, u.term FROM activity_group g
+         JOIN admin_group_leader l ON l.current_group_id = g.id
+         JOIN member_enrollment e ON e.id = l.enrollment_id JOIN member u ON u.id = e.member_id
+        WHERE g.id = 1`,
+    ),
+    [{ name: 'A조', study_kind: 'MENMEN', track: 'ANALYSIS', id: 15, leader: '남민서', term: 26 }],
+  );
+  assert.equal(queryAll(db, 'SELECT id FROM group_membership WHERE group_id = 1').length, 4);
+  // 멘멘은 회차마다 멘멘, 친바 두 줄이다.
+  assert.deepEqual(
+    queryAll(
+      db,
+      `SELECT s.study_row FROM attendance_session s JOIN study_round r ON r.id = s.study_round_id
+        WHERE r.group_id = 1 AND r.round_no = 1 ORDER BY s.id`,
+    ),
+    [{ study_row: 'MENMEN' }, { study_row: 'CHINBA' }],
+  );
+});
+
+test('팀을 만들면 팀·팀원·전 주차 출결이 DB에 저장되고 다시 읽힌다', async () => {
+  const db = await freshDb();
+  const { team, members } = createTeam(db, {
+    id: 'adv_new',
+    name: '새 팀',
+    studyKind: 'GENERAL',
     track: 'ANALYSIS',
     isVacation: true,
     cohort: 27,
@@ -198,12 +229,9 @@ test('스터디를 만들면 팀·팀원·전 주차 출결이 DB에 저장되�
   });
 
   const after = loadTeamState(db);
-  assert.equal(after.studyTeams.length, 10);
+  assert.equal(after.advTeams.length, 10);
   assert.equal(after.members[team.id].length, 2);
-  assert.equal(
-    after.attendance[`w8|study|${team.id}`].statuses[`${members[0].id}:멘멘`],
-    'unmarked',
-  );
+  assert.equal(after.attendance[`w8|study|${team.id}`].statuses[members[0].id], 'unmarked');
   assert.equal(after.attendance[`w9|study|${team.id}`], undefined);
 });
 
@@ -211,7 +239,7 @@ test('팀과 팀원 저장 뒤 오류가 나면 팀 생성 전체를 되돌린�
   const db = await freshDb();
   const before = loadTeamState(db);
   const created = createStudyRecords({
-    id: 'study_rollback',
+    id: 'adv_rollback',
     name: '롤백 테스트',
     studyKind: 'GENERAL',
     track: 'ANALYSIS',
@@ -223,7 +251,7 @@ test('팀과 팀원 저장 뒤 오류가 나면 팀 생성 전체를 되돌린�
   assert.throws(
     () =>
       inTransaction(db, () => {
-        persistTeams(db, before.studyTeams, [...before.studyTeams, created.team], 'STUDY');
+        persistTeams(db, before.advTeams, [...before.advTeams, created.team], 'ADV');
         persistMembers(db, before.members, {
           ...before.members,
           [created.team.id]: created.members,
@@ -235,42 +263,39 @@ test('팀과 팀원 저장 뒤 오류가 나면 팀 생성 전체를 되돌린�
   assert.equal(queryAll(db, 'SELECT id FROM teams WHERE id = ?', [created.team.id]).length, 0);
 });
 
-test('부문이 다르면 같은 이름의 스터디를 만들 수 있고, 두 스터디의 출결은 서로 섞이지 않는다', async () => {
+test('부문이 다르면 같은 이름의 팀을 만들 수 있고, 두 팀의 출결은 서로 섞이지 않는다', async () => {
   const db = await freshDb();
   const users = listUsers(db);
-  const analysis = createStudy(db, {
-    id: 'study_tf_a',
-    name: '테라폼 스터디', // 시드의 엔지니어링 '테라폼 스터디'와 같은 이름
+  const twin = createTeam(db, {
+    id: 'adv_twin',
+    name: '분석 1팀', // 시드의 분석 '분석 1팀'과 같은 이름
     studyKind: 'GENERAL',
-    track: 'ANALYSIS',
+    track: 'VISUALIZATION',
     isVacation: true,
-    cohort: 27,
+    cohort: 26,
     leaderName: null,
     members: users.slice(0, 2),
   });
-  assert.equal(
-    loadTeamState(db).studyTeams.filter((t) => t.teamName === '테라폼 스터디').length,
-    2,
-  );
+  assert.equal(loadTeamState(db).advTeams.filter((t) => t.teamName === '분석 1팀').length, 2);
 
-  // 같은 이름의 두 팀 중 분석 쪽에만 출결을 입력한다.
+  // 같은 이름의 두 팀 중 시각화 쪽에만 출결을 입력한다.
   const state = loadTeamState(db);
   persistAttendance(
     db,
     state.attendance,
     applyAttendanceChange(state.attendance, {
-      teamId: 'study_tf_a',
+      teamId: 'adv_twin',
       weekNum: 1,
-      memberKey: analysis.members[0].id,
+      memberKey: twin.members[0].id,
       status: 'present',
     }),
   );
 
   const after = loadTeamState(db);
-  assert.equal(after.attendance['w1|study|study_tf_a'].statuses[analysis.members[0].id], 'present');
+  assert.equal(after.attendance['w1|study|adv_twin'].statuses[twin.members[0].id], 'present');
   assert.equal(
-    after.attendance['w1|study|study_b'].statuses.b1,
-    state.attendance['w1|study|study_b'].statuses.b1,
+    after.attendance['w1|study|adv_t1'].statuses.adv_1_1,
+    state.attendance['w1|study|adv_t1'].statuses.adv_1_1,
   );
 });
 
@@ -278,20 +303,20 @@ test('같은 부문 안에서는 이름이 겹치면 DB가 거부하고, 실패�
   const db = await freshDb();
   const before = loadTeamState(db);
   const { team } = createStudyRecords({
-    id: 'study_dup',
-    name: '테라폼 스터디',
+    id: 'adv_dup',
+    name: '분석 1팀',
     studyKind: 'GENERAL',
-    track: 'ENGINEERING', // 시드의 '테라폼 스터디'와 같은 부문
+    track: 'ANALYSIS', // 시드의 '분석 1팀'과 같은 부문
     isVacation: true,
-    cohort: 27,
+    cohort: 26,
     leaderName: null,
     members: [],
   });
   assert.throws(
-    () => persistTeams(db, before.studyTeams, [...before.studyTeams, team], 'STUDY'),
+    () => persistTeams(db, before.advTeams, [...before.advTeams, team], 'ADV'),
     /UNIQUE constraint failed: teams\.cohort, teams\.track, teams\.team_name/,
   );
-  assert.equal(loadTeamState(db).studyTeams.length, before.studyTeams.length);
+  assert.equal(loadTeamState(db).advTeams.length, before.advTeams.length);
 });
 
 test('출결 입력은 DB에 반영되고, 조회는 같은 DB에서 바뀐 값을 읽는다', async () => {
@@ -301,20 +326,20 @@ test('출결 입력은 DB에 반영되고, 조회는 같은 DB에서 바뀐 값�
     db,
     before.attendance,
     applyAttendanceChange(before.attendance, {
-      teamId: 'study_b',
+      teamId: 'adv_t1',
       weekNum: 3,
-      memberKey: 'b1',
+      memberKey: 'adv_1_1',
       status: 'late',
       memo: '교통 정체',
     }),
   );
 
   const after = loadTeamState(db);
-  assert.equal(after.attendance['w3|study|study_b'].statuses.b1, 'late');
-  assert.equal(after.attendance['w3|study|study_b'].memos?.b1, '교통 정체');
+  assert.equal(after.attendance['w3|study|adv_t1'].statuses.adv_1_1, 'late');
+  assert.equal(after.attendance['w3|study|adv_t1'].memos?.adv_1_1, '교통 정체');
   assert.equal(
-    after.attendance['w3|study|study_c'].statuses.c1,
-    before.attendance['w3|study|study_c'].statuses.c1,
+    after.attendance['w3|study|adv_t2'].statuses.adv_2_1,
+    before.attendance['w3|study|adv_t2'].statuses.adv_2_1,
   );
 });
 
@@ -323,24 +348,24 @@ test('명단에서 뺀 팀원의 출결 기록은 함께 사라지고 저장 시
   const before = loadTeamState(db);
   persistMembers(db, before.members, {
     ...before.members,
-    study_b: before.members['study_b'].filter((m) => m.id !== 'b2'),
+    adv_t1: before.members['adv_t1'].filter((m) => m.id !== 'adv_1_2'),
   });
 
   persistAttendance(
     db,
     before.attendance,
     applyAttendanceChange(before.attendance, {
-      teamId: 'study_b',
+      teamId: 'adv_t1',
       weekNum: 1,
-      memberKey: 'b1',
+      memberKey: 'adv_1_1',
       status: 'absent',
     }),
   );
 
   const after = loadTeamState(db);
-  assert.equal(after.members['study_b'].length, 3);
-  assert.equal('b2' in after.attendance['w1|study|study_b'].statuses, false);
-  assert.equal(after.attendance['w1|study|study_b'].statuses.b1, 'absent');
+  assert.equal(after.members['adv_t1'].length, 3);
+  assert.equal('adv_1_2' in after.attendance['w1|study|adv_t1'].statuses, false);
+  assert.equal(after.attendance['w1|study|adv_t1'].statuses.adv_1_1, 'absent');
 });
 
 test('DB에 없는 이름의 팀원을 추가하면 member에도 함께 등록된다', async () => {
@@ -348,23 +373,23 @@ test('DB에 없는 이름의 팀원을 추가하면 member에도 함께 등록�
   const before = loadTeamState(db);
   persistMembers(db, before.members, {
     ...before.members,
-    study_b: [
-      ...before.members['study_b'],
-      { id: 'b_new', name: '신규회원', year: '29', track: 'ANALYSIS' },
+    adv_t1: [
+      ...before.members['adv_t1'],
+      { id: 'adv_1_new', name: '신규회원', year: '29', track: 'ANALYSIS' },
     ],
   });
 
   assert.ok(listUsers(db).some((u) => u.name === '신규회원' && u.term === 29));
-  assert.equal(loadTeamState(db).members['study_b'].length, 5);
+  assert.equal(loadTeamState(db).members['adv_t1'].length, 5);
 });
 
 test('사진을 바꾸면 images에 새 경로가 쌓이고 팀을 지우면 하위 데이터가 함께 지워진다', async () => {
   const db = await freshDb();
   const before = loadTeamState(db);
-  const record = before.attendance['w4|study|study_a'];
+  const record = before.attendance['w4|study|adv_t1'];
   persistAttendance(db, before.attendance, {
     ...before.attendance,
-    'w4|study|study_a': {
+    'w4|study|adv_t1': {
       ...record,
       photoUrl: 'blob:http://localhost/abc',
       photoName: 'upload.jpg',
@@ -372,31 +397,31 @@ test('사진을 바꾸면 images에 새 경로가 쌓이고 팀을 지우면 하
     },
   });
   assert.equal(
-    loadTeamState(db).attendance['w4|study|study_a'].photoUrl,
+    loadTeamState(db).attendance['w4|study|adv_t1'].photoUrl,
     'blob:http://localhost/abc',
   );
 
   persistTeams(
     db,
-    before.studyTeams,
-    before.studyTeams.filter((t) => t.id !== 'study_a'),
-    'STUDY',
+    before.advTeams,
+    before.advTeams.filter((t) => t.id !== 'adv_t1'),
+    'ADV',
   );
   const rest = loadTeamState(db);
-  assert.equal(rest.studyTeams.length, 8);
-  assert.equal('w1|study|study_a' in rest.attendance, false);
-  assert.equal(queryAll(db, "SELECT 1 FROM team_members WHERE team_id = 'study_a'").length, 0);
+  assert.equal(rest.advTeams.length, 8);
+  assert.equal('w1|study|adv_t1' in rest.attendance, false);
+  assert.equal(queryAll(db, "SELECT 1 FROM team_members WHERE team_id = 'adv_t1'").length, 0);
 });
 
-test('멘멘 스터디와 일반 스터디는 뷰로 따로 조회된다', async () => {
+test('멘멘 스터디와 일반 스터디는 종류(study_kind)로 따로 조회된다', async () => {
   const db = await freshDb();
   const mentoring = queryAll<{ team_name: string; track: string }>(
     db,
-    'SELECT team_name, track FROM mentoring_studies WHERE cohort = 27',
+    "SELECT name AS team_name, track FROM activity_group WHERE activity_season_id = 27 AND study_kind = 'MENMEN'",
   );
   const general = queryAll<{ team_name: string }>(
     db,
-    'SELECT team_name FROM general_studies WHERE cohort = 27',
+    "SELECT name AS team_name FROM activity_group WHERE activity_season_id = 27 AND study_kind = 'GENERAL'",
   );
   assert.deepEqual(mentoring, [
     { team_name: 'A조', track: 'ANALYSIS' },
@@ -413,33 +438,46 @@ test('멘멘 스터디와 일반 스터디는 뷰로 따로 조회된다', async
   );
 });
 
-test('DB 제약: 모든 팀은 부문이 필수이고, ADV 팀은 멘멘일 수 없다', async () => {
+test('DB 제약: 옛 팀 표는 부문이 필수이고 스터디와 멘멘을 받지 않는다', async () => {
   const db = await freshDb();
-  const insert = (kind: string, track: string | null, group = 'STUDY', id = 'x') =>
+  const insert = (kind: string, track: string | null, group = 'ADV', id = 'x') =>
     db.run(
       `INSERT INTO teams (id, group_type, track, team_name, study_name, period, kind, created_at)
        VALUES (?, ?, ?, ?, 's', '방학', ?, '2026-01-01')`,
       [id, group, track, `팀-${id}`, kind],
     );
-  assert.throws(() => insert('GENERAL', null, 'STUDY', 'no-track'));
+  assert.throws(() => insert('GENERAL', null, 'ADV', 'no-track'));
   assert.throws(() => insert('MENTORING', 'ANALYSIS', 'ADV', 'adv-mentoring'));
-  assert.doesNotThrow(() => insert('MENTORING', 'ANALYSIS', 'STUDY', 'ok1'));
-  assert.doesNotThrow(() => insert('GENERAL', 'VISUALIZATION', 'STUDY', 'ok2'));
+  assert.throws(() => insert('GENERAL', 'ANALYSIS', 'STUDY', 'study'), /CHECK constraint failed/);
+  assert.doesNotThrow(() => insert('GENERAL', 'VISUALIZATION', 'ADV', 'ok'));
 });
 
-test('DB 제약: 멘멘/친바 출결 줄은 멘멘 스터디에만 저장할 수 있다', async () => {
+test('DB 제약: 멘멘은 부문이 필수이고 일반 스터디는 부문이 없으며, ADV 팀은 멘멘일 수 없다', async () => {
   const db = await freshDb();
-  const insertRecord = (teamId: string, memberId: string, subType: string) =>
+  const insert = (type: string, kind: string, track: string | null) =>
+    db.run(
+      `INSERT INTO activity_group (activity_season_id, season_period_id, group_type, study_kind, name, track)
+       VALUES (27, 11, ?, ?, ?, ?)`,
+      [type, kind, `제약-${kind}`, track],
+    );
+  assert.throws(() => insert('STUDY', 'MENMEN', null));
+  assert.throws(() => insert('STUDY', 'GENERAL', 'ANALYSIS'));
+  assert.throws(() => insert('ADV_TEAM', 'MENMEN', 'ANALYSIS'));
+  assert.doesNotThrow(() => insert('STUDY', 'MENMEN', 'ANALYSIS'));
+  assert.doesNotThrow(() => insert('STUDY', 'GENERAL', null));
+});
+
+test('DB 제약: 옛 출결 표에는 멘멘/친바 줄을 저장할 수 없다', async () => {
+  const db = await freshDb();
+  db.run("DELETE FROM attendance_records WHERE team_id = 'adv_t1' AND week_id = 'w5'");
+  const insertRecord = (subType: string) =>
     db.run(
       `INSERT INTO attendance_records (team_id, week_id, member_id, sub_type, status)
-       VALUES (?, 'w5', ?, ?, 'unmarked')`,
-      [teamId, memberId, subType],
+       VALUES ('adv_t1', 'w5', 'adv_1_1', ?, 'unmarked')`,
+      [subType],
     );
-  assert.throws(() => insertRecord('study_b', 'b1', '멘멘'));
-  db.run(
-    "DELETE FROM attendance_records WHERE team_id = 'study_a' AND week_id = 'w5' AND member_id = 'a1' AND sub_type = '멘멘'",
-  );
-  assert.doesNotThrow(() => insertRecord('study_a', 'a1', '멘멘'));
+  assert.throws(() => insertRecord('멘멘'));
+  assert.doesNotThrow(() => insertRecord(''));
 });
 
 test('주차 활성 상태는 DB의 semester_weeks 값에서 오고, 값을 바꾸면 그대로 반영된다', async () => {
@@ -473,15 +511,15 @@ test('DB 제약: 주차 상태는 정해진 값만, 출결 세션은 존재하�
   assert.throws(() => db.run("UPDATE semester_weeks SET status = 'ACTIVE' WHERE week_id = 'w1'"));
   assert.throws(() =>
     db.run(
-      "INSERT INTO attendance_sessions (team_id, week_id, submitted) VALUES ('study_a', 'w99', 0)",
+      "INSERT INTO attendance_sessions (team_id, week_id, submitted) VALUES ('adv_t1', 'w99', 0)",
     ),
   );
 });
 
-test('멘멘 스터디의 PDF 첨부가 저장되고 다시 읽히며, 지우면 NULL이 된다', async () => {
+test('PDF 첨부가 저장되고 다시 읽히며, 지우면 NULL이 된다', async () => {
   const db = await freshDb();
   const before = loadTeamState(db);
-  const key = 'w3|study|study_a';
+  const key = 'w3|study|adv_t1';
   const withPdf = {
     ...before.attendance,
     [key]: {
@@ -508,86 +546,86 @@ test('멘멘 스터디의 PDF 첨부가 저장되고 다시 읽히며, 지우면
   assert.equal(cleared.pdfName, null);
 });
 
-test('시드의 멘멘 스터디 1·2주차에는 샘플 PDF가 붙어 있고, 3주차는 비어 있다', async () => {
+test('개발용 시드의 멘멘 제출에는 마지막 회차만 빼고 샘플 PDF가 붙어 있고, 일반 스터디에는 없다', async () => {
   const db = await freshDb();
-  const { attendance } = loadTeamState(db);
+  db.run(devSeedSql);
+  const pdfOf = (groupId: number, roundNo: number) =>
+    queryAll<{ s3_key: string }>(
+      db,
+      `SELECT e.s3_key FROM submission_evidence e JOIN attendance_submission s ON s.id = e.submission_id
+        WHERE e.evidence_type = 'PDF' AND s.group_id = ? AND s.round_no = ?`,
+      [groupId, roundNo],
+    )[0]?.s3_key;
 
-  for (const key of [
-    'w1|study|study_a',
-    'w2|study|study_a',
-    'w1|study|study_m2',
-    'w2|study|study_m2',
-  ]) {
-    assert.ok(attendance[key].pdfUrl?.endsWith(SAMPLE_MENTORING_PDF_PATH), key);
-    assert.equal(attendance[key].pdfName, '6주차_엔지_멘멘_B조.pdf');
+  // 1, 2번은 26-2 멘멘 조, 7번은 지난 반기(26-1) 멘멘 조, 3번은 일반 스터디다.
+  for (const groupId of [1, 2, 7]) {
+    for (const roundNo of [1, 2])
+      assert.ok(pdfOf(groupId, roundNo)?.endsWith(SAMPLE_MENTORING_PDF_PATH), `${groupId}`);
+    assert.equal(pdfOf(groupId, 7), undefined);
   }
-  assert.equal(attendance['w3|study|study_a'].pdfUrl, null);
-  assert.equal(attendance['w3|study|study_m2'].pdfUrl, null);
-  // 일반 스터디에는 PDF가 없다.
-  assert.equal(attendance['w1|study|study_b'].pdfUrl, null);
+  assert.equal(pdfOf(3, 1), undefined);
 });
 
 test('샘플 PDF 파일이 실제로 public에 있다', () => {
   assert.ok(existsSync(new URL(`../public/${SAMPLE_MENTORING_PDF_PATH}`, import.meta.url)));
 });
 
-test('지난 기수(26기) 스터디는 그 기수의 팀·팀원·출결만 가지고 있다', async () => {
+test('지난 기수(26기) 스터디는 그 기수의 그룹·구성원·출결만 가지고 있다', async () => {
   const db = await freshDb();
-  const state = loadTeamState(db);
-  const past = state.studyTeams.filter((team) => team.cohort === 26);
-
-  assert.deepEqual(past.map((team) => team.id).sort(), ['study_26a', 'study_26b', 'study_26c']);
-  past.forEach((team) => {
-    assert.ok(state.members[team.id].length >= 3, team.id);
-    // 1~8주차가 모두 제출·확인 완료된 기록이다.
-    for (let week = 1; week <= 8; week += 1) {
-      const record = state.attendance[`w${week}|study|${team.id}`];
-      assert.equal(record.submitted, true, `${team.id} w${week}`);
-      assert.ok(Object.keys(record.statuses).length > 0);
-    }
-  });
-  // 학기 주차(9~16주차)에는 스터디 출결 데이터가 없다.
-  assert.equal(state.attendance['w9|study|study_26a'], undefined);
-  // 지난 기수 멘멘 스터디의 PDF 첨부
-  assert.ok(state.attendance['w2|study|study_26a'].pdfUrl?.endsWith(SAMPLE_MENTORING_PDF_PATH));
+  const past = queryAll<{ id: number; members: number; rounds: number; empty: number }>(
+    db,
+    `SELECT g.id,
+            (SELECT COUNT(*) FROM group_membership m WHERE m.group_id = g.id) AS members,
+            (SELECT COUNT(*) FROM study_round r WHERE r.group_id = g.id) AS rounds,
+            (SELECT COUNT(*) FROM study_round r WHERE r.group_id = g.id AND NOT EXISTS (
+               SELECT 1 FROM attendance_session s JOIN attendance_record a ON a.session_id = s.id
+                WHERE s.study_round_id = r.id)) AS empty
+       FROM activity_group g WHERE g.activity_season_id = 26 ORDER BY g.id`,
+  );
+  // 7번 멘멘은 계획 7회 모두, 9번은 8회까지 진행했다. 8번은 학기 스터디라 출결 데이터가 없다.
+  assert.deepEqual(past, [
+    { id: 7, members: 4, rounds: 7, empty: 0 },
+    { id: 8, members: 3, rounds: 0, empty: 0 },
+    { id: 9, members: 3, rounds: 8, empty: 0 },
+  ]);
 });
 
 test('이름 중복 제한은 기수 안에서만 적용된다(다른 기수의 같은 이름은 허용)', async () => {
   const db = await freshDb();
   const before = loadTeamState(db);
-  // 26기에는 분석 'A조'가 이미 있고, 27기에도 분석 'A조'가 있다 → 시드가 통과했다는 것이 곧 증거다.
+  // 스터디: 26기와 27기에 분석 'A조'가 하나씩 있다 → 시드가 통과했다는 것이 곧 증거다.
   assert.equal(
-    before.studyTeams.filter((t) => t.teamName === 'A조' && t.track === 'ANALYSIS').length,
+    queryAll(db, "SELECT id FROM activity_group WHERE name = 'A조' AND track = 'ANALYSIS'").length,
     2,
   );
-
-  const sameCohort = createStudyRecords({
-    id: 'study_dup27',
-    name: 'A조',
-    studyKind: 'MENTORING',
-    track: 'ANALYSIS',
-    isVacation: true,
-    cohort: 27,
-    leaderName: null,
-    members: [],
-  });
   assert.throws(
-    () => persistTeams(db, before.studyTeams, [...before.studyTeams, sameCohort.team], 'STUDY'),
+    () =>
+      db.run(
+        `INSERT INTO activity_group (activity_season_id, season_period_id, group_type, study_kind, name, track)
+         VALUES (27, 11, 'STUDY', 'MENMEN', 'A조', 'ANALYSIS')`,
+      ),
     /UNIQUE constraint failed/,
   );
 
-  const otherCohort = createStudyRecords({
-    id: 'study_new28',
-    name: 'A조',
-    studyKind: 'MENTORING',
-    track: 'ANALYSIS',
-    isVacation: true,
-    cohort: 28,
-    leaderName: null,
-    members: [],
-  });
-  persistTeams(db, before.studyTeams, [...before.studyTeams, otherCohort.team], 'STUDY');
-  assert.equal(loadTeamState(db).studyTeams.find((t) => t.id === 'study_new28')?.cohort, 28);
+  const analysis1 = (id: string, cohort: number) =>
+    createStudyRecords({
+      id,
+      name: '분석 1팀',
+      studyKind: 'GENERAL',
+      track: 'ANALYSIS',
+      isVacation: true,
+      cohort,
+      leaderName: null,
+      members: [],
+    }).team;
+  assert.throws(
+    () =>
+      persistTeams(db, before.advTeams, [...before.advTeams, analysis1('adv_dup26', 26)], 'ADV'),
+    /UNIQUE constraint failed/,
+  );
+
+  persistTeams(db, before.advTeams, [...before.advTeams, analysis1('adv_new28', 28)], 'ADV');
+  assert.equal(loadTeamState(db).advTeams.find((t) => t.id === 'adv_new28')?.cohort, 28);
 });
 
 test('기수 목록은 DB의 cohorts에서 큰 기수부터 읽고, 26·27기가 들어 있다', async () => {
@@ -595,8 +633,14 @@ test('기수 목록은 DB의 cohorts에서 큰 기수부터 읽고, 26·27기가
   const cohorts = listSemesters(db).map((semester) => semester.cohort);
   assert.deepEqual(cohorts, [27, 26]);
   // 팀이 있는 기수는 모두 목록에 있어야 한다.
-  const teamCohorts = new Set(loadTeamState(db).studyTeams.map((team) => team.cohort));
-  teamCohorts.forEach((cohort) => assert.ok(cohorts.includes(cohort as number), String(cohort)));
+  const teamCohorts = new Set(
+    queryAll<{ cohort: number }>(
+      db,
+      "SELECT activity_season_id AS cohort FROM activity_group WHERE group_type = 'STUDY'",
+    ).map((row) => row.cohort),
+  );
+  assert.ok(teamCohorts.size > 0);
+  teamCohorts.forEach((cohort) => assert.ok(cohorts.includes(cohort), String(cohort)));
 });
 
 test('ADV 팀은 26기까지 만들어져 있고, 27기 ADV 팀은 아직 없다', async () => {

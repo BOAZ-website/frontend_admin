@@ -19,7 +19,7 @@ import { recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
-import { schemaSql as schema, seedSql as seed } from './dbSql';
+import { devSeedSql, schemaSql as schema, seedSql as seed } from './dbSql';
 
 // 시드의 26-2 반기(학기 2026-08-31 ~ 12-13)가 아직 진행 중이라는 전제로 쓴 시험이라 기준 시각을 고정한다(#228).
 // 고정하지 않으면 학기가 끝난 뒤 실행할 때 종료 가능 여부가 바뀌어 실패한다.
@@ -58,9 +58,9 @@ function expectApiError(work: () => unknown, status: number, code: string) {
   );
 }
 
-async function setup() {
+async function setup(extraSeed = '') {
   const SQL = await initSqlJs();
-  const db = createDatabase(SQL, schema, seed);
+  const db = createDatabase(SQL, schema, `${seed}\n${extraSeed}`);
   const router = createRouter(MOCK_ROUTES, { aroundWrite: recordWrite });
   call('PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   function call(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown) {
@@ -378,6 +378,15 @@ test('ATT-09: 방학 스터디 기간 주차는 그 주 이후에 멘멘 제출�
     (week) => week.period_type === 'VACATION' && !week.is_void && week.end_date >= studyStart,
   );
   assert.ok(vacation.length >= 3);
+  // 시드의 멘멘 회차도 휴강을 막으므로 비우고, 아래에서 넣는 제출만 남긴다.
+  const seeded =
+    "SELECT r.id FROM study_round r JOIN activity_group g ON g.id = r.group_id WHERE g.activity_season_id = 27 AND g.study_kind = 'MENMEN'";
+  execute(
+    db,
+    `DELETE FROM attendance_record WHERE session_id IN (SELECT id FROM attendance_session WHERE study_round_id IN (${seeded}))`,
+  );
+  execute(db, `DELETE FROM attendance_session WHERE study_round_id IN (${seeded})`);
+  execute(db, `DELETE FROM study_round WHERE id IN (${seeded})`);
   const [early, submitted, late] = vacation;
   const [period] = queryAll<{ id: number }>(
     db,
@@ -808,28 +817,28 @@ test('ATT-19: 명단 추가는 넣은 회원 이름을 감사 기록에 남긴�
 
 test('ATT-21: 스터디 그룹 소속만으로는 구분 변경을 막지 않고, ADV 팀 소속을 ADV가 아닌 구분으로 바꾸면 409다', async () => {
   const { db, call, data, enrollmentsOf } = await setup();
-  const teamOf = (groupType: string) =>
-    queryAll<{ id: string }>(
-      db,
-      'SELECT id FROM teams WHERE semester_cohort = 27 AND group_type = ? LIMIT 1',
-      [groupType],
-    )[0]?.id;
-  const studyTeam = teamOf('STUDY');
-  const advTeam = teamOf('ADV');
-  assert.ok(studyTeam && advTeam);
+  const studyId = queryAll<{ id: number }>(
+    db,
+    "SELECT id FROM activity_group WHERE activity_season_id = 27 AND group_type = 'STUDY' LIMIT 1",
+  )[0]?.id;
+  const advTeam = queryAll<{ id: string }>(
+    db,
+    "SELECT id FROM teams WHERE semester_cohort = 27 AND group_type = 'ADV' LIMIT 1",
+  )[0]?.id;
+  assert.ok(studyId && advTeam);
   // 출결 기록이 없는 BASE 회원 둘.
   const [studyOnly, inAdv] = enrollmentsOf(27).filter(
     (row) => row.season_role === 'BASE' && !row.has_attendance,
   );
   assert.ok(studyOnly && inAdv);
-  const join = (teamId: string, userId: number) =>
-    db.run('INSERT INTO team_members (id, team_id, user_id) VALUES (?, ?, ?)', [
-      `tm_test_${userId}`,
-      teamId,
-      userId,
-    ]);
-  join(studyTeam, studyOnly.member_id);
-  join(advTeam, inAdv.member_id);
+  db.run('INSERT INTO group_membership (group_id, enrollment_id) VALUES (?, ?)', [
+    studyId,
+    studyOnly.enrollment_id,
+  ]);
+  db.run("INSERT INTO team_members (id, team_id, user_id) VALUES ('tm_test', ?, ?)", [
+    advTeam,
+    inAdv.member_id,
+  ]);
 
   data('PATCH', `${BASE}/enrollments/${studyOnly.enrollment_id}`, {
     version: studyOnly.version,
@@ -854,4 +863,18 @@ test('ATT-12: 점수 규칙 버전 목록은 만든 날짜 내림차순(최신 �
   );
   const createdAts = ruleSets.map((rule) => rule.created_at);
   assert.deepEqual(createdAts, [...createdAts].sort().reverse());
+});
+
+test('ATT-83: 스터디가 있는 진행 예정 반기를 지우면 그룹, 구성원, 그룹장도 함께 지운다', async () => {
+  const { db, data } = await setup(devSeedSql);
+  const countOf = (table: string) =>
+    queryAll<{ n: number }>(db, `SELECT COUNT(*) AS n FROM ${table} WHERE group_id IN (10, 11)`)[0]
+      .n;
+  assert.equal(countOf('group_membership') > 0 && countOf('admin_group_leader') === 2, true);
+
+  data('DELETE', `${BASE}/seasons/28`);
+
+  assert.equal(countOf('group_membership') + countOf('admin_group_leader'), 0);
+  assert.deepEqual(queryAll(db, 'SELECT id FROM activity_group WHERE activity_season_id = 28'), []);
+  assert.deepEqual(queryAll(db, 'PRAGMA foreign_key_check'), []);
 });

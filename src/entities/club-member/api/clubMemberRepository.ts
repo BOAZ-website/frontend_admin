@@ -9,7 +9,7 @@ import type { NameSuffixResult, SameNameMember } from '../model/nameSuffix';
 export type StoredClubMember = Omit<ClubMember, 'parallelTrack'>;
 
 /** 현재 반기 팀 중 이 회원이 팀장인 팀의 이름을 ', '로 이은 값. 없으면 NULL. */
-const CURRENT_LEADER_TEAMS = `(SELECT group_concat(t.team_name, ', ') FROM teams t
+const CURRENT_LEADER_TEAMS = `(SELECT group_concat(t.team_name, ', ') FROM all_groups t
    WHERE t.leader_id = member.id
      AND t.semester_cohort = (SELECT cohort FROM cohorts WHERE is_current = 1))`;
 
