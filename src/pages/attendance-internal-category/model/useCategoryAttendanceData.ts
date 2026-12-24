@@ -304,6 +304,8 @@ export function useCategoryAttendanceData(
 
   const changeAttendance = useCallback(
     (change: AttendanceChange) => {
+      // 스터디 칸은 화면이 ATT-50으로 직접 저장한다.
+      if (group === 'STUDY') return;
       const [memberId, subType = ''] = change.memberKey.split(':');
       const current =
         attendance[`w${change.weekNum}|study|${change.teamId}`]?.statuses[change.memberKey];
@@ -351,8 +353,11 @@ export function useCategoryAttendanceData(
     changeAttendance,
     reloadAfterSubmit: reload,
     retry,
-    removeMember: (teamId, memberId) =>
-      removeTeamMember(group, teamId, memberId).then(reload).catch(alertApiError),
+    removeMember: async (teamId, memberId) => {
+      // 스터디 구성원은 스터디 설정 창에서 ATT-30으로 뺀다.
+      if (group === 'STUDY') return;
+      await removeTeamMember(group, teamId, memberId).then(reload).catch(alertApiError);
+    },
     removeTeam: (teamId) =>
       (group === 'STUDY'
         ? deleteGroup(teamId, source.groupVersions[teamId])

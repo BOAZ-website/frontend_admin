@@ -300,7 +300,7 @@ export async function fetchScoreRuleSets(): Promise<ScoreRuleSetOption[]> {
   return ruleSets.map(({ id, name }) => ({ id, name }));
 }
 
-const toRosterEntry = (item: Enrollment): RosterEntryDto => ({
+export const toRosterEntry = (item: Enrollment): RosterEntryDto => ({
   enrollmentId: item.enrollment_id,
   version: item.version,
   userId: item.member_id,

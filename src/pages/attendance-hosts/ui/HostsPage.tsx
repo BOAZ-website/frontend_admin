@@ -44,7 +44,6 @@ type IssueErrors = Partial<Record<IssueField, string>>;
 interface LeaderRow {
   teamId: string;
   teamTitle: string;
-  track: string;
   /** 화면에 보이는 팀 부문 이름(그 팀 기수의 이름). */
   trackLabel: string;
   studyKind: StudyTeamInfo['studyKind'];
@@ -153,16 +152,17 @@ export function HostsPage({
 
   // 계정 API가 준 행(진행 중인 그룹의 현재 팀장)에 팀 이름·유형과 팀장의 기수·부문을 붙인다.
   const rowsByCategory = useMemo(() => {
+    const adv = new Map(advTeams.map((team) => [team.id, team]));
     const teams = new Map([...advTeams, ...studyTeams].map((team) => [team.id, team]));
     const people = new Map(users.map((user) => [user.id, user]));
     const toRow = (leader: (typeof leaders)[number]): LeaderRow => {
       const team = teams.get(leader.teamId);
+      const advTeam = adv.get(leader.teamId);
       const person = people.get(leader.leaderUserId);
       return {
         teamId: leader.teamId,
         teamTitle: team ? studyDisplayName(team) : leader.teamId,
-        track: team?.track || team?.category || '-',
-        trackLabel: trackLabelOf(team?.track, team?.cohort) ?? '-',
+        trackLabel: trackLabelOf(advTeam?.track, advTeam?.cohort) ?? '-',
         studyKind: team?.studyKind,
         name: person?.name ?? team?.leaderName ?? '-',
         generation: person ? `${person.term}기` : '-',

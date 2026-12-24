@@ -29,3 +29,6 @@ export interface StudyTeamInfo {
   /** 활동 기수. 없으면 기본(현재) 기수로 본다. */
   cohort?: number;
 }
+
+/** 반기 명단(ATT-18)의 groups만으로 알 수 있는 스터디 정보. */
+export type RosterStudy = Pick<StudyTeamInfo, 'id' | 'teamName' | 'studyName' | 'studyKind'>;

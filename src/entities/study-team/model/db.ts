@@ -124,7 +124,7 @@ export function getStudyCell(
 }
 
 /** 팀 카드 제목. 설정한 제목(study_name)을 그대로 쓰고, 없으면 팀명. ADV는 "분석 1팀" 대신 설정한 제목이 보인다. */
-export function studyDisplayName(team: StudyTeamInfo): string {
+export function studyDisplayName(team: Pick<StudyTeamInfo, 'teamName' | 'studyName'>): string {
   return team.studyName || team.teamName;
 }
 

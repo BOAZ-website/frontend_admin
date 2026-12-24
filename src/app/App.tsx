@@ -244,8 +244,7 @@ export default function App() {
       ),
     [labeledSemesters],
   );
-  const advTeams = currentTeams?.adv ?? NO_TEAMS;
-  const studyTeams = currentTeams?.study ?? NO_TEAMS;
+  const advTeams = currentTeams ?? NO_TEAMS;
   const tracks = attendanceMeta?.tracks ?? NO_TRACKS;
   // 반기 관리 화면에서 반기를 시작하거나 일정을 바꾸면, 출결 화면이 함께 쓰는 반기·HOST 계정·팀을 다시 읽는다.
   function handleSemesterChanged(): void {
@@ -330,8 +329,9 @@ export default function App() {
       // 주소 표시줄을 못 바꿔도 화면 전환에는 영향이 없다.
     }
   }, [session, activePage]);
-  // HOST 진입 화면은 로그인 세션이 알려 준 맡은 그룹(현재 반기 팀장인 팀)의 첫 팀으로 정한다.
-  const loggedHostTeam = session?.leaderTeamIds[0] ?? '';
+  /** 로그인한 계정이 맡은 그룹(세션의 leaderTeamIds) 중 ADV 팀. ADV 출결 입력 탭이 이 팀을 연다. */
+  const hostAdvTeam =
+    session?.leaderTeamIds.find((id) => advTeams.some((team) => team.id === id)) ?? '';
 
   useEffect(() => {
     if (!isRestoringSession) return;
@@ -482,25 +482,6 @@ export default function App() {
     myPermissions === undefined ||
     myPermissions === null ||
     myPermissions.includes('ATTENDANCE_GROUP_WRITE');
-
-  /** 팀 id 또는 팀 이름(호스트 계정에 적힌 값)으로 팀 id를 찾는다. 이름은 부문이 다르면 겹칠 수 있어 처음 일치하는 팀을 쓴다. */
-  function resolveTeamId(idOrName?: string): string {
-    if (!idOrName) return '';
-    const teams = [...studyTeams, ...advTeams];
-    return (
-      (teams.find((t) => t.id === idOrName) ?? teams.find((t) => t.teamName === idOrName))?.id ?? ''
-    );
-  }
-
-  /**
-   * 로그인한 계정이 맡은 그룹(세션의 leaderTeamIds) 중 그 출결 입력 탭(ADV/스터디)의 팀을 고른다.
-   * ADV와 스터디를 함께 맡은 계정은 탭마다 자기 팀이 열리고, 못 찾으면 맡은 그룹의 첫 팀으로 대신한다.
-   */
-  function resolveHostTeamFor(isAdvTab: boolean): string {
-    const tabTeams = isAdvTab ? advTeams : studyTeams;
-    const mine = session?.leaderTeamIds.find((id) => tabTeams.some((team) => team.id === id));
-    return mine ?? resolveTeamId(loggedHostTeam);
-  }
 
   function handleLoginSuccess(next: AuthSession) {
     setSession(next);
@@ -905,7 +886,7 @@ export default function App() {
                 canWriteStudyEntry={
                   myPermissions?.includes('ATTENDANCE_STUDY_ENTRY_OWN_GROUP_WRITE') ?? false
                 }
-                currentHostTeam={resolveHostTeamFor(activePage !== 'att-input-study')}
+                currentHostTeam={hostAdvTeam}
                 currentRole={currentRole}
                 weeks={weeks}
                 currentWeekNum={currentSemester?.currentWeekNum ?? null}

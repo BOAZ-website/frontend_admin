@@ -558,17 +558,15 @@ test('ATT-26: 멘멘을 지운 뒤 같은 회원으로 멘멘을 다시 만들 �
   assert.equal(again.member_count, 2);
 });
 
-test('옛 스터디 삭제 경로로 지운 스터디는 같은 이름으로 다시 만들 수 있다', async () => {
-  const { db, call, createStudy } = await setup();
-  const study = createStudy({ name: '옛 경로로 지울 스터디' });
-  const teamId = legacyStudyTeamIdOf(db, study.id);
-  assert.ok(teamId);
+test('ATT-28: 지운 스터디는 같은 이름으로 다시 만들 수 있다', async () => {
+  const { call, createStudy } = await setup();
+  const study = createStudy({ name: '지우고 다시 만들 스터디' });
 
-  call('DELETE', `/api/v1/study-teams/${teamId}`);
+  call('DELETE', `${BASE}/groups/${study.id}`, { version: study.version });
 
   expectApiError(() => call('GET', `${BASE}/groups/${study.id}`), 404, 'GROUP_NOT_FOUND');
   // 막히면 409 DUPLICATE_GROUP_NAME을 던져 테스트가 실패한다.
-  createStudy({ name: '옛 경로로 지울 스터디' });
+  createStudy({ name: '지우고 다시 만들 스터디' });
 });
 
 test('ATT-31: 탈퇴한 회원은 그룹장으로 지정할 수 없다(409 MEMBER_WITHDRAWN)', async () => {

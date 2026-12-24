@@ -1,8 +1,7 @@
 /**
- * 스터디·ADV·BASE 팀 API. 세 구분은 같은 팀 구조를 쓰므로 조회·수정·팀원 관리는 한 번에 정의하고,
- * 생성만 구분별 규칙(스터디 유형·멘멘, ADV 팀 번호, BASE 트랙)에 맞춰 따로 둔다.
+ * ADV, BASE 팀 API. 두 구분은 같은 팀 구조를 쓰므로 조회·수정·팀원 관리는 한 번에 정의하고,
+ * 생성만 구분별 규칙(ADV 팀 번호, BASE 트랙)에 맞춰 따로 둔다. 스터디는 목록(/api/v1/study-teams)만 있고 나머지는 그룹 API(groupRoutes.ts, ATT-24~32)를 쓴다.
  *
- *   /api/v1/study-teams  스터디(일반·멘멘)
  *   /api/v1/adv-teams    ADV 팀
  *   /api/v1/base-tracks  BASE 트랙(반기마다 분석·시각화·엔지니어링)
  *
@@ -15,8 +14,8 @@ import {
   baseTeamId,
   createAdvTeamRecords,
   createBaseAttendanceRecords,
-  createStudyRecords,
 } from '@/entities/study-team/model/db';
+import type { TeamApiGroup } from '@/entities/study-team/model/dto';
 import { loadTeamState } from '@/entities/study-team/api/teamRepository';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 
@@ -36,12 +35,10 @@ import {
 import { entryTeamFilter } from '../groupEntry';
 import { cleanupHostAccounts } from '../hostCleanup';
 import { ApiError, type MockRequest, type MockRoute } from '../router';
-import { studyGroupIdOf } from '../studyStorage';
 import {
   addMembersToTeam,
   assertTrack,
   assertUniqueTeamName,
-  newTeamId,
   resolveUsers,
   saveTeamWithAttendance,
   teamInfosOf,
@@ -64,7 +61,7 @@ const GROUP_LABELS: Record<TeamGroup, string> = {
 };
 
 /** 팀 상세 응답: 팀 정보 + 팀원 + 주차별 출결. */
-function teamDetail(db: Database, teamId: string, group: TeamGroup, weekNum?: number) {
+function teamDetail(db: Database, teamId: string, group: TeamApiGroup, weekNum?: number) {
   return {
     team: findTeam(db, teamId, group),
     members: listMembers(db, teamId),
@@ -95,44 +92,6 @@ function assertLeaderInMembers(leaderId: number | undefined, memberIds: readonly
 }
 
 // ───────────────────────────── 구분별 생성 ─────────────────────────────
-
-function createStudy({ db, body }: MockRequest) {
-  const input = readBody(body);
-  const name = requiredString(input, 'name');
-  const track = requiredString(input, 'track');
-  const studyKind = oneOf(requiredString(input, 'studyKind'), STUDY_KINDS, 'studyKind') as
-    'GENERAL' | 'MENTORING';
-  const period = oneOf(requiredString(input, 'period'), STUDY_PERIODS, 'period');
-  const { cohort } = resolveSemester(db, optionalString(input, 'semester'));
-  assertNotFutureSemester(db, cohort);
-  const memberIds = positiveIntArray(input, 'memberIds');
-  const leaderId = optionalNumber(input, 'leaderId');
-  assertTrack(db, track);
-  assertLeaderInMembers(leaderId, memberIds);
-  assertUniqueTeamName(db, cohort, track, name);
-
-  const members = resolveUsers(db, memberIds, cohort);
-  const id = newTeamId('study', cohort);
-  const records = createStudyRecords({
-    id,
-    name,
-    studyKind,
-    track,
-    isVacation: period === '방학',
-    cohort,
-    leaderName: members.find((user) => user.id === leaderId)?.name ?? null,
-    members,
-  });
-  saveTeamWithAttendance(db, {
-    group: 'STUDY',
-    team: { ...records.team, ...(leaderId ? { leaderId } : {}) },
-    members: records.members,
-    attendance: records.attendance,
-    semesterCohort: cohort,
-    weekDates: weekDatesOf(input),
-  });
-  return teamDetail(db, id, 'STUDY');
-}
 
 /**
  * 미래 반기에는 팀·출결을 미리 만들지 않는다. 다음 반기는 '새 반기 시작'으로 현재 반기가 된 뒤에
@@ -236,14 +195,7 @@ function createBaseTrack({ db, body }: MockRequest) {
   return { ...teamDetail(db, baseTeamId(cohort, track), 'BASE'), isNewTeam: result.isNewTeam };
 }
 
-const CREATE_HANDLERS: Record<TeamGroup, MockRoute> = {
-  STUDY: {
-    method: 'POST',
-    pattern: TEAM_PATHS.STUDY,
-    summary:
-      '스터디 생성(반기 생략 시 현재 반기. 유형·부문·팀장·팀원 + 1~8주차 미정 출결 + 주차 날짜)',
-    handler: createStudy,
-  },
+const CREATE_HANDLERS: Record<TeamApiGroup, MockRoute> = {
   ADV: {
     method: 'POST',
     pattern: TEAM_PATHS.ADV,
@@ -262,56 +214,60 @@ const CREATE_HANDLERS: Record<TeamGroup, MockRoute> = {
 
 // ───────────────────────────── 공통 조회·수정 ─────────────────────────────
 
-function teamRoutesFor(group: TeamGroup): MockRoute[] {
+function teamListRoute(group: TeamGroup): MockRoute {
+  return {
+    method: 'GET',
+    pattern: TEAM_PATHS[group],
+    summary: `${GROUP_LABELS[group]} 목록 + 팀원 + 주차별 제출·출결 현황(semester[all이면 전체 반기]·term·period·kind·track으로 거른다. include=sessions면 주차별 출결 기록까지. scope=entry면 출결 입력 탭에서 요청자가 볼 수 있는 그룹만)`,
+    handler: ({ db, query }) => {
+      const isAllSemesters = query.get('semester') === 'all';
+      const semester = resolveSemester(db, isAllSemesters ? null : query.get('semester'));
+      const term = parsePositiveInt(query.get('term'), 'term');
+      const includeSessions = query.get('include') === 'sessions';
+      const periodParam = query.get('period');
+      const period =
+        periodParam === 'all'
+          ? undefined
+          : (oneOf(periodParam ?? undefined, STUDY_PERIODS, 'period') ??
+            (group === 'STUDY' && !isAllSemesters && term === undefined
+              ? (semester.currentPeriod ?? undefined)
+              : undefined));
+      const teams = listTeams(db, {
+        group,
+        ...(term !== undefined
+          ? { cohort: term }
+          : isAllSemesters
+            ? {}
+            : { semesterCohort: semester.cohort }),
+        period,
+        kind: oneOf(query.get('kind') ?? undefined, STUDY_KINDS, 'kind'),
+        track: query.get('track') ?? undefined,
+      });
+      // scope=entry: 출결 입력 탭(리더 전용)의 그룹 목록. 요청자가 볼 수 있는 그룹만 돌려준다(설계 5.5).
+      const isEntryScope = query.get('scope') === 'entry' && group === 'ADV';
+      const visibleTeams = isEntryScope ? teams.filter(entryTeamFilter(db)) : teams;
+      return {
+        semester,
+        teams: visibleTeams.map((team) => {
+          const sessions = loadSessions(db, team.id);
+          return {
+            ...team,
+            members: listMembers(db, team.id),
+            weeks: sessions.map(summarizeSession),
+            ...(includeSessions ? { sessions } : {}),
+          };
+        }),
+      };
+    },
+  };
+}
+
+function teamRoutesFor(group: TeamApiGroup): MockRoute[] {
   const base = TEAM_PATHS[group];
   const label = GROUP_LABELS[group];
 
   return [
-    {
-      method: 'GET',
-      pattern: base,
-      summary: `${label} 목록 + 팀원 + 주차별 제출·출결 현황(semester[all이면 전체 반기]·term·period·kind·track으로 거른다. include=sessions면 주차별 출결 기록까지. scope=entry면 출결 입력 탭에서 요청자가 볼 수 있는 그룹만)`,
-      handler: ({ db, query }) => {
-        const isAllSemesters = query.get('semester') === 'all';
-        const semester = resolveSemester(db, isAllSemesters ? null : query.get('semester'));
-        const term = parsePositiveInt(query.get('term'), 'term');
-        const includeSessions = query.get('include') === 'sessions';
-        const periodParam = query.get('period');
-        const period =
-          periodParam === 'all'
-            ? undefined
-            : (oneOf(periodParam ?? undefined, STUDY_PERIODS, 'period') ??
-              (group === 'STUDY' && !isAllSemesters && term === undefined
-                ? (semester.currentPeriod ?? undefined)
-                : undefined));
-        const teams = listTeams(db, {
-          group,
-          ...(term !== undefined
-            ? { cohort: term }
-            : isAllSemesters
-              ? {}
-              : { semesterCohort: semester.cohort }),
-          period,
-          kind: oneOf(query.get('kind') ?? undefined, STUDY_KINDS, 'kind'),
-          track: query.get('track') ?? undefined,
-        });
-        // scope=entry: 출결 입력 탭(리더 전용)의 그룹 목록. 요청자가 볼 수 있는 그룹만 돌려준다(설계 5.5).
-        const isEntryScope = query.get('scope') === 'entry' && group !== 'BASE';
-        const visibleTeams = isEntryScope ? teams.filter(entryTeamFilter(db, group)) : teams;
-        return {
-          semester,
-          teams: visibleTeams.map((team) => {
-            const sessions = loadSessions(db, team.id);
-            return {
-              ...team,
-              members: listMembers(db, team.id),
-              weeks: sessions.map(summarizeSession),
-              ...(includeSessions ? { sessions } : {}),
-            };
-          }),
-        };
-      },
-    },
+    teamListRoute(group),
     CREATE_HANDLERS[group],
     {
       method: 'GET',
@@ -354,7 +310,7 @@ function teamRoutesFor(group: TeamGroup): MockRoute[] {
           // 예전 팀장은 팀원으로 남고, 맡은 그룹이 더 없는 HOST 계정이면 지운다(설계 3.3).
           if (isLeaderChange) cleanupHostAccounts(db, [previousLeaderId]);
         }
-        // ADV는 팀 이름(분석 1팀)과 프로젝트 이름이 따로 있고, 스터디·BASE는 두 이름이 같다.
+        // ADV는 팀 이름(분석 1팀)과 프로젝트 이름이 따로 있고, BASE는 두 이름이 같다.
         const nextStudyName = studyName ?? (group === 'ADV' ? undefined : teamName);
         execute(
           db,
@@ -405,10 +361,6 @@ function teamRoutesFor(group: TeamGroup): MockRoute[] {
       summary: `${label} 삭제. 팀원·주차별 출결·사진·수정 요청이 함께 지워진다. 팀장의 HOST 계정은 맡은 그룹이 더 없으면 삭제한다`,
       handler: ({ db, params }) => {
         const team = findTeam(db, params.teamId, group);
-        // 연결 행은 팀과 함께 지워지므로, 그 전에 스터디 그룹도 ATT-28처럼 지운 것으로 표시한다.
-        execute(db, "UPDATE activity_group SET deleted_at = datetime('now') WHERE id = ?", [
-          studyGroupIdOf(db, team.id) ?? null,
-        ]);
         // 외래 키(ON DELETE CASCADE)가 팀원·출결·맡은 그룹 행을 함께 지운다.
         execute(db, 'DELETE FROM teams WHERE id = ?', [team.id]);
         // 팀을 지운 뒤에 판단해야 이 팀이 "맡은 그룹"으로 세어지지 않는다(설계 3.3).
@@ -436,4 +388,8 @@ function teamRoutesFor(group: TeamGroup): MockRoute[] {
   ];
 }
 
-export const teamRoutes: MockRoute[] = (['STUDY', 'ADV', 'BASE'] as const).flatMap(teamRoutesFor);
+export const teamRoutes: MockRoute[] = [
+  // BASE·ADV 탭의 병행 판정이 스터디 구성원을 읽는다. 스터디의 다른 옛 경로는 없다.
+  teamListRoute('STUDY'),
+  ...(['ADV', 'BASE'] as const).flatMap(teamRoutesFor),
+];
