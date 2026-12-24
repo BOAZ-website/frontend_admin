@@ -50,7 +50,7 @@ export function listAccountHolders(db: Database): AccountHolder[] {
     queryAll<LeaderGroupRow>(
       db,
       `SELECT t.leader_id, t.id, t.team_name, t.group_type, t.kind
-         FROM teams t
+         FROM all_groups t
         WHERE t.leader_id IS NOT NULL AND t.group_type IN ('ADV', 'STUDY')
           AND t.semester_cohort = (SELECT cohort FROM cohorts WHERE is_current = 1)
         ORDER BY t.group_type, t.team_name`,

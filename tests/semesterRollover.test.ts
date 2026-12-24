@@ -13,6 +13,7 @@ import { eventRoutes } from '../src/shared/api/mock/routes/eventRoutes';
 import { seasonRoutes } from '../src/shared/api/mock/routes/seasonRoutes';
 import { teamRoutes } from '../src/shared/api/mock/routes/teamRoutes';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
+import { ledGroupsOf } from './groupApi';
 
 // 유저 DB + 행사 DB(앱과 같은 순서로 함께 올린다)
 const router = createRouter([
@@ -42,7 +43,7 @@ test('현재 반기가 넘어가면 HOST 계정만 삭제하고 지난 팀·출�
   const oldTeams = router.dispatch(
     db,
     'GET',
-    '/api/v1/study-teams?semester=26-2&period=all',
+    '/api/v1/adv-teams?semester=26-2',
     undefined,
   ) as TeamListResponse;
   const oldRecordCount = queryAll<{ count: number }>(
@@ -69,7 +70,7 @@ test('현재 반기가 넘어가면 HOST 계정만 삭제하고 지난 팀·출�
   const archived = router.dispatch(
     db,
     'GET',
-    '/api/v1/study-teams?semester=26-2&period=all',
+    '/api/v1/adv-teams?semester=26-2',
     undefined,
   ) as TeamListResponse;
   assert.deepEqual(
@@ -119,8 +120,7 @@ test('반기 API가 다음 반기의 등록 여부를 내려주고 등록 뒤에
 test('반기 전환은 HOST 계정과 맡은 그룹 외의 데이터는 변경하지 않는다', async () => {
   const db = await freshDb();
   // HOST 계정은 admin 표에 있어 admin은 따로 본다(운영진 계정 수는 그대로여야 한다).
-  // 맡은 그룹(admin_group_leader)은 현재 반기 팀 기준이라 반기를 넘기면 다시 만들어진다.
-  const hostTables = new Set(['admin', 'admin_group_leader']);
+  const hostTables = new Set(['admin']);
   const operatorsBefore = operatorCountOf(db);
   const tables = queryAll<{ name: string }>(
     db,
@@ -162,10 +162,9 @@ test('반기 전환은 HOST 계정과 맡은 그룹 외의 데이터는 변경�
   assert.ok(Object.keys(countsBefore).length > 0);
   assert.equal(hostIdsOf(db).length, 0);
   assert.equal(operatorCountOf(db), operatorsBefore);
-  // 새 반기에는 아직 팀이 없어 지난 반기 팀의 맡은 그룹 연결이 남지 않는다.
-  assert.equal(
-    queryAll<{ count: number }>(db, 'SELECT COUNT(*) AS count FROM admin_group_leader')[0].count,
-    0,
+  // 새 반기에는 아직 팀이 없어 어느 계정에도 맡은 그룹이 남지 않는다(그룹장 이력은 표에 그대로 있다).
+  queryAll<{ id: number }>(db, 'SELECT id FROM admin').forEach(({ id }) =>
+    assert.deepEqual(ledGroupsOf(db, id), []),
   );
 });
 

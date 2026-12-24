@@ -11,7 +11,6 @@ import type { UserProfile } from '../src/entities/user/model/types';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { setSession } from '../src/shared/api/mock/session';
-import { seedStudySubmissions } from '../src/shared/api/mock/studyStorage';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
 import { devSeedSql, schemaSql, seedSql } from './dbSql';
 
@@ -20,7 +19,6 @@ const ATTENDANCE = '/api/v1/admin/attendance';
 async function setup() {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schemaSql, `${seedSql}\n${devSeedSql}`);
-  seedStudySubmissions(db);
   setSession(db, { adminId: 1 });
   const router = createRouter(MOCK_ROUTES);
   const get = <T>(path: string) => router.dispatch(db, 'GET', path, undefined) as T;

@@ -300,7 +300,8 @@ export interface Enrollment {
   has_attendance: boolean;
   note: string | null;
   groups: {
-    group_id: string;
+    /** 스터디는 activity_group.id(숫자). ADV 팀은 아직 teams.id(글자)다. */
+    group_id: number | string;
     name: string;
     group_type: 'ADV_TEAM' | 'STUDY';
     study_kind: 'MENMEN' | 'GENERAL' | null;

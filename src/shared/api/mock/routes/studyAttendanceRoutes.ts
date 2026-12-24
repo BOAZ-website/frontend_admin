@@ -7,7 +7,6 @@ import { todayKst } from '@/shared/lib/clock';
 
 import { isFullAccessAccount } from '../fullAccessAccount';
 import { ApiError, type MockRoute } from '../router';
-import { syncStudyStorage } from '../studyStorage';
 import { readBody } from '../validate';
 import { requireAny } from './adminAccountRoutes';
 
@@ -54,7 +53,6 @@ const studyRows = (group: StudyGroup): StudyRow[] =>
   group.study_kind === 'MENMEN' ? ['MENMEN', 'CHINBA'] : ['GENERAL'];
 
 function groupOf(db: Database, groupId: unknown): StudyGroup {
-  syncStudyStorage(db);
   const group = queryAll<StudyGroup>(
     db,
     `
@@ -561,8 +559,10 @@ function leaderContext(db: Database, groupId: string, round: string, write: bool
     !isFullAccessAccount(actor) &&
     !queryAll(
       db,
-      `SELECT 1 FROM admin_group_leader a JOIN study_legacy_group lg ON lg.legacy_team_id = a.group_id WHERE lg.group_id = ? AND a.admin_id = ?`,
-      [group.id, actor.id],
+      `SELECT 1 FROM admin_group_leader l JOIN member_enrollment e ON e.id = l.enrollment_id
+        JOIN activity_season s ON s.id = l.activity_season_id AND s.status = 'ACTIVE'
+        WHERE l.current_group_id = ? AND e.member_id = ?`,
+      [group.id, actor.member_id],
     ).length
   ) {
     throw new ApiError(403, 'ACCESS_DENIED', '담당 그룹만 확인할 수 있습니다.');
@@ -854,7 +854,6 @@ studyAttendanceRoutes.push(
 
 function reviewContext(db: Database, submissionId: string, write: boolean) {
   const actor = requireAny(db, write ? 'ATTENDANCE_STUDY_WRITE' : 'ATTENDANCE_STUDY_READ');
-  syncStudyStorage(db);
   const saved = queryAll<{
     id: number;
     group_id: number;
@@ -1059,7 +1058,6 @@ studyAttendanceRoutes.push({
       'ATTENDANCE_STUDY_ENTRY_OWN_GROUP_READ',
       'ATTENDANCE_ADV_ENTRY_OWN_GROUP_READ',
     );
-    syncStudyStorage(db);
     const today = todayKst();
     const groups = queryAll<{ id: number; season_name: string }>(
       db,
@@ -1067,10 +1065,10 @@ studyAttendanceRoutes.push({
       SELECT g.id,s.name AS season_name FROM activity_group g
       JOIN activity_season s ON s.id=g.activity_season_id
       WHERE g.deleted_at IS NULL AND g.group_type='STUDY' AND s.status='ACTIVE'
-        AND (? OR g.id IN (SELECT lg.group_id FROM admin_group_leader l
-          JOIN study_legacy_group lg ON lg.legacy_team_id=l.group_id WHERE l.admin_id=?))
+        AND (? OR g.id IN (SELECT l.current_group_id FROM admin_group_leader l
+          JOIN member_enrollment e ON e.id=l.enrollment_id WHERE e.member_id=?))
       ORDER BY g.name,g.id`,
-      [isFullAccessAccount(actor) ? 1 : 0, actor.id],
+      [isFullAccessAccount(actor) ? 1 : 0, actor.member_id],
     );
     return ok(
       groups.map(({ id, season_name }) => {
@@ -1127,7 +1125,6 @@ studyAttendanceRoutes.push(
     summary: 'ATT-43 스터디 제출 목록',
     handler: ({ db, params, query }) => {
       requireAny(db, 'ATTENDANCE_STUDY_READ');
-      syncStudyStorage(db);
       const seasonId = Number(params.seasonId);
       if (!queryAll(db, 'SELECT 1 FROM activity_season WHERE id=?', [seasonId]).length)
         throw new ApiError(404, 'SEASON_NOT_FOUND', '반기를 찾을 수 없습니다.');

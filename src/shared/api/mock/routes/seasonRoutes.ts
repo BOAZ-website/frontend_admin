@@ -556,14 +556,17 @@ const hasAttendance = (db: Database, seasonId: number, memberId: number) =>
     `SELECT 1 FROM attendance_records r
        JOIN team_members tm ON tm.id = r.member_id
        JOIN teams t ON t.id = r.team_id
-      WHERE t.semester_cohort = ? AND tm.user_id = ? AND r.status <> 'unmarked' LIMIT 1`,
+      WHERE t.semester_cohort = ?1 AND tm.user_id = ?2 AND r.status <> 'unmarked'
+     UNION ALL
+     SELECT 1 FROM attendance_record r JOIN member_enrollment e ON e.id = r.enrollment_id
+      WHERE e.activity_season_id = ?1 AND e.member_id = ?2 LIMIT 1`,
     [seasonId, memberId],
   ).length > 0;
 
 const groupKindsOf = (db: Database, seasonId: number, memberId: number) =>
   queryAll<{ group_type: string; kind: string }>(
     db,
-    `SELECT t.group_type, t.kind FROM team_members tm JOIN teams t ON t.id = tm.team_id
+    `SELECT t.group_type, t.kind FROM all_group_members tm JOIN all_groups t ON t.id = tm.team_id
       WHERE t.semester_cohort = ? AND tm.user_id = ?`,
     [seasonId, memberId],
   );
@@ -981,7 +984,10 @@ export const seasonRoutes: MockRoute[] = [
         queryAll(
           db,
           `SELECT 1 FROM attendance_records r JOIN teams t ON t.id = r.team_id
-            WHERE t.semester_cohort = ? AND r.status <> 'unmarked' LIMIT 1`,
+            WHERE t.semester_cohort = ?1 AND r.status <> 'unmarked'
+           UNION ALL
+           SELECT 1 FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
+            WHERE s.activity_season_id = ?1 LIMIT 1`,
           [id],
         ).length > 0;
       if (row.status !== 'DRAFT' || hasRecords) {
@@ -991,6 +997,13 @@ export const seasonRoutes: MockRoute[] = [
         );
       }
       execute(db, 'DELETE FROM teams WHERE semester_cohort = ?', [id]);
+      execute(db, 'DELETE FROM admin_group_leader WHERE activity_season_id = ?', [id]);
+      execute(
+        db,
+        'DELETE FROM group_membership WHERE group_id IN (SELECT id FROM activity_group WHERE activity_season_id = ?)',
+        [id],
+      );
+      execute(db, 'DELETE FROM activity_group WHERE activity_season_id = ?', [id]);
       execute(db, 'DELETE FROM activity_season WHERE id = ?', [id]);
       return ok(null);
     },
@@ -1143,7 +1156,6 @@ export const seasonRoutes: MockRoute[] = [
         [id],
       );
       const snapshotCount = freezeSeasonScores(db, id);
-      execute(db, 'DELETE FROM admin_group_leader');
       const removed = cleanupHostAccounts(db);
       return ok({
         id,
@@ -1400,12 +1412,20 @@ export const seasonRoutes: MockRoute[] = [
       if (hasAttendance(db, enrollment.activity_season_id, enrollment.member_id)) {
         throw conflict('ENROLLMENT_IN_USE', '출결 기록이 있어 명단에서 뺄 수 없습니다.');
       }
+      // 물러난 그룹장도 이력 행이 이 등록을 가리키므로 막는다(ATT-22).
+      if (
+        queryAll(db, 'SELECT 1 FROM admin_group_leader WHERE enrollment_id = ?', [enrollment.id])
+          .length > 0
+      ) {
+        throw conflict('ENROLLMENT_IN_USE', '그룹장 이력이 있어 명단에서 뺄 수 없습니다.');
+      }
       execute(
         db,
         `DELETE FROM team_members WHERE user_id = ?
            AND team_id IN (SELECT id FROM teams WHERE semester_cohort = ?)`,
         [enrollment.member_id, enrollment.activity_season_id],
       );
+      execute(db, 'DELETE FROM group_membership WHERE enrollment_id = ?', [enrollment.id]);
       execute(
         db,
         'UPDATE member_enrollment SET deleted_at = ?, version = version + 1 WHERE id = ?',

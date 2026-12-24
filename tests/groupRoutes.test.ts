@@ -6,7 +6,7 @@ import initSqlJs from 'sql.js';
 import { listSelectableSemesterUsers } from '../src/entities/user/api/usersRepository';
 import { ApiError } from '../src/shared/api/apiError';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
-import { legacyStudyTeamIdOf } from '../src/shared/api/mock/studyStorage';
+import { loadSessions } from '../src/shared/api/mock/queries';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
@@ -61,7 +61,7 @@ async function setup() {
       db,
       `SELECT e.id, e.member_id FROM member_enrollment e
         WHERE e.activity_season_id = ? AND e.deleted_at IS NULL
-          AND e.member_id NOT IN (SELECT tm.user_id FROM team_members tm JOIN teams t ON t.id = tm.team_id
+          AND e.member_id NOT IN (SELECT tm.user_id FROM all_group_members tm JOIN all_groups t ON t.id = tm.team_id
                                    WHERE t.semester_cohort = ? AND t.kind = 'MENTORING')
         ORDER BY e.id`,
       [SEASON, SEASON],
@@ -283,7 +283,7 @@ test('ATT-32: 이미 쓴 회차보다 줄이면 409, 하한 미만이면 400, �
 });
 
 test('학기 계획 횟수 정정은 공통 주차 대신 그룹 회차 번호를 사용한다', async () => {
-  const { db, call, createStudy, data } = await setup();
+  const { db, createStudy, data } = await setup();
   const study = createStudy({ season_period_id: SEMESTER, planned_sessions: 16 });
   execute(db, "INSERT INTO study_round (group_id, round_no, held_on) VALUES (?, 8, '2026-10-26')", [
     study.id,
@@ -296,13 +296,7 @@ test('학기 계획 횟수 정정은 공통 주차 대신 그룹 회차 번호�
   );
   assert.equal(corrected.max_used_round_no, 8);
   assert.equal(corrected.min_allowed, 10);
-  const list = call('GET', '/api/v1/study-teams?semester=all') as {
-    teams: { id: string; plannedSessions?: number }[];
-  };
-  assert.equal(
-    list.teams.find((team) => team.id === legacyStudyTeamIdOf(db, study.id))?.plannedSessions,
-    10,
-  );
+  assert.equal(data<Detail>('GET', `${BASE}/groups/${study.id}`).planned_sessions, 10);
 });
 
 test('권한이 없으면 그룹 변경은 403', async () => {
@@ -354,23 +348,6 @@ test('ATT-24·25: ADV 읽기만 있으면 스터디를 목록에서 빼고 스�
   const groups = data<{ group_type: string }[]>('GET', `${BASE}/seasons/${SEASON}/groups`);
   assert.ok(groups.length > 0 && groups.every((g) => g.group_type === 'ADV_TEAM'));
   expectApiError(() => call('GET', `${BASE}/groups/${study.id}`), 403, 'ACCESS_DENIED');
-});
-
-test('ATT-26·30·31: 그룹장은 구성원이 아니어도 된다(명세대로 해제와 지정을 막지 않는다)', async () => {
-  const { data, createStudy, freeEnrollments } = await setup();
-  const study = createStudy();
-  const leader = study.members.find((m) => m.member_id === study.leader?.member_id) as Member;
-  // 막히면 ApiError를 던져 테스트가 실패한다.
-  data('DELETE', `${BASE}/groups/${study.id}/memberships`, {
-    enrollment_id: leader.enrollment_id,
-    version: 0,
-  });
-  const outsider = freeEnrollments(10).find(
-    (id) => !study.members.some((m) => m.enrollment_id === id),
-  );
-  data('PUT', `${BASE}/groups/${study.id}/leader`, { enrollment_id: outsider, version: 1 });
-  const detail = data<{ members: Member[] }>('GET', `${BASE}/groups/${study.id}`);
-  assert.ok(!detail.members.some((m) => m.enrollment_id === outsider));
 });
 
 for (const status of ['PENDING', 'CONFIRMED'] as const) {
@@ -490,17 +467,17 @@ for (const status of ['PENDING', 'CONFIRMED'] as const) {
   });
 }
 
-test('ATT-28: 그룹을 지우면 상세는 404이고 옛 팀 목록·점수 조회에서도 빠진다', async () => {
+test('ATT-28: 그룹을 지우면 상세는 404이고 그룹 목록과 점수 조회에서도 빠진다', async () => {
   const { call, data, createStudy } = await setup();
   const study = createStudy({ name: '지울 스터디' });
 
   data('DELETE', `${BASE}/groups/${study.id}`, { version: study.version });
 
   expectApiError(() => call('GET', `${BASE}/groups/${study.id}`), 404, 'GROUP_NOT_FOUND');
-  const legacy = JSON.stringify(call('GET', '/api/v1/study-teams?semester=all&period=all'));
+  const legacy = JSON.stringify(call('GET', `${BASE}/seasons/${SEASON}/groups`));
   const scores = JSON.stringify(call('GET', '/api/v1/attendance/scores?group=STUDY'));
-  assert.ok(!legacy.includes('deleted:'));
-  assert.ok(!scores.includes('deleted:'));
+  assert.ok(!legacy.includes('지울 스터디'));
+  assert.ok(!scores.includes('지울 스터디'));
 });
 
 test('ATT-28: version이 다르거나 승인 대기 제출이 있으면 409이고 그룹을 지우지 않는다', async () => {
@@ -591,4 +568,118 @@ test('ATT-31: 탈퇴한 회원은 그룹장으로 지정할 수 없다(409 MEMBE
   );
   const detail = call('GET', `${BASE}/groups/${study.id}`) as { data: Detail };
   assert.equal(detail.data.leader?.member_id, study.leader?.member_id);
+});
+
+test('그룹장 이력: 바꾸거나 지우면 행을 남기고 revoked_at을 채우며, 현재 그룹장은 한 명이다', async () => {
+  const { db, data, createStudy } = await setup();
+  const study = createStudy();
+  const history = () =>
+    queryAll<{ enrollment_id: number; current: number }>(
+      db,
+      'SELECT enrollment_id, revoked_at IS NULL AS current FROM admin_group_leader WHERE group_id = ? ORDER BY id',
+      [study.id],
+    );
+  const [first, second] = queryAll<{ enrollment_id: number }>(
+    db,
+    'SELECT enrollment_id FROM group_membership WHERE group_id = ? ORDER BY id',
+    [study.id],
+  ).map((row) => row.enrollment_id);
+  const [leader] = history();
+  const next = leader.enrollment_id === first ? second : first;
+
+  const changed = data<Detail>('PUT', `${BASE}/groups/${study.id}/leader`, {
+    enrollment_id: next,
+    version: study.version,
+  });
+  assert.deepEqual(history(), [
+    { enrollment_id: leader.enrollment_id, current: 0 },
+    { enrollment_id: next, current: 1 },
+  ]);
+
+  data('DELETE', `${BASE}/groups/${study.id}`, { version: changed.version });
+  assert.deepEqual(
+    history().map((row) => row.current),
+    [0, 0],
+  );
+});
+
+test('ATT-30: 현재 그룹장은 구성원에서 해제할 수 없고(409), 그룹장을 바꾼 뒤에는 해제된다', async () => {
+  const { call, data, createStudy } = await setup();
+  const study = createStudy();
+  const leader = study.members.find((m) => m.member_id === study.leader?.member_id) as Member;
+  const other = study.members.find((m) => m.member_id !== leader.member_id) as Member;
+  const path = `${BASE}/groups/${study.id}/memberships`;
+  expectApiError(
+    () => call('DELETE', path, { enrollment_id: leader.enrollment_id, version: study.version }),
+    409,
+    'GROUP_LEADER_NOT_REMOVABLE',
+  );
+  const changed = data<{ version: number }>('PUT', `${BASE}/groups/${study.id}/leader`, {
+    enrollment_id: other.enrollment_id,
+    version: study.version,
+  });
+  call('DELETE', path, { enrollment_id: leader.enrollment_id, version: changed.version });
+  const detail = data<Detail>('GET', `${BASE}/groups/${study.id}`);
+  assert.ok(!detail.members.some((m) => m.member_id === leader.member_id));
+});
+
+test('ATT-31: 구성원이 아닌 회원은 그룹장으로 지정할 수 없다(400)', async () => {
+  const { call, data, createStudy, freeEnrollments } = await setup();
+  const study = createStudy();
+  const outsider = freeEnrollments(10).find(
+    (id) => !study.members.some((m) => m.enrollment_id === id),
+  );
+  expectApiError(
+    () =>
+      call('PUT', `${BASE}/groups/${study.id}/leader`, {
+        enrollment_id: outsider,
+        version: study.version,
+      }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+  const detail = data<Detail>('GET', `${BASE}/groups/${study.id}`);
+  assert.equal(detail.leader?.member_id, study.leader?.member_id);
+});
+
+test('ATT-22: 그룹장 이력(현재, 과거)이 있는 회원은 명단에서 뺄 수 없다(409 ENROLLMENT_IN_USE)', async () => {
+  const { db, call, data, createStudy } = await setup();
+  const study = createStudy();
+  const leader = study.members.find((m) => m.member_id === study.leader?.member_id) as Member;
+  const other = study.members.find((m) => m.member_id !== leader.member_id) as Member;
+  const cancel = (enrollmentId: number) =>
+    call('DELETE', `${BASE}/enrollments/${enrollmentId}`, {
+      version: queryAll<{ version: number }>(
+        db,
+        'SELECT version FROM member_enrollment WHERE id = ?',
+        [enrollmentId],
+      )[0].version,
+    });
+  expectApiError(() => cancel(leader.enrollment_id), 409, 'ENROLLMENT_IN_USE');
+  data('PUT', `${BASE}/groups/${study.id}/leader`, {
+    enrollment_id: other.enrollment_id,
+    version: study.version,
+  });
+  // 물러난 그룹장도 이력이 남아 뺄 수 없다.
+  expectApiError(() => cancel(leader.enrollment_id), 409, 'ENROLLMENT_IN_USE');
+  assert.equal(
+    queryAll(db, 'SELECT 1 FROM group_membership WHERE group_id = ? AND enrollment_id = ?', [
+      study.id,
+      leader.enrollment_id,
+    ]).length,
+    1,
+  );
+});
+
+test('옛 주차 응답: 주차 표에 없는 회차도 그룹의 기간으로 나오고, 기록이 없는 회차는 제출로 보지 않는다', async () => {
+  const { db, createStudy } = await setup();
+  const study = createStudy({ season_period_id: SEMESTER, planned_sessions: 16 });
+  execute(db, "INSERT INTO study_round (group_id, round_no, held_on) VALUES (?, 9, '2026-11-02')", [
+    study.id,
+  ]);
+  const sessions = loadSessions(db, String(study.id));
+  assert.deepEqual(
+    sessions.map(({ weekNum, period, submitted }) => ({ weekNum, period, submitted })),
+    [{ weekNum: 17, period: '학기', submitted: false }],
+  );
 });

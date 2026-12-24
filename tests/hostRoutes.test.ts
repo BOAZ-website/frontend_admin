@@ -10,7 +10,7 @@ import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
-import { studyGroupApi } from './groupApi';
+import { ledGroupsOf, setStudyLeader, studyGroupApi } from './groupApi';
 
 // 그룹 계정 관리(HOST 계정): 백엔드 HOST 계정·그룹 리더 설계문서 2026-11-06판 2·3절.
 
@@ -18,9 +18,9 @@ import { studyGroupApi } from './groupApi';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-// 시드: 운영진 1번 boaz_master(15, study_a 팀장), 4번 boaz_ops_1(운영지원팀), 6번 boaz_plan_1(기획팀).
-// HOST: 101 host_c(45, study_c), 102 host_adv_ana1(46, adv_t1·study_d),
-// 103 host_adv_vis1(78, adv_t4), 104 host_adv_eng1(74, adv_t7·study_b·study_e).
+// 시드: 운영진 1번 boaz_master(15, 1번 스터디 팀장), 4번 boaz_ops_1(운영지원팀), 6번 boaz_plan_1(기획팀).
+// HOST: 101 host_c(45, 4번 스터디), 102 host_adv_ana1(46, adv_t1과 5번 스터디),
+// 103 host_adv_vis1(78, adv_t4), 104 host_adv_eng1(74, adv_t7과 3, 6번 스터디).
 // 계정이 없는 팀장: adv_t2(81) 등.
 const MASTER_ID = 1;
 const OPS_ID = 4;
@@ -44,13 +44,6 @@ async function setup() {
 
 const hostExists = (db: Database, username: string) =>
   queryAll(db, "SELECT 1 FROM admin WHERE username = ? AND role = 'HOST'", [username]).length > 0;
-
-const ledGroupsOf = (db: Database, adminId: number) =>
-  queryAll<{ group_id: string }>(
-    db,
-    'SELECT group_id FROM admin_group_leader WHERE admin_id = ? ORDER BY group_id',
-    [adminId],
-  ).map((row) => row.group_id);
 
 function expectApiError(work: () => unknown, status: number, code?: string) {
   assert.throws(
@@ -77,7 +70,7 @@ test('표: 진행 중인 그룹마다 현재 팀장과 그 계정을 주고, 계
 test('표: 운영진이 팀장이면 HOST 계정 대신 운영진 계정이 보인다', async () => {
   const { rowOf } = await setup();
 
-  assert.deepEqual(rowOf('study_a')?.account, {
+  assert.deepEqual(rowOf('1')?.account, {
     id: MASTER_ID,
     username: 'boaz_master',
     role: 'MASTER',
@@ -93,8 +86,8 @@ test('표: 기간이 끝난 스터디와 팀장이 없는 팀은 나오지 않�
   );
   execute(db, "UPDATE teams SET leader_id = NULL WHERE id = 'adv_t3'");
 
-  assert.equal(rowOf('study_a'), undefined, 'study_a는 방학 스터디다');
-  assert.ok(rowOf('study_c'), 'study_c는 학기 스터디다');
+  assert.equal(rowOf('1'), undefined, '1번은 방학 스터디다');
+  assert.ok(rowOf('4'), '4번은 학기 스터디다');
   assert.ok(rowOf('adv_t1'), 'ADV 팀은 기간이 없어 반기만 본다');
   assert.equal(rowOf('adv_t3'), undefined);
 });
@@ -168,7 +161,7 @@ test('발급: 이미 계정이 있는 팀장(운영진·HOST)은 409 DUPLICATE_M
     call('POST', '/api/v1/hosts', { teamId, username: 'host_extra', password: 'Passw0rd!' });
 
   expectApiError(() => issue('adv_t1'), 409, 'DUPLICATE_MEMBER_ACCOUNT');
-  expectApiError(() => issue('study_a'), 409, 'DUPLICATE_MEMBER_ACCOUNT');
+  expectApiError(() => issue('1'), 409, 'DUPLICATE_MEMBER_ACCOUNT');
 });
 
 test('발급: 진행 중이 아닌 그룹은 409 GROUP_NOT_IN_PROGRESS, 탈퇴한 팀장은 409 MEMBER_WITHDRAWN', async () => {
@@ -177,11 +170,11 @@ test('발급: 진행 중이 아닌 그룹은 409 GROUP_NOT_IN_PROGRESS, 탈퇴�
     db,
     "UPDATE season_period SET end_date = date(start_date, '+1 day') WHERE period_type = 'VACATION'",
   );
-  execute(db, "UPDATE teams SET leader_id = 75 WHERE id = 'study_b'");
+  setStudyLeader(db, 3, 75);
   expectApiError(
     () =>
       call('POST', '/api/v1/hosts', {
-        teamId: 'study_b',
+        teamId: '3',
         username: 'host_b2',
         password: 'Passw0rd!',
       }),
@@ -221,30 +214,30 @@ test('발급: "HOST 계정 발급 CUD" 권한이 없으면 403이다', async () 
 
 test('팀장 변경: 새 팀장에게 계정이 있으면 바로 그 팀이 맡은 그룹이 된다(권한 추가 단계 없음)', async () => {
   const { db, call } = await setup();
-  // study_c 팀원 78은 adv_t4 팀장이라 host_adv_vis1(103)이 있다.
-  studyGroupApi(db, call, 'study_c').setLeader(78);
+  // 4번 스터디 팀원 78은 adv_t4 팀장이라 host_adv_vis1(103)이 있다.
+  studyGroupApi(db, call, 4).setLeader(78);
 
-  assert.deepEqual(ledGroupsOf(db, 103), ['adv_t4', 'study_c']);
+  assert.deepEqual(ledGroupsOf(db, 103), ['4', 'adv_t4']);
 });
 
 test('팀장 변경: 다른 그룹이 없는 예전 팀장의 HOST 계정은 지우고, 다른 그룹이 있으면 남긴다', async () => {
   const { db, call } = await setup();
-  studyGroupApi(db, call, 'study_c').setLeader(78);
+  studyGroupApi(db, call, 4).setLeader(78);
   assert.equal(hostExists(db, 'host_c'), false);
 
-  // host_adv_eng1은 adv_t7 말고도 study_b·study_e를 맡는다.
+  // host_adv_eng1은 adv_t7 말고도 3, 6번 스터디를 맡는다.
   const member = queryAll<{ user_id: number }>(
     db,
     "SELECT user_id FROM team_members WHERE team_id = 'adv_t7' AND user_id <> 74 LIMIT 1",
   )[0].user_id;
   call('PATCH', '/api/v1/adv-teams/adv_t7', { leaderId: member });
   assert.equal(hostExists(db, 'host_adv_eng1'), true);
-  assert.deepEqual(ledGroupsOf(db, 104), ['study_b', 'study_e']);
+  assert.deepEqual(ledGroupsOf(db, 104), ['3', '6']);
 });
 
 test('팀장 변경: 예전 팀장이 운영진이면 계정은 남고 맡은 그룹만 빠진다', async () => {
   const { db, call } = await setup();
-  studyGroupApi(db, call, 'study_a').setLeader(71);
+  studyGroupApi(db, call, 1).setLeader(71);
 
   assert.equal(queryAll(db, 'SELECT 1 FROM admin WHERE id = ?', [MASTER_ID]).length, 1);
   assert.deepEqual(ledGroupsOf(db, MASTER_ID), []);
@@ -252,7 +245,7 @@ test('팀장 변경: 예전 팀장이 운영진이면 계정은 남고 맡은 �
 
 test('팀 삭제: 다른 그룹이 없는 팀장의 HOST 계정을 지운다', async () => {
   const { db, call } = await setup();
-  studyGroupApi(db, call, 'study_c').removeWithAttendance();
+  studyGroupApi(db, call, 4).removeWithAttendance();
 
   assert.equal(queryAll(db, 'SELECT 1 FROM admin WHERE id = 101').length, 0);
   assert.equal(hostExists(db, 'host_c'), false);
@@ -277,14 +270,22 @@ test('반기 전환: 지난 반기 그룹만 맡던 HOST 계정은 지우고, �
     startDate: '2027-01-01',
     endDate: '2027-06-30',
   });
-  // study_c를 다음 반기 팀으로 옮긴다(host_c는 다음 반기 팀장).
-  execute(db, "UPDATE teams SET semester_cohort = 28 WHERE id = 'study_c'");
+  // host_c의 주인(45)을 다음 반기 스터디(100번)의 팀장으로 세운다.
+  execute(
+    db,
+    "INSERT INTO season_period (id, activity_season_id, period_type, start_date, end_date) VALUES (100, 28, 'VACATION', '2027-01-04', '2027-02-28')",
+  );
+  execute(
+    db,
+    "INSERT INTO activity_group (id, activity_season_id, season_period_id, group_type, study_kind, name) VALUES (100, 28, 100, 'STUDY', 'GENERAL', '다음 반기 스터디')",
+  );
+  setStudyLeader(db, 100, 45);
 
   call('PATCH', '/api/v1/semesters/27-1', { isCurrent: true });
 
   assert.equal(hostExists(db, 'host_c'), true);
   assert.equal(hostExists(db, 'host_adv_ana1'), false);
-  assert.deepEqual(ledGroupsOf(db, 101), ['study_c']);
+  assert.deepEqual(ledGroupsOf(db, 101), ['100']);
 });
 
 // ── 비밀번호 초기화(설계 3.5) ─────────────────────────────────────────
@@ -356,19 +357,19 @@ test('HOST 계정이 있는 회원에게 운영진 계정을 만들면 그 HOST 
 // ── 담당 그룹 권한 회수(설계 5.3 2단계) ─────────────────────────────
 
 // 서비스운영팀장(MASTER) 계정의 권한은 계정별로 바꿀 수 없으므로(백엔드 협의 2026-11-05),
-// 기획팀 계정(boaz_plan_1, 31)을 study_a 스터디장으로 세워 담당 그룹 권한 회수를 확인한다.
+// 기획팀 계정(boaz_plan_1, 31)을 1번 스터디의 스터디장으로 세워 담당 그룹 권한 회수를 확인한다.
 const PLANNER_USER = 31;
 const OWN_STUDY_WRITE = 'ATTENDANCE_STUDY_ENTRY_OWN_GROUP_WRITE';
 
-/** MASTER로 기획팀 계정을 study_a 스터디장으로 세우고, 그 계정의 유효 권한 읽기·권한 저장 함수를 돌려준다. */
+/** MASTER로 기획팀 계정을 1번 스터디의 스터디장으로 세우고, 그 계정의 유효 권한 읽기·권한 저장 함수를 돌려준다. */
 const plannerLeadingStudyA = (
   db: Database,
   call: Awaited<ReturnType<typeof setup>>['call'],
   actAs: Awaited<ReturnType<typeof setup>>['actAs'],
 ) => {
   actAs(MASTER_ID);
-  studyGroupApi(db, call, 'study_a').addMember(PLANNER_USER);
-  studyGroupApi(db, call, 'study_a').setLeader(PLANNER_USER);
+  studyGroupApi(db, call, 1).addMember(PLANNER_USER);
+  studyGroupApi(db, call, 1).setLeader(PLANNER_USER);
   const permissionsOf = () =>
     call<{ admin_id: number; effective_permissions: string[] }[]>(
       'GET',
@@ -411,9 +412,9 @@ test('담당 그룹 권한 회수: 팀장이 바뀐 뒤 다른 권한을 저장�
   const { permissionsOf, save } = plannerLeadingStudyA(db, call, actAs);
 
   save(permissionsOf().filter((key) => key !== OWN_STUDY_WRITE));
-  studyGroupApi(db, call, 'study_a').setLeader(71);
+  studyGroupApi(db, call, 1).setLeader(71);
   save([...permissionsOf()]);
-  studyGroupApi(db, call, 'study_a').setLeader(PLANNER_USER);
+  studyGroupApi(db, call, 1).setLeader(PLANNER_USER);
 
   assert.ok(permissionsOf().includes('ATTENDANCE_STUDY_ENTRY_OWN_GROUP_READ'));
   assert.ok(!permissionsOf().includes(OWN_STUDY_WRITE));

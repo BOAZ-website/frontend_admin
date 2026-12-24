@@ -14,7 +14,6 @@ import {
   type TeamApiGroup,
   type TeamDetailResponse,
   type TeamDto,
-  type TeamGroup,
   type TeamListQuery,
   type TeamListResponse,
   type UpdateTeamRequest,
@@ -24,7 +23,10 @@ const teamPath = (group: TeamApiGroup, teamId: string) =>
   `${TEAM_API_PATHS[group]}/${encodeURIComponent(teamId)}`;
 
 /** 팀 목록 + 팀원 + 주차별 제출·출결 현황. */
-export function fetchTeams(group: TeamGroup, query: TeamListQuery = {}): Promise<TeamListResponse> {
+export function fetchTeams(
+  group: TeamApiGroup,
+  query: TeamListQuery = {},
+): Promise<TeamListResponse> {
   return api.get(withQuery(TEAM_API_PATHS[group], { ...query }));
 }
 

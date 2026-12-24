@@ -5,15 +5,14 @@ import initSqlJs from 'sql.js';
 
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { ApiError, createRouter } from '../src/shared/api/mock/router';
-import { syncStudyStorage } from '../src/shared/api/mock/studyStorage';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import { schemaSql, seedSql } from './dbSql';
+import { setStudyLeader } from './groupApi';
 
 test('ATT-48/49/50 읽기와 직접 입력은 동일한 회차·출석부를 사용한다', async () => {
   const db = createDatabase(await initSqlJs(), schemaSql, seedSql);
   const dispatch = createRouter(MOCK_ROUTES).dispatch;
   dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
-  syncStudyStorage(db);
   const group = queryAll<{ id: number; season_period_id: number }>(
     db,
     `
@@ -62,7 +61,6 @@ test('ATT-48/49/50 읽기와 직접 입력은 동일한 회차·출석부를 사
 
 test('ATT-67/70/71/43–46 HOST 제출은 승인 전까지 공식 출결을 만들지 않는다', async (context) => {
   const db = createDatabase(await initSqlJs(), schemaSql, seedSql);
-  syncStudyStorage(db);
   const dispatch = createRouter(MOCK_ROUTES).dispatch;
   const group = queryAll<{
     id: number;
@@ -72,9 +70,9 @@ test('ATT-67/70/71/43–46 HOST 제출은 승인 전까지 공식 출결을 만�
   }>(
     db,
     `
-    SELECT g.id,g.activity_season_id,g.season_period_id,l.admin_id
-    FROM activity_group g JOIN study_legacy_group bridge ON bridge.group_id=g.id
-    JOIN admin_group_leader l ON l.group_id=bridge.legacy_team_id
+    SELECT g.id,g.activity_season_id,g.season_period_id,a.id AS admin_id
+    FROM activity_group g JOIN admin_group_leader l ON l.current_group_id=g.id
+    JOIN member_enrollment le ON le.id=l.enrollment_id JOIN admin a ON a.member_id=le.member_id
     JOIN activity_season s ON s.id=g.activity_season_id
     WHERE s.status='ACTIVE' AND g.study_kind='GENERAL'
       AND EXISTS (SELECT 1 FROM group_membership gm WHERE gm.group_id=g.id) LIMIT 1`,
@@ -238,7 +236,6 @@ test('직접 입력한 스터디 출석은 예전 팀별 점수 API(study-scores
   const db = createDatabase(await initSqlJs(), schemaSql, seedSql);
   const dispatch = createRouter(MOCK_ROUTES).dispatch;
   dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
-  syncStudyStorage(db);
   const group = queryAll<{ id: number; season_period_id: number; period_type: string }>(
     db,
     `
@@ -297,7 +294,6 @@ test('직접 입력한 스터디 출석은 예전 팀별 점수 API(study-scores
 test('ATT-50 운영진의 직접 입력은 그 주가 지난 뒤에도 받는다', async (context) => {
   context.mock.timers.enable({ apis: ['Date'], now: new Date('2999-01-01T12:00:00+09:00') });
   const db = createDatabase(await initSqlJs(), schemaSql, seedSql);
-  syncStudyStorage(db);
   const dispatch = createRouter(MOCK_ROUTES).dispatch;
   dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   const group = queryAll<{ id: number; season_period_id: number }>(
@@ -340,7 +336,6 @@ test('ATT-50 운영진의 직접 입력은 그 주가 지난 뒤에도 받는다
 
 test('ATT-70/71 운영 기간이 끝난 방학 스터디는 HOST가 조회만 하고 제출하면 403이다', async (context) => {
   const db = createDatabase(await initSqlJs(), schemaSql, seedSql);
-  syncStudyStorage(db);
   const dispatch = createRouter(MOCK_ROUTES).dispatch;
   const studyOf = (periodType: string) =>
     queryAll<{
@@ -351,9 +346,9 @@ test('ATT-70/71 운영 기간이 끝난 방학 스터디는 HOST가 조회만 �
     }>(
       db,
       `
-    SELECT g.id,g.season_period_id,l.admin_id,s.semester_study_start_on
-    FROM activity_group g JOIN study_legacy_group bridge ON bridge.group_id=g.id
-    JOIN admin_group_leader l ON l.group_id=bridge.legacy_team_id
+    SELECT g.id,g.season_period_id,a.id AS admin_id,s.semester_study_start_on
+    FROM activity_group g JOIN admin_group_leader l ON l.current_group_id=g.id
+    JOIN member_enrollment le ON le.id=l.enrollment_id JOIN admin a ON a.member_id=le.member_id
     JOIN activity_season s ON s.id=g.activity_season_id
     JOIN season_period p ON p.id=g.season_period_id
     WHERE s.status='ACTIVE' AND g.study_kind='GENERAL' AND p.period_type=?
@@ -364,11 +359,12 @@ test('ATT-70/71 운영 기간이 끝난 방학 스터디는 HOST가 조회만 �
   const semesterGroup = studyOf('SEMESTER');
   assert.ok(group && semesterGroup);
   // 같은 HOST가 진행 중인 학기 스터디도 맡고 있어 스터디 담당 권한은 남아 있다.
-  execute(
+  setStudyLeader(
     db,
-    `UPDATE admin_group_leader SET admin_id=? WHERE group_id=
-      (SELECT legacy_team_id FROM study_legacy_group WHERE group_id=?)`,
-    [group.admin_id, semesterGroup.id],
+    semesterGroup.id,
+    queryAll<{ member_id: number }>(db, 'SELECT member_id FROM admin WHERE id=?', [
+      group.admin_id,
+    ])[0].member_id,
   );
   for (const mode of ['READ', 'WRITE'])
     execute(
@@ -427,7 +423,6 @@ test('ATT-50 정정 사유는 글자 5자 이상 200자 이하만 받고, 진행
   const db = createDatabase(await initSqlJs(), schemaSql, seedSql);
   const dispatch = createRouter(MOCK_ROUTES).dispatch;
   dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
-  syncStudyStorage(db);
   const group = queryAll<{ id: number; season_period_id: number }>(
     db,
     `

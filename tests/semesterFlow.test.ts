@@ -154,14 +154,9 @@ test('반기 종료부터 점수 조회까지 이어 가면 지난 반기는 읽
     leader_enrollment_id: leader.enrollment_id,
     member_enrollment_ids: [second.enrollment_id, third.enrollment_id],
   });
-  const legacyTeamId = queryAll<{ legacy_team_id: string }>(
-    db,
-    'SELECT legacy_team_id FROM study_legacy_group WHERE group_id = ?',
-    [group.id],
-  )[0].legacy_team_id;
   // HOST 계정 API는 { status, data } 포장 없이 바로 돌려준다.
   const host = router.dispatch(db, 'POST', '/api/v1/hosts', {
-    teamId: legacyTeamId,
+    teamId: String(group.id),
     username: 'host_flow_1',
     password: 'Passw0rd!',
   }) as { id: number };

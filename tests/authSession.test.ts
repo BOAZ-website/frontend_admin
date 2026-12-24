@@ -44,7 +44,7 @@ interface AuditRow {
 }
 
 // 시드 값. 운영진 6번은 기획팀 팀장 김민정(31).
-// HOST 계정은 admin 표에 role = 'HOST'로 있다. host_c(101)는 study_c 팀장, host_adv_ana1(102)은 adv_t1·study_d 팀장이다.
+// HOST 계정은 admin 표에 role = 'HOST'로 있다. host_c(101)는 4번 스터디 팀장, host_adv_ana1(102)은 adv_t1과 5번 스터디 팀장이다.
 const PLANNER = { username: 'boaz_plan_1', password: 'Boaz!2026', id: 6, userId: 31 };
 const HOST_C = { username: 'host_c', password: 'boaz2026!c', id: 101, userId: 45 };
 const HOST_ADV = {
@@ -132,7 +132,7 @@ test('로그인: HOST 계정이 맞으면 HOST 세션과 맡은 그룹(현재 �
   assert.equal(session.accountId, HOST_ADV.id);
   assert.equal(session.teamName, null);
   // ADV 팀이 먼저, 그다음 스터디다.
-  assert.deepEqual(session.leaderTeamIds, ['adv_t1', 'study_d']);
+  assert.deepEqual(session.leaderTeamIds, ['adv_t1', '5']);
 });
 
 test('로그인: 운영진이 팀장이면 운영진 세션에도 맡은 그룹이 실린다(HOST 계정을 따로 두지 않는다)', async () => {
@@ -140,7 +140,7 @@ test('로그인: 운영진이 팀장이면 운영진 세션에도 맡은 그룹�
   const master = login('boaz_master', 'Boaz!2026');
 
   assert.equal(master.kind, 'ADMIN');
-  assert.deepEqual(master.leaderTeamIds, ['study_a']);
+  assert.deepEqual(master.leaderTeamIds, ['1']);
 });
 
 test('로그인: 계정 만들기 때 정한 아이디·초기 비밀번호로 로그인된다', async () => {
@@ -193,8 +193,8 @@ test('로그인: 시드 35~40번 운영진도 받은 아이디와 Boaz!2026으�
 
 test('로그인: 팀장이 바뀌어 정리된 HOST 계정은 401 INVALID_CREDENTIALS', async () => {
   const { db, call, login } = await setup();
-  // study_c의 팀장(host_c 주인)을 같은 팀 팀원 78로 바꾼다. host_c는 다른 그룹을 맡지 않아 지워진다.
-  studyGroupApi(db, call, 'study_c').setLeader(78);
+  // 4번 스터디의 팀장(host_c 주인)을 같은 팀 팀원 78로 바꾼다. host_c는 다른 그룹을 맡지 않아 지워진다.
+  studyGroupApi(db, call, 4).setLeader(78);
 
   expectApiError(() => login(HOST_C.username, HOST_C.password), 401, 'INVALID_CREDENTIALS');
 });

@@ -5,20 +5,56 @@ import initSqlJs from 'sql.js';
 
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
-import {
-  seedStudySubmissions,
-  studyGroupIdOf,
-  syncStudyStorage,
-} from '../src/shared/api/mock/studyStorage';
-import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
+import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
 import { devSeedSql, schemaSql, seedSql } from './dbSql';
 
-test('기존 스터디 시드를 회차 ERD로 옮기고 재동기화할 때 수정한 출결을 보존한다', async () => {
+test('스터디 시드는 옛 표 없이 ERD 표에만 있고, 구성원과 그룹장이 반기 명단과 맞는다', async () => {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schemaSql, `${seedSql}\n${devSeedSql}`);
 
-  syncStudyStorage(db);
-  assert.ok(studyGroupIdOf(db, 'study_26a'));
+  assert.deepEqual(
+    queryAll(db, "SELECT id FROM teams WHERE group_type NOT IN ('ADV', 'BASE')"),
+    [],
+  );
+  assert.deepEqual(
+    queryAll(db, "SELECT member_id FROM attendance_records WHERE sub_type <> ''"),
+    [],
+  );
+  const countsOf = (table: string) =>
+    queryAll<{ n: number }>(db, `SELECT COUNT(*) AS n FROM ${table}`)[0].n;
+  assert.equal(countsOf('activity_group'), 38);
+  assert.equal(countsOf('group_membership'), 165);
+  // 구성원은 그 그룹의 반기에 등록된(취소하지 않은) 회원이다.
+  assert.deepEqual(
+    queryAll(
+      db,
+      `SELECT m.id FROM group_membership m JOIN activity_group g ON g.id = m.group_id
+         JOIN member_enrollment e ON e.id = m.enrollment_id
+        WHERE e.activity_season_id <> g.activity_season_id OR e.deleted_at IS NOT NULL`,
+    ),
+    [],
+  );
+  // 그룹마다 현재 그룹장이 한 명 있고, 그 그룹의 구성원이다.
+  assert.deepEqual(
+    queryAll(
+      db,
+      `SELECT g.id FROM activity_group g LEFT JOIN admin_group_leader l ON l.current_group_id = g.id
+         LEFT JOIN group_membership m ON m.group_id = g.id AND m.enrollment_id = l.enrollment_id
+        WHERE m.id IS NULL`,
+    ),
+    [],
+  );
+  // 출결 기록은 그 그룹 구성원의 것만 있다.
+  assert.deepEqual(
+    queryAll(
+      db,
+      `SELECT a.id FROM attendance_record a JOIN attendance_session s ON s.id = a.session_id
+         JOIN study_round r ON r.id = s.study_round_id
+         LEFT JOIN group_membership m ON m.group_id = r.group_id AND m.enrollment_id = a.enrollment_id
+        WHERE m.id IS NULL`,
+    ),
+    [],
+  );
   const generatedGroups = queryAll<{ name: string }>(
     db,
     `SELECT name FROM activity_group
@@ -30,7 +66,6 @@ test('기존 스터디 시드를 회차 ERD로 옮기고 재동기화할 때 수
       ['A', 'B', 'C', 'D'].map((letter) => `${track} ${letter}조`),
     ),
   );
-  seedStudySubmissions(db);
   const submissions = queryAll<{
     study_kind: string;
     round_no: number;
@@ -77,8 +112,7 @@ test('기존 스터디 시드를 회차 ERD로 옮기고 재동기화할 때 수
   );
   const dispatch = createRouter(MOCK_ROUTES).dispatch;
   dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
-  for (const teamId of ['study_a', 'study_m2']) {
-    const groupId = studyGroupIdOf(db, teamId);
+  for (const groupId of [1, 2]) {
     const { data: sheet } = dispatch(
       db,
       'GET',
@@ -104,17 +138,5 @@ test('기존 스터디 시드를 회차 ERD로 옮기고 재동기화할 때 수
       );
     }
   }
-  const [{ id }] = queryAll<{ id: number }>(
-    db,
-    "SELECT id FROM attendance_record WHERE status = 'PRESENT' LIMIT 1",
-  );
-  execute(db, "UPDATE attendance_record SET status = 'ABSENT_STUDY' WHERE id = ?", [id]);
-
-  syncStudyStorage(db);
-  assert.equal(
-    queryAll<{ status: string }>(db, 'SELECT status FROM attendance_record WHERE id = ?', [id])[0]
-      .status,
-    'ABSENT_STUDY',
-  );
   assert.deepEqual(queryAll(db, 'PRAGMA foreign_key_check'), []);
 });

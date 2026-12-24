@@ -8,9 +8,9 @@ import { ApiError } from '../src/shared/api/apiError';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { clearSession } from '../src/shared/api/mock/session';
-import { studyGroupIdOf, syncStudyStorage } from '../src/shared/api/mock/studyStorage';
 import { createDatabase, execute } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
+import { setStudyLeader } from './groupApi';
 
 // 출결 입력 탭의 담당 그룹 판정: 백엔드 HOST 계정·그룹 리더 설계문서 2026-11-06판 5.3·5.5.
 // ADV는 옛 주차 경로(groupEntry.ts), 스터디는 그룹장 경로(ATT-67~71, studyAttendanceRoutes.ts)로 판정한다.
@@ -18,7 +18,7 @@ import { schemaSql as schema, seedSql as seed } from './dbSql';
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 // 시드: 4번 boaz_ops_1(운영지원팀), 6번 boaz_plan_1(기획팀, 출결 입력 권한 없음).
-// HOST 101 host_c(45, study_c 팀장), 102 host_adv_ana1(46, adv_t1·study_d 팀장).
+// HOST 101 host_c(45, 4번 스터디 팀장), 102 host_adv_ana1(46, adv_t1과 5번 스터디 팀장).
 // 현재 반기(26-2)는 1~2주차 종료, 3주차 진행 중, 4주차부터 진행 예정이다.
 const OPS_ID = 4;
 const PLANNER_ID = 6;
@@ -36,12 +36,10 @@ async function setup() {
   const call = <T>(method: Method, path: string, body?: unknown) =>
     router.dispatch(db, method, path, body) as T;
   const actAs = (accountId: number) => call('PUT', '/api/v1/mock/admin-session', { accountId });
-  syncStudyStorage(db);
   const leaderPath = '/api/v1/admin/attendance/leader/groups';
-  const roundPath = (teamId: string) =>
-    `${leaderPath}/${studyGroupIdOf(db, teamId)}/rounds/1/submission`;
-  const readStudy = (teamId: string) => call('GET', roundPath(teamId));
-  const saveStudy = (teamId: string) => call('PUT', roundPath(teamId), {});
+  const roundPath = (groupId: number) => `${leaderPath}/${groupId}/rounds/1/submission`;
+  const readStudy = (groupId: number) => call('GET', roundPath(groupId));
+  const saveStudy = (groupId: number) => call('PUT', roundPath(groupId), {});
   const leaderStudyIds = () =>
     call<{ data: { group_id: number }[] }>('GET', leaderPath).data.map((group) => group.group_id);
   const saveAdv = (teamId: string, week: number) =>
@@ -87,7 +85,7 @@ test('HOST는 본인이 팀장인 진행 중 그룹의 마감 전 주차에 입�
   );
   // 스터디 제출(ATT-71)이 저장되는 것은 studyAttendanceRoutes.test.ts가 본다.
   actAs(HOST_STUDY_C);
-  assert.doesNotThrow(() => readStudy('study_c'));
+  assert.doesNotThrow(() => readStudy(4));
 });
 
 test('HOST가 마감된 주차를 고치면 409 WEEK_CLOSED다', async () => {
@@ -102,7 +100,7 @@ test('HOST가 다른 그룹에 입력하면 403이다', async () => {
   const { db, actAs, saveStudy, saveAdv } = await setup();
   openLeaderEntry(db);
   actAs(HOST_STUDY_C);
-  expectApiError(() => saveStudy('study_d'), 403, 'ACCESS_DENIED');
+  expectApiError(() => saveStudy(5), 403, 'ACCESS_DENIED');
 
   actAs(HOST_ADV_T1);
   expectApiError(() => saveAdv('adv_t2', OPEN_WEEK), 403, 'ACCESS_DENIED');
@@ -110,10 +108,10 @@ test('HOST가 다른 그룹에 입력하면 403이다', async () => {
 
 test('팀장에서 해임된 HOST는 그 그룹에 입력할 수 없다', async () => {
   const { db, actAs, saveStudy } = await setup();
-  execute(db, "UPDATE teams SET leader_id = 78 WHERE id = 'study_c'");
+  setStudyLeader(db, 4, 78);
   actAs(HOST_STUDY_C);
 
-  expectApiError(() => saveStudy('study_c'), 403, 'ACCESS_DENIED');
+  expectApiError(() => saveStudy(4), 403, 'ACCESS_DENIED');
 });
 
 test('기간이 끝난 스터디(종료된 그룹)에는 팀장이어도 입력할 수 없다', async () => {
@@ -124,7 +122,7 @@ test('기간이 끝난 스터디(종료된 그룹)에는 팀장이어도 입력�
   );
   actAs(HOST_STUDY_C);
 
-  expectApiError(() => saveStudy('study_c'), 403, 'ACCESS_DENIED');
+  expectApiError(() => saveStudy(4), 403, 'ACCESS_DENIED');
 });
 
 test('담당 그룹 권한을 계정 예외로 회수하면 팀장이어도 입력할 수 없다', async () => {
@@ -137,16 +135,16 @@ test('담당 그룹 권한을 계정 예외로 회수하면 팀장이어도 입�
   );
   actAs(HOST_STUDY_C);
 
-  expectApiError(() => saveStudy('study_c'), 403, 'ACCESS_DENIED');
+  expectApiError(() => saveStudy(4), 403, 'ACCESS_DENIED');
 });
 
 test('출결 입력 권한이 없는 운영진은 403, 로그인하지 않았으면 401이다', async () => {
   const { db, actAs, saveStudy } = await setup();
   actAs(PLANNER_ID);
-  expectApiError(() => saveStudy('study_c'), 403, 'ACCESS_DENIED');
+  expectApiError(() => saveStudy(4), 403, 'ACCESS_DENIED');
 
   clearSession(db);
-  expectApiError(() => saveStudy('study_c'), 401, 'TOKEN_NOT_FOUND');
+  expectApiError(() => saveStudy(4), 401, 'TOKEN_NOT_FOUND');
 });
 
 test('ADV 팀장은 반기의 팀장 입력 시작 주차부터 입력한다(기본 4주차)', async () => {
@@ -176,14 +174,14 @@ test('출결 입력 탭 목록: HOST에게는 본인이 팀장인 진행 중 그
   actAs(HOST_ADV_T1);
 
   assert.deepEqual(entryTeamIds('/api/v1/adv-teams'), ['adv_t1']);
-  assert.deepEqual(leaderStudyIds(), [studyGroupIdOf(db, 'study_d')]);
-  assert.doesNotThrow(() => readStudy('study_d'));
+  assert.deepEqual(leaderStudyIds(), [5]);
+  assert.doesNotThrow(() => readStudy(5));
 
   execute(
     db,
     "UPDATE season_period SET start_date = '2000-01-01', end_date = '2000-01-02' WHERE period_type = 'SEMESTER'",
   );
-  expectApiError(() => readStudy('study_d'), 403, 'ACCESS_DENIED');
+  expectApiError(() => readStudy(5), 403, 'ACCESS_DENIED');
 });
 
 test('출결 입력 탭 목록: 모든 그룹 조회 권한이 있으면 전체가 보인다', async () => {

@@ -47,7 +47,6 @@ import {
   type CreateStudyGroupInput,
 } from '@/entities/study-team/model/groupDto';
 import { useSeasonRoster } from '@/entities/cohort/model/useSeasonRoster';
-import { isConcurrentBaseMember } from '@/entities/attendance/model/concurrent';
 import { getTrackLabel, TRACKS, trackLabelOf, type Track } from '@/entities/track/model/track';
 
 import {
@@ -458,8 +457,6 @@ export interface InternalCategoryAttendancePageProps {
   studyTeams?: readonly StudyTeamInfo[];
   studyMembers?: Readonly<Record<string, readonly Member[]>>;
   users?: readonly UserProfile[];
-  membershipBaseTeams?: readonly StudyTeamInfo[];
-  membershipOtherTeams?: readonly StudyTeamInfo[];
   /** 주차와 활성 상태(DB의 weeks). 진행 예정 주차는 미정으로 보이고, 종료·진행 중 주차만 기록을 보여준다. */
   weeks?: readonly WeekInfo[];
   /** 반기 API의 기수 목록과 현재 기수. 현재보다 작은 기수는 지난 기수로 조회만 할 수 있다. ADV 화면은 ADV 기수다. */
@@ -515,8 +512,6 @@ export function InternalCategoryAttendancePage({
   studyTeams,
   studyMembers,
   users = [],
-  membershipBaseTeams = [],
-  membershipOtherTeams = [],
   weeks: weeksProp = NO_WEEKS,
   cohorts,
   currentCohort,
@@ -1877,6 +1872,17 @@ export function InternalCategoryAttendancePage({
     return Math.max(sum, 780);
   }, [colWidths, config.teams]);
 
+  // 병행은 그 반기 등록에 병행 부문이 있는 사람이다(member_enrollment.parallel_track).
+  const concurrentMemberIds = useMemo(
+    () =>
+      new Set(
+        Object.values(studyMembers ?? {})
+          .flat()
+          .filter((member) => member.parallelTrack)
+          .map((member) => member.id),
+      ),
+    [studyMembers],
+  );
   const matrixRows = useMemo(() => {
     return distinctMembers.map((member) => {
       const weekData: Record<
@@ -1930,22 +1936,14 @@ export function InternalCategoryAttendancePage({
         totalScore,
         isConcurrent:
           shouldShowConcurrentColumn(category) &&
-          isConcurrentBaseMember(
-            member.originalId ?? member.id,
-            member.teamId,
-            member.cohort ?? viewCohort,
-            membershipBaseTeams,
-            membershipOtherTeams,
-            studyMembers ?? {},
-          ),
+          concurrentMemberIds.has(member.originalId ?? member.id),
       };
     });
   }, [
     category,
     termPeriod,
     distinctMembers,
-    membershipBaseTeams,
-    membershipOtherTeams,
+    concurrentMemberIds,
     studyMembers,
     viewCohort,
     currentTermWeeks,

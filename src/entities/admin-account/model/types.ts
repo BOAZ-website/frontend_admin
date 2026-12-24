@@ -98,7 +98,7 @@ export interface PermissionCatalog {
   teamNames: string[];
 }
 
-/** 이번 반기에 맡은 그룹(ADV 팀·스터디). 팀장(teams.leader_id)이 이 회원이면 들어간다. */
+/** 이번 반기에 맡은 그룹(ADV 팀·스터디). 현재 팀장이 이 회원이면 들어간다. */
 export interface LeaderGroup {
   teamId: string;
   name: string;

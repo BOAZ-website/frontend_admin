@@ -1,5 +1,5 @@
 -- 임시 DB 스키마: 운영진 계정과 권한.
--- 맡은 그룹(admin_group_leader)과 그 트리거는 teams를 읽으므로 group-schema.sql 다음에 읽는다.
+-- 그룹장(admin_group_leader)과 그룹 뷰는 activity_group과 teams를 읽으므로 group-schema.sql 다음에 읽는다.
 
 -- ─────────────────────────── 운영진 계정·권한 ───────────────────────────
 -- 운영진(관리자) 계정과 스터디장·ADV 팀장의 HOST 계정(role = 'HOST', team_name = '그룹리더').
@@ -33,60 +33,46 @@ CREATE TABLE admin_permission_override (
   UNIQUE (admin_id, permission)
 );
 
--- 계정 주인이 맡은 그룹(ADV 팀·스터디). 백엔드의 activity_group 자리를 teams가 대신한다.
--- 팀장이 계정을 가지고 있으면(운영진·HOST 모두) 팀장으로 지정되는 순간 이 행이 생겨 권한이 붙는다.
--- 백엔드는 이 표에 반기 등록 id·해임 시각(revoked_at)을 두어 이력을 남기지만, 임시 DB는 이력을 보여 주는 화면이 없어
--- 현재 팀장만 둔다. 팀장의 원본은 teams.leader_id다.
--- 맡은 그룹의 종류(ADV·STUDY)에 따라 출결 입력 권한(_OWN_GROUP_)이 매 요청 계산된다.
--- 행은 직접 넣지 않는다. 팀장(teams.leader_id)이 바뀌거나 팀장인 회원에게 계정이 생기면 아래 트리거가 맞춘다.
+-- 스터디 그룹장(백엔드 ERD). 그룹장을 바꾸거나 그룹을 지우면 행을 지우지 않고 revoked_at을 채워 이력을 남긴다.
+-- 계정(admin)은 저장하지 않는다. 맡은 그룹은 그룹장 회원과 계정 주인(admin.member_id)이 같은지로 매 요청 계산한다.
+-- shortcut: ADV 팀장은 teams.leader_id에 있다. ADV 그룹을 activity_group으로 옮길 때(#372) 이 표로 옮긴다.
 CREATE TABLE admin_group_leader (
-  id       INTEGER PRIMARY KEY,
-  admin_id INTEGER NOT NULL REFERENCES admin (id) ON DELETE CASCADE,
-  group_id TEXT    NOT NULL REFERENCES teams (id) ON DELETE CASCADE,
-  UNIQUE (group_id)                                        -- 그룹당 리더 1명
+  id INTEGER PRIMARY KEY,
+  group_id INTEGER NOT NULL,
+  enrollment_id INTEGER NOT NULL,
+  activity_season_id INTEGER NOT NULL,
+  assigned_at TEXT NOT NULL DEFAULT (datetime('now')),
+  revoked_at TEXT,                                         -- NULL이면 현재 그룹장
+  current_group_id INTEGER GENERATED ALWAYS AS (CASE WHEN revoked_at IS NULL THEN group_id END) STORED UNIQUE, -- 그룹당 현재 그룹장 1명
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (group_id, activity_season_id) REFERENCES activity_group(id, activity_season_id),
+  FOREIGN KEY (enrollment_id, activity_season_id) REFERENCES member_enrollment(id, activity_season_id)
 );
+CREATE INDEX idx_admin_group_leader_enrollment ON admin_group_leader(enrollment_id);
 
--- 이번 반기 팀을 만들거나 팀장을 바꾸면 그 팀의 리더 계정을 새 팀장의 운영진 계정으로 바꾼다(계정이 없으면 비운다).
--- 지난 반기·다음 반기 팀은 맡은 그룹으로 붙이지 않는다(운영진 계정이 생길 때 붙이는 트리거와 같은 기준).
-CREATE TRIGGER trg_admin_group_leader_on_team_insert
-AFTER INSERT ON teams
-WHEN NEW.group_type IN ('ADV', 'STUDY')
- AND NEW.semester_cohort = (SELECT id FROM activity_season WHERE status = 'ACTIVE')
-BEGIN
-  INSERT INTO admin_group_leader (admin_id, group_id)
-  SELECT a.id, NEW.id FROM admin a WHERE a.member_id = NEW.leader_id;
-END;
+-- ADV 팀, BASE 트랙(teams)과 지우지 않은 스터디(activity_group)를 한 모양으로 읽는 뷰. 스터디 id는 activity_group.id를 글자로 바꾼 값이다.
+-- shortcut: 두 표를 함께 읽는 조회(그룹 계정, 명단, 점수표)가 쓴다. ADV, BASE도 activity_group으로 옮기면(#372) 지운다.
+CREATE VIEW all_groups AS
+  SELECT rowid AS sort_no, id, group_type, semester_cohort, cohort, track, team_name, study_name, leader_id, schedule,
+         period, kind, description, NULL AS planned_sessions, version, created_at
+    FROM teams
+  UNION ALL
+  SELECT 1000000 + g.id, CAST(g.id AS TEXT), 'STUDY', g.activity_season_id, g.activity_season_id, COALESCE(g.track, ''), g.name,
+         -- 멘멘 조 이름의 부문('분석 A조')은 명단과 그룹 계정 화면에서 빼고 'A조'만 보인다.
+         CASE WHEN g.study_kind = 'MENMEN' AND g.name GLOB '* [A-Z]조' THEN substr(g.name, -2) ELSE g.name END,
+         e.member_id, '미정', CASE p.period_type WHEN 'VACATION' THEN '방학' ELSE '학기' END,
+         CASE g.study_kind WHEN 'MENMEN' THEN 'MENTORING' ELSE 'GENERAL' END, '', g.planned_sessions, g.version, p.start_date
+    FROM activity_group g
+    JOIN season_period p ON p.id = g.season_period_id
+    LEFT JOIN admin_group_leader l ON l.current_group_id = g.id
+    LEFT JOIN member_enrollment e ON e.id = l.enrollment_id
+   WHERE g.group_type = 'STUDY' AND g.deleted_at IS NULL;
 
-CREATE TRIGGER trg_admin_group_leader_on_leader_change
-AFTER UPDATE OF leader_id ON teams
-WHEN NEW.group_type IN ('ADV', 'STUDY') AND NEW.leader_id IS NOT OLD.leader_id
-BEGIN
-  DELETE FROM admin_group_leader WHERE group_id = NEW.id;
-  INSERT INTO admin_group_leader (admin_id, group_id)
-  SELECT a.id, NEW.id FROM admin a
-   WHERE a.member_id = NEW.leader_id
-     AND NEW.semester_cohort = (SELECT id FROM activity_season WHERE status = 'ACTIVE');
-END;
-
--- 이번 반기 팀의 팀장인 회원에게 운영진 계정이 생기면 그 팀들을 맡은 그룹으로 붙인다.
-CREATE TRIGGER trg_admin_group_leader_on_admin_insert
-AFTER INSERT ON admin
-BEGIN
-  INSERT INTO admin_group_leader (admin_id, group_id)
-  SELECT NEW.id, t.id FROM teams t
-   WHERE t.leader_id = NEW.member_id
-     AND t.group_type IN ('ADV', 'STUDY')
-     AND t.semester_cohort = (SELECT id FROM activity_season WHERE status = 'ACTIVE');
-END;
-
--- 현재 반기가 바뀌면 맡은 그룹을 새 현재 반기 기준으로 다시 만든다. 지난 반기 팀의 연결은 지우고,
--- 현재 반기가 되기 전에 미리 만든 팀(다음 반기 ADV 팀 등)도 이때 팀장의 운영진 계정에 붙인다.
-CREATE TRIGGER trg_admin_group_leader_on_current_change
-AFTER UPDATE OF status ON activity_season
-WHEN NEW.status = 'ACTIVE' AND OLD.status <> 'ACTIVE'
-BEGIN
-  DELETE FROM admin_group_leader;
-  INSERT INTO admin_group_leader (admin_id, group_id)
-  SELECT a.id, t.id FROM teams t JOIN admin a ON a.member_id = t.leader_id
-   WHERE t.group_type IN ('ADV', 'STUDY') AND t.semester_cohort = NEW.id;
-END;
+-- 위 그룹의 구성원. 반기 등록을 취소한 스터디 구성원은 뺀다.
+CREATE VIEW all_group_members AS
+  SELECT id, team_id, member_id, user_id, sort_order FROM team_members
+  UNION ALL
+  SELECT m.group_id || '_' || e.member_id,
+         CAST(m.group_id AS TEXT), NULL, e.member_id, m.id
+    FROM group_membership m JOIN member_enrollment e ON e.id = m.enrollment_id AND e.deleted_at IS NULL;

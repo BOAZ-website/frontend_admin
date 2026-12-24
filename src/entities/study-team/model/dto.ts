@@ -1,5 +1,5 @@
 /**
- * 팀 API(/api/v1/adv-teams, base-tracks와 스터디 목록 study-teams)의 요청·응답 형태. 스터디 쓰기는 그룹 API(groupDto.ts)를 쓴다.
+ * 팀 API(/api/v1/adv-teams, base-tracks)의 요청·응답 형태. 스터디 쓰기는 그룹 API(groupDto.ts)를 쓴다.
  * 백엔드와 맞출 계약의 초안이며, 화면 상태 타입(StudyTeamInfo 등)과는 별개다.
  */
 import type { SessionDto, SessionSummaryDto } from '@/entities/attendance/model/dto';
@@ -12,9 +12,8 @@ export type StudyKind = 'GENERAL' | 'MENTORING';
 /** 팀 API로 만들고 고치는 구분. 스터디는 그룹 API(ATT-24~32)와 스터디 출결 API만 쓴다. */
 export type TeamApiGroup = Exclude<TeamGroup, 'STUDY'>;
 
-/** 구분별 팀 API 경로. 스터디는 BASE·ADV 탭의 병행 판정이 읽는 목록(GET) 하나만 남아 있다. */
-export const TEAM_API_PATHS: Readonly<Record<TeamGroup, string>> = {
-  STUDY: '/api/v1/study-teams',
+/** 구분별 팀 API 경로. */
+export const TEAM_API_PATHS: Readonly<Record<TeamApiGroup, string>> = {
   ADV: '/api/v1/adv-teams',
   BASE: '/api/v1/base-tracks',
 };
@@ -46,6 +45,8 @@ export interface MemberDto {
   name: string;
   term: number;
   track: string;
+  /** 그 반기 등록의 병행 부문(member_enrollment.parallel_track). null이면 병행하지 않는다. */
+  parallelTrack: string | null;
 }
 
 export interface TeamListQuery {

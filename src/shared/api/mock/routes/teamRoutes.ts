@@ -1,6 +1,6 @@
 /**
  * ADV, BASE 팀 API. 두 구분은 같은 팀 구조를 쓰므로 조회·수정·팀원 관리는 한 번에 정의하고,
- * 생성만 구분별 규칙(ADV 팀 번호, BASE 트랙)에 맞춰 따로 둔다. 스터디는 목록(/api/v1/study-teams)만 있고 나머지는 그룹 API(groupRoutes.ts, ATT-24~32)를 쓴다.
+ * 생성만 구분별 규칙(ADV 팀 번호, BASE 트랙)에 맞춰 따로 둔다. 스터디는 그룹 API(groupRoutes.ts, ATT-24~32)를 쓴다.
  *
  *   /api/v1/adv-teams    ADV 팀
  *   /api/v1/base-tracks  BASE 트랙(반기마다 분석·시각화·엔지니어링)
@@ -214,7 +214,7 @@ const CREATE_HANDLERS: Record<TeamApiGroup, MockRoute> = {
 
 // ───────────────────────────── 공통 조회·수정 ─────────────────────────────
 
-function teamListRoute(group: TeamGroup): MockRoute {
+function teamListRoute(group: TeamApiGroup): MockRoute {
   return {
     method: 'GET',
     pattern: TEAM_PATHS[group],
@@ -228,10 +228,7 @@ function teamListRoute(group: TeamGroup): MockRoute {
       const period =
         periodParam === 'all'
           ? undefined
-          : (oneOf(periodParam ?? undefined, STUDY_PERIODS, 'period') ??
-            (group === 'STUDY' && !isAllSemesters && term === undefined
-              ? (semester.currentPeriod ?? undefined)
-              : undefined));
+          : oneOf(periodParam ?? undefined, STUDY_PERIODS, 'period');
       const teams = listTeams(db, {
         group,
         ...(term !== undefined
@@ -304,7 +301,6 @@ function teamRoutesFor(group: TeamApiGroup): MockRoute[] {
           const previousLeaderId = team.leaderId ?? null;
           const isLeaderChange =
             group !== 'BASE' && previousLeaderId !== null && leaderId !== previousLeaderId;
-          // 팀장이 바뀌면 트리거가 이 팀의 리더 연결(admin_group_leader)을 새 팀장 계정으로 바꾼다.
           // 새 팀장에게 계정이 있으면 바로 이 팀 권한이 생기고, 없으면 그룹 계정 관리에서 발급한다.
           execute(db, 'UPDATE teams SET leader_id = ? WHERE id = ?', [leaderId, team.id]);
           // 예전 팀장은 팀원으로 남고, 맡은 그룹이 더 없는 HOST 계정이면 지운다(설계 3.3).
@@ -388,8 +384,4 @@ function teamRoutesFor(group: TeamApiGroup): MockRoute[] {
   ];
 }
 
-export const teamRoutes: MockRoute[] = [
-  // BASE·ADV 탭의 병행 판정이 스터디 구성원을 읽는다. 스터디의 다른 옛 경로는 없다.
-  teamListRoute('STUDY'),
-  ...(['ADV', 'BASE'] as const).flatMap(teamRoutesFor),
-];
+export const teamRoutes: MockRoute[] = [...(['ADV', 'BASE'] as const).flatMap(teamRoutesFor)];

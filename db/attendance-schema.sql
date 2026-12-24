@@ -1,4 +1,4 @@
--- 임시 DB 스키마: BASE, ADV, 스터디 화면이 함께 쓰는 옛 출결 표(주차, 주차별 제출 상태, 멤버별 출결, 활동 사진).
+-- 임시 DB 스키마: BASE, ADV 화면이 쓰는 옛 출결 표(주차, 주차별 제출 상태, 멤버별 출결, 활동 사진).
 
 -- 사진 파일. path는 public/images 아래의 상대 경로이고, 나중에 업로드 서비스로 옮기면 url을 채운다.
 -- 화면에서는 url이 있으면 url, 없으면 path를 써서 이미지를 연다.
@@ -10,7 +10,7 @@ CREATE TABLE images (
   size_label    TEXT                                        -- 예: '2.4 MB'
 );
 
--- 주차 목록. 방학은 1~8주차, 학기는 9~16주차이며 스터디는 기간과 관계없이 1~8주차 표를 쓴다.
+-- 주차 목록. 방학은 1~8주차, 학기는 9~16주차다. 스터디 회차는 study_round(study-schema.sql)에 있다.
 -- 주차의 진행 상태는 반기마다 다르므로 아래 semester_weeks에 둔다.
 CREATE TABLE weeks (
   id       TEXT PRIMARY KEY,                                -- 'w1' ~ 'w16'
@@ -46,14 +46,14 @@ CREATE TABLE attendance_sessions (
   submitted          INTEGER NOT NULL DEFAULT 0,
   submitted_at       TEXT,
   image_id           INTEGER REFERENCES images (id),
-  -- 멘멘 스터디가 주차별로 첨부하는 PDF 자료(없으면 NULL). 멘멘 스터디만 쓴다.
+  -- 스터디가 쓰던 PDF 자료. 스터디가 activity_group으로 옮겨 가 지금은 비어 있고, 표를 정리할 때(#372) 함께 지운다.
   pdf_url            TEXT,
   pdf_name           TEXT,
   pdf_size           TEXT,
   PRIMARY KEY (team_id, week_id)
 );
 
--- 멤버별 출결. 멘멘 스터디는 멤버마다 sub_type '멘멘'/'친바' 두 줄을 따로 기록하고, 그 외에는 ''를 쓴다.
+-- 멤버별 출결. sub_type의 '멘멘', '친바'는 스터디가 쓰던 값이라 지금은 ''만 들어간다(#372에서 정리).
 CREATE TABLE attendance_records (
   team_id   TEXT NOT NULL,
   week_id   TEXT NOT NULL,

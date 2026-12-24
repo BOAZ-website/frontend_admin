@@ -85,10 +85,10 @@ function leadershipOf(db: Database, adminId: number): LeadershipGroup[] {
   const states = groupStates(db);
   const types = queryAll<{ group_id: string; group_type: LeadershipGroup }>(
     db,
-    `SELECT g.group_id, t.group_type
-       FROM admin_group_leader g
-       JOIN teams t ON t.id = g.group_id
-      WHERE g.admin_id = ? AND t.group_type IN ('ADV', 'STUDY')
+    `SELECT t.id AS group_id, t.group_type
+       FROM admin a
+       JOIN all_groups t ON t.leader_id = a.member_id
+      WHERE a.id = ? AND t.group_type IN ('ADV', 'STUDY')
       ORDER BY t.group_type`,
     [adminId],
   )

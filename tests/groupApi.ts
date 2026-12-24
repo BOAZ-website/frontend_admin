@@ -1,17 +1,15 @@
 import type { Database } from 'sql.js';
 
-import { studyGroupIdOf, syncStudyStorage } from '../src/shared/api/mock/studyStorage';
+import { findAdminLogin, toAdminSession } from '../src/entities/auth/api/authRepository';
 import { execute, queryAll } from '../src/shared/db/createDatabase';
 
 type Call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) => unknown;
 
 /**
- * 시드 스터디(옛 팀 id)를 그룹 API(ATT-25, 28, 29, 31)로 다루는 테스트 도우미. 회원은 member.id로 받는다.
+ * 시드 스터디(activity_group.id)를 그룹 API(ATT-25, 28, 29, 31)로 다루는 테스트 도우미. 회원은 member.id로 받는다.
  * 권한 검사가 있으므로 그룹 쓰기 권한이 있는 계정으로 로그인한 뒤 부른다.
  */
-export function studyGroupApi(db: Database, call: Call, teamId: string) {
-  syncStudyStorage(db);
-  const groupId = studyGroupIdOf(db, teamId);
+export function studyGroupApi(db: Database, call: Call, groupId: number) {
   const path = `/api/v1/admin/attendance/groups/${groupId}`;
   const version = () => (call('GET', path) as { data: { version: number } }).data.version;
   const enrollmentOf = (memberId: number) =>
@@ -20,7 +18,7 @@ export function studyGroupApi(db: Database, call: Call, teamId: string) {
       `SELECT e.id FROM member_enrollment e
          JOIN activity_group g ON g.activity_season_id = e.activity_season_id
         WHERE g.id = ? AND e.member_id = ? AND e.deleted_at IS NULL`,
-      [groupId ?? null, memberId],
+      [groupId, memberId],
     )[0]?.id;
   return {
     groupId,
@@ -28,10 +26,8 @@ export function studyGroupApi(db: Database, call: Call, teamId: string) {
     removeWithAttendance: () => {
       const sessions =
         'SELECT id FROM attendance_session WHERE study_round_id IN (SELECT id FROM study_round WHERE group_id = ?)';
-      execute(db, `DELETE FROM attendance_record WHERE session_id IN (${sessions})`, [
-        groupId ?? null,
-      ]);
-      execute(db, `DELETE FROM attendance_session WHERE id IN (${sessions})`, [groupId ?? null]);
+      execute(db, `DELETE FROM attendance_record WHERE session_id IN (${sessions})`, [groupId]);
+      execute(db, `DELETE FROM attendance_session WHERE id IN (${sessions})`, [groupId]);
       call('DELETE', path, { version: version() });
     },
     addMember: (memberId: number) =>
@@ -42,4 +38,36 @@ export function studyGroupApi(db: Database, call: Call, teamId: string) {
     setLeader: (memberId: number) =>
       call('PUT', `${path}/leader`, { enrollment_id: enrollmentOf(memberId), version: version() }),
   };
+}
+
+/** API를 거치지 않고 스터디 그룹장을 바꾼다. 반기 명단에 없는 회원이면 등록도 만든다. */
+export function setStudyLeader(db: Database, groupId: number, memberId: number): void {
+  execute(
+    db,
+    `INSERT OR IGNORE INTO member_enrollment (member_id, activity_season_id, season_role)
+     SELECT ?, activity_season_id, 'COMPLETED' FROM activity_group WHERE id = ?`,
+    [memberId, groupId],
+  );
+  execute(
+    db,
+    "UPDATE admin_group_leader SET revoked_at = datetime('now') WHERE current_group_id = ?",
+    [groupId],
+  );
+  execute(
+    db,
+    `INSERT INTO admin_group_leader (group_id, enrollment_id, activity_season_id)
+     SELECT g.id, e.id, g.activity_season_id FROM activity_group g
+       JOIN member_enrollment e ON e.activity_season_id = g.activity_season_id AND e.member_id = ?
+      WHERE g.id = ?`,
+    [memberId, groupId],
+  );
+}
+
+/** 계정이 맡은 현재 반기 그룹 id(ADV는 teams.id, 스터디는 activity_group.id의 글자). 로그인 응답과 같은 값이다. */
+export function ledGroupsOf(db: Database, adminId: number): string[] {
+  const username = queryAll<{ username: string }>(db, 'SELECT username FROM admin WHERE id = ?', [
+    adminId,
+  ])[0]?.username;
+  const row = username === undefined ? undefined : findAdminLogin(db, username);
+  return row ? [...toAdminSession(db, row).leaderTeamIds].sort() : [];
 }

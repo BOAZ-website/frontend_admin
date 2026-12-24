@@ -12,7 +12,6 @@ import type {
 import { ApiError } from '../src/shared/api/apiError';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
-import { syncStudyStorage } from '../src/shared/api/mock/studyStorage';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
 
@@ -274,7 +273,6 @@ test('수정 요청의 형식 오류는 없는 회원·틀린 version보다 먼�
 test('출결 쪽 응답(그룹, 반기 명단, 스터디 출결표, 점수)도 회원의 구분값을 그대로 준다', async () => {
   const { router, db } = await setup();
   router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
-  syncStudyStorage(db);
   db.run("UPDATE member SET name_suffix = '98'");
   const group = queryAll<{ id: number; season_id: number }>(
     db,
