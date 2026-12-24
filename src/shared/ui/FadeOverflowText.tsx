@@ -26,13 +26,22 @@ interface FadeOverflowTextProps {
   text: string;
   /** 글자 상자의 최대 너비 등. 이 너비를 넘는 글자가 잘린다. */
   className?: string;
+  /**
+   * true면 말풍선이 글자 왼쪽 끝에 맞춰 뜨고, 마우스를 받지 않아 글자에서 벗어나면 바로 닫힌다.
+   * 말풍선이 이웃 줄·카드를 가리는 촘촘한 목록에서 쓴다(Tooltip의 closesOnLeave).
+   */
+  closesOnLeave?: boolean;
 }
 
 /**
  * 한 줄 글자. 상자보다 길면 말줄임표(…) 대신 끝을 그라데이션으로 흐리게 지우고,
  * 마우스를 올리면 앱 말풍선(Tooltip)으로 전체 글자를 보인다. 잘리지 않은 글자는 그대로 둔다.
  */
-export function FadeOverflowText({ text, className = '' }: FadeOverflowTextProps) {
+export function FadeOverflowText({
+  text,
+  className = '',
+  closesOnLeave = false,
+}: FadeOverflowTextProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const [isCut, setIsCut] = useState(false);
 
@@ -49,7 +58,13 @@ export function FadeOverflowText({ text, className = '' }: FadeOverflowTextProps
   // 말풍선 상자는 inline-flex라, 바깥을 block으로 감싸 글자 하나가 한 줄을 차지하게 한다(여러 이름은 줄마다 하나).
   return (
     <span className="block">
-      <Tooltip label={text} className="max-w-full" isDisabled={!isCut}>
+      <Tooltip
+        label={text}
+        className="max-w-full"
+        isDisabled={!isCut}
+        closesOnLeave={closesOnLeave}
+        align={closesOnLeave ? 'start' : 'center'}
+      >
         <span
           ref={ref}
           className={`block overflow-hidden whitespace-nowrap ${isCut ? FADE_CLASS : ''} ${className}`}
