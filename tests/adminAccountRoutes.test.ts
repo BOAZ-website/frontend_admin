@@ -50,13 +50,13 @@ function expectApiError(work: () => unknown, status: number, code?: string) {
  * 회원 한 명에 계정은 하나라 운영진에게는 HOST 계정을 따로 두지 않으므로, 고준서의 HOST 계정(host_adv_ana1)은 지운다.
  */
 function makeDualLeader(db: Awaited<ReturnType<typeof setup>>['db']) {
-  execute(db, "UPDATE teams SET leader_id = 'u_27_26' WHERE id IN ('adv_t1', 'study_d')");
+  execute(db, "UPDATE teams SET leader_id = 70 WHERE id IN ('adv_t1', 'study_d')");
   execute(db, "DELETE FROM admin WHERE username = 'host_adv_ana1'");
 }
 
-// 박지훈(u_28_11)은 아직 계정이 없는 활동 회원이다.
+// 박지훈(81)은 아직 계정이 없는 활동 회원이다.
 const NEW_ACCOUNT = {
-  member_id: 'u_28_11',
+  member_id: 81,
   username: 'boaz_pr_lead',
   password: 'Boaz!2027',
   team_name: '기획팀',
@@ -68,18 +68,15 @@ type Created = { status: number; data: { admin_id: number } };
 const accountsOf = (call: Awaited<ReturnType<typeof setup>>['call']) =>
   call<AdminAccount[]>('GET', '/api/v1/admin/accounts');
 
-const accountOf = (call: Awaited<ReturnType<typeof setup>>['call'], memberId: string) =>
+const accountOf = (call: Awaited<ReturnType<typeof setup>>['call'], memberId: number) =>
   accountsOf(call).find((account) => account.member_id === memberId);
 
-const clubRoleOf = (db: Awaited<ReturnType<typeof setup>>['db'], userId: string) =>
+const clubRoleOf = (db: Awaited<ReturnType<typeof setup>>['db'], userId: number) =>
   db.exec('SELECT club_role FROM users WHERE id = ?', [userId])[0]?.values[0]?.[0];
 
-/** HOST 계정만 있는 회원 u_28_08의 계정 id. */
+/** HOST 계정만 있는 회원 78의 계정 id. */
 const hostIdOf = (db: Awaited<ReturnType<typeof setup>>['db']) =>
-  queryAll<{ id: number }>(
-    db,
-    "SELECT id FROM admin WHERE user_id = 'u_28_08' AND role = 'HOST'",
-  )[0].id;
+  queryAll<{ id: number }>(db, "SELECT id FROM admin WHERE user_id = 78 AND role = 'HOST'")[0].id;
 
 // ─── ADMIN-01 목록 ───
 test('계정 목록은 명세 필드(snake_case)와 권한 화면용 값을 싣고, HOST 계정은 빠진다', async () => {
@@ -90,7 +87,7 @@ test('계정 목록은 명세 필드(snake_case)와 권한 화면용 값을 싣�
   assert.ok(accounts.every((account) => account.role !== 'HOST'));
 
   const dual = accounts.find((a) => a.admin_id === 8)!;
-  assert.equal(dual.member_id, 'u_27_26');
+  assert.equal(dual.member_id, 70);
   assert.equal(dual.base_set_key, 'opsTeam');
   assert.deepEqual(dual.leadership, ['ADV', 'STUDY']);
   assert.ok(dual.effective_permissions.includes('ATTENDANCE_STUDY_ENTRY_OWN_GROUP_WRITE'));
@@ -137,8 +134,8 @@ test('계정 목록은 팀(enum 순) → 팀장 먼저 → 부문 → 이름(글
 
 test('동명이인 계정은 display_name에 구분값을 붙이고 name은 원본이다', async () => {
   const { db, call } = await setup();
-  execute(db, "UPDATE users SET name_suffix = '98' WHERE id = 'u_26_17'");
-  const planner = accountOf(call, 'u_26_17')!;
+  execute(db, "UPDATE users SET name_suffix = '98' WHERE id = 31");
+  const planner = accountOf(call, 31)!;
   assert.equal(planner.display_name, `${planner.name}98`);
 });
 
@@ -186,7 +183,7 @@ test('계정 상세는 본인 계정 조회로 본인을, 운영진 계정 조�
 
 test('계정의 이름·기수·부문은 회원 정보에서 오고, 회원 정보를 고치면 그대로 반영된다', async () => {
   const { db, call } = await setup();
-  execute(db, "UPDATE users SET term = 27, track = 'VISUALIZATION' WHERE id = 'u_26_01'");
+  execute(db, "UPDATE users SET term = 27, track = 'VISUALIZATION' WHERE id = 15");
   const master = call<AdminAccount>('GET', '/api/v1/admin/accounts/1');
   assert.deepEqual([master.name, master.term, master.track], ['남민서', 27, 'VISUALIZATION']);
 });
@@ -202,15 +199,15 @@ test('계정이 없는 회원은 아이디·비밀번호로 계정을 만들고 
   const account = call<AdminAccount>('GET', `/api/v1/admin/accounts/${created.data.admin_id}`);
   assert.deepEqual(
     [account.member_id, account.username, account.role, account.team_name, account.is_leader],
-    ['u_28_11', 'boaz_pr_lead', 'TEAM', '기획팀', true],
+    [81, 'boaz_pr_lead', 'TEAM', '기획팀', true],
   );
   assert.equal(account.created_by, 1);
-  assert.equal(clubRoleOf(db, 'u_28_11'), 'OPERATOR');
+  assert.equal(clubRoleOf(db, 81), 'OPERATOR');
 });
 
 test('대표진·차기대표진은 SUPER, 그 밖의 팀은 TEAM이다', async () => {
   const { call } = await setup();
-  const roleOf = (memberId: string, username: string, teamName: string) => {
+  const roleOf = (memberId: number, username: string, teamName: string) => {
     const { data } = call<Created>('POST', '/api/v1/admin/accounts', {
       ...NEW_ACCOUNT,
       member_id: memberId,
@@ -219,9 +216,9 @@ test('대표진·차기대표진은 SUPER, 그 밖의 팀은 TEAM이다', async 
     });
     return call<AdminAccount>('GET', `/api/v1/admin/accounts/${data.admin_id}`).role;
   };
-  assert.equal(roleOf('u_28_11', 'boaz_new_1', '대표진'), 'SUPER');
-  assert.equal(roleOf('u_28_12', 'boaz_new_2', '차기대표진'), 'SUPER');
-  assert.equal(roleOf('u_28_13', 'boaz_new_3', '기획팀'), 'TEAM');
+  assert.equal(roleOf(81, 'boaz_new_1', '대표진'), 'SUPER');
+  assert.equal(roleOf(82, 'boaz_new_2', '차기대표진'), 'SUPER');
+  assert.equal(roleOf(83, 'boaz_new_3', '기획팀'), 'TEAM');
 });
 
 test('HOST 계정이 있는 회원은 아이디·비밀번호 없이 보내고, 그 HOST 계정이 운영진 계정으로 바뀐다', async () => {
@@ -232,7 +229,7 @@ test('HOST 계정이 있는 회원은 아이디·비밀번호 없이 보내고, 
     'SELECT username, password FROM admin WHERE id = ?',
     [hostId],
   );
-  const body = { member_id: 'u_28_08', team_name: '디자인팀', is_leader: false };
+  const body = { member_id: 78, team_name: '디자인팀', is_leader: false };
 
   expectApiError(
     () =>
@@ -261,7 +258,7 @@ test('HOST 계정이 있는 회원은 아이디·비밀번호 없이 보내고, 
       .password,
     before.password,
   );
-  assert.ok(accountOf(call, 'u_28_08'));
+  assert.ok(accountOf(call, 78));
 });
 
 test('계정이 없는 회원인데 아이디·비밀번호가 없거나 형식이 틀리면 400이고 계정을 만들지 않는다', async () => {
@@ -280,8 +277,8 @@ test('계정이 없는 회원인데 아이디·비밀번호가 없거나 형식�
   ]) {
     expectApiError(() => create(body), 400, 'INVALID_INPUT_VALUE');
   }
-  assert.equal(accountOf(call, 'u_28_11'), undefined);
-  assert.equal(clubRoleOf(db, 'u_28_11'), 'MEMBER');
+  assert.equal(accountOf(call, 81), undefined);
+  assert.equal(clubRoleOf(db, 81), 'MEMBER');
 });
 
 test('요청 DTO에 없는 필드, 그룹리더 팀, is_leader 누락은 400이다', async () => {
@@ -308,17 +305,17 @@ test('요청 DTO에 없는 필드, 그룹리더 팀, is_leader 누락은 400이�
 test('없는 회원은 404, 활동 중이 아닌 회원은 409, 이미 운영진이면 409, 아이디가 겹치면 409이다', async () => {
   const { db, call } = await setup();
   expectApiError(
-    () => call('POST', '/api/v1/admin/accounts', { ...NEW_ACCOUNT, member_id: 'u_none' }),
+    () => call('POST', '/api/v1/admin/accounts', { ...NEW_ACCOUNT, member_id: 9999 }),
     404,
     'MEMBER_NOT_FOUND',
   );
-  execute(db, "UPDATE users SET deleted_at = '2026-11-01 00:00:00' WHERE id = 'u_28_12'");
+  execute(db, "UPDATE users SET deleted_at = '2026-11-01 00:00:00' WHERE id = 82");
   expectApiError(
-    () => call('POST', '/api/v1/admin/accounts', { ...NEW_ACCOUNT, member_id: 'u_28_12' }),
+    () => call('POST', '/api/v1/admin/accounts', { ...NEW_ACCOUNT, member_id: 82 }),
     404,
     'MEMBER_NOT_FOUND',
   );
-  execute(db, "UPDATE users SET club_status = 'WITHDRAWN' WHERE id = 'u_28_11'");
+  execute(db, "UPDATE users SET club_status = 'WITHDRAWN' WHERE id = 81");
   expectApiError(
     () => call('POST', '/api/v1/admin/accounts', NEW_ACCOUNT),
     409,
@@ -331,7 +328,7 @@ test('없는 회원은 404, 활동 중이 아닌 회원은 409, 이미 운영진
     'INVALID_INPUT_VALUE',
   );
   expectApiError(
-    () => call('POST', '/api/v1/admin/accounts', { ...NEW_ACCOUNT, member_id: 'u_26_17' }),
+    () => call('POST', '/api/v1/admin/accounts', { ...NEW_ACCOUNT, member_id: 31 }),
     409,
     'DUPLICATE_MEMBER_ACCOUNT',
   );
@@ -339,7 +336,7 @@ test('없는 회원은 404, 활동 중이 아닌 회원은 409, 이미 운영진
     () =>
       call('POST', '/api/v1/admin/accounts', {
         ...NEW_ACCOUNT,
-        member_id: 'u_28_13',
+        member_id: 83,
         username: 'boaz_plan_1',
       }),
     409,
@@ -445,7 +442,7 @@ test('본인 계정은 403 CANNOT_MODIFY_OWN_ROLE, MASTER·HOST 계정은 403 AC
 
 test('계정 주인이 활동 중이 아니면 팀을 바꿀 수 없다(409 MEMBER_NOT_ACTIVE)', async () => {
   const { db, call } = await setup();
-  execute(db, "UPDATE users SET club_status = 'COMPLETED' WHERE id = 'u_26_17'");
+  execute(db, "UPDATE users SET club_status = 'COMPLETED' WHERE id = 31");
   expectApiError(
     () => call('PATCH', '/api/v1/admin/accounts/6', { is_leader: true }),
     409,
@@ -473,10 +470,10 @@ test('수정은 권한을 먼저 확인해, 권한이 없으면 없는 계정 id
 // ─── ADMIN-05 해지 ───
 test('계정을 해지하면 { status: 200, data: null }이고 목록과 회원 역할에서 빠진다', async () => {
   const { db, call } = await setup();
-  assert.equal(clubRoleOf(db, 'u_26_14'), 'OPERATOR');
+  assert.equal(clubRoleOf(db, 28), 'OPERATOR');
   assert.deepEqual(call('DELETE', '/api/v1/admin/accounts/7'), { status: 200, data: null });
-  assert.equal(accountOf(call, 'u_26_14'), undefined);
-  assert.equal(clubRoleOf(db, 'u_26_14'), 'MEMBER');
+  assert.equal(accountOf(call, 28), undefined);
+  assert.equal(clubRoleOf(db, 28), 'MEMBER');
   expectApiError(() => call('DELETE', '/api/v1/admin/accounts/7'), 404, 'ADMIN_NOT_FOUND');
 });
 
@@ -503,7 +500,7 @@ test('마지막 MASTER 계정은 400 LAST_MASTER이고, MASTER가 둘이면 하�
 
 test('지운 경로(운영진 지정·계정 발급·팀 일괄 지정)는 더 이상 없다', async () => {
   const { call } = await setup();
-  expectApiError(() => call('PUT', '/api/v1/admin/operators/u_28_11', { teamName: '기획팀' }), 404);
+  expectApiError(() => call('PUT', '/api/v1/admin/operators/81', { teamName: '기획팀' }), 404);
   expectApiError(
     () =>
       call('PUT', '/api/v1/admin/accounts/35/credentials', { username: 'boaz_x', password: 'abc' }),
@@ -635,7 +632,7 @@ test('새 비밀번호가 규칙에 맞지 않으면 400 INVALID_INPUT_VALUE이�
 
 test('운영진 계정이 있는 회원은 회원 DB에서 지울 수 없다(외래 키)', async () => {
   const { db } = await setup();
-  assert.throws(() => execute(db, "DELETE FROM users WHERE id = 'u_26_01'"), /FOREIGN KEY/);
+  assert.throws(() => execute(db, 'DELETE FROM users WHERE id = 15'), /FOREIGN KEY/);
 });
 
 test('팀장이 바뀌면 맡은 그룹도 새 팀장의 운영진 계정으로 옮겨진다', async () => {
@@ -648,12 +645,12 @@ test('팀장이 바뀌면 맡은 그룹도 새 팀장의 운영진 계정으로 
     db.exec('SELECT admin_id FROM admin_group_leader WHERE group_id = ?', [groupId])[0]?.values;
 
   makeDualLeader(db);
-  execute(db, "UPDATE teams SET leader_id = 'u_26_08' WHERE id = 'adv_t1'");
+  execute(db, "UPDATE teams SET leader_id = 22 WHERE id = 'adv_t1'");
   assert.deepEqual(leadershipOf(8), ['STUDY']);
   assert.deepEqual(leaderAccountOf('adv_t1'), [[4]]);
 
   // 운영진 계정이 없는 회원이 팀장이 되면 그 팀은 어느 계정에도 붙지 않는다.
-  execute(db, "UPDATE teams SET leader_id = 'u_28_13' WHERE id = 'study_d'");
+  execute(db, "UPDATE teams SET leader_id = 83 WHERE id = 'study_d'");
   assert.deepEqual(leadershipOf(8), []);
   assert.equal(leaderAccountOf('study_d'), undefined);
 });
@@ -716,13 +713,13 @@ test('계정 통합 목록은 운영진 계정과 HOST 계정을 회원 단위�
   assert.equal(new Set(holders.map((holder) => holder.key)).size, holders.length);
 
   // 운영지원팀 운영진이면서 ADV·스터디 팀장인 전혜린: 운영진 계정 하나로 두 그룹을 맡는다(HOST 계정 없음)
-  const dual = holders.find((holder) => holder.userId === 'u_27_26')!;
+  const dual = holders.find((holder) => holder.userId === 70)!;
   assert.equal(dual.adminAccount?.team_name, '운영지원팀');
   assert.deepEqual(dual.hostLogins, []);
   assert.deepEqual(dual.leaderGroups.map((group) => group.teamId).sort(), ['adv_t1', 'study_d']);
 
   // HOST 계정만 있는 사람은 운영진 계정이 없다
-  const hostOnly = holders.find((holder) => holder.userId === 'u_28_08')!;
+  const hostOnly = holders.find((holder) => holder.userId === 78)!;
   assert.equal(hostOnly.adminAccount, null);
   assert.deepEqual(
     hostOnly.leaderGroups.map((group) => group.groupType),

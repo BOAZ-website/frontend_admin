@@ -24,9 +24,9 @@ async function freshDb() {
 }
 
 const users: UserProfile[] = [
-  { id: 'a', name: '가', term: 26, track: 'ANALYSIS' },
-  { id: 'b', name: '나', term: 27, track: 'ANALYSIS' },
-  { id: 'c', name: '다', term: 27, track: 'ANALYSIS' },
+  { id: 9101, name: '가', term: 26, track: 'ANALYSIS' },
+  { id: 9102, name: '나', term: 27, track: 'ANALYSIS' },
+  { id: 9103, name: '다', term: 27, track: 'ANALYSIS' },
 ];
 
 test('BASE 트랙 id는 기수와 트랙으로 정해진다', () => {
@@ -113,7 +113,7 @@ test('출결 생성: 이미 트랙원인 회원은 건너뛰고 기존 출결 �
   const db = await freshDb();
   const before = loadTeamState(db);
   const existing = before.members['base_27_analysis'][0];
-  const existingUserId = existing.id.replace('base_27_analysis_', '');
+  const existingUserId = existing.userId!;
   const result = createBaseAttendanceRecords(
     {
       cohort: 27,

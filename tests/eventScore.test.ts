@@ -79,15 +79,15 @@ test('행사 점수 집계 API: 기록한 출결이 방식별 표의 점수로 �
   ) as EventScoreSheetResponse;
 
   assert.deepEqual(sheet.general.sessionLabels, ['MT', '해커톤', '컨퍼톡', '홈커밍데이']);
-  const adv = sheet.general.rows.find((row) => row.key === 'u_27_03');
+  const adv = sheet.general.rows.find((row) => row.key === '47');
   assert.equal(adv?.activity, 'ADV');
   assert.equal(adv?.deduction, -1);
   assert.equal(adv?.attendedCount, 1);
-  const base = sheet.general.rows.find((row) => row.key === 'u_28_01');
+  const base = sheet.general.rows.find((row) => row.key === '71');
   assert.equal(base?.deduction, -3);
   assert.equal(base?.attendedCount, null);
   // 출결이 없는 ADV 회원은 참석 0개라 이수 불가로 보인다
-  assert.equal(sheet.general.rows.find((row) => row.key === 'u_27_04')?.attendedCount, 0);
+  assert.equal(sheet.general.rows.find((row) => row.key === '48')?.attendedCount, 0);
 
   // 신입 행사 표: OT 뒤에 컨퍼런스 1차, 2차가 행사로 붙는다
   assert.deepEqual(
@@ -95,23 +95,23 @@ test('행사 점수 집계 API: 기록한 출결이 방식별 표의 점수로 �
     ['OT', 'BOAZ 24회 컨퍼런스 1차', 'BOAZ 24회 컨퍼런스 2차'],
   );
   // OT 지각(-15) + 컨퍼런스 1차 지각(-15) + 2차 참석(0)
-  assert.equal(sheet.newcomer.rows.find((row) => row.key === 'u_28_01')?.deduction, -30);
-  assert.equal(sheet.newcomer.rows.find((row) => row.key === 'u_28_02')?.deduction, null);
+  assert.equal(sheet.newcomer.rows.find((row) => row.key === '71')?.deduction, -30);
+  assert.equal(sheet.newcomer.rows.find((row) => row.key === '72')?.deduction, null);
   // OT 명단에 없어도 신입 기수면 컨퍼런스 출결로 줄이 생기고, 2차 결석은 제명 대상이다
-  assert.equal(sheet.newcomer.rows.find((row) => row.key === 'u_28_03')?.deduction, null);
+  assert.equal(sheet.newcomer.rows.find((row) => row.key === '73')?.deduction, null);
 
   // 컨퍼런스 표에는 신입 기수가 없고, 26기만 가점을 받는다
   assert.deepEqual(
     sheet.conference.rows.map((row) => [row.key, row.bonus]),
-    [['evt_ex_conference:u_26_01', 1]],
+    [['evt_ex_conference:15', 1]],
   );
   // 최종 집계: 방식별 점수와 합(일반 -3, 신입 -30, 컨퍼런스 없음)
-  const total = sheet.total.rows.find((row) => row.key === 'u_28_01');
+  const total = sheet.total.rows.find((row) => row.key === '71');
   assert.deepEqual(
     [total?.general, total?.newcomer, total?.conference, total?.total],
     [-3, -30, null, -33],
   );
-  const expelled = sheet.total.rows.find((row) => row.key === 'u_28_02');
+  const expelled = sheet.total.rows.find((row) => row.key === '72');
   assert.equal(expelled?.isExpelled, true);
   assert.equal(expelled?.newcomer, null);
 });
@@ -146,7 +146,7 @@ test('행사 점수 집계 API: 제목이 같은 일반 행사는 열을 따로 
       {
         id: `att_${id}`,
         eventId: id,
-        userId: 'u_28_01',
+        userId: 71,
         isExternal: false,
         name: '김서하',
         affiliation: '',
@@ -170,7 +170,7 @@ test('행사 점수 집계 API: 제목이 같은 일반 행사는 열을 따로 
 
   // 시드의 묶음 행사 4개 뒤에 '번개' 열이 둘이고, 20기 대상 행사는 없다
   assert.deepEqual(sheet.general.sessionLabels.slice(4), ['번개', '번개']);
-  const row = sheet.general.rows.find(({ key }) => key === 'u_28_01');
+  const row = sheet.general.rows.find(({ key }) => key === '71');
   assert.deepEqual(row?.statuses.slice(4), ['absent', 'present']);
   assert.equal(row?.absentCount, 1);
   assert.equal(row?.unexcusedAbsentCount, 0);

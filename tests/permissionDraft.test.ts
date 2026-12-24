@@ -44,7 +44,7 @@ const accountOf = (overrides: Record<string, boolean>, patch: Partial<AdminAccou
   );
   return {
     admin_id: 6,
-    member_id: 'u_28_09',
+    member_id: 79,
     username: 'boaz_plan_lead',
     name: '한예린',
     display_name: '한예린',

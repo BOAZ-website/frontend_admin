@@ -26,7 +26,7 @@ async function setup() {
 
 test('동아리원 관리에서 추가한 활동 회원은 반기 명단에 넣어야 회원 선택 목록에 나온다', async () => {
   const { db, call, pickable } = await setup();
-  const created = call<{ data: { member_id: string } }>('POST', '/api/v1/admin/members', {
+  const created = call<{ data: { member_id: number } }>('POST', '/api/v1/admin/members', {
     name: '신입회원',
     term: 28,
     track: 'ANALYSIS',
@@ -45,7 +45,7 @@ test('동아리원 관리에서 추가한 활동 회원은 반기 명단에 넣�
 function enrollInCurrentSeason(
   db: Awaited<ReturnType<typeof setup>>['db'],
   call: Awaited<ReturnType<typeof setup>>['call'],
-  memberId: string,
+  memberId: number,
 ) {
   const [{ cohort }] = queryAll<{ cohort: number }>(
     db,
@@ -59,17 +59,17 @@ function enrollInCurrentSeason(
 test('탈동·수료 회원은 회원 선택 목록에 나오지 않지만 반기 명단에는 남는다', async () => {
   const { db, pickable } = await setup();
   const statusOf = new Map(
-    queryAll<{ id: string; club_status: string }>(db, 'SELECT id, club_status FROM users').map(
+    queryAll<{ id: number; club_status: string }>(db, 'SELECT id, club_status FROM users').map(
       (row) => [row.id, row.club_status],
     ),
   );
 
   assert.ok(pickable().every((user) => statusOf.get(user.id) === 'ACTIVE'));
-  // 시드의 탈퇴 회원 u_27_07은 현재 반기 명단에 남아 있다(지난 출결 기록 보존).
+  // 시드의 탈퇴 회원 51은 현재 반기 명단에 남아 있다(지난 출결 기록 보존).
   assert.equal(
     queryAll(
       db,
-      "SELECT 1 FROM member_enrollment WHERE member_id = 'u_27_07' AND deleted_at IS NULL AND activity_season_id = (SELECT cohort FROM cohorts WHERE is_current = 1)",
+      'SELECT 1 FROM member_enrollment WHERE member_id = 51 AND deleted_at IS NULL AND activity_season_id = (SELECT cohort FROM cohorts WHERE is_current = 1)',
     ).length,
     1,
   );
@@ -77,19 +77,19 @@ test('탈동·수료 회원은 회원 선택 목록에 나오지 않지만 반�
 
 // 활동 회원의 이름은 화면·API로 고치지 않고 DB에서 직접 고친다(백엔드 협의 2026-11-05).
 // 그래서 개명은 users 표를 직접 고쳐 만들고, 다른 목록이 users의 이름을 읽는지 확인한다.
-const renameInDb = (db: Awaited<ReturnType<typeof setup>>['db'], userId: string, name: string) =>
+const renameInDb = (db: Awaited<ReturnType<typeof setup>>['db'], userId: number, name: string) =>
   execute(db, 'UPDATE users SET name = ? WHERE id = ?', [name, userId]);
 
 test('회원 이름을 고치면 회원 선택 목록에도 바뀐 이름이 나온다', async () => {
   const { db, pickable } = await setup();
-  renameInDb(db, 'u_28_01', '이름바꿈');
+  renameInDb(db, 71, '이름바꿈');
 
-  assert.equal(pickable().find((user) => user.id === 'u_28_01')?.name, '이름바꿈');
+  assert.equal(pickable().find((user) => user.id === 71)?.name, '이름바꿈');
 });
 
 test('수료 회원을 활동으로 되돌리고 반기 명단에 넣으면 회원 선택 목록에 나온다', async () => {
   const { db, call, pickable } = await setup();
-  const alumni = queryAll<{ id: string; version: number }>(
+  const alumni = queryAll<{ id: number; version: number }>(
     db,
     "SELECT id, version FROM users WHERE club_status = 'COMPLETED' AND deleted_at IS NULL LIMIT 1",
   )[0];
@@ -113,7 +113,7 @@ test('수료 회원을 활동으로 되돌리고 반기 명단에 넣으면 회�
 
 test('탈동·수료 회원은 API를 직접 불러도 팀원으로 추가할 수 없다(400)', async () => {
   const { db, call } = await setup();
-  const alumniId = queryAll<{ id: string }>(
+  const alumniId = queryAll<{ id: number }>(
     db,
     "SELECT id FROM users WHERE club_status = 'COMPLETED' AND id IN (SELECT member_id FROM member_enrollment WHERE deleted_at IS NULL) LIMIT 1",
   )[0].id;
@@ -126,7 +126,7 @@ test('탈동·수료 회원은 API를 직접 불러도 팀원으로 추가할 �
 
 /** 현재 반기 BASE 시각화 트랙에 아직 없는 활동 회원 둘. */
 const freeVisMembers = (db: Awaited<ReturnType<typeof setup>>['db']) =>
-  queryAll<{ id: string }>(
+  queryAll<{ id: number }>(
     db,
     `SELECT u.id FROM users u
        JOIN member_enrollment sm ON sm.member_id = u.id AND sm.deleted_at IS NULL
@@ -142,7 +142,7 @@ test('팀원 명단(팀 상세)에도 고친 이름이 나온다', async () => {
   call('POST', '/api/v1/base-tracks', { track: 'VISUALIZATION', memberIds: [memberId] });
   renameInDb(db, memberId, '개명한이름');
 
-  const detail = call<{ members: { userId: string; name: string }[] }>(
+  const detail = call<{ members: { userId: number; name: string }[] }>(
     'GET',
     '/api/v1/base-tracks/base_27_vis',
   );
@@ -160,7 +160,7 @@ test('개명한 팀원이 있는 BASE 트랙에 회원을 더해도 새 회원�
   call('POST', '/api/v1/base-tracks', { track: 'VISUALIZATION', memberIds: [addedId] });
 
   assert.equal(userCount(), before);
-  const trackUserIds = queryAll<{ user_id: string }>(
+  const trackUserIds = queryAll<{ user_id: number }>(
     db,
     "SELECT user_id FROM team_members WHERE team_id = 'base_27_vis'",
   ).map((row) => row.user_id);

@@ -39,8 +39,9 @@ const TABLES = [
 ];
 
 // 나누기 전 원본(schema.sql, seed.sql, seed-dev.sql)으로 만든 DB에서 잰 값이다.
+// index는 users.id가 정수 기본 키가 되어 자동 색인 하나가 빠진 수다(#294).
 const EXPECTED_OBJECTS = [
-  ['index', 68],
+  ['index', 67],
   ['table', 45],
   ['trigger', 9],
   ['view', 5],

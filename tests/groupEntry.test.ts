@@ -16,7 +16,7 @@ import { schemaSql as schema, seedSql as seed } from './dbSql';
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 // 시드: 4번 boaz_ops_1(운영지원팀), 6번 boaz_plan_1(기획팀, 출결 입력 권한 없음).
-// HOST 101 host_c(u_27_01, study_c 팀장), 102 host_adv_ana1(u_27_02, adv_t1·study_d 팀장).
+// HOST 101 host_c(45, study_c 팀장), 102 host_adv_ana1(46, adv_t1·study_d 팀장).
 // 현재 반기(26-2)는 1~2주차 종료, 3주차 진행 중, 4주차부터 진행 예정이다.
 const OPS_ID = 4;
 const PLANNER_ID = 6;
@@ -91,7 +91,7 @@ test('HOST가 다른 그룹에 입력하면 403이다', async () => {
 
 test('팀장에서 해임된 HOST는 그 그룹에 입력할 수 없다', async () => {
   const { db, actAs, saveStudy } = await setup();
-  execute(db, "UPDATE teams SET leader_id = 'u_28_08' WHERE id = 'study_c'");
+  execute(db, "UPDATE teams SET leader_id = 78 WHERE id = 'study_c'");
   actAs(HOST_STUDY_C);
 
   expectApiError(() => saveStudy('study_c', OPEN_WEEK), 403, 'ACCESS_DENIED');

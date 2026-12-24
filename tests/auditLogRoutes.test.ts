@@ -56,7 +56,7 @@ async function setup() {
 function patchMember(
   db: Awaited<ReturnType<typeof setup>>['db'],
   call: Awaited<ReturnType<typeof setup>>['call'],
-  memberId: string,
+  memberId: number,
   body: Record<string, unknown>,
 ) {
   const [{ version }] = queryAll<{ version: number }>(
@@ -90,15 +90,15 @@ test('모든 쓰기 API는 감사 액션이 정해져 있다(경로의 audit 또
 
 test('쓰기가 성공하면 수행자·액션·대상·API가 남고, 개인정보 값은 가리고 그 밖의 값은 전·후를 남긴다', async () => {
   const { db, call, latest, rowOf } = await setup();
-  patchMember(db, call, 'u_28_01', { phone: '01099990000', major: '통계학과' });
+  patchMember(db, call, 71, { phone: '01099990000', major: '통계학과' });
   const entry = latest();
 
   assert.equal(entry.action, 'MEMBER_UPDATE');
   assert.equal(entry.category, 'SYSTEM');
   assert.equal(entry.actorId, 1);
   assert.equal(entry.actorName, '남민서');
-  assert.deepEqual(rowOf(entry.id).targetIds, ['u_28_01']);
-  assert.deepEqual(entry.api, { method: 'PATCH', path: '/api/v1/admin/members/u_28_01' });
+  assert.deepEqual(rowOf(entry.id).targetIds, ['71']);
+  assert.deepEqual(entry.api, { method: 'PATCH', path: '/api/v1/admin/members/71' });
   // 연락처는 값을 남기지 않고, 전공은 보낸 값과 바뀌기 전·후를 남긴다.
   assert.ok(!JSON.stringify(entry.detail).includes('01099990000'));
   assert.deepEqual(entry.requestBody, { version: 0, phone: '(비공개)', major: '통계학과' });
@@ -111,26 +111,26 @@ test('쓰기가 성공하면 수행자·액션·대상·API가 남고, 개인정
 
 test('회원 수정(MEM-03) 기록은 바꾼 칸만 남기고 version은 남기지 않는다', async () => {
   const { call, latest, rowOf } = await setup();
-  call('PATCH', '/api/v1/admin/members/u_25_01', { version: 0, major: '통계학과' });
+  call('PATCH', '/api/v1/admin/members/6', { version: 0, major: '통계학과' });
   const entry = latest();
 
   assert.equal(entry.action, 'MEMBER_UPDATE');
-  assert.deepEqual(rowOf(entry.id).targetIds, ['u_25_01']);
+  assert.deepEqual(rowOf(entry.id).targetIds, ['6']);
   const detail = rowOf(entry.id).detail;
   assert.deepEqual(detail?.fields, ['major']);
   assert.deepEqual(Object.keys(detail?.changes as object), ['major']);
 
-  const created = call<{ data: { member_id: string } }>('POST', '/api/v1/admin/members', {
+  const created = call<{ data: { member_id: number } }>('POST', '/api/v1/admin/members', {
     name: '이동명',
     term: 26,
     track: 'ANALYSIS',
     status: 'COMPLETED',
   }).data.member_id;
   assert.equal(latest().action, 'MEMBER_CREATE');
-  assert.deepEqual(rowOf(latest().id).targetIds, [created]);
+  assert.deepEqual(rowOf(latest().id).targetIds, [String(created)]);
 
   // 상태는 요청의 status와 users.club_status를 짝지어 바뀌기 전·후를 남긴다.
-  call('PATCH', '/api/v1/admin/members/u_25_01', { version: 1, status: 'WITHDRAWN' });
+  call('PATCH', '/api/v1/admin/members/6', { version: 1, status: 'WITHDRAWN' });
   const statusChanges = rowOf(latest().id).detail?.changes as Record<string, unknown[]>;
   assert.deepEqual(statusChanges.status, ['COMPLETED', 'WITHDRAWN']);
 });
@@ -140,13 +140,13 @@ test('실패한 쓰기는 기록되지 않는다', async () => {
   const before = logCount();
 
   // 활동 중인 회원의 이름은 고칠 수 없어 409(MEMBER_IDENTITY_LOCKED)로 거절된다.
-  expectApiError(() => patchMember(db, call, 'u_28_02', { name: '김서하' }), 409);
+  expectApiError(() => patchMember(db, call, 72, { name: '김서하' }), 409);
   assert.equal(logCount(), before);
 });
 
 test('동아리원 탈동은 "동아리원 수정"으로 기록되고, 바꾼 활동 상태를 남긴다', async () => {
   const { db, call, latest, targetIdsOf } = await setup();
-  const member = queryAll<{ id: string; name: string; term: number; club_status: string }>(
+  const member = queryAll<{ id: number; name: string; term: number; club_status: string }>(
     db,
     `SELECT id, name, term, club_status FROM users
       WHERE club_status = 'ACTIVE' AND id NOT IN (SELECT user_id FROM admin)
@@ -160,7 +160,7 @@ test('동아리원 탈동은 "동아리원 수정"으로 기록되고, 바꾼 �
   assert.equal(entry.action, 'MEMBER_UPDATE');
   assert.equal(AUDIT_ACTIONS[entry.action].label, '동아리원 수정');
   assert.deepEqual(entry.api, { method: 'PATCH', path: `/api/v1/admin/members/${member.id}` });
-  assert.deepEqual(targetIdsOf(entry.id), [member.id]);
+  assert.deepEqual(targetIdsOf(entry.id), [String(member.id)]);
   // 바꾼 칸(status)과 보낸 값을 남긴다. 이름은 detail에 넣지 않는다.
   assert.ok(JSON.stringify(entry.detail).includes('WITHDRAWN'));
   assert.ok(!JSON.stringify(entry.detail).includes(member.name));
@@ -218,10 +218,10 @@ test('수행자 선택지는 기록에 나온 계정이다', async () => {
 
 test('HOST 계정이 한 기록도 수행자 선택지에 나오고 actorUserId로 찾는다', async () => {
   const { db, call } = await setup();
-  // 시드의 HOST 계정(host_c, admin 101번, 계정 주인 u_27_01). 운영진 계정은 없다.
-  const hostUserId = 'u_27_01';
+  // 시드의 HOST 계정(host_c, admin 101번, 계정 주인 45). 운영진 계정은 없다.
+  const hostUserId = 45;
   call('POST', '/api/v1/auth/login', { username: 'host_c', password: 'boaz2026!c' });
-  patchMember(db, call, 'u_28_01', { major: '통계학과' });
+  patchMember(db, call, 71, { major: '통계학과' });
   call('PUT', '/api/v1/mock/admin-session', { accountId: 1 });
 
   const actors = call<AuditActorOption[]>('GET', '/api/v1/admin/audit-logs/actors');
@@ -267,14 +267,14 @@ test('수행자의 기수·부문·등급과 지금 권한 여부가 함께 나�
   const all = call<AuditLogPage>('GET', '/api/v1/admin/audit-logs?size=100').items;
 
   const master = all.find((entry) => entry.actorId === 1);
-  assert.equal(master?.actorUserId, 'u_26_01');
+  assert.equal(master?.actorUserId, 15);
   assert.equal(master?.actorTerm, 26);
   assert.equal(master?.actorRole, 'MASTER');
   assert.equal(master?.actorHasPermission, true);
   assert.equal(master?.actorHasAccount, true);
 
   const host = all.find((entry) => entry.actorRole === 'HOST');
-  assert.equal(host?.actorUserId, 'u_27_01');
+  assert.equal(host?.actorUserId, 45);
   assert.equal(host?.actorHasPermission, true);
 
   // 운영진 계정이 지워진 사람: 기록할 때의 등급은 남고, 지금 권한은 없다.
@@ -285,8 +285,8 @@ test('수행자의 기수·부문·등급과 지금 권한 여부가 함께 나�
   assert.equal(former?.actorHasAccount, false);
 
   // 새로 남기는 기록에는 그때의 회원 id와 등급이 저장된다.
-  patchMember(db, call, 'u_28_01', { major: '통계학과' });
-  assert.equal(latest().actorUserId, 'u_26_01');
+  patchMember(db, call, 71, { major: '통계학과' });
+  assert.equal(latest().actorUserId, 15);
   assert.equal(latest().actorRole, 'MASTER');
 });
 
@@ -337,7 +337,7 @@ test('같은 날짜를 from·to로 주면 그날 기록만 나온다', async () 
 test('계정을 발급하면 누구에게 어떤 등급·팀·권한을 줬는지 상세에 남는다', async () => {
   const { call, latest, rowOf } = await setup();
   call('POST', '/api/v1/admin/accounts', {
-    member_id: 'u_28_11',
+    member_id: 81,
     username: 'boaz_pr_lead',
     password: 'Boaz!2027',
     team_name: '기획팀',
@@ -354,7 +354,7 @@ test('계정을 발급하면 누구에게 어떤 등급·팀·권한을 줬는�
   assert.ok(!JSON.stringify(entry.detail).includes('Boaz!2027'));
   assert.deepEqual(entry.api, { method: 'POST', path: '/api/v1/admin/accounts' });
   assert.deepEqual(entry.requestBody, {
-    member_id: 'u_28_11',
+    member_id: 81,
     username: 'boaz_pr_lead',
     password: '(비공개)',
     team_name: '기획팀',
@@ -425,7 +425,7 @@ test('콘텐츠 삭제 기록은 Body가 없고(null), 지운 사진 2장은 기
 
 test('응답 항목에는 지운 필드(targets·detailItems·attachments)가 없다', async () => {
   const { db, call } = await setup();
-  patchMember(db, call, 'u_28_01', { major: '통계학과' });
+  patchMember(db, call, 71, { major: '통계학과' });
   const items = call<AuditLogPage>('GET', '/api/v1/admin/audit-logs?size=200').items;
 
   assert.ok(items.length > 0);
@@ -473,7 +473,7 @@ const ECHO_ROUTE: MockRoute = {
   method: 'PATCH',
   pattern: '/api/v1/test/echo',
   summary: '시험용: 받은 본문을 그대로 기록',
-  audit: { action: 'MEMBER_UPDATE', targetType: 'USER', targets: () => ['u_28_01'] },
+  audit: { action: 'MEMBER_UPDATE', targetType: 'USER', targets: () => ['71'] },
   handler: () => ({ status: 200, data: null }),
 };
 
@@ -551,7 +551,7 @@ test('POST 기록의 requestBody는 보낸 값 그대로이고, 이름·연락�
 
 test('DELETE 기록의 requestBody는 null이고, 회원 삭제는 지운 회원을 대상으로 남긴다', async () => {
   const { db, call, latest, targetIdsOf } = await setup();
-  const memberId = queryAll<{ id: string }>(
+  const memberId = queryAll<{ id: number }>(
     db,
     `SELECT id FROM users
       WHERE id NOT IN (SELECT user_id FROM admin WHERE user_id IS NOT NULL)
@@ -562,7 +562,7 @@ test('DELETE 기록의 requestBody는 null이고, 회원 삭제는 지운 회원
 
   assert.equal(entry.api?.method, 'DELETE');
   assert.equal(entry.action, 'MEMBER_DELETE');
-  assert.deepEqual(targetIdsOf(entry.id), [memberId]);
+  assert.deepEqual(targetIdsOf(entry.id), [String(memberId)]);
   assert.equal(entry.requestBody, null);
 });
 
@@ -573,10 +573,10 @@ test('기수 일괄 수료는 처리 전 그 기수의 활동 회원 전원을 �
     db,
     "DELETE FROM admin WHERE role <> 'HOST' AND user_id IN (SELECT id FROM users WHERE term = 27)",
   );
-  const activeIds = queryAll<{ id: string }>(
+  const activeIds = queryAll<{ id: number }>(
     db,
     "SELECT id FROM users WHERE term = 27 AND club_status = 'ACTIVE' AND deleted_at IS NULL",
-  ).map((row) => row.id);
+  ).map((row) => String(row.id));
   assert.ok(activeIds.length > 0);
 
   call('POST', '/api/v1/admin/members/completion', { term: 27 });
