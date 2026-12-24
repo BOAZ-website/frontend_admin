@@ -1,6 +1,7 @@
 -- ─────────────────────────── 리크루팅 ───────────────────────────
 -- 모집 공고, 지원서 문항, 지원서와 서류 평가, 사전 알림 신청. 테이블·열 이름은 백엔드 recruitment 도메인과 맞춘다.
 -- 기수 중복, 문항 라벨·순서 번호 중복은 임시 API가 백엔드와 같은 오류 코드로 먼저 막는다(recruitmentRoutes.ts).
+-- 문항 라벨과 순서 번호에는 백엔드 표처럼 UNIQUE 제약이 없다.
 
 -- 모집 공고. 공고 상태(예정·진행·마감)는 열이 없고 접수 기간으로 계산한다.
 CREATE TABLE recruitment (
@@ -8,8 +9,10 @@ CREATE TABLE recruitment (
   term         INTEGER NOT NULL UNIQUE CHECK (term > 0), -- 모집 기수. 한 기수에 공고 하나
   start_date   TEXT    NOT NULL,                         -- 접수 시작 일시 'YYYY-MM-DDTHH:MM:SS'(한국 시각)
   end_date     TEXT    NOT NULL,                         -- 접수 마감 일시
-  schedule     TEXT    NOT NULL DEFAULT '[]',            -- 전형 일정(JSON 배열). 항목 모양은 검사하지 않는다
+  schedule     TEXT    NOT NULL,                         -- 전형 일정(JSON 배열). 항목 모양은 검사하지 않는다
   brochure_url TEXT,                                     -- 홍보 책자 PDF 주소
+  created_at   TEXT    NOT NULL DEFAULT (datetime('now')),
+  updated_at   TEXT    NOT NULL DEFAULT (datetime('now')),
   CHECK (start_date < end_date)
 );
 
@@ -25,9 +28,9 @@ CREATE TABLE application_question (
   limit_length   INTEGER CHECK (limit_length > 0),       -- 글자 수 제한(TEXT)
   metadata       TEXT,                                   -- 표 정의(TABLE, JSON): multiple·columns·rows
   order_num      INTEGER NOT NULL CHECK (order_num > 0), -- 같은 공고·같은 분류 안에서 겹칠 수 없다
-  is_required    INTEGER NOT NULL DEFAULT 1 CHECK (is_required IN (0, 1)),
-  UNIQUE (recruitment_id, label),
-  UNIQUE (recruitment_id, category, order_num)
+  is_required    INTEGER NOT NULL CHECK (is_required IN (0, 1)),
+  created_at     TEXT    NOT NULL DEFAULT (datetime('now')),
+  updated_at     TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 
 -- 지원서. 임시저장(DRAFT)도 한 줄이고, 한 사람은 한 공고에 한 번만 지원한다.
@@ -85,6 +88,7 @@ CREATE TABLE applicant_eval (
 -- 사전 알림 신청. 공개 사이트 신청 폼으로만 들어오고, 보관하는 값은 이메일과 신청 시각뿐이다.
 CREATE TABLE subscription (
   id         INTEGER PRIMARY KEY,
-  email      TEXT NOT NULL,
-  created_at TEXT NOT NULL                               -- 'YYYY-MM-DDTHH:MM:SS'
+  email      TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL,                              -- 'YYYY-MM-DDTHH:MM:SS'
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

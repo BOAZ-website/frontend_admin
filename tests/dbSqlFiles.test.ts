@@ -57,8 +57,9 @@ const TABLES = [
 // 서류 평가를 임시 DB로 옮기며 applicant_eval 표 하나와 지원서, 평가의 UNIQUE 자동 색인 둘이 늘었다(#378).
 // 스터디를 ERD 표에만 두며 study_legacy_group(표 하나, 자동 색인 둘)이 빠지고 admin_group_leader의 색인이 하나 늘었다.
 // 그룹장을 맞추던 트리거 넷이 빠졌다. 뷰는 스터디 종류별 둘이 빠지고 두 그룹 표를 합쳐 읽는 둘이 늘어 수가 같다(#390).
+// 모집 표를 ERD에 맞추며 문항의 UNIQUE 자동 색인 둘이 빠지고 사전 알림 이메일의 UNIQUE 자동 색인 하나가 늘었다(#379).
 const EXPECTED_OBJECTS = [
-  ['index', 70],
+  ['index', 69],
   ['table', 46],
   ['trigger', 5],
   ['view', 5],
