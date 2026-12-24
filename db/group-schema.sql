@@ -16,11 +16,11 @@ CREATE TABLE teams (
   id          TEXT PRIMARY KEY,
   group_type  TEXT NOT NULL CHECK (group_type IN ('STUDY', 'ADV', 'BASE')),
   semester_cohort INTEGER NOT NULL DEFAULT 27 REFERENCES activity_season (id), -- 이 팀 데이터가 속한 반기
-  cohort      INTEGER NOT NULL DEFAULT 27 CHECK (cohort > 0),   -- 활동 기수. 회원의 기수(users.term)와는 별개다
+  cohort      INTEGER NOT NULL DEFAULT 27 CHECK (cohort > 0),   -- 활동 기수. 회원의 기수(member.term)와는 별개다
   track       TEXT NOT NULL REFERENCES tracks (code),       -- 부문
   team_name   TEXT NOT NULL,                                -- 부문 안에서만 유일
   study_name  TEXT NOT NULL,
-  leader_id   INTEGER REFERENCES users (id),                -- 스터디장·팀장
+  leader_id   INTEGER REFERENCES member (id),               -- 스터디장·팀장
   schedule    TEXT NOT NULL DEFAULT '미정',
   period      TEXT NOT NULL CHECK (period IN ('방학', '학기')),
   kind        TEXT NOT NULL DEFAULT 'GENERAL' CHECK (kind IN ('GENERAL', 'MENTORING')),
@@ -43,8 +43,8 @@ CREATE VIEW general_studies AS
 CREATE TABLE team_members (
   id         TEXT PRIMARY KEY,                              -- 출결 기록이 가리키는 멤버 ID
   team_id    TEXT    NOT NULL REFERENCES teams (id) ON DELETE CASCADE,
-  member_id  TEXT REFERENCES members (id),
-  user_id    INTEGER REFERENCES users (id),                 -- 기존 시드 호환용, 이후 member_id 사용
+  member_id  TEXT REFERENCES member_history (id),            -- 팀에 넣을 때의 기수·부문
+  user_id    INTEGER REFERENCES member (id),                -- 회원
   sort_order INTEGER NOT NULL DEFAULT 0,
   -- 멘멘 스터디 멘토 여부. 점수 현황 표에서 이름 칸을 노란 바탕으로 보인다. 백엔드 응답에는 아직 없는 값이다.
   is_mentor  INTEGER NOT NULL DEFAULT 0 CHECK (is_mentor IN (0, 1)),

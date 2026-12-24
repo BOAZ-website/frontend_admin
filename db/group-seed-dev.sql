@@ -96,9 +96,9 @@ INSERT INTO team_members (id, team_id, user_id, member_id, sort_order, is_mentor
 CREATE TEMP TABLE dev27_pick AS
 SELECT u.id AS user_id, u.track, e.season_role AS role,
        ROW_NUMBER() OVER (PARTITION BY u.track, e.season_role ORDER BY u.id) AS rn
-  FROM member_enrollment e JOIN users u ON u.id = e.member_id
+  FROM member_enrollment e JOIN member u ON u.id = e.member_id
  WHERE e.activity_season_id = 27 AND e.season_role IN ('BASE', 'ADV') AND e.deleted_at IS NULL
-   AND u.deleted_at IS NULL AND u.club_status = 'ACTIVE'
+   AND u.deleted_at IS NULL AND u.status = 'ACTIVE'
    AND u.id NOT IN (SELECT tm.user_id FROM team_members tm JOIN teams t ON t.id = tm.team_id
                      WHERE t.semester_cohort = 27 AND t.kind = 'MENTORING');
 -- 기본 시드의 분석 A조와 시각화 B조를 유지한다.
@@ -145,8 +145,8 @@ DROP TABLE dev27_pick;
 -- 반기 확정 때의 명단 자동 등록(ATT-82). group-seed.sql 끝과 같은 문장을, 개발용 시드에서 더한 반기·회원에도 돌린다.
 INSERT OR IGNORE INTO member_enrollment (member_id, activity_season_id, season_role)
 SELECT u.id, s.id, CASE WHEN u.term = s.base_term THEN 'BASE' ELSE 'ADV' END
-  FROM activity_season s JOIN users u ON u.term IN (s.base_term, s.adv_term)
- WHERE s.status IN ('DRAFT', 'ACTIVE') AND u.club_status = 'ACTIVE' AND u.deleted_at IS NULL;
+  FROM activity_season s JOIN member u ON u.term IN (s.base_term, s.adv_term)
+ WHERE s.status IN ('DRAFT', 'ACTIVE') AND u.status = 'ACTIVE' AND u.deleted_at IS NULL;
 
 
 -- 부문별 예시 조의 화면 이름. 그룹의 고유 이름과 스터디 조 표기를 분리한다.
