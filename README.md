@@ -153,3 +153,9 @@ npm run build
 | PR     | [dev 대상 PR 만들기](https://github.com/BOAZ-website/frontend_admin/compare/dev...)          | [PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md) |
 
 PR 템플릿은 PR을 만들 때 본문에 자동으로 채워집니다. "dev 대상 PR 만들기"에서 비교할 작업 브랜치를 고르면 됩니다.
+
+## 라이선스
+
+Copyright 2026 BOAZ contributors
+
+이 저장소의 코드는 [Apache-2.0](./LICENSE)으로 배포합니다. BOAZ 이름·로고·캐릭터·사진은 이 라이선스에 포함되지 않으며, 대상 경로는 [TRADEMARKS.md](./TRADEMARKS.md)에 있습니다.
