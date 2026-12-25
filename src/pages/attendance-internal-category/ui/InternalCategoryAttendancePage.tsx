@@ -102,7 +102,7 @@ import { useStudySheet } from '../model/useStudySheet';
 import { buildStudyAttendance, buildStudyView } from '../model/studyView';
 import { buildBaseTrackTeams } from '../model/baseAttendanceCreate';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
-import { BLANK_CELL, type CsvCell } from '@/shared/lib/csv';
+import { BLANK_CELL } from '@/shared/lib/csv';
 import {
   attendedCountValue,
   concurrentValue,
@@ -117,8 +117,9 @@ import {
   termValue,
   trackValue,
   weekStatusValue,
+  type AttendanceExportRow,
 } from '../model/attendanceExportValues';
-import { buildAttendanceCsv } from '../model/attendanceCsv';
+import { buildAttendanceCsv, type CsvColumn } from '../model/attendanceCsv';
 import { CATEGORY_TITLES } from '../model/categoryTitles';
 import { AttendancePeriodTabs } from './AttendancePeriodTabs';
 import { BaseAttendanceCreateModal } from './BaseAttendanceCreateModal';
@@ -424,12 +425,10 @@ export interface ExportColumnConfig {
   enabled: boolean;
 }
 
-interface ModalColItem {
+interface ModalColItem extends CsvColumn<AttendanceExportRow> {
   id: string;
-  label: string;
   subLabel?: string;
   renderCell: (row: any) => React.ReactNode;
-  exportValue: (row: any) => CsvCell | null | undefined;
 }
 
 const DEFAULT_EXPORT_COLUMNS: ExportColumnConfig[] = [
@@ -2314,8 +2313,7 @@ export function InternalCategoryAttendancePage({
                   label: '사유',
                   renderCell: (row: (typeof displayedStudyTeamRows)[number]) =>
                     row.weekData[selectedWeek]?.memo || '-',
-                  exportValue: (row: (typeof displayedStudyTeamRows)[number]) =>
-                    memoValue(row, selectedWeek),
+                  exportValue: (row: AttendanceExportRow) => memoValue(row, selectedWeek),
                 },
               ]
             : [
@@ -2344,7 +2342,7 @@ export function InternalCategoryAttendancePage({
                       </span>
                     );
                   },
-                  exportValue: (row: (typeof displayedStudyTeamRows)[number]) => {
+                  exportValue: (row: any) => {
                     const isLeader =
                       apiScoreOf(row.teamId, row.id.split(':')[0], row.studyTypeLabel ?? undefined)
                         ?.isLeader ?? false;

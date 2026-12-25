@@ -19,6 +19,7 @@ export const EXPORT_ATTEND_STATUS_CODE: Record<AttendanceStatus, string> = {
 export interface AttendanceExportRow {
   term?: number | null;
   name?: string | null;
+  track?: string | null;
   teamId?: string;
   weekData?: Record<number, { status?: AttendanceStatus; memo?: string } | undefined>;
   studyTypeLabel?: string | null;
