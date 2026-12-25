@@ -1,4 +1,4 @@
-import type { AttendanceEvent, AttendeeRecord } from '@/entities/event/model/types';
+import type { AttendanceEvent, AttendeeRecord, AttendStatus } from '@/entities/event/model/types';
 import { BLANK_CELL, buildCsv, type CsvCell } from '@/shared/lib/csv';
 import { formatPhone } from '@/shared/lib/inputFormat';
 
@@ -53,6 +53,11 @@ export function buildEventRosterCsv(
         : sessions.length > 0
           ? sessions
           : ['출석 코드', '출석 상태'];
+  // 미정·해당 없는 상태의 코드 `-`는 시스템 값이라 수식 방지 대상이 아니다.
+  const codeOf = (status: AttendStatus): CsvCell => {
+    const code = statusCodeOf(format, status);
+    return code === '-' ? BLANK_CELL : code;
+  };
   const statusValues = (a: AttendeeRecord): CsvCell[] =>
     isStatusHidden
       ? []
@@ -61,16 +66,13 @@ export function buildEventRosterCsv(
           ? [customOptions.find((option) => option.code === a.customStatus)?.label ?? '미정']
           : []
         : isConference
-          ? [
-              statusCodeOf(format, a.status),
-              a.secondStatus ? statusCodeOf(format, a.secondStatus) : BLANK_CELL,
-            ]
+          ? [codeOf(a.status), a.secondStatus ? codeOf(a.secondStatus) : BLANK_CELL]
           : sessions.length > 0
             ? sessions.map((session) => {
                 const status = a.sessionStatuses?.[session];
-                return status ? statusCodeOf(format, status) : '';
+                return status ? codeOf(status) : '';
               })
-            : [statusCodeOf(format, a.status), statusLabelOf(format, a.status)];
+            : [codeOf(a.status), statusLabelOf(format, a.status)];
   const headers = [
     '번호',
     '이름',
@@ -80,10 +82,11 @@ export function buildEventRosterCsv(
   ];
   const rows = evtAttendees.map((a, idx): CsvCell[] => {
     // 전화번호 열은 응답 값이 있어도 표시 형식(하이픈)으로 적고, 번호가 없으면 빈칸이다.
+    // 열 응답이 있으면(빈 문자열 포함) 그 값만 쓰고, 응답 키가 없을 때만 공용 번호를 쓴다.
     const extraVals = extraHeaders.map((h): CsvCell => {
       const answer = a.customAnswers?.[h];
       if (answer && isTrackLabel(h)) return trackFieldText(answer, a.term);
-      if (isPhoneLabel(h)) return exportPhone(answer || a.phone);
+      if (isPhoneLabel(h)) return exportPhone(answer ?? a.phone);
       return (
         answer ||
         (h.includes('소속')

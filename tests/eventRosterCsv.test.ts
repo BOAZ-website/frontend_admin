@@ -63,3 +63,28 @@ test('내보내는 전화번호는 지역번호에도 하이픈을 넣어 앞자
   assert.equal(exportPhone('+82 10 1234 5678'), '+82 10 1234 5678');
   assert.equal(exportPhone(''), '');
 });
+
+test('미정 상태의 코드 -는 수식 방지 없이 적는다', () => {
+  const csv = buildEventRosterCsv(event, [attendee({ status: 'unmarked' })]);
+  assert.ok(csv.includes(',"-","미정","-"\n'), csv);
+  const conference = { ...event, attendanceFormat: 'CONFERENCE' } as unknown as AttendanceEvent;
+  const text = buildEventRosterCsv(conference, [attendee({ status: 'unmarked' })]);
+  assert.ok(!text.includes("'-"), text);
+});
+
+test('연락처 열이 둘일 때 빈 보조 연락처에 주 연락처를 채우지 않는다', () => {
+  const two = {
+    ...event,
+    customFields: [
+      { id: 'f1', label: '전화번호', type: 'PHONE', isRequired: false, target: 'ALL' },
+      { id: 'f2', label: '비상연락처', type: 'PHONE', isRequired: false, target: 'ALL' },
+    ],
+  } as unknown as AttendanceEvent;
+  const csv = buildEventRosterCsv(two, [
+    attendee({ phone: '01012345678', customAnswers: { 전화번호: '01012345678', 비상연락처: '' } }),
+    attendee({ id: 'b', phone: '01099998888' }),
+  ]);
+  const lines = csv.split('\n');
+  assert.ok(lines[1].startsWith('1,"홍길동","010-1234-5678","",'), lines[1]);
+  assert.ok(lines[2].startsWith('2,"홍길동","010-9999-8888","010-9999-8888",'), lines[2]);
+});
