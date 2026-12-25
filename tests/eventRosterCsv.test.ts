@@ -88,3 +88,19 @@ test('연락처 열이 둘일 때 빈 보조 연락처에 주 연락처를 채�
   assert.ok(lines[1].startsWith('1,"홍길동","010-1234-5678","",'), lines[1]);
   assert.ok(lines[2].startsWith('2,"홍길동","010-9999-8888","010-9999-8888",'), lines[2]);
 });
+
+test('응답이 빈 열의 대체값은 소속, 구분, 전화번호, 메일 순서로 고른다', () => {
+  const ev = {
+    ...event,
+    customFields: [
+      { id: 'f1', label: '소속 연락처', type: 'TEXT', isRequired: false, target: 'ALL' },
+      { id: 'f2', label: '구분 연락처', type: 'TEXT', isRequired: false, target: 'ALL' },
+      { id: 'f3', label: '메일 연락처', type: 'TEXT', isRequired: false, target: 'ALL' },
+    ],
+  } as unknown as AttendanceEvent;
+  const csv = buildEventRosterCsv(ev, [
+    attendee({ phone: '01012345678', affiliation: '보아즈', email: 'a@b.c' }),
+  ]);
+  // 소속 -> 소속, 구분 -> 구분, 연락처로 끝나는 메일 열은 전화번호가 메일보다 앞선다.
+  assert.ok(csv.split('\n')[1].startsWith('1,"홍길동","보아즈","외부인","010-1234-5678",'), csv);
+});

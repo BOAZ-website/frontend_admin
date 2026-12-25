@@ -86,20 +86,14 @@ export function buildEventRosterCsv(
     const extraVals = extraHeaders.map((h): CsvCell => {
       const answer = a.customAnswers?.[h];
       if (answer && isTrackLabel(h)) return trackFieldText(answer, a.term);
-      if (isPhoneLabel(h)) return exportPhone(answer ?? a.phone);
-      return (
-        answer ||
-        (h.includes('소속')
-          ? a.affiliation
-          : h.includes('구분')
-            ? a.isExternal
-              ? '외부인'
-              : '부원'
-            : h.includes('메일')
-              ? a.email
-              : '') ||
-        BLANK_CELL
-      );
+      if (answer) return isPhoneLabel(h) ? exportPhone(answer) : answer;
+      // 응답이 비면 열 이름으로 대체값을 고른다(소속 -> 구분 -> 전화번호 -> 메일 순서).
+      // 전화번호 열은 응답이 명시적으로 비어 있으면(빈 문자열) 공용 번호로 채우지 않고 빈칸이다.
+      if (h.includes('소속')) return a.affiliation || BLANK_CELL;
+      if (h.includes('구분')) return a.isExternal ? '외부인' : '부원';
+      if (isPhoneLabel(h)) return answer === undefined ? exportPhone(a.phone) : '';
+      if (h.includes('메일')) return a.email || BLANK_CELL;
+      return BLANK_CELL;
     });
     return [
       idx + 1,
