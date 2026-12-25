@@ -87,7 +87,7 @@ export function buildApplicationCsv(track: Track, data: ApplicationExportData): 
     ];
   });
   // 백엔드 CsvService와 같은 결과를 유지해야 하므로 그쪽 수식 방지 규칙을 쓴다.
-  return buildCsv([headers, ...rows], { matchesBackend: true });
+  return buildCsv([headers, ...rows], { skipLeadingControlGuard: true });
 }
 /** 한글 파일명과 기수·예시 표시. 파일 기록 시각은 한국 시각이다. */
 export function applicationCsvFilename(track: Track, term: number, now = new Date()): string {

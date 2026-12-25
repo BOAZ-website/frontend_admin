@@ -15,16 +15,30 @@ export const BLANK_CELL: PlainCell = { plain: '-' };
 const quote = (text: string) => `"${text.replace(/"/g, '""')}"`;
 
 export interface CsvOptions {
-  /** 탭·CR로만 시작하는 값은 막지 않는다. 백엔드 CsvService와 같은 결과를 내야 하는 파일에 쓴다. */
-  matchesBackend?: boolean;
+  /**
+   * 탭·CR로만 시작하는 값은 막지 않고, 앞 공백은 Java `String.stripLeading()`(Character.isWhitespace)
+   * 기준으로 본다. 백엔드 CsvService와 같은 결과를 내야 하는 파일에 쓴다.
+   */
+  skipLeadingControlGuard?: boolean;
 }
 
-/** 앞 공백 뒤의 `=` `+` `-` `@`, 그리고(백엔드 규칙이 아니면) 원문 맨 앞의 탭·CR은 수식으로 읽힌다. */
-const isFormulaLike = (text: string, { matchesBackend }: CsvOptions) =>
-  (!matchesBackend && /^[\t\r]/.test(text)) || /^\s*[=+\-@]/.test(text);
+// Character.isWhitespace: 공백 문자 중 줄 바꿈 없는 공백(U+00A0, U+2007, U+202F)과 U+0085, U+FEFF는 제외한다.
+// 제어 문자를 정규식 리터럴에 쓰면 lint가 막으므로 문자열로 만든다.
+/* eslint-disable no-control-regex -- Java stripLeading()이 지우는 제어 문자를 그대로 나열한다. */
+const JAVA_STRIP_LEADING = new RegExp(
+  '^[\\t\\n\\u000B\\f\\r\\u001C-\\u001F \\u1680\\u2000-\\u2006\\u2008-\\u200A\\u2028\\u2029\\u205F\\u3000]*[=+\\-@]',
+);
+/* eslint-enable no-control-regex */
+
+/** 앞 공백 뒤의 `=` `+` `-` `@`, 그리고(기본 모드에서) 원문 맨 앞의 탭·CR은 수식으로 읽힌다. */
+const isFormulaLike = (text: string, { skipLeadingControlGuard }: CsvOptions) =>
+  skipLeadingControlGuard
+    ? JAVA_STRIP_LEADING.test(text)
+    : /^[\t\r]/.test(text) || /^\s*[=+\-@]/.test(text);
 
 export function encodeCsvCell(cell: CsvCell, options: CsvOptions = {}): string {
-  if (typeof cell === 'number') return String(cell);
+  if (typeof cell === 'number')
+    return Number.isFinite(cell) ? String(cell) : quote(BLANK_CELL.plain);
   if (typeof cell === 'string') return quote(isFormulaLike(cell, options) ? `'${cell}` : cell);
   return quote(cell.plain);
 }
