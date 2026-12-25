@@ -33,7 +33,14 @@ test('화면 복원용 boaz_ 저장값만 지우고, 로그인 기록·문구 �
   ]) {
     assert.equal(isScreenRestoreKey(key), true, key);
   }
-  for (const key of ['boaz_login', 'boaz_custom_notify_template', 'other_app_key']) {
+  for (const key of [
+    'boaz_login',
+    // 아직 옮기지 않은 배포 전 로그인 기록. 지우면 다시 로그인해야 한다.
+    'boaz_is_logged_in',
+    'boaz_username',
+    'boaz_custom_notify_template',
+    'other_app_key',
+  ]) {
     assert.equal(isScreenRestoreKey(key), false, key);
   }
 });

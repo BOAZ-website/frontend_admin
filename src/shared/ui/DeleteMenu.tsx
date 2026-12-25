@@ -34,7 +34,7 @@ export function DeleteMenu({
   const isOpen = openedBy !== null;
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  // 메뉴가 닫히면 단추가 말풍선으로 감싼 새 단추로 바뀌어 포커스가 body로 빠진다. 다시 그린 뒤 단추로 돌려주되,
+  // 메뉴가 닫히면 메뉴 항목이 사라지거나 단추가 말풍선으로 감싼 새 단추로 바뀌어 포커스가 body로 빠질 수 있다. 다시 그린 뒤 단추로 돌려주되,
   // 그 사이 사용자가 Tab 등으로 다른 요소에 포커스를 옮겼으면 가져오지 않는다.
   const restoreFocus = () =>
     requestAnimationFrame(() => {

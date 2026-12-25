@@ -145,7 +145,8 @@ function userRoleOf(session: AuthSession): UserRole {
 }
 
 /**
- * 로그아웃 상태를 남긴다. 저장은 어느 것이든 실패할 수 있어 셋을 모두 시도하고,
+ * 로그아웃 상태를 남긴다. 저장은 어느 것이든 실패할 수 있어 탭 표식, 공용 기록 지우기(실패하면 로그아웃 값),
+ * 이전 버전 키 지우기(로그아웃 때만)를 각각 시도하고,
  * 새로고침 때 세션을 되살릴지는 shouldRestoreSession이 정한다(일부만 성공해도 되살리지 않는다).
  * restoring을 주면(복구 포기) 공용 기록은 그 로그인(아이디와 로그인 고유 값이 같음)의 것일 때만 지운다. 이 탭의 표식은 항상 남긴다.
  */
@@ -302,7 +303,7 @@ export default function App() {
     <p className="py-8 text-center text-xs text-slate-400">진행 중인 반기가 없습니다.</p>
   );
   // 개발 모드의 로그인 세션은 임시 API(DB의 admin)가 원본이다. 운영진 계정과 HOST 계정이 같은 표에 있다. 세션이 없으면 로그인 창만 보여 준다.
-  // 브라우저에는 아이디와 로그인 여부만 남긴다. 비밀번호는 저장하지 않는다.
+  // 브라우저에는 아이디와 로그인 고유 값만 남긴다(sessionRestore의 LoginRecord). 비밀번호는 저장하지 않는다.
   // 새로고침하면 임시 API는 저장한 아이디로, 실제 서버는 Refresh Token 쿠키로 세션을 되살린다.
   // 서버 주소가 없는 배포 빌드는 로그인할 수 없다.
   const [session, setSession] = useState<AuthSession | null>(null);
