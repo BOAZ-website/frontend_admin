@@ -11,7 +11,10 @@ import { data, applicant, common } from './applicationExportFixtures';
 
 test('실제 응답의 15개 기본 열과 문항별 답변을 백엔드 형식으로 내보낸다', () => {
   const csv = buildApplicationCsv('ANALYSIS', data());
-  const headers = [...APPLICATION_CSV_HEADERS, '공통 질문', '경험'].map(encodeCsvCell).join(',');
+  const headers =
+    '"user_id","지원 부문","성명","이메일 주소","전화번호","최종 평가","대학교","본전공","복수/부전공",' +
+    '"마지막 재학 학기","병역 이수 여부","생년월일","졸업 예정 시점","대학원 진학 여부","지원서 제출 일시",' +
+    '"공통 질문","경험"';
   assert.ok(csv.startsWith('\uFEFF' + headers + '\n'));
   assert.ok(csv.includes('"100","ANALYSIS","테스트 지원자"'));
   assert.ok(csv.includes('"전공 A, 전공 B","6","COMPLETED_OR_EXEMPT","2002-01-01","2027-02","N"'));
