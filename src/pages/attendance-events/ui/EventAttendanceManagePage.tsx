@@ -1,4 +1,5 @@
 import { measureColumnWidth } from '@/shared/ui/table/measureColumnWidth';
+import { downloadCsv } from '@/shared/lib/csv';
 import { STATUS_SEGMENT_BUTTON, STATUS_SEGMENT_GROUP } from '@/shared/ui/StatusSegment';
 import * as Popover from '@radix-ui/react-popover';
 import { useEffect, useRef, useState } from 'react';
@@ -2105,15 +2106,7 @@ export function EventAttendanceManagePage({
       evt,
       attendees.filter((a) => a.eventId === evt.id),
     );
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `출석부_${evt.title}_${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    downloadCsv(csvContent, `출석부_${evt.title}_${new Date().toISOString().slice(0, 10)}.csv`);
   }
 
   function handleExportCsv() {

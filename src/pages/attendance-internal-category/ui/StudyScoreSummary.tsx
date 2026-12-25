@@ -2,6 +2,7 @@
  * 스터디 점수 현황 표 3개(전체, 멘멘 전체, 일반 전체). 점수는 API(ATT-72)가 계산하고 여기서는 표시만 한다.
  * 열과 묶는 순서는 이슈 #174와 팀 Notion "스터디 관련 문의 (2가지)"를 따른다.
  */
+import { downloadCsv } from '@/shared/lib/csv';
 import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Download } from 'lucide-react';
@@ -357,17 +358,6 @@ async function loadRows(cohort: number, period: StudyPeriod, view: StudyScoreVie
   });
 }
 
-function downloadScoreTable(csv: string, filename: string) {
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
-
 export function StudyScoreSummary({
   view,
   semester,
@@ -425,7 +415,7 @@ export function StudyScoreSummary({
                 aria-label="CSV 추출"
                 className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-slate-400 hover:bg-slate-100 hover:text-slate-800"
                 onClick={() =>
-                  downloadScoreTable(
+                  downloadCsv(
                     buildStudyScoreCsv(studyScoreTableCells(view, rows, period, cohort)),
                     `BOAZ_${semester ?? cohort}_${period}_${title}.csv`,
                   )

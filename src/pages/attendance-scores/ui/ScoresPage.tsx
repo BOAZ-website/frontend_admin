@@ -1,4 +1,5 @@
 import { readStorage, writeStorage } from '@/shared/lib/storage';
+import { downloadCsv } from '@/shared/lib/csv';
 import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 
@@ -133,14 +134,10 @@ export function ScoresPage({
         ),
       })),
     );
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `BOAZ_${activeSemester?.semester ?? ''}_${showAllTerms ? 'ALL' : group}_${period}_점수집계표_${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    downloadCsv(
+      csv,
+      `BOAZ_${activeSemester?.semester ?? ''}_${showAllTerms ? 'ALL' : group}_${period}_점수집계표_${new Date().toISOString().slice(0, 10)}.csv`,
+    );
   };
 
   return (

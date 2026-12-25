@@ -102,7 +102,7 @@ import { useStudySheet } from '../model/useStudySheet';
 import { buildStudyAttendance, buildStudyView } from '../model/studyView';
 import { buildBaseTrackTeams } from '../model/baseAttendanceCreate';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
-import { BLANK_CELL } from '@/shared/lib/csv';
+import { BLANK_CELL, downloadCsv } from '@/shared/lib/csv';
 import {
   attendedCountValue,
   concurrentValue,
@@ -2757,15 +2757,7 @@ export function InternalCategoryAttendancePage({
 
   function handleExportCsv() {
     const csvContent = buildAttendanceCsv(activeModalCols, previewRows);
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', defaultExportFilename);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    downloadCsv(csvContent, defaultExportFilename);
   }
 
   /** 팀 설정 변경 창을 연다. 팀 이름 칸은 화면 제목을 고친다(ADV는 study_name, 스터디는 team_name). */
