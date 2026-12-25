@@ -17,12 +17,13 @@ export const EXPORT_ATTEND_STATUS_CODE: Record<AttendanceStatus, string> = {
 
 /** 내보내기에 필요한 필드만 가진 행. 값이 없을 수 있는 칸은 모두 선택값이다. */
 export interface AttendanceExportRow {
+  id?: string;
   term?: number | null;
   name?: string | null;
   track?: string | null;
   teamId?: string;
   weekData?: Record<number, { status?: AttendanceStatus; memo?: string } | undefined>;
-  studyTypeLabel?: string | null;
+  studyTypeLabel?: '멘멘' | '친바' | null;
   attendedCount?: number;
   hasAllStudyRounds?: boolean;
   totalScore?: number;

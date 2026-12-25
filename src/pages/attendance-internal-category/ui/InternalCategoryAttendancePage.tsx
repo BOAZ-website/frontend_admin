@@ -2303,7 +2303,7 @@ export function InternalCategoryAttendancePage({
                   </span>
                 );
               },
-              exportValue: (row: any) => weekStatusValue(row, w.weekNum),
+              exportValue: (row: AttendanceExportRow) => weekStatusValue(row, w.weekNum),
             };
           }),
           ...(selectedWeek !== 0
@@ -2332,8 +2332,11 @@ export function InternalCategoryAttendancePage({
                   label: '스터디장',
                   renderCell: (row: (typeof displayedStudyTeamRows)[number]) => {
                     const isLeader =
-                      apiScoreOf(row.teamId, row.id.split(':')[0], row.studyTypeLabel ?? undefined)
-                        ?.isLeader ?? false;
+                      apiScoreOf(
+                        row.teamId ?? '',
+                        (row.id ?? '').split(':')[0],
+                        row.studyTypeLabel ?? undefined,
+                      )?.isLeader ?? false;
                     return (
                       <span
                         className={`text-sm font-semibold font-mono whitespace-nowrap ${isLeader ? 'text-slate-900' : 'text-slate-500 font-normal'}`}
@@ -2342,10 +2345,13 @@ export function InternalCategoryAttendancePage({
                       </span>
                     );
                   },
-                  exportValue: (row: any) => {
+                  exportValue: (row: AttendanceExportRow) => {
                     const isLeader =
-                      apiScoreOf(row.teamId, row.id.split(':')[0], row.studyTypeLabel ?? undefined)
-                        ?.isLeader ?? false;
+                      apiScoreOf(
+                        row.teamId ?? '',
+                        (row.id ?? '').split(':')[0],
+                        row.studyTypeLabel ?? undefined,
+                      )?.isLeader ?? false;
                     return leaderValue(isLeader);
                   },
                 },
@@ -2433,7 +2439,7 @@ export function InternalCategoryAttendancePage({
                 </span>
               );
             },
-            exportValue: (row: any) => teamScoreValue(row, team.id),
+            exportValue: (row: AttendanceExportRow) => teamScoreValue(row, team.id),
           })),
           {
             id: 'totalScore',
@@ -2510,7 +2516,7 @@ export function InternalCategoryAttendancePage({
                 <span className={`font-mono text-sm whitespace-nowrap ${styleClass}`}>{code}</span>
               );
             },
-            exportValue: (row: any) => weekStatusValue(row, w.weekNum),
+            exportValue: (row: AttendanceExportRow) => weekStatusValue(row, w.weekNum),
           };
         }),
         {
@@ -2641,7 +2647,7 @@ export function InternalCategoryAttendancePage({
                 <span className={`font-mono text-sm whitespace-nowrap ${styleClass}`}>{code}</span>
               );
             },
-            exportValue: (row: any) => weekStatusValue(row, w.weekNum),
+            exportValue: (row: AttendanceExportRow) => weekStatusValue(row, w.weekNum),
           };
         }),
         {
