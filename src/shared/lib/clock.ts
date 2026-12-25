@@ -15,7 +15,7 @@ export const DEV_TODAY_KEY = 'boaz_dev_today';
 
 /** 저장된 기준 날짜. 임시 API를 쓰는 개발 모드가 아니거나, 값이 없거나, 없는 날짜면 null. */
 export function devTodayOverride(): string | null {
-  if (!shouldUseMockApi()) return null;
+  if (!import.meta.env?.DEV || !shouldUseMockApi()) return null;
   const value = readStorage(DEV_TODAY_KEY);
   return value && isValidIsoDate(value) ? value : null;
 }
