@@ -36,6 +36,7 @@ interface FieldRow extends Record<string, unknown> {
 
 interface EventRow extends Record<string, unknown> {
   id: string;
+  semester_cohort: number;
   title: string;
   status: EventStatus;
   event_date: string;
@@ -124,6 +125,7 @@ export function loadEventState(db: Database): EventDbState {
     (row): AttendanceEvent => {
       const event: AttendanceEvent = {
         id: row.id,
+        semesterCohort: row.semester_cohort,
         title: row.title,
         status: row.status,
         date: row.event_date,

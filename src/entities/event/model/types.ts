@@ -44,6 +44,8 @@ export interface CustomFormField {
 
 export interface AttendanceEvent {
   id: string;
+  /** 소속 반기(반기의 BASE 기수). 만들 때 정해지고 바뀌지 않는다. 대상 기수(targetTerms)와 다르다. */
+  semesterCohort: number;
   title: string;
   status: EventStatus;
   date: string;

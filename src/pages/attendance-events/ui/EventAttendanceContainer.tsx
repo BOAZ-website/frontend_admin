@@ -14,7 +14,7 @@ type ContainerProps = Pick<PageProps, 'cohorts' | 'currentCohort' | 'cohortLabel
  * 화면이 바꾼 항목을 API로 저장한다.
  */
 export function EventAttendanceContainer(props: ContainerProps) {
-  const data = useEventPageData();
+  const data = useEventPageData(props.cohorts, props.cohortLabels);
 
   if (data.status !== 'ready') {
     return (
