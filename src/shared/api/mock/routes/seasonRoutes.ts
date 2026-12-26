@@ -4,6 +4,7 @@
  * 성공 응답은 { status, data }로 감싼다. 반기 id는 임시 DB의 activity_season.id다.
  * 출결 화면이 쓰는 옛 반기 API(/api/v1/semesters)는 commonRoutes.ts에 그대로 있다.
  */
+import { positiveIntOf } from '@/shared/lib/inputFormat';
 import type { Database } from 'sql.js';
 
 import { updateSemesterSchedule } from '@/entities/cohort/api/semesterRepository';
@@ -78,8 +79,8 @@ const invalid = (message: string) => new ApiError(400, 'INVALID_INPUT_VALUE', me
 const conflict = (code: string, message: string) => new ApiError(409, code, message);
 
 function idParam(value: string | undefined, name: string): number {
-  const id = Number(value);
-  if (!Number.isInteger(id) || id < 1) {
+  const id = positiveIntOf(value);
+  if (id === null) {
     throw new ApiError(400, 'INVALID_PARAMETER_TYPE', `${name} 값은 양의 정수여야 합니다.`);
   }
   return id;

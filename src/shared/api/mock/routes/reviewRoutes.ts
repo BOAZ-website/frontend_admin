@@ -3,6 +3,7 @@
  * 공개 조회는 track·term으로 거르고(둘 다 선택, 페이지 나누기 없음) 기수 내림차순으로 준다.
  * 백엔드는 같은 이름·기수 중복과 글자 수를 검사하지 않는다(중복 경고는 화면이 한다).
  */
+import { positiveIntOf } from '@/shared/lib/inputFormat';
 import {
   deleteReviewRow,
   findReview,
@@ -76,8 +77,8 @@ function termParam(query: URLSearchParams): number | undefined {
 }
 
 function requireReview(db: MockRequest['db'], value: string | undefined): Review {
-  const id = Number(value);
-  if (!Number.isInteger(id)) throw invalidParameter();
+  const id = positiveIntOf(value);
+  if (id === null) throw invalidParameter();
   const found = findReview(db, id);
   if (!found) throw notFound();
   return found;

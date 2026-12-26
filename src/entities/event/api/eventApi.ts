@@ -10,8 +10,9 @@ import type { AttendanceEvent, AttendeeRecord } from '../model/types';
 
 const eventPath = (eventId: string) => `/api/v1/events/${encodeURIComponent(eventId)}`;
 
-export function fetchEvents(): Promise<AttendanceEvent[]> {
-  return api.get('/api/v1/events');
+/** 한 반기의 행사 목록. */
+export function fetchEvents(semester: string): Promise<AttendanceEvent[]> {
+  return api.get(withQuery('/api/v1/events', { semester }));
 }
 
 /** 행사 한 건(추가 컬럼·지운 기본 열 포함). */
@@ -19,8 +20,9 @@ export function fetchEvent(eventId: string): Promise<AttendanceEvent> {
   return api.get(eventPath(eventId));
 }
 
-export function createEvent(event: AttendanceEvent): Promise<AttendanceEvent> {
-  return api.post('/api/v1/events', event);
+/** 행사를 그 반기 소속으로 만든다. */
+export function createEvent(event: AttendanceEvent, semester: string): Promise<AttendanceEvent> {
+  return api.post('/api/v1/events', { ...event, semester });
 }
 
 /** 행사 수정. 본문 전체(추가 컬럼 포함)로 바꾼다. */
@@ -38,9 +40,9 @@ export function fetchEventTerms(eventId: string): Promise<number[]> {
   return api.get(`${eventPath(eventId)}/terms`);
 }
 
-/** 행사 참가자. eventId를 주면 그 행사만. */
-export function fetchEventAttendees(eventId?: string): Promise<AttendeeRecord[]> {
-  return api.get(withQuery('/api/v1/event-attendees', { eventId }));
+/** 한 반기의 행사 참가자. */
+export function fetchEventAttendees(semester: string): Promise<AttendeeRecord[]> {
+  return api.get(withQuery('/api/v1/event-attendees', { semester }));
 }
 
 /** 참가자 한 명을 명단 맨 앞에 추가한다(현장 참가자 추가). 회원과 연결된 저장 결과를 돌려준다. */

@@ -57,6 +57,7 @@ import { alertApiError } from '@/shared/lib/alertApiError';
 import { DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
 import {
   formatPhone,
+  positiveIntOf,
   validateCohort,
   validateEmail,
   validatePhone,
@@ -213,9 +214,8 @@ function sheetOfHash(): MemberSheet {
  */
 function focusIdOfHash(): number | null {
   const [page, sheet, memberId] = window.location.hash.replace(/^#/, '').split('/');
-  if (page !== MEMBERS_HASH || sheet !== 'member' || !memberId) return null;
-  const id = Number(memberId);
-  return Number.isInteger(id) && id > 0 ? id : null;
+  if (page !== MEMBERS_HASH || sheet !== 'member') return null;
+  return positiveIntOf(memberId);
 }
 
 /** 사람이 들어 있는 상태 명단(활동기수·수료기수·탈동). */

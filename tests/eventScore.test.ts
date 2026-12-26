@@ -120,9 +120,10 @@ test('행사 점수 집계 API: 제목이 같은 일반 행사는 열을 따로 
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schemaSql, seedSql);
   const router = createRouter([...eventRoutes, ...eventScoreRoutes]);
-  const addEvent = (id: string, targetTerms: number[], status: string) => {
+  const addEvent = (id: string, semester: string, status: string) => {
     router.dispatch(db, 'POST', '/api/v1/events', {
       id,
+      semester,
       title: '번개',
       status: 'FINISHED',
       date: '2026-11-01',
@@ -135,7 +136,7 @@ test('행사 점수 집계 API: 제목이 같은 일반 행사는 열을 따로 
       checkinCode: '0000',
       customFields: [],
       attendanceFormat: 'GENERAL',
-      targetTerms,
+      targetTerms: [26, 27],
       targetTracks: [],
       totalTargetCount: 0,
       internalAttendedCount: 0,
@@ -158,9 +159,9 @@ test('행사 점수 집계 API: 제목이 같은 일반 행사는 열을 따로 
       },
     ]);
   };
-  addEvent('evt_a', [27], 'absent');
-  addEvent('evt_b', [27], 'present');
-  addEvent('evt_other', [20], 'unexcusedAbsent');
+  addEvent('evt_a', '26-2', 'absent');
+  addEvent('evt_b', '26-2', 'present');
+  addEvent('evt_other', '26-1', 'unexcusedAbsent');
 
   const sheet = router.dispatch(
     db,
@@ -168,10 +169,42 @@ test('행사 점수 집계 API: 제목이 같은 일반 행사는 열을 따로 
     '/api/v1/attendance/event-scores',
   ) as EventScoreSheetResponse;
 
-  // 시드의 묶음 행사 4개 뒤에 '번개' 열이 둘이고, 20기 대상 행사는 없다
+  // 시드의 묶음 행사 4개 뒤에 '번개' 열이 둘이고, 대상 기수가 같아도 26-1 소속 행사는 없다
   assert.deepEqual(sheet.general.sessionLabels.slice(4), ['번개', '번개']);
   const row = sheet.general.rows.find(({ key }) => key === '71');
   assert.deepEqual(row?.statuses.slice(4), ['absent', 'present']);
   assert.equal(row?.absentCount, 1);
   assert.equal(row?.unexcusedAbsentCount, 0);
+
+  const previous = router.dispatch(
+    db,
+    'GET',
+    '/api/v1/attendance/event-scores?semester=26-1',
+  ) as EventScoreSheetResponse;
+  assert.deepEqual(previous.general.sessionLabels, ['번개']);
+  assert.equal(previous.general.rows[0].unexcusedAbsentCount, 1);
+});
+
+test('행사 점수 집계 API: 대상 기수가 두 반기에 걸친 행사는 소속 반기에서만 센다', async () => {
+  const SQL = await initSqlJs();
+  const router = createRouter([...eventRoutes, ...eventScoreRoutes]);
+  const db = createDatabase(SQL, schemaSql, seedSql);
+  const sheetOf = (semester: string) =>
+    router.dispatch(
+      db,
+      'GET',
+      `/api/v1/attendance/event-scores?semester=${semester}`,
+    ) as EventScoreSheetResponse;
+
+  // 시드 행사 3개는 모두 대상 기수가 [26, 27]이고, 일반 행사 묶음에는 날짜가 없다.
+  const current = sheetOf('26-2');
+  assert.deepEqual(current.general.sessionLabels, ['MT', '해커톤', '컨퍼톡', '홈커밍데이']);
+  assert.equal(current.newcomer.events.length, 3);
+  assert.equal(current.conference.rows.length, 1);
+
+  const previous = sheetOf('26-1');
+  assert.deepEqual(previous.general, { sessionLabels: [], rows: [] });
+  assert.deepEqual(previous.newcomer, { events: [], rows: [] });
+  assert.deepEqual(previous.conference.rows, []);
+  assert.deepEqual(previous.total.rows, []);
 });

@@ -4,7 +4,9 @@ import type { ReactNode } from 'react';
 import type { EventScoreSheetResponse } from '@/entities/event/model/eventScoreDto';
 
 import type { AttendStatus } from '@/entities/event/model/types';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 
 /** 일반 행사형·신입 특칙형의 출결 이름. 기록이 없으면 '-'다. */
@@ -123,14 +125,29 @@ export function EventScoreTables({
     loadedRefreshKey.current = refreshKey;
     reload();
   }, [refreshKey, reload]);
+  // 제목 줄은 읽는 중이거나 실패해도 그린다. 전체 화면에서는 여기 있는 축소 버튼으로만 돌아갈 수 있다.
+  const header = (
+    <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 pb-4">
+      <h2 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h2>
+      {headerAction}
+    </div>
+  );
   if (error || !data) {
     return (
-      <div role="status" className="px-1 py-3 text-sm text-slate-500">
-        {error
-          ? `행사 점수를 불러오지 못했습니다. (${error.message})`
-          : isLoading
-            ? '행사 점수를 불러오는 중입니다.'
-            : ''}
+      <div className="space-y-8">
+        {header}
+        {error ? (
+          <LoadFailureNotice
+            failure={toLoadFailure(error)}
+            onRetry={reload}
+            title="행사 점수를 불러오지 못했습니다."
+            isRetrying={isLoading}
+          />
+        ) : (
+          <p role="status" className="px-1 text-sm text-slate-500">
+            행사 점수를 불러오는 중입니다.
+          </p>
+        )}
       </div>
     );
   }
@@ -154,10 +171,7 @@ export function EventScoreTables({
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 pb-4">
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h2>
-        {headerAction}
-      </div>
+      {header}
       {view === 'ALL' && (
         <ScoreSection
           title="행사 최종 집계"

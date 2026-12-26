@@ -9,6 +9,7 @@ import {
   PASSWORD_ERROR,
   PHONE_ERROR,
   phoneMatches,
+  positiveIntOf,
   stripHyphens,
   validateCohort,
   validateEmail,
@@ -145,4 +146,14 @@ test('normalizeAnswer: 열 순서와 관계없이 전화번호 열만 하이픈�
     const stored = Object.fromEntries(headers.map((h, i) => [h, normalizeAnswer(h, values[i])]));
     assert.deepEqual(stored, { 연락처: '01000000001', '연락 방법': '카카오톡-오픈채팅' });
   }
+});
+
+test('주소·쿼리의 양의 정수는 숫자 글자만 받는다', () => {
+  assert.equal(positiveIntOf('1'), 1);
+  assert.equal(positiveIntOf('120'), 120);
+  for (const value of ['', '0', '-1', '01', '1.0', '1e2', '0x10', ' 1', '99999999999999999999']) {
+    assert.equal(positiveIntOf(value), null, `'${value}'`);
+  }
+  assert.equal(positiveIntOf(null), null);
+  assert.equal(positiveIntOf(undefined), null);
 });

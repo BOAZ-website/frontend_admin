@@ -2,6 +2,7 @@
  * 커리큘럼 API. 경로·응답 키(snake_case)·오류 코드는 백엔드 CurriculumController·CurriculumAdminController와
  * CurriculumService를 따른다. 부문마다 하나이고, 수정은 주차 목록 전체를 덮어쓴다(이전 목록은 남지 않는다).
  */
+import { positiveIntOf } from '@/shared/lib/inputFormat';
 import {
   deleteCurriculum,
   findCurriculum,
@@ -62,8 +63,8 @@ function stepsOf(body: Body): CurriculumStep[] {
 }
 
 function requireCurriculum(db: MockRequest['db'], value: string | undefined): Curriculum {
-  const id = Number(value);
-  if (!Number.isInteger(id) || id < 1) throw invalidParameter();
+  const id = positiveIntOf(value);
+  if (id === null) throw invalidParameter();
   const found = findCurriculum(db, id);
   if (!found) throw notFound();
   return found;

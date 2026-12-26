@@ -19,6 +19,7 @@ async function setup() {
 function eventBody(overrides: Partial<AttendanceEvent>): AttendanceEvent {
   return {
     id: 'evt_api',
+    semesterCohort: 27,
     title: 'API 행사',
     status: 'UPCOMING',
     date: '',
@@ -185,4 +186,27 @@ test('참가자 부분 저장은 바꿀 수 없는 칸·잘못된 값·없는 �
     ),
     404,
   );
+});
+
+test('행사는 만들 때 보낸 반기 소속으로 저장되고, 수정해도 바뀌지 않는다', async () => {
+  const { db, router } = await setup();
+  const created = router.dispatch(db, 'POST', '/api/v1/events', {
+    ...eventBody({ targetTerms: [26, 27] }),
+    semester: '26-1',
+  }) as AttendanceEvent;
+  assert.equal(created.semesterCohort, 26);
+
+  const updated = router.dispatch(db, 'PUT', '/api/v1/events/evt_api', {
+    ...created,
+    title: '이름 변경',
+    semesterCohort: 27,
+  }) as AttendanceEvent;
+  assert.equal(updated.semesterCohort, 26);
+
+  const idsOf = (semester: string) =>
+    (router.dispatch(db, 'GET', `/api/v1/events?semester=${semester}`) as AttendanceEvent[]).map(
+      ({ id }) => id,
+    );
+  assert.deepEqual(idsOf('26-1'), ['evt_api']);
+  assert.ok(!idsOf('26-2').includes('evt_api'));
 });

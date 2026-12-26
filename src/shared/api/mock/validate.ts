@@ -2,7 +2,7 @@
  * 요청 본문·쿼리 검증. 백엔드가 400으로 거절할 입력을 임시 API에서도 똑같이 거절해,
  * 화면이 오류 처리 경로를 미리 갖추도록 한다.
  */
-import { PASSWORD_ERROR, validatePassword } from '@/shared/lib/inputFormat';
+import { PASSWORD_ERROR, positiveIntOf, validatePassword } from '@/shared/lib/inputFormat';
 
 import { ApiError } from './router';
 
@@ -149,9 +149,8 @@ export function parsePositiveInt(
   key: string,
 ): number | undefined {
   if (value === null || value === undefined || value === '') return undefined;
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed <= 0)
-    throw badRequest(`${key} 값은 양의 정수여야 합니다.`);
+  const parsed = positiveIntOf(value);
+  if (parsed === null) throw badRequest(`${key} 값은 양의 정수여야 합니다.`);
   return parsed;
 }
 
