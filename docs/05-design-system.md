@@ -59,10 +59,10 @@ src/shared/ui/
 | D1-2 | **금지**: 디자인 시스템 컴포넌트가 업무 데이터(회원, 반기, 출결 등)의 타입이나 화면 문구를 아는 것. 대신 화면이 값과 글자를 넘김 | 리뷰(`shared/ui`의 `shared/api`·`config`·`db` import는 ESLint) |
 | D1-3 | **금지**: 화면별 설정(표의 컬럼 배열, 선택지 목록)을 `src/shared/ui/`에 두는 것. 대신 그 화면 폴더(`src/pages/<화면>/`)에 둠 | 리뷰 |
 | D1-4 | **반드시** 다른 조각과 겹치는 모양(테두리 색, 모서리, 글자 크기)은 `04-code-style.md` 12절 값을 씀 | 리뷰 |
-| D1-5 | **권장** 컴포넌트 이름과 속성 이름은 널리 쓰는 라이브러리 관례를 따름(표는 TanStack Table). 나중에 라이브러리나 별도 디자인 시스템 패키지로 옮길 때 고칠 곳을 줄이기 위해서다 | 리뷰 |
+| D1-5 | **권장** 컴포넌트 이름과 속성 이름은 널리 쓰는 라이브러리 관례를 따름(표는 TanStack Table). 나중에 라이브러리로 바꿀 때 고칠 곳을 줄이기 위해서다 | 리뷰 |
 
-- 근거: 폴더 하나에 한 조각을 모으면, 나중에 디자인 시스템 패키지로 뺄 때 폴더째 옮기고 import 경로만 고치면 된다. 화면별 설정이 공통 폴더에 섞이면 한 화면을 고칠 때 다른 화면이 깨진다.
-- 다시 볼 때: 디자인 시스템을 별도 패키지(저장소)로 뺄 때 이 절의 경로를 그 패키지 경로로 바꾼다.
+- 근거: 폴더 하나에 한 조각을 모으면, 조각과 design-system `admin/` 명세가 1:1로 대응하고 코드 위치를 다시 정할 때도 폴더째 옮기면 된다. 화면별 설정이 공통 폴더에 섞이면 한 화면을 고칠 때 다른 화면이 깨진다.
+- 다시 볼 때: 관리자 컴포넌트 코드는 이 저장소에 둔다(engineering-playbook 결정 0039). 관리자 콘솔 조각을 쓰는 앱이 둘 이상이 되어 코드 위치를 새 결정으로 바꾸면 이 절의 경로를 고친다.
 
 ## 2. 옮길 대상
 
@@ -97,7 +97,7 @@ src/shared/ui/
 
 ### 2-1. 이전 후보 조건
 
-디자인 시스템 `admin/`으로 옮기기 전에 조각이 갖춰야 할 조건: (a) 업무 타입·화면 문구를 모름(D1-2) (b) 앱 전용 `shared/api`·`config`·`db`와 상위 층에 의존하지 않음 (c) 토큰·Tailwind 클래스·props만 씀. (b)는 ESLint가 `shared/ui`에서 막음(#261). `shared/lib`는 위반은 아니지만 조각을 옮길 때 같이 가야 하는 동반 파일로 적음. 표기: ○ 충족, △ 일부, × 미충족. 2026-12-18, `dev` 기준.
+디자인 시스템 `admin/`에 명세를 옮기기 전에 조각이 갖춰야 할 조건(코드는 이 저장소에 두지만, 코드 위치를 다시 정할 때 그대로 옮길 수 있게 유지함. 결정 0039): (a) 업무 타입·화면 문구를 모름(D1-2) (b) 앱 전용 `shared/api`·`config`·`db`와 상위 층에 의존하지 않음 (c) 토큰·Tailwind 클래스·props만 씀. (b)는 ESLint가 `shared/ui`에서 막음(#261). `shared/lib`는 위반은 아니지만 조각을 옮길 때 같이 가야 하는 동반 파일로 적음. 표기: ○ 충족, △ 일부, × 미충족. 2026-12-18, `dev` 기준.
 
 D5-1에 따라 1단계(값 정리)가 끝나기 전에는 `admin/`으로 옮기지 않음. 아래 단계는 모두 "2단계까지"이고 4단계 이전 실행은 1단계 뒤. 1단계 완료 확인은 "E4 밖에서 6-3절에 없는 색 클래스 0건"인데, 2026-12-18 기준 6-3절 밖 색 클래스(`sky|blue|rose|…-숫자`)가 `src` 전체 138곳(E4·#125 예외 포함이라 실제 남은 수는 이보다 적을 수 있음)이고 `src/shared/ui`는 5곳임(`Tooltip.tsx` rose-300, `PdfPreviewModal.tsx` rose-700, `DateTextInput.tsx` rose 3곳).
 
@@ -187,7 +187,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 
 ## 5. 디자인 시스템 저장소와 나누는 일
 
-디자인 시스템은 [`BOAZ-website/design-system`](https://github.com/BOAZ-website/design-system) 저장소에서 진행한다. 저장소 구조는 그 저장소 이슈 [#97](https://github.com/BOAZ-website/design-system/issues/97)(공통 `core/`·홈페이지 `home/`·관리자 `admin/` 분리)에서 정한다. 두 앱이 함께 쓰는 것은 `core/` 글꼴(글꼴 스택, 굵기 300·400·600·700)뿐이고, 관리자 콘솔은 `home/` 토큰을 쓰지 않는다. 관리자 콘솔의 값과 화면 조각은 확정 전까지 이 저장소(이 문서, `theme.css`, `src/shared/ui/`)가 정하고, 확정된 것부터 design-system `admin/`으로 옮긴다(engineering-playbook `products/design-system.md`, 결정 0017. 결정 0010 33번을 대체함). 이 절은 그 구조에서 이 저장소(`frontend_admin`)가 무엇을 맡고, 어떤 순서로 코드를 정리하는지 적는다.
+디자인 시스템은 [`BOAZ-website/design-system`](https://github.com/BOAZ-website/design-system) 저장소에서 진행한다. 저장소 구조는 그 저장소 이슈 [#97](https://github.com/BOAZ-website/design-system/issues/97)(공통 `core/`·홈페이지 `home/`·관리자 `admin/` 분리)에서 정한다. 두 앱이 함께 쓰는 것은 `core/` 글꼴(글꼴 스택, 굵기 300·400·600·700)뿐이고, 관리자 콘솔은 `home/` 토큰을 쓰지 않는다. 관리자 콘솔의 값과 화면 조각은 확정 전까지 이 저장소(이 문서, `theme.css`, `src/shared/ui/`)가 정하고, 확정된 것부터 design-system `admin/`으로 옮긴다(engineering-playbook `products/design-system.md`, 결정 0017. 결정 0010 33번을 대체함). 옮기는 것은 명세와 토큰이고, 관리자 컴포넌트 코드는 이 저장소에 둔다(결정 0039). 이 절은 그 구조에서 이 저장소(`frontend_admin`)가 무엇을 맡고, 어떤 순서로 코드를 정리하는지 적는다.
 
 ### 5-1. 무엇을 어디에 두나
 
@@ -196,7 +196,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 글꼴(글꼴 스택, 굵기) | `core/tokens/font.json` | 패키지에 `./core/*` export가 생기고 설치하기 전까지는 같은 값(Pretendard, 굵기 4종)을 `theme.css`에 직접 적음(ADOPT-02) |
 | 색·글자 크기·모서리·그림자 값, 접근성 기준 | 확정된 값부터 `admin/tokens/`로 옮김(결정 0017) | 확정 전까지 이 문서 6절이 정본이고 `src/app/styles/theme.css`에 반영함. `home/` 토큰은 설치·import하지 않음 |
 | 관리자 컴포넌트 명세(모양·동작·접근성) | 확정된 것부터 `admin/`으로 옮김(결정 0017) | 그 전까지는 이 문서 6절과 `04-code-style.md` 12절이 기준 |
-| 관리자 컴포넌트 코드 | 두지 않음 | `src/shared/ui/<이름>/`(1절 D1-1). 앱의 Tailwind 설정과 묶여 있어 패키지로 빼지 않음 |
+| 관리자 컴포넌트 코드 | 두지 않음 | `src/shared/ui/<이름>/`(1절 D1-1)가 정본. 쓰는 앱이 하나뿐이라 패키지로 빼면 수정마다 디자인 시스템 릴리스가 필요하고, 앱 Tailwind 설정(소스 스캔 범위, 키보드 포커스 변형)과 묶여 있어 빼지 않음(결정 0039). 쓰는 앱이 둘 이상이 되면 다시 정함 |
 | 관리자 사용 규칙(Tailwind 클래스, 확인·안내 창) | 확정된 것부터 `admin/`으로 옮김(결정 0017) | 코드 규칙은 [`04-code-style.md`](04-code-style.md)가 정본 |
 | 화면별 설정(표 컬럼 배열 등) | 두지 않음 | 그 화면 폴더(D1-3) |
 
@@ -208,7 +208,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | --- | --- | --- | --- |
 | 1. 값 정리 | 화면의 색을 6-3절 클래스(서류 평가 앱과 같은 Tailwind 클래스)로 맞춤. 6-3절에 없는 색(`sky-*`, `blue-*`, `rose-*`, 직접 적은 hex 등)을 6-3절 클래스로 바꿈. 출결·시스템 및 계정 화면 표(E4)는 그대로 둠 | `theme.css`의 역할 변수와 `--radius`(0.75rem)는 서류 평가 앱과 같은 값이라 바꾸지 않음(`04-code-style.md` 12-1절). 값은 6절(서류 평가 앱 배포본 기준), 화면 적용은 #114~#116(디자인 시스템 ADOPT-05·06에서 이관) | E4 밖에서 6-3절에 없는 색 클래스가 `src`에 0건 |
 | 2. 조각 폴더화 | 2절 표의 조각을 `src/shared/ui/<이름>/`으로 옮김 | 조각 하나 = PR 하나. 표(`table/`)는 2026-11-13에 시작함 | 2절 표 상태가 모두 "완료" |
-| 3. 명세 작성 | 옮긴 조각의 모양·동작을 design-system `admin/`에 명세로 적음(결정 0017) | 명세와 코드가 다르면 이 저장소 코드를 명세에 맞춤 | 조각마다 명세가 있음 |
+| 3. 명세 작성 | 옮긴 조각의 모양·동작을 design-system `admin/`에 명세로 적음(결정 0017) | 명세 첫머리에 대응하는 코드 경로(`frontend_admin/src/shared/ui/<이름>/`)를 적음(결정 0039). 명세와 코드가 다르면 D5-3에 따라 맞춤 | 조각마다 명세가 있음 |
 | 4. 값 이전 | 확정된 관리자 값을 design-system `admin/tokens/`로 옮김(결정 0017). `home/` 토큰은 쓰지 않음 | 옮긴 값을 패키지에서 가져오고 `theme.css`의 같은 값을 지움 | `theme.css`에 `admin/tokens/`와 같은 값 0건, `grep -rE -- '-boaz-' src` 0건(`core/` 글꼴 import 제외, ADOPT-02-02) |
 | 5. 막기 | 6-3절 목록 밖 Tailwind 색을 쓰지 못하게 함 | ESLint `no-restricted-syntax` 허용 목록(서류 평가 앱도 `slate-*`를 쓰므로 Tailwind 팔레트 전체를 끄는 `@theme { --color-*: initial; }`는 쓰지 않음) | 1단계 치환이 모두 끝난 뒤 차단. 6-3절 밖 색 클래스가 CI에서 막힘 |
 
@@ -216,7 +216,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | --- | --- | --- |
 | D5-1 | **반드시** 1단계가 끝나기 전에는 관리자 값을 design-system `admin/`으로 옮기지 않음. 값을 바꿀 때마다 디자인 시스템 릴리스가 필요해지기 때문이다. **금지**: `home/` 토큰(`home/tailwind-theme.css` 등)을 설치·import하는 것(결정 0017) | 리뷰 |
 | D5-2 | **반드시** 조각을 옮기는 PR과 화면 기능 PR을 나눔(D0-2) | 리뷰 |
-| D5-3 | **반드시** 디자인 시스템 명세와 이 저장소 코드가 다르면 명세를 고칠지 코드를 고칠지 먼저 묻고, 정한 쪽으로 맞춤 | 리뷰 |
+| D5-3 | **반드시** 디자인 시스템 명세와 이 저장소 코드가 다르면 명세를 고칠지 코드를 고칠지 먼저 묻고, 정한 쪽으로 맞춤. 명세가 있는 조각의 `src/shared/ui/` 코드를 바꾸는 PR은 design-system 명세를 같이 고치거나(명세 PR 번호), 고칠 필요가 없다고 PR 본문에 적음(결정 0039) | 리뷰 |
 
 - 근거: 2026-11-13 기준 이 저장소에는 shadcn 컴포넌트 파일이 없고(`src/components/ui` 없음), shadcn 역할 이름은 `theme.css` 변수로만 있으며 화면에서 `bg-primary`를 쓰는 곳은 0곳이다. 그래서 역할 이름으로 화면을 바꾸는 1단계가 먼저 끝나야 값 이전(4단계)이 화면을 깨지 않는다.
 - 예외: 부문별 "변경" 버튼 색(`src/entities/user/model/trackAccent.ts`)은 부문 캐릭터 그림에서 뽑은 색 코드(hex)를 직접 적는다. Tailwind 기본 색에 맞는 것이 없고, 글자 대비는 5.4~7.7:1로 기준(4.5:1)을 넘는다. 1단계에서 부문 색 역할 이름(토큰)을 만들면 그쪽으로 옮긴다.
@@ -475,11 +475,12 @@ npx tsx --test tests/*.test.ts
 | [`spec/00-platform.md`](spec/00-platform.md) `PLT-CONFIRM` | 공용 확인 모달을 만들고 브라우저 `confirm()`을 모두 없앤다 | 4절: 확인 창은 기본 창으로 통일 | 합의 필요 |
 | [`03-wbs-fe.md`](03-wbs-fe.md) `PLT-CONFIRM`, `REC-POST`, `CNT-ARC` | 완료 기준 "`src/`에 브라우저 `confirm()` 0건", 삭제 확인을 공용 모달로 교체 | 같음 | 합의 필요 |
 | 디자인 시스템 저장소 `docs/wbs/50-adopt.md` ADOPT-07-04 | 관리자 모달도 패키지 `Modal`(COMPONENT-25)을 씀 | 4절: 확인·안내는 기본 창, 입력하는 창만 `shared/ui/dialog/` | #97 "결정" 항목에 올림 |
-| 디자인 시스템 저장소 `docs/wbs/50-adopt.md` ADOPT-07 목적 | 버튼·입력·모달 등은 패키지 컴포넌트를 씀 | 5-1절: 관리자 컴포넌트 코드는 이 저장소 `src/shared/ui/`에 둠 | #97 "ADOPT-07 변경 합의"에서 정함 |
+| 디자인 시스템 저장소 `docs/wbs/50-adopt.md` ADOPT-07 목적 | 버튼·입력·모달 등은 패키지 컴포넌트를 씀 | 5-1절: 관리자 컴포넌트 코드는 이 저장소 `src/shared/ui/`에 둠 | engineering-playbook 결정 0039로 이 문서 쪽으로 정함. 디자인 시스템 문서는 BOAZ-website/design-system#165에서 고침 |
 | 저장소 `CLAUDE.md` "스타일" | `Btn`·`SectionCard`·`Tag`·`CardHeader`는 출결 계열 5개 파일에서 쓴다 | 2절: 2026-11-13 기준 쓰는 곳이 없다 | `CLAUDE.md` 문장 고침(#172) |
 
 ## 변경 기록
 
+- 2026-12-26: engineering-playbook 결정 0039(관리자 컴포넌트 코드는 이 저장소에 두고 design-system `admin/`에는 명세·토큰만 둠)에 맞춤(#411). 1절의 "패키지로 뺄 때" 문구, 2절 이전 조건, 5절과 5-1절 근거, 3단계와 D5-3의 명세·코드 불일치 처리, 부록 B ADOPT-07 행을 고침.
 - 2026-12-21: 쓰는 곳이 없는 `FormDialog.tsx`를 지움(#248).
 - 2026-12-18: shared 경계 lint를 추가하고(`shared/ui`의 `shared/api`·`config`·`db` import 금지), 읽기 실패 안내가 `failure`를 받게 바꿈. `studyRoundColumns`·`PasswordResetDialog`를 화면으로 옮기고 2-1절 이전 후보 조건 표를 추가함(#261).
 - 2026-12-17: 칸보다 긴 표 본문 글자를 말줄임표 대신 끝 흐림(`FadeOverflowText`, 표는 `table/withFade.tsx`, `table/FadeTd.tsx`)으로 바꾸고 마우스를 올리면 전체를 보이게 함. 좌우 패널을 `SplitView.tsx`와 `shared/lib/useSplitRatio.ts`로 통일하고(목록 최소 120px, 패널에 340px 남김) 2절 표의 분할 화면 쓰는 파일 수를 8로 고침. 6-6절과 6-7절의 표 설명을 고침.
