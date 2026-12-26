@@ -6,6 +6,7 @@
  * 지원자와 서류 평가는 applicantRoutes.ts에 있다. 지원서 파일 생성(REC-ADMIN-01)과 지원서 전체 삭제(REC-ADMIN-10)는
  * 부르는 화면이 없어 두지 않았다(REC-ADMIN-01은 파일을 응답으로 주지 않아 지금의 내려받기 화면이 쓸 수 없다).
  */
+import { positiveIntOf } from '@/shared/lib/inputFormat';
 import type { Database } from 'sql.js';
 
 import {
@@ -73,11 +74,11 @@ const duplicateOrder = () =>
 const ok = <T>(data: T) => ({ status: 200, data });
 const created = <T>(data: T) => ({ status: 201, data });
 
-/** 경로의 숫자. 숫자가 아니면 400 INVALID_PARAMETER_TYPE이고, 0과 음수는 어떤 행과도 맞지 않아 404로 이어진다. */
+/** 경로의 숫자. 양의 정수가 아니면 400 INVALID_PARAMETER_TYPE이다. */
 function idOf(value: string, key: string): number {
-  const id = Number(value);
-  if (!Number.isInteger(id)) {
-    throw new ApiError(400, 'INVALID_PARAMETER_TYPE', `${key} 값은 정수여야 합니다.`);
+  const id = positiveIntOf(value);
+  if (id === null) {
+    throw new ApiError(400, 'INVALID_PARAMETER_TYPE', `${key} 값은 양의 정수여야 합니다.`);
   }
   return id;
 }
@@ -248,11 +249,9 @@ const recruitmentOfBody = ({ body }: MockRequest): string[] =>
     ? idList((body as Body).recruitment_id)
     : [];
 
-/** 경로의 공고 id를 핸들러가 읽는 숫자(0x2 → 2)와 같은 문자열로 바꾼다. 숫자가 아니면 빈 목록이다. */
-const recruitmentOfPath = ({ params }: MockRequest): string[] => {
-  const id = Number(params.id);
-  return Number.isInteger(id) && id > 0 ? [String(id)] : [];
-};
+/** 경로의 공고 id. 양의 정수가 아니면 빈 목록이다. */
+const recruitmentOfPath = ({ params }: MockRequest): string[] =>
+  positiveIntOf(params.id) === null ? [] : [params.id];
 
 const changedFields: RouteAudit['detail'] = ({ body }) => ({ fields: Object.keys(readBody(body)) });
 

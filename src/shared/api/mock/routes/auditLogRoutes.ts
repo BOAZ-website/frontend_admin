@@ -16,18 +16,11 @@ import { AUDIT_CATEGORIES, isAuditAction } from '@/entities/audit-log/model/type
 import { isValidIsoDate } from '@/shared/lib/date';
 
 import { ApiError, type MockRoute } from '../router';
+import { parsePositiveInt } from '../validate';
 import { requireAny } from './adminAccountRoutes';
 
 const MAX_PAGE_SIZE = 200;
 const badRequest = (message: string) => new ApiError(400, 'INVALID_INPUT_VALUE', message);
-
-const positiveInt = (value: string | null, key: string): number | undefined => {
-  if (value === null || value === '') return undefined;
-  const number = Number(value);
-  if (!Number.isInteger(number) || number < 1)
-    throw badRequest(`${key} 값은 1 이상의 정수여야 합니다.`);
-  return number;
-};
 
 const dateOf = (value: string | null, key: string): string | undefined => {
   if (value === null || value === '') return undefined;
@@ -49,7 +42,7 @@ function queryOf(query: URLSearchParams): AuditLogQuery {
   if (permission && !isPermissionFilter(permission)) {
     throw badRequest('permission 값이 올바르지 않습니다.');
   }
-  const size = positiveInt(query.get('size'), 'size') ?? DEFAULT_AUDIT_PAGE_SIZE;
+  const size = parsePositiveInt(query.get('size'), 'size') ?? DEFAULT_AUDIT_PAGE_SIZE;
   if (size > MAX_PAGE_SIZE) throw badRequest(`size 값은 ${MAX_PAGE_SIZE} 이하여야 합니다.`);
   const from = dateOf(query.get('from'), 'from');
   const to = dateOf(query.get('to'), 'to');
@@ -58,12 +51,12 @@ function queryOf(query: URLSearchParams): AuditLogQuery {
     category: AUDIT_CATEGORIES.find((item) => item.id === category)?.id,
     action,
     permission,
-    actorId: positiveInt(query.get('actorId'), 'actorId'),
-    actorUserId: positiveInt(query.get('actorUserId'), 'actorUserId'),
+    actorId: parsePositiveInt(query.get('actorId'), 'actorId'),
+    actorUserId: parsePositiveInt(query.get('actorUserId'), 'actorUserId'),
     from,
     to,
     q: query.get('q') ?? undefined,
-    page: positiveInt(query.get('page'), 'page'),
+    page: parsePositiveInt(query.get('page'), 'page'),
     size,
   };
 }

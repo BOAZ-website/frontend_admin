@@ -41,6 +41,16 @@ export function validateCohort(value: string): string | null {
     : COHORT_ERROR;
 }
 
+/**
+ * 주소·쿼리에 글자로 온 양의 정수(id, 쪽 번호). 아니면 null.
+ * `Number()`는 '1e2', '0x10', '1.0'과 빈 값도 숫자로 바꾸므로 숫자 글자만 받는다.
+ */
+export function positiveIntOf(value: string | null | undefined): number | null {
+  if (!value || !/^[1-9]\d*$/.test(value)) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
 /** 전화번호 구분자(하이픈·공백·점)를 지운다. 저장·검색·표시 전에 쓴다. */
 export function stripHyphens(value: string): string {
   return value.replace(/[-\s.]/g, '');
