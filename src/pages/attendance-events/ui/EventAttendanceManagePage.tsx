@@ -7,6 +7,7 @@ import { readStorage, writeStorage } from '@/shared/lib/storage';
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
 
 import type { EventScoreSheetResponse } from '@/entities/event/model/eventScoreDto';
+import { isEventInSemester } from '@/entities/event/model/eventSemester';
 import {
   Check,
   ChevronDown,
@@ -824,7 +825,7 @@ export function EventAttendanceManagePage({
   });
 
   // 최신 활동일자순 (날짜 내림차순 -> 생성일 내림차순) 정렬. 일자를 넣지 않은 행사는 만든 날 기준이다.
-  const cohortEvents = events.filter((event) => event.targetTerms.includes(selectedCohort));
+  const cohortEvents = events.filter((event) => isEventInSemester(event, selectedCohort));
   const sortedEvents = [...cohortEvents].sort((a, b) => {
     const diff = eventSortTime(b) - eventSortTime(a);
     if (diff !== 0) {
@@ -2028,10 +2029,11 @@ export function EventAttendanceManagePage({
 
     if (isNewEvent) {
       // 컨퍼런스: 현재 활동기수 파일에 나온 기수를 대상 기수로 삼는다(명단 시트를 나누는 기준).
+      // 이 반기보다 뒤 기수는 뺀다. 넣으면 행사가 뒤 반기 소속이 된다(isEventInSemester).
       const currentCohortTerms =
         newEventFormat === 'CONFERENCE'
           ? (newEventUploads.CURRENT_COHORT?.roster ?? []).flatMap((item) =>
-              item.term === undefined ? [] : [item.term],
+              item.term === undefined || item.term > selectedCohort ? [] : [item.term],
             )
           : [];
       const createdEvent =
@@ -2984,7 +2986,7 @@ export function EventAttendanceManagePage({
             onChange={(cohort) => {
               setSelectedCohort(cohort);
               const firstEvent = events
-                .filter((event) => event.targetTerms.includes(cohort))
+                .filter((event) => isEventInSemester(event, cohort))
                 .sort((a, b) => eventSortTime(b) - eventSortTime(a))[0];
               setSelectedEventId(firstEvent?.id ?? '');
               setSubTab('events');

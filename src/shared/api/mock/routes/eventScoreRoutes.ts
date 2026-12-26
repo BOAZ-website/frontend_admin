@@ -12,6 +12,7 @@ import type {
   GeneralEventScoreRow,
   NewcomerEventScoreRow,
 } from '@/entities/event/model/eventScoreDto';
+import { isEventInSemester } from '@/entities/event/model/eventSemester';
 import { MEMBER_TRACK_LABEL } from '@/entities/event/model/memberIdentity';
 import type { AttendanceEvent, AttendeeRecord, AttendStatus } from '@/entities/event/model/types';
 import {
@@ -55,9 +56,9 @@ function buildEventScoreSheet(db: Database, semesterLabel: string | null): Event
   const state = loadEventState(db);
   const eventsOf = (format: AttendanceEvent['attendanceFormat']) =>
     state.events.filter(
-      // 행사 목록 화면과 같은 기준(대상 기수에 그 반기 기수가 있는 행사)으로 거른다.
+      // 행사 목록 화면과 같은 기준으로 거른다.
       (event) =>
-        event.targetTerms.includes(semester.cohort) &&
+        isEventInSemester(event, semester.cohort) &&
         (event.attendanceFormat ?? 'GENERAL') === format,
     );
   const attendeesOf = (event: AttendanceEvent) =>

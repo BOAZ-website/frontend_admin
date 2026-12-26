@@ -175,3 +175,27 @@ test('행사 점수 집계 API: 제목이 같은 일반 행사는 열을 따로 
   assert.equal(row?.absentCount, 1);
   assert.equal(row?.unexcusedAbsentCount, 0);
 });
+
+test('행사 점수 집계 API: 대상 기수가 두 반기에 걸친 행사는 가장 최근 기수의 반기에서만 센다', async () => {
+  const SQL = await initSqlJs();
+  const router = createRouter([...eventRoutes, ...eventScoreRoutes]);
+  const db = createDatabase(SQL, schemaSql, seedSql);
+  const sheetOf = (semester: string) =>
+    router.dispatch(
+      db,
+      'GET',
+      `/api/v1/attendance/event-scores?semester=${semester}`,
+    ) as EventScoreSheetResponse;
+
+  // 시드 행사 3개는 모두 대상 기수가 [26, 27]이고, 일반 행사 묶음에는 날짜가 없다.
+  const current = sheetOf('26-2');
+  assert.deepEqual(current.general.sessionLabels, ['MT', '해커톤', '컨퍼톡', '홈커밍데이']);
+  assert.equal(current.newcomer.events.length, 3);
+  assert.equal(current.conference.rows.length, 1);
+
+  const previous = sheetOf('26-1');
+  assert.deepEqual(previous.general, { sessionLabels: [], rows: [] });
+  assert.deepEqual(previous.newcomer, { events: [], rows: [] });
+  assert.deepEqual(previous.conference.rows, []);
+  assert.deepEqual(previous.total.rows, []);
+});
