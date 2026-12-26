@@ -20,7 +20,8 @@ export function isPhoneLabel(label: string): boolean {
 }
 
 /** 본인이 아닌 사람이나 회사의 번호를 적는 열 이름("비상연락처", "연락처(보호자)"). */
-const OTHERS_PHONE = /비상|긴급|보호자|부모|가족|추천|회사|emergency/i;
+const OTHERS_PHONE =
+  /비상|긴급|보호자|부모|가족|추천|회사|emergency|guardian|parent|family|referrer|company|office/i;
 
 /**
  * 명단의 열 이름 중 본인 번호를 적는 열 하나. 다른 사람의 번호 열을 뺀 뒤 '전화번호', '연락처', 맨 앞의 전화번호 열 순서로 고른다.

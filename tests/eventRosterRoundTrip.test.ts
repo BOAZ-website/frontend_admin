@@ -77,6 +77,14 @@ test('파일에 제 열이 있는 필드는 이름이 비슷한 다른 열의 �
   } as unknown as AttendanceEvent);
   assert.equal(rows[0].customAnswers.f1, undefined);
   assert.equal(rows[0].customAnswers.f2, '28기');
+
+  // 이름이 정확히 같은 필드가 뒤에 있어도, 앞의 비슷한 필드보다 먼저 고른다.
+  const reversed = parseRosterText('이름,희망 소속\n홍길동,28기', {
+    ...event,
+    customFields: [fields[1], fields[0]],
+  } as unknown as AttendanceEvent);
+  assert.equal(reversed.rows[0].customAnswers.f1, '28기');
+  assert.equal(reversed.rows[0].customAnswers.f2, undefined);
 });
 
 test('손으로 만든 CSV와 탭 구분 파일을 읽고, 구분자는 따옴표 밖의 첫 줄로 정한다', () => {
@@ -94,6 +102,12 @@ test('손으로 만든 CSV와 탭 구분 파일을 읽고, 구분자는 따옴�
   );
 });
 
+test('모든 칸을 따옴표로 감싼 탭 구분 파일도 탭으로 나눈다', () => {
+  assert.deepEqual(reread('"이름"\t"전화번호"\n"홍길동"\t"01012345678"'), [
+    ['홍길동', undefined, '01012345678', '01012345678'],
+  ]);
+});
+
 test('닫히지 않거나 잘못 놓인 따옴표는 그 줄부터 가져오지 않고 알린다', () => {
   for (const broken of ['김철수,"메모\n이영희,x', '김철수,"메모\n이영희,"x"']) {
     const { rows, errors } = parseRosterText(`이름,비고\n홍길동,ok\n${broken}`, event);
@@ -105,6 +119,7 @@ test('닫히지 않거나 잘못 놓인 따옴표는 그 줄부터 가져오지 
       {
         row: 3,
         reason: '따옴표가 닫히지 않았거나 잘못 놓였습니다. 이 줄부터는 가져오지 않았습니다.',
+        skipsRest: true,
       },
     ]);
   }
@@ -157,6 +172,7 @@ test('다른 전화번호 열이 본인 번호를 덮어쓰지 않는다', () =>
   );
   assert.equal(phoneOf('이름,전화번호,비상연락처\n홍길동,,010-2222-2222'), '');
   assert.equal(phoneOf('이름,연락처\n홍길동,010-2222-2222'), '01022222222');
+  assert.equal(phoneOf('이름,Guardian Phone,Phone\n홍길동,010-2222-2222,'), '');
   assert.equal(phoneOf('이름,비상연락처,연락처\n홍길동,010-2222-2222,'), '');
   // 열 순서와 관계없이 본인 번호 열을 고른다. 본인 번호가 비면 빈 값이다.
   const own = [

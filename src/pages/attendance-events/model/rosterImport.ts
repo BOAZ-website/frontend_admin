@@ -36,6 +36,8 @@ export interface ParsedRosterItem {
 export interface RosterRowError {
   row: number;
   reason: string;
+  /** 이 행부터 파일 끝까지 읽지 못했다. */
+  skipsRest?: true;
 }
 
 /** 칸의 첫 글자에서 열린 따옴표 칸. 구분자를 정할 때 그 안의 글자를 빼는 데 쓴다. */
@@ -50,8 +52,9 @@ const QUOTED_FIELD = /(^|[,\t]) *"(?:[^"]|"")*"/gm;
  */
 function readRosterRecords(text: string) {
   const source = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+  // 따옴표 칸은 `"`로 줄인다. 다 지우면 모든 칸이 따옴표인 줄이 탭만 남아 빈 줄로 보인다.
   const firstLine = source
-    .replace(QUOTED_FIELD, '$1')
+    .replace(QUOTED_FIELD, '$1"')
     .split('\n')
     .find((line) => line.trim());
   const delimiter = firstLine?.includes('\t') ? '\t' : ',';
@@ -193,12 +196,15 @@ export function parseRosterText(
 
       // 전화번호 열은 이름이 정확히 같은 칸에만 쓴다("연락처"가 "연락처 수신 동의"를 덮어쓰지 않게).
       // 비슷한 이름으로 잇는 것은 파일에 제 열이 없는 필드만이고, 순번 열('번호')은 잇지 않는다("전화번호"에 순번이 들어간다).
-      const matchedField = eventCols.find((f) => {
-        const label = f.label.toLowerCase();
-        if (label === colHeader.toLowerCase()) return true;
-        if (isPhoneColumn || colHeader === '번호' || headerLabels.has(label)) return false;
-        return colHeader.includes(f.label) || f.label.includes(colHeader);
-      });
+      const matchedField =
+        eventCols.find((f) => f.label.toLowerCase() === colHeader.toLowerCase()) ??
+        (isPhoneColumn || colHeader === '번호'
+          ? undefined
+          : eventCols.find(
+              (f) =>
+                !headerLabels.has(f.label.toLowerCase()) &&
+                (colHeader.includes(f.label) || f.label.includes(colHeader)),
+            ));
       if (matchedField) {
         customAnswers[matchedField.id] = answer;
         customAnswers[matchedField.label] = answer;
@@ -268,6 +274,7 @@ export function parseRosterText(
     errors.push({
       row: brokenLine,
       reason: '따옴표가 닫히지 않았거나 잘못 놓였습니다. 이 줄부터는 가져오지 않았습니다.',
+      skipsRest: true,
     });
   }
 
