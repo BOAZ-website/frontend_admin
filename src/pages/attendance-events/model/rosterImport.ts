@@ -4,6 +4,7 @@
  */
 
 import type { AttendanceEvent, AttendStatus } from '@/entities/event/model/types';
+import { unguardCsvText } from '@/shared/lib/csv';
 import { validatePhone } from '@/shared/lib/inputFormat';
 
 import { MEMO_LABELS } from './eventFormat';
@@ -37,45 +38,79 @@ export interface RosterRowError {
   reason: string;
 }
 
+/** 칸의 첫 글자에서 열린 따옴표 칸. 구분자를 정할 때 그 안의 글자를 빼는 데 쓴다. */
+const QUOTED_FIELD = /(^|[,\t]) *"(?:[^"]|"")*"/gm;
+
 /**
- * 한 줄을 칸으로 나눈다. 탭이 있으면 탭으로, 없으면 쉼표로 나눈다.
- * 따옴표로 감싼 칸 안의 구분자는 나누지 않고, 칸 안의 `""`는 따옴표 하나로 읽는다(RFC 4180).
- * ponytail: 줄 단위로만 읽는다. 따옴표 칸 안의 줄바꿈은 지원하지 않으며, 필요하면 텍스트 전체를 읽는 파서로 바꾼다.
+ * 텍스트를 줄(레코드)과 칸으로 나눈다(RFC 4180). 구분자는 따옴표 밖의 첫 줄에 탭이 있으면 탭, 없으면 쉼표다.
+ * 따옴표로 감싼 칸의 구분자와 줄바꿈은 나누지 않고 `""`는 따옴표 하나로 읽으며, 빈 줄은 뺀다.
+ * 따옴표가 닫히지 않았거나, 여러 줄에 걸친 칸이 닫힌 뒤에 글자가 이어지면 그 줄부터 읽지 않고 `brokenLine`에 알린다.
+ * `line`, `brokenLine`은 파일에서 1부터 센 줄 번호다.
  */
-function splitRosterLine(line: string): string[] {
-  const delimiter = line.includes('\t') ? '\t' : ',';
-  const tokens: string[] = [];
+function readRosterRecords(text: string) {
+  const source = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+  const firstLine = source
+    .replace(QUOTED_FIELD, '$1')
+    .split('\n')
+    .find((line) => line.trim());
+  const delimiter = firstLine?.includes('\t') ? '\t' : ',';
+
+  const records: { line: number; tokens: string[] }[] = [];
+  let tokens: string[] = [];
   let field = '';
   let inQuotes = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
+  let line = 1;
+  let recordLine = 1;
+  let quoteLine = 1;
+  const endField = () => {
+    tokens.push(unguardCsvText(field).trim());
+    field = '';
+  };
+  const endRecord = () => {
+    endField();
+    if (tokens.some(Boolean)) records.push({ line: recordLine, tokens });
+    tokens = [];
+  };
+
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i];
+    if (ch === '\n') line += 1;
     if (inQuotes) {
       if (ch !== '"') {
         field += ch;
-      } else if (line[i + 1] === '"') {
+      } else if (source[i + 1] === '"') {
         field += '"';
         i += 1;
       } else {
         inQuotes = false;
+        let next = i + 1;
+        while (source[next] === ' ') next += 1;
+        if (quoteLine !== line && ![delimiter, '\n', undefined].includes(source[next])) {
+          return { records, brokenLine: recordLine };
+        }
       }
     } else if (ch === '"' && field.trim() === '') {
       inQuotes = true;
+      quoteLine = line;
       field = '';
     } else if (ch === delimiter) {
-      tokens.push(field.trim());
-      field = '';
+      endField();
+    } else if (ch === '\n') {
+      endRecord();
+      recordLine = line;
     } else {
       field += ch;
     }
   }
-  tokens.push(field.trim());
-  return tokens;
+  if (inQuotes) return { records, brokenLine: recordLine };
+  endRecord();
+  return { records, brokenLine: undefined };
 }
 
 /** 텍스트의 줄과 첫 줄(머리글 후보), 그리고 첫 줄이 머리글인지를 읽는다. */
 export function readRosterHeader(text: string) {
-  const lines = text.trim().split(/\r?\n/);
-  const rawHeaderTokens = splitRosterLine(lines[0]);
+  const { records, brokenLine } = readRosterRecords(text);
+  const rawHeaderTokens = records[0]?.tokens ?? [];
 
   const hasHeader = rawHeaderTokens.some(
     (t) =>
@@ -88,7 +123,7 @@ export function readRosterHeader(text: string) {
       t.includes('구분') ||
       t.includes('메일'),
   );
-  return { lines, rawHeaderTokens, hasHeader };
+  return { records, brokenLine, rawHeaderTokens, hasHeader };
 }
 
 /** CSV/붙여넣기 텍스트를 그 행사 기준의 참가자 목록으로 바꾼다. */
@@ -98,11 +133,7 @@ export function parseRosterText(
 ): { rows: ParsedRosterItem[]; errors: RosterRowError[] } {
   const rows: ParsedRosterItem[] = [];
   const errors: RosterRowError[] = [];
-  if (!text.trim()) {
-    return { rows, errors };
-  }
-
-  const { lines, rawHeaderTokens, hasHeader } = readRosterHeader(text);
+  const { records, brokenLine, rawHeaderTokens, hasHeader } = readRosterHeader(text);
 
   const headerMap: Record<number, string> = {};
   if (hasHeader) {
@@ -111,20 +142,10 @@ export function parseRosterText(
     });
   }
 
-  // 머리글 후보를 읽을 때 앞쪽 빈 줄을 잘라내므로, 그 줄 수만큼 행 번호를 밀어 원본 파일 기준으로 맞춘다.
-  const leadingBlankLines =
-    text.slice(0, text.length - text.trimStart().length).split('\n').length - 1;
-  const firstDataIndex = hasHeader ? 1 : 0;
   const eventCols = event.customFields || [];
 
-  for (let lineIndex = firstDataIndex; lineIndex < lines.length; lineIndex += 1) {
-    const rawLine = lines[lineIndex];
-    if (!rawLine.trim()) {
-      continue;
-    }
-    const tokens = splitRosterLine(rawLine);
-
-    if (tokens.length === 0 || !tokens[0]) {
+  for (const { line, tokens } of records.slice(hasHeader ? 1 : 0)) {
+    if (!tokens[0]) {
       continue;
     }
 
@@ -201,7 +222,7 @@ export function parseRosterText(
 
     // 비어 있으면 통과한다(필수 여부는 부르는 쪽이 정한다).
     if (phoneError) {
-      errors.push({ row: lineIndex + 1 + leadingBlankLines, reason: phoneError });
+      errors.push({ row: line, reason: phoneError });
       continue;
     }
 
@@ -229,6 +250,12 @@ export function parseRosterText(
         customAnswers,
       });
     }
+  }
+  if (brokenLine !== undefined) {
+    errors.push({
+      row: brokenLine,
+      reason: '따옴표가 닫히지 않았거나 잘못 놓였습니다. 이 줄부터는 가져오지 않았습니다.',
+    });
   }
 
   return { rows, errors };

@@ -26,37 +26,75 @@ const attendee = (overrides: Partial<AttendeeRecord>): AttendeeRecord => ({
   ...overrides,
 });
 
-const names = (csv: string) => parseRosterText(csv, event).rows.map((row) => row.name);
-
-// 내보낸 출석부를 다시 올렸을 때 읽히는 결과를 현재 동작 그대로 기록한다(가져오기 쪽은 이번 범위 밖이라 고치지 않는다).
-test('다시 올리면 수식 방지용 작은따옴표는 지워지지 않고 이름에 남는다', () => {
-  const csv = buildEventRosterCsv(event, [
-    attendee({ name: '=SUM(1)', phone: '01011112222' }),
-    attendee({ id: 'b', name: "'홍길동", phone: '01033334444' }),
-  ]);
-  assert.deepEqual(names(csv), ["'=SUM(1)", "'홍길동"]);
-});
-
-test('다시 올리면 두 줄 비고는 첫 줄만 비고가 되고 둘째 줄은 쓰레기 행이 된다', () => {
-  const csv = buildEventRosterCsv(event, [
-    attendee({ name: '두줄', memo: '첫 줄\n둘째 줄', phone: '01012345678' }),
-  ]);
-  const { rows, errors } = parseRosterText(csv, event);
+/** 다시 읽은 명단에서 이름, 비고, 전화번호를 뽑는다. 전화번호 열 응답은 공용 번호와 함께 본다. */
+const reread = (csv: string, target = event) => {
+  const { rows, errors } = parseRosterText(csv, target);
   assert.deepEqual(errors, []);
+  return rows.map((row) => [row.name, row.memo, row.phone, row.customAnswers['전화번호']]);
+};
+
+// 내보낸 출석부를 다시 올리면 같은 명단이어야 한다(#400).
+test('수식 방지용 작은따옴표는 지우고, 원래 작은따옴표로 시작하던 값은 그대로 읽는다', () => {
+  const originals = ['=SUM(1)', "'=x", "''+1", "'홍길동", '-1', '@a'];
+  const csv = buildEventRosterCsv(
+    event,
+    originals.map((name, idx) => attendee({ id: `a${idx}`, name, memo: name })),
+  );
   assert.deepEqual(
-    rows.map((row) => [row.name, row.memo]),
-    [
-      ['두줄', '첫 줄'],
-      ['둘째 줄"', undefined],
-    ],
+    reread(csv).map(([name, memo]) => [name, memo]),
+    originals.map((name) => [name, name]),
   );
 });
 
-test('다시 올리면 값에 탭이 든 줄은 구분자가 탭으로 바뀌어 칸이 어긋난다', () => {
-  const csv = buildEventRosterCsv(event, [attendee({ name: '\t탭', phone: '' })]);
-  const { rows } = parseRosterText(csv, event);
+test('따옴표 안의 줄바꿈, 쉼표, 탭, 따옴표는 한 칸으로 읽는다', () => {
+  const memo = '첫 줄\n둘째 줄, "인용"\t끝';
+  const csv = buildEventRosterCsv(event, [
+    attendee({ name: '두\t줄', memo, phone: '01012345678' }),
+    attendee({ id: 'b', name: '다음', phone: '01033334444' }),
+  ]);
+  const expected = [
+    ['두\t줄', memo, '01012345678', '01012345678'],
+    ['다음', undefined, '01033334444', '01033334444'],
+  ];
+  // 비고가 없는 칸은 빈 값 표시 `-`로 나가 그대로 읽힌다.
+  expected[1][1] = '-';
+  assert.deepEqual(reread(csv), expected);
+  // 스프레드시트에서 CRLF로 다시 저장하고 마지막 줄바꿈이 없어도 같다.
+  assert.deepEqual(reread(csv.trimEnd().replace(/\n/g, '\r\n')), expected);
+});
+
+test('손으로 만든 CSV와 탭 구분 파일을 읽고, 구분자는 따옴표 밖의 첫 줄로 정한다', () => {
+  const expected = [
+    ['홍길동', 'a, b', '01012345678', '01012345678'],
+    ['김철수', '탭\t포함', '', undefined],
+  ];
   assert.deepEqual(
-    rows.map((row) => row.name),
-    ['탭","","1","출석","-"'],
+    reread('이름,비고,전화번호\n홍길동,"a, b",010-1234-5678\n김철수,탭\t포함,\n'),
+    expected,
   );
+  assert.deepEqual(
+    reread('\uFEFF이름\t비고\t전화번호\r\n홍길동\ta, b\t010-1234-5678\r\n김철수\t"탭\t포함"\t\r\n'),
+    expected,
+  );
+});
+
+test('닫히지 않거나 잘못 놓인 따옴표는 그 줄부터 가져오지 않고 알린다', () => {
+  for (const broken of ['김철수,"메모\n이영희,x', '김철수,"메모\n이영희,"x"']) {
+    const { rows, errors } = parseRosterText(`이름,비고\n홍길동,ok\n${broken}`, event);
+    assert.deepEqual(
+      rows.map((row) => row.name),
+      ['홍길동'],
+    );
+    assert.deepEqual(errors, [
+      {
+        row: 3,
+        reason: '따옴표가 닫히지 않았거나 잘못 놓였습니다. 이 줄부터는 가져오지 않았습니다.',
+      },
+    ]);
+  }
+});
+
+test('여러 줄 칸 뒤의 오류 행 번호는 파일의 줄 번호다', () => {
+  const { errors } = parseRosterText('이름,비고,전화번호\n홍길동,"a\nb",\n김철수,,123', event);
+  assert.equal(errors[0].row, 4);
 });
