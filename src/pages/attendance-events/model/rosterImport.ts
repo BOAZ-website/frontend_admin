@@ -142,6 +142,7 @@ export function parseRosterText(
     });
   }
 
+  const headerLabels = new Set(Object.values(headerMap).map((label) => label.toLowerCase()));
   const eventCols = event.customFields || [];
 
   for (const { line, tokens } of records.slice(hasHeader ? 1 : 0)) {
@@ -181,23 +182,25 @@ export function parseRosterText(
       customAnswers[colHeader] = answer;
 
       // 전화번호 열은 이름이 정확히 같은 칸에만 쓴다("연락처"가 "연락처 수신 동의"를 덮어쓰지 않게).
-      const matchedField = eventCols.find((f) =>
-        isPhoneColumn
-          ? f.label.toLowerCase() === colHeader.toLowerCase()
-          : f.label.toLowerCase() === colHeader.toLowerCase() ||
-            colHeader.includes(f.label) ||
-            f.label.includes(colHeader),
-      );
+      // 비슷한 이름으로 잇는 것은 파일에 제 열이 없는 필드만이고, 순번 열('번호')은 잇지 않는다("전화번호"에 순번이 들어간다).
+      const matchedField = eventCols.find((f) => {
+        const label = f.label.toLowerCase();
+        if (label === colHeader.toLowerCase()) return true;
+        if (isPhoneColumn || colHeader === '번호' || headerLabels.has(label)) return false;
+        return colHeader.includes(f.label) || f.label.includes(colHeader);
+      });
       if (matchedField) {
         customAnswers[matchedField.id] = answer;
         customAnswers[matchedField.label] = answer;
       }
 
+      // '이름' 열이 있으면 "팀 이름" 같은 다른 열은 이름으로 읽지 않는다.
       if (
         colHeader === '이름' ||
-        colHeader.includes('이름') ||
-        colHeader.includes('성명') ||
-        colHeader.toLowerCase().includes('name')
+        (!headerLabels.has('이름') &&
+          (colHeader.includes('이름') ||
+            colHeader.includes('성명') ||
+            colHeader.toLowerCase().includes('name')))
       ) {
         name = val;
       } else if (colHeader === '기수' || colHeader.includes('기수')) {

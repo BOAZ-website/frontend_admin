@@ -63,6 +63,24 @@ test('따옴표 안의 줄바꿈, 쉼표, 탭, 따옴표는 한 칸으로 읽는
   assert.deepEqual(reread(csv.trimEnd().replace(/\n/g, '\r\n')), expected);
 });
 
+test('전화번호가 빈 줄은 순번 열의 값을 전화번호로 읽지 않는다', () => {
+  const csv = buildEventRosterCsv(event, [attendee({ name: '빈번호' })]);
+  assert.deepEqual(reread(csv), [['빈번호', '-', '', undefined]]);
+});
+
+test('파일에 제 열이 있는 필드는 이름이 비슷한 다른 열의 값으로 채우지 않는다', () => {
+  const fields = [
+    { id: 'f1', label: '희망 소속', type: 'TEXT', isRequired: false, target: 'ALL' },
+    { id: 'f2', label: '소속', type: 'TEXT', isRequired: false, target: 'ALL' },
+  ];
+  const { rows } = parseRosterText('이름,희망 소속,소속\n홍길동,,28기', {
+    ...event,
+    customFields: fields,
+  } as unknown as AttendanceEvent);
+  assert.equal(rows[0].customAnswers.f1, undefined);
+  assert.equal(rows[0].customAnswers.f2, '28기');
+});
+
 test('손으로 만든 CSV와 탭 구분 파일을 읽고, 구분자는 따옴표 밖의 첫 줄로 정한다', () => {
   const expected = [
     ['홍길동', 'a, b', '01012345678', '01012345678'],
@@ -97,4 +115,17 @@ test('닫히지 않거나 잘못 놓인 따옴표는 그 줄부터 가져오지 
 test('여러 줄 칸 뒤의 오류 행 번호는 파일의 줄 번호다', () => {
   const { errors } = parseRosterText('이름,비고,전화번호\n홍길동,"a\nb",\n김철수,,123', event);
   assert.equal(errors[0].row, 4);
+});
+
+test("'이름' 열이 있으면 '팀 이름' 같은 다른 열이 이름을 덮어쓰지 않는다", () => {
+  const target = {
+    ...event,
+    customFields: [{ id: 'f1', label: '팀 이름', type: 'TEXT', isRequired: false, target: 'ALL' }],
+  } as unknown as AttendanceEvent;
+  const csv = buildEventRosterCsv(target, [attendee({ customAnswers: { '팀 이름': 'A팀' } })]);
+  const { rows } = parseRosterText(csv, target);
+  assert.equal(rows[0].name, '홍길동');
+  assert.equal(rows[0].customAnswers['팀 이름'], 'A팀');
+  // '이름' 열이 없으면 '참가자 이름'처럼 이름이 든 열을 이름으로 읽는다.
+  assert.equal(parseRosterText('번호,참가자 이름\n1,김철수', event).rows[0].name, '김철수');
 });
