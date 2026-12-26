@@ -229,7 +229,7 @@ API는 하나다: `PATCH /api/v1/admin/accounts/{id}/password`(ADMIN-06). 경로
 | ACC-03 | 계정 발급 | `새 운영진 계정 발급`으로 신규 계정 생성 |
 | ACC-04 | 계정 수정 | 계정 정보·역할 변경 |
 | ACC-05 | 비밀번호 변경 | 다른 운영진 계정의 비밀번호 재설정. 본인 비밀번호는 이 화면이 아니라 화면 위 프로필의 "내 계정" 창에서 바꾼다(3.5절 "비밀번호를 바꾸는 곳") |
-| ACC-06 | 계정 삭제 | 사용하지 않는 계정 삭제 |
+| ACC-06 | 계정 삭제 | 사용하지 않는 계정 삭제. 백엔드는 계정에 삭제 표시만 하고 그 계정이 남긴 서류 평가를 보존함. 임시 API는 계정 행을 지워 평가도 함께 지워짐(임시 API만의 차이) |
 
 **상단 요약 지표**
 
@@ -391,7 +391,7 @@ API는 하나다: `PATCH /api/v1/admin/accounts/{id}/password`(ADMIN-06). 경로
 | `GET .../seasons/:seasonId/enrollments` (ATT-18, 협의 중) | `term`, `season_role`, `track`, `keyword`, `include_cancelled` | `{ summary, total_count, enrollments: [{ enrollment_id, member_id, ..., parallel_track, version }] }` | 400 `INVALID_PARAMETER_TYPE` |
 | `POST .../seasons/:seasonId/enrollments` (ATT-19, 협의 중) | `{ enrollments: [{ member_id, season_role, menmen_joined?, parallel_track?, note? }] }`. 여러 명을 한 번에 보내고, 한 명이라도 실패하면 아무도 넣지 않는다 | 201. `{ enrollments: [...] }`. 등록 취소한 회원이면 다시 살린다(`is_rejoined`) | 404 `MEMBER_NOT_FOUND`, 409 `MEMBER_WITHDRAWN` · `MEMBER_EXPELLED` · `DUPLICATE_ENROLLMENT`(이 넷은 `data.member_ids`에 걸린 회원), 409 `SEASON_ARCHIVED`, 400 `INVALID_INPUT_VALUE`(빈 배열, 같은 회원 중복) |
 | `PATCH .../enrollments/:enrollmentId` (ATT-21, 협의 중) | `{ version, season_role?, parallel_track?, menmen_joined?, note? }` | 바꾼 명단 줄(`version` + 1) | 409 `OPTIMISTIC_LOCK_CONFLICT` · `ENROLLMENT_IN_USE` |
-| `DELETE .../enrollments/:enrollmentId` (ATT-22, 협의 중) | `{ version }` | `{ status: 200, data: null }` | 409 `ENROLLMENT_IN_USE`(출결 기록 있음) · `OPTIMISTIC_LOCK_CONFLICT`, 400 `INVALID_INPUT_VALUE`(`version` 없음) |
+| `DELETE .../enrollments/:enrollmentId` (ATT-22, 협의 중) | `{ version }` | `{ status: 200, data: null }` | 409 `ENROLLMENT_IN_USE`(출결 기록·출결 제출 항목·그룹장 이력 있음) · `OPTIMISTIC_LOCK_CONFLICT`, 400 `INVALID_INPUT_VALUE`(`version` 없음) |
 
 > 날짜는 모두 `YYYY-MM-DD`다. 쓰기 API는 감사 로그에 `SEMESTER_CREATE`(적용) · `SEMESTER_ARCHIVE`(종료) · `SEMESTER_ACTIVATE`(활성화) · `SEMESTER_SCHEDULE_SET` · `SEMESTER_MEMBERS_SET` · `SEMESTER_DELETE`로 남는다.
 > 무효 주차의 변경 이력 표시(WBS SYS-SEM RULE-02)는 2026-11-05 기준 화면에 없다.

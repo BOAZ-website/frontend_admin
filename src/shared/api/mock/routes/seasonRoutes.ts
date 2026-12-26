@@ -549,7 +549,7 @@ function newbieStudyMissingOf(db: Database, seasonId: number) {
   return rows.map((row) => ({ ...row, menmen_joined: row.menmen_joined === 1 }));
 }
 
-/** 그 반기 그룹에 이 회원의 출결 기록이 있는지(입력하지 않은 칸 제외). */
+/** 그 반기에 이 회원의 출결 기록이나 출결 제출 항목이 있는지(입력하지 않은 칸 제외). 승인하면 제출 항목이 출결이 된다. */
 const hasAttendance = (db: Database, seasonId: number, memberId: number) =>
   queryAll(
     db,
@@ -559,6 +559,9 @@ const hasAttendance = (db: Database, seasonId: number, memberId: number) =>
       WHERE t.semester_cohort = ?1 AND tm.user_id = ?2 AND r.status <> 'unmarked'
      UNION ALL
      SELECT 1 FROM attendance_record r JOIN member_enrollment e ON e.id = r.enrollment_id
+      WHERE e.activity_season_id = ?1 AND e.member_id = ?2
+     UNION ALL
+     SELECT 1 FROM submission_item i JOIN member_enrollment e ON e.id = i.enrollment_id
       WHERE e.activity_season_id = ?1 AND e.member_id = ?2 LIMIT 1`,
     [seasonId, memberId],
   ).length > 0;
@@ -1323,7 +1326,7 @@ export const seasonRoutes: MockRoute[] = [
     method: 'PATCH',
     pattern: `${BASE}/enrollments/:enrollmentId`,
     summary:
-      'ATT-21 반기 등록 수정(협의 중). version이 다르면 409 OPTIMISTIC_LOCK_CONFLICT. 출결·그룹이 있으면 구분을 바꿀 수 없다(409 ENROLLMENT_IN_USE)',
+      'ATT-21 반기 등록 수정(협의 중). version이 다르면 409 OPTIMISTIC_LOCK_CONFLICT. 출결·제출·그룹이 있으면 구분을 바꿀 수 없다(409 ENROLLMENT_IN_USE)',
     audit: enrollmentAudit(enrollmentTarget),
     handler: ({ db, params, body }) => {
       const enrollment = liveEnrollment(db, idParam(params.enrollmentId, 'enrollmentId'));
@@ -1356,7 +1359,7 @@ export const seasonRoutes: MockRoute[] = [
       if (parallel && parallel === memberTrack)
         throw invalid('병행 부문은 회원의 부문과 달라야 합니다.');
       const groups = groupKindsOf(db, enrollment.activity_season_id, enrollment.member_id);
-      // ATT-21: 출결 기록이 있거나, ADV 팀 소속인데 ADV가 아닌 구분으로 바꾸면 409. 스터디 그룹 소속만으로는 막지 않는다.
+      // ATT-21: 출결 기록이나 제출 항목이 있거나, ADV 팀 소속인데 ADV가 아닌 구분으로 바꾸면 409. 스터디 그룹 소속만으로는 막지 않는다.
       if (
         role !== enrollment.season_role &&
         (hasAttendance(db, enrollment.activity_season_id, enrollment.member_id) ||
@@ -1364,7 +1367,7 @@ export const seasonRoutes: MockRoute[] = [
       ) {
         throw conflict(
           'ENROLLMENT_IN_USE',
-          'ADV 팀 소속이나 출결 기록이 있어 구분을 바꿀 수 없습니다.',
+          'ADV 팀 소속이나 출결 기록·제출이 있어 구분을 바꿀 수 없습니다.',
         );
       }
       const menmen =
@@ -1391,7 +1394,7 @@ export const seasonRoutes: MockRoute[] = [
     method: 'DELETE',
     pattern: `${BASE}/enrollments/:enrollmentId`,
     summary:
-      'ATT-22 반기 등록 취소(협의 중). 본문 version 필수. 출결 기록이 있으면 409 ENROLLMENT_IN_USE. 그 반기 그룹에서도 뺀다',
+      'ATT-22 반기 등록 취소(협의 중). 본문 version 필수. 출결 기록이나 제출 항목이 있으면 409 ENROLLMENT_IN_USE. 그 반기 그룹에서도 뺀다',
     audit: enrollmentAudit(enrollmentTarget),
     handler: ({ db, params, body }) => {
       // 본문 { version }(ATT-22). 없으면 400 INVALID_INPUT_VALUE.
@@ -1410,7 +1413,10 @@ export const seasonRoutes: MockRoute[] = [
         );
       }
       if (hasAttendance(db, enrollment.activity_season_id, enrollment.member_id)) {
-        throw conflict('ENROLLMENT_IN_USE', '출결 기록이 있어 명단에서 뺄 수 없습니다.');
+        throw conflict(
+          'ENROLLMENT_IN_USE',
+          '출결 기록이나 출결 제출이 있어 명단에서 뺄 수 없습니다.',
+        );
       }
       // 물러난 그룹장도 이력 행이 이 등록을 가리키므로 막는다(ATT-22).
       if (
