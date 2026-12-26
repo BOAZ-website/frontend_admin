@@ -1,11 +1,13 @@
 import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { FilterDropdown, type FilterDropdownOption } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { ResizableTh } from '@/shared/ui/table/ResizableTh';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 
@@ -26,7 +28,6 @@ import {
   SELECTABLE_DECISIONS,
   type TrackType,
 } from '../model/types';
-import { ListLoadError } from './ListLoadError';
 import { centerRowOnKeyboardFocus, openRowOnKey } from './rowKeyboard';
 import { ValueText } from './ValueText';
 
@@ -157,7 +158,14 @@ export function MyEvaluationList({
   };
 
   if (list.error) {
-    return <ListLoadError isRetrying={list.isLoading} onRetry={list.reload} />;
+    return (
+      <LoadFailureNotice
+        failure={toLoadFailure(list.error)}
+        onRetry={list.reload}
+        isRetrying={list.isLoading}
+        title="지원자 목록을 불러오지 못했습니다."
+      />
+    );
   }
 
   return (

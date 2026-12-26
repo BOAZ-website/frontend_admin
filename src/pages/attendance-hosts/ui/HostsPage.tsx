@@ -25,6 +25,7 @@ import { SplitListItem, SplitView } from '@/shared/ui/SplitView';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { PageLoadingBody } from '@/shared/ui/status/PageLoadingState';
 import { ResizableTh } from '@/shared/ui/table/ResizableTh';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
@@ -35,6 +36,8 @@ export type HostCategory = 'ADV' | 'STUDY';
 
 /** 표 위·아래 영역 높이(px, ScrollTableBox): 1440×900에서 잰 제목 줄과 패널 아래 여백. */
 const HOST_TABLE_RESERVED_PX = 280;
+/** 스터디 계정 발급을 막은 이유. */
+const ROSTER_BLOCK_REASON = '반기 명단을 불러오지 못해 발급할 수 없습니다.';
 /** 백엔드 아이디 길이 한도(ERD admin.username). 글자 종류는 제한하지 않는다. */
 const USERNAME_MAX_LENGTH = 255;
 type IssueField = 'team' | 'username' | 'password';
@@ -117,6 +120,7 @@ export function HostsPage({
     advTeams,
     studyTeams,
     users,
+    rosterError,
     issueAccount,
     resetPassword,
   } = useHostsPageData(onDataChanged);
@@ -177,6 +181,8 @@ export function HostsPage({
   }, [leaders, advTeams, studyTeams, users]);
 
   const visibleRows = rowsByCategory[activeCategory];
+  /** 스터디 이름·유형은 반기 명단에만 있다. 명단을 못 읽으면 스터디 표와 발급을 막고 안내한다. */
+  const isStudyBlocked = activeCategory === 'STUDY' && Boolean(rosterError);
   // 발급 창의 팀 목록: 표에서 "발급 필요"인 팀만(설계 9.2).
   const issuableRows = rowsByCategory[activeCategory].filter((row) => row.account === null);
   const selectedIssueRow = issuableRows.find((row) => row.teamId === formTeamId) ?? null;
@@ -323,7 +329,22 @@ export function HostsPage({
         </div>
 
         <div className="flex items-center gap-3">
-          <CreateButton label="계정" aria-label="계정 발급" onClick={openNewIssueForm} />
+          <Tooltip label={ROSTER_BLOCK_REASON} align="end" isBlocked isDisabled={!isStudyBlocked}>
+            {/* 막힌 버튼은 포커스를 못 받으므로, 막혔을 때만 감싼 칸이 포커스를 받아 이유를 읽게 한다. */}
+            <span
+              tabIndex={isStudyBlocked ? 0 : undefined}
+              role={isStudyBlocked ? 'group' : undefined}
+              aria-label={isStudyBlocked ? `계정 발급: ${ROSTER_BLOCK_REASON}` : undefined}
+              className="inline-flex rounded-full"
+            >
+              <CreateButton
+                label="계정"
+                aria-label="계정 발급"
+                disabled={isStudyBlocked}
+                onClick={openNewIssueForm}
+              />
+            </span>
+          </Tooltip>
         </div>
       </div>
 
@@ -362,7 +383,13 @@ export function HostsPage({
           panelTitle={activeCategory === 'ADV' ? 'ADV 그룹 계정 관리' : '스터디 그룹계정 관리'}
         >
           {/* 표: 팀 이름, (스터디 유형), 이름, 기수, 부문, 아이디, 비밀번호 재설정 */}
-          {visibleRows.length === 0 ? (
+          {isStudyBlocked ? (
+            <LoadFailureNotice
+              failure={toLoadFailure(rosterError)}
+              onRetry={retryData}
+              title="반기 명단을 불러오지 못해 스터디 그룹 계정을 표시할 수 없습니다."
+            />
+          ) : visibleRows.length === 0 ? (
             <EmptyState variant="table" title={`표시할 ${categoryLabel} 그룹리더가 없습니다.`} />
           ) : (
             <div className="w-full rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
@@ -488,7 +515,7 @@ export function HostsPage({
       )}
 
       {/* 계정 발급 창 */}
-      {showIssueCard && (
+      {showIssueCard && !isStudyBlocked && (
         <Dialog
           title={`${categoryLabel} 계정 발급`}
           closeLabel="계정 발급 창 닫기"
