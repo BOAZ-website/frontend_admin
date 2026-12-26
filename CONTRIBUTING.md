@@ -86,7 +86,7 @@ CodeRabbit 자체 승인을 필수 조건으로 설정하지 않습니다. 장�
 
 `main`과 `dev`에는 룰셋이 적용되어 있습니다.
 
-- PR로만 머지하며, 작성자가 아닌 사람 1명의 승인과 대화 해결이 필요합니다. 새 커밋을 올리면 기존 승인이 무효가 됩니다.
+- PR로만 머지하며, 작성자가 아닌 사람 1명의 승인과 대화 해결이 필요합니다. 짧은 문서 PR 등은 봇 승인으로 대신할 수 있으며, 대상은 engineering-playbook `conventions/code-review.md` "봇 승인 대상 PR"을 따릅니다. 새 커밋을 올리면 기존 승인이 무효가 됩니다.
 - `lint`, `format`, `typecheck`, `build`와 `repo-rule-keeper`(`main`은 `repo-rule-keeper (main)`) 검사를 통과해야 합니다.
 - 강제 푸시와 브랜치 삭제는 막혀 있습니다.
 - 우회는 `master` 팀만 할 수 있습니다. 조건과 사유 댓글, 사후 리뷰는 engineering-playbook `conventions/repos.md` "우회 허용 저장소"를 따릅니다.
