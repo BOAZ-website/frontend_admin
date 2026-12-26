@@ -1,6 +1,7 @@
 /**
- * 권한 체계(기본 권한 세트 + 계정별 예외 + 담당 그룹 파생). 정본은 docs/spec/06-system.md §3이다.
- * 백엔드 DefaultPermissions와 같은 구조로 두어, 표가 바뀌면 이 파일과 문서를 함께 고친다.
+ * 권한 체계(기본 권한 세트 + 계정별 예외 + 담당 그룹 파생).
+ * 기본 권한의 원본은 백엔드 DefaultPermissions이고, 이 파일과 docs/spec/06-system.md §3은 사본이다.
+ * 백엔드가 바뀌면 이 파일과 문서를 함께 고친다. 아직 다른 항목은 문서 §3.4에 있다.
  *
  * 유효 권한 = 기본 세트(role, teamName) − 뺀 것 + 더한 것 + 담당 그룹 파생
  */
@@ -187,8 +188,9 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
       { key: 'HOST_ACCOUNT_READ', label: 'HOST 계정 발급 조회', base: 'OOOXOXX' },
       { key: 'SCORE_RULE_WRITE', label: '점수 규칙 CUD', base: 'OOOXOXX' },
       { key: 'SCORE_RULE_READ', label: '점수 규칙 조회', base: 'OOOXOXX' },
-      // 2026-11-05 권한 매트릭스 최신화(협의 0-1): 반기 관리 화면의 조회·저장
-      { key: 'ATTENDANCE_ROSTER_WRITE', label: '반기 CUD', base: 'OOOOOXX' },
+      // 반기 명단 추가·수정·취소. 기본값은 백엔드 DefaultPermissions를 따른다(2026-12-27 결정).
+      { key: 'ATTENDANCE_ROSTER_WRITE', label: '반기 명단 CUD', base: 'OXXXOXX' },
+      // 2026-11-05 권한 매트릭스 최신화(협의 0-1): 반기 관리 화면의 조회
       { key: 'ATTENDANCE_ROSTER_READ', label: '반기 조회', base: 'OOOOOXX' },
       // 반기 설정(확정, 수정, 활성화, 휴강, 종료, 삭제). 명단 CUD와 따로다. 대표진은 갖지 않는다(ATT-03, BE 6차 회의 3-6).
       { key: 'SEASON_CONFIG_WRITE', label: '반기 설정 CUD', base: 'OXXXOXX' },

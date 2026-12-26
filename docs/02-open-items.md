@@ -198,7 +198,7 @@
 
 ### 3.1 역할 기반 접근 제어
 
-> **결정 완료.** 정본은 [`spec/06-system.md`](spec/06-system.md) §3.
+> **결정 완료.** 권한 체계는 [`spec/06-system.md`](spec/06-system.md) §3을 따른다. 기본 권한의 원본은 백엔드 `DefaultPermissions`다.
 
 | | |
 | --- | --- |
