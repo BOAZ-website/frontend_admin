@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -12,11 +11,9 @@ import {
 } from '../src/entities/event/api/eventRepository';
 import type { AttendanceEvent, AttendeeRecord } from '../src/entities/event/model/types';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
+import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 // 유저 DB + 행사 DB(앱과 같은 순서로 함께 올린다)
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-const schema = `${read('schema.sql')}\n${read('event-schema.sql')}`;
-const seed = `${read('seed.sql')}\n${read('event-seed.sql')}`;
 
 async function freshDb(): Promise<Database> {
   const SQL = await initSqlJs();
@@ -80,7 +77,7 @@ test('시드의 행사·참가자가 DB에서 그대로 읽힌다', async () => 
   // 명단은 position 순서를 유지하고, 추가 컬럼 값(JSON)이 객체로 복원된다.
   const first = state.attendees[0];
   assert.equal(first.id, 'att_ex_nc1');
-  assert.equal(first.userId, 'u_28_01');
+  assert.equal(first.userId, 71);
   assert.equal(first.name, '김서하');
   assert.equal(first.customAnswers?.['기수'], '27기');
 
@@ -189,7 +186,7 @@ test('동아리 회원의 이름·기수·부문은 저장 API에서 바꿀 수 
   const external = before.attendees.find((attendee) => attendee.id === 'att_ex_cf7');
   assert.ok(member && external);
   // 회원 DB 값: 김서하 · 27기 · 분석
-  assert.equal(member.userId, 'u_28_01');
+  assert.equal(member.userId, 71);
   assert.equal(member.customAnswers?.['기수'], '27기');
   assert.equal(member.customAnswers?.['부문'], '분석');
 
@@ -229,27 +226,27 @@ test('올릴 때 연결한 회원만 저장되고, 이름이 같아도 연결 �
   const db = await freshDb();
   const state = loadEventState(db);
   persistEvents(db, state.events, [newEvent(), ...state.events]);
-  const usersBefore = queryAll<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM users')[0].n;
+  const usersBefore = queryAll<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM member')[0].n;
 
-  const linked = newAttendee('att_linked', { name: '김서하', term: 27, userId: 'u_28_01' });
+  const linked = newAttendee('att_linked', { name: '김서하', term: 27, userId: 71 });
   // 회원과 이름·기수가 같지만 올릴 때 연결하지 않은 참가자(예: 회원 확인 실패)
   const unlinked = newAttendee('att_unlinked', { name: '정채원', term: 27 });
   const unknown = newAttendee('att_unknown', { name: '처음 보는 사람', term: 28 });
   persistAttendees(db, state.attendees, [linked, unlinked, unknown, ...state.attendees]);
 
   const after = loadEventState(db).attendees;
-  assert.equal(after.find((a) => a.id === 'att_linked')?.userId, 'u_28_01');
+  assert.equal(after.find((a) => a.id === 'att_linked')?.userId, 71);
   assert.equal(after.find((a) => a.id === 'att_unlinked')?.userId, undefined);
   assert.equal(after.find((a) => a.id === 'att_unknown')?.userId, undefined);
-  assert.equal(queryAll<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM users')[0].n, usersBefore);
+  assert.equal(queryAll<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM member')[0].n, usersBefore);
 });
 
 test('행사 참가자는 행사 DB만 읽는다(유저 DB와 조인하지 않는다)', async () => {
   const db = await freshDb();
   // 유저 DB의 회원 정보가 바뀌어도, 행사 DB에 저장된 참가자 정보로 읽는다.
-  queryAll(db, "UPDATE users SET name = '바뀐 이름' WHERE id = 'u_28_01'");
+  queryAll(db, "UPDATE member SET name = '바뀐 이름' WHERE id = 71");
   const member = loadEventState(db).attendees.find((a) => a.id === 'att_ex_cf1');
-  assert.equal(member?.userId, 'u_28_01');
+  assert.equal(member?.userId, 71);
   assert.equal(member?.name, '김서하');
   assert.equal(member?.term, 27);
 });

@@ -1,6 +1,6 @@
 /**
  * 계정 통합 목록을 임시 DB에서 만든다. 임시 API(adminAccountRoutes)만 쓴다.
- * 운영진 계정과 HOST 계정(admin.role = 'HOST')을 회원(users.id) 단위로 합치고,
+ * 운영진 계정과 HOST 계정(admin.role = 'HOST')을 회원(member.id) 단위로 합치고,
  * 이번 반기 맡은 그룹은 teams.leader_id로 찾는다. 회원 한 명에 계정은 하나라서 한 사람은 둘 중 하나만 가진다.
  */
 import type { Database } from 'sql.js';
@@ -13,7 +13,7 @@ import { listAdminRows, toAdminAccount } from './adminAccountRepository';
 
 interface HostLoginRow extends Record<string, unknown> {
   id: number;
-  user_id: string;
+  member_id: number;
   username: string;
   holder_name: string;
   holder_name_suffix: string | null;
@@ -22,15 +22,15 @@ interface HostLoginRow extends Record<string, unknown> {
 }
 
 interface LeaderGroupRow extends Record<string, unknown> {
-  leader_id: string;
+  leader_id: number;
   id: string;
   team_name: string;
   group_type: 'ADV' | 'STUDY';
   kind: 'MENTORING' | 'GENERAL';
 }
 
-const groupByKey = <T>(rows: readonly T[], keyOf: (row: T) => string): Map<string, T[]> => {
-  const grouped = new Map<string, T[]>();
+const groupByKey = <T>(rows: readonly T[], keyOf: (row: T) => number): Map<number, T[]> => {
+  const grouped = new Map<number, T[]>();
   rows.forEach((row) => grouped.set(keyOf(row), [...(grouped.get(keyOf(row)) ?? []), row]));
   return grouped;
 };
@@ -40,9 +40,9 @@ export function listAccountHolders(db: Database): AccountHolder[] {
   const admins = listAdminRows(db).map((row) => toAdminAccount(db, row));
   const hostRows = queryAll<HostLoginRow>(
     db,
-    `SELECT a.id, a.user_id, a.username,
+    `SELECT a.id, a.member_id, a.username,
             u.name AS holder_name, u.name_suffix AS holder_name_suffix, u.term AS holder_term, u.track AS holder_track
-       FROM admin a JOIN users u ON u.id = a.user_id
+       FROM admin a JOIN member u ON u.id = a.member_id
       WHERE a.role = 'HOST'
       ORDER BY a.created_at, a.id`,
   );
@@ -50,14 +50,14 @@ export function listAccountHolders(db: Database): AccountHolder[] {
     queryAll<LeaderGroupRow>(
       db,
       `SELECT t.leader_id, t.id, t.team_name, t.group_type, t.kind
-         FROM teams t
+         FROM all_groups t
         WHERE t.leader_id IS NOT NULL AND t.group_type IN ('ADV', 'STUDY')
           AND t.semester_cohort = (SELECT cohort FROM cohorts WHERE is_current = 1)
         ORDER BY t.group_type, t.team_name`,
     ),
     (row) => row.leader_id,
   );
-  const hostsByKey = groupByKey(hostRows, (row) => row.user_id);
+  const hostsByKey = groupByKey(hostRows, (row) => row.member_id);
 
   const toLogins = (rows: readonly HostLoginRow[]): HostLogin[] =>
     rows.map((row) => ({
@@ -67,7 +67,7 @@ export function listAccountHolders(db: Database): AccountHolder[] {
       active: true,
       lastLogin: null,
     }));
-  const toGroups = (userId: string | null): LeaderGroup[] =>
+  const toGroups = (userId: number | null): LeaderGroup[] =>
     (userId ? (groups.get(userId) ?? []) : []).map((row) => ({
       teamId: row.id,
       name: row.team_name,

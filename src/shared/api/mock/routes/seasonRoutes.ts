@@ -296,10 +296,10 @@ function scoreRuleSetIdOf(db: Database, value: unknown): number {
 
 /** BASE·ADV 기수의 활동 중 회원(자동 명단). */
 const autoRosterOf = (db: Database, baseTerm: number, advTerm: number) =>
-  queryAll<{ id: string; name: string; name_suffix: string | null; term: number; track: Track }>(
+  queryAll<{ id: number; name: string; name_suffix: string | null; term: number; track: Track }>(
     db,
-    `SELECT id, name, name_suffix, term, track FROM users
-      WHERE club_status = 'ACTIVE' AND deleted_at IS NULL AND term IN (?, ?)
+    `SELECT id, name, name_suffix, term, track FROM member
+      WHERE status = 'ACTIVE' AND deleted_at IS NULL AND term IN (?, ?)
       ORDER BY CASE WHEN term = ? THEN 0 ELSE 1 END, term DESC, name`,
     [baseTerm, advTerm, baseTerm],
   );
@@ -525,7 +525,7 @@ function readinessOf(db: Database, row: SeasonRow, periodId: number | null): Arc
 function newbieStudyMissingOf(db: Database, seasonId: number) {
   const rows = queryAll<{
     enrollment_id: number;
-    member_id: string;
+    member_id: number;
     name: string;
     name_suffix: string | null;
     term: number;
@@ -534,9 +534,9 @@ function newbieStudyMissingOf(db: Database, seasonId: number) {
   }>(
     db,
     `SELECT e.id AS enrollment_id, e.member_id, u.name, u.name_suffix, u.term, u.track, e.menmen_joined
-       FROM member_enrollment e JOIN users u ON u.id = e.member_id
+       FROM member_enrollment e JOIN member u ON u.id = e.member_id
       WHERE e.activity_season_id = ? AND e.deleted_at IS NULL AND e.season_role = 'BASE'
-        AND u.club_status NOT IN ('WITHDRAWN', 'EXPELLED')
+        AND u.status NOT IN ('WITHDRAWN', 'EXPELLED')
         AND NOT EXISTS (
           SELECT 1 FROM group_membership m
             JOIN activity_group g ON g.id = m.group_id
@@ -550,27 +550,30 @@ function newbieStudyMissingOf(db: Database, seasonId: number) {
 }
 
 /** 그 반기 그룹에 이 회원의 출결 기록이 있는지(입력하지 않은 칸 제외). */
-const hasAttendance = (db: Database, seasonId: number, memberId: string) =>
+const hasAttendance = (db: Database, seasonId: number, memberId: number) =>
   queryAll(
     db,
     `SELECT 1 FROM attendance_records r
        JOIN team_members tm ON tm.id = r.member_id
        JOIN teams t ON t.id = r.team_id
-      WHERE t.semester_cohort = ? AND tm.user_id = ? AND r.status <> 'unmarked' LIMIT 1`,
+      WHERE t.semester_cohort = ?1 AND tm.user_id = ?2 AND r.status <> 'unmarked'
+     UNION ALL
+     SELECT 1 FROM attendance_record r JOIN member_enrollment e ON e.id = r.enrollment_id
+      WHERE e.activity_season_id = ?1 AND e.member_id = ?2 LIMIT 1`,
     [seasonId, memberId],
   ).length > 0;
 
-const groupKindsOf = (db: Database, seasonId: number, memberId: string) =>
+const groupKindsOf = (db: Database, seasonId: number, memberId: number) =>
   queryAll<{ group_type: string; kind: string }>(
     db,
-    `SELECT t.group_type, t.kind FROM team_members tm JOIN teams t ON t.id = tm.team_id
+    `SELECT t.group_type, t.kind FROM all_group_members tm JOIN all_groups t ON t.id = tm.team_id
       WHERE t.semester_cohort = ? AND tm.user_id = ?`,
     [seasonId, memberId],
   );
 
 interface EnrollmentRecord {
   id: number;
-  member_id: string;
+  member_id: number;
   activity_season_id: number;
   season_role: SeasonRoleValue;
   version: number;
@@ -676,17 +679,17 @@ const enrollmentMember = ({ db, params, body }: MockRequest) => {
   // 명단 추가(ATT-19)는 여러 명을 한 번에 받으므로 회원 이름을 모두 남긴다.
   const memberIds =
     params.enrollmentId !== undefined
-      ? queryAll<{ member_id: string }>(
+      ? queryAll<{ member_id: number }>(
           db,
           'SELECT member_id FROM member_enrollment WHERE id = ?',
           [Number(params.enrollmentId)],
         ).map((row) => row.member_id)
       : (Array.isArray(readBody(body).enrollments) ? (readBody(body).enrollments as unknown[]) : [])
           .map((item) => (item as { member_id?: unknown } | null)?.member_id)
-          .filter((id): id is string => typeof id === 'string');
+          .filter((id): id is number => typeof id === 'number');
   const names = memberIds.flatMap(
     (id) =>
-      queryAll<{ name: string }>(db, 'SELECT name FROM users WHERE id = ?', [id])[0]?.name ?? [],
+      queryAll<{ name: string }>(db, 'SELECT name FROM member WHERE id = ?', [id])[0]?.name ?? [],
   );
   if (names.length === 0) return {};
   return names.length === 1 ? { member: names[0] } : { members: names };
@@ -981,7 +984,10 @@ export const seasonRoutes: MockRoute[] = [
         queryAll(
           db,
           `SELECT 1 FROM attendance_records r JOIN teams t ON t.id = r.team_id
-            WHERE t.semester_cohort = ? AND r.status <> 'unmarked' LIMIT 1`,
+            WHERE t.semester_cohort = ?1 AND r.status <> 'unmarked'
+           UNION ALL
+           SELECT 1 FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
+            WHERE s.activity_season_id = ?1 LIMIT 1`,
           [id],
         ).length > 0;
       if (row.status !== 'DRAFT' || hasRecords) {
@@ -991,6 +997,13 @@ export const seasonRoutes: MockRoute[] = [
         );
       }
       execute(db, 'DELETE FROM teams WHERE semester_cohort = ?', [id]);
+      execute(db, 'DELETE FROM admin_group_leader WHERE activity_season_id = ?', [id]);
+      execute(
+        db,
+        'DELETE FROM group_membership WHERE group_id IN (SELECT id FROM activity_group WHERE activity_season_id = ?)',
+        [id],
+      );
+      execute(db, 'DELETE FROM activity_group WHERE activity_season_id = ?', [id]);
       execute(db, 'DELETE FROM activity_season WHERE id = ?', [id]);
       return ok(null);
     },
@@ -1143,7 +1156,6 @@ export const seasonRoutes: MockRoute[] = [
         [id],
       );
       const snapshotCount = freezeSeasonScores(db, id);
-      execute(db, 'DELETE FROM admin_group_leader');
       const removed = cleanupHostAccounts(db);
       return ok({
         id,
@@ -1214,24 +1226,21 @@ export const seasonRoutes: MockRoute[] = [
       const items = input.enrollments.map((item: unknown) => {
         const entry = readBody(item);
         onlyKeys(entry, ['member_id', 'season_role', 'menmen_joined', 'parallel_track', 'note']);
-        if (typeof entry.member_id !== 'string' || entry.member_id === '') {
-          throw invalid('member_id 값이 필요합니다.');
-        }
-        return { entry, memberId: entry.member_id };
+        return { entry, memberId: positiveInt(entry.member_id, 'member_id') };
       });
       const ids = items.map((item) => item.memberId);
       if (new Set(ids).size !== ids.length) throw invalid('같은 회원이 두 번 들어 있습니다.');
 
       const members = new Map(
-        queryAll<{ id: string; track: Track; club_status: string }>(
+        queryAll<{ id: number; track: Track; status: string }>(
           db,
-          `SELECT id, track, club_status FROM users
+          `SELECT id, track, status FROM member
             WHERE deleted_at IS NULL AND id IN (${ids.map(() => '?').join(', ')})`,
           ids,
         ).map((row) => [row.id, row]),
       );
       const existing = new Map(
-        queryAll<{ member_id: string; id: number; deleted_at: string | null }>(
+        queryAll<{ member_id: number; id: number; deleted_at: string | null }>(
           db,
           `SELECT member_id, id, deleted_at FROM member_enrollment
             WHERE activity_season_id = ? AND member_id IN (${ids.map(() => '?').join(', ')})`,
@@ -1239,19 +1248,19 @@ export const seasonRoutes: MockRoute[] = [
         ).map((row) => [row.member_id, row]),
       );
       // 명세 순서대로 검사해 처음 걸린 오류 하나를, 그 오류에 걸린 회원 전부와 함께 돌려준다.
-      const checks: [number, string, string, (id: string) => boolean][] = [
+      const checks: [number, string, string, (id: number) => boolean][] = [
         [404, 'MEMBER_NOT_FOUND', '회원을 찾을 수 없습니다.', (id) => !members.has(id)],
         [
           409,
           'MEMBER_WITHDRAWN',
           '탈퇴한 회원입니다.',
-          (id) => members.get(id)?.club_status === 'WITHDRAWN',
+          (id) => members.get(id)?.status === 'WITHDRAWN',
         ],
         [
           409,
           'MEMBER_EXPELLED',
           '제명된 회원입니다.',
-          (id) => members.get(id)?.club_status === 'EXPELLED',
+          (id) => members.get(id)?.status === 'EXPELLED',
         ],
         [
           409,
@@ -1261,7 +1270,7 @@ export const seasonRoutes: MockRoute[] = [
         ],
       ];
       for (const [status, code, message, isHit] of checks) {
-        const hit = ids.filter(isHit).sort();
+        const hit = ids.filter(isHit).sort((a, b) => a - b);
         if (hit.length > 0) throw new ApiError(status, code, message, { member_ids: hit });
       }
 
@@ -1332,7 +1341,7 @@ export const seasonRoutes: MockRoute[] = [
         'season_role' in input
           ? oneOfValue(input.season_role, ROLES, 'season_role')
           : enrollment.season_role;
-      const memberTrack = queryAll<{ track: Track }>(db, 'SELECT track FROM users WHERE id = ?', [
+      const memberTrack = queryAll<{ track: Track }>(db, 'SELECT track FROM member WHERE id = ?', [
         enrollment.member_id,
       ])[0]?.track;
       const current = enrollmentsOf(db, enrollment.activity_season_id, {
@@ -1403,12 +1412,20 @@ export const seasonRoutes: MockRoute[] = [
       if (hasAttendance(db, enrollment.activity_season_id, enrollment.member_id)) {
         throw conflict('ENROLLMENT_IN_USE', '출결 기록이 있어 명단에서 뺄 수 없습니다.');
       }
+      // 물러난 그룹장도 이력 행이 이 등록을 가리키므로 막는다(ATT-22).
+      if (
+        queryAll(db, 'SELECT 1 FROM admin_group_leader WHERE enrollment_id = ?', [enrollment.id])
+          .length > 0
+      ) {
+        throw conflict('ENROLLMENT_IN_USE', '그룹장 이력이 있어 명단에서 뺄 수 없습니다.');
+      }
       execute(
         db,
         `DELETE FROM team_members WHERE user_id = ?
            AND team_id IN (SELECT id FROM teams WHERE semester_cohort = ?)`,
         [enrollment.member_id, enrollment.activity_season_id],
       );
+      execute(db, 'DELETE FROM group_membership WHERE enrollment_id = ?', [enrollment.id]);
       execute(
         db,
         'UPDATE member_enrollment SET deleted_at = ?, version = version + 1 WHERE id = ?',

@@ -7,7 +7,7 @@ import { mergeRowDraft } from '../src/pages/system-semesters/model/roster';
 const SAVED: RosterEntryDto = {
   enrollmentId: 1,
   version: 0,
-  userId: 'u_1',
+  userId: 1,
   name: '홍길동',
   term: 27,
   track: 'ENGINEERING',

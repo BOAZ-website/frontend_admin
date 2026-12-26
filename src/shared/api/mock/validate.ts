@@ -92,6 +92,13 @@ export function optionalNumber(body: Body, key: string): number | undefined {
   return value;
 }
 
+/** 회원 id처럼 꼭 있어야 하는 양의 정수. */
+export function requiredPositiveInt(body: Body, key: string): number {
+  const value = optionalNumber(body, key);
+  if (value === undefined) throw badRequest(`${key} 값이 필요합니다.`);
+  return value;
+}
+
 export function optionalBoolean(body: Body, key: string): boolean | undefined {
   const value = body[key];
   if (value === undefined || value === null) return undefined;
@@ -109,6 +116,19 @@ export function stringArray(body: Body, key: string, { required = false } = {}):
     throw badRequest(`${key} 값은 문자열 배열이어야 합니다.`);
   }
   return [...new Set(value as string[])];
+}
+
+/** 회원 id 목록 같은 양의 정수 배열. 겹치는 값은 하나로 줄인다. */
+export function positiveIntArray(body: Body, key: string, { required = false } = {}): number[] {
+  const value = body[key];
+  if (value === undefined || value === null) {
+    if (required) throw badRequest(`${key} 값이 필요합니다.`);
+    return [];
+  }
+  if (!Array.isArray(value) || value.some((item) => !Number.isInteger(item) || item <= 0)) {
+    throw badRequest(`${key} 값은 양의 정수 배열이어야 합니다.`);
+  }
+  return [...new Set(value as number[])];
 }
 
 export function oneOf<T extends string>(

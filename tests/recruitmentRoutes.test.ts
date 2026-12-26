@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -10,19 +9,17 @@ import { ApiError } from '../src/shared/api/apiError';
 import { recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
+import { responseData } from '../src/shared/api/responseData';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
+import { schemaSql as schema, seedSql as seed } from './dbSql';
 
-// 리크루팅 관리 API. 경로·응답·오류 코드는 백엔드 RecruitmentAdminController와 RecruitmentService를 따른다.
-
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-const schema = `${read('schema.sql')}\n${read('event-schema.sql')}`;
-const seed = `${read('seed.sql')}\n${read('event-seed.sql')}`;
+// 리크루팅 관리 API. 경로, 응답, 오류 코드는 backend-docs의 REC-ADMIN-02~09, 11, 12를 따른다.
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-// 시드: 공고 1번(28기, 문항 6개·지원자 있음), 2번(27기, 문항·지원자 없음), 3번(29기, 지금 모집 중, 문항 6개·지원자 없음).
+// 시드: 공고 1번(28기, 문항 9개·지원자 있음), 2번(27기, 문항·지원자 없음), 3번(29기, 지금 모집 중, 문항 6개·지원자 없음).
 // 3번은 오늘 -10일 ~ +20일이라, 새로 만드는 공고는 이 기간과 겹치지 않게 2099년을 쓴다.
-// 문항 1~3·5·6번은 답변이 있고 4번(분석2)은 답변이 없다.
+// 28기 문항(1번 등)은 답변이 있고, 29기 문항(44번 분석2 등)은 지원자가 없어 답변도 없다. 문항을 고치고 지우는 테스트는 29기로 한다.
 const BASE = '/api/v1/admin/recruitment';
 const MASTER_ID = 1;
 const HOST_ID = 101;
@@ -30,20 +27,23 @@ const TERM_28 = 1;
 const TERM_27 = 2;
 const TERM_29 = 3;
 const QUESTION_WITH_ANSWER = 1;
-const QUESTION_WITHOUT_ANSWER = 4;
+const QUESTION_WITHOUT_ANSWER = 44;
 
 async function setup() {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schema, seed);
   const router = createRouter(MOCK_ROUTES);
+  const send = (method: Method, path: string, body?: unknown) =>
+    router.dispatch(db, method, path, body);
+  /** { status, data }로 감싼 응답의 data. 감싸지 않은 응답이면 실패한다. */
   const call = <T>(method: Method, path: string, body?: unknown) =>
-    router.dispatch(db, method, path, body) as T;
-  const actAs = (accountId: number) => call('PUT', '/api/v1/mock/admin-session', { accountId });
+    responseData<T>(send(method, path, body));
+  const actAs = (accountId: number) => send('PUT', '/api/v1/mock/admin-session', { accountId });
   actAs(MASTER_ID);
   const recruitments = () => call<Recruitment[]>('GET', BASE);
   const questions = (recruitmentId: number) =>
     call<Question[]>('GET', `${BASE}/${recruitmentId}/questions`);
-  return { call, actAs, recruitments, questions };
+  return { send, call, actAs, recruitments, questions };
 }
 
 function expectApiError(work: () => unknown, status: number, code: string) {
@@ -252,7 +252,7 @@ test('공고 관리 권한이 없는 계정은 403이다', async () => {
 test('문항 목록은 순서 번호 순이고, TEXT 문항은 limit_length만, TABLE 문항은 metadata만 준다', async () => {
   const { questions } = await setup();
 
-  const list = questions(TERM_28);
+  const list = questions(TERM_29);
 
   assert.equal(list.length, 6);
   assert.deepEqual(
@@ -299,7 +299,7 @@ test('같은 공고에 같은 라벨이나 같은 분류·순서 번호가 있�
   expectApiError(
     () =>
       call('POST', `${BASE}/questions`, {
-        recruitment_id: TERM_28,
+        recruitment_id: TERM_29,
         questions: [textQuestion, { ...textQuestion, label: '공통1', order_num: 4 }],
       }),
     409,
@@ -308,13 +308,13 @@ test('같은 공고에 같은 라벨이나 같은 분류·순서 번호가 있�
   expectApiError(
     () =>
       call('POST', `${BASE}/questions`, {
-        recruitment_id: TERM_28,
+        recruitment_id: TERM_29,
         questions: [{ ...textQuestion, order_num: 1 }],
       }),
     409,
     'DUPLICATE_QUESTION_ORDER',
   );
-  assert.equal(questions(TERM_28).length, 6);
+  assert.equal(questions(TERM_29).length, 6);
 });
 
 test('TEXT 문항에 글자 수 제한이 없거나 TABLE 문항에 metadata가 없으면 400 MISSING_PARAMETER다', async () => {
@@ -334,7 +334,7 @@ test('TEXT 문항에 글자 수 제한이 없거나 TABLE 문항에 metadata가 
 test('문항 수정은 보낸 값만 바꾸고, 유형을 TABLE로 바꾸면 글자 수 제한이 지워진다', async () => {
   const { call, questions } = await setup();
   const find = () =>
-    questions(TERM_28).find((item) => item.question_id === QUESTION_WITHOUT_ANSWER);
+    questions(TERM_29).find((item) => item.question_id === QUESTION_WITHOUT_ANSWER);
 
   call('PATCH', `${BASE}/questions/${QUESTION_WITHOUT_ANSWER}`, { content: '바꾼 질문' });
   assert.equal(find()?.content, '바꾼 질문');
@@ -369,8 +369,115 @@ test('답변이 있는 문항은 삭제가 400 QUESTION_HAS_ANSWERS로 막히고
   );
   call('DELETE', `${BASE}/questions/${QUESTION_WITHOUT_ANSWER}`);
 
-  assert.equal(questions(TERM_28).length, 5);
+  assert.equal(questions(TERM_29).length, 5);
   expectApiError(() => call('DELETE', `${BASE}/questions/999`), 404, 'QUESTIONS_NOT_FOUND');
+});
+
+test('쓰기 응답은 명세의 상태 값과 data로 감싼다(등록 201, 수정 200, 삭제 data null)', async () => {
+  const { send } = await setup();
+
+  assert.deepEqual(send('POST', BASE, newRecruitment), {
+    status: 201,
+    data: { recruitment_id: 4 },
+  });
+  assert.deepEqual(send('PATCH', `${BASE}/4`, { term: 31 }), {
+    status: 200,
+    data: { recruitment_id: 4 },
+  });
+  assert.deepEqual(send('DELETE', `${BASE}/4`), { status: 200, data: null });
+  assert.deepEqual(
+    send('POST', `${BASE}/questions`, { recruitment_id: TERM_29, questions: [textQuestion] }),
+    { status: 201, data: { ids: [47] } },
+  );
+  assert.deepEqual(send('PATCH', `${BASE}/questions/47`, { content: '바꾼 질문' }), {
+    status: 200,
+    data: { question_id: 47 },
+  });
+  assert.deepEqual(send('DELETE', `${BASE}/questions/47`), { status: 200, data: null });
+  assert.deepEqual(send('DELETE', `${BASE}/subscriptions`), { status: 200, data: null });
+});
+
+test('경로의 id가 숫자가 아니면 400 INVALID_PARAMETER_TYPE이고, 0은 없는 id라 404다', async () => {
+  const { call } = await setup();
+
+  expectApiError(() => call('PATCH', `${BASE}/abc`, {}), 400, 'INVALID_PARAMETER_TYPE');
+  expectApiError(() => call('DELETE', `${BASE}/abc`), 400, 'INVALID_PARAMETER_TYPE');
+  expectApiError(() => call('GET', `${BASE}/abc/questions`), 400, 'INVALID_PARAMETER_TYPE');
+  expectApiError(() => call('PATCH', `${BASE}/questions/abc`, {}), 400, 'INVALID_PARAMETER_TYPE');
+  expectApiError(() => call('DELETE', `${BASE}/questions/abc`), 400, 'INVALID_PARAMETER_TYPE');
+  expectApiError(() => call('DELETE', `${BASE}/0`), 404, 'RECRUITMENT_NOT_FOUND');
+  expectApiError(() => call('DELETE', `${BASE}/questions/0`), 404, 'QUESTIONS_NOT_FOUND');
+});
+
+test('문항 등록은 필수 값, 공고, 요청 안의 겹침, 유형별 값 순서로 검사한다(REC-ADMIN-06)', async () => {
+  const { call, questions } = await setup();
+  const post = (recruitment_id: number, items: Record<string, unknown>[]) => () =>
+    call('POST', `${BASE}/questions`, { recruitment_id, questions: items });
+  const noLimit = { ...textQuestion, limit_length: undefined };
+
+  expectApiError(post(999, [{}]), 400, 'INVALID_INPUT_VALUE');
+  expectApiError(post(999, [noLimit]), 404, 'RECRUITMENT_NOT_FOUND');
+  expectApiError(
+    post(TERM_27, [noLimit, { ...noLimit, order_num: 4 }]),
+    409,
+    'DUPLICATE_QUESTION_LABEL',
+  );
+  expectApiError(
+    post(TERM_27, [noLimit, { ...noLimit, label: '공통4' }]),
+    409,
+    'DUPLICATE_QUESTION_ORDER',
+  );
+  assert.deepEqual(questions(TERM_27), []);
+  // 분류가 다르면 같은 순서 번호를 쓸 수 있다.
+  post(TERM_27, [textQuestion, { ...textQuestion, label: '분석1', category: 'ANALYSIS' }])();
+  assert.equal(questions(TERM_27).length, 2);
+});
+
+test('문항 수정은 겹침을 유형별 값보다 먼저 보고, 순서 번호 겹침은 번호를 보냈을 때만 본다(REC-ADMIN-08)', async () => {
+  const { call, questions } = await setup();
+  const path = `${BASE}/questions/${QUESTION_WITHOUT_ANSWER}`;
+
+  expectApiError(
+    () => call('PATCH', path, { label: '분석1', limit_length: null }),
+    409,
+    'DUPLICATE_QUESTION_LABEL',
+  );
+  expectApiError(() => call('PATCH', path, { limit_length: null }), 400, 'MISSING_PARAMETER');
+  // 공통에도 2번 문항이 있다.
+  expectApiError(
+    () => call('PATCH', path, { category: 'COMMON', order_num: 2 }),
+    409,
+    'DUPLICATE_QUESTION_ORDER',
+  );
+  call('PATCH', path, { category: 'COMMON' });
+  const moved = questions(TERM_29).find((item) => item.question_id === QUESTION_WITHOUT_ANSWER);
+  assert.deepEqual([moved?.category, moved?.order_num], ['COMMON', 2]);
+});
+
+test('공고와 문항을 고치면 updated_at이 바뀌고 created_at은 그대로다', async () => {
+  const SQL = await initSqlJs();
+  const db = createDatabase(SQL, schema, seed);
+  const router = createRouter(MOCK_ROUTES);
+  router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: MASTER_ID });
+  const old = '2020-01-01 00:00:00';
+  for (const [table, id, path] of [
+    ['recruitment', TERM_27, `${BASE}/${TERM_27}`],
+    [
+      'application_question',
+      QUESTION_WITHOUT_ANSWER,
+      `${BASE}/questions/${QUESTION_WITHOUT_ANSWER}`,
+    ],
+  ] as const) {
+    db.run(`UPDATE ${table} SET created_at = ?, updated_at = ? WHERE id = ?`, [old, old, id]);
+    router.dispatch(db, 'PATCH', path, {});
+    const row = queryAll<{ created_at: string; updated_at: string }>(
+      db,
+      `SELECT created_at, updated_at FROM ${table} WHERE id = ?`,
+      [id],
+    )[0];
+    assert.equal(row.created_at, old);
+    assert.notEqual(row.updated_at, old);
+  }
 });
 
 // ── 사전 알림 명단 ──────────────────────────────────────────────────
@@ -423,11 +530,25 @@ test('홍보 책자 주소는 형식을 보지 않고 보낸 글자를 그대로
   assert.equal(after?.brochure_url, '');
 });
 
-test('문항 필수 필드에 null을 보내면 400이고, 안전하지 않은 큰 정수도 400이다', async () => {
-  const { call } = await setup();
+test('문항 수정에서 필수 필드에 null을 보내면 지금 값을 두고, 등록에서는 400이다. 안전하지 않은 큰 정수는 400이다', async () => {
+  const { call, questions } = await setup();
+  const before = questions(TERM_29);
 
+  call('PATCH', `${BASE}/questions/${QUESTION_WITHOUT_ANSWER}`, {
+    label: null,
+    category: null,
+    type: null,
+    content: null,
+    order_num: null,
+    is_required: null,
+  });
+  assert.deepEqual(questions(TERM_29), before);
   expectApiError(
-    () => call('PATCH', `${BASE}/questions/${QUESTION_WITHOUT_ANSWER}`, { is_required: null }),
+    () =>
+      call('POST', `${BASE}/questions`, {
+        recruitment_id: TERM_29,
+        questions: [{ ...textQuestion, is_required: null }],
+      }),
     400,
     'INVALID_INPUT_VALUE',
   );
@@ -459,7 +580,7 @@ test('리크루팅 쓰기는 대상 공고와 함께 감사 기록에 남고, �
     return { action: row.action, targetIds: row.target_ids, detail: row.detail ?? '' };
   };
 
-  const created = call<{ recruitment_id: number }>('POST', BASE, newRecruitment);
+  const created = call<{ data: { recruitment_id: number } }>('POST', BASE, newRecruitment).data;
   assert.deepEqual(
     [latest().action, latest().targetIds],
     ['RECRUITMENT_CREATE', `["${created.recruitment_id}"]`],
@@ -467,7 +588,7 @@ test('리크루팅 쓰기는 대상 공고와 함께 감사 기록에 남고, �
 
   // 문항을 지우면 그 문항이 속했던 공고의 수정으로 남는다.
   call('DELETE', `${BASE}/questions/${QUESTION_WITHOUT_ANSWER}`);
-  assert.deepEqual([latest().action, latest().targetIds], ['RECRUITMENT_UPDATE', `["${TERM_28}"]`]);
+  assert.deepEqual([latest().action, latest().targetIds], ['RECRUITMENT_UPDATE', `["${TERM_29}"]`]);
 
   // 지워진 공고도 알아볼 수 있게 이름을 남긴다.
   call('DELETE', `${BASE}/${TERM_27}`);

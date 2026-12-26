@@ -9,9 +9,10 @@ import type {
   AttendanceStatus,
   SessionRecord,
 } from '@/entities/attendance/model/types';
+import type { RosterEntryDto } from '@/entities/cohort/model/dto';
 
 import type { MemberDto, TeamDto, TeamListItemDto } from './dto';
-import type { Member, StudyTeamInfo } from './types';
+import type { Member, RosterStudy, StudyTeamInfo } from './types';
 
 export function toStudyTeamInfo(team: TeamDto): StudyTeamInfo {
   return {
@@ -39,6 +40,7 @@ function toMember(member: MemberDto): Member {
     name: member.name,
     year: String(member.term),
     track: member.track,
+    parallelTrack: member.parallelTrack,
   };
 }
 
@@ -51,6 +53,25 @@ export function splitTeamList(teams: readonly TeamListItemDto[]): {
     teams: teams.map(toStudyTeamInfo),
     members: Object.fromEntries(teams.map((team) => [team.id, team.members.map(toMember)])),
   };
+}
+
+/** 반기 명단(ATT-18)의 소속 그룹에서 그 반기의 스터디를 모은다. */
+export function studiesOfRoster(roster: readonly RosterEntryDto[]): RosterStudy[] {
+  const studies = new Map(
+    roster
+      .flatMap((entry) => entry.groups)
+      .filter((group) => group.groupType === 'STUDY')
+      .map((group): [string, RosterStudy] => [
+        group.groupId,
+        {
+          id: group.groupId,
+          teamName: group.name,
+          studyName: group.name,
+          studyKind: group.studyKind === 'MENMEN' ? 'MENTORING' : 'GENERAL',
+        },
+      ]),
+  );
+  return [...studies.values()];
 }
 
 /** 출결 기록 키. 멘멘 스터디는 "팀원id:멘멘" / "팀원id:친바", 그 외에는 팀원 id. */

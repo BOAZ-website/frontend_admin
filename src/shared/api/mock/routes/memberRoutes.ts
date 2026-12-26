@@ -1,6 +1,6 @@
 /**
  * 회원 임시 API. 경로·필드·응답 포장·오류 코드는 백엔드 명세 그대로다(MEM-01~08, 백엔드 dev 2026-12-20 기준).
- * 성공 응답은 { status, data }로 감싼다. member_id는 임시 DB의 users.id다.
+ * 성공 응답은 { status, data }로 감싼다. member_id는 임시 DB의 member.id다.
  *
  * shortcut: 회원 조회·쓰기 권한(MEMBER_ACTIVE_READ·MEMBER_ALL_READ·MEMBER_*_WRITE, 403)은 검사하지 않는다. 임시 권한 이름이 아직
  * CLUB_MEMBER_*라, 권한 이름을 명세로 바꿀 때 함께 넣는다.
@@ -14,6 +14,7 @@ import {
   sameNameMembers,
   saveNameSuffix,
   updateClubMember,
+  type StoredClubMember,
 } from '@/entities/club-member/api/clubMemberRepository';
 import type {
   MemberListItem,
@@ -29,7 +30,7 @@ import { execute, queryAll } from '@/shared/db/createDatabase';
 import { isValidIsoDate } from '@/shared/lib/date';
 import { isTrack, TRACKS, type Track } from '@/entities/track/model/track';
 
-import { ApiError, type MockRoute } from '../router';
+import { ApiError, type MockRequest, type MockRoute } from '../router';
 import { requireAny } from './adminAccountRoutes';
 import { readBody, type Body } from '../validate';
 
@@ -44,6 +45,15 @@ const STATUSES: readonly MemberStatusValue[] = [
 const TRACK_RANK: Record<Track, number> = { ANALYSIS: 0, VISUALIZATION: 1, ENGINEERING: 2 };
 
 const badType = (message: string) => new ApiError(400, 'INVALID_PARAMETER_TYPE', message);
+
+/** 경로의 회원 id. 백엔드의 Long 경로 변수처럼 양의 정수가 아니면 400이다. */
+function memberIdParam(params: MockRequest['params']): number {
+  const id = Number(params.memberId);
+  // Number()는 '1e2', '0x10'도 받으므로 숫자 글자만 통과시킨다.
+  if (!/^[1-9]\d*$/.test(params.memberId) || !Number.isSafeInteger(id))
+    throw badType('member_id 값은 양의 정수여야 합니다.');
+  return id;
+}
 
 /** status는 반복(status=A&status=B)과 쉼표(status=A,B)를 모두 받는다. */
 function statusesOf(query: URLSearchParams): MemberStatusValue[] {
@@ -74,7 +84,7 @@ function trackOf(query: URLSearchParams): Track | null {
 }
 
 type MemberRow = {
-  id: string;
+  id: number;
   version: number;
   name: string;
   name_suffix: string | null;
@@ -95,15 +105,15 @@ type MemberRow = {
  * 회원 조회(MEM-01·06·07)의 한 행. parallel_track은 현재 반기 등록의 병행 부문이고,
  * team_name·is_team_lead는 HOST가 아닌 운영진 계정의 값이다(계정이 없거나 HOST면 null).
  */
-const MEMBER_SELECT = `SELECT u.id, u.version, u.name, u.name_suffix, u.term, u.track, u.club_status AS status,
+const MEMBER_SELECT = `SELECT u.id, u.version, u.name, u.name_suffix, u.term, u.track, u.status,
          (SELECT e.parallel_track FROM member_enrollment e
             JOIN cohorts c ON c.cohort = e.activity_season_id
            WHERE e.member_id = u.id AND e.deleted_at IS NULL
              AND c.is_current = 1 AND c.deleted_at IS NULL) AS parallel_track,
          u.phone, u.email, u.birth_date, u.university, u.major,
          a.team_name, a.is_team_lead
-    FROM users u
-    LEFT JOIN admin a ON a.user_id = u.id AND a.role <> 'HOST'
+    FROM member u
+    LEFT JOIN admin a ON a.member_id = u.id AND a.role <> 'HOST'
    WHERE u.deleted_at IS NULL`;
 
 const emptyToNull = (value: string) => (value === '' ? null : value);
@@ -172,7 +182,7 @@ export const memberRoutes: MockRoute[] = [
       const rows = queryAll<MemberRow>(
         db,
         `${MEMBER_SELECT}
-            AND u.club_status IN (${statuses.map(() => '?').join(', ')})
+            AND u.status IN (${statuses.map(() => '?').join(', ')})
             AND (? IS NULL OR u.term = ?)
             AND (? IS NULL OR u.track = ?)`,
         [...statuses, term, term, track, track],
@@ -193,7 +203,7 @@ export const memberRoutes: MockRoute[] = [
     handler: ({ db }) => {
       requireAny(db, 'ADMIN_ACCOUNT_CREATE_DELETE');
       const rows = queryAll<{
-        id: string;
+        id: number;
         name: string;
         name_suffix: string | null;
         term: number;
@@ -202,10 +212,10 @@ export const memberRoutes: MockRoute[] = [
       }>(
         db,
         `SELECT u.id, u.name, u.name_suffix, u.term, u.track,
-                (SELECT a.id FROM admin a WHERE a.user_id = u.id AND a.role = 'HOST') AS admin_id
-           FROM users u
-          WHERE u.deleted_at IS NULL AND u.club_status = 'ACTIVE'
-            AND NOT EXISTS (SELECT 1 FROM admin a WHERE a.user_id = u.id AND a.role <> 'HOST')`,
+                (SELECT a.id FROM admin a WHERE a.member_id = u.id AND a.role = 'HOST') AS admin_id
+           FROM member u
+          WHERE u.deleted_at IS NULL AND u.status = 'ACTIVE'
+            AND NOT EXISTS (SELECT 1 FROM admin a WHERE a.member_id = u.id AND a.role <> 'HOST')`,
       );
       const data: MemberOptionItem[] = rows.sort(byTermTrackName).map((row) => ({
         member_id: row.id,
@@ -227,7 +237,7 @@ export const memberRoutes: MockRoute[] = [
       const page = withdrawnPageOf(query);
       const rows = queryAll<MemberRow>(
         db,
-        `${MEMBER_SELECT} AND u.club_status IN (${WITHDRAWN_STATUSES.map(() => '?').join(', ')})`,
+        `${MEMBER_SELECT} AND u.status IN (${WITHDRAWN_STATUSES.map(() => '?').join(', ')})`,
         [...WITHDRAWN_STATUSES],
       ).sort(byTermTrackName);
       const members: WithdrawnMemberItem[] = rows
@@ -253,7 +263,9 @@ export const memberRoutes: MockRoute[] = [
     pattern: '/api/v1/admin/members/:memberId',
     summary: 'MEM-07 동아리원 한 명(상태와 관계없이). 없거나 지운 회원은 404 MEMBER_NOT_FOUND',
     handler: ({ db, params }) => {
-      const row = queryAll<MemberRow>(db, `${MEMBER_SELECT} AND u.id = ?`, [params.memberId])[0];
+      const row = queryAll<MemberRow>(db, `${MEMBER_SELECT} AND u.id = ?`, [
+        memberIdParam(params),
+      ])[0];
       if (!row) throw new ApiError(404, 'MEMBER_NOT_FOUND', '해당 회원을 찾을 수 없습니다.');
       return { status: 200, data: listItemOf(row) };
     },
@@ -268,7 +280,7 @@ export const memberRoutes: MockRoute[] = [
       targetType: 'USER',
       targets: (_request, result) => {
         const id = (result as { data?: { member_id?: unknown } } | undefined)?.data?.member_id;
-        return typeof id === 'string' ? [id] : [];
+        return typeof id === 'number' ? [String(id)] : [];
       },
     },
     handler: ({ db, body }) => {
@@ -277,14 +289,14 @@ export const memberRoutes: MockRoute[] = [
       const term = requiredTerm(input);
       const track = requiredTrack(input);
       const status = requiredStatus(input);
-      const id = `u_${term}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       const profile = profileOf(input, EMPTY_PROFILE);
       execute(
         db,
-        `INSERT INTO users (id, name, term, track, club_status, phone, email, birth_date, university, major)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [id, name, term, track, status, ...storedProfile(profile)],
+        `INSERT INTO member (name, term, track, status, phone, email, birth_date, university, major)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [name, term, track, status, ...storedProfile(profile)],
       );
+      const id = queryAll<{ id: number }>(db, 'SELECT last_insert_rowid() AS id')[0].id;
       applyNameSuffix(db, { id, name, term, track, birthDate: profile.birthDate }, null, false);
       ensureMemberProfile(db, id, term, track, name);
       return { status: 201, data: { member_id: id } };
@@ -302,7 +314,7 @@ export const memberRoutes: MockRoute[] = [
       detail: ({ body }) => ({
         fields: Object.keys(readBody(body)).filter((key) => key !== 'version'),
       }),
-      compareTable: 'users',
+      compareTable: 'member',
     },
     handler: ({ db, params, body }) => {
       const input = readMemberBody(body, UPDATE_KEYS);
@@ -314,7 +326,7 @@ export const memberRoutes: MockRoute[] = [
       if ('track' in input) requiredTrack(input);
       if ('status' in input) requiredStatus(input);
       profileOf(input, EMPTY_PROFILE);
-      const member = findClubMember(db, params.memberId);
+      const member = findClubMember(db, memberIdParam(params));
       if (!member) throw new ApiError(404, 'MEMBER_NOT_FOUND', '해당 회원을 찾을 수 없습니다.');
       const currentVersion = versionOf(db, member.id);
       if (currentVersion !== version) {
@@ -366,7 +378,7 @@ export const memberRoutes: MockRoute[] = [
       targetType: 'USER',
       targets: ({ db, body }) => {
         const term = readBody(body).term;
-        return typeof term === 'number' ? activeMemberIdsOf(db, term) : [];
+        return typeof term === 'number' ? activeMemberIdsOf(db, term).map(String) : [];
       },
       detail: ({ body }) => ({ term: readBody(body).term }),
     },
@@ -384,8 +396,8 @@ export const memberRoutes: MockRoute[] = [
       }
       execute(
         db,
-        `UPDATE users SET club_status = 'COMPLETED', version = version + 1, updated_at = datetime('now')
-          WHERE deleted_at IS NULL AND club_status = 'ACTIVE' AND term = ?`,
+        `UPDATE member SET status = 'COMPLETED', version = version + 1, updated_at = datetime('now')
+          WHERE deleted_at IS NULL AND status = 'ACTIVE' AND term = ?`,
         [term],
       );
       return { status: 200, data: { term, completed_count: targets.length } };
@@ -402,7 +414,7 @@ export const memberRoutes: MockRoute[] = [
       targets: ({ params }) => [params.memberId],
     },
     handler: ({ db, params }) => {
-      const member = findClubMember(db, params.memberId);
+      const member = findClubMember(db, memberIdParam(params));
       if (!member) throw new ApiError(404, 'MEMBER_NOT_FOUND', '해당 회원을 찾을 수 없습니다.');
       const hasEnrollment =
         queryAll(
@@ -417,23 +429,23 @@ export const memberRoutes: MockRoute[] = [
         );
       }
       // shortcut: 임시 DB는 계정을 지우면 행도 지워(ADMIN-05) 지운 계정의 참조는 막지 못한다. 계정을 soft delete로 바꿀 때 함께 막는다.
-      if (queryAll(db, 'SELECT 1 FROM admin WHERE user_id = ?', [member.id]).length > 0) {
+      if (queryAll(db, 'SELECT 1 FROM admin WHERE member_id = ?', [member.id]).length > 0) {
         throw conflict(
           'MEMBER_HAS_ADMIN_REFERENCES',
           '관리자 계정을 가진 적이 있는 회원은 삭제할 수 없습니다.',
         );
       }
-      execute(db, "UPDATE users SET deleted_at = datetime('now') WHERE id = ?", [member.id]);
+      execute(db, "UPDATE member SET deleted_at = datetime('now') WHERE id = ?", [member.id]);
       return { status: 200, data: null };
     },
   },
 ];
 
 /** 그 기수의 지우지 않은 활동(ACTIVE) 회원 id. 일괄 수료(MEM-08)의 대상이다. */
-function activeMemberIdsOf(db: Database, term: number): string[] {
-  return queryAll<{ id: string }>(
+function activeMemberIdsOf(db: Database, term: number): number[] {
+  return queryAll<{ id: number }>(
     db,
-    "SELECT id FROM users WHERE deleted_at IS NULL AND club_status = 'ACTIVE' AND term = ? ORDER BY id",
+    "SELECT id FROM member WHERE deleted_at IS NULL AND status = 'ACTIVE' AND term = ? ORDER BY id",
     [term],
   ).map((row) => row.id);
 }
@@ -548,13 +560,13 @@ const storedProfile = (profile: Profile) => [
   profile.major,
 ];
 
-function versionOf(db: Database, memberId: string): number {
-  return queryAll<{ version: number }>(db, 'SELECT version FROM users WHERE id = ?', [memberId])[0]
+function versionOf(db: Database, memberId: number): number {
+  return queryAll<{ version: number }>(db, 'SELECT version FROM member WHERE id = ?', [memberId])[0]
     .version;
 }
 
 /** 상태를 바꿀 때 막는 경우(백엔드 checkStatusChange). 운영진은 admin 행이 있는 HOST가 아닌 계정이다. */
-function checkStatusChange(member: ClubMember, after: MemberStatusValue): void {
+function checkStatusChange(member: StoredClubMember, after: MemberStatusValue): void {
   if ((after === 'COMPLETED' || after === 'NOT_COMPLETED') && member.operatorTeam) {
     throw conflict(
       'MEMBER_HAS_OPERATOR_ADMIN',

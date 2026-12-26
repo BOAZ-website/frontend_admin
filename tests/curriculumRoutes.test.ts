@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -10,12 +9,9 @@ import { recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase } from '../src/shared/db/createDatabase';
+import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 // 커리큘럼 API. 경로·응답·오류 코드는 백엔드 CurriculumController·CurriculumAdminController·CurriculumService를 따른다.
-
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-const schema = `${read('schema.sql')}\n${read('event-schema.sql')}`;
-const seed = `${read('seed.sql')}\n${read('event-seed.sql')}`;
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 const MASTER_ID = 1;

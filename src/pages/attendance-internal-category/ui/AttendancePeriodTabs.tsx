@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { scrollFadeMask } from '@/shared/lib/useScrollFade';
 import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
 
 interface AttendancePeriodTabsProps {
@@ -79,6 +80,8 @@ export function AttendancePeriodTabs({
         ref={weekScrollRef}
         data-hide-floating-scrollbar={isRound ? '' : undefined}
         onScroll={checkWeekScroll}
+        // 회차 줄은 가려진 쪽 끝을 흐리게 지워 회차가 더 있다는 것을 보인다(주차 줄은 화살표 뒤 그라데이션이 같은 일을 한다).
+        style={{ maskImage: isRound ? scrollFadeMask(canScrollLeft, canScrollRight) : undefined }}
         className={`flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto py-1 ${isRound ? 'pr-1' : 'px-1'}`}
       >
         <button

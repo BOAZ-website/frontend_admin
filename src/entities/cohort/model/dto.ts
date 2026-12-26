@@ -1,7 +1,7 @@
 /**
  * 반기 API(/api/v1/semesters)의 요청·응답 형태.
  * 반기는 활동 기수 번호(cohort, 예: 27)와 반기 표기(semester, 예: '26-2')를 함께 가진다.
- * 회원의 기수(users.term)와는 별개이며, 둘의 관계(ADV 기수, 점수 집계 대상 기수)도 반기 데이터로 내려온다.
+ * 회원의 기수(member.term)와는 별개이며, 둘의 관계(ADV 기수, 점수 집계 대상 기수)도 반기 데이터로 내려온다.
  */
 import type { WeekStatus } from '@/entities/attendance/model/week';
 import type { ClubMemberStatus } from '@/entities/club-member/model/types';
@@ -106,7 +106,7 @@ export interface RosterEntryDto {
   /** 명단 등록 id·버전(ATT-18). 화면에서 더했지만 아직 저장하지 않은 사람은 없다. */
   enrollmentId?: number;
   version?: number;
-  userId: string;
+  userId: number;
   name: string;
   term: number;
   track: Track;

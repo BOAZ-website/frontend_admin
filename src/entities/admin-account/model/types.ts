@@ -44,7 +44,7 @@ export const ADMIN_TEAM_NAMES: readonly string[] = [
 export interface AdminAccount {
   admin_id: number;
   /** 계정 주인(회원) id. 이름·기수·부문은 회원 정보에서 온다. */
-  member_id: string;
+  member_id: number;
   /** 로그인 아이디. 만든 뒤에는 바뀌지 않는다. */
   username: string;
   role: AccountRole;
@@ -98,7 +98,7 @@ export interface PermissionCatalog {
   teamNames: string[];
 }
 
-/** 이번 반기에 맡은 그룹(ADV 팀·스터디). 팀장(teams.leader_id)이 이 회원이면 들어간다. */
+/** 이번 반기에 맡은 그룹(ADV 팀·스터디). 현재 팀장이 이 회원이면 들어간다. */
 export interface LeaderGroup {
   teamId: string;
   name: string;
@@ -121,9 +121,9 @@ export interface HostLogin {
  * 백엔드 설계(2026-10-16)는 두 계정을 admin 하나로 합치므로, 실서버에서는 응답 형태가 바뀔 수 있다.
  */
 export interface AccountHolder {
-  /** 회원 id(users.id). */
-  key: string;
-  userId: string | null;
+  /** 회원 id(member.id). */
+  key: number;
+  userId: number | null;
   name: string;
   term: number | null;
   track: string | null;

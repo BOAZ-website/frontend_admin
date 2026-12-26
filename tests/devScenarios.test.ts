@@ -2,7 +2,6 @@
  * 개발용 시점 시나리오(#290): 시드에 시나리오를 적용하면 반기 상태와 모집 기간이 그 시점 모양이 된다.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test, { afterEach, mock } from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -11,17 +10,13 @@ import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
 import { applyDevScenario, DEV_SCENARIOS, devScenarioOf } from '../src/shared/db/devScenarios';
+import { devSeedSql, schemaSql, seedSql } from './dbSql';
 
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
 const router = createRouter(MOCK_ROUTES);
 
 async function devDb() {
-  const db = createDatabase(
-    await initSqlJs(),
-    `${read('schema.sql')}\n${read('event-schema.sql')}`,
-    `${read('seed.sql')}\n${read('event-seed.sql')}`,
-  );
-  db.run(read('seed-dev.sql'));
+  const db = createDatabase(await initSqlJs(), schemaSql, seedSql);
+  db.run(devSeedSql);
   return db;
 }
 

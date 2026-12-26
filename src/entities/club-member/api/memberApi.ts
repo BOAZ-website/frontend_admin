@@ -84,7 +84,7 @@ export async function fetchWithdrawnMembers(
 }
 
 /** 동아리원 한 명(MEM-07). 없거나 지운 회원이면 404 MEMBER_NOT_FOUND다. */
-export async function fetchClubMember(memberId: string): Promise<ClubMember> {
+export async function fetchClubMember(memberId: number): Promise<ClubMember> {
   const { data } = await api.get<ApiEnvelope<MemberListItem>>(
     `/api/v1/admin/members/${encodeURIComponent(memberId)}`,
   );
@@ -92,8 +92,8 @@ export async function fetchClubMember(memberId: string): Promise<ClubMember> {
 }
 
 /** 회원 등록(MEM-02). 응답의 member_id를 돌려준다. 반기 명단에는 들어가지 않는다(반기 관리에서 더한다). */
-export async function createMember(fields: MemberWriteFields): Promise<string> {
-  const { data } = await api.post<ApiEnvelope<{ member_id: string }>>(
+export async function createMember(fields: MemberWriteFields): Promise<number> {
+  const { data } = await api.post<ApiEnvelope<{ member_id: number }>>(
     '/api/v1/admin/members',
     memberCreateBody(fields),
   );
@@ -105,7 +105,7 @@ export async function createMember(fields: MemberWriteFields): Promise<string> {
  * 다른 사람이 먼저 고쳤으면 409 OPTIMISTIC_LOCK_CONFLICT다.
  */
 export async function updateMember(
-  member: MemberWriteFields & { id: string; version: number },
+  member: MemberWriteFields & { id: number; version: number },
   fields: MemberWriteFields,
 ): Promise<void> {
   const changes = memberUpdateChanges(member, fields);
@@ -129,7 +129,7 @@ export async function fetchMemberOptions(): Promise<MemberOptionItem[]> {
  * 잘못 등록한 회원 삭제(MEM-04, soft delete). 반기 등록이 있으면 409 MEMBER_HAS_ENROLLMENTS,
  * 관리자 계정을 가진 적이 있으면 409 MEMBER_HAS_ADMIN_REFERENCES다. 탈동은 수정(MEM-03)의 활동 상태로 한다.
  */
-export async function deleteMember(memberId: string): Promise<void> {
+export async function deleteMember(memberId: number): Promise<void> {
   await api.delete(`/api/v1/admin/members/${encodeURIComponent(memberId)}`);
 }
 

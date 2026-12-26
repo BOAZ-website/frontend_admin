@@ -2,9 +2,9 @@
 import type { MemberStatusValue } from '@/entities/cohort/model/seasonDto';
 import type { Track } from '@/entities/track/model/track';
 
-/** MEM-01 동아리원 목록의 한 줄. member_id는 임시 DB의 users.id(문자열)다. */
+/** MEM-01 동아리원 목록의 한 줄. member_id는 임시 DB의 member.id다. */
 export interface MemberListItem {
-  member_id: string;
+  member_id: number;
   version: number;
   name: string;
   name_suffix: string | null;
@@ -39,7 +39,7 @@ export interface WithdrawnMemberPage {
 
 /** MEM-05 운영진 계정 생성용 회원 선택지 한 줄. admin_id는 그 회원의 HOST 계정 id(없으면 null)다. */
 export interface MemberOptionItem {
-  member_id: string;
+  member_id: number;
   name: string;
   display_name: string;
   term: number;

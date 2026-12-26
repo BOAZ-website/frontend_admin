@@ -120,3 +120,7 @@ CI 장애는 실행 URL과 SHA를 기록한 뒤 수정 PR로 복구합니다. �
   이 저장소 고유 규칙(여기에만 둠):
 - 커밋: `type: 설명 (#이슈번호)`(type은 feat fix docs style refactor test chore ci build perf revert, 소문자만), lefthook `commit-msg` 훅 있음(`scripts/check-commit-msg.mjs`, `npm ci`·`npm install` 때 `prepare`로 설치)
 - PR 저장소별 확인: lint·format·check-types·build 4종 통과, UI 변경 시 전후 화면
+
+## 라이선스
+
+이 저장소에 올리는 기여물은 저장소의 라이선스([Apache-2.0](./LICENSE))로 제공됩니다. BOAZ 이름·로고·캐릭터·사진은 라이선스에 포함되지 않으며, 대상 경로는 [TRADEMARKS.md](./TRADEMARKS.md)에 있습니다.

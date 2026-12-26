@@ -79,8 +79,8 @@ export interface AttendanceEvent {
 export interface AttendeeRecord {
   id: string;
   eventId: string;
-  /** BOAZ 내부 참가자의 users.id. 외부 참가자는 없다. */
-  userId?: string;
+  /** BOAZ 내부 참가자의 member.id. 외부 참가자는 없다. */
+  userId?: number;
   isExternal: boolean;
   name: string;
   affiliation: string;

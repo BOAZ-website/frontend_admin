@@ -171,7 +171,7 @@ export interface SeasonPreview {
   adv_leader_entry_from_week_no: number | null;
   roster_summary: RosterSummaryItem[];
   roster_members: {
-    member_id: string;
+    member_id: number;
     name: string;
     name_suffix: string | null;
     term: number;
@@ -264,7 +264,7 @@ export interface ArchiveReadiness {
   /** 방학 스터디에 하나도 속하지 않은 신입. 종료를 막지 않는 경고다. */
   newbie_study_missing: {
     enrollment_id: number;
-    member_id: string;
+    member_id: number;
     name: string;
     name_suffix: string | null;
     term: number;
@@ -286,7 +286,7 @@ export interface ScoreRuleSetItem {
 /** ATT-18 명단 한 줄(협의 중). */
 export interface Enrollment {
   enrollment_id: number;
-  member_id: string;
+  member_id: number;
   name: string;
   name_suffix: string | null;
   term: number;
@@ -300,7 +300,8 @@ export interface Enrollment {
   has_attendance: boolean;
   note: string | null;
   groups: {
-    group_id: string;
+    /** 스터디는 activity_group.id(숫자). ADV 팀은 아직 teams.id(글자)다. */
+    group_id: number | string;
     name: string;
     group_type: 'ADV_TEAM' | 'STUDY';
     study_kind: 'MENMEN' | 'GENERAL' | null;

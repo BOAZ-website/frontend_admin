@@ -6,6 +6,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
+import type { EventScoreSheetResponse } from '@/entities/event/model/eventScoreDto';
+
 import {
   createEvent,
   createEventAttendee,
@@ -13,6 +15,7 @@ import {
   fetchEvent,
   fetchEventAttendees,
   fetchEvents,
+  fetchEventScores,
   fetchEventTerms,
   patchEventAttendee,
   saveEventAttendees,
@@ -40,6 +43,8 @@ export interface EventPageData {
   loadEventTerms: (eventId: string) => Promise<number[]>;
   /** 행사 한 건(추가 컬럼·지운 기본 열 포함)을 서버에서 다시 읽는다. 앞서 보낸 저장 요청이 끝난 뒤에 읽는다. */
   loadEvent: (eventId: string) => Promise<AttendanceEvent>;
+  /** 저장 요청이 모두 끝난 뒤 행사 점수 집계를 읽는다. */
+  loadEventScores: (semester: string) => Promise<EventScoreSheetResponse>;
   /**
    * 참가자 한 명을 바꾼다(출결 버튼·뒤풀이 비용 등). 화면에 바로 반영하고, 바뀐 칸만 부분 저장(PATCH)으로 보낸다.
    * 명단 전체를 보내지 않으므로 다른 사람이 동시에 바꾼 내용을 덮어쓰지 않는다.
@@ -182,6 +187,13 @@ export function useEventPageData(): EventPageData {
     [],
   );
 
+  /** 저장 요청이 모두 끝난 뒤 점수 집계를 읽어, 방금 바꾼 출결이 점수에 반영되게 한다. */
+  const loadEventScores = useCallback(
+    (semester: string) =>
+      queueRef.current.catch(() => undefined).then(() => fetchEventScores(semester)),
+    [],
+  );
+
   const patchAttendee = useCallback(
     (attendeeId: string, update: (attendee: AttendeeRecord) => AttendeeRecord) => {
       const current = stateRef.current.attendees;
@@ -239,6 +251,7 @@ export function useEventPageData(): EventPageData {
     ...setters,
     loadEventTerms,
     loadEvent,
+    loadEventScores,
     patchAttendee,
     createAttendee,
   };

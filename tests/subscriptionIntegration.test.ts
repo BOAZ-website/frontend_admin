@@ -306,7 +306,7 @@ test('임시 API 경로를 유지하고 실제 Bearer 토큰은 보내지 않는
   const { auth, client, recruitment } = await modules(true);
   client.setAccessToken(token);
   const calls = capture(({ path }) =>
-    path.endsWith('/login') ? Response.json({ kind: 'ADMIN', accountId: 42 }) : Response.json(list),
+    path.endsWith('/login') ? Response.json({ kind: 'ADMIN', accountId: 42 }) : envelope(list),
   );
   assert.equal(
     (await auth.login({ username: 'operator', password: 'test-password' })).accountId,

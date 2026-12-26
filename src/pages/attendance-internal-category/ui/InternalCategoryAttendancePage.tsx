@@ -47,7 +47,6 @@ import {
   type CreateStudyGroupInput,
 } from '@/entities/study-team/model/groupDto';
 import { useSeasonRoster } from '@/entities/cohort/model/useSeasonRoster';
-import { isConcurrentBaseMember } from '@/entities/attendance/model/concurrent';
 import { getTrackLabel, TRACKS, trackLabelOf, type Track } from '@/entities/track/model/track';
 
 import {
@@ -102,6 +101,25 @@ import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
 import { useStudySheet } from '../model/useStudySheet';
 import { buildStudyAttendance, buildStudyView } from '../model/studyView';
 import { buildBaseTrackTeams } from '../model/baseAttendanceCreate';
+import type { AttendanceStatus } from '@/entities/attendance/model/types';
+import { BLANK_CELL, downloadCsv } from '@/shared/lib/csv';
+import {
+  attendedCountValue,
+  concurrentValue,
+  countValue,
+  EXPORT_ATTEND_STATUS_CODE,
+  leaderValue,
+  memoValue,
+  nameValue,
+  studyScoreValue,
+  studyTypeValue,
+  teamScoreValue,
+  termValue,
+  trackValue,
+  weekStatusValue,
+  type AttendanceExportRow,
+} from '../model/attendanceExportValues';
+import { buildAttendanceCsv, type CsvColumn } from '../model/attendanceCsv';
 import { CATEGORY_TITLES } from '../model/categoryTitles';
 import { AttendancePeriodTabs } from './AttendancePeriodTabs';
 import { BaseAttendanceCreateModal } from './BaseAttendanceCreateModal';
@@ -186,16 +204,7 @@ function confirmStatusEdit(target: string, from: AttendStatus, to: AttendStatus)
 function memberScoreKey(teamId: string, memberId: string, subType: string): string {
   return `${teamId}|${memberId}|${subType}`;
 }
-export type AttendStatus =
-  | 'present'
-  | 'late'
-  | 'earlyLeave'
-  | 'absent'
-  | 'excusedAbsent'
-  | 'remote'
-  | 'unexcusedLate'
-  | 'unexcusedAbsent'
-  | 'unmarked';
+export type AttendStatus = AttendanceStatus;
 
 export interface TeamMeta {
   id: string;
@@ -272,7 +281,7 @@ const CATEGORY_CONFIG: Record<
     badgeBg: '#f8fafc',
     badgeBorder: '#e2e8f0',
     teamLabel: '스터디 팀',
-    // 스터디 팀·명단은 임시 DB(db/seed.sql)에서 내려받은 값으로 채운다.
+    // 스터디 팀·명단은 임시 DB(db/group-seed.sql)에서 내려받은 값으로 채운다.
     teams: [],
     initialAttendees: [],
   },
@@ -385,19 +394,6 @@ const ATTEND_STATUS_STYLES: Record<AttendStatus, { active: string; inactive: str
   },
 };
 
-// CSV 추출 및 미리보기용 출결 상태 코드 매핑 (출석:1, 지각:2, 조퇴:3, 결석:4, 인정결석:5, 비대면:6, 무단지각:0, 무단결석:X)
-const EXPORT_ATTEND_STATUS_CODE: Record<AttendStatus, string> = {
-  present: '1',
-  late: '2',
-  earlyLeave: '3',
-  absent: '4',
-  excusedAbsent: '5',
-  remote: '6',
-  unexcusedLate: '0',
-  unexcusedAbsent: 'X',
-  unmarked: '-',
-};
-
 const EXPORT_ATTEND_STATUS_STYLE: Record<AttendStatus, string> = {
   present: 'text-[#4b4d52] font-normal',
   late: 'text-[#4b4d52] font-normal',
@@ -429,12 +425,10 @@ export interface ExportColumnConfig {
   enabled: boolean;
 }
 
-interface ModalColItem {
+interface ModalColItem extends CsvColumn<AttendanceExportRow> {
   id: string;
-  label: string;
   subLabel?: string;
   renderCell: (row: any) => React.ReactNode;
-  exportValue: (row: any) => string;
 }
 
 const DEFAULT_EXPORT_COLUMNS: ExportColumnConfig[] = [
@@ -458,8 +452,6 @@ export interface InternalCategoryAttendancePageProps {
   studyTeams?: readonly StudyTeamInfo[];
   studyMembers?: Readonly<Record<string, readonly Member[]>>;
   users?: readonly UserProfile[];
-  membershipBaseTeams?: readonly StudyTeamInfo[];
-  membershipOtherTeams?: readonly StudyTeamInfo[];
   /** 주차와 활성 상태(DB의 weeks). 진행 예정 주차는 미정으로 보이고, 종료·진행 중 주차만 기록을 보여준다. */
   weeks?: readonly WeekInfo[];
   /** 반기 API의 기수 목록과 현재 기수. 현재보다 작은 기수는 지난 기수로 조회만 할 수 있다. ADV 화면은 ADV 기수다. */
@@ -491,7 +483,7 @@ export interface InternalCategoryAttendancePageProps {
   onSaveAdvSettings?: (
     teamId: string,
     changes: TeamInfoChanges,
-    add: readonly string[],
+    add: readonly number[],
     remove: readonly string[],
   ) => Promise<boolean>;
   /** 출결 그룹 관리 권한(ATTENDANCE_GROUP_WRITE). 없으면 스터디 생성·설정·삭제 버튼을 숨긴다. */
@@ -501,12 +493,12 @@ export interface InternalCategoryAttendancePageProps {
   onGroupChanged?: () => void;
 }
 
-/** 팀 설정 창에서 저장하는 값. 바뀐 항목만 보낸다. leaderId는 팀원의 users.id이며 null이면 팀장 해제. */
+/** 팀 설정 창에서 저장하는 값. 바뀐 항목만 보낸다. leaderId는 팀원의 member.id이며 null이면 팀장 해제. */
 export interface TeamInfoChanges {
   teamName?: string;
   /** ADV 프로젝트 이름. ADV는 팀 이름(분석 1팀)이 번호로 정해져 있어 이 값을 바꾼다. */
   studyName?: string;
-  leaderId?: string | null;
+  leaderId?: number | null;
 }
 
 export function InternalCategoryAttendancePage({
@@ -515,8 +507,6 @@ export function InternalCategoryAttendancePage({
   studyTeams,
   studyMembers,
   users = [],
-  membershipBaseTeams = [],
-  membershipOtherTeams = [],
   weeks: weeksProp = NO_WEEKS,
   cohorts,
   currentCohort,
@@ -783,7 +773,7 @@ export function InternalCategoryAttendancePage({
     if (!team || !shownStudySheet) return [];
     const members = shownStudySheet.members.map<Member>((member) => ({
       id: String(member.enrollment_id),
-      userId: String(member.member_id),
+      userId: member.member_id,
       name: displayNameOf(member.name, member.name_suffix),
       year: String(member.term),
       track: team.track,
@@ -853,7 +843,7 @@ export function InternalCategoryAttendancePage({
     isGroupSettings && settingsDetail
       ? settingsDetail.members.map((member) => ({
           id: String(member.enrollment_id ?? member.membership_id),
-          userId: String(member.member_id),
+          userId: member.member_id,
           name: displayNameOf(member.name, member.name_suffix),
           year: member.term,
           track: settingsDetail.track ?? '',
@@ -864,7 +854,7 @@ export function InternalCategoryAttendancePage({
   const settingsLeaderId =
     isGroupSettings && settingsDetail
       ? settingsDetail.leader
-        ? String(settingsDetail.leader.member_id)
+        ? settingsDetail.leader.member_id
         : null
       : teamSettingsLeaderId;
   // 스터디 팀원 후보는 이 반기 명단(ATT-18)이다.
@@ -942,7 +932,7 @@ export function InternalCategoryAttendancePage({
     track: Track,
     picked: UserProfile[],
     dates: Record<number, string>,
-    leaderId: string | null,
+    leaderId: number | null,
     teamName: string | null,
   ) => {
     const leaderName = picked.find((user) => user.id === leaderId)?.name ?? null;
@@ -1106,10 +1096,10 @@ export function InternalCategoryAttendancePage({
       }
       return;
     }
-    const enrollmentOfUser = (userId: string) =>
+    const enrollmentOfUser = (userId: number) =>
       seasonRoster?.find((entry) => entry.userId === userId)?.enrollmentId;
     // 해제할 팀원은 이미 이 팀 구성원이므로 그룹 상세(ATT-25)의 등록 id를 쓴다.
-    const memberEnrollmentOf = (userId: string) => {
+    const memberEnrollmentOf = (userId: number) => {
       const id = settingsMembers.find((member) => rosterUserOf(member.id)?.id === userId)?.id;
       return id === undefined ? undefined : Number(id);
     };
@@ -1177,7 +1167,7 @@ export function InternalCategoryAttendancePage({
       document.getElementById('new-study-name')?.focus();
       return;
     }
-    const enrollmentOf = (userId: string) =>
+    const enrollmentOf = (userId: number) =>
       seasonRoster?.find((entry) => entry.userId === userId)?.enrollmentId;
     const leaderEnrollmentId = newStudySelection.leaderId
       ? enrollmentOf(newStudySelection.leaderId)
@@ -1877,6 +1867,17 @@ export function InternalCategoryAttendancePage({
     return Math.max(sum, 780);
   }, [colWidths, config.teams]);
 
+  // 병행은 그 반기 등록에 병행 부문이 있는 사람이다(member_enrollment.parallel_track).
+  const concurrentMemberIds = useMemo(
+    () =>
+      new Set(
+        Object.values(studyMembers ?? {})
+          .flat()
+          .filter((member) => member.parallelTrack)
+          .map((member) => member.id),
+      ),
+    [studyMembers],
+  );
   const matrixRows = useMemo(() => {
     return distinctMembers.map((member) => {
       const weekData: Record<
@@ -1930,22 +1931,14 @@ export function InternalCategoryAttendancePage({
         totalScore,
         isConcurrent:
           shouldShowConcurrentColumn(category) &&
-          isConcurrentBaseMember(
-            member.originalId ?? member.id,
-            member.teamId,
-            member.cohort ?? viewCohort,
-            membershipBaseTeams,
-            membershipOtherTeams,
-            studyMembers ?? {},
-          ),
+          concurrentMemberIds.has(member.originalId ?? member.id),
       };
     });
   }, [
     category,
     termPeriod,
     distinctMembers,
-    membershipBaseTeams,
-    membershipOtherTeams,
+    concurrentMemberIds,
     studyMembers,
     viewCohort,
     currentTermWeeks,
@@ -2271,7 +2264,7 @@ export function InternalCategoryAttendancePage({
                 {row?.term ?? 28}기
               </span>
             ),
-            exportValue: (row) => `${row?.term ?? 28}기`,
+            exportValue: termValue,
           },
           {
             id: 'name',
@@ -2281,7 +2274,7 @@ export function InternalCategoryAttendancePage({
                 {row?.name ?? ''}
               </span>
             ),
-            exportValue: (row) => row?.name ?? '',
+            exportValue: nameValue,
           },
           ...(isMentoringStudy
             ? [
@@ -2289,8 +2282,7 @@ export function InternalCategoryAttendancePage({
                   id: 'studyType',
                   label: '유형',
                   renderCell: (row: (typeof displayedStudyTeamRows)[number]) => row.studyTypeLabel,
-                  exportValue: (row: (typeof displayedStudyTeamRows)[number]) =>
-                    row.studyTypeLabel ?? '',
+                  exportValue: studyTypeValue,
                 },
               ]
             : []),
@@ -2311,10 +2303,7 @@ export function InternalCategoryAttendancePage({
                   </span>
                 );
               },
-              exportValue: (row: any) => {
-                const st: AttendStatus = row?.weekData?.[w.weekNum]?.status || 'unmarked';
-                return EXPORT_ATTEND_STATUS_CODE[st] || '-';
-              },
+              exportValue: (row: AttendanceExportRow) => weekStatusValue(row, w.weekNum),
             };
           }),
           ...(selectedWeek !== 0
@@ -2324,8 +2313,7 @@ export function InternalCategoryAttendancePage({
                   label: '사유',
                   renderCell: (row: (typeof displayedStudyTeamRows)[number]) =>
                     row.weekData[selectedWeek]?.memo || '-',
-                  exportValue: (row: (typeof displayedStudyTeamRows)[number]) =>
-                    row.weekData[selectedWeek]?.memo ?? '',
+                  exportValue: (row: AttendanceExportRow) => memoValue(row, selectedWeek),
                 },
               ]
             : [
@@ -2337,16 +2325,18 @@ export function InternalCategoryAttendancePage({
                       {row?.attendedCount ?? 0}회
                     </span>
                   ),
-                  exportValue: (row: (typeof displayedStudyTeamRows)[number]) =>
-                    `${row?.attendedCount ?? 0}회`,
+                  exportValue: attendedCountValue,
                 },
                 {
                   id: 'isLeader',
                   label: '스터디장',
                   renderCell: (row: (typeof displayedStudyTeamRows)[number]) => {
                     const isLeader =
-                      apiScoreOf(row.teamId, row.id.split(':')[0], row.studyTypeLabel ?? undefined)
-                        ?.isLeader ?? false;
+                      apiScoreOf(
+                        row.teamId ?? '',
+                        (row.id ?? '').split(':')[0],
+                        row.studyTypeLabel ?? undefined,
+                      )?.isLeader ?? false;
                     return (
                       <span
                         className={`text-sm font-semibold font-mono whitespace-nowrap ${isLeader ? 'text-slate-900' : 'text-slate-500 font-normal'}`}
@@ -2355,11 +2345,14 @@ export function InternalCategoryAttendancePage({
                       </span>
                     );
                   },
-                  exportValue: (row: (typeof displayedStudyTeamRows)[number]) => {
+                  exportValue: (row: AttendanceExportRow) => {
                     const isLeader =
-                      apiScoreOf(row.teamId, row.id.split(':')[0], row.studyTypeLabel ?? undefined)
-                        ?.isLeader ?? false;
-                    return isLeader ? '1' : '-';
+                      apiScoreOf(
+                        row.teamId ?? '',
+                        (row.id ?? '').split(':')[0],
+                        row.studyTypeLabel ?? undefined,
+                      )?.isLeader ?? false;
+                    return leaderValue(isLeader);
                   },
                 },
                 {
@@ -2382,8 +2375,7 @@ export function InternalCategoryAttendancePage({
                       </span>
                     );
                   },
-                  exportValue: (row: (typeof displayedStudyTeamRows)[number]) =>
-                    row.hasAllStudyRounds ? String(row.totalScore) : '',
+                  exportValue: studyScoreValue,
                 },
               ]),
         ];
@@ -2402,7 +2394,7 @@ export function InternalCategoryAttendancePage({
                 {row?.term ?? 28}기
               </span>
             ),
-            exportValue: (row) => `${row?.term ?? 28}기`,
+            exportValue: termValue,
           },
           {
             id: 'track',
@@ -2412,7 +2404,7 @@ export function InternalCategoryAttendancePage({
                 {trackNameOf(row?.track, row?.term)}
               </span>
             ),
-            exportValue: (row) => trackNameOf(row?.track, row?.term),
+            exportValue: (row) => trackValue(trackNameOf(row?.track, row?.term)),
           },
           {
             id: 'name',
@@ -2422,7 +2414,7 @@ export function InternalCategoryAttendancePage({
                 {row?.name ?? ''}
               </span>
             ),
-            exportValue: (row) => row?.name ?? '',
+            exportValue: nameValue,
           },
           ...(config.teams || []).map((team) => ({
             id: `team_${team.id}`,
@@ -2447,13 +2439,7 @@ export function InternalCategoryAttendancePage({
                 </span>
               );
             },
-            exportValue: (row: any) => {
-              const isMember = row?.teamId === team.id;
-              if (!isMember) {
-                return '-';
-              }
-              return String(row?.totalScore ?? 0);
-            },
+            exportValue: (row: AttendanceExportRow) => teamScoreValue(row, team.id),
           })),
           {
             id: 'totalScore',
@@ -2474,7 +2460,7 @@ export function InternalCategoryAttendancePage({
                 </span>
               );
             },
-            exportValue: (row) => String(row?.totalScore ?? 0),
+            exportValue: (row) => countValue(row, 'totalScore'),
           },
         ];
         return {
@@ -2493,7 +2479,7 @@ export function InternalCategoryAttendancePage({
               {row?.term ?? 28}기
             </span>
           ),
-          exportValue: (row) => `${row?.term ?? 28}기`,
+          exportValue: termValue,
         },
         {
           id: 'name',
@@ -2503,7 +2489,7 @@ export function InternalCategoryAttendancePage({
               {row?.name ?? ''}
             </span>
           ),
-          exportValue: (row) => row?.name ?? '',
+          exportValue: nameValue,
         },
         {
           id: 'track',
@@ -2513,7 +2499,7 @@ export function InternalCategoryAttendancePage({
               {trackNameOf(row?.track, row?.term)}
             </span>
           ),
-          exportValue: (row) => trackNameOf(row?.track, row?.term),
+          exportValue: (row) => trackValue(trackNameOf(row?.track, row?.term)),
         },
         ...displayedMatrixWeeks.map((w) => {
           const rawDate = (savedWeekDateMapping[w.weekNum] || '')?.trim();
@@ -2530,10 +2516,7 @@ export function InternalCategoryAttendancePage({
                 <span className={`font-mono text-sm whitespace-nowrap ${styleClass}`}>{code}</span>
               );
             },
-            exportValue: (row: any) => {
-              const st: AttendStatus = row?.weekData?.[w.weekNum]?.status || 'unmarked';
-              return EXPORT_ATTEND_STATUS_CODE[st] || '-';
-            },
+            exportValue: (row: AttendanceExportRow) => weekStatusValue(row, w.weekNum),
           };
         }),
         {
@@ -2542,7 +2525,7 @@ export function InternalCategoryAttendancePage({
           renderCell: (row) => (
             <span className="font-mono text-sm whitespace-nowrap">{row?.absenceCount ?? 0}</span>
           ),
-          exportValue: (row) => String(row?.absenceCount ?? 0),
+          exportValue: (row) => countValue(row, 'absenceCount'),
         },
         {
           id: 'unexcusedAbsence',
@@ -2552,7 +2535,7 @@ export function InternalCategoryAttendancePage({
               {row?.unexcusedAbsenceCount ?? 0}
             </span>
           ),
-          exportValue: (row) => String(row?.unexcusedAbsenceCount ?? 0),
+          exportValue: (row) => countValue(row, 'unexcusedAbsenceCount'),
         },
         {
           id: 'lateEarlyLeave',
@@ -2562,7 +2545,7 @@ export function InternalCategoryAttendancePage({
               {row?.lateEarlyLeaveCount ?? 0}
             </span>
           ),
-          exportValue: (row) => String(row?.lateEarlyLeaveCount ?? 0),
+          exportValue: (row) => countValue(row, 'lateEarlyLeaveCount'),
         },
         {
           id: 'remote',
@@ -2570,7 +2553,7 @@ export function InternalCategoryAttendancePage({
           renderCell: (row) => (
             <span className="font-mono text-sm whitespace-nowrap">{row?.remoteCount ?? 0}</span>
           ),
-          exportValue: (row) => String(row?.remoteCount ?? 0),
+          exportValue: (row) => countValue(row, 'remoteCount'),
         },
         {
           id: 'totalScore',
@@ -2591,7 +2574,7 @@ export function InternalCategoryAttendancePage({
               </span>
             );
           },
-          exportValue: (row) => String(row?.totalScore ?? 0),
+          exportValue: (row) => countValue(row, 'totalScore'),
         },
         {
           id: 'concurrent',
@@ -2605,7 +2588,7 @@ export function InternalCategoryAttendancePage({
               {row?.isConcurrent ? '병행' : '비병행'}
             </span>
           ),
-          exportValue: (row) => (row?.isConcurrent ? '병행' : '비병행'),
+          exportValue: concurrentValue,
         },
       ];
       return {
@@ -2627,7 +2610,7 @@ export function InternalCategoryAttendancePage({
               {row?.term ?? 28}기
             </span>
           ),
-          exportValue: (row) => `${row?.term ?? 28}기`,
+          exportValue: termValue,
         },
         {
           id: 'track',
@@ -2637,7 +2620,7 @@ export function InternalCategoryAttendancePage({
               {trackNameOf(row?.track, row?.term) || '-'}
             </span>
           ),
-          exportValue: (row) => trackNameOf(row?.track, row?.term) || '-',
+          exportValue: (row) => trackValue(trackNameOf(row?.track, row?.term), BLANK_CELL),
         },
         {
           id: 'name',
@@ -2647,7 +2630,7 @@ export function InternalCategoryAttendancePage({
               {row?.name ?? ''}
             </span>
           ),
-          exportValue: (row) => row?.name ?? '',
+          exportValue: nameValue,
         },
         ...displayedMatrixWeeks.map((w) => {
           const rawDate = (savedWeekDateMapping[w.weekNum] || '')?.trim();
@@ -2664,10 +2647,7 @@ export function InternalCategoryAttendancePage({
                 <span className={`font-mono text-sm whitespace-nowrap ${styleClass}`}>{code}</span>
               );
             },
-            exportValue: (row: any) => {
-              const st: AttendStatus = row?.weekData?.[w.weekNum]?.status || 'unmarked';
-              return EXPORT_ATTEND_STATUS_CODE[st] || '-';
-            },
+            exportValue: (row: AttendanceExportRow) => weekStatusValue(row, w.weekNum),
           };
         }),
         {
@@ -2676,7 +2656,7 @@ export function InternalCategoryAttendancePage({
           renderCell: (row) => (
             <span className="font-mono text-sm whitespace-nowrap">{row?.absenceCount ?? 0}</span>
           ),
-          exportValue: (row) => String(row?.absenceCount ?? 0),
+          exportValue: (row) => countValue(row, 'absenceCount'),
         },
         {
           id: 'unexcusedAbsence',
@@ -2686,7 +2666,7 @@ export function InternalCategoryAttendancePage({
               {row?.unexcusedAbsenceCount ?? 0}
             </span>
           ),
-          exportValue: (row) => String(row?.unexcusedAbsenceCount ?? 0),
+          exportValue: (row) => countValue(row, 'unexcusedAbsenceCount'),
         },
         {
           id: 'lateEarlyLeave',
@@ -2696,7 +2676,7 @@ export function InternalCategoryAttendancePage({
               {row?.lateEarlyLeaveCount ?? 0}
             </span>
           ),
-          exportValue: (row) => String(row?.lateEarlyLeaveCount ?? 0),
+          exportValue: (row) => countValue(row, 'lateEarlyLeaveCount'),
         },
         {
           id: 'totalScore',
@@ -2717,7 +2697,7 @@ export function InternalCategoryAttendancePage({
               </span>
             );
           },
-          exportValue: (row) => String(row?.totalScore ?? 0),
+          exportValue: (row) => countValue(row, 'totalScore'),
         },
         ...(category === 'SESSION'
           ? [
@@ -2733,8 +2713,7 @@ export function InternalCategoryAttendancePage({
                     {row?.isConcurrent ? '병행' : '비병행'}
                   </span>
                 ),
-                exportValue: (row: { isConcurrent?: boolean }) =>
-                  row?.isConcurrent ? '병행' : '비병행',
+                exportValue: concurrentValue,
               },
             ]
           : []),
@@ -2783,23 +2762,8 @@ export function InternalCategoryAttendancePage({
   }, [defaultModalCols, customColOrder]);
 
   function handleExportCsv() {
-    const headers = activeModalCols.map((col) => col.label);
-    const exportData = previewRows.map((row) => activeModalCols.map((col) => col.exportValue(row)));
-    const csvContent =
-      '\uFEFF' +
-      [
-        headers.join(','),
-        ...exportData.map((row) => row.map((c) => `"${(c ?? '').replace(/"/g, '""')}"`).join(',')),
-      ].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', defaultExportFilename);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    const csvContent = buildAttendanceCsv(activeModalCols, previewRows);
+    downloadCsv(csvContent, defaultExportFilename);
   }
 
   /** 팀 설정 변경 창을 연다. 팀 이름 칸은 화면 제목을 고친다(ADV는 study_name, 스터디는 team_name). */

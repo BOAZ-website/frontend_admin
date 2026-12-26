@@ -1,7 +1,5 @@
 import type { Database, SqlJsStatic } from 'sql.js';
 
-import devSeedSql from '../../../db/seed-dev.sql?raw';
-
 import { DEV_TODAY_KEY, todayKst } from '@/shared/lib/clock';
 
 import { createDatabase } from './createDatabase';
@@ -17,6 +15,14 @@ import {
   saveDevSnapshot,
   snapshotKeyOf,
 } from './devSnapshot';
+import { DEV_SEED_FILES, joinSqlFiles } from './sqlFiles';
+
+const devSeedFiles = import.meta.glob<string>('../../../db/*-seed-dev.sql', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+const devSeedSql = joinSqlFiles(DEV_SEED_FILES, (name) => devSeedFiles[`../../../db/${name}`]);
 
 /**
  * 개발 모드의 임시 DB. 저장본(devSnapshot.ts)이 있으면 그 상태로 열고, 없으면 시드로 만든다.
@@ -31,8 +37,6 @@ let saveFailed = false;
 /** 시드로 새로 만든 DB에만 넣는 개발용 데이터와 시나리오(저장본에는 이미 들어 있음). */
 async function seedDevOnly(db: Database, scenario: DevScenario): Promise<void> {
   db.run(devSeedSql);
-  const { seedStudySubmissions } = await import('../api/mock/studyStorage');
-  seedStudySubmissions(db);
   const { seedArchivedSeasonScores } = await import('../api/mock/routes/seasonScoreRoutes');
   seedArchivedSeasonScores(db);
   // 실제 날짜로 잡힌 시드(지금 모집 중인 공고)를 시나리오 날짜로 옮기고, 반기 종료·활성화 같은 처리를 임시 API로 한다.

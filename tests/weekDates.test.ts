@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -7,9 +6,7 @@ import initSqlJs from 'sql.js';
 import { loadWeekDates, persistWeekDates } from '../src/entities/cohort/api/cohortRepository';
 import { createDatabase } from '../src/shared/db/createDatabase';
 import { formatDateInput, isValidIsoDate } from '../src/shared/lib/date';
-
-const schema = readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8');
-const seed = readFileSync(new URL('../db/seed.sql', import.meta.url), 'utf8');
+import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 async function freshDb() {
   const SQL = await initSqlJs();
@@ -20,8 +17,8 @@ test('시드: 27기·26기 방학 1~8주차 날짜가 DB에 있다', async () =>
   const dates = loadWeekDates(await freshDb());
   assert.equal(Object.keys(dates[27]).length, 8);
   assert.equal(dates[27][1], '2026-07-06');
-  assert.equal(dates[27][8], '2026-08-24');
-  assert.equal(dates[26][1], '2025-07-08');
+  assert.equal(dates[27][8], '2026-08-31');
+  assert.equal(dates[26][1], '2026-01-05');
   assert.equal(dates[25], undefined);
 });
 

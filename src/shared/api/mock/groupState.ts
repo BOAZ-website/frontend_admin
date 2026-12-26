@@ -29,7 +29,7 @@ export function groupStates(db: Database, today: string = todayKst()): Map<strin
     db,
     `SELECT t.id, t.group_type, t.semester_cohort, c.cohort AS current_cohort, c.is_current,
             p.end_date AS period_end
-       FROM teams t
+       FROM all_groups t
        JOIN (SELECT cohort, is_current FROM cohorts WHERE deleted_at IS NULL AND is_preparing = 0
               ORDER BY is_current DESC, cohort DESC LIMIT 1) c
        LEFT JOIN season_period p

@@ -124,7 +124,7 @@ export function getStudyCell(
 }
 
 /** 팀 카드 제목. 설정한 제목(study_name)을 그대로 쓰고, 없으면 팀명. ADV는 "분석 1팀" 대신 설정한 제목이 보인다. */
-export function studyDisplayName(team: StudyTeamInfo): string {
+export function studyDisplayName(team: Pick<StudyTeamInfo, 'teamName' | 'studyName'>): string {
   return team.studyName || team.teamName;
 }
 
@@ -241,7 +241,7 @@ export interface CreateAdvTeamInput {
   weekNums?: readonly number[];
   /** 팀장으로 지정한 팀원 이름. 없으면(미지정) null. */
   leaderName?: string | null;
-  leaderId?: string | null;
+  leaderId?: number | null;
   /** 팀 이름. 없으면(null·빈 값) 그 기수·부문의 다음 번호 이름(예: 분석 3팀). */
   teamName?: string | null;
 }

@@ -1,5 +1,5 @@
 /**
- * 스터디·ADV 팀, 팀원, 주차별 출결을 임시 DB(SQLite)에서 읽고 쓰는 저장소 계층.
+ * ADV 팀과 BASE 트랙, 팀원, 주차별 출결을 임시 DB(SQLite)에서 읽고 쓰는 저장소 계층.
  * 화면은 DB를 직접 다루지 않고 이 함수들로만 조회·저장한다. 백엔드가 붙으면 이 파일만 API 호출로 바꾸면 된다.
  */
 import type { Database } from 'sql.js';
@@ -19,7 +19,6 @@ import type { Member, StudyTeamInfo } from '../model/types';
 
 export interface TeamDbState {
   users: UserProfile[];
-  studyTeams: StudyTeamInfo[];
   advTeams: StudyTeamInfo[];
   /** BASE Term 트랙(기수마다 분석·시각화·엔지니어링). 트랙원과 출결은 members·attendance에 함께 담긴다. */
   baseTeams: StudyTeamInfo[];
@@ -35,7 +34,7 @@ export interface TeamDbState {
   weekDates: CohortWeekDates;
 }
 
-type GroupType = 'STUDY' | 'ADV' | 'BASE';
+type GroupType = 'ADV' | 'BASE';
 
 interface TeamRow extends Record<string, unknown> {
   id: string;
@@ -45,7 +44,7 @@ interface TeamRow extends Record<string, unknown> {
   team_name: string;
   study_name: string;
   leader_name: string | null;
-  leader_id: string | null;
+  leader_id: number | null;
   schedule: string;
   period: '방학' | '학기';
   kind: 'GENERAL' | 'MENTORING';
@@ -57,11 +56,11 @@ interface TeamRow extends Record<string, unknown> {
 
 export function loadTeamState(
   db: Database,
-): Pick<TeamDbState, 'studyTeams' | 'advTeams' | 'baseTeams' | 'members' | 'attendance'> {
+): Pick<TeamDbState, 'advTeams' | 'baseTeams' | 'members' | 'attendance'> {
   const teamRows = queryAll<TeamRow>(
     db,
     `SELECT t.*, u.name AS leader_name
-       FROM teams t LEFT JOIN users u ON u.id = t.leader_id
+       FROM teams t LEFT JOIN member u ON u.id = t.leader_id
       ORDER BY t.rowid`,
   );
   const toInfo = (row: TeamRow): StudyTeamInfo => ({
@@ -80,11 +79,11 @@ export function loadTeamState(
     cohort: row.cohort,
   });
 
-  // 이름은 동아리원 명단(users)의 지금 값을 쓴다. 기수·부문은 팀에 넣을 때의 값(members)을 남긴다(기수별 이력).
+  // 이름은 동아리원 명단(member)의 지금 값을 쓴다. 기수·부문은 팀에 넣을 때의 값(member_history)을 남긴다(기수별 이력).
   const memberRows = queryAll<{
     id: string;
     team_id: string;
-    user_id: string;
+    user_id: number;
     name: string;
     term: number;
     track: string;
@@ -94,8 +93,8 @@ export function loadTeamState(
               COALESCE(mem.term, u.term) AS term, COALESCE(mem.track, u.track) AS track
          FROM team_members m
          JOIN teams t ON t.id = m.team_id
-         JOIN users u ON u.id = m.user_id
-         LEFT JOIN members mem ON mem.id = m.member_id
+         JOIN member u ON u.id = m.user_id
+         LEFT JOIN member_history mem ON mem.id = m.member_id
       ORDER BY t.rowid, m.sort_order`,
   );
   const members: Record<string, Member[]> = {};
@@ -113,7 +112,6 @@ export function loadTeamState(
   });
 
   return {
-    studyTeams: teamRows.filter((row) => row.group_type === 'STUDY').map(toInfo),
     advTeams: teamRows.filter((row) => row.group_type === 'ADV').map(toInfo),
     baseTeams: teamRows.filter((row) => row.group_type === 'BASE').map(toInfo),
     members,
@@ -374,11 +372,11 @@ function teamExists(db: Database, teamId: string): boolean {
 }
 
 /** 팀장 이름으로 가장 최근 기수의 회원을 찾는다(지운 회원 제외). 그 기수에 동명이인이 있으면 누구인지 가릴 수 없어 null이다. */
-function findUserId(db: Database, name: string): string | null {
+function findUserId(db: Database, name: string): number | null {
   if (!name) return null;
-  const [first, second] = queryAll<{ id: string; term: number }>(
+  const [first, second] = queryAll<{ id: number; term: number }>(
     db,
-    'SELECT id, term FROM users WHERE name = ? AND deleted_at IS NULL ORDER BY term DESC LIMIT 2',
+    'SELECT id, term FROM member WHERE name = ? AND deleted_at IS NULL ORDER BY term DESC LIMIT 2',
     [name],
   );
   if (!first || second?.term === first.term) return null;
@@ -390,10 +388,10 @@ function uniqueByNameTerm(
   db: Database,
   name: string,
   term: number,
-): { id: string; track: string } | undefined {
-  const rows = queryAll<{ id: string; track: string }>(
+): { id: number; track: string } | undefined {
+  const rows = queryAll<{ id: number; track: string }>(
     db,
-    'SELECT id, track FROM users WHERE name = ? AND term = ? AND deleted_at IS NULL',
+    'SELECT id, track FROM member WHERE name = ? AND term = ? AND deleted_at IS NULL',
     [name, term],
   );
   if (rows.length > 1) {
@@ -407,28 +405,25 @@ function uniqueByNameTerm(
 }
 
 /**
- * 로그인 계정(users)과 활동 명단(members)을 함께 보장한다.
+ * 동아리원(member)과 그 기수·부문 이력(member_history)을 함께 보장한다.
  * 회원은 id로 찾는다(member.userId, 없으면 이미 저장된 팀원 행의 회원). 이름으로 찾으면 개명한 회원 대신
  * 예전 이름의 새 회원이 생기므로, 이름·기수로 찾는 것은 회원 id를 모를 때(예전 데이터)만 한다.
  */
-function ensureMember(db: Database, member: Member): { memberId: string; userId: string } {
+function ensureMember(db: Database, member: Member): { memberId: string; userId: number } {
   const term = Number(member.year) || 0;
   const knownUserId =
     member.userId ??
-    queryAll<{ user_id: string }>(db, 'SELECT user_id FROM team_members WHERE id = ?', [
+    queryAll<{ user_id: number }>(db, 'SELECT user_id FROM team_members WHERE id = ?', [
       member.id,
     ])[0]?.user_id;
   const existing = knownUserId
-    ? queryAll<{ id: string; track: string }>(db, 'SELECT id, track FROM users WHERE id = ?', [
+    ? queryAll<{ id: number; track: string }>(db, 'SELECT id, track FROM member WHERE id = ?', [
         knownUserId,
       ])[0]
     : uniqueByNameTerm(db, member.name, term);
-  const userId =
-    existing?.id ??
-    `u_${term}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
   // 부문은 백엔드 코드만 받는다. 모르는 값을 아무 부문으로 채우지 않는다.
-  // 이미 있는 회원은 팀원 행이 아니라 회원 명단(users)이 부문의 기준이라, 요청 값이 코드가 아니어도 회원의 부문으로 이어 간다.
+  // 이미 있는 회원은 팀원 행이 아니라 회원 명단(member)이 부문의 기준이라, 요청 값이 코드가 아니어도 회원의 부문으로 이어 간다.
   const track = toTrackCode(member.track) ?? existing?.track;
   if (!track) {
     throw new ApiError(
@@ -438,39 +433,38 @@ function ensureMember(db: Database, member: Member): { memberId: string; userId:
     );
   }
   if (!existing)
-    execute(db, 'INSERT INTO users (id, name, term, track) VALUES (?, ?, ?, ?)', [
-      userId,
+    execute(db, 'INSERT INTO member (name, term, track) VALUES (?, ?, ?)', [
       member.name,
       term,
       track,
     ]);
+  const userId =
+    existing?.id ?? queryAll<{ id: number }>(db, 'SELECT last_insert_rowid() AS id')[0].id;
   return { memberId: ensureMemberProfile(db, userId, term, track, member.name), userId };
 }
 
 /**
- * 회원의 기수·부문별 활동 명단(members) 행 id. 이미 있으면 그 행을 쓰고, 없으면 만든다.
- * members는 (user_id, term, track)이 유일하므로 id를 새로 지어 넣으면 시드 행과 충돌한다.
+ * 회원의 기수·부문별 이력(member_history) 행 id. 이미 있으면 그 행을 쓰고, 없으면 만든다.
+ * member_history는 (member_id, term, track)이 유일하므로 id를 새로 지어 넣으면 시드 행과 충돌한다.
  */
 export function ensureMemberProfile(
   db: Database,
-  userId: string,
+  userId: number,
   term: number,
   track: string,
   name: string,
 ): string {
   const existing = queryAll<{ id: string }>(
     db,
-    'SELECT id FROM members WHERE user_id = ? AND term = ? AND track = ?',
+    'SELECT id FROM member_history WHERE member_id = ? AND term = ? AND track = ?',
     [userId, term, track],
   )[0];
   if (existing) return existing.id;
   const id = `member_${userId}_${term}_${track}`;
-  execute(db, 'INSERT INTO members (id, user_id, term, track, name) VALUES (?, ?, ?, ?, ?)', [
-    id,
-    userId,
-    term,
-    track,
-    name,
-  ]);
+  execute(
+    db,
+    'INSERT INTO member_history (id, member_id, term, track, name) VALUES (?, ?, ?, ?, ?)',
+    [id, userId, term, track, name],
+  );
   return id;
 }

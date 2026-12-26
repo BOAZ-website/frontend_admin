@@ -9,7 +9,7 @@ export interface AuditLogQuery {
   /** 수행자 운영진 계정 id. HOST가 한 기록은 운영진 계정이 없어 이 조건으로는 찾을 수 없다. */
   actorId?: number;
   /** 수행자 회원 id. 운영진·HOST 모두 이 조건으로 찾는다. */
-  actorUserId?: string;
+  actorUserId?: number;
   /** 'YYYY-MM-DD'. 그날 0시부터. */
   from?: string;
   /** 'YYYY-MM-DD'. 그날 끝까지. */
@@ -34,7 +34,7 @@ export interface AuditActorOption {
   /** 운영진 계정 id. HOST로만 기록에 나온 사람이면 null. */
   id: number | null;
   /** 회원 id. actorUserId 조건에 쓴다. 회원을 찾을 수 없으면 null. */
-  userId: string | null;
+  userId: number | null;
   /** 기록할 때의 등급(MASTER·SUPER·TEAM·HOST). 예시 기록처럼 남지 않았으면 null. */
   role: string | null;
   /** 회원이 지워졌으면 null. */

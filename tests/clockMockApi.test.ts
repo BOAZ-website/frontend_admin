@@ -3,7 +3,6 @@
  * 개발 모드 + 임시 API 조건이 필요해 vite ssr로 로드한다. clock 모듈이 둘이 되지 않게 전부 ssr로만 가져온다.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test, { after, before, mock } from 'node:test';
 
@@ -11,12 +10,7 @@ import initSqlJs from 'sql.js';
 import { createServer, type ViteDevServer } from 'vite';
 
 import type { SeasonWeek } from '../src/entities/cohort/model/seasonDto';
-
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-const schema = `${read('schema.sql')}
-${read('event-schema.sql')}`;
-const seed = `${read('seed.sql')}
-${read('event-seed.sql')}`;
+import { devSeedSql, schemaSql as schema, seedSql as seed } from './dbSql';
 
 const BASE = '/api/v1/admin/attendance';
 const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -150,7 +144,7 @@ test('종료 반기의 보관 점수는 기준 날짜를 바꿔도 같다', asyn
   )) as typeof import('../src/shared/api/mock/routes/seasonScoreRoutes');
   const snapshots = (date: string | null) => {
     stored = date;
-    const db = createDatabase(SQL, schema, `${seed}\n${read('seed-dev.sql')}`);
+    const db = createDatabase(SQL, schema, `${seed}\n${devSeedSql}`);
     seedArchivedSeasonScores(db);
     const [result] = db.exec(
       'SELECT activity_season_id, enrollment_id, kind, unit, payload FROM score_snapshot ORDER BY 1, 2, 3, 4',

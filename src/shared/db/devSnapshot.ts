@@ -12,7 +12,7 @@ import type { Database, SqlJsStatic } from 'sql.js';
 
 const DB_NAME = 'boaz_dev';
 /** 저장 형식이 바뀌면 올린다. 이전 형식의 저장본은 열쇠가 달라 쓰지 않는다. */
-const SNAPSHOT_FORMAT_VERSION = 1;
+const SNAPSHOT_FORMAT_VERSION = 6;
 /** IndexedDB 작업(읽기·저장·지우기)이 이만큼 넘게 걸리면 실패로 본다. 저장소가 응답하지 않아도 화면이 멈추지 않게. */
 const STORAGE_TIMEOUT_MS = 3000;
 /** 고른 시나리오 ID. 개발용 패널이 쓰고 devDatabase.ts가 읽는다. */

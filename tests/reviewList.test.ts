@@ -10,17 +10,9 @@ import {
   mergeEvaluatorRecords,
   orderForViewer,
 } from '../src/pages/recruiting-evaluation/model/evaluationStatus';
-import {
-  applyMyEvaluation,
-  INITIAL_DATA,
-  listApplicantsMock,
-  listEvaluationsMock,
-  listInterviewQuestionsMock,
-  withRecordAggregates,
-} from '../src/pages/recruiting-evaluation/model/evaluationMock';
-import { ApiError } from '../src/shared/api/apiError';
+import { setupApplicants } from './applicantFixtures';
 
-const applicants = INITIAL_DATA.applicants;
+const applicants = (await setupApplicants()).applicants();
 
 test('서류 평가 목록은 제출 완료 지원자만 기본 제출일 최신순으로 둔다', () => {
   const rows = filterReviewList(applicants, DEFAULT_REVIEW_QUERY);
@@ -133,48 +125,6 @@ test('평가 현황은 평가자별 평가에 같은 평가자의 면접 추천 
   assert.deepEqual(mergeEvaluatorRecords([], []), []);
 });
 
-test('평가자별 평가·면접 질문 조회는 없는 지원서를 404로, 시나리오 실패를 네트워크 오류로 거절한다', () => {
-  const id = applicants[0].id;
-  assert.ok(listEvaluationsMock(INITIAL_DATA, id, null).length > 0);
-  assert.ok(Array.isArray(listInterviewQuestionsMock(INITIAL_DATA, id, null)));
-
-  for (const read of [listEvaluationsMock, listInterviewQuestionsMock]) {
-    assert.throws(
-      () => read(INITIAL_DATA, -1, null),
-      (error) => error instanceof ApiError && error.code === 'APPLICATION_NOT_FOUND',
-    );
-  }
-  assert.throws(
-    () => listEvaluationsMock(INITIAL_DATA, id, 'evaluations-error'),
-    (error) => error instanceof ApiError && error.status === 0,
-  );
-  assert.throws(
-    () => listInterviewQuestionsMock(INITIAL_DATA, id, 'questions-error'),
-    (error) => error instanceof ApiError && error.status === 0,
-  );
-});
-
-test('평가가 하나도 없는 지원서는 평가자 전원을 미평가로 돌려준다', () => {
-  const noEval = applicants.find((a) => !(a.id in INITIAL_DATA.evaluatorsMap));
-  if (!noEval) return;
-  const rows = listEvaluationsMock(INITIAL_DATA, noEval.id, null);
-  assert.ok(rows.length > 0);
-  assert.ok(rows.every((row) => row.decision === null && row.score === null && row.memo === null));
-});
-
-/** 목록 행의 집계가 평가 현황 기록으로 계산한 값과 같은지 지원자마다 확인한다. */
-function assertListMatchesRecords(data: typeof INITIAL_DATA) {
-  for (const row of listApplicantsMock(data, null)) {
-    const records = listEvaluationsMock(data, row.id, null);
-    const { pass_count, hold_count, fail_count, total_score } = row;
-    assert.deepEqual(
-      { pass_count, hold_count, fail_count, total_score },
-      aggregateEvaluations(records),
-      `지원자 ${row.id}`,
-    );
-  }
-}
-
 test('집계는 판정별 평가자 수와 점수 합계이고 null 점수는 더하지 않는다', () => {
   const base = { name: 'x', track: 'ENGINEERING' as const, memo: null };
   assert.deepEqual(
@@ -189,38 +139,16 @@ test('집계는 판정별 평가자 수와 점수 합계이고 null 점수는 �
   );
 });
 
-test('목록 집계는 지원자마다 평가 현황 기록으로 계산한 값과 같다', () => {
-  assertListMatchesRecords(withRecordAggregates(INITIAL_DATA));
-});
-
-test('평가 기록이 없는 지원자는 0건·0점이고 기록이나 점수를 새로 만들지 않는다', () => {
-  const data = withRecordAggregates(INITIAL_DATA);
-  for (const id of [102, 103, 105]) {
-    const row = data.applicants.find((a) => a.id === id);
-    assert.ok(row);
-    assert.deepEqual(
-      [row.pass_count, row.hold_count, row.fail_count, row.total_score],
-      [0, 0, 0, 0],
-    );
-  }
-  assert.deepEqual(Object.keys(data.evaluatorsMap), Object.keys(INITIAL_DATA.evaluatorsMap));
-  assert.equal(data.evaluatorsMap, INITIAL_DATA.evaluatorsMap);
-});
-
-test('개인 평가를 저장한 뒤에도 목록 집계와 평가 현황 기록이 같다', () => {
-  let data = withRecordAggregates(INITIAL_DATA);
-  for (const [id, score] of [
-    [105, 9],
-    [101, null],
-  ] as const) {
-    const applicant = data.applicants.find((a) => a.id === id);
-    assert.ok(applicant);
-    data = applyMyEvaluation(data, applicant, {
-      decision: 'PASS',
-      score,
-      memo: '',
-      interview_question: '',
-    }).data;
-  }
-  assertListMatchesRecords(data);
+test('지원자 목록에 집계를 id로 합치고, 집계가 없는 임시저장 지원자는 0건, 0점, 미정으로 둔다', () => {
+  const draft = applicants.filter((row) => row.status === 'DRAFT');
+  assert.equal(draft.length, 1);
+  assert.deepEqual(
+    [draft[0].pass_count, draft[0].total_score, draft[0].final_decision, draft[0].my_decision],
+    [0, 0, 'PENDING', null],
+  );
+  const evaluated = applicants.find((row) => row.id === 101);
+  assert.deepEqual(
+    [evaluated?.status, evaluated?.pass_count, evaluated?.total_score, evaluated?.final_decision],
+    ['SUBMITTED', 2, 23, 'PASS'],
+  );
 });

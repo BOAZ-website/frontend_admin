@@ -2,7 +2,7 @@
  * 출결 API 호출: 기준 데이터(반기·주차), 팀 주차 출결 저장·제출, 점수.
  * 화면은 경로를 직접 쓰지 않고 이 함수들을 부른다.
  */
-import type { TeamGroup } from '@/entities/study-team/model/dto';
+import type { TeamApiGroup } from '@/entities/study-team/model/dto';
 import { TEAM_API_PATHS } from '@/entities/study-team/model/dto';
 import { api, withQuery } from '@/shared/api/client';
 
@@ -18,7 +18,7 @@ import type {
   SubmitWeekResponse,
 } from '../model/dto';
 
-const weekPath = (group: TeamGroup, teamId: string, weekNum: number) =>
+const weekPath = (group: TeamApiGroup, teamId: string, weekNum: number) =>
   `${TEAM_API_PATHS[group]}/${encodeURIComponent(teamId)}/weeks/${weekNum}`;
 
 // ───────────────────────────── 기준 데이터 ─────────────────────────────
@@ -37,7 +37,7 @@ export function fetchAttendanceMeta(
 
 /** 출결·비고 저장(제출 전 임시 저장, 운영진 수정). 보낸 팀원 줄만 바뀐다. */
 export function saveWeekAttendance(
-  group: TeamGroup,
+  group: TeamApiGroup,
   teamId: string,
   weekNum: number,
   request: SaveWeekAttendanceRequest,
@@ -47,7 +47,7 @@ export function saveWeekAttendance(
 
 /** 출결·활동 사진·PDF를 한 요청으로 제출한다. 이미 제출한 주차면 다시 제출한다. */
 export function submitTeamWeek(
-  group: TeamGroup,
+  group: TeamApiGroup,
   teamId: string,
   weekNum: number,
   request: SubmitWeekRequest,

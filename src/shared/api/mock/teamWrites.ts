@@ -14,18 +14,19 @@ import {
   persistTeams,
 } from '@/entities/study-team/api/teamRepository';
 import { memberKeysOf } from '@/entities/study-team/model/db';
+import type { TeamApiGroup } from '@/entities/study-team/model/dto';
 import type { Member, StudyTeamInfo } from '@/entities/study-team/model/types';
 import type { Track } from '@/entities/track/model/track';
 import { listSelectableSemesterUsers } from '@/entities/user/api/usersRepository';
 import type { UserProfile } from '@/entities/user/model/types';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 
-import { findTeam, type TeamGroup } from './queries';
+import { findTeam } from './queries';
 import { ApiError } from './router';
 
-const TEAM_STATE_KEYS = { STUDY: 'studyTeams', ADV: 'advTeams', BASE: 'baseTeams' } as const;
+const TEAM_STATE_KEYS = { ADV: 'advTeams', BASE: 'baseTeams' } as const;
 
-export function teamInfosOf(db: Database, group: TeamGroup): StudyTeamInfo[] {
+export function teamInfosOf(db: Database, group: TeamApiGroup): StudyTeamInfo[] {
   return loadTeamState(db)[TEAM_STATE_KEYS[group]];
 }
 
@@ -35,7 +36,7 @@ export function teamInfosOf(db: Database, group: TeamGroup): StudyTeamInfo[] {
  */
 export function resolveUsers(
   db: Database,
-  userIds: readonly string[],
+  userIds: readonly number[],
   semesterCohort: number,
 ): UserProfile[] {
   const byId = new Map(
@@ -80,7 +81,7 @@ export function assertUniqueTeamName(
 }
 
 interface NewTeamWrite {
-  group: TeamGroup;
+  group: TeamApiGroup;
   team: StudyTeamInfo;
   /** 이번에 새로 넣는 팀원(기존 팀원은 그대로 둔다). */
   members: readonly Member[];
@@ -129,7 +130,7 @@ export function addMembersToTeam(
 ): string[] {
   const team = findTeam(db, teamId);
   const existingUserIds = new Set(
-    queryAll<{ user_id: string }>(db, 'SELECT user_id FROM team_members WHERE team_id = ?', [
+    queryAll<{ user_id: number }>(db, 'SELECT user_id FROM team_members WHERE team_id = ?', [
       teamId,
     ]).map((row) => row.user_id),
   );

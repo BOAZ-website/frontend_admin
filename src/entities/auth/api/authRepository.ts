@@ -12,7 +12,7 @@ import type { AuthSession } from '../model/types';
 
 interface AdminLoginRow extends Record<string, unknown> {
   id: number;
-  user_id: string;
+  member_id: number;
   username: string;
   password: string;
   role: AccountRole;
@@ -21,9 +21,9 @@ interface AdminLoginRow extends Record<string, unknown> {
 }
 
 const SELECT_ADMIN_LOGIN = `
-  SELECT a.id, a.user_id, a.username, a.password, a.role, a.team_name, u.name
+  SELECT a.id, a.member_id, a.username, a.password, a.role, a.team_name, u.name
     FROM admin a
-    JOIN users u ON u.id = a.user_id`;
+    JOIN member u ON u.id = a.member_id`;
 
 /** 아이디로 계정(운영진·HOST)을 찾는다. */
 export const findAdminLogin = (db: Database, username: string): AdminLoginRow | undefined =>
@@ -40,8 +40,9 @@ export const isPasswordMatched = (stored: string, given: string): boolean => sto
 const leaderTeamIdsOf = (db: Database, adminId: number): string[] =>
   queryAll<{ group_id: string }>(
     db,
-    `SELECT g.group_id FROM admin_group_leader g JOIN teams t ON t.id = g.group_id
-      WHERE g.admin_id = ? ORDER BY t.group_type, t.team_name, t.id`,
+    `SELECT t.id AS group_id FROM admin a JOIN all_groups t ON t.leader_id = a.member_id
+      JOIN activity_season s ON s.id = t.semester_cohort AND s.status = 'ACTIVE'
+      WHERE a.id = ? AND t.group_type IN ('ADV', 'STUDY') ORDER BY t.group_type, t.team_name, t.id`,
     [adminId],
   ).map((row) => row.group_id);
 

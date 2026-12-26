@@ -36,7 +36,6 @@ import {
 import { ApiError, type MockRoute } from '../router';
 import { oneOf } from '../validate';
 import { listScoreRules } from './scoreRuleRoutes';
-import { queryAll } from '@/shared/db/createDatabase';
 import { readSeasonScores } from './seasonScoreRoutes';
 
 const SCORE_SHEET_GROUPS: readonly ScoreSheetGroup[] = ['BASE', 'ADV'];
@@ -46,7 +45,7 @@ const TEAM_ORDER: Record<TeamDto['group'], number> = { BASE: 0, STUDY: 1, ADV: 2
 const round1 = (value: number) => Number(value.toFixed(1));
 
 interface SheetMember {
-  userId: string;
+  userId: number;
   name: string;
   term: number;
   track: string;
@@ -170,7 +169,7 @@ function scoreSheet(
     sessionWeekNums.has(week.weekNum),
   );
 
-  const members = new Map<string, SheetMember>();
+  const members = new Map<number, SheetMember>();
   teams.forEach((team) =>
     (membersByTeam.get(team.id) ?? []).forEach((member) => {
       if (!members.has(member.userId)) {
@@ -189,7 +188,7 @@ function scoreSheet(
       .map((team) => team.leaderId)
       .filter(Boolean),
   );
-  const isMemberOf = (team: TeamDto, userId: string) =>
+  const isMemberOf = (team: TeamDto, userId: number) =>
     (membersByTeam.get(team.id) ?? []).some((member) => member.userId === userId);
 
   // 엑셀 양식도 ATT-72의 반기 STUDY 소계를 쓴다. 주차별 열은 기존 출석부에서 읽는다.
@@ -199,12 +198,6 @@ function scoreSheet(
       row.scores.find(({ kind }) => kind === 'STUDY')?.subtotal ?? 0,
     ]),
   );
-  const memberIds = new Map(
-    queryAll<{ id: string; member_id: number }>(db, 'SELECT id, rowid AS member_id FROM users').map(
-      (member) => [member.id, member.member_id],
-    ),
-  );
-  const studyScoreOf = (userId: string) => studyTotals.get(memberIds.get(userId) ?? 0) ?? 0;
 
   const rows = [...members.values()]
     .sort((a, b) => a.term - b.term || a.name.localeCompare(b.name, 'ko'))
@@ -221,22 +214,19 @@ function scoreSheet(
             ?.records.find((record) => record.memberId === teamMemberId && record.subType === '')
             ?.status ?? null,
       );
-      // 병행: 회원 기수와 같은 기수의 BASE 트랙과 스터디·ADV 팀에 함께 속한 경우
-      const inSameTerm = (groups: TeamDto['group'][]) =>
-        teams.some(
-          (item) =>
-            groups.includes(item.group) &&
-            item.cohort === member.term &&
-            isMemberOf(item, member.userId),
-        );
-      const isParallel = inSameTerm(['BASE']) && inSameTerm(['STUDY', 'ADV']);
+      // 병행: 이 반기 등록에 병행 부문이 있는 사람(member_enrollment.parallel_track)
+      const isParallel = teams.some((item) =>
+        (membersByTeam.get(item.id) ?? []).some(
+          (entry) => entry.userId === member.userId && entry.parallelTrack !== null,
+        ),
+      );
       const row = buildRow(
         member,
         statuses,
         semesterRule,
         leaderIds.has(member.userId),
         isParallel,
-        studyScoreOf(member.userId),
+        studyTotals.get(member.userId) ?? 0,
       );
       const { lateDeduction, earlyLeaveDeduction, absentDeduction } = attendanceScoreOf(
         semesterRule,

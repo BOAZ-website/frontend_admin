@@ -167,7 +167,7 @@ const rosterSummaryOf = (db: Database, seasonId: number): RosterSummaryItem[] =>
   queryAll<{ term: number; season_role: SeasonRoleValue; count: number }>(
     db,
     `SELECT u.term, e.season_role, COUNT(*) AS count
-       FROM member_enrollment e JOIN users u ON u.id = e.member_id
+       FROM member_enrollment e JOIN member u ON u.id = e.member_id
       WHERE e.activity_season_id = ? AND e.deleted_at IS NULL
       GROUP BY u.term, e.season_role
       ORDER BY u.term DESC, ${ROLE_ORDER_SQL}`,
@@ -332,7 +332,7 @@ export function termOptionsOf(db: Database, seasonId: number) {
   const rows = queryAll<{ term: number; season_role: SeasonRoleValue; count: number }>(
     db,
     `SELECT u.term, e.season_role, COUNT(*) AS count
-       FROM member_enrollment e JOIN users u ON u.id = e.member_id
+       FROM member_enrollment e JOIN member u ON u.id = e.member_id
       WHERE e.activity_season_id = ? AND e.deleted_at IS NULL
       GROUP BY u.term, e.season_role`,
     [seasonId],
@@ -354,7 +354,7 @@ export function termOptionsOf(db: Database, seasonId: number) {
 
 interface EnrollmentRow extends Record<string, unknown> {
   enrollment_id: number;
-  member_id: string;
+  member_id: number;
   name: string;
   name_suffix: string | null;
   term: number;
@@ -406,26 +406,27 @@ export function enrollmentsOf(
   }
   const rows = queryAll<EnrollmentRow>(
     db,
-    `SELECT e.id AS enrollment_id, e.member_id, u.name, u.name_suffix, u.term, u.track, u.club_status AS member_status,
+    `SELECT e.id AS enrollment_id, e.member_id, u.name, u.name_suffix, u.term, u.track, u.status AS member_status,
             e.season_role, e.menmen_joined, e.parallel_track, e.note, e.deleted_at,
             e.version,
             CASE WHEN e.parallel_track IS NULL THEN NULL
-                 WHEN u.club_status = 'COMPLETED'
+                 WHEN u.status = 'COMPLETED'
                   AND EXISTS (${PARALLEL_DONE_SQL('BASE')})
                   AND EXISTS (${PARALLEL_DONE_SQL('ADV')}) THEN 1
                  ELSE 0 END AS is_parallel_completed,
-            EXISTS (SELECT 1 FROM attendance_records r
-                      JOIN team_members tm ON tm.id = r.member_id
-                      JOIN teams t ON t.id = r.team_id
-                     WHERE t.semester_cohort = e.activity_season_id AND tm.user_id = e.member_id
-                       AND r.status <> 'unmarked') AS has_attendance
-       FROM member_enrollment e JOIN users u ON u.id = e.member_id
+            (EXISTS (SELECT 1 FROM attendance_records r
+                       JOIN team_members tm ON tm.id = r.member_id
+                       JOIN teams t ON t.id = r.team_id
+                      WHERE t.semester_cohort = e.activity_season_id AND tm.user_id = e.member_id
+                        AND r.status <> 'unmarked')
+             OR EXISTS (SELECT 1 FROM attendance_record sr WHERE sr.enrollment_id = e.id)) AS has_attendance
+       FROM member_enrollment e JOIN member u ON u.id = e.member_id
       WHERE ${where.join(' AND ')}
       ORDER BY ${ROLE_ORDER_SQL}, u.term DESC, u.name`,
     args,
   );
   const groups = queryAll<{
-    user_id: string;
+    user_id: number;
     group_id: string;
     name: string;
     group_type: 'ADV' | 'STUDY';
@@ -433,7 +434,7 @@ export function enrollmentsOf(
   }>(
     db,
     `SELECT tm.user_id, t.id AS group_id, t.study_name AS name, t.group_type, t.kind
-       FROM team_members tm JOIN teams t ON t.id = tm.team_id
+       FROM all_group_members tm JOIN all_groups t ON t.id = tm.team_id
       WHERE t.semester_cohort = ? AND t.group_type IN ('ADV', 'STUDY')
       ORDER BY t.group_type, t.study_name`,
     [seasonId],
@@ -456,7 +457,7 @@ export function enrollmentsOf(
     groups: groups
       .filter((group) => group.user_id === row.member_id)
       .map((group) => ({
-        group_id: group.group_id,
+        group_id: group.group_type === 'STUDY' ? Number(group.group_id) : group.group_id,
         name: group.name,
         group_type: group.group_type === 'ADV' ? 'ADV_TEAM' : 'STUDY',
         study_kind:

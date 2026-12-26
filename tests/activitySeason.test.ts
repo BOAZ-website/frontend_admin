@@ -2,18 +2,16 @@
  * 반기 표(activity_season)와 옛 화면용 호환 뷰(cohorts, semester_member_terms), 반기 확정 자동 명단(ATT-82) seed 검사.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
-
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
+import { schemaSql, seedSql } from './dbSql';
 
 async function openDb() {
   const SQL = await initSqlJs();
   const db = new SQL.Database();
-  db.exec(read('schema.sql'));
-  db.exec(read('seed.sql'));
+  db.exec(schemaSql);
+  db.exec(seedSql);
   return db;
 }
 
@@ -51,8 +49,8 @@ test('active season roster holds every active member of its BASE and ADV terms',
   const db = await openDb();
   const missing = rows(
     db,
-    `SELECT u.id FROM activity_season s JOIN users u ON u.term IN (s.base_term, s.adv_term)
-      WHERE s.status = 'ACTIVE' AND u.club_status = 'ACTIVE' AND u.deleted_at IS NULL
+    `SELECT u.id FROM activity_season s JOIN member u ON u.term IN (s.base_term, s.adv_term)
+      WHERE s.status = 'ACTIVE' AND u.status = 'ACTIVE' AND u.deleted_at IS NULL
         AND NOT EXISTS (SELECT 1 FROM member_enrollment e
                          WHERE e.activity_season_id = s.id AND e.member_id = u.id AND e.deleted_at IS NULL)`,
   );

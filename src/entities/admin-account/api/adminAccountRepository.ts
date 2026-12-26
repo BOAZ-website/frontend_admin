@@ -20,21 +20,21 @@ import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 
 import type { AccountRole, AdminAccount, MyAccount } from '../model/types';
 
-/** admin 테이블의 열과, 계정 주인 회원(users)에서 합쳐 읽는 이름·기수·부문. */
+/** admin 테이블의 열과, 계정 주인 회원(member)에서 합쳐 읽는 이름·기수·부문. */
 export interface AdminFields {
   id: number;
-  user_id: string;
+  member_id: number;
   username: string;
   /** 임시 DB 전용 평문(실제 서버는 해시). */
   password: string;
   role: AccountRole;
-  /** users.name */
+  /** member.name */
   name: string;
-  /** users.name_suffix. 동명이인이면 출생연도 끝 두 자리. */
+  /** member.name_suffix. 동명이인이면 출생연도 끝 두 자리. */
   name_suffix: string | null;
-  /** users.track */
+  /** member.track */
   track: string;
-  /** users.term */
+  /** member.term */
   term: number;
   team_name: string;
   /** 0 또는 1. 그 팀의 팀장인지. */
@@ -46,13 +46,13 @@ export interface AdminFields {
 
 export type AdminRow = AdminFields & Record<string, unknown>;
 
-/** 계정과 계정 주인 회원을 합쳐 읽는다. 이름·기수·부문은 users에만 있다. */
+/** 계정과 계정 주인 회원을 합쳐 읽는다. 이름·기수·부문은 member에만 있다. */
 const SELECT_ADMIN = `
-  SELECT a.id, a.user_id, a.username, a.password, a.role, a.team_name, a.is_team_lead,
+  SELECT a.id, a.member_id, a.username, a.password, a.role, a.team_name, a.is_team_lead,
          a.created_by, a.created_at, a.updated_at,
          u.name, u.name_suffix, u.term, u.track
     FROM admin a
-    JOIN users u ON u.id = a.user_id`;
+    JOIN member u ON u.id = a.member_id`;
 
 /** 운영진 계정 목록. HOST 계정(스터디장·ADV 팀장)은 그룹 계정 관리에서 다루므로 빼고 읽는다. */
 export const listAdminRows = (db: Database): AdminRow[] =>
@@ -64,8 +64,8 @@ export const findAdminRow = (db: Database, id: number): AdminRow | undefined =>
   queryAll<AdminRow>(db, `${SELECT_ADMIN} WHERE a.id = ?`, [id])[0];
 
 /** 그 회원에게 이미 계정(운영진·HOST)이 있는지(회원 한 명에 계정 하나). */
-export const hasAdminAccount = (db: Database, userId: string): boolean =>
-  queryAll(db, 'SELECT 1 FROM admin WHERE user_id = ?', [userId]).length > 0;
+export const hasAdminAccount = (db: Database, userId: number): boolean =>
+  queryAll(db, 'SELECT 1 FROM admin WHERE member_id = ?', [userId]).length > 0;
 
 /** 계정별 예외를 권한 이름 → 추가(true)·제외(false) 형태로 읽는다. */
 export function overridesOf(db: Database, adminId: number): PermissionOverrides {
@@ -85,10 +85,10 @@ function leadershipOf(db: Database, adminId: number): LeadershipGroup[] {
   const states = groupStates(db);
   const types = queryAll<{ group_id: string; group_type: LeadershipGroup }>(
     db,
-    `SELECT g.group_id, t.group_type
-       FROM admin_group_leader g
-       JOIN teams t ON t.id = g.group_id
-      WHERE g.admin_id = ? AND t.group_type IN ('ADV', 'STUDY')
+    `SELECT t.id AS group_id, t.group_type
+       FROM admin a
+       JOIN all_groups t ON t.leader_id = a.member_id
+      WHERE a.id = ? AND t.group_type IN ('ADV', 'STUDY')
       ORDER BY t.group_type`,
     [adminId],
   )
@@ -115,7 +115,7 @@ export function toAdminAccount(db: Database, row: AdminRow): AdminAccount {
   const overrides = overridesOf(db, row.id);
   return {
     admin_id: row.id,
-    member_id: row.user_id,
+    member_id: row.member_id,
     username: row.username,
     role: row.role,
     name: row.name,
@@ -156,16 +156,16 @@ export function insertAdmin(
   db: Database,
   values: Pick<
     AdminFields,
-    'user_id' | 'username' | 'password' | 'role' | 'team_name' | 'created_by'
+    'member_id' | 'username' | 'password' | 'role' | 'team_name' | 'created_by'
   > & { is_team_lead?: number },
 ): number {
   const now = nowText();
   execute(
     db,
-    `INSERT INTO admin (user_id, username, password, role, team_name, is_team_lead, created_by, created_at, updated_at)
+    `INSERT INTO admin (member_id, username, password, role, team_name, is_team_lead, created_by, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
-      values.user_id,
+      values.member_id,
       values.username,
       values.password,
       values.role,
@@ -181,7 +181,7 @@ export function insertAdmin(
 
 /**
  * 계정에서 바꿀 수 있는 것은 역할·팀·팀장 여부뿐이다(ADMIN-02의 HOST 전환, ADMIN-04).
- * 이름·기수·부문은 회원 정보(users)에서 고친다. 팀장 여부는 다른 계정에 영향을 주지 않는다.
+ * 이름·기수·부문은 회원 정보(member)에서 고친다. 팀장 여부는 다른 계정에 영향을 주지 않는다.
  */
 export function updateAdmin(
   db: Database,

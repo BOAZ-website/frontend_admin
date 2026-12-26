@@ -4,7 +4,6 @@
  * 기준 날짜는 Date를 고정해 옮긴다(종료 가능 여부·제출 가능 주차가 오늘 날짜를 따른다).
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test, { after, before, mock } from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -17,10 +16,7 @@ import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
 import { exportSnapshot, restoreSnapshot } from '../src/shared/db/devSnapshot';
-
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-const schema = `${read('schema.sql')}\n${read('event-schema.sql')}`;
-const seed = `${read('seed.sql')}\n${read('event-seed.sql')}`;
+import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 const BASE = '/api/v1/admin/attendance';
 const PREV = 27; // 시드의 26-2(진행 중)
@@ -54,7 +50,7 @@ before(() => mock.timers.enable({ apis: ['Date'], now: new Date(BEFORE_END) }));
 after(() => mock.timers.reset());
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-type Enrollment = { enrollment_id: number; member_id: string; term: number; season_role: string };
+type Enrollment = { enrollment_id: number; member_id: number; term: number; season_role: string };
 
 function expectApiError(work: () => unknown, status: number, code?: string) {
   assert.throws(
@@ -120,9 +116,9 @@ test('반기 종료부터 점수 조회까지 이어 가면 지난 반기는 읽
   const autoRoster = rosterOf(next.id);
   assert.ok(autoRoster.length > 0);
   assert.ok(autoRoster.every((row) => row.term !== 26));
-  const member = queryAll<{ id: string }>(
+  const member = queryAll<{ id: number }>(
     db,
-    `SELECT id FROM users WHERE club_status = 'ACTIVE' AND term = 26
+    `SELECT id FROM member WHERE status = 'ACTIVE' AND term = 26
         AND id NOT IN (SELECT member_id FROM member_enrollment WHERE activity_season_id = ?)
       LIMIT 1`,
     [next.id],
@@ -137,7 +133,7 @@ test('반기 종료부터 점수 조회까지 이어 가면 지난 반기는 읽
   // 4. 그룹 만들기: 방학 일반 스터디(그룹장 포함 3명).
   // 그룹장은 아직 계정이 없는 회원이어야 HOST 계정을 발급할 수 있다.
   const hasAccount = new Set(
-    queryAll<{ user_id: string }>(db, 'SELECT user_id FROM admin').map((row) => row.user_id),
+    queryAll<{ member_id: number }>(db, 'SELECT member_id FROM admin').map((row) => row.member_id),
   );
   const [leader, ...others] = [
     ...autoRoster.filter((row) => !hasAccount.has(row.member_id)),
@@ -158,14 +154,9 @@ test('반기 종료부터 점수 조회까지 이어 가면 지난 반기는 읽
     leader_enrollment_id: leader.enrollment_id,
     member_enrollment_ids: [second.enrollment_id, third.enrollment_id],
   });
-  const legacyTeamId = queryAll<{ legacy_team_id: string }>(
-    db,
-    'SELECT legacy_team_id FROM study_legacy_group WHERE group_id = ?',
-    [group.id],
-  )[0].legacy_team_id;
   // HOST 계정 API는 { status, data } 포장 없이 바로 돌려준다.
   const host = router.dispatch(db, 'POST', '/api/v1/hosts', {
-    teamId: legacyTeamId,
+    teamId: String(group.id),
     username: 'host_flow_1',
     password: 'Passw0rd!',
   }) as { id: number };

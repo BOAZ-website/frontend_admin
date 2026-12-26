@@ -1,5 +1,5 @@
 /**
- * 팀 API(/api/v1/study-teams · adv-teams · base-tracks)의 요청·응답 형태.
+ * 팀 API(/api/v1/adv-teams, base-tracks)의 요청·응답 형태. 스터디 쓰기는 그룹 API(groupDto.ts)를 쓴다.
  * 백엔드와 맞출 계약의 초안이며, 화면 상태 타입(StudyTeamInfo 등)과는 별개다.
  */
 import type { SessionDto, SessionSummaryDto } from '@/entities/attendance/model/dto';
@@ -9,9 +9,11 @@ export type TeamGroup = 'STUDY' | 'ADV' | 'BASE';
 export type StudyPeriod = '방학' | '학기';
 export type StudyKind = 'GENERAL' | 'MENTORING';
 
-/** 구분별 팀 API 경로. 세 구분은 같은 팀·출결 구조를 쓰므로 경로만 다르고 동작은 같다. */
-export const TEAM_API_PATHS: Readonly<Record<TeamGroup, string>> = {
-  STUDY: '/api/v1/study-teams',
+/** 팀 API로 만들고 고치는 구분. 스터디는 그룹 API(ATT-24~32)와 스터디 출결 API만 쓴다. */
+export type TeamApiGroup = Exclude<TeamGroup, 'STUDY'>;
+
+/** 구분별 팀 API 경로. */
+export const TEAM_API_PATHS: Readonly<Record<TeamApiGroup, string>> = {
   ADV: '/api/v1/adv-teams',
   BASE: '/api/v1/base-tracks',
 };
@@ -28,7 +30,7 @@ export interface TeamDto {
   studyName: string;
   kind: StudyKind;
   period: StudyPeriod;
-  leaderId: string | null;
+  leaderId: number | null;
   leaderName: string | null;
   schedule: string;
   description: string;
@@ -39,10 +41,12 @@ export interface TeamDto {
 export interface MemberDto {
   /** 팀 소속 id(team_members.id). 출결 기록은 이 값으로 사람을 가리킨다. */
   id: string;
-  userId: string;
+  userId: number;
   name: string;
   term: number;
   track: string;
+  /** 그 반기 등록의 병행 부문(member_enrollment.parallel_track). null이면 병행하지 않는다. */
+  parallelTrack: string | null;
 }
 
 export interface TeamListQuery {
@@ -93,8 +97,8 @@ export interface CreateAdvTeamRequest {
   teamName?: string;
   /** ADV 팀원의 회원 기수. 생략하면 현재 반기의 ADV 기수. 아직 시작하지 않은 반기의 기수면 409. */
   term?: number;
-  memberIds: string[];
-  leaderId?: string;
+  memberIds: number[];
+  leaderId?: number;
   /** 출결을 만들 주차 번호. 생략하면 1~8주차. */
   weekNums?: number[];
   weekDates?: WeekDates;
@@ -104,7 +108,7 @@ export interface CreateBaseTrackRequest {
   track: string;
   /** 활동 반기(예: '27-1'). 생략하면 현재 반기. 아직 시작하지 않은 반기면 409. */
   semester?: string;
-  memberIds: string[];
+  memberIds: number[];
   weekNums?: number[];
   weekDates?: WeekDates;
 }
@@ -113,8 +117,8 @@ export interface UpdateTeamRequest {
   teamName?: string;
   /** ADV 프로젝트 이름. 스터디·BASE는 teamName을 바꾸면 함께 바뀐다. */
   studyName?: string;
-  /** null이면 팀장 해제. 팀원 중의 users.id여야 한다. */
-  leaderId?: string | null;
+  /** null이면 팀장 해제. 팀원 중의 member.id여야 한다. */
+  leaderId?: number | null;
   schedule?: string;
   description?: string;
 }

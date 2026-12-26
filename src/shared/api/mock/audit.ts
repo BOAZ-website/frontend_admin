@@ -10,7 +10,7 @@ import { findAdminRow, toAdminAccount } from '@/entities/admin-account/api/admin
 import { insertAuditLog, type AuditLogInsert } from '@/entities/audit-log/api/auditLogRepository';
 import type { AuditAction, AuditTargetType } from '@/entities/audit-log/model/types';
 import { loadEventState } from '@/entities/event/api/eventRepository';
-import { TEAM_API_PATHS } from '@/entities/study-team/model/dto';
+import { TEAM_API_PATHS, type TeamApiGroup } from '@/entities/study-team/model/dto';
 import { queryAll } from '@/shared/db/createDatabase';
 
 import type { HttpMethod, MockRequest, MockRoute, RouteAudit } from './router';
@@ -83,11 +83,6 @@ function requestSummary(request: MockRequest): Detail {
 
 const snakeOf = (key: string) => key.replace(/[A-Z]/g, (char) => `_${char.toLowerCase()}`);
 
-/** 요청 키와 열 이름이 다른 곳. 회원 상태는 요청에서 status, users 표에서 club_status다. */
-const COLUMN_ALIASES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  users: { status: 'club_status' },
-};
-
 /** 표의 한 행에서 요청 본문의 항목(이름을 snake_case로 바꿔 찾는다)만 읽는다. 없는 열은 뺀다. */
 function rowValues(request: MockRequest, table: string, id: string | undefined): Detail {
   if (id === undefined) return {};
@@ -95,12 +90,11 @@ function rowValues(request: MockRequest, table: string, id: string | undefined):
     id,
   ])[0];
   if (!row) return {};
-  const columnOf = (key: string) => COLUMN_ALIASES[table]?.[key] ?? snakeOf(key);
   return Object.fromEntries(
     Object.keys(bodyOf(request))
       // version은 낙관적 잠금 값이라 바뀐 항목으로 남기지 않는다(명세 수정 API는 늘 보낸다).
-      .filter((key) => key !== 'version' && columnOf(key) in row)
-      .map((key) => [key, row[columnOf(key)]]),
+      .filter((key) => key !== 'version' && snakeOf(key) in row)
+      .map((key) => [key, row[snakeOf(key)]]),
   );
 }
 
@@ -196,7 +190,8 @@ const firstTarget = (_request: MockRequest, targetIds: readonly string[]) => tar
 /** 바꾼 항목의 이름만 남긴다(값은 남기지 않는다. 비밀번호·연락처 같은 값이 기록에 들어가지 않게 한다). */
 const changedFields = (request: MockRequest): Detail => ({ fields: Object.keys(bodyOf(request)) });
 
-const GROUP_RULES = (Object.keys(TEAM_API_PATHS) as (keyof typeof TEAM_API_PATHS)[]).flatMap(
+// 스터디 쓰기는 그룹 라우트가 자기 audit으로 남긴다.
+const GROUP_RULES = (['ADV', 'BASE'] as const satisfies readonly TeamApiGroup[]).flatMap(
   (group): AuditRule[] => {
     const base = TEAM_API_PATHS[group];
     const team = { targetType: 'TEAM' as const, targets: param('teamId') };
@@ -329,7 +324,7 @@ export const AUDIT_RULES: readonly AuditRule[] = [
     detail: (r) => {
       const row = queryAll<{ team_name: string; group_type: string }>(
         r.db,
-        'SELECT team_name, group_type FROM teams WHERE id = ?',
+        'SELECT team_name, group_type FROM all_groups WHERE id = ?',
         [String(bodyOf(r).teamId ?? '')],
       )[0];
       return row ? { teamName: row.team_name, group: row.group_type } : {};
@@ -451,7 +446,11 @@ function nonPersonLabel(db: Database, type: AuditTargetType, id: string): string
   const first = (sql: string) => queryAll<{ value: string }>(db, sql, [id])[0]?.value;
   switch (type) {
     case 'TEAM':
-      return first('SELECT team_name AS value FROM teams WHERE id = ?');
+      // 그룹 API(ATT-28 등)의 대상은 activity_group의 id다.
+      return (
+        first('SELECT team_name AS value FROM teams WHERE id = ?') ??
+        first('SELECT name AS value FROM activity_group WHERE id = ?')
+      );
     case 'SCORE_RULE':
       return first('SELECT name AS value FROM score_rules WHERE id = ?');
     case 'HOST':
@@ -480,7 +479,7 @@ function actorSnapshot(
   const admin = findAdminRow(db, session.adminId);
   return {
     actorId: session.adminId,
-    actorUserId: admin?.user_id ?? null,
+    actorUserId: admin?.member_id ?? null,
     actorRole: admin?.role ?? null,
   };
 }

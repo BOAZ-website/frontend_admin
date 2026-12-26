@@ -14,11 +14,11 @@ export interface LeaderAccount {
  * 계정은 사람(회원)에 묶여 있어 팀장이 바뀌면 새 팀장 본인의 계정이 보인다(설계문서 2026-11-06판 2.1·9.1).
  */
 export interface GroupLeaderAccount {
-  /** teams.id */
+  /** ADV는 teams.id, 스터디는 activity_group.id(글자) */
   teamId: string;
   groupType: 'ADV' | 'STUDY';
-  /** 현재 팀장(users.id) */
-  leaderUserId: string;
+  /** 현재 팀장(member.id) */
+  leaderUserId: number;
   /** 팀장의 계정. 없으면 null이고 표에 "발급 필요"로 보인다. */
   account: LeaderAccount | null;
 }

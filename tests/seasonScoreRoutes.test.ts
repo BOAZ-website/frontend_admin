@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -15,16 +14,11 @@ import {
   seasonScoreRoutes,
 } from '../src/shared/api/mock/routes/seasonScoreRoutes';
 import { createDatabase } from '../src/shared/db/createDatabase';
-
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
+import { devSeedSql, schemaSql, seedSql } from './dbSql';
 
 test('ATT-72 reads LIVE and frozen SNAPSHOT scores, with filters preserving ranks', async () => {
   const SQL = await initSqlJs();
-  const db = createDatabase(
-    SQL,
-    [read('schema.sql'), read('event-schema.sql')].join('\n'),
-    [read('seed.sql'), read('event-seed.sql'), read('seed-dev.sql')].join('\n'),
-  );
+  const db = createDatabase(SQL, schemaSql, `${seedSql}\n${devSeedSql}`);
   seedArchivedSeasonScores(db);
   const router = createRouter([...seasonScoreRoutes, ...adminAccountRoutes]);
   const call = (id: number, query = '') =>
@@ -122,11 +116,7 @@ test('ATT-72 reads LIVE and frozen SNAPSHOT scores, with filters preserving rank
 
 test('ATT-72 counts a DIRECT round only after every current member is recorded', async () => {
   const SQL = await initSqlJs();
-  const db = createDatabase(
-    SQL,
-    [read('schema.sql'), read('event-schema.sql')].join('\n'),
-    [read('seed.sql'), read('event-seed.sql')].join('\n'),
-  );
+  const db = createDatabase(SQL, schemaSql, seedSql);
   const router = createRouter([...seasonScoreRoutes, ...adminAccountRoutes]);
   router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   const firstTwo = db.exec(
@@ -166,11 +156,7 @@ test('ATT-72 counts a DIRECT round only after every current member is recorded',
 
 test('#266 팀장 가점은 스터디마다 주고, 회원 합계와 스터디별 가점의 합이 같다', async () => {
   const SQL = await initSqlJs();
-  const db = createDatabase(
-    SQL,
-    [read('schema.sql'), read('event-schema.sql')].join('\n'),
-    [read('seed.sql'), read('event-seed.sql'), read('seed-dev.sql')].join('\n'),
-  );
+  const db = createDatabase(SQL, schemaSql, `${seedSql}\n${devSeedSql}`);
   seedArchivedSeasonScores(db);
   const router = createRouter([...seasonScoreRoutes, ...adminAccountRoutes]);
   router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
@@ -197,11 +183,7 @@ test('#266 팀장 가점은 스터디마다 주고, 회원 합계와 스터디�
 
 test('#299 스터디 점수 응답은 ATT-72대로 미이수 감점·팀장 가점·그룹 소계·종류별 소계를 나눠 준다', async () => {
   const SQL = await initSqlJs();
-  const db = createDatabase(
-    SQL,
-    [read('schema.sql'), read('event-schema.sql')].join('\n'),
-    [read('seed.sql'), read('event-seed.sql'), read('seed-dev.sql')].join('\n'),
-  );
+  const db = createDatabase(SQL, schemaSql, `${seedSql}\n${devSeedSql}`);
   seedArchivedSeasonScores(db);
   const router = createRouter([...seasonScoreRoutes, ...adminAccountRoutes]);
   router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });

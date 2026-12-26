@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
-import { readFileSync } from 'node:fs';
 
 import type {
   SeasonScoreRow,
@@ -11,16 +10,11 @@ import type {
 import { studyMemberScore } from '../src/pages/attendance-internal-category/model/studyScoreView';
 import { readSeasonScores } from '../src/shared/api/mock/routes/seasonScoreRoutes';
 import { createDatabase } from '../src/shared/db/createDatabase';
-
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
+import { devSeedSql, schemaSql, seedSql } from './dbSql';
 
 test('스터디장 판별은 회원 ID를 쓰고 멘멘·친바 중 멘멘 점수에만 그룹 가점을 더한다', async () => {
-  const db = createDatabase(
-    await initSqlJs(),
-    [read('schema.sql'), read('event-schema.sql')].join('\n'),
-    [read('seed.sql'), read('event-seed.sql'), read('seed-dev.sql')].join('\n'),
-  );
-  db.run("UPDATE users SET name = '동명이인', term = rowid + 100");
+  const db = createDatabase(await initSqlJs(), schemaSql, `${seedSql}\n${devSeedSql}`);
+  db.run("UPDATE member SET name = '동명이인', term = rowid + 100");
   const scores = readSeasonScores(db, 27, new URLSearchParams('unit=VACATION'));
   const leaders = scores.rows.flatMap((row) =>
     row.study_groups.filter((group) => group.is_leader).map((group) => ({ row, group })),

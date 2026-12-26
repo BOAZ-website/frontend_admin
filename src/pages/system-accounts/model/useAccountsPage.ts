@@ -29,14 +29,11 @@ const ACCOUNTS_HASH = 'system-accounts';
 const HTTP_FORBIDDEN = 403;
 
 /** 주소 '#system-accounts/<key>'의 사람 key(회원 id). 없으면 null. */
-function holderKeyOfHash(): string | null {
+function holderKeyOfHash(): number | null {
   const [page, key] = window.location.hash.replace(/^#/, '').split('/');
   if (page !== ACCOUNTS_HASH || !key) return null;
-  try {
-    return decodeURIComponent(key);
-  } catch {
-    return null;
-  }
+  const id = Number(key);
+  return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 /** 계정 발급·비밀번호 재설정 뒤 띄우는 전달문. */
@@ -87,8 +84,8 @@ export interface AccountsPageState {
   /** 그룹 리더(HOST) 세션이라 이 화면을 쓸 수 없다. */
   isForbidden: boolean;
   derive: (loaded: AdminConsoleData) => AccountsPageDerived;
-  permissionTargetKey: string | null;
-  setPermissionTargetKey: (key: string | null) => void;
+  permissionTargetKey: number | null;
+  setPermissionTargetKey: (key: number | null) => void;
   passwordTarget: AdminAccount | null;
   setPasswordTarget: (account: AdminAccount | null) => void;
   isIssueOpen: boolean;
@@ -112,7 +109,7 @@ export function useAccountsPage(onSelfDeleted: () => void): AccountsPageState {
    * 새로고침하거나 다른 화면(감사 로그의 이름)에서 그 주소로 들어와도 창이 열린 채 시작한다.
    * 창을 닫으면 주소를 '#system-accounts'로 되돌린다.
    */
-  const [permissionTargetKey, setPermissionTargetKey] = useState<string | null>(holderKeyOfHash);
+  const [permissionTargetKey, setPermissionTargetKey] = useState<number | null>(holderKeyOfHash);
   useEffect(() => {
     const hash = permissionTargetKey
       ? `#${ACCOUNTS_HASH}/${encodeURIComponent(permissionTargetKey)}`

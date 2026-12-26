@@ -3,7 +3,6 @@
  * 반기 관리 API(/api/v1/admin/attendance/seasons ...)는 seasonRoutes.test.ts에서 본다.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -22,12 +21,7 @@ import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { listSemesters } from '../src/shared/api/mock/queries';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
-
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-const schema = `${read('schema.sql')}
-${read('event-schema.sql')}`;
-const seed = `${read('seed.sql')}
-${read('event-seed.sql')}`;
+import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 const BASE = '/api/v1/admin/attendance';
 
@@ -160,7 +154,7 @@ test('시드가 SQL로 만든 공통 주차는 화면·임시 API의 계산(comm
 
 test('병행 수료: BASE·ADV 등록이 모두 같은 병행 부문이고 두 반기가 종료됐고 수료 상태면 true, 아니면 false, 병행하지 않으면 null', async () => {
   const { db, dataOf } = await setup();
-  const userId = 'u_26_01';
+  const userId = 15;
   const completedOf = () =>
     dataOf<EnrollmentList>('GET', `${BASE}/seasons/27/enrollments`).enrollments.find(
       (row) => row.member_id === userId,
@@ -171,15 +165,17 @@ test('병행 수료: BASE·ADV 등록이 모두 같은 병행 부문이고 두 �
   assert.equal(completedOf(), null);
 
   run(
-    `INSERT OR REPLACE INTO member_enrollment (member_id, activity_season_id, season_role, parallel_track)
-     VALUES (?, 26, 'BASE', 'VISUALIZATION')`,
+    `INSERT INTO member_enrollment (member_id, activity_season_id, season_role, parallel_track)
+     VALUES (?, 26, 'BASE', 'VISUALIZATION')
+     ON CONFLICT (member_id, activity_season_id) DO UPDATE SET
+       season_role = excluded.season_role, parallel_track = excluded.parallel_track`,
     [userId],
   );
   run(
     "UPDATE member_enrollment SET season_role = 'ADV', parallel_track = 'VISUALIZATION' WHERE member_id = ? AND activity_season_id = 27",
     [userId],
   );
-  run("UPDATE users SET club_status = 'COMPLETED' WHERE id = ?", [userId]);
+  run("UPDATE member SET status = 'COMPLETED' WHERE id = ?", [userId]);
   // 26-2가 아직 진행 중이라 수료가 아니다.
   assert.equal(completedOf(), false);
 

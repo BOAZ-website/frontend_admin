@@ -64,10 +64,8 @@ export function InternalCategoryAttendanceContainer({
       {...pageProps}
       attendance={data.attendance}
       studyTeams={data.teams}
-      studyMembers={data.allMembers}
+      studyMembers={data.members}
       users={data.users}
-      membershipBaseTeams={data.membershipBaseTeams}
-      membershipOtherTeams={data.membershipOtherTeams}
       weekDates={data.weekDates}
       weeksByCohort={data.weeksByCohort}
       semesterByCohort={data.semesterByCohort}

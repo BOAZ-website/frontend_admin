@@ -24,7 +24,6 @@ export function makeSemesterCurrent(db: Database, cohort: number): void {
   execute(db, 'UPDATE cohorts SET is_current = 1, is_preparing = 0 WHERE cohort = ?', [cohort]);
   if (isRollover) {
     // 지난 반기 팀은 종료된 그룹이 되므로 그 팀만 맡은 HOST 계정을 지운다.
-    // 리더 연결(admin_group_leader)은 트리거가 새 현재 반기 기준으로 다시 만든다.
     cleanupHostAccounts(db);
   }
 }
@@ -47,10 +46,12 @@ export interface SemesterRecordCounts {
 export function semesterRecordCounts(db: Database, cohort: number): SemesterRecordCounts {
   const countOf = (sql: string) => queryAll<{ n: number }>(db, sql, [cohort])[0].n;
   return {
-    teams: countOf('SELECT COUNT(*) AS n FROM teams WHERE semester_cohort = ?'),
+    teams: countOf('SELECT COUNT(*) AS n FROM all_groups WHERE semester_cohort = ?'),
     attendance: countOf(
-      `SELECT COUNT(*) AS n FROM attendance_records r JOIN teams t ON t.id = r.team_id
-        WHERE t.semester_cohort = ? AND r.status <> 'unmarked'`,
+      `SELECT (SELECT COUNT(*) FROM attendance_records r JOIN teams t ON t.id = r.team_id
+                WHERE t.semester_cohort = ?1 AND r.status <> 'unmarked')
+            + (SELECT COUNT(*) FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
+                WHERE s.activity_season_id = ?1) AS n`,
     ),
     events: countOf('SELECT COUNT(*) AS n FROM events WHERE semester_cohort = ?'),
   };
@@ -59,7 +60,7 @@ export function semesterRecordCounts(db: Database, cohort: number): SemesterReco
 /**
  * 공통 주차 하나를 휴강으로 바꾸면 계산에서 빠지는 출결 세션·기록 수(백엔드 ATT-09 impact).
  * 출결 주차 날짜(cohort_week_dates)가 그 주 안에 있는 세션을 센다. 기록은 입력된 것(unmarked 제외)만 센다.
- * shortcut: 승인 대기 제출·스터디 회차 수는 임시 DB에 없어 세지 않는다. 백엔드 연동 때 서버 값으로 바뀐다.
+ * shortcut: 승인 대기 제출과 스터디 회차를 따로 나눈 건수는 세지 않는다. 백엔드 연동 때 서버 값으로 바뀐다.
  */
 export function voidImpactOf(
   db: Database,
@@ -79,5 +80,19 @@ export function voidImpactOf(
       WHERE t.semester_cohort = ? AND d.date BETWEEN ? AND ?`,
     [cohort, week.startDate, week.endDate],
   )[0];
-  return { sessionCount: row?.sessions ?? 0, recordCount: row?.records ?? 0 };
+  // 스터디는 진행일이 그 주 안에 있는 회차를 센다.
+  const study = queryAll<{ sessions: number; records: number }>(
+    db,
+    `SELECT COUNT(DISTINCT sr.id) AS sessions, COUNT(r.id) AS records
+       FROM study_round sr
+       JOIN activity_group g ON g.id = sr.group_id AND g.deleted_at IS NULL
+       LEFT JOIN attendance_session s ON s.study_round_id = sr.id
+       LEFT JOIN attendance_record r ON r.session_id = s.id
+      WHERE g.activity_season_id = ? AND sr.held_on BETWEEN ? AND ?`,
+    [cohort, week.startDate, week.endDate],
+  )[0];
+  return {
+    sessionCount: row.sessions + study.sessions,
+    recordCount: row.records + study.records,
+  };
 }

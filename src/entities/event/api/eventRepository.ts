@@ -62,7 +62,7 @@ interface EventRow extends Record<string, unknown> {
 interface AttendeeRow extends Record<string, unknown> {
   id: string;
   event_id: string;
-  user_id: string | null;
+  user_id: number | null;
   is_external: number;
   name: string;
   affiliation: string;
@@ -295,9 +295,9 @@ export function persistEvents(
  * 외부 참가자, 연결이 없는 참가자, 회원 DB에 없는 userId는 연결하지 않는다.
  * 행사 명단으로 회원을 새로 만들거나 이름으로 짐작해 연결하지 않는다.
  */
-function resolveAttendeeUserId(db: Database, attendee: AttendeeRecord): string | null {
+function resolveAttendeeUserId(db: Database, attendee: AttendeeRecord): number | null {
   if (attendee.isExternal || !attendee.userId) return null;
-  const existing = queryAll<{ id: string }>(db, 'SELECT id FROM users WHERE id = ?', [
+  const existing = queryAll<{ id: number }>(db, 'SELECT id FROM member WHERE id = ?', [
     attendee.userId,
   ]);
   return existing.length > 0 ? attendee.userId : null;
@@ -305,17 +305,17 @@ function resolveAttendeeUserId(db: Database, attendee: AttendeeRecord): string |
 
 /**
  * 동아리 회원의 이름·기수·부문은 행사 출결에서 바꿀 수 없다.
- * 화면이 다른 값을 보내도 유저 DB(users) 값으로 덮어써 행사 DB에 저장한다.
- * (행사 DB와 유저 DB는 따로이며, 여기서 users를 읽는 것은 유저 DB 조회를 대신한다.)
+ * 화면이 다른 값을 보내도 유저 DB(member) 값으로 덮어써 행사 DB에 저장한다.
+ * (행사 DB와 유저 DB는 따로이며, 여기서 member를 읽는 것은 유저 DB 조회를 대신한다.)
  */
 function lockMemberIdentity(
   db: Database,
   attendee: AttendeeRecord,
-  userId: string,
+  userId: number,
 ): AttendeeRecord {
   const member = queryAll<{ name: string; term: number; track: string | null }>(
     db,
-    'SELECT name, term, track FROM users WHERE id = ?',
+    'SELECT name, term, track FROM member WHERE id = ?',
     [userId],
   )[0];
   return member ? withMemberIdentity({ ...attendee, userId }, member) : attendee;

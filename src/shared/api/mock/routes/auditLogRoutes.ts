@@ -59,7 +59,7 @@ function queryOf(query: URLSearchParams): AuditLogQuery {
     action,
     permission,
     actorId: positiveInt(query.get('actorId'), 'actorId'),
-    actorUserId: query.get('actorUserId')?.trim() || undefined,
+    actorUserId: positiveInt(query.get('actorUserId'), 'actorUserId'),
     from,
     to,
     q: query.get('q') ?? undefined,

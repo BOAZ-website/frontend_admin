@@ -5,15 +5,15 @@ import { toStudyTeamInfo } from './adapters';
 import type { StudyTeamInfo } from './types';
 
 export interface CurrentTeamsState {
-  /** 현재 반기의 스터디·ADV 팀. 읽는 중이면 null. */
-  teams: { study: StudyTeamInfo[]; adv: StudyTeamInfo[] } | null;
+  /** 현재 반기의 ADV 팀. 읽는 중이면 null. */
+  teams: StudyTeamInfo[] | null;
   error: Error | null;
   /** 처음 응답을 받기 전이면 true. 다시 읽는 동안에는 false다. */
   isInitialLoading: boolean;
   reload: () => void;
 }
 
-/** 현재 반기의 스터디·ADV 팀을 API에서 읽는다. 로그인한 HOST의 담당 팀을 찾는 데 쓴다. */
+/** 현재 반기의 ADV 팀을 API에서 읽는다. 로그인한 HOST의 담당 팀을 찾는 데 쓴다(스터디 입력 탭은 담당 그룹을 ATT-67로 직접 읽는다). */
 export function useCurrentTeams(): CurrentTeamsState {
   const [version, setVersion] = useState(0);
   const [state, setState] = useState<Omit<CurrentTeamsState, 'reload' | 'isInitialLoading'>>({
@@ -24,14 +24,10 @@ export function useCurrentTeams(): CurrentTeamsState {
 
   useEffect(() => {
     let isCancelled = false;
-    // 로그인한 HOST의 담당 팀을 찾는 데 쓰므로 방학·학기 스터디를 모두 읽는다.
-    Promise.all([fetchTeams('STUDY', { period: 'all' }), fetchTeams('ADV')])
-      .then(([study, adv]) => {
+    fetchTeams('ADV')
+      .then(({ teams }) => {
         if (!isCancelled) {
-          setState({
-            teams: { study: study.teams.map(toStudyTeamInfo), adv: adv.teams.map(toStudyTeamInfo) },
-            error: null,
-          });
+          setState({ teams: teams.map(toStudyTeamInfo), error: null });
           setIsInitialLoading(false);
         }
       })

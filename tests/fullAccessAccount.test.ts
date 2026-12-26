@@ -3,7 +3,6 @@
  * 일반 계정의 권한·그룹장 판정과 "마지막 관리자" 보호는 그대로인지 본다.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -13,29 +12,23 @@ import type { TeamListResponse } from '../src/entities/study-team/model/dto';
 import { FULL_ACCESS_USER_ID } from '../src/shared/api/mock/fullAccessAccount';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { ApiError, createRouter } from '../src/shared/api/mock/router';
-import { syncStudyStorage } from '../src/shared/api/mock/studyStorage';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
+import { devSeedSql, schemaSql, seedSql } from './dbSql';
 
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-const MASTER_ID = 1; // db/seed.sql의 boaz_master: 맡은 스터디(study_a)가 진행 중이 아니고 담당 그룹 권한도 없음
-const OPS_ID = 4; // db/seed.sql의 boaz_ops_1: 모든 그룹 출결 입력 권한
+const MASTER_ID = 1; // db/admin-seed.sql의 boaz_master: 맡은 스터디(1번)가 진행 중이 아니고 담당 그룹 권한도 없음
+const OPS_ID = 4; // db/admin-seed.sql의 boaz_ops_1: 모든 그룹 출결 입력 권한
 const LEADER_GROUPS = '/api/v1/admin/attendance/leader/groups';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 async function setup() {
-  const db = createDatabase(
-    await initSqlJs(),
-    `${read('schema.sql')}\n${read('event-schema.sql')}`,
-    `${read('seed.sql')}\n${read('event-seed.sql')}\n${read('seed-dev.sql')}`,
-  );
-  syncStudyStorage(db); // 스터디 그룹과 그룹장 연결(admin_group_leader·study_legacy_group)을 채운다
+  const db = createDatabase(await initSqlJs(), schemaSql, `${seedSql}\n${devSeedSql}`);
   const router = createRouter(MOCK_ROUTES);
   const call = <T>(method: Method, path: string, body?: unknown) =>
     (router.dispatch(db, method, path, body) as { data: T }).data;
   const login = (accountId: number) =>
     router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId });
-  const testAccountId = queryAll<{ id: number }>(db, 'SELECT id FROM admin WHERE user_id = ?', [
+  const testAccountId = queryAll<{ id: number }>(db, 'SELECT id FROM admin WHERE member_id = ?', [
     FULL_ACCESS_USER_ID,
   ])[0].id;
   const me = () =>
@@ -55,8 +48,9 @@ function activeStudyGroupIds(db: Parameters<typeof queryAll>[0], adminId?: numbe
   const own =
     adminId === undefined
       ? ''
-      : `AND g.id IN (SELECT lg.group_id FROM admin_group_leader l
-           JOIN study_legacy_group lg ON lg.legacy_team_id = l.group_id WHERE l.admin_id = ?)`;
+      : `AND g.id IN (SELECT l.current_group_id FROM admin_group_leader l
+           JOIN member_enrollment e ON e.id = l.enrollment_id
+           JOIN admin a ON a.member_id = e.member_id WHERE a.id = ?)`;
   return queryAll<{ id: number }>(
     db,
     `
@@ -105,9 +99,9 @@ test('실제 그룹장은 맡은 그룹만 보고, 맡지 않은 그룹 회차�
   const leader = queryAll<{ admin_id: number }>(
     db,
     `
-    SELECT l.admin_id FROM admin_group_leader l
-    JOIN study_legacy_group lg ON lg.legacy_team_id = l.group_id
-    JOIN activity_group g ON g.id = lg.group_id JOIN activity_season s ON s.id = g.activity_season_id
+    SELECT a.id AS admin_id FROM admin_group_leader l
+    JOIN member_enrollment e ON e.id = l.enrollment_id JOIN admin a ON a.member_id = e.member_id
+    JOIN activity_group g ON g.id = l.current_group_id JOIN activity_season s ON s.id = g.activity_season_id
     WHERE s.status = 'ACTIVE' AND g.deleted_at IS NULL LIMIT 1`,
   )[0].admin_id;
   // 담당 그룹 권한(_OWN_GROUP_)은 진행 중인 기간의 그룹장에게 계산된다. 오늘 날짜와 상관없이 기간이 진행 중이게 한다.

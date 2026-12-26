@@ -1,4 +1,4 @@
--- 행사 DB 예시 데이터(event-schema.sql). 유저 DB 예시 데이터(seed.sql) 다음에 넣는다.
+-- 행사 DB 예시 데이터(event-schema.sql). 유저 DB 예시 데이터(다른 영역의 *-seed.sql) 다음에 넣는다.
 -- 회원인 참가자는 user_id에 유저 DB의 회원 id를 직접 적는다(다른 DB라 조인으로 찾지 않는다).
 
 -- ─────────────────────────── 행사 출결 (mock 데이터) ───────────────────────────
@@ -33,26 +33,26 @@ INSERT INTO event_fields (event_id, position, field_id, label, type, options, is
 INSERT INTO event_attendees (id, event_id, user_id, position, is_external, name, affiliation, term, email, phone, status,
                              second_status, session_statuses, checked_in_at, memo, custom_answers) VALUES
   -- 신입 특칙형: 신입(BASE) 기수만 대상
-  ('att_ex_nc1', 'evt_ex_newcomer', 'u_28_01', 26, 0, '김서하', '27기 분석', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"BASE","기수":"27기","부문":"분석"}'),
-  ('att_ex_nc2', 'evt_ex_newcomer', 'u_28_02', 27, 0, '정채원', '27기 분석', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"BASE","기수":"27기","부문":"분석"}'),
-  ('att_ex_nc3', 'evt_ex_newcomer', 'u_28_04', 28, 0, '강태양', '27기 엔지니어링', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"BASE","기수":"27기","부문":"엔지니어링"}'),
-  ('att_ex_nc4', 'evt_ex_newcomer', 'u_28_05', 29, 0, '이도현', '27기 엔지니어링', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"BASE","기수":"27기","부문":"엔지니어링"}'),
-  ('att_ex_nc5', 'evt_ex_newcomer', 'u_28_08', 30, 0, '최민혁', '27기 시각화', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"BASE","기수":"27기","부문":"시각화"}'),
-  ('att_ex_nc6', 'evt_ex_newcomer', 'u_28_09', 31, 0, '한예린', '27기 시각화', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"BASE","기수":"27기","부문":"시각화"}'),
+  ('att_ex_nc1', 'evt_ex_newcomer', 71, 26, 0, '김서하', '27기 분석', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"BASE","기수":"27기","부문":"분석"}'),
+  ('att_ex_nc2', 'evt_ex_newcomer', 72, 27, 0, '정채원', '27기 분석', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"BASE","기수":"27기","부문":"분석"}'),
+  ('att_ex_nc3', 'evt_ex_newcomer', 74, 28, 0, '강태양', '27기 엔지니어링', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"BASE","기수":"27기","부문":"엔지니어링"}'),
+  ('att_ex_nc4', 'evt_ex_newcomer', 75, 29, 0, '이도현', '27기 엔지니어링', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"BASE","기수":"27기","부문":"엔지니어링"}'),
+  ('att_ex_nc5', 'evt_ex_newcomer', 78, 30, 0, '최민혁', '27기 시각화', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"BASE","기수":"27기","부문":"시각화"}'),
+  ('att_ex_nc6', 'evt_ex_newcomer', 79, 31, 0, '한예린', '27기 시각화', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"BASE","기수":"27기","부문":"시각화"}'),
   -- 컨퍼런스 1/2차형: 시트(현재 활동기수 · 활동기수 외 회원 · 외부 참석자)는 기수와 외부 여부로 나뉜다. 처음에는 출결이 모두 미정이다
-  ('att_ex_cf1', 'evt_ex_conference', 'u_28_01', 32, 0, '김서하', '27기 분석', 27, '', '', 'unmarked', 'unmarked', '{}', '-', NULL, '{"기수":"27기","부문":"분석"}'),
-  ('att_ex_cf2', 'evt_ex_conference', 'u_28_03', 33, 0, '오승현', '27기 분석', 27, '', '', 'unmarked', 'unmarked', '{}', '-', NULL, '{"기수":"27기","부문":"분석"}'),
-  ('att_ex_cf3', 'evt_ex_conference', 'u_28_06', 34, 0, '임수진', '27기 엔지니어링', 27, '', '', 'unmarked', 'unmarked', '{}', '-', NULL, '{"기수":"27기","부문":"엔지니어링"}'),
-  ('att_ex_cf4', 'evt_ex_conference', 'u_27_01', 35, 0, '문지훈', '27기 시각화', 27, '', '', 'unmarked', 'unmarked', '{}', '-', NULL, '{"기수":"27기","부문":"시각화"}'),
-  ('att_ex_cf5', 'evt_ex_conference', 'u_27_02', 36, 0, '고준서', '27기 분석', 27, '', '', 'unmarked', 'unmarked', '{}', '-', NULL, '{"기수":"27기","부문":"분석"}'),
-  ('att_ex_cf6', 'evt_ex_conference', 'u_26_01', 37, 0, '남민서', '26기 분석', 26, '', '', 'unmarked', 'unmarked', '{}', '-', NULL, '{"기수":"26기","부문":"분석"}'),
+  ('att_ex_cf1', 'evt_ex_conference', 71, 32, 0, '김서하', '27기 분석', 27, '', '', 'unmarked', 'unmarked', '{}', '-', NULL, '{"기수":"27기","부문":"분석"}'),
+  ('att_ex_cf2', 'evt_ex_conference', 73, 33, 0, '오승현', '27기 분석', 27, '', '', 'unmarked', 'unmarked', '{}', '-', NULL, '{"기수":"27기","부문":"분석"}'),
+  ('att_ex_cf3', 'evt_ex_conference', 76, 34, 0, '임수진', '27기 엔지니어링', 27, '', '', 'unmarked', 'unmarked', '{}', '-', NULL, '{"기수":"27기","부문":"엔지니어링"}'),
+  ('att_ex_cf4', 'evt_ex_conference', 45, 35, 0, '문지훈', '27기 시각화', 27, '', '', 'unmarked', 'unmarked', '{}', '-', NULL, '{"기수":"27기","부문":"시각화"}'),
+  ('att_ex_cf5', 'evt_ex_conference', 46, 36, 0, '고준서', '27기 분석', 27, '', '', 'unmarked', 'unmarked', '{}', '-', NULL, '{"기수":"27기","부문":"분석"}'),
+  ('att_ex_cf6', 'evt_ex_conference', 15, 37, 0, '남민서', '26기 분석', 26, '', '', 'unmarked', 'unmarked', '{}', '-', NULL, '{"기수":"26기","부문":"분석"}'),
   ('att_ex_cf7', 'evt_ex_conference', NULL, 38, 1, '윤하준', '외부 참석자', NULL, '', '', 'unmarked', NULL, '{}', '-', '기념품 배부', '{}'),
   ('att_ex_cf8', 'evt_ex_conference', NULL, 39, 1, '서지안', '외부 참석자', NULL, '', '', 'unmarked', NULL, '{}', '-', NULL, '{}'),
   -- 일반 행사형: MT·해커톤·컨퍼톡·홈커밍데이를 한 표에 두고 행사마다 출결 코드를 기록(빈칸은 기록 없음)
-  ('att_ex_gn1', 'evt_ex_general', 'u_28_01', 40, 0, '김서하', '27기 분석', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"BASE","기수":"27기","부문":"분석"}'),
-  ('att_ex_gn2', 'evt_ex_general', 'u_28_10', 41, 0, '윤재혁', '27기 시각화', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"BASE","기수":"27기","부문":"시각화"}'),
-  ('att_ex_gn3', 'evt_ex_general', 'u_28_05', 42, 0, '이도현', '27기 엔지니어링', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"BASE","기수":"27기","부문":"엔지니어링"}'),
-  ('att_ex_gn4', 'evt_ex_general', 'u_27_03', 43, 0, '남소희', '27기 엔지니어링', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"ADV","기수":"27기","부문":"엔지니어링"}'),
-  ('att_ex_gn5', 'evt_ex_general', 'u_27_04', 44, 0, '도현진', '27기 분석', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"ADV","기수":"27기","부문":"분석"}'),
-  ('att_ex_gn6', 'evt_ex_general', 'u_27_01', 45, 0, '문지훈', '27기 시각화', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"ADV","기수":"27기","부문":"시각화"}'),
-  ('att_ex_gn7', 'evt_ex_general', 'u_27_02', 46, 0, '고준서', '27기 분석', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"ADV","기수":"27기","부문":"분석"}');
+  ('att_ex_gn1', 'evt_ex_general', 71, 40, 0, '김서하', '27기 분석', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"BASE","기수":"27기","부문":"분석"}'),
+  ('att_ex_gn2', 'evt_ex_general', 80, 41, 0, '윤재혁', '27기 시각화', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"BASE","기수":"27기","부문":"시각화"}'),
+  ('att_ex_gn3', 'evt_ex_general', 75, 42, 0, '이도현', '27기 엔지니어링', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"BASE","기수":"27기","부문":"엔지니어링"}'),
+  ('att_ex_gn4', 'evt_ex_general', 47, 43, 0, '남소희', '27기 엔지니어링', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"ADV","기수":"27기","부문":"엔지니어링"}'),
+  ('att_ex_gn5', 'evt_ex_general', 48, 44, 0, '도현진', '27기 분석', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"ADV","기수":"27기","부문":"분석"}'),
+  ('att_ex_gn6', 'evt_ex_general', 45, 45, 0, '문지훈', '27기 시각화', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"ADV","기수":"27기","부문":"시각화"}'),
+  ('att_ex_gn7', 'evt_ex_general', 46, 46, 0, '고준서', '27기 분석', 27, '', '', 'unmarked', NULL, '{}', '-', NULL, '{"활동 TERM":"ADV","기수":"27기","부문":"분석"}');

@@ -43,6 +43,7 @@ export function EventAttendanceContainer(props: ContainerProps) {
       setAttendees={data.setAttendees}
       loadEventTerms={data.loadEventTerms}
       loadEvent={data.loadEvent}
+      loadEventScores={data.loadEventScores}
       patchAttendee={data.patchAttendee}
       createAttendee={data.createAttendee}
     />

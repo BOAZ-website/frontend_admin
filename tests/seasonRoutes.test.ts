@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test, { after, before, mock } from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -20,17 +19,12 @@ import { recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
+import { devSeedSql, schemaSql as schema, seedSql as seed } from './dbSql';
 
 // 시드의 26-2 반기(학기 2026-08-31 ~ 12-13)가 아직 진행 중이라는 전제로 쓴 시험이라 기준 시각을 고정한다(#228).
 // 고정하지 않으면 학기가 끝난 뒤 실행할 때 종료 가능 여부가 바뀌어 실패한다.
 before(() => mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-01T12:00:00+09:00') }));
 after(() => mock.timers.reset());
-
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-const schema = `${read('schema.sql')}
-${read('event-schema.sql')}`;
-const seed = `${read('seed.sql')}
-${read('event-seed.sql')}`;
 
 const BASE = '/api/v1/admin/attendance';
 
@@ -64,9 +58,9 @@ function expectApiError(work: () => unknown, status: number, code: string) {
   );
 }
 
-async function setup() {
+async function setup(extraSeed = '') {
   const SQL = await initSqlJs();
-  const db = createDatabase(SQL, schema, seed);
+  const db = createDatabase(SQL, schema, `${seed}\n${extraSeed}`);
   const router = createRouter(MOCK_ROUTES, { aroundWrite: recordWrite });
   call('PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   function call(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown) {
@@ -190,11 +184,11 @@ test('ATT-03: 확정하면 DRAFT 반기와 BASE·ADV 기수 활동 회원 명단
   const roster = enrollmentsOf(created.id);
   const activeCount = queryAll<{ n: number }>(
     db,
-    "SELECT COUNT(*) AS n FROM users WHERE term IN (28, 27) AND club_status = 'ACTIVE' AND deleted_at IS NULL",
+    "SELECT COUNT(*) AS n FROM member WHERE term IN (28, 27) AND status = 'ACTIVE' AND deleted_at IS NULL",
   )[0].n;
   assert.equal(roster.length, activeCount);
   assert.ok(roster.every((row) => row.season_role === (row.term === 28 ? 'BASE' : 'ADV')));
-  assert.ok(!roster.some((row) => row.member_id === 'u_28_14'));
+  assert.ok(!roster.some((row) => row.member_id === 84));
 });
 
 test('ATT-03 실패: 이름·반기 불일치, 월~일이 아닌 기간, 겹침, 휴강 3주, 중복, 없는 점수 규칙, 모르는 필드', async () => {
@@ -384,6 +378,15 @@ test('ATT-09: 방학 스터디 기간 주차는 그 주 이후에 멘멘 제출�
     (week) => week.period_type === 'VACATION' && !week.is_void && week.end_date >= studyStart,
   );
   assert.ok(vacation.length >= 3);
+  // 시드의 멘멘 회차도 휴강을 막으므로 비우고, 아래에서 넣는 제출만 남긴다.
+  const seeded =
+    "SELECT r.id FROM study_round r JOIN activity_group g ON g.id = r.group_id WHERE g.activity_season_id = 27 AND g.study_kind = 'MENMEN'";
+  execute(
+    db,
+    `DELETE FROM attendance_record WHERE session_id IN (SELECT id FROM attendance_session WHERE study_round_id IN (${seeded}))`,
+  );
+  execute(db, `DELETE FROM attendance_session WHERE study_round_id IN (${seeded})`);
+  execute(db, `DELETE FROM study_round WHERE id IN (${seeded})`);
   const [early, submitted, late] = vacation;
   const [period] = queryAll<{ id: number }>(
     db,
@@ -526,9 +529,9 @@ test('ATT-10: 방학 스터디에 하나도 속하지 않은 신입(BASE)을 경
   // 기대값은 DB에서 직접 센다: 26-2 BASE 등록 중 방학 스터디 소속이 없는 사람.
   const expected = queryAll<{ id: number }>(
     db,
-    `SELECT e.id FROM member_enrollment e JOIN users u ON u.id = e.member_id
+    `SELECT e.id FROM member_enrollment e JOIN member u ON u.id = e.member_id
       WHERE e.activity_season_id = 27 AND e.deleted_at IS NULL AND e.season_role = 'BASE'
-        AND u.club_status NOT IN ('WITHDRAWN', 'EXPELLED')
+        AND u.status NOT IN ('WITHDRAWN', 'EXPELLED')
         AND e.id NOT IN (SELECT m.enrollment_id FROM group_membership m
                            JOIN activity_group g ON g.id = m.group_id
                            JOIN season_period p ON p.id = g.season_period_id
@@ -631,7 +634,7 @@ test('ATT-83: 진행 예정 반기는 지울 수 있고 같은 이름으로 다�
 test('ATT-83: 점수 규칙이 term으로 가리키는 진행 예정 반기도 지우고, 점수 규칙 버전은 남긴다', async () => {
   const { data, db, create } = await setup();
   const { id } = create();
-  // 개발용 시드(seed-dev.sql)의 rule-28처럼 예정 반기를 term으로 가리키는 점수 규칙 버전.
+  // 개발용 시드(score-rule-seed-dev.sql)의 rule-28처럼 예정 반기를 term으로 가리키는 점수 규칙 버전.
   execute(
     db,
     `INSERT INTO score_rules (id, version, term, name, start_date, status, created_by)
@@ -646,18 +649,18 @@ test('ATT-18·19·21·22: 명단 추가는 여러 명을 한 번에(하나라도
   const { data, call, enrollmentsOf, db } = await setup();
   const roster = enrollmentsOf(27);
   // 26-2 명단에 없는 탈동 회원.
-  const withdrawn = queryAll<{ id: string }>(
+  const withdrawn = queryAll<{ id: number }>(
     db,
-    `SELECT id FROM users WHERE club_status = 'WITHDRAWN'
+    `SELECT id FROM member WHERE status = 'WITHDRAWN'
         AND id NOT IN (SELECT member_id FROM member_enrollment
                         WHERE activity_season_id = 27 AND deleted_at IS NULL)
       LIMIT 1`,
   )[0].id;
   // 26-2 명단에 없는 수료 회원을 하나 둔다(이름은 가짜 값).
-  const completed = 'u_test_completed';
+  const completed = 9001;
   execute(
     db,
-    "INSERT INTO users (id, name, term, track, club_status) VALUES (?, '김수료', 24, 'ANALYSIS', 'COMPLETED')",
+    "INSERT INTO member (id, name, term, track, status) VALUES (?, '김수료', 24, 'ANALYSIS', 'COMPLETED')",
     [completed],
   );
   const target = roster.find((row) => row.season_role === 'BASE' && row.groups.length === 0);
@@ -665,7 +668,7 @@ test('ATT-18·19·21·22: 명단 추가는 여러 명을 한 번에(하나라도
 
   // 수료 회원을 스터디 참여로 더한다.
   type Added = { enrollment_id: number; season_role: string; is_rejoined: boolean };
-  const enroll = (...enrollments: { member_id: string; season_role: string }[]) =>
+  const enroll = (...enrollments: { member_id: number; season_role: string }[]) =>
     call('POST', `${BASE}/seasons/27/enrollments`, { enrollments });
   const {
     enrollments: [added],
@@ -700,25 +703,25 @@ test('ATT-18·19·21·22: 명단 추가는 여러 명을 한 번에(하나라도
   );
 
   // 한 명이라도 걸리면 아무도 넣지 않고, 먼저 걸린 오류(없는 회원)와 그 회원들을 data.member_ids로 준다.
-  const fresh = 'u_test_fresh';
+  const fresh = 9002;
   execute(
     db,
-    "INSERT INTO users (id, name, term, track, club_status) VALUES (?, '이신규', 24, 'ANALYSIS', 'COMPLETED')",
+    "INSERT INTO member (id, name, term, track, status) VALUES (?, '이신규', 24, 'ANALYSIS', 'COMPLETED')",
     [fresh],
   );
   const sizeBefore = enrollmentsOf(27).length;
   try {
     enroll(
       { member_id: fresh, season_role: 'COMPLETED' },
-      { member_id: 'u_none_2', season_role: 'COMPLETED' },
+      { member_id: 9992, season_role: 'COMPLETED' },
       { member_id: withdrawn, season_role: 'COMPLETED' },
-      { member_id: 'u_none_1', season_role: 'COMPLETED' },
+      { member_id: 9991, season_role: 'COMPLETED' },
     );
     assert.fail('실패해야 한다');
   } catch (error) {
     assert.ok(error instanceof ApiError);
     assert.equal(error.code, 'MEMBER_NOT_FOUND');
-    assert.deepEqual(error.data, { member_ids: ['u_none_1', 'u_none_2'] });
+    assert.deepEqual(error.data, { member_ids: [9991, 9992] });
   }
   assert.equal(enrollmentsOf(27).length, sizeBefore);
 
@@ -761,7 +764,7 @@ test('ATT-18·19·21·22: 명단 추가는 여러 명을 한 번에(하나라도
 
 test('ATT-22: 출결 기록이 있는 회원은 명단에서 뺄 수 없다(409 ENROLLMENT_IN_USE)', async () => {
   const { db, call, enrollmentsOf } = await setup();
-  const userId = queryAll<{ user_id: string }>(
+  const userId = queryAll<{ user_id: number }>(
     db,
     `SELECT tm.user_id FROM attendance_records r
        JOIN team_members tm ON tm.id = r.member_id JOIN teams t ON t.id = r.team_id
@@ -791,30 +794,51 @@ test('반기 쓰기는 반기 이름을 대상으로 감사 기록에 남는다'
   assert.deepEqual(JSON.parse(last.target_ids), ['27-1']);
 });
 
+test('ATT-19: 명단 추가는 넣은 회원 이름을 감사 기록에 남긴다', async () => {
+  const { db, call, create } = await setup();
+  const created = create();
+  const members = queryAll<{ id: number; name: string }>(
+    db,
+    'SELECT id, name FROM member ORDER BY id LIMIT 2',
+  );
+  const lastDetail = () =>
+    JSON.parse(
+      queryAll<{ detail: string }>(db, 'SELECT detail FROM audit_log ORDER BY id DESC LIMIT 1')[0]
+        .detail,
+    );
+  const enroll = (rows: typeof members) =>
+    call('POST', `${BASE}/seasons/${created.id}/enrollments`, {
+      enrollments: rows.map(({ id }) => ({ member_id: id, season_role: 'ADV' })),
+    });
+
+  enroll(members.slice(0, 1));
+  assert.equal(JSON.stringify(lastDetail()).includes(members[0].name), true);
+});
+
 test('ATT-21: 스터디 그룹 소속만으로는 구분 변경을 막지 않고, ADV 팀 소속을 ADV가 아닌 구분으로 바꾸면 409다', async () => {
   const { db, call, data, enrollmentsOf } = await setup();
-  const teamOf = (groupType: string) =>
-    queryAll<{ id: string }>(
-      db,
-      'SELECT id FROM teams WHERE semester_cohort = 27 AND group_type = ? LIMIT 1',
-      [groupType],
-    )[0]?.id;
-  const studyTeam = teamOf('STUDY');
-  const advTeam = teamOf('ADV');
-  assert.ok(studyTeam && advTeam);
+  const studyId = queryAll<{ id: number }>(
+    db,
+    "SELECT id FROM activity_group WHERE activity_season_id = 27 AND group_type = 'STUDY' LIMIT 1",
+  )[0]?.id;
+  const advTeam = queryAll<{ id: string }>(
+    db,
+    "SELECT id FROM teams WHERE semester_cohort = 27 AND group_type = 'ADV' LIMIT 1",
+  )[0]?.id;
+  assert.ok(studyId && advTeam);
   // 출결 기록이 없는 BASE 회원 둘.
   const [studyOnly, inAdv] = enrollmentsOf(27).filter(
     (row) => row.season_role === 'BASE' && !row.has_attendance,
   );
   assert.ok(studyOnly && inAdv);
-  const join = (teamId: string, userId: string) =>
-    db.run('INSERT INTO team_members (id, team_id, user_id) VALUES (?, ?, ?)', [
-      `tm_test_${userId}`,
-      teamId,
-      userId,
-    ]);
-  join(studyTeam, studyOnly.member_id);
-  join(advTeam, inAdv.member_id);
+  db.run('INSERT INTO group_membership (group_id, enrollment_id) VALUES (?, ?)', [
+    studyId,
+    studyOnly.enrollment_id,
+  ]);
+  db.run("INSERT INTO team_members (id, team_id, user_id) VALUES ('tm_test', ?, ?)", [
+    advTeam,
+    inAdv.member_id,
+  ]);
 
   data('PATCH', `${BASE}/enrollments/${studyOnly.enrollment_id}`, {
     version: studyOnly.version,
@@ -839,4 +863,18 @@ test('ATT-12: 점수 규칙 버전 목록은 만든 날짜 내림차순(최신 �
   );
   const createdAts = ruleSets.map((rule) => rule.created_at);
   assert.deepEqual(createdAts, [...createdAts].sort().reverse());
+});
+
+test('ATT-83: 스터디가 있는 진행 예정 반기를 지우면 그룹, 구성원, 그룹장도 함께 지운다', async () => {
+  const { db, data } = await setup(devSeedSql);
+  const countOf = (table: string) =>
+    queryAll<{ n: number }>(db, `SELECT COUNT(*) AS n FROM ${table} WHERE group_id IN (10, 11)`)[0]
+      .n;
+  assert.equal(countOf('group_membership') > 0 && countOf('admin_group_leader') === 2, true);
+
+  data('DELETE', `${BASE}/seasons/28`);
+
+  assert.equal(countOf('group_membership') + countOf('admin_group_leader'), 0);
+  assert.deepEqual(queryAll(db, 'SELECT id FROM activity_group WHERE activity_season_id = 28'), []);
+  assert.deepEqual(queryAll(db, 'PRAGMA foreign_key_check'), []);
 });

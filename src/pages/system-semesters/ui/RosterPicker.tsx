@@ -19,11 +19,11 @@ import { rosterCandidates, withCheckedRange } from '../model/roster';
 
 interface RosterPickerProps {
   /** 이미 명단에 있는 사람. 후보에서 뺀다. */
-  inRosterIds: ReadonlySet<string>;
+  inRosterIds: ReadonlySet<number>;
   /** 저장하는 중. 그동안 추가를 막는다. */
   isSaving: boolean;
   /** 체크한 사람들을 명단에 한 번에 저장한다. 실패하면 걸린 회원 id를 준다. */
-  onAdd: (members: MemberSummary[]) => Promise<{ isSaved: boolean; failedIds: string[] }>;
+  onAdd: (members: MemberSummary[]) => Promise<{ isSaved: boolean; failedIds: number[] }>;
   /** 추가 버튼을 그릴 자리(탭 줄 오른쪽, 명단 탭의 편집 버튼 자리). */
   actionSlot: HTMLElement | null;
 }
@@ -52,9 +52,9 @@ export function RosterPicker({ inRosterIds, isSaving, onAdd, actionSlot }: Roste
   const members = error ? null : data;
   const [query, setQuery] = useState('');
   const [isPicking, setIsPicking] = useState(false);
-  const [checkedIds, setCheckedIds] = useState<ReadonlySet<string>>(new Set());
+  const [checkedIds, setCheckedIds] = useState<ReadonlySet<number>>(new Set());
   /** 마지막 저장에서 등록을 거부당한 사람(ATT-19 data.member_ids). 이름을 빨갛게 보인다. */
-  const [failedIds, setFailedIds] = useState<ReadonlySet<string>>(new Set());
+  const [failedIds, setFailedIds] = useState<ReadonlySet<number>>(new Set());
   const resize = useColumnResize({
     columnIds: COLUMN_IDS,
     storageKey: 'boaz_table_columns:roster-picker',

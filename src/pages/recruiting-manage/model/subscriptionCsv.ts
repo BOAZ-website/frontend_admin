@@ -1,5 +1,5 @@
 import type { Subscription } from '@/entities/recruitment/model/types';
-import { escapeCsvCell } from '@/shared/lib/csv';
+import { buildCsv } from '@/shared/lib/csv';
 
 export function buildSubscriptionCsv(subscriptions: readonly Subscription[]): string {
   if (subscriptions.length === 0) return '';
@@ -7,7 +7,7 @@ export function buildSubscriptionCsv(subscriptions: readonly Subscription[]): st
     ['이메일', '신청 일시'],
     ...subscriptions.map((item) => [item.email, item.created_at.replace('T', ' ')]),
   ];
-  return '\uFEFF' + rows.map((row) => row.map(escapeCsvCell).join(',') + '\n').join('');
+  return buildCsv(rows);
 }
 
 export function subscriptionCsvFilename(now = new Date()): string {

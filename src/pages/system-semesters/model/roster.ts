@@ -10,7 +10,7 @@ export interface RosterCandidateFilter {
 /** 명단에 더할 수 있는 동아리원: 탈동하지 않았고 명단에 없으며 기수·이름 조건에 맞는 사람. 큰 기수부터 이름순. */
 export function rosterCandidates(
   members: readonly MemberSummary[],
-  inRosterIds: ReadonlySet<string>,
+  inRosterIds: ReadonlySet<number>,
   { term, query }: RosterCandidateFilter,
 ): MemberSummary[] {
   const keyword = query.trim();
@@ -30,11 +30,11 @@ export function rosterCandidates(
  * from 줄부터 누른 줄까지 모두 누른 줄의 새 상태로 맞춘다.
  */
 export function withCheckedRange(
-  checked: ReadonlySet<string>,
-  ids: readonly string[],
+  checked: ReadonlySet<number>,
+  ids: readonly number[],
   from: number | null,
   to: number,
-): Set<string> {
+): Set<number> {
   const isOn = !checked.has(ids[to]);
   const start = from === null ? to : Math.min(from, to);
   const end = from === null ? to : Math.max(from, to);

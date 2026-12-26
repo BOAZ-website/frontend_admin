@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -27,6 +26,7 @@ import {
   studyScoreSummary,
 } from '../src/shared/api/mock/routes/studyScoreRoutes';
 import { createDatabase } from '../src/shared/db/createDatabase';
+import { devSeedSql, schemaSql as schema, seedSql as seed } from './dbSql';
 
 // ───────── 판정 함수 ─────────
 
@@ -97,41 +97,38 @@ test('판정 점수: 개근 +3(이수 점수를 더하지 않음), 이수 +1, �
 
 // ───────── 라우트 ─────────
 
-const read = (file: string) => readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8');
-const schema = `${read('schema.sql')}\n${read('event-schema.sql')}`;
-const seed = `${read('seed.sql')}\n${read('event-seed.sql')}`;
-
 /** 26-1(종료)과 26-2(진행 중)에 시험용 스터디·회원·출결을 넣는다. */
 const fixture = `
-INSERT INTO users (id, name, term, track) VALUES
-  ('t_lead', '시험팀장', 26, 'ANALYSIS'), ('t_fail', '시험미이수', 26, 'ANALYSIS'),
-  ('t_mentor', '시험멘토', 25, 'ANALYSIS'), ('t_none', '시험미배정', 26, 'ANALYSIS'),
-  ('t_live', '시험진행', 27, 'ANALYSIS');
-INSERT INTO member_enrollment (member_id, activity_season_id, season_role) VALUES ('t_none', 26, 'BASE');
-INSERT INTO teams (id, group_type, cohort, semester_cohort, track, team_name, study_name, leader_id, period, kind, planned_sessions, created_at) VALUES
-  ('t_gen', 'STUDY', 26, 26, 'ANALYSIS', '시험 일반', '시험 일반', 't_lead', '방학', 'GENERAL', 10, '2026-01-01'),
-  ('t_men', 'STUDY', 26, 26, 'ANALYSIS', '시험 멘멘', '시험 멘멘', NULL, '방학', 'MENTORING', 7, '2026-01-01'),
-  ('t_live_gen', 'STUDY', 27, 27, 'ANALYSIS', '시험 진행', '시험 진행', NULL, '방학', 'GENERAL', 7, '2026-07-01');
-INSERT INTO team_members (id, team_id, user_id, sort_order, is_mentor) VALUES
-  ('tm_lead', 't_gen', 't_lead', 0, 0), ('tm_fail', 't_gen', 't_fail', 1, 0),
-  ('tm_mentor', 't_men', 't_mentor', 0, 1), ('tm_live', 't_live_gen', 't_live', 0, 0);
+INSERT INTO member (id, name, term, track) VALUES
+  (9101, '시험팀장', 26, 'ANALYSIS'), (9102, '시험미이수', 26, 'ANALYSIS'),
+  (9103, '시험멘토', 25, 'ANALYSIS'), (9104, '시험미배정', 26, 'ANALYSIS'),
+  (9105, '시험진행', 27, 'ANALYSIS');
+INSERT INTO member_enrollment (id, member_id, activity_season_id, season_role) VALUES
+  (9101, 9101, 26, 'BASE'), (9102, 9102, 26, 'BASE'), (9103, 9103, 26, 'ADV'), (9104, 9104, 26, 'BASE'),
+  (9105, 9105, 27, 'BASE');
+INSERT INTO activity_group (id, activity_season_id, season_period_id, group_type, study_kind, name, track, planned_sessions) VALUES
+  (901, 26, 1, 'STUDY', 'GENERAL', '시험 일반', NULL, 10),
+  (902, 26, 1, 'STUDY', 'MENMEN', '시험 멘멘', 'ANALYSIS', 7),
+  (903, 27, 11, 'STUDY', 'GENERAL', '시험 진행', NULL, 7);
+INSERT INTO group_membership (group_id, enrollment_id) VALUES (901, 9101), (901, 9102), (902, 9103), (903, 9105);
+INSERT INTO admin_group_leader (group_id, enrollment_id, activity_season_id) VALUES (901, 9101, 26);
 WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 8)
-INSERT INTO attendance_sessions (team_id, week_id) SELECT 't_gen', 'w' || i FROM n;
-WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 7)
-INSERT INTO attendance_sessions (team_id, week_id) SELECT 't_men', 'w' || i FROM n;
-INSERT INTO attendance_sessions (team_id, week_id) VALUES ('t_live_gen', 'w5');
--- 팀장: 8회 중 7회 출석(계획 10회의 70%), 미이수: 6회 출석
-WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 8)
-INSERT INTO attendance_records (team_id, week_id, member_id, status)
-SELECT 't_gen', 'w' || i, 'tm_lead', CASE WHEN i <= 7 THEN 'present' ELSE 'absent' END FROM n
-UNION ALL
-SELECT 't_gen', 'w' || i, 'tm_fail', CASE WHEN i <= 6 THEN 'present' ELSE 'absent' END FROM n;
--- 멘토: 멘멘 7회 모두 출석, 친바 3회 출석
-WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 7)
-INSERT INTO attendance_records (team_id, week_id, member_id, sub_type, status)
-SELECT 't_men', 'w' || i, 'tm_mentor', '멘멘', 'present' FROM n
-UNION ALL
-SELECT 't_men', 'w' || i, 'tm_mentor', '친바', CASE WHEN i <= 3 THEN 'present' ELSE 'absent' END FROM n;
+INSERT INTO study_round (group_id, round_no, held_on)
+SELECT g.id, n.i, date(p.start_date, '+' || ((n.i - 1) * 7) || ' days')
+  FROM n JOIN activity_group g ON (g.id = 901) OR (g.id = 902 AND n.i <= 7)
+  JOIN season_period p ON p.id = g.season_period_id;
+INSERT INTO attendance_session (activity_season_id, activity_type, study_round_id, study_row)
+SELECT 26, 'STUDY', id, 'GENERAL' FROM study_round WHERE group_id = 901
+UNION ALL SELECT 26, 'STUDY', id, 'MENMEN' FROM study_round WHERE group_id = 902
+UNION ALL SELECT 26, 'STUDY', id, 'CHINBA' FROM study_round WHERE group_id = 902;
+-- 팀장(9101): 8회 중 7회 출석(계획 10회의 70%), 미이수(9102): 6회 출석. 멘토(9103): 멘멘 7회 모두 출석, 친바 3회 출석
+INSERT INTO attendance_record (session_id, enrollment_id, status, source)
+SELECT s.id, m.enrollment_id,
+       CASE WHEN r.round_no <= CASE WHEN m.enrollment_id = 9101 THEN 7 WHEN m.enrollment_id = 9102 THEN 6
+                                    WHEN s.study_row = 'CHINBA' THEN 3 ELSE 7 END
+            THEN 'PRESENT' ELSE 'ABSENT_STUDY' END, 'DIRECT'
+  FROM attendance_session s JOIN study_round r ON r.id = s.study_round_id
+  JOIN group_membership m ON m.group_id = r.group_id WHERE r.group_id IN (901, 902);
 `;
 
 async function dispatch(path: string, extraSql = ''): Promise<StudyScoreSummaryResponse> {
@@ -151,8 +148,8 @@ test('종료 반기 기간별 표: 팀장은 이수 +1과 팀장 +1, 미이수�
     '/api/v1/attendance/study-scores?semester=26-1&period=방학',
   );
   assert.equal(isFinal, true);
-  const lead = rows.find((row) => row.userId === 't_lead');
-  const fail = rows.find((row) => row.userId === 't_fail');
+  const lead = rows.find((row) => row.userId === 9101);
+  const fail = rows.find((row) => row.userId === 9102);
   assert.deepEqual(
     lead?.studyGroups.map((g) => [g.studyResult, g.points, g.leaderBonus, g.absentCount]),
     [['COMPLETE', 1, 1, 3]],
@@ -165,7 +162,7 @@ test('종료 반기 기간별 표: 팀장은 이수 +1과 팀장 +1, 미이수�
 
 test('멘멘은 개근 +3에 친바 출석 1건당 0.5점을 더하고 멘토 여부를 준다', async () => {
   const { rows } = await dispatch('/api/v1/attendance/study-scores?semester=26-1&period=방학');
-  const group = rows.find((row) => row.userId === 't_mentor')?.studyGroups[0];
+  const group = rows.find((row) => row.userId === 9103)?.studyGroups[0];
   assert.equal(group?.study_kind, 'MENMEN');
   assert.equal(group?.studyResult, 'PERFECT');
   assert.equal(group?.chinbaPresentCount, 3);
@@ -176,14 +173,14 @@ test('멘멘은 개근 +3에 친바 출석 1건당 0.5점을 더하고 멘토 �
 
 test('계획 회차보다 진행 회차가 적으면 남은 회차는 null(진행 안 함)이다', async () => {
   const { rows } = await dispatch('/api/v1/attendance/study-scores?semester=26-1&period=방학');
-  const rounds = rows.find((row) => row.userId === 't_lead')?.studyGroups[0]?.rounds;
+  const rounds = rows.find((row) => row.userId === 9101)?.studyGroups[0]?.rounds;
   assert.equal(rounds?.length, 10);
   assert.deepEqual(rounds?.slice(7), ['absent', null, null]);
 });
 
 test('소속 스터디가 없는 반기 명단 회원은 미배정 0점이고 감점이 없다', async () => {
   const { rows } = await dispatch('/api/v1/attendance/study-scores?semester=26-1&period=방학');
-  const none = rows.find((row) => row.userId === 't_none');
+  const none = rows.find((row) => row.userId === 9104);
   assert.equal(none?.studyStatus, 'NOT_ASSIGNED');
   assert.equal(none?.totalScore, 0);
 });
@@ -200,7 +197,7 @@ test('진행 중 반기에서 진행한 회차가 없으면 판정 전이고 점
     KEEP_26_2_RUNNING,
   );
   assert.equal(isFinal, false);
-  const live = rows.find((row) => row.userId === 't_live');
+  const live = rows.find((row) => row.userId === 9105);
   assert.equal(live?.studyGroups[0]?.studyResult, 'NOT_EVALUATED');
   assert.equal(live?.studyGroups[0]?.points, null);
   assert.equal(live?.noneCompletedPenalty, 0);
@@ -213,7 +210,7 @@ test('반기가 진행 중이어도 스터디 운영 기간이 끝나면 판정�
     "UPDATE activity_season SET semester_study_start_on = '2000-01-01' WHERE id = 27;",
   );
   assert.equal(isFinal, false);
-  const group = rows.find((row) => row.userId === 't_live')?.studyGroups[0];
+  const group = rows.find((row) => row.userId === 9105)?.studyGroups[0];
   assert.equal(group?.studyResult, 'FAIL');
   assert.equal(group?.points, 0);
   assert.equal(group?.failPenalty, -5);
@@ -223,7 +220,7 @@ test('반기가 진행 중이어도 스터디 운영 기간이 끝나면 판정�
 test('개발 시드의 26-1 스터디 예시를 운영 기준으로 계산한다', async () => {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schema, seed);
-  db.run(read('seed-dev.sql'));
+  db.run(devSeedSql);
   const { rows } = createRouter(studyScoreRoutes).dispatch(
     db,
     'GET',
@@ -241,7 +238,7 @@ test('개발 시드의 26-1 스터디 예시를 운영 기준으로 계산한다
 test('팀별 점수 API의 스터디 점수는 점수 현황의 같은 스터디 점수와 같다', async () => {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schema, seed);
-  db.run(read('seed-dev.sql'));
+  db.run(devSeedSql);
   const summary = createRouter(studyScoreRoutes).dispatch(
     db,
     'GET',
@@ -285,12 +282,12 @@ test('방학 감점은 반기 합계에만 한 번 반영하고, 유효한 방�
   const semester = resolveSemester(db, '26-1');
   const rule = getActiveRule(listScoreRules(db));
   assert.ok(rule);
-  const penalty = (userId: string, period?: '방학' | '학기') =>
+  const penalty = (userId: number, period?: '방학' | '학기') =>
     studyScoreSummary(db, semester, rule, period).rows.find((row) => row.userId === userId)
       ?.noneCompletedPenalty;
   // 유일한 방학 스터디를 미이수: 스터디 -5만 받고 방학 감점은 없다(엑셀: 합계 -5)
-  assert.equal(penalty('t_fail'), 0);
+  assert.equal(penalty(9102), 0);
   // 방학 스터디가 하나도 없음: 반기 합계에서 -5, 기간별 표에서는 0
-  assert.equal(penalty('t_none'), -5);
-  assert.equal(penalty('t_none', '방학'), 0);
+  assert.equal(penalty(9104), -5);
+  assert.equal(penalty(9104, '방학'), 0);
 });

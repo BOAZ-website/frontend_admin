@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import initSqlJs from 'sql.js';
@@ -17,9 +16,7 @@ import {
 } from '../src/entities/study-team/model/db';
 import type { UserProfile } from '../src/entities/user/model/types';
 import { createDatabase } from '../src/shared/db/createDatabase';
-
-const schema = readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8');
-const seed = readFileSync(new URL('../db/seed.sql', import.meta.url), 'utf8');
+import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 async function freshDb() {
   const SQL = await initSqlJs();
@@ -27,9 +24,9 @@ async function freshDb() {
 }
 
 const users: UserProfile[] = [
-  { id: 'a', name: '가', term: 26, track: 'ANALYSIS' },
-  { id: 'b', name: '나', term: 27, track: 'ANALYSIS' },
-  { id: 'c', name: '다', term: 27, track: 'ANALYSIS' },
+  { id: 9101, name: '가', term: 26, track: 'ANALYSIS' },
+  { id: 9102, name: '나', term: 27, track: 'ANALYSIS' },
+  { id: 9103, name: '다', term: 27, track: 'ANALYSIS' },
 ];
 
 test('BASE 트랙 id는 기수와 트랙으로 정해진다', () => {
@@ -116,7 +113,7 @@ test('출결 생성: 이미 트랙원인 회원은 건너뛰고 기존 출결 �
   const db = await freshDb();
   const before = loadTeamState(db);
   const existing = before.members['base_27_analysis'][0];
-  const existingUserId = existing.id.replace('base_27_analysis_', '');
+  const existingUserId = existing.userId!;
   const result = createBaseAttendanceRecords(
     {
       cohort: 27,
