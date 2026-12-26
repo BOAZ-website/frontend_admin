@@ -148,6 +148,10 @@ export function parseRosterText(
 
   const headerLabels = new Set(Object.values(headerMap).map((label) => label.toLowerCase()));
   const eventCols = event.customFields || [];
+  // 본인 번호 열은 하나만 고른다. "비상연락처" 같은 다른 번호 열은 본인 번호로 읽지 않는다.
+  const phoneLabels = Object.values(headerMap).filter(isPhoneLabel);
+  const ownPhoneLabel =
+    ['전화번호', '연락처'].find((label) => phoneLabels.includes(label)) ?? phoneLabels[0];
 
   for (const { line, tokens, blanks } of records.slice(hasHeader ? 1 : 0)) {
     if (!tokens[0]) {
@@ -172,7 +176,7 @@ export function parseRosterText(
       }
       const colHeader = headerMap[idx] || (eventCols[idx] ? eventCols[idx].label : `col_${idx}`);
       // 하이픈만 있는 전화번호는 아래에서 오류로 알리므로 빈 값으로 넘기지 않는다.
-      if (blanks.has(idx) && !isPhoneLabel(colHeader)) {
+      if (blanks.has(idx) && !isPhoneLabel(colHeader) && colHeader !== '이름') {
         return;
       }
 
@@ -225,8 +229,7 @@ export function parseRosterText(
       } else if (colHeader.includes('메일') || colHeader.toLowerCase().includes('email')) {
         email = val;
       } else if (isPhoneColumn) {
-        // '전화번호' 열이 있으면 "비상연락처" 같은 다른 번호는 본인 번호로 읽지 않는다.
-        if (colHeader === '전화번호' || !headerLabels.has('전화번호')) phone = answer;
+        if (!ownPhoneLabel || colHeader === ownPhoneLabel) phone = answer;
       } else if (colHeader.includes('구분') || colHeader.includes('타입')) {
         isExt = val.includes('외') || val.toLowerCase().includes('ext');
       }

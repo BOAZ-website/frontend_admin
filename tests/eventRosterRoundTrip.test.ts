@@ -149,7 +149,7 @@ test('빈 값 표시 `-`는 빈 값으로, 사용자가 적은 글자 `-`는 그
   assert.equal(buildEventRosterCsv(target, again), csv);
 });
 
-test("'전화번호' 열이 있으면 다른 전화번호 열이 본인 번호를 덮어쓰지 않는다", () => {
+test('다른 전화번호 열이 본인 번호를 덮어쓰지 않는다', () => {
   const phoneOf = (csv: string) => parseRosterText(csv, event).rows[0].phone;
   assert.equal(
     phoneOf('이름,전화번호,비상연락처\n홍길동,010-1111-1111,010-2222-2222'),
@@ -157,4 +157,10 @@ test("'전화번호' 열이 있으면 다른 전화번호 열이 본인 번호�
   );
   assert.equal(phoneOf('이름,전화번호,비상연락처\n홍길동,,010-2222-2222'), '');
   assert.equal(phoneOf('이름,연락처\n홍길동,010-2222-2222'), '01022222222');
+  assert.equal(phoneOf('이름,비상연락처,연락처\n홍길동,010-2222-2222,'), '');
+  // 정확한 이름이 없으면 맨 앞의 전화번호 열을 본인 번호로 읽는다.
+  assert.equal(
+    phoneOf('이름,휴대폰 번호,보호자 연락처\n홍길동,010-1111-1111,010-2222-2222'),
+    '01011111111',
+  );
 });
