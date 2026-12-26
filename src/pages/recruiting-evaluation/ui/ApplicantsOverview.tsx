@@ -2,10 +2,12 @@ import { useState } from 'react';
 
 import { TRACK_IMAGE } from '@/entities/user/model/trackImage';
 import { dateTimeTextOf } from '@/shared/lib/date';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { FilterDropdown, type FilterDropdownOption } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { ResizableTh } from '@/shared/ui/table/ResizableTh';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 
@@ -29,7 +31,6 @@ import { useVisibleTracks } from '../model/useVisibleTracks';
 import { ApplicantDetailModal } from './ApplicantDetailModal';
 import { ValueText } from './ValueText';
 import { centerRowOnKeyboardFocus, openRowOnKey } from './rowKeyboard';
-import { ListLoadError } from './ListLoadError';
 
 interface ApplicantsOverviewProps {
   fetchApplicants: () => Promise<ApplicantEvaluationDto[]>;
@@ -102,7 +103,14 @@ export function ApplicantsOverview({
   };
 
   if (list.error) {
-    return <ListLoadError isRetrying={list.isLoading} onRetry={list.reload} />;
+    return (
+      <LoadFailureNotice
+        failure={toLoadFailure(list.error)}
+        onRetry={list.reload}
+        isRetrying={list.isLoading}
+        title="지원자 목록을 불러오지 못했습니다."
+      />
+    );
   }
 
   return (
