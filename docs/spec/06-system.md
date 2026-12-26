@@ -167,7 +167,7 @@
 | `PERMISSION_MANAGE_READ` | `ADMIN_PERMISSION_READ`. 기본값은 같음 | 실제 API를 연동할 때 이 저장소의 이름을 백엔드에 맞춘다 |
 | `PERMISSION_MANAGE_WRITE` | 없음 | 아직 화면에서 쓰지 않는다. 쓰는 기준을 백엔드와 정한다(§3.5.3) |
 | `CONTENT_READ` | 없음 | `SYS-A-6`에서 정한다 |
-| `ATTENDANCE_ROSTER_READ` | 없음. 명단 조회는 `ATTENDANCE_ROSTER_WRITE`나 출결 조회 권한 중 하나로 허용 | 실제 API를 연동할 때 백엔드 방식에 맞춘다 |
+| `ATTENDANCE_ROSTER_READ` | 없음. 명단 조회는 `ATTENDANCE_ROSTER_WRITE`나 출결 조회 권한 중 하나로 허용. 그래서 출결 조회 권한이 없는 서비스운영팀은 백엔드에서 명단을 조회할 수 없음 | 실제 API를 연동할 때 백엔드 방식에 맞춘다 |
 
 - `ATTENDANCE_ROSTER_WRITE`의 기본값은 백엔드에 맞춰 서비스운영팀장과 운영지원팀만 `O`로 고쳤다(2026-12-27 결정). 이전 값은 2026-11-05 매트릭스를 따른 것이었다.
 
@@ -195,7 +195,7 @@
 | `ADMIN_ACCOUNT_WRITE` | 타 계정 정보 수정 / 비밀번호 변경 | O X X X X X X | 권한 관리 표의 비밀번호 재설정, HOST 계정 화면의 운영진 계정 재설정. 마지막 보유자와 본인에게서는 회수할 수 없음 | 같은 두 경로(다른 계정) | 같음. 기본값 같음 |
 | `ADMIN_ACCOUNT_CREATE_DELETE` | 운영진 계정 생성 / 삭제 | O X X X X X X | 권한 관리 "+ 계정" 버튼, 삭제 버튼 | `POST /api/v1/admin/accounts`, `DELETE /api/v1/admin/accounts/:id`, `GET /api/v1/admin/members/options` | `POST /accounts`(ADMIN-02), `DELETE /accounts/{id}`(ADMIN-05), `GET /members/options`(MEM-05)에 같은 권한 |
 | `ADMIN_PERMISSION_WRITE` | 운영진 계정 권한 부여(커스텀) | O X X X X X X | 권한 창의 저장. 마지막 보유자와 본인에게서는 회수할 수 없음 | `PUT /api/v1/admin/accounts/:id/permissions` | 권한 이름과 기본값은 있음. 권한 저장 API는 없음 |
-| `PERMISSION_MANAGE_READ` | 권한 관리 조회 | O O O O O X X | 아직 판단에 쓰지 않음(카탈로그에만 있음) | 없음 | 없음 |
+| `PERMISSION_MANAGE_READ` | 권한 관리 조회 | O O O O O X X | 아직 판단에 쓰지 않음(카탈로그에만 있음) | 없음 | 이름은 `ADMIN_PERMISSION_READ`. 기본값 같음 |
 | `PERMISSION_MANAGE_WRITE` | 권한 관리 CUD | O X X O X X X | 아직 판단에 쓰지 않음(카탈로그에만 있음) | 없음 | 없음 |
 | `HOST_ACCOUNT_READ` | HOST 계정 발급 조회 | O O O X O X X | 그룹 계정 관리 화면 | `GET /api/v1/hosts` | 권한 이름과 기본값은 있음. HOST 계정 API는 없음 |
 | `HOST_ACCOUNT_WRITE` | HOST 계정 발급 CUD | O X X X O X X | 그룹 계정 관리 화면의 HOST 계정 비밀번호 재설정(`passwordResetBlock.ts`). 발급 버튼은 아직 막지 않음(SYS-GATE) | `POST /api/v1/hosts`, `PATCH /api/v1/admin/accounts/:id/password`(HOST 계정 대상) | 권한 이름과 기본값은 있음. 비밀번호 변경(ADMIN-06)은 이 권한을 받지 않음 |
@@ -221,7 +221,7 @@ API는 하나다: `PATCH /api/v1/admin/accounts/{id}/password`(ADMIN-06). 경로
 | 현재 비밀번호가 틀렸을 때 400 `INVALID_CURRENT_PASSWORD` | 백엔드 dev는 아직 401(`ErrorCode.INVALID_CURRENT_PASSWORD`, 2026-12-01 확인). 실제 API에 연결하면 화면이 토큰 갱신을 시도해 오류 안내 대신 로그아웃될 수 있음 | 명세(400)대로 두고 백엔드에 맞춤 요청. 2026-12-01 기준 backend 이슈 없음(BOAZ-website/backend#232의 ADMIN-06 항목은 HOST 재설정만 다룸) |
 | HOST 계정 API(`GET`·`POST /api/v1/hosts`) | 그룹 계정 관리 화면은 임시 API로만 동작 | 백엔드 HOST 계정 작업 때 |
 | 권한 관리 API(권한 카탈로그 `GET /api/v1/admin/permissions`, 계정별 권한 저장 `PUT /api/v1/admin/accounts/{id}/permissions`, 계정 보유자 목록 `GET /api/v1/admin/account-holders`) | 권한 창은 임시 API로만 동작 | SYS-PERM 실제 API 연동 때 |
-| `PERMISSION_MANAGE_READ`·`PERMISSION_MANAGE_WRITE` 권한 | 권한 표의 "권한 관리 조회·CUD" 행을 서버가 검사하지 않음 | 프론트도 아직 판단에 쓰지 않음. 쓰는 기준을 백엔드와 정함 |
+| `PERMISSION_MANAGE_WRITE` 권한 | 권한 표의 "권한 관리 CUD" 행을 서버가 검사하지 않음 | 프론트도 아직 판단에 쓰지 않음. 쓰는 기준을 백엔드와 정함 |
 | ADMIN-07(`/accounts/me`) 응답의 등급(`role`)·아이디(`username`) | 내 계정 창이 보여 주는 값이 응답에 없음 | 백엔드에 추가 요청 |
 | HOST의 본인 계정 조회 제한 | 권한 표는 HOST의 본인 계정 정보 조회를 X로 두지만 ADMIN-07은 권한 없이 누구나 조회 | 화면에서만 숨김. 백엔드와 맞출지 확인 |
 
