@@ -56,8 +56,6 @@ test('따옴표 안의 줄바꿈, 쉼표, 탭, 따옴표는 한 칸으로 읽는
     ['두\t줄', memo, '01012345678', '01012345678'],
     ['다음', undefined, '01033334444', '01033334444'],
   ];
-  // 비고가 없는 칸은 빈 값 표시 `-`로 나가 그대로 읽힌다.
-  expected[1][1] = '-';
   assert.deepEqual(reread(csv), expected);
   // 스프레드시트에서 CRLF로 다시 저장하고 마지막 줄바꿈이 없어도 같다.
   assert.deepEqual(reread(csv.trimEnd().replace(/\n/g, '\r\n')), expected);
@@ -65,7 +63,7 @@ test('따옴표 안의 줄바꿈, 쉼표, 탭, 따옴표는 한 칸으로 읽는
 
 test('전화번호가 빈 줄은 순번 열의 값을 전화번호로 읽지 않는다', () => {
   const csv = buildEventRosterCsv(event, [attendee({ name: '빈번호' })]);
-  assert.deepEqual(reread(csv), [['빈번호', '-', '', undefined]]);
+  assert.deepEqual(reread(csv), [['빈번호', undefined, '', undefined]]);
 });
 
 test('파일에 제 열이 있는 필드는 이름이 비슷한 다른 열의 값으로 채우지 않는다', () => {
@@ -128,4 +126,35 @@ test("'이름' 열이 있으면 '팀 이름' 같은 다른 열이 이름을 덮�
   assert.equal(rows[0].customAnswers['팀 이름'], 'A팀');
   // '이름' 열이 없으면 '참가자 이름'처럼 이름이 든 열을 이름으로 읽는다.
   assert.equal(parseRosterText('번호,참가자 이름\n1,김철수', event).rows[0].name, '김철수');
+});
+
+test('빈 값 표시 `-`는 빈 값으로, 사용자가 적은 글자 `-`는 그대로 읽고, 다시 내보내도 같다', () => {
+  const target = {
+    ...event,
+    customFields: [{ id: 'f1', label: '메모', type: 'TEXT', isRequired: false, target: 'ALL' }],
+  } as unknown as AttendanceEvent;
+  const csv = buildEventRosterCsv(target, [
+    attendee({ name: '빈칸' }),
+    attendee({ id: 'b', name: '하이픈', memo: '-', customAnswers: { 메모: '-' } }),
+  ]);
+  const { rows } = parseRosterText(csv, target);
+  assert.deepEqual(
+    rows.map((row) => [row.memo, row.customAnswers['메모']]),
+    [
+      [undefined, undefined],
+      ['-', '-'],
+    ],
+  );
+  const again = rows.map((row, idx) => attendee({ ...row, id: `r${idx}` }));
+  assert.equal(buildEventRosterCsv(target, again), csv);
+});
+
+test("'전화번호' 열이 있으면 다른 전화번호 열이 본인 번호를 덮어쓰지 않는다", () => {
+  const phoneOf = (csv: string) => parseRosterText(csv, event).rows[0].phone;
+  assert.equal(
+    phoneOf('이름,전화번호,비상연락처\n홍길동,010-1111-1111,010-2222-2222'),
+    '01011111111',
+  );
+  assert.equal(phoneOf('이름,전화번호,비상연락처\n홍길동,,010-2222-2222'), '');
+  assert.equal(phoneOf('이름,연락처\n홍길동,010-2222-2222'), '01022222222');
 });

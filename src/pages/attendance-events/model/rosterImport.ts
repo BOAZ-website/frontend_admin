@@ -4,7 +4,7 @@
  */
 
 import type { AttendanceEvent, AttendStatus } from '@/entities/event/model/types';
-import { unguardCsvText } from '@/shared/lib/csv';
+import { BLANK_CELL, unguardCsvText } from '@/shared/lib/csv';
 import { validatePhone } from '@/shared/lib/inputFormat';
 
 import { MEMO_LABELS } from './eventFormat';
@@ -46,6 +46,7 @@ const QUOTED_FIELD = /(^|[,\t]) *"(?:[^"]|"")*"/gm;
  * 따옴표로 감싼 칸의 구분자와 줄바꿈은 나누지 않고 `""`는 따옴표 하나로 읽으며, 빈 줄은 뺀다.
  * 따옴표가 닫히지 않았거나, 여러 줄에 걸친 칸이 닫힌 뒤에 글자가 이어지면 그 줄부터 읽지 않고 `brokenLine`에 알린다.
  * `line`, `brokenLine`은 파일에서 1부터 센 줄 번호다.
+ * `blanks`는 빈 값 표시 `-`가 적힌 칸의 순번이다. 사용자가 적은 글자 `-`는 `'-`로 나가므로 `'`를 지우기 전에 가린다.
  */
 function readRosterRecords(text: string) {
   const source = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
@@ -55,21 +56,24 @@ function readRosterRecords(text: string) {
     .find((line) => line.trim());
   const delimiter = firstLine?.includes('\t') ? '\t' : ',';
 
-  const records: { line: number; tokens: string[] }[] = [];
+  const records: { line: number; tokens: string[]; blanks: Set<number> }[] = [];
   let tokens: string[] = [];
+  let blanks = new Set<number>();
   let field = '';
   let inQuotes = false;
   let line = 1;
   let recordLine = 1;
   let quoteLine = 1;
   const endField = () => {
+    if (field.trim() === BLANK_CELL.plain) blanks.add(tokens.length);
     tokens.push(unguardCsvText(field).trim());
     field = '';
   };
   const endRecord = () => {
     endField();
-    if (tokens.some(Boolean)) records.push({ line: recordLine, tokens });
+    if (tokens.some(Boolean)) records.push({ line: recordLine, tokens, blanks });
     tokens = [];
+    blanks = new Set();
   };
 
   for (let i = 0; i < source.length; i += 1) {
@@ -145,7 +149,7 @@ export function parseRosterText(
   const headerLabels = new Set(Object.values(headerMap).map((label) => label.toLowerCase()));
   const eventCols = event.customFields || [];
 
-  for (const { line, tokens } of records.slice(hasHeader ? 1 : 0)) {
+  for (const { line, tokens, blanks } of records.slice(hasHeader ? 1 : 0)) {
     if (!tokens[0]) {
       continue;
     }
@@ -167,6 +171,10 @@ export function parseRosterText(
         return;
       }
       const colHeader = headerMap[idx] || (eventCols[idx] ? eventCols[idx].label : `col_${idx}`);
+      // 하이픈만 있는 전화번호는 아래에서 오류로 알리므로 빈 값으로 넘기지 않는다.
+      if (blanks.has(idx) && !isPhoneLabel(colHeader)) {
+        return;
+      }
 
       if (MEMO_LABELS.includes(colHeader)) {
         memoParts.push(val);
@@ -217,7 +225,8 @@ export function parseRosterText(
       } else if (colHeader.includes('메일') || colHeader.toLowerCase().includes('email')) {
         email = val;
       } else if (isPhoneColumn) {
-        phone = answer;
+        // '전화번호' 열이 있으면 "비상연락처" 같은 다른 번호는 본인 번호로 읽지 않는다.
+        if (colHeader === '전화번호' || !headerLabels.has('전화번호')) phone = answer;
       } else if (colHeader.includes('구분') || colHeader.includes('타입')) {
         isExt = val.includes('외') || val.toLowerCase().includes('ext');
       }
