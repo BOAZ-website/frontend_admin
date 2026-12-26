@@ -57,10 +57,15 @@ import { confirmLeave, DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
 import { formatApiError, toLoadFailure } from '@/shared/lib/formatApiError';
 import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
 import {
-  LOGIN_MARKER_KEY,
+  LOGIN_RECORD_KEY,
   TAB_LOGGED_OUT_KEY,
-  USERNAME_KEY,
-  ownsSavedLogin,
+  type LoginRecord,
+  clearSavedLogin,
+  migrateLegacyLogin,
+  newLoginId,
+  removeLegacyLogin,
+  parseLoginRecord,
+  serializeLoginRecord,
   shouldRestoreSession,
   shouldClearSessionOnRestoreError,
 } from './sessionRestore';
@@ -140,19 +145,22 @@ function userRoleOf(session: AuthSession): UserRole {
 }
 
 /**
- * 로그아웃 상태를 남긴다. 저장은 어느 것이든 실패할 수 있어 셋을 모두 시도하고,
+ * 로그아웃 상태를 남긴다. 저장은 어느 것이든 실패할 수 있어 탭 표식, 공용 기록 지우기(실패하면 로그아웃 값),
+ * 이전 버전 키 지우기(로그아웃 때만)를 각각 시도하고,
  * 새로고침 때 세션을 되살릴지는 shouldRestoreSession이 정한다(일부만 성공해도 되살리지 않는다).
- * restoringUsername을 주면(복구 포기) 공용 기록은 그 계정의 것일 때만 지운다. 이 탭의 표식은 항상 남긴다.
+ * restoring을 주면(복구 포기) 공용 기록은 그 로그인(아이디와 로그인 고유 값이 같음)의 것일 때만 지운다. 이 탭의 표식은 항상 남긴다.
  */
-function clearLoginState(restoringUsername?: string) {
+function clearLoginState(restoring?: LoginRecord | null) {
   writeStorage(TAB_LOGGED_OUT_KEY, 'true', 'session');
-  if (
-    restoringUsername !== undefined &&
-    !ownsSavedLogin(restoringUsername, readStorage(USERNAME_KEY))
-  )
-    return;
-  writeStorage(LOGIN_MARKER_KEY, 'false');
-  removeStorage(USERNAME_KEY);
+  clearSavedLogin(
+    {
+      read: () => readStorage(LOGIN_RECORD_KEY),
+      remove: () => removeStorage(LOGIN_RECORD_KEY),
+      write: (value) => writeStorage(LOGIN_RECORD_KEY, value),
+    },
+    restoring,
+  );
+  if (restoring === undefined) removeLegacyLogin({ remove: removeStorage });
 }
 
 export default function App() {
@@ -294,7 +302,7 @@ export default function App() {
     <p className="py-8 text-center text-xs text-slate-400">진행 중인 반기가 없습니다.</p>
   );
   // 개발 모드의 로그인 세션은 임시 API(DB의 admin)가 원본이다. 운영진 계정과 HOST 계정이 같은 표에 있다. 세션이 없으면 로그인 창만 보여 준다.
-  // 브라우저에는 아이디와 로그인 여부만 남긴다. 비밀번호는 저장하지 않는다.
+  // 브라우저에는 아이디와 로그인 고유 값만 남긴다(sessionRestore의 LoginRecord). 비밀번호는 저장하지 않는다.
   // 새로고침하면 임시 API는 저장한 아이디로, 실제 서버는 Refresh Token 쿠키로 세션을 되살린다.
   // 서버 주소가 없는 배포 빌드는 로그인할 수 없다.
   const [session, setSession] = useState<AuthSession | null>(null);
@@ -303,16 +311,18 @@ export default function App() {
   useEffect(() => {
     sessionRef.current = session;
   }, [session]);
-  const [returningUsername, setReturningUsername] = useState(() => {
-    const username = readStorage(USERNAME_KEY);
+  // 복구를 시작할 때 읽은 로그인 기록. 복구를 포기할 때 그 사이 다른 탭에서 다시 로그인한 기록을 지우지 않는 데 쓴다.
+  const [returningRecord, setReturningRecord] = useState(() => {
+    migrateLegacyLogin({ read: readStorage, remove: removeStorage, write: writeStorage });
+    const record = parseLoginRecord(readStorage(LOGIN_RECORD_KEY));
     return shouldRestoreSession({
-      loginMarker: readStorage(LOGIN_MARKER_KEY),
-      username,
+      record,
       tabLoggedOut: readStorage(TAB_LOGGED_OUT_KEY, 'session'),
     })
-      ? username
+      ? record
       : null;
   });
+  const returningUsername = returningRecord?.username ?? null;
   const [isRestoringSession, setIsRestoringSession] = useState(
     () => returningUsername !== null && (IS_DEV_ACCOUNTS_ENABLED || !shouldUseMockApi()),
   );
@@ -338,12 +348,12 @@ export default function App() {
     let isCancelled = false;
     // 되살리기로 정한 때(shouldRestoreSession)는 저장한 아이디가 있다. 못 읽으면 되살리지 않고 로그인 창으로 둔다.
     // 다시 시도할 때 저장소를 다시 읽지 않는다. 그 사이 다른 탭에서 로그인한 계정으로 바뀌지 않게 처음 아이디로 복구한다.
-    const savedUsername = returningUsername;
-    if (!savedUsername) {
+    const savedRecord = returningRecord;
+    if (!savedRecord) {
       setIsRestoringSession(false);
       return;
     }
-    restoreSession(savedUsername)
+    restoreSession(savedRecord.username)
       .then((restored) => {
         if (!isCancelled) setSession(restored);
       })
@@ -352,8 +362,8 @@ export default function App() {
         // 실제 서버의 쿠키 만료·권한 회수, 임시 API의 계정 거절만 로그인 기록을 정리한다.
         // 네트워크·시간 초과·5xx는 쿠키나 저장한 로그인 상태를 지우지 않고 재시도한다.
         if (shouldClearSessionOnRestoreError(error)) {
-          clearLoginState(savedUsername);
-          setReturningUsername(null);
+          clearLoginState(savedRecord);
+          setReturningRecord(null);
         } else {
           setRestoreError(error);
         }
@@ -381,7 +391,7 @@ export default function App() {
       // 임시 API 세션 정리에 실패해도 화면은 로그아웃한다.
     }
     setSession(null);
-    setReturningUsername(null);
+    setReturningRecord(null);
     try {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     } catch {
@@ -487,8 +497,10 @@ export default function App() {
     setSession(next);
     // 탭 표식을 못 지우면 재로그인 뒤 새로고침에서 복원되지 않고 다시 로그인한다. 안전한 쪽이라 의도한 동작이다.
     removeStorage(TAB_LOGGED_OUT_KEY, 'session');
-    writeStorage(LOGIN_MARKER_KEY, 'true');
-    writeStorage(USERNAME_KEY, next.username);
+    writeStorage(
+      LOGIN_RECORD_KEY,
+      serializeLoginRecord({ username: next.username, loginId: newLoginId() }),
+    );
     if (
       returningUsername === next.username ||
       (returningUsername === null && isActivePage(pageOfHash()))
@@ -628,8 +640,8 @@ export default function App() {
           secondaryAction={{
             label: '로그인 화면으로',
             onClick: () => {
-              clearLoginState(returningUsername ?? '');
-              setReturningUsername(null);
+              clearLoginState(returningRecord);
+              setReturningRecord(null);
               setRestoreError(null);
               setIsRestoringSession(false);
             },
