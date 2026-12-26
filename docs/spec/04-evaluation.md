@@ -159,7 +159,7 @@
 | PROM-02 | 승격 대상 선택 | 체크박스로 대상 선택, `승격 대상 전체 선택` 지원 |
 | PROM-03 | 정회원 승격 실행 | 선택한 인원을 BOAZ 정회원(`MEMBER`)으로 일괄 전환. **취소 기능 없음** — 실행 전 확인 모달로 방지 |
 | PROM-04 | 승격 현황 확인 | 합격자 수 / 승격 대기 / 승격 완료 인원 확인 |
-| PROM-05 | 실행 최소 기록 | §4.5 공용 감사 테이블에 INSERT. `target_type=USER`, `target_ids`는 **승격된 계정 ID 목록**, `detail`에 `applicationIds`와 `term`. 승격 트랜잭션 **안에서** 쓰고 기록이 실패하면 승격 자체를 롤백한다. 조회 화면은 두지 않는다 |
+| PROM-05 | 실행 최소 기록 | §4.5 공용 감사 테이블에 INSERT. `target_type=USER`, `target_ids`는 **승격된 회원 ID(`member.id`) 목록**, `detail`에 `applicationIds`와 `term`. 승격 트랜잭션 **안에서** 쓰고 기록이 실패하면 승격 자체를 롤백한다. 조회 화면은 두지 않는다 |
 
 
 **상단 요약 지표**
@@ -230,17 +230,17 @@
 | `actor` | 수행자 계정 ID |
 | `occurred_at` | 발생 일시 |
 | `action` | 액션 유형 enum |
-| `target_type` | `USER` · `APPLICATION` · `RECRUITMENT` |
+| `target_type` | `USER`(동아리원, `member.id`) · `APPLICATION` · `RECRUITMENT` |
 | `target_ids` | 대상 ID 목록 |
 | `detail` | 부가 정보 JSON (nullable) |
 | `ip` | 수행자 IP (nullable) |
 
 | 액션 | `target_type` | `target_ids` | `detail` |
 | --- | --- | --- | --- |
-| 승격 (`PROM-05`) | `USER` | 승격된 계정 ID 목록 | `{"applicationIds": [...], "term": N}` |
+| 승격 (`PROM-05`) | `USER` | 승격된 회원 ID(`member.id`) 목록 | `{"applicationIds": [...], "term": N}` |
 | 지원서 삭제 (`DEL-05`) | `APPLICATION` | 삭제된 지원서 ID 목록 | `{"term": N, "deleted": N, "failed": N}` |
 
-**승격 기록에 두 ID를 모두 남기는 이유.** 승격을 실행하는 순간이 시스템이 `(지원서 ID, 계정 ID)` 쌍을 아는 **유일한 시점**이다. `EVL-DEL`이 지원서를 지우면 그 대응 관계는 어디에도 남지 않는다. 계정 ID만 남기면 "이 회원이 몇 기 지원서에서 왔는가"를 답할 수 없고, 지원서 ID만 남기면 삭제 후 참조가 끊긴다. [`06-system.md`](06-system.md) §5의 `SYS-API-3`이 같은 문제를 회원 조회 쪽에서 지적하고 있다.
+**승격 기록에 두 ID를 모두 남기는 이유.** 승격을 실행하는 순간이 시스템이 `(지원서 ID, 회원 ID)` 쌍을 아는 **유일한 시점**이다. `EVL-DEL`이 지원서를 지우면 그 대응 관계는 어디에도 남지 않는다. 회원의 소셜 로그인 계정은 `member.source_user_id`로 찾는다. 회원 ID만 남기면 "이 회원이 몇 기 지원서에서 왔는가"를 답할 수 없고, 지원서 ID만 남기면 삭제 후 참조가 끊긴다. [`06-system.md`](06-system.md) §5의 `SYS-API-3`이 같은 문제를 회원 조회 쪽에서 지적하고 있다.
 
 **설계 규칙 두 가지.**
 

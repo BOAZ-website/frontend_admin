@@ -296,7 +296,7 @@ export interface Enrollment {
   menmen_joined: boolean;
   parallel_track: Track | null;
   is_parallel_completed: boolean | null;
-  /** 이 반기에 출결 기록이 있는지. 있으면 명단에서 뺄 수 없다(ATT-22 409 ENROLLMENT_IN_USE). 협의 중인 필드. */
+  /** 이 반기에 출결 기록이나 출결 제출 항목이 있는지. 있으면 명단에서 뺄 수 없다(ATT-22 409 ENROLLMENT_IN_USE). 협의 중인 필드. */
   has_attendance: boolean;
   note: string | null;
   groups: {

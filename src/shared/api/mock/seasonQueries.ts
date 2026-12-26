@@ -419,7 +419,8 @@ export function enrollmentsOf(
                        JOIN teams t ON t.id = r.team_id
                       WHERE t.semester_cohort = e.activity_season_id AND tm.user_id = e.member_id
                         AND r.status <> 'unmarked')
-             OR EXISTS (SELECT 1 FROM attendance_record sr WHERE sr.enrollment_id = e.id)) AS has_attendance
+             OR EXISTS (SELECT 1 FROM attendance_record sr WHERE sr.enrollment_id = e.id)
+             OR EXISTS (SELECT 1 FROM submission_item si WHERE si.enrollment_id = e.id)) AS has_attendance
        FROM member_enrollment e JOIN member u ON u.id = e.member_id
       WHERE ${where.join(' AND ')}
       ORDER BY ${ROLE_ORDER_SQL}, u.term DESC, u.name`,

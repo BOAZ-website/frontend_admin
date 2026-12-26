@@ -75,6 +75,7 @@ CREATE TABLE applicant_eval (
   id                 INTEGER PRIMARY KEY,
   applicant_id       INTEGER NOT NULL REFERENCES applicants(id),
   -- 임시 API는 계정을 지울 때 행을 지우므로 평가도 함께 지운다(막으면 평가한 운영진 계정을 지울 수 없다).
+  -- 백엔드는 계정에 삭제 표시만 하고 평가를 남긴다(ACC-06). 이 CASCADE를 백엔드에 옮기지 않는다.
   admin_id           INTEGER NOT NULL REFERENCES admin(id) ON DELETE CASCADE,
   decision           TEXT    NOT NULL CHECK (decision IN ('PASS', 'FAIL', 'HOLD', 'PENDING')),
   score              INTEGER CHECK (score BETWEEN 1 AND 10),

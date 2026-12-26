@@ -205,6 +205,51 @@ test('ATT-67/70/71/43–46 HOST 제출은 승인 전까지 공식 출결을 만�
     data: { status: string };
   };
   assert.equal(stillPending.data.status, 'PENDING');
+  // 승인 대기 제출에 든 회원은 출결 기록이 없어도 명단에서 빼거나 구분을 바꿀 수 없다(ATT-22, ATT-21).
+  const submitted = queryAll<{ id: number; member_id: number; version: number }>(
+    db,
+    `SELECT e.id, e.member_id, e.version FROM submission_item i
+       JOIN member_enrollment e ON e.id = i.enrollment_id
+      WHERE i.submission_id = ?
+        AND NOT EXISTS (SELECT 1 FROM admin_group_leader l WHERE l.enrollment_id = e.id)
+      LIMIT 1`,
+    [submissionId],
+  )[0];
+  assert.ok(submitted);
+  // 다른 이유로 막히지 않도록 이 회원의 출결 기록과 ADV 팀 소속을 비운다.
+  execute(db, 'DELETE FROM attendance_record WHERE enrollment_id = ?', [submitted.id]);
+  execute(db, 'DELETE FROM team_members WHERE user_id = ?', [submitted.member_id]);
+  const enrollmentUri = `${base}/enrollments/${submitted.id}`;
+  const season_role = queryAll<{ season_role: string }>(
+    db,
+    'SELECT season_role FROM member_enrollment WHERE id = ?',
+    [submitted.id],
+  )[0].season_role;
+  for (const change of [
+    () => dispatch(db, 'DELETE', enrollmentUri, { version: submitted.version }),
+    () =>
+      dispatch(db, 'PATCH', enrollmentUri, {
+        version: submitted.version,
+        season_role: season_role === 'BASE' ? 'ADV' : 'BASE',
+        parallel_track: null,
+      }),
+  ]) {
+    assert.throws(
+      change,
+      (error) =>
+        error instanceof ApiError && error.status === 409 && error.code === 'ENROLLMENT_IN_USE',
+    );
+  }
+  const roster = dispatch(
+    db,
+    'GET',
+    `${base}/seasons/${group.activity_season_id}/enrollments`,
+    undefined,
+  ) as { data: { enrollments: { enrollment_id: number; has_attendance: boolean }[] } };
+  assert.equal(
+    roster.data.enrollments.find((row) => row.enrollment_id === submitted.id)?.has_attendance,
+    true,
+  );
   assert.equal(
     queryAll(db, 'SELECT id FROM study_round WHERE group_id=? AND round_no=?', [group.id, round])
       .length,
