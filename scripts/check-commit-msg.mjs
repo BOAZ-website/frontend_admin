@@ -16,7 +16,8 @@ const ALLOWED = [
   'revert',
 ];
 
-const msg = (readFileSync(process.argv[2], 'utf8').split(/\r?\n/)[0] ?? '').trim();
+const raw = readFileSync(process.argv[2], 'utf8');
+const msg = (raw.split(/\r?\n/)[0] ?? '').trim();
 
 // git이 만드는 메시지는 통과: merge, git revert 기본 메시지, rebase --autosquash용 fixup!·squash!·amend!
 const PASS = [
@@ -53,3 +54,18 @@ if (!ALLOWED.includes(type)) fail(`→ '${type}'는 허용되지 않은 type입�
 if (!/\(#\d+\)\s*$/.test(rest)) fail("→ 끝에 이슈 번호 '(#숫자)'가 없습니다. 예: ... 추가 (#12)");
 if (!rest.replace(/\(#\d+\)\s*$/, '').trim())
   fail('→ 설명이 비어 있습니다. 이슈 번호 앞에 커밋 설명을 적어 주세요.');
+
+// AI 공동 작성자·생성 도구 표기 거부(engineering-playbook conventions/ai-usage.md). 사람 Co-Authored-By는 허용
+// 주석과 commit -v가 붙이는 diff는 검사하지 않음
+const body = (raw.split(/^# -* >8 -*$/m)[0] ?? '').replace(/^#.*$/gm, '');
+const aiTools =
+  'claude|anthropic|openai|codex|chatgpt|copilot|cursor|gemini|antigravity|windsurf|kiro|aider|codeium|tabnine|devin';
+const aiMarks = [
+  new RegExp(`^\\s*Co-Authored-By:.*(${aiTools}|\\[bot\\])`, 'im'),
+  new RegExp(`(generated|created|written|assisted)\\s+(with|by)\\s.*(${aiTools})`, 'i'),
+  /claude\.com\/claude-code|claude\.ai\/code|🤖/i,
+];
+if (aiMarks.some((re) => re.test(body)))
+  fail(
+    '→ AI 공동 작성자(Co-Authored-By)나 생성 도구 표기(Generated with 등)가 있습니다. 그 표기를 지워 주세요.',
+  );
