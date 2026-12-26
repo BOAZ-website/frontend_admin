@@ -27,8 +27,6 @@ const PASS = [
   /^Revert "/,
   /^(fixup|squash|amend)! /,
 ];
-if (PASS.some((re) => re.test(msg))) process.exit(0);
-
 const fail = (reason) => {
   console.error(`
 ❌ 커밋 실패: 커밋 메시지 양식이 올바르지 않습니다.
@@ -45,6 +43,29 @@ const fail = (reason) => {
   process.exit(1);
 };
 
+// AI 공동 작성자·생성 도구 표기 거부(engineering-playbook conventions/ai-usage.md). merge·revert 커밋도 검사하고, 사람 Co-Authored-By는 허용
+// 주석과 commit -v가 붙이는 diff는 검사하지 않음
+const body = (raw.split(/^# -* >8 -*$/m)[0] ?? '').replace(/^#.*$/gm, '');
+const aiTools =
+  'anthropic|openai|codex|chatgpt|copilot|cursor|gemini|antigravity|windsurf|kiro|aider|codeium|tabnine';
+// claude·devin은 사람 이름이기도 해서 도구 이름 형식일 때만 거부
+const namedTools =
+  '(claude|devin)(\\s+(code|ai|opus|sonnet|haiku|fable|[0-9])[^<\\n]*)?[^\\S\\n]*(<|$)';
+const aiMarks = [
+  new RegExp(`^\\s*Co-Authored-By:(\\s*${namedTools}|.*(${aiTools}|\\[bot\\]))`, 'im'),
+  new RegExp(
+    `(generated|created|written|assisted)\\s+(with|by)\\s.*(${aiTools}|claude|devin)`,
+    'i',
+  ),
+  /claude\.com\/claude-code|claude\.ai\/code|🤖/i,
+];
+if (aiMarks.some((re) => re.test(body)))
+  fail(
+    '→ AI 공동 작성자(Co-Authored-By)나 생성 도구 표기(Generated with 등)가 있습니다. 그 표기를 지워 주세요.',
+  );
+
+if (PASS.some((re) => re.test(msg))) process.exit(0);
+
 const m = msg.match(/^([a-zA-Z]+):\s+(.+)$/);
 if (!m) fail("→ 'type: 내용' 형태가 아닙니다. type 뒤에 콜론(:)과 공백이 필요합니다.");
 const [, type, rest] = m;
@@ -54,18 +75,3 @@ if (!ALLOWED.includes(type)) fail(`→ '${type}'는 허용되지 않은 type입�
 if (!/\(#\d+\)\s*$/.test(rest)) fail("→ 끝에 이슈 번호 '(#숫자)'가 없습니다. 예: ... 추가 (#12)");
 if (!rest.replace(/\(#\d+\)\s*$/, '').trim())
   fail('→ 설명이 비어 있습니다. 이슈 번호 앞에 커밋 설명을 적어 주세요.');
-
-// AI 공동 작성자·생성 도구 표기 거부(engineering-playbook conventions/ai-usage.md). 사람 Co-Authored-By는 허용
-// 주석과 commit -v가 붙이는 diff는 검사하지 않음
-const body = (raw.split(/^# -* >8 -*$/m)[0] ?? '').replace(/^#.*$/gm, '');
-const aiTools =
-  'claude|anthropic|openai|codex|chatgpt|copilot|cursor|gemini|antigravity|windsurf|kiro|aider|codeium|tabnine|devin';
-const aiMarks = [
-  new RegExp(`^\\s*Co-Authored-By:.*(${aiTools}|\\[bot\\])`, 'im'),
-  new RegExp(`(generated|created|written|assisted)\\s+(with|by)\\s.*(${aiTools})`, 'i'),
-  /claude\.com\/claude-code|claude\.ai\/code|🤖/i,
-];
-if (aiMarks.some((re) => re.test(body)))
-  fail(
-    '→ AI 공동 작성자(Co-Authored-By)나 생성 도구 표기(Generated with 등)가 있습니다. 그 표기를 지워 주세요.',
-  );
