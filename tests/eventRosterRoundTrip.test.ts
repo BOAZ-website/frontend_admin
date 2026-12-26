@@ -158,9 +158,33 @@ test('다른 전화번호 열이 본인 번호를 덮어쓰지 않는다', () =>
   assert.equal(phoneOf('이름,전화번호,비상연락처\n홍길동,,010-2222-2222'), '');
   assert.equal(phoneOf('이름,연락처\n홍길동,010-2222-2222'), '01022222222');
   assert.equal(phoneOf('이름,비상연락처,연락처\n홍길동,010-2222-2222,'), '');
-  // 정확한 이름이 없으면 맨 앞의 전화번호 열을 본인 번호로 읽는다.
-  assert.equal(
-    phoneOf('이름,휴대폰 번호,보호자 연락처\n홍길동,010-1111-1111,010-2222-2222'),
-    '01011111111',
-  );
+  // 열 순서와 관계없이 본인 번호 열을 고른다. 본인 번호가 비면 빈 값이다.
+  const own = [
+    '전화번호',
+    '연락처',
+    '휴대폰 번호',
+    '전화번호(본인)',
+    '본인 연락처',
+    '핸드폰',
+    'Phone',
+  ];
+  const others = ['비상연락처', '보호자 연락처', '추천인 전화번호'];
+  for (const mine of own) {
+    for (const other of others) {
+      for (const number of ['010-1111-1111', '']) {
+        const expected = number.replaceAll('-', '');
+        const label = `${mine}/${other}/${number}`;
+        assert.equal(
+          phoneOf(`이름,${mine},${other}\n홍길동,${number},010-2222-2222`),
+          expected,
+          label,
+        );
+        assert.equal(
+          phoneOf(`이름,${other},${mine}\n홍길동,010-2222-2222,${number}`),
+          expected,
+          label,
+        );
+      }
+    }
+  }
 });

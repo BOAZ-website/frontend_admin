@@ -9,7 +9,7 @@ import { validatePhone } from '@/shared/lib/inputFormat';
 
 import { MEMO_LABELS } from './eventFormat';
 import type { MemberCheck, MemberMatch } from './memberLookup';
-import { isPhoneLabel, normalizeAnswer } from './phoneColumn';
+import { isPhoneLabel, normalizeAnswer, ownPhoneLabelOf } from './phoneColumn';
 
 export interface ParsedRosterItem {
   isExternal: boolean;
@@ -149,9 +149,7 @@ export function parseRosterText(
   const headerLabels = new Set(Object.values(headerMap).map((label) => label.toLowerCase()));
   const eventCols = event.customFields || [];
   // 본인 번호 열은 하나만 고른다. "비상연락처" 같은 다른 번호 열은 본인 번호로 읽지 않는다.
-  const phoneLabels = Object.values(headerMap).filter(isPhoneLabel);
-  const ownPhoneLabel =
-    ['전화번호', '연락처'].find((label) => phoneLabels.includes(label)) ?? phoneLabels[0];
+  const ownPhoneLabel = ownPhoneLabelOf(Object.values(headerMap));
 
   for (const { line, tokens, blanks } of records.slice(hasHeader ? 1 : 0)) {
     if (!tokens[0]) {
