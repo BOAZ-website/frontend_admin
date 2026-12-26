@@ -148,3 +148,10 @@ export function shouldRestoreSession(saved: {
 }): boolean {
   return saved.tabLoggedOut === null && saved.record !== null;
 }
+
+/** 복구 오류가 로그인 화면에 알릴 사유가 있으면 그 문구. 없으면 null. */
+export function restoreNoticeOf(error: unknown): string | null {
+  return isApiError(error, { code: 'SESSION_ACCOUNT_CHANGED' })
+    ? '다른 탭에서 다른 계정으로 로그인되어 다시 로그인이 필요합니다.'
+    : null;
+}

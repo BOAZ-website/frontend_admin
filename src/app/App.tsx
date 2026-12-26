@@ -67,6 +67,7 @@ import {
   parseLoginRecord,
   serializeLoginRecord,
   shouldRestoreSession,
+  restoreNoticeOf,
   shouldClearSessionOnRestoreError,
 } from './sessionRestore';
 import type { Track } from '@/entities/track/model/track';
@@ -328,6 +329,8 @@ export default function App() {
   );
   const [restoreError, setRestoreError] = useState<unknown>(null);
   const [restoreAttempt, setRestoreAttempt] = useState(0);
+  /** 복구하지 못하고 로그인 화면으로 온 사유. 로그인에 성공하면 지운다. */
+  const [loginNotice, setLoginNotice] = useState<string | null>(null);
   useEffect(() => {
     if (!session) return;
     writeStorage('boaz_active_page', activePage);
@@ -364,6 +367,7 @@ export default function App() {
         if (shouldClearSessionOnRestoreError(error)) {
           clearLoginState(savedRecord);
           setReturningRecord(null);
+          setLoginNotice(restoreNoticeOf(error));
         } else {
           setRestoreError(error);
         }
@@ -495,6 +499,7 @@ export default function App() {
 
   function handleLoginSuccess(next: AuthSession) {
     setSession(next);
+    setLoginNotice(null);
     // 탭 표식을 못 지우면 재로그인 뒤 새로고침에서 복원되지 않고 다시 로그인한다. 안전한 쪽이라 의도한 동작이다.
     removeStorage(TAB_LOGGED_OUT_KEY, 'session');
     writeStorage(
@@ -666,7 +671,7 @@ export default function App() {
   }
 
   // 로그인 전·로그아웃 뒤에는 어떤 화면도 열지 않고 로그인 화면만 둔다.
-  if (!session) return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
+  if (!session) return <LoginScreen onLoginSuccess={handleLoginSuccess} notice={loginNotice} />;
   const currentRole = userRoleOf(session);
   const handlePageChange = (page: ActivePage) => {
     // 이미 열려 있는 행사 출결·서류 평가 메뉴를 다시 누르면 목록으로 돌아가게 알린다.

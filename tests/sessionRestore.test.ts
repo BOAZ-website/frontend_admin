@@ -12,6 +12,7 @@ import {
   newLoginId,
   ownsSavedLogin,
   parseLoginRecord,
+  restoreNoticeOf,
   serializeLoginRecord,
   shouldClearSessionOnRestoreError,
   shouldRestoreSession,
@@ -264,5 +265,15 @@ describe('배포 전 로그인 기록 옮기기', () => {
     migrateLegacyLogin(storage);
     assert.equal(map.get(LEGACY_USERNAME_KEY), 'admin');
     assert.equal(map.has(LOGIN_RECORD_KEY), false);
+  });
+});
+
+describe('restoreNoticeOf', () => {
+  it('다른 계정 복구 거절은 로그인 화면 안내가 되고, 다른 오류는 안내가 없다', () => {
+    const changed = new ApiError(401, 'SESSION_ACCOUNT_CHANGED', 'x');
+    assert.equal(shouldClearSessionOnRestoreError(changed), true);
+    assert.match(restoreNoticeOf(changed) ?? '', /다른 탭에서 다른 계정/);
+    assert.equal(restoreNoticeOf(new ApiError(401, 'UNAUTHORIZED', 'x')), null);
+    assert.equal(restoreNoticeOf(new Error('x')), null);
   });
 });
