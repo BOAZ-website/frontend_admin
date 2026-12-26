@@ -515,7 +515,7 @@ export function HostsPage({
       )}
 
       {/* 계정 발급 창 */}
-      {showIssueCard && (
+      {showIssueCard && !isStudyBlocked && (
         <Dialog
           title={`${categoryLabel} 계정 발급`}
           closeLabel="계정 발급 창 닫기"
