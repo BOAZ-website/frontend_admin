@@ -8,7 +8,7 @@
 | 상태 | **v1.5** — §4.6 반기 관리(SYS-SEM)와 임시 API 계약 초안 추가(2026-11-05). v1.4에서 §3.4 기능별 권한 매트릭스로 대표진·차기대표진(SUPER) 기본 세트 확정(SYS-A-5 해결). v1.3에서 SYS-ACC와 SYS-PERM을 사이드바 `권한 관리` 한 화면으로 합치고, 권한 편집을 작은 창(팝업)으로 바꾼 구성 반영(2026-10-22 결정, SYS-B-1 수정). v1.2에서 4.2 진입 방식·편집 방식과 역할별 기본 권한 조회 반영. v1.1에서 권한 재설계 문서 기준으로 4.2 · 3장 · 6장 정리. 화면 레이아웃은 PoC |
 | 미결 항목 | 매트릭스 행 확인 1건(`SYS-A-6` 콘텐츠 조회·본인 계정 조회 행) · 백엔드 협의 2건(`SYS-A-2` 감사 로그, `SYS-A-7` 기본 세트 조회 API) · 기획·디자인 정리 3건 (6장) |
 
-> **이 문서는 당위 문서이며, 권한 체계의 정본이다.** [`spec/02-role-model.md`](02-role-model.md) §2의 Permission 10종을 **52개 카탈로그로 대체한다.** 역할 4종(`MASTER` · `SUPER` · `TEAM` · `HOST`) 정의는 그대로 유효하며, `TeamName`에 `그룹리더`가 추가된다.
+> **이 문서는 당위 문서다. 역할·팀별 기본 권한의 원본은 백엔드 `DefaultPermissions`(backend 저장소 `dev`)이고, §3.3·§3.4의 표와 `src/entities/admin-account/model/permissions.ts`는 화면 개발에 쓰는 사본이다.** 기본 권한을 바꿀 때는 백엔드를 먼저 고친 뒤 이 문서와 코드를 함께 고친다. 백엔드와 다른 항목은 §3.4 "백엔드와 다른 항목"에 적는다. [`spec/02-role-model.md`](02-role-model.md) §2의 Permission 10종을 **52개 카탈로그로 대체한다.** 역할 4종(`MASTER` · `SUPER` · `TEAM` · `HOST`) 정의는 그대로 유효하며, `TeamName`에 `그룹리더`가 추가된다.
 > 현재 화면에 무엇이 구현되어 있는지는 [`screens/05-system.md`](../screens/05-system.md), 개발 순서와 규모는 [`01-wbs.md`](../01-wbs.md)의 Epic 4를 본다.
 > 본 문서의 화면 ID(`SYS-*`)와 기능 ID(`ACC-01` 등)는 WBS의 티켓 키·하위 항목과 1:1로 대응한다.
 
@@ -90,7 +90,7 @@
 - 이름 규칙 `<대상>_<동작>`, 동작은 `READ` / `WRITE` 둘뿐.
 - 서비스운영팀장(MASTER) 계정은 계정별 권한 수정 대상이 아니다(400 `PERMISSION_CUSTOM_NOT_ALLOWED`). 서비스운영팀장 계정은 운영진 추가로 만들 수 없고(400 `MASTER_NOT_CREATABLE`), 이월은 DB에서 직접 바꾼다. 서비스운영팀장은 권한 관리에서 다른 팀으로 옮길 수 있고(본인이어도), 옮기면 그 팀 역할이 되며 서비스운영팀장 자리는 잠시 비어도 된다. 서비스운영팀장 계정을 운영진에서 빼는 것(계정 삭제)은 400 `CANNOT_MOVE_MASTER`이고 DB에서 직접 지운다(2026-11-06 결정). 역할·팀 조합이 정해진 조합이 아니면 400 `INVALID_ROLE_TEAM_COMBINATION`이다(2026-11-05 백엔드 협의). 운영진 팀·팀장·로그인 계정은 권한 관리 탭(계정 발급·이동 창)에서 정하고, 동아리원 정보 수정 창에서는 바꾸지 않는다. 팀마다 팀장은 0~1명이며 대표진·차기대표진은 팀장을 두지 않는다(400 `TEAM_HAS_NO_LEAD`).
 - `_OWN_GROUP_` 4개는 기본 세트에 없고 **담당 그룹에서 계산**된다. 계정별 권한 화면에서 체크로 켜고 끌 수 없다.
-- PoC 화면의 `ACCOUNT_MANAGE` · `CONTENT_MANAGE` 등 10개 묶음 이름은 **폐기**. 실제 키는 위 52개다. `ATTENDANCE_ROSTER_READ/WRITE`(반기 조회·CUD)는 2026-11-05 권한 매트릭스 최신화로 더했다. `ADMIN_ACCOUNT_SELF_READ` · `CLUB_MEMBER_{ALL,ACTIVE}_{READ,WRITE}` · `PERMISSION_MANAGE_READ/WRITE`는 2026-11-06 권한 매트릭스 최신화로 더했고, 키 이름은 프론트엔드가 붙인 초안이라 백엔드 enum 이름과 맞춰야 한다. `SEASON_CONFIG_WRITE`(반기 설정 CUD)는 2026-12-20 백엔드 명세 ATT-03에 맞춰 더했다.
+- PoC 화면의 `ACCOUNT_MANAGE` · `CONTENT_MANAGE` 등 10개 묶음 이름은 **폐기**. 실제 키는 위 52개다. `ATTENDANCE_ROSTER_READ/WRITE`(반기 조회, 반기 명단 CUD)는 2026-11-05 권한 매트릭스 최신화로 더했다. `ADMIN_ACCOUNT_SELF_READ` · `CLUB_MEMBER_{ALL,ACTIVE}_{READ,WRITE}` · `PERMISSION_MANAGE_READ/WRITE`는 2026-11-06 권한 매트릭스 최신화로 더했고, 키 이름은 프론트엔드가 붙인 초안이라 백엔드 enum 이름과 맞춰야 한다. `SEASON_CONFIG_WRITE`(반기 설정 CUD)는 2026-12-20 백엔드 명세 ATT-03에 맞춰 더했다.
 
 ### 3.4 기능별 권한 매트릭스
 
@@ -138,7 +138,7 @@
 | HOST 계정 발급 조회 | O | O | O | X | O | X | X | X |
 | 점수 규칙 CUD | O | O | O | X | O | X | X | X |
 | 점수 규칙 조회 (R) | O | O | O | X | O | X | X | X |
-| 반기 CUD `ATTENDANCE_ROSTER_WRITE` | O | O | O | O | O | X | X | X |
+| 반기 명단 CUD `ATTENDANCE_ROSTER_WRITE` | O | X | X | X | O | X | X | X |
 | 반기 조회 (R) `ATTENDANCE_ROSTER_READ` | O | O | O | O | O | X | X | X |
 | 반기 설정 CUD(확정, 수정, 활성화, 휴강, 종료, 삭제) `SEASON_CONFIG_WRITE` | O | X | X | X | O | X | X | X |
 | 본인 부문 서류 평가 CRUD | O | O | O | O | O | O | X | X |
@@ -153,15 +153,29 @@
 | 권한 관리 CUD `PERMISSION_MANAGE_WRITE` | O | X | X | O | X | X | X | X |
 
 - 스터디장·ADV 팀장 열의 출결 입력 권한은 기본 세트가 아니라 담당 그룹에서 계산되는 리더십 파생 권한이다(§3.1).
-- 코드는 이 표를 §3.3의 permission 52개 단위로 옮긴다. 열은 §3.2의 기본 세트 키 7개이며, 스터디장·ADV 팀장 열은 그룹리더 하나로 합치고 출결 입력 칸은 담당 그룹에서 계산한다. 백엔드는 `DefaultPermissions.java`, 프로토타입은 `src/entities/admin-account/model/permissions.ts`가 이 표를 담는다.
+- 코드는 이 표를 §3.3의 permission 52개 단위로 옮긴다. 열은 §3.2의 기본 세트 키 7개이며, 스터디장·ADV 팀장 열은 그룹리더 하나로 합치고 출결 입력 칸은 담당 그룹에서 계산한다. 원본은 백엔드 `DefaultPermissions.java`이고, 이 표와 프로토타입의 `src/entities/admin-account/model/permissions.ts`는 사본이다.
 - 기타 운영진 열은 이름으로 정한 자리가 없는 TEAM 팀 전부에 적용된다(현재 기획팀·대외협력팀·디자인팀·자료연구팀). 운영진 팀이 새로 생겨도 이 표와 코드를 고치지 않으며, 그 팀의 권한이 기타 운영진과 달라야 할 때만 기본 세트 키를 추가한다.
 - **권한 재설계 문서와 행 구성이 한 군데 다르다(`SYS-A-6`).** 재설계 문서의 43행에는 `콘텐츠 조회` 행이 있고(`CONTENT_READ`) `본인 계정 정보 조회` 행은 없다("내 정보 보기"는 permission 없이 `/me`). 이 표는 반대다. 확인 전까지 프로토타입은 `CONTENT_READ`를 `CONTENT_WRITE`와 같은 값으로 두고, `/me`는 로그인한 계정 모두에게 연다.
+
+#### 백엔드와 다른 항목 *(2026-12-27 확인)*
+
+백엔드 `dev`의 `Permission`, `DefaultPermissions`와 비교했다. 아래 항목을 뺀 나머지는 권한 이름과 기본값이 같다.
+
+| 이 저장소 | 백엔드 | 처리 |
+| --- | --- | --- |
+| `CLUB_MEMBER_{ALL,ACTIVE}_{READ,WRITE}` | `MEMBER_{ALL,ACTIVE}_{READ,WRITE}`. 기본값은 같음 | 실제 API를 연동할 때 이 저장소의 이름을 백엔드에 맞춘다 |
+| `PERMISSION_MANAGE_READ` | `ADMIN_PERMISSION_READ`. 기본값은 같음 | 실제 API를 연동할 때 이 저장소의 이름을 백엔드에 맞춘다 |
+| `PERMISSION_MANAGE_WRITE` | 없음 | 아직 화면에서 쓰지 않는다. 쓰는 기준을 백엔드와 정한다(§3.5.3) |
+| `CONTENT_READ` | 없음 | `SYS-A-6`에서 정한다 |
+| `ATTENDANCE_ROSTER_READ` | 없음. 명단 조회는 `ATTENDANCE_ROSTER_WRITE`나 출결 조회 권한 중 하나로 허용 | 실제 API를 연동할 때 백엔드 방식에 맞춘다 |
+
+- `ATTENDANCE_ROSTER_WRITE`의 기본값은 백엔드에 맞춰 서비스운영팀장과 운영지원팀만 `O`로 고쳤다(2026-12-27 결정). 이전 값은 2026-11-05 매트릭스를 따른 것이었다.
 
 ---
 
 ### 3.5 계정 권한: 화면·API·백엔드 대조 *(2026-11-23 확인)*
 
-계정 관련 권한(운영진 계정, HOST 계정, 권한 관리)이 어느 화면에서 무엇을 막고, 어느 API를 쓰며, 백엔드가 같은 기준으로 검사하는지 한곳에 모은다. 권한의 기본 보유는 3.4절 매트릭스와 `src/entities/admin-account/model/permissions.ts`의 `base`가 기준이다. 백엔드는 `backend` 저장소 `dev` 브랜치(`AdminController`의 `@PreAuthorize`, `DefaultPermissions`)를 2026-11-23에 확인했다.
+계정 관련 권한(운영진 계정, HOST 계정, 권한 관리)이 어느 화면에서 무엇을 막고, 어느 API를 쓰며, 백엔드가 같은 기준으로 검사하는지 한곳에 모은다. 권한의 기본 보유는 백엔드 `DefaultPermissions`가 기준이며, 아래 표의 값은 3.4절 매트릭스와 `src/entities/admin-account/model/permissions.ts`의 `base`에서 옮겼다. 백엔드는 `backend` 저장소 `dev` 브랜치(`AdminController`의 `@PreAuthorize`, `DefaultPermissions`)를 2026-11-23에 확인했다.
 
 원칙
 

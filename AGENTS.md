@@ -159,7 +159,7 @@ Tailwind CSS v4를 `@tailwindcss/vite` 플러그인으로 사용합니다. `post
 
 ## 참고 문서
 
-설계·스펙·화면 정의 문서는 `docs/`에 있습니다. 어떤 문서가 무엇에 답하는지와 읽는 순서는 `docs/README.md`의 문서 지도를 따릅니다. 메뉴 구조를 바꿀 때는 `docs/ia/01-ia-strategy.md`, 권한을 다룰 때는 `docs/spec/06-system.md`(권한 정본)를 먼저 확인합니다.
+설계·스펙·화면 정의 문서는 `docs/`에 있습니다. 어떤 문서가 무엇에 답하는지와 읽는 순서는 `docs/README.md`의 문서 지도를 따릅니다. 메뉴 구조를 바꿀 때는 `docs/ia/01-ia-strategy.md`, 권한을 다룰 때는 `docs/spec/06-system.md`(권한 체계. 기본 권한의 원본은 백엔드 `DefaultPermissions`)를 먼저 확인합니다.
 
 ## 브랜치 관례
 
