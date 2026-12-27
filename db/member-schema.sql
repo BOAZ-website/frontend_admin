@@ -65,11 +65,18 @@ CREATE TABLE member_enrollment (
   season_role        TEXT    NOT NULL CHECK (season_role IN ('BASE', 'ADV', 'COMPLETED')),
   menmen_joined      INTEGER NOT NULL DEFAULT 1 CHECK (menmen_joined IN (0, 1)),
   parallel_track     TEXT    REFERENCES tracks (code),     -- 이번 반기 병행 부문. 없으면 NULL
+  -- 병행 포기(백엔드 ATT-21). 세 값은 모두 있거나 모두 없다. 포기해도 parallel_track은 지우지 않는다.
+  parallel_quit_on     TEXT,                               -- 포기일(YYYY-MM-DD)
+  parallel_quit_type   TEXT CHECK (parallel_quit_type IN ('GIVE_UP', 'FORCE_MAJEURE')), -- 포기(감점), 불가항력(감점 없음)
+  parallel_quit_reason TEXT,
   note               TEXT,
   version            INTEGER NOT NULL DEFAULT 0,
   deleted_at         TEXT,                                 -- 등록 취소(명단에서 뺌). 다시 넣으면 비운다
   UNIQUE (activity_season_id, member_id),
-  UNIQUE (id, activity_season_id)
+  UNIQUE (id, activity_season_id),
+  CHECK ((parallel_quit_on IS NULL) = (parallel_quit_type IS NULL)
+     AND (parallel_quit_on IS NULL) = (parallel_quit_reason IS NULL)),
+  CHECK (parallel_quit_on IS NULL OR parallel_track IS NOT NULL)
 );
 CREATE INDEX idx_member_enrollment_member ON member_enrollment (member_id);
 CREATE INDEX idx_member_enrollment_role ON member_enrollment (activity_season_id, season_role);

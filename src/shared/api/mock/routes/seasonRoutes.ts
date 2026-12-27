@@ -13,6 +13,7 @@ import type {
   ArchiveReadiness,
   BaseWeekday,
   DayOfWeekValue,
+  Enrollment,
   HalfValue,
   PeriodTypeValue,
   SeasonDetail,
@@ -20,12 +21,22 @@ import type {
   SeasonRoleValue,
   SeasonStatusValue,
 } from '@/entities/cohort/model/seasonDto';
+import {
+  isValidReason,
+  REASON_MAX_LENGTH,
+  REASON_MIN_LETTERS,
+} from '@/entities/attendance/model/reason';
+import {
+  PARALLEL_QUIT_TYPES,
+  type ParallelQuitType,
+} from '@/entities/score-rule/model/parallelScore';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 import { todayKst } from '@/shared/lib/clock';
 import { isValidIsoDate, localDateTime } from '@/shared/lib/date';
 import { TRACKS, type Track } from '@/entities/track/model/track';
 
 import { cleanupHostAccounts } from '../hostCleanup';
+import { parallelRuleKeyOf } from '../parallelScore';
 import { ApiError, type MockRequest, type MockRoute, type RouteAudit } from '../router';
 import {
   advWeekCountOf,
@@ -601,6 +612,66 @@ function assertSeasonNotArchived(db: Database, seasonId: number): SeasonRow {
 function trackOf(value: unknown, label: string): Track | null {
   if (value === null) return null;
   return oneOfValue(value, TRACKS, label);
+}
+
+/**
+ * 병행 포기 정보(ATT-21). 생략하면 유지, null이면 지운다. 저장할 [포기일, 종류, 사유]를 돌려준다.
+ * 세 값은 모두 있거나 모두 없어야 하고, 병행 부문이 없으면 받지 않는다.
+ */
+function parallelQuitOf(
+  db: Database,
+  seasonId: number,
+  input: Body,
+  current: Enrollment,
+  parallel: Track | null,
+): [string | null, ParallelQuitType | null, string | null] {
+  const on = 'parallel_quit_on' in input ? input.parallel_quit_on : current.parallel_quit_on;
+  const type =
+    'parallel_quit_type' in input ? input.parallel_quit_type : current.parallel_quit_type;
+  const reason =
+    'parallel_quit_reason' in input ? input.parallel_quit_reason : current.parallel_quit_reason;
+  if (on === null && type === null && reason === null) return [null, null, null];
+  if (on === null || type === null || reason === null)
+    throw invalid('병행 포기일, 종류, 사유는 모두 입력하거나 모두 비워야 합니다.');
+  if (!parallel) throw invalid('병행 부문이 없으면 병행 포기 정보를 넣을 수 없습니다.');
+  if (typeof on !== 'string' || !isValidIsoDate(on))
+    throw invalid('parallel_quit_on 값은 YYYY-MM-DD 날짜여야 합니다.');
+  const [range] = queryAll<{ start: string | null; end: string | null }>(
+    db,
+    'SELECT MIN(start_date) AS start, MAX(end_date) AS end FROM season_period WHERE activity_season_id = ?',
+    [seasonId],
+  );
+  if (!range?.start || !range.end || on < range.start || on > range.end)
+    throw invalid('병행 포기일은 반기 기간 안이어야 합니다.');
+  if (!isValidReason(reason))
+    throw invalid(
+      `병행 포기 사유는 공백과 특수기호를 빼고 ${REASON_MIN_LETTERS}자 이상, ${REASON_MAX_LENGTH}자 이하여야 합니다.`,
+    );
+  return [on, oneOfValue(type, PARALLEL_QUIT_TYPES, 'parallel_quit_type'), reason.trim()];
+}
+
+/** 이전 반기에 병행 감점(포기, 결석 초과)을 받은 회원은 다시 병행할 수 없다(ATT-19, ATT-21). 불가항력 포기는 막지 않는다. */
+function assertParallelAllowed(db: Database, seasonId: number, memberIds: number[]): void {
+  const blocked = memberIds.filter((memberId) =>
+    queryAll<{ id: number }>(
+      db,
+      `SELECT activity_season_id AS id FROM member_enrollment
+        WHERE member_id = ? AND activity_season_id <> ? AND deleted_at IS NULL
+          AND parallel_track IS NOT NULL`,
+      [memberId, seasonId],
+    ).some(({ id }) => {
+      const key = parallelRuleKeyOf(db, id, memberId, false);
+      return key === 'PARALLEL_ABSENCE' || key === 'PARALLEL_QUIT';
+    }),
+  );
+  if (blocked.length > 0) {
+    throw new ApiError(
+      409,
+      'PARALLEL_NOT_ALLOWED',
+      '병행 감점을 받은 회원은 다시 병행할 수 없습니다.',
+      { member_ids: blocked.sort((a, b) => a - b) },
+    );
+  }
 }
 
 function noteOf(value: unknown): string | null {
@@ -1274,6 +1345,12 @@ export const seasonRoutes: MockRoute[] = [
         if (hit.length > 0) throw new ApiError(status, code, message, { member_ids: hit });
       }
 
+      assertParallelAllowed(
+        db,
+        season.id,
+        items.filter(({ entry }) => entry.parallel_track != null).map(({ memberId }) => memberId),
+      );
+
       // 값 검사를 모두 끝낸 뒤 쓴다(한 명이라도 실패하면 아무도 넣지 않는다).
       const rows = items.map(({ entry, memberId }) => {
         const member = members.get(memberId)!;
@@ -1295,7 +1372,8 @@ export const seasonRoutes: MockRoute[] = [
           execute(
             db,
             `UPDATE member_enrollment SET season_role = ?, menmen_joined = ?,
-                    parallel_track = ?, note = ?, deleted_at = NULL, version = version + 1
+                    parallel_track = ?, note = ?, deleted_at = NULL, version = version + 1,
+                    parallel_quit_on = NULL, parallel_quit_type = NULL, parallel_quit_reason = NULL
               WHERE id = ?`,
             [...values, previous.id],
           );
@@ -1329,7 +1407,16 @@ export const seasonRoutes: MockRoute[] = [
       const enrollment = liveEnrollment(db, idParam(params.enrollmentId, 'enrollmentId'));
       assertSeasonNotArchived(db, enrollment.activity_season_id);
       const input = readBody(body);
-      onlyKeys(input, ['version', 'season_role', 'menmen_joined', 'parallel_track', 'note']);
+      onlyKeys(input, [
+        'version',
+        'season_role',
+        'menmen_joined',
+        'parallel_track',
+        'parallel_quit_on',
+        'parallel_quit_type',
+        'parallel_quit_reason',
+        'note',
+      ]);
       if (typeof input.version !== 'number') throw invalid('version 값이 필요합니다.');
       if (input.version !== enrollment.version) {
         throw conflict(
@@ -1355,6 +1442,10 @@ export const seasonRoutes: MockRoute[] = [
         throw invalid('수료 기수는 병행 부문을 정할 수 없습니다.');
       if (parallel && parallel === memberTrack)
         throw invalid('병행 부문은 회원의 부문과 달라야 합니다.');
+      if (parallel && parallel !== current.parallel_track) {
+        assertParallelAllowed(db, enrollment.activity_season_id, [enrollment.member_id]);
+      }
+      const quit = parallelQuitOf(db, enrollment.activity_season_id, input, current, parallel);
       const groups = groupKindsOf(db, enrollment.activity_season_id, enrollment.member_id);
       // ATT-21: 출결 기록이 있거나, ADV 팀 소속인데 ADV가 아닌 구분으로 바꾸면 409. 스터디 그룹 소속만으로는 막지 않는다.
       if (
@@ -1378,9 +1469,10 @@ export const seasonRoutes: MockRoute[] = [
       execute(
         db,
         `UPDATE member_enrollment SET season_role = ?, menmen_joined = ?,
-                parallel_track = ?, note = ?, version = version + 1
+                parallel_track = ?, note = ?, parallel_quit_on = ?, parallel_quit_type = ?,
+                parallel_quit_reason = ?, version = version + 1
           WHERE id = ?`,
-        [role, menmen ? 1 : 0, parallel ?? null, note, enrollment.id],
+        [role, menmen ? 1 : 0, parallel ?? null, note, ...quit, enrollment.id],
       );
       return ok(
         enrollmentsOf(db, enrollment.activity_season_id, { enrollmentId: enrollment.id })[0],

@@ -29,7 +29,7 @@ import type { SemesterDto } from '@/entities/cohort/model/dto';
 import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { getTrackFilterLabel, trackLabelOf, type Track } from '@/entities/track/model/track';
-import { parallelDeductions } from '../model/parallelDeductions';
+import { parallelDeductions, parallelPointsOf } from '../model/parallelDeductions';
 import { buildScoreCsv } from '../model/scoreCsv';
 
 /** CSV 저장을 아직 할 수 없는 이유. 저장 버튼에 마우스를 올리면 보인다. */
@@ -127,11 +127,26 @@ export function ScoresPage({
     fetchScores,
     true,
   );
+  // 병행 가점, 감점은 반기 전체 점수에만 있다(ATT-72). 화면에는 반기 전체 탭이 없어 학기 탭에서 함께 보인다.
+  const seasonScores = useLoaded(
+    canReadScore && seasonKey && period === 'FINAL' ? `${seasonKey}:SEASON` : null,
+    fetchScores,
+    true,
+  );
 
   const weeks = useMemo(() => scoreWeeks(overview.data, period), [overview.data, period]);
   const records = useMemo(
-    () => scoreRecords(overview.data, scores.data, weeks, searchQuery, termFilter, trackFilter),
-    [overview.data, scores.data, weeks, searchQuery, termFilter, trackFilter],
+    () =>
+      scoreRecords(
+        overview.data,
+        scores.data,
+        seasonScores.data,
+        weeks,
+        searchQuery,
+        termFilter,
+        trackFilter,
+      ),
+    [overview.data, scores.data, seasonScores.data, weeks, searchQuery, termFilter, trackFilter],
   );
 
   const handleDownloadCsv = () => {
@@ -301,6 +316,7 @@ function displayScores(row: SeasonScoreRow | undefined): (number | string)[] {
 function scoreRecords(
   overview: AttendanceOverview | null,
   scores: SeasonScores | null,
+  seasonScores: SeasonScores | null,
   weeks: readonly OverviewColumn[],
   searchQuery: string,
   termFilter: string,
@@ -308,6 +324,7 @@ function scoreRecords(
 ): MemberFullRecord[] {
   const query = searchQuery.trim();
   const scoreOf = new Map((scores?.rows ?? []).map((row) => [row.enrollment_id, row]));
+  const seasonScoreOf = new Map((seasonScores?.rows ?? []).map((row) => [row.enrollment_id, row]));
   return (overview?.rows ?? []).flatMap((row) => {
     const name = displayNameOf(row.name, row.name_suffix);
     if (
@@ -320,13 +337,20 @@ function scoreRecords(
     const cellOf = new Map(row.cells.map((cell) => [cell.column_key, cell]));
     const cells = weeks.map((week) => cellOf.get(`${row.season_role}:${week.week_id}`));
     const scoreRow = scoreOf.get(row.enrollment_id);
-    const scores = displayScores(scoreRow);
+    const parallelPoints = parallelPointsOf(seasonScoreOf.get(row.enrollment_id));
+    // 병행 점수는 세션 점수(3번째)와 총 점수(마지막)에 더한다.
+    const scores = displayScores(scoreRow).map((score, i, all) =>
+      typeof score === 'number' && (i === 3 || i === all.length - 1)
+        ? score + parallelPoints
+        : score,
+    );
     const parallel =
       row.parallel_track && scoreRow
         ? parallelDeductions(
             scoreRow,
             // 휴강 주차 기록은 점수에 들어가지 않는다.
             cells.map((cell, i) => (weeks[i].is_void ? null : (cell?.parallel?.status ?? null))),
+            parallelPoints,
           )
         : null;
     return [

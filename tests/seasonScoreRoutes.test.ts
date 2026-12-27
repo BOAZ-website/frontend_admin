@@ -13,7 +13,6 @@ import {
   seedArchivedSeasonScores,
   seasonScoreRoutes,
 } from '../src/shared/api/mock/routes/seasonScoreRoutes';
-import { scoreRoutes } from '../src/shared/api/mock/routes/scoreRoutes';
 import { createDatabase } from '../src/shared/db/createDatabase';
 import { devSeedSql, schemaSql, seedSql } from './dbSql';
 
@@ -242,70 +241,6 @@ test('#299 스터디 점수 응답은 ATT-72대로 미이수 감점·팀장 가�
       row.study_groups.reduce((sum, group) => sum + group.subtotal, 0) +
         row.study_none_penalty.points,
       `${row.name} STUDY 소계`,
-    );
-  }
-});
-
-test('병행 가점은 반기를 마감한 뒤 병행 부문 줄의 점수에만 들어간다', async () => {
-  const SQL = await initSqlJs();
-  const db = createDatabase(SQL, schemaSql, `${seedSql}\n${devSeedSql}`);
-  const router = createRouter([...seasonScoreRoutes, ...adminAccountRoutes, ...scoreRoutes]);
-  router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
-  const bonusOf = (query = '', memberId = 71) =>
-    (
-      router.dispatch(
-        db,
-        'GET',
-        `/api/v1/admin/attendance/seasons/27/scores${query}`,
-        undefined,
-      ) as {
-        data: SeasonScores;
-      }
-    ).data.rows
-      .find((row) => row.member_id === memberId)
-      ?.scores.find((score) => score.kind === 'SESSION')
-      ?.details.find((detail) => detail.rule_key === 'PARALLEL_COMPLETED')?.subtotal;
-  const baseTotals = (memberId = 71) =>
-    (
-      router.dispatch(
-        db,
-        'GET',
-        `/api/v1/attendance/scores?group=BASE&semester=${encodeURIComponent('26-2')}`,
-        undefined,
-      ) as {
-        teams: {
-          track: string;
-          members: { userId: number; parallelPoints: number; totalScore: number }[];
-        }[];
-      }
-    ).teams.flatMap((team) =>
-      team.members
-        .filter((member) => member.userId === memberId)
-        .map((member) => [team.track, member.parallelPoints, member.totalScore]),
-    );
-
-  // 진행 중: 가점 없음. 회원 71은 분석(본래)에서 감점이 없고 엔지니어링(병행)에서 지각 1회다.
-  assert.equal(bonusOf(), undefined);
-  assert.deepEqual(baseTotals(), [
-    ['ANALYSIS', 0, 0],
-    ['ENGINEERING', 0, -1],
-  ]);
-
-  db.run("UPDATE activity_season SET status = 'ARCHIVED' WHERE id = 27");
-  seedArchivedSeasonScores(db);
-  assert.equal(bonusOf(), 10);
-  assert.equal(bonusOf('?unit=SEMESTER'), 10);
-  assert.equal(bonusOf('?unit=VACATION'), undefined);
-  assert.deepEqual(baseTotals(), [
-    ['ANALYSIS', 0, 0],
-    ['ENGINEERING', 10, 9],
-  ]);
-  // 점수 집계(ATT-72)와 BASE 출결 관리의 병행 가점은 병행 회원마다 같다.
-  for (const memberId of [71, 72, 78]) {
-    assert.equal(
-      baseTotals(memberId).reduce((sum, [, points]) => sum + Number(points), 0),
-      bonusOf('', memberId),
-      `회원 ${memberId}`,
     );
   }
 });

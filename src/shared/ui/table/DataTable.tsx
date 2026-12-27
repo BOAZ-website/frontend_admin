@@ -36,6 +36,11 @@ export interface DataTableCellContext<Row> {
   getValue: () => unknown;
 }
 
+/** 오른쪽에 고정한 열. 옆으로 지나가는 칸이 비치지 않게 옅은 회색 바탕을 칠해 떠 있는 칸임을 알리고, 왼쪽에 경계선을 그린다. */
+// 다른 칸의 글자(흐림 처리로 자리 잡힌 요소) 위에 오도록 z-index를 준다.
+const PINNED_TH = 'sticky right-0 z-[2] shadow-[-1px_0_0_var(--color-slate-200)]';
+const PINNED_TD = 'sticky right-0 z-[1] bg-slate-50 shadow-[-1px_0_0_var(--color-slate-200)]';
+
 interface DataTableColumnMeta<Row> {
   /** 칸 내용 정렬. 머리 칸은 늘 가운데다. */
   align?: CellAlign;
@@ -45,6 +50,8 @@ interface DataTableColumnMeta<Row> {
   cellClassName?: string | ((row: Row) => string);
   /** 표가 isResizable이어도 이 열은 끌어서 너비를 바꾸지 않는다(예: 줄 번호). */
   isFixedWidth?: boolean;
+  /** 가로로 스크롤해도 표 오른쪽 끝에 붙어 보인다. 마지막 열에만 쓴다(예: 편집할 때의 관리 칸). */
+  isPinnedRight?: boolean;
 }
 
 interface DataTableProps<Row> {
@@ -129,7 +136,8 @@ export function DataTable<Row>({
               key={column.id}
               data-column-id={column.id}
               style={widthOf(column) === undefined ? undefined : { width: widthOf(column) }}
-              className={isResizable ? 'relative' : ''}
+              // 고정 열은 sticky가 손잡이의 기준 자리도 겸한다. 머리 줄(z-10) 안에서 다른 머리 칸 위에 둔다.
+              className={column.meta?.isPinnedRight ? PINNED_TH : isResizable ? 'relative' : ''}
             >
               {/* 글자 머리는 넘치면 끝을 흐리게 지운다(Th와 같음). 손잡이와 함께 넣으면 Th가 글자로 알아보지 못해 여기서 감싼다. */}
               {typeof column.header === 'string' ? (
@@ -169,9 +177,9 @@ export function DataTable<Row>({
                   key={column.id}
                   align={isEmpty ? 'center' : column.meta?.align}
                   isWrapped={column.meta?.isWrapped}
-                  className={
+                  className={`${column.meta?.isPinnedRight ? PINNED_TD : ''} ${
                     typeof cellClassName === 'function' ? cellClassName(row) : (cellClassName ?? '')
-                  }
+                  }`}
                 >
                   {column.cell ? column.cell({ row, index, getValue }) : textOf(getValue())}
                 </Td>
