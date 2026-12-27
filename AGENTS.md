@@ -77,10 +77,14 @@
 - 커밋: `type: 설명 (#이슈번호)`(type은 feat fix docs style refactor test chore ci build perf revert, 소문자만), lefthook `commit-msg` 훅 있음(`scripts/check-commit-msg.mjs`)
 - PR 저장소별 확인: lint·format·check-types·build 4종 통과, UI 변경 시 전후 화면
 - 이 저장소 고유 규칙은 이 절 말고도 아래 "브랜치 관례"(리뷰 반영·`dev` 반영·사용자 확인이 필요한 작업, 이슈·PR 제목의 작업 이름)와 "작성 관례"(WBS 진행 현황표 갱신) 절에 있다. 작업 전에 함께 읽는다
+- API 연동, 로그인·인증, 권한을 다루기 전에 비공개 저장소 backend-docs의 해당 명세(`specs/`)를 읽는다. 이 저장소의 `docs/spec/`은 화면 기능을 정리한 문서라 이 명세를 대신하지 않는다. 같은 상위 폴더에 없으면 클론하고, 접근 권한이 없으면 PM에게 요청한다.
+  - 이미 구현된 API의 요청·응답은 Swagger가 기준이다. 명세와 다르면 임의로 맞추지 않고 백엔드 담당자에게 확인한다.
+- backend-docs의 명세 내용을 이 저장소의 PR 본문, 이슈, 코드 주석, 문서에 적지 않는다. 요약도 금지한다. backend-docs는 비공개이고 이 저장소는 공개이기 때문이다. PR에는 확인한 명세의 기능 ID만 적는다.
+- backend-docs는 입력을 학습에 쓰지 않도록 설정한 AI 도구로만 읽는다.
 
 ## 프로젝트 성격
 
-BOAZ 빅데이터 동아리 관리자 콘솔(`admin.bigdataboaz.com`)의 프론트엔드입니다. Figma Make로 생성된 코드 번들에서 출발했고, 2026-10-31 기준 **백엔드가 연결되지 않은 UI 프로토타입**입니다.
+BOAZ 빅데이터 동아리 관리자 콘솔(`admin.bigdataboaz.com`)의 프론트엔드입니다. Figma Make로 생성된 코드 번들에서 출발했습니다. `dev`는 로그인, 세션 복구, 로그아웃, 사전 알림을 백엔드와 연동했고 나머지 화면은 임시 API로 동작합니다. `main`은 백엔드와 연동되지 않았습니다.
 
 화면은 API 함수(`src/entities/*/api/*Api.ts`)로 데이터를 요청하고, API 함수는 `src/shared/api/client.ts`를 거칩니다. 개발 모드이고 서버 주소(`VITE_API_BASE_URL`)가 없으면 MSW를 거쳐 임시 API(`src/shared/api/mock/`)가 백엔드와 같은 경로(`/api/v1/...`)로 응답합니다. 임시 API는 브라우저 안에서 도는 SQLite(sql.js) 임시 DB를 읽고 씁니다. 스키마와 초기 데이터는 영역별 파일(`db/<영역>-schema.sql`, `db/<영역>-seed.sql`)로 나뉘어 있고, 개발 모드에서만 넣는 데이터는 `db/<영역>-seed-dev.sql`입니다. 읽는 파일과 순서는 `src/shared/db/sqlFiles.ts`에 있습니다.
 
@@ -159,7 +163,7 @@ Tailwind CSS v4를 `@tailwindcss/vite` 플러그인으로 사용합니다. `post
 
 ## 참고 문서
 
-설계·스펙·화면 정의 문서는 `docs/`에 있습니다. 어떤 문서가 무엇에 답하는지와 읽는 순서는 `docs/README.md`의 문서 지도를 따릅니다. 메뉴 구조를 바꿀 때는 `docs/ia/01-ia-strategy.md`, 권한을 다룰 때는 `docs/spec/06-system.md`(권한 체계. 기본 권한의 원본은 백엔드 `DefaultPermissions`)를 먼저 확인합니다.
+설계·스펙·화면 정의 문서는 `docs/`에 있습니다. 어떤 문서가 무엇에 답하는지와 읽는 순서는 `docs/README.md`의 문서 지도를 따릅니다. 메뉴 구조를 바꿀 때는 `docs/ia/01-ia-strategy.md`, 권한 화면을 다룰 때는 backend-docs의 명세("협업 규칙" 절)와 `docs/spec/06-system.md`(권한 체계. 기본 권한의 원본은 백엔드 `DefaultPermissions`)를 함께 확인합니다.
 
 ## 브랜치 관례
 
