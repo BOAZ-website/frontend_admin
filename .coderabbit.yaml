@@ -1,6 +1,7 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 language: ko-KR
 reviews:
+  review_details: true # 리뷰마다 실제로 읽은 지침 목록을 보여 줌
   profile: chill
   request_changes_workflow: false
   auto_review:
@@ -28,3 +29,21 @@ reviews:
         main/dev 대상 PR에서 네 검사가 항상 실행되는지 확인하세요.
         읽기 전용 권한, 시간 제한, 워크플로우별 동시 실행 그룹,
         lockfile 설치와 비밀정보 노출 여부를 확인하세요.
+knowledge_base:
+  # AGENTS.md는 기본으로 읽음. playbook 규칙은 위치만 적어서는 읽지 않으므로 직접 지정함(playbook 기본 브랜치에서 읽음)
+  # backend-docs는 지정하지 않음. 비공개 명세인데 이 저장소는 공개라, 리뷰 댓글에 명세 내용이 인용되면 누구나 볼 수 있음
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - files: 'BOAZ-website/engineering-playbook:conventions/ai-usage.md'
+        applyTo: '**'
+      - files: 'BOAZ-website/engineering-playbook:conventions/doc-writing.md'
+        applyTo: '**/*.md'
+      - files: 'BOAZ-website/engineering-playbook:conventions/doc-style.md'
+        applyTo: '**/*.md'
+      - files: 'BOAZ-website/engineering-playbook:products/admin.md'
+        applyTo: '**'
+      - files: 'BOAZ-website/engineering-playbook:contracts/api.md'
+        applyTo: 'src/**'
+      - files: 'BOAZ-website/engineering-playbook:contracts/auth.md'
+        applyTo: 'src/**'
