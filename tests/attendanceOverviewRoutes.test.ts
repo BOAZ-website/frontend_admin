@@ -8,7 +8,10 @@ import type { SeasonScores } from '../src/entities/attendance/model/seasonScoreD
 import { ApiError, createRouter } from '../src/shared/api/mock/router';
 import { adminAccountRoutes } from '../src/shared/api/mock/routes/adminAccountRoutes';
 import { attendanceOverviewRoutes } from '../src/shared/api/mock/routes/attendanceOverviewRoutes';
-import { seasonScoreRoutes } from '../src/shared/api/mock/routes/seasonScoreRoutes';
+import {
+  seasonScoreRoutes,
+  seedArchivedSeasonScores,
+} from '../src/shared/api/mock/routes/seasonScoreRoutes';
 import { createDatabase } from '../src/shared/db/createDatabase';
 import { devSeedSql, schemaSql, seedSql } from './dbSql';
 
@@ -128,4 +131,31 @@ test('ATT-79 score matches ATT-72 and is null without ATTENDANCE_SCORE_READ', as
   const withoutScore = get<AttendanceOverview>(`${SEASON}/overview`).rows;
   assert.ok(withoutScore.length > 0);
   assert.ok(withoutScore.every((row) => row.score === null));
+});
+
+test('본래 부문 칸은 병행을 해제해도 본래 부문 팀의 출결이고, 부문이 바뀐 회원의 출결도 점수에 들어간다', async () => {
+  const { db, get, loginAs } = await setup();
+  loginAs(1);
+  const statusesOf = (season: number, memberId: number) =>
+    get<AttendanceOverview>(`/api/v1/admin/attendance/seasons/${season}/overview`)
+      .rows.find((row) => row.member_id === memberId)
+      ?.cells.map((cell) => cell.status);
+
+  // 회원 78은 시각화(본래)와 분석(병행) BASE 팀에 모두 들어 있다.
+  const own = statusesOf(27, 78);
+  db.run(
+    'UPDATE member_enrollment SET parallel_track = NULL WHERE member_id = 78 AND activity_season_id = 27',
+  );
+  assert.deepEqual(statusesOf(27, 78), own);
+
+  // 회원 15는 지금 엔지니어링이지만 26 반기에는 분석 BASE 팀이었다.
+  seedArchivedSeasonScores(db);
+  const present = statusesOf(26, 15)?.filter((status) => status === 'PRESENT').length;
+  assert.ok(present);
+  assert.equal(
+    get<SeasonScores>('/api/v1/admin/attendance/seasons/26/scores').rows.find(
+      (row) => row.member_id === 15,
+    )?.attendance.present_count,
+    present,
+  );
 });

@@ -251,7 +251,7 @@ test('병행 가점은 반기를 마감한 뒤 병행 부문 줄의 점수에만
   const db = createDatabase(SQL, schemaSql, `${seedSql}\n${devSeedSql}`);
   const router = createRouter([...seasonScoreRoutes, ...adminAccountRoutes, ...scoreRoutes]);
   router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
-  const bonusOf = (query = '') =>
+  const bonusOf = (query = '', memberId = 71) =>
     (
       router.dispatch(
         db,
@@ -262,10 +262,10 @@ test('병행 가점은 반기를 마감한 뒤 병행 부문 줄의 점수에만
         data: SeasonScores;
       }
     ).data.rows
-      .find((row) => row.member_id === 71)
+      .find((row) => row.member_id === memberId)
       ?.scores.find((score) => score.kind === 'SESSION')
       ?.details.find((detail) => detail.rule_key === 'PARALLEL_COMPLETED')?.subtotal;
-  const baseTotals = () =>
+  const baseTotals = (memberId = 71) =>
     (
       router.dispatch(
         db,
@@ -280,7 +280,7 @@ test('병행 가점은 반기를 마감한 뒤 병행 부문 줄의 점수에만
       }
     ).teams.flatMap((team) =>
       team.members
-        .filter((member) => member.userId === 71)
+        .filter((member) => member.userId === memberId)
         .map((member) => [team.track, member.parallelPoints, member.totalScore]),
     );
 
@@ -300,4 +300,12 @@ test('병행 가점은 반기를 마감한 뒤 병행 부문 줄의 점수에만
     ['ANALYSIS', 0, 0],
     ['ENGINEERING', 10, 9],
   ]);
+  // 점수 집계(ATT-72)와 BASE 출결 관리의 병행 가점은 병행 회원마다 같다.
+  for (const memberId of [71, 72, 78]) {
+    assert.equal(
+      baseTotals(memberId).reduce((sum, [, points]) => sum + Number(points), 0),
+      bonusOf('', memberId),
+      `회원 ${memberId}`,
+    );
+  }
 });

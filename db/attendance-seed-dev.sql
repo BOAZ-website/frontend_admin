@@ -15,9 +15,12 @@ SELECT 25, id, 'CLOSED' FROM weeks;
 -- 종료된 1, 2주차 출결을 넣는다. 점수 집계 표에서 본래 부문과 병행 부문이 두 줄로 보이는지 확인하는 데 쓴다.
 INSERT INTO team_members (id, team_id, user_id, sort_order) VALUES
   ('base_27_eng_71', 'base_27_eng', 71, 5),
+  ('base_27_eng_72', 'base_27_eng', 72, 6),
   ('base_27_analysis_78', 'base_27_analysis', 78, 6);
 INSERT INTO attendance_records (team_id, week_id, member_id, sub_type, status, memo) VALUES
   ('base_27_eng', 'w1', 'base_27_eng_71', '', 'present', NULL),
   ('base_27_eng', 'w2', 'base_27_eng_71', '', 'late', NULL),
+  ('base_27_eng', 'w1', 'base_27_eng_72', '', 'present', NULL),
+  ('base_27_eng', 'w2', 'base_27_eng_72', '', 'present', NULL),
   ('base_27_analysis', 'w1', 'base_27_analysis_78', '', 'present', NULL),
   ('base_27_analysis', 'w2', 'base_27_analysis_78', '', 'absent', NULL);

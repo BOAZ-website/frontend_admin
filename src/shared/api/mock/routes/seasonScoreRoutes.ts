@@ -362,12 +362,15 @@ function calculate(
       continue;
     }
     // 병행 회원은 본래 부문과 병행 부문 BASE 출결을 합쳐 센다(ATT-72).
-    const ownTeams = teams.filter(
+    const joinedTeams = teams.filter(
       (item) =>
-        item.group === role &&
-        (role === 'ADV' || item.track === track || item.track === parallel_track) &&
-        item.members.some((member) => member.userId === identity.member_id),
+        item.group === role && item.members.some((member) => member.userId === identity.member_id),
     );
+    const trackTeams = joinedTeams.filter(
+      (item) => role === 'ADV' || item.track === track || item.track === parallel_track,
+    );
+    // 부문을 옮긴 회원은 지금 부문과 맞는 팀이 없다. 그때는 소속 팀의 출결을 그대로 센다.
+    const ownTeams = trackTeams.length ? trackTeams : joinedTeams;
     const team = ownTeams[0];
     let missing = 0;
     const statuses = ownTeams.flatMap((own) => {

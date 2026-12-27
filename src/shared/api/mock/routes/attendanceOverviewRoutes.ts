@@ -174,7 +174,9 @@ export function readAttendanceOverview(
         row.season_role === 'BASE' && row.parallel_track
           ? own.find((team) => team.track === row.parallel_track)
           : undefined;
-      const team = own.find((item) => item !== parallelTeam);
+      // 본래 부문 팀을 먼저 고른다. 병행을 해제한 뒤 남은 옛 병행 부문 팀을 본래 팀으로 읽지 않는다.
+      const team =
+        own.find((item) => item.track === row.track) ?? own.find((item) => item !== parallelTeam);
       const cells = weeks.flatMap((week) =>
         types.map((type) => {
           const isApplicable = type === row.season_role;

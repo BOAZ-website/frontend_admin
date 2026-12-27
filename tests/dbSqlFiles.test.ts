@@ -112,9 +112,9 @@ const EXPECTED_DEV = {
   member_enrollment: 250,
   score_rules: 4,
   teams: 19,
-  // 병행 회원 2명을 병행 부문 BASE 트랙에도 넣고 1, 2주차 출결을 넣는다(#422).
-  team_members: 77,
-  attendance_records: 500,
+  // 병행 회원 3명을 병행 부문 BASE 트랙에도 넣고 1, 2주차 출결을 넣는다(#422).
+  team_members: 78,
+  attendance_records: 502,
   admin: 46,
   admin_group_leader: 38,
   activity_group: 38,

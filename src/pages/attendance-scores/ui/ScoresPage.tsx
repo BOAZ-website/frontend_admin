@@ -29,6 +29,7 @@ import type { SemesterDto } from '@/entities/cohort/model/dto';
 import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { getTrackFilterLabel, trackLabelOf, type Track } from '@/entities/track/model/track';
+import { parallelDeductions } from '../model/parallelDeductions';
 import { buildScoreCsv } from '../model/scoreCsv';
 
 /** CSV 저장을 아직 할 수 없는 이유. 저장 버튼에 마우스를 올리면 보인다. */
@@ -297,31 +298,6 @@ function displayScores(row: SeasonScoreRow | undefined): (number | string)[] {
   ];
 }
 
-/**
- * 병행 부문 줄의 지각, 조퇴, 결석, 세션 점수. 병행 부문 출결 칸의 횟수에 점수 응답의 항목별 배점을 곱하고, 세션 점수에는 병행 가점을 더한다.
- * shortcut: 점수 API(ATT-72)가 부문별 감점을 주지 않아 화면에서 나눈다. 무단지각 묶음 감점처럼 부문으로 나눌 수 없는 것은 본래 부문 줄에 남는다. API가 부문별 값을 주면 그 값으로 바꾼다.
- */
-function parallelDeductions(
-  row: SeasonScoreRow,
-  statuses: readonly (OverviewStatus | null)[],
-): number[] {
-  const session = row.scores.find((score) => score.kind === 'SESSION')?.details ?? [];
-  const deduction = (...ruleKeys: string[]) =>
-    ruleKeys.reduce(
-      (sum, ruleKey) =>
-        sum +
-        statuses.filter((status) => status === ruleKey).length *
-          (session.find((detail) => detail.rule_key === ruleKey)?.points ?? 0),
-      0,
-    );
-  const late = deduction('LATE', 'UNEXCUSED_LATE');
-  const early = deduction('EARLY_LEAVE');
-  const absent = deduction('EXCUSED_ABSENCE', 'APPROVED_ABSENCE', 'UNEXCUSED_ABSENCE');
-  // 병행 가점은 병행 부문 줄의 세션 점수에 들어간다(BASE 출결 관리의 병행 부문 줄 총점과 같다).
-  const bonus = session.find((detail) => detail.rule_key === 'PARALLEL_COMPLETED')?.subtotal ?? 0;
-  return [late, early, absent, late + early + absent + bonus];
-}
-
 function scoreRecords(
   overview: AttendanceOverview | null,
   scores: SeasonScores | null,
@@ -349,7 +325,8 @@ function scoreRecords(
       row.parallel_track && scoreRow
         ? parallelDeductions(
             scoreRow,
-            cells.map((cell) => cell?.parallel?.status ?? null),
+            // 휴강 주차 기록은 점수에 들어가지 않는다.
+            cells.map((cell, i) => (weeks[i].is_void ? null : (cell?.parallel?.status ?? null))),
           )
         : null;
     return [
