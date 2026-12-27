@@ -35,6 +35,7 @@ export function useSeasonPreview(input: SeasonInput): SeasonPreviewState {
         term: member.term,
         track: member.track,
         parallelTrack: null,
+        parallelQuit: null,
         kind: member.kind,
         memberStatus: 'ACTIVE',
         menmenJoined: true,

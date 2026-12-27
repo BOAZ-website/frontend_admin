@@ -92,7 +92,7 @@
 
 표의 열은 MASTER · SUPER(대표진/차기) · 서비스운영팀 · 운영지원팀 · 기타 운영진 · HOST 여섯 가지이며, 행은 계정 관리부터 최종 합불까지의 기능 항목이다.
 
-권한 항목의 정본은 [`spec/02-role-model.md`](../spec/02-role-model.md) §2, 기능 × 역할 매트릭스의 정본은 [`spec/01-attendance-system.md`](../spec/01-attendance-system.md) §2-5다. **표를 두 곳에 두면 반드시 어긋나므로 이 문서에는 옮겨 적지 않는다.**
+권한 이름과 기본값의 원본은 백엔드 `DefaultPermissions`이고, 사본은 [`spec/06-system.md`](../spec/06-system.md) §3이다. **표를 두 곳에 두면 반드시 어긋나므로 이 문서에는 옮겨 적지 않는다.**
 
 > **현재 이 표는 읽기 전용 참고 자료다.** 여기 적힌 허용·제한이 실제 접근 제어에 사용되지 않는다.  `결정됨` → [`spec/06`](../spec/06-system.md) §6 `SYS-A-1` 편집 화면은 만들지 않고, SYS-PERM 화면 안의 조회 전용 탭(PERM-06)으로 둠
 

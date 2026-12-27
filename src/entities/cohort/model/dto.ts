@@ -5,6 +5,7 @@
  */
 import type { WeekStatus } from '@/entities/attendance/model/week';
 import type { ClubMemberStatus } from '@/entities/club-member/model/types';
+import type { ParallelQuitType } from '@/entities/score-rule/model/parallelScore';
 import type { Track } from '@/entities/track/model/track';
 
 /** 반기에 등록된 출결 구분. BASE·ADV·STUDY는 그 반기의 팀, EVENT는 그 반기의 행사가 있으면 등록된 것이다. */
@@ -101,6 +102,13 @@ export interface SaveSemesterScheduleRequest {
 /** BASE·ADV 기수가 아닌데 예외로 더한 사람은 EXTRA. */
 export type RosterKind = 'BASE' | 'ADV' | 'EXTRA';
 
+/** 병행 포기 정보(ATT-21). 포기일(YYYY-MM-DD), 종류, 사유는 늘 함께 있다. */
+export interface ParallelQuitDto {
+  on: string;
+  type: ParallelQuitType;
+  reason: string;
+}
+
 /** 반기 명단의 한 사람. */
 export interface RosterEntryDto {
   /** 명단 등록 id·버전(ATT-18). 화면에서 더했지만 아직 저장하지 않은 사람은 없다. */
@@ -112,6 +120,8 @@ export interface RosterEntryDto {
   track: Track;
   /** 병행 부문(동아리원 명단의 값). 병행하지 않으면 null. */
   parallelTrack: Track | null;
+  /** 병행을 포기했으면 그 정보. 포기해도 병행 부문은 남는다. */
+  parallelQuit: ParallelQuitDto | null;
   kind: RosterKind;
   /** 동아리원 활동 상태(활동·수료·미수료·탈동). */
   memberStatus: ClubMemberStatus;

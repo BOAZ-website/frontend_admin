@@ -1,0 +1,195 @@
+import assert from 'node:assert/strict';
+import test, { after, before, mock } from 'node:test';
+
+import initSqlJs from 'sql.js';
+
+import type { SeasonScores } from '../src/entities/attendance/model/seasonScoreDto';
+import type { Enrollment } from '../src/entities/cohort/model/seasonDto';
+import { ApiError } from '../src/shared/api/apiError';
+import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
+import { createRouter } from '../src/shared/api/mock/router';
+import { seedArchivedSeasonScores } from '../src/shared/api/mock/routes/seasonScoreRoutes';
+import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
+import { devSeedSql, schemaSql, seedSql } from './dbSql';
+
+// 26-2 반기(id 27)의 방학 주차가 모두 끝나고 학기가 진행 중인 날로 고정한다.
+before(() => mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-01T12:00:00+09:00') }));
+after(() => mock.timers.reset());
+
+const BASE = '/api/v1/admin/attendance';
+const QUIT = {
+  parallel_quit_on: '2026-10-05',
+  parallel_quit_type: 'GIVE_UP',
+  parallel_quit_reason: '취업으로 병행 세션 참여가 어려움',
+};
+
+// 개발 시드의 병행 회원: 71, 72는 분석(본래)과 엔지니어링(병행), 78은 시각화(본래)와 분석(병행).
+async function setup() {
+  const SQL = await initSqlJs();
+  const db = createDatabase(SQL, schemaSql, `${seedSql}\n${devSeedSql}`);
+  const router = createRouter(MOCK_ROUTES);
+  const call = (method: 'GET' | 'POST' | 'PUT' | 'PATCH', path: string, body?: unknown) =>
+    router.dispatch(db, method, path, body);
+  call('PUT', '/api/v1/mock/admin-session', { accountId: 1 });
+  const enrollmentOf = (memberId: number) =>
+    queryAll<{ id: number; version: number }>(
+      db,
+      'SELECT id, version FROM member_enrollment WHERE activity_season_id = 27 AND member_id = ?',
+      [memberId],
+    )[0];
+  const patch = (memberId: number, body: Record<string, unknown>) => {
+    const { id, version } = enrollmentOf(memberId);
+    return (
+      call('PATCH', `${BASE}/enrollments/${id}`, { version, ...body }) as { data: Enrollment }
+    ).data;
+  };
+  /** 점수 API(ATT-72)의 세션 상세에서 [항목, 소계]. */
+  const sessionOf = (memberId: number, unit = 'SEASON') =>
+    (call('GET', `${BASE}/seasons/27/scores?unit=${unit}`) as { data: SeasonScores }).data.rows
+      .find((row) => row.member_id === memberId)
+      ?.scores.find((score) => score.kind === 'SESSION')
+      ?.details.map((detail) => [detail.rule_key, detail.subtotal]) ?? [];
+  const parallelOf = (memberId: number, unit = 'SEASON') =>
+    sessionOf(memberId, unit).filter(([key]) => String(key).startsWith('PARALLEL_'));
+  /** BASE 출결 관리 점수 API에서 그 회원의 [부문, 병행 점수, 총점]. */
+  const baseLines = (memberId: number, period: string) =>
+    (
+      call(
+        'GET',
+        `/api/v1/attendance/scores?group=BASE&semester=${encodeURIComponent('26-2')}&period=${encodeURIComponent(period)}`,
+      ) as {
+        teams: {
+          track: string;
+          members: { userId: number; parallelPoints: number; totalScore: number }[];
+        }[];
+      }
+    ).teams.flatMap((team) =>
+      team.members
+        .filter((member) => member.userId === memberId)
+        .map((member) => [team.track, member.parallelPoints, member.totalScore]),
+    );
+  return { db, call, patch, sessionOf, parallelOf, baseLines };
+}
+
+function apiError(work: () => unknown): ApiError {
+  try {
+    work();
+  } catch (error) {
+    if (error instanceof ApiError) return error;
+    throw error;
+  }
+  throw new Error('오류가 나지 않았습니다.');
+}
+
+test('병행 포기는 반기 전체 점수와 학기 출결 관리 줄에만 -10점, 불가항력 포기는 0점이다', async () => {
+  const { patch, parallelOf, baseLines } = await setup();
+  assert.deepEqual(parallelOf(71), []);
+
+  const saved = patch(71, QUIT);
+  assert.equal(saved.parallel_quit_type, 'GIVE_UP');
+  assert.equal(saved.parallel_track, 'ENGINEERING');
+  assert.deepEqual(parallelOf(71), [['PARALLEL_QUIT', -10]]);
+  assert.deepEqual(parallelOf(71, 'SEMESTER'), []);
+  assert.deepEqual(parallelOf(71, 'VACATION'), []);
+  // 병행 부문(엔지니어링) 줄: 방학에는 지각 -1만, 학기에는 병행 점수 -10.
+  assert.deepEqual(baseLines(71, '방학'), [
+    ['ANALYSIS', 0, 0],
+    ['ENGINEERING', 0, -1],
+  ]);
+  assert.deepEqual(baseLines(71, '학기'), [
+    ['ANALYSIS', 0, 0],
+    ['ENGINEERING', -10, -10],
+  ]);
+
+  patch(71, { parallel_quit_type: 'FORCE_MAJEURE' });
+  assert.deepEqual(parallelOf(71), []);
+});
+
+test('병행 부문을 연속 4주 결석하면 -20점이고, 포기일부터의 주차는 세지 않는다', async () => {
+  const { db, patch, sessionOf, parallelOf } = await setup();
+  // 회원 78은 분석(병행) 2주차 결석이다. 3~5주차 결석을 더해 연속 4주로 만든다.
+  for (const week of ['w3', 'w4', 'w5']) {
+    execute(
+      db,
+      `INSERT INTO attendance_records (team_id, week_id, member_id, sub_type, status)
+       VALUES ('base_27_analysis', ?, 'base_27_analysis_78', '', 'absent')`,
+      [week],
+    );
+  }
+  assert.deepEqual(parallelOf(78), [['PARALLEL_ABSENCE', -20]]);
+  assert.deepEqual(
+    sessionOf(78).find(([key]) => key === 'EXCUSED_ABSENCE'),
+    ['EXCUSED_ABSENCE', -12],
+  );
+
+  // 3주차 안의 날에 포기하면 3주차부터는 세지 않아 결석은 2주차 1회만 남는다.
+  const [week3] = queryAll<{ start_date: string }>(
+    db,
+    'SELECT start_date FROM season_week WHERE activity_season_id = 27 AND week_no = 3',
+  );
+  patch(78, { ...QUIT, parallel_quit_on: week3.start_date });
+  assert.deepEqual(parallelOf(78), [['PARALLEL_QUIT', -10]]);
+  assert.deepEqual(
+    sessionOf(78).find(([key]) => key === 'EXCUSED_ABSENCE'),
+    ['EXCUSED_ABSENCE', -3],
+  );
+});
+
+test('병행 완료 가점은 반기를 마감한 뒤에만, 포기하지 않은 회원에게 준다', async () => {
+  const { db, patch, parallelOf } = await setup();
+  patch(71, QUIT);
+  assert.deepEqual(parallelOf(72), []);
+  execute(db, "UPDATE activity_season SET status = 'ARCHIVED' WHERE id = 27");
+  seedArchivedSeasonScores(db);
+  assert.deepEqual(parallelOf(72), [['PARALLEL_COMPLETE', 10]]);
+  assert.deepEqual(parallelOf(72, 'SEMESTER'), []);
+  assert.deepEqual(parallelOf(71), [['PARALLEL_QUIT', -10]]);
+});
+
+test('ATT-21 병행 포기 정보는 세 값을 함께 받고 사유, 날짜, 병행 부문을 검사한다', async () => {
+  const { patch } = await setup();
+  const invalid = (memberId: number, body: Record<string, unknown>) => {
+    const error = apiError(() => patch(memberId, body));
+    assert.equal(error.status, 400);
+    assert.equal(error.code, 'INVALID_INPUT_VALUE');
+  };
+  invalid(71, { parallel_quit_on: QUIT.parallel_quit_on });
+  invalid(71, { ...QUIT, parallel_quit_reason: '바쁨!!' });
+  invalid(71, { ...QUIT, parallel_quit_on: '2025-01-01' });
+  invalid(71, { ...QUIT, parallel_quit_type: 'OTHER' });
+  // 병행 부문을 지우면서 포기 정보를 남길 수 없다.
+  invalid(71, { ...QUIT, parallel_track: null });
+
+  const saved = patch(71, QUIT);
+  assert.deepEqual(
+    [saved.parallel_quit_on, saved.parallel_quit_type, saved.parallel_quit_reason],
+    [QUIT.parallel_quit_on, QUIT.parallel_quit_type, QUIT.parallel_quit_reason],
+  );
+  // 다른 값만 고치면 포기 정보는 그대로다.
+  assert.equal(patch(71, { note: '비고만 수정' }).parallel_quit_type, 'GIVE_UP');
+  const cleared = patch(71, {
+    parallel_quit_on: null,
+    parallel_quit_type: null,
+    parallel_quit_reason: null,
+  });
+  assert.equal(cleared.parallel_quit_on, null);
+  assert.equal(cleared.parallel_quit_type, null);
+});
+
+test('병행 감점을 받은 회원은 다음 반기에 병행으로 등록할 수 없고, 불가항력 포기는 막지 않는다', async () => {
+  const { db, call, patch } = await setup();
+  patch(71, QUIT);
+  // 개발 시드가 넣어 둔 27-1 반기(id 28) 등록을 지우고 새로 등록한다.
+  execute(db, 'DELETE FROM member_enrollment WHERE activity_season_id = 28 AND member_id = 71');
+  const enroll = () =>
+    call('POST', `${BASE}/seasons/28/enrollments`, {
+      enrollments: [{ member_id: 71, season_role: 'ADV', parallel_track: 'ENGINEERING' }],
+    });
+  const error = apiError(enroll);
+  assert.equal(error.status, 409);
+  assert.equal(error.code, 'PARALLEL_NOT_ALLOWED');
+  assert.deepEqual(error.data, { member_ids: [71] });
+
+  patch(71, { parallel_quit_type: 'FORCE_MAJEURE' });
+  assert.equal((enroll() as { status: number }).status, 201);
+});

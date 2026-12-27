@@ -16,7 +16,7 @@ import {
 import { createDatabase } from '../src/shared/db/createDatabase';
 import { devSeedSql, schemaSql, seedSql } from './dbSql';
 
-test('ATT-72 reads LIVE and frozen SNAPSHOT scores, with filters preserving ranks', async () => {
+test('ATT-72 reads LIVE and frozen SNAPSHOT scores, sorted by role, term desc, name', async () => {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schemaSql, `${seedSql}\n${devSeedSql}`);
   seedArchivedSeasonScores(db);
@@ -48,6 +48,19 @@ test('ATT-72 reads LIVE and frozen SNAPSHOT scores, with filters preserving rank
     live.rows.every(
       (row) => row.total_score === row.scores.reduce((sum, score) => sum + score.subtotal, 0),
     ),
+  );
+  // 순위와 병행 수료 여부는 주지 않고, 구분(BASE → ADV) → 기수 내림차순 → 이름 순이다.
+  assert.ok(live.rows.every((row) => !('rank' in row) && !('is_parallel_completed' in row)));
+  assert.deepEqual(
+    live.rows.map((row) => row.enrollment_id),
+    [...live.rows]
+      .sort(
+        (a, b) =>
+          Number(a.season_role === 'ADV') - Number(b.season_role === 'ADV') ||
+          b.term - a.term ||
+          a.name.localeCompare(b.name, 'ko'),
+      )
+      .map((row) => row.enrollment_id),
   );
   const vacation = call(27, '?unit=VACATION&season_role=BASE').data;
   assert.ok(vacation.rows.length > 0);

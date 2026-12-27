@@ -11,8 +11,6 @@ import type {
   AttendanceScoresQuery,
   AttendanceScoresResponse,
   SaveWeekAttendanceRequest,
-  ScoreSheetGroup,
-  ScoreSheetResponse,
   SessionDto,
   SubmitWeekRequest,
   SubmitWeekResponse,
@@ -62,12 +60,4 @@ export function fetchAttendanceScores(
   query: AttendanceScoresQuery = {},
 ): Promise<AttendanceScoresResponse> {
   return api.get(withQuery('/api/v1/attendance/scores', { ...query }));
-}
-
-/** 엑셀 양식 점수표(BASE·ADV 중간·최종 집계용). 계산은 API가 하고 화면은 표시와 CSV 추출만 한다. */
-export function fetchScoreSheet(query: {
-  semester?: string;
-  group: ScoreSheetGroup;
-}): Promise<ScoreSheetResponse> {
-  return api.get(withQuery('/api/v1/attendance/score-sheet', query));
 }

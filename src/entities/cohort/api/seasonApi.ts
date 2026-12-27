@@ -7,7 +7,7 @@ import { ApiError } from '@/shared/api/apiError';
 import { api, withQuery } from '@/shared/api/client';
 import type { Track } from '@/entities/track/model/track';
 
-import type { RosterEntryDto, SemesterActivity } from '../model/dto';
+import type { ParallelQuitDto, RosterEntryDto, SemesterActivity } from '../model/dto';
 import {
   type Season,
   type SeasonArchiveReadiness,
@@ -308,6 +308,14 @@ export const toRosterEntry = (item: Enrollment): RosterEntryDto => ({
   term: item.term,
   track: item.track,
   parallelTrack: item.parallel_track,
+  parallelQuit:
+    item.parallel_quit_on && item.parallel_quit_type && item.parallel_quit_reason
+      ? {
+          on: item.parallel_quit_on,
+          type: item.parallel_quit_type,
+          reason: item.parallel_quit_reason,
+        }
+      : null,
   kind: item.season_role === 'COMPLETED' ? 'EXTRA' : item.season_role,
   memberStatus: item.member_status,
   menmenJoined: item.menmen_joined,
@@ -361,12 +369,23 @@ export function enrollmentErrorMemberIds(error: unknown): number[] {
 export async function updateEnrollment(
   enrollmentId: number,
   version: number,
-  patch: { seasonRole?: SeasonRoleValue; parallelTrack?: Track | null; note?: string | null },
+  patch: {
+    seasonRole?: SeasonRoleValue;
+    parallelTrack?: Track | null;
+    /** null이면 포기 정보 세 값을 모두 지운다. */
+    parallelQuit?: ParallelQuitDto | null;
+    note?: string | null;
+  },
 ): Promise<void> {
   await api.patch(`${BASE}/enrollments/${enrollmentId}`, {
     version,
     ...(patch.seasonRole !== undefined && { season_role: patch.seasonRole }),
     ...(patch.parallelTrack !== undefined && { parallel_track: patch.parallelTrack }),
+    ...(patch.parallelQuit !== undefined && {
+      parallel_quit_on: patch.parallelQuit?.on ?? null,
+      parallel_quit_type: patch.parallelQuit?.type ?? null,
+      parallel_quit_reason: patch.parallelQuit?.reason ?? null,
+    }),
     ...(patch.note !== undefined && { note: patch.note }),
   });
 }

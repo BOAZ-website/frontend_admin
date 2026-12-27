@@ -11,6 +11,8 @@ interface AttendancePeriodTabsProps {
     weekNum: number;
     label: string;
     upcoming: boolean;
+    /** 버튼 아래 줄에 적는 짧은 상태. 예: 검토 대기. */
+    note?: string;
     disabledReason?: string;
   }[];
   selectedWeek: number;
@@ -100,7 +102,7 @@ export function AttendancePeriodTabs({
         >
           <span>{`전체 ${unit}`}</span>
         </button>
-        {entries.map(({ id, weekNum, label, upcoming, disabledReason }) => {
+        {entries.map(({ id, weekNum, label, upcoming, note, disabledReason }) => {
           const isActive = selectedWeek === weekNum;
           return (
             <button
@@ -122,6 +124,13 @@ export function AttendancePeriodTabs({
               }`}
             >
               <span>{label}</span>
+              {note && (
+                <span
+                  className={`mt-0.5 text-[10px] font-semibold ${isActive ? 'text-white/80' : 'text-amber-700'}`}
+                >
+                  {note}
+                </span>
+              )}
             </button>
           );
         })}

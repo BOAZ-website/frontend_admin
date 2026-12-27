@@ -6,7 +6,12 @@ export type StudyStatus = 'PRESENT' | 'ABSENT_STUDY';
 export interface StudyCell {
   enrollment_id: number;
   study_row: StudyRow;
-  record: { record_id: number; status: StudyStatus; version: number } | null;
+  record: {
+    record_id: number;
+    status: StudyStatus;
+    source: 'DIRECT' | 'SUBMISSION';
+    version: number;
+  } | null;
   reason: string | null;
   effective_status: StudyStatus | null;
 }
@@ -16,8 +21,9 @@ export interface StudySheetRound {
   held_on: string | null;
   can_direct_edit: boolean;
   is_closed: boolean;
-  display_status: string;
-  submission: { submission_id: number | null };
+  display_status: StudyRoundItem['display_status'];
+  /** 이 회차의 HOST 제출. 칸을 누르면 이 id로 제출 상세(ATT-44)를 연다. */
+  submission: StudyRoundItem['submission'];
   cells: StudyCell[];
 }
 
@@ -28,6 +34,8 @@ export interface StudySheetMember {
   /** 동명이인 구분값(ATT-48). 없으면 null */
   name_suffix: string | null;
   term: number;
+  /** 반기 역할(ATT-48). 멘멘에서 ADV는 멘토다. */
+  season_role: 'BASE' | 'ADV' | 'COMPLETED';
 }
 
 export interface StudySheet {
@@ -84,18 +92,23 @@ export async function fetchStudyRounds(groupId: number): Promise<StudyRoundList>
   return response.data;
 }
 
-export async function saveStudyCell(request: {
+/** ATT-50 요청. */
+export interface SaveStudyCellRequest {
   group_id: number;
   round_no: number;
   study_row: StudyRow;
   held_on?: string;
+  /** 바꾼 칸만 보낸다. 새 칸은 record_id·version 둘 다 null(ATT-50). */
   cells: {
     enrollment_id: number;
     status: StudyStatus | null;
+    record_id: number | null;
     version: number | null;
     reason?: string;
   }[];
-}): Promise<void> {
+}
+
+export async function saveStudyCell(request: SaveStudyCellRequest): Promise<void> {
   const { data } = await api.put<{
     data: { results: { result: string; error_code: string | null }[] };
   }>(`${BASE}/study/records`, request);

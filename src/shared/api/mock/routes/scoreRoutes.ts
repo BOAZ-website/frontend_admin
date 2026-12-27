@@ -3,6 +3,7 @@
  * 계산식은 출결 관리 화면(InternalCategoryAttendancePage)의 점수 계산과 같다.
  *   · 스터디: 스터디 점수 현황과 같은 계산(studyScoreRoutes.ts의 groupScores, 백엔드 ATT-72)으로 스터디 하나의 총점
  *   · ADV·BASE: 지각·조퇴·결석·무단결석 감점 + 무단지각 3회 환산(attendanceScore.ts)
+ *   · BASE 병행 부문 팀의 줄: 병행 가점, 감점을 더한다(parallelScore.ts. 주차를 고르거나 방학만 볼 때는 뺀다)
  *   · period(방학·학기)를 주면 그 기간의 주차만 계산한다
  * 점수 규칙은 DB(score_rules)에서 반기 시작일에 적용되던 버전을 쓴다.
  */
@@ -13,9 +14,11 @@ import {
   regularAttendanceSummary,
   regularWeekPoints,
 } from '@/entities/score-rule/model/attendanceScore';
+import { PARALLEL_POINTS } from '@/entities/score-rule/model/parallelScore';
 import { getActiveRule } from '@/entities/score-rule/model/lib';
 import type { ScoreRule } from '@/entities/score-rule/model/types';
 
+import { parallelRuleKeyOf } from '../parallelScore';
 import {
   listMembers,
   listTeams,
@@ -40,6 +43,8 @@ function teamScores(
   weekNum: number | undefined,
   periodWeekNums: ReadonlySet<number> | undefined,
   isFinal: boolean,
+  isVacation: boolean,
+  seasonId: number,
 ): TeamScoreDto {
   // 스터디 점수는 주차를 골라도 스터디 전체 회차로 매긴다(판정이 계획 회차 대비 출석률이라서).
   const studyScores =
@@ -55,6 +60,8 @@ function teamScores(
       (periodWeekNums === undefined || periodWeekNums.has(session.weekNum)),
   );
   const subTypes: readonly SubType[] = team.kind === 'MENTORING' ? MENTORING_SUB_TYPES : [''];
+  // 병행 점수는 반기에 한 번 주는 점수라 학기 보기(주차를 고르지 않았을 때)에만 넣는다.
+  const showsParallel = team.group === 'BASE' && weekNum === undefined && !isVacation;
 
   const rows = listMembers(db, team.id).flatMap((member) =>
     subTypes.map((subType) => {
@@ -78,6 +85,11 @@ function teamScores(
           : study.presentCount
         : weeks.filter((week) => week.status === 'present').length;
       const isLeader = !isChinba && team.leaderId === member.userId;
+      const parallelKey =
+        showsParallel && member.parallelTrack === team.track
+          ? parallelRuleKeyOf(db, seasonId, member.userId, isFinal)
+          : null;
+      const parallelPoints = parallelKey ? PARALLEL_POINTS[parallelKey] : 0;
       return {
         memberId: member.id,
         userId: member.userId,
@@ -89,12 +101,13 @@ function teamScores(
         weeks,
         attendedCount,
         ...(study && { points, chinba_points: chinbaPoints, leader_bonus: leaderBonus }),
+        ...(team.group === 'BASE' && { parallelPoints }),
         totalScore: study
           ? (points ?? 0) + (chinbaPoints ?? 0) + leaderBonus
           : regularAttendanceSummary(
               rule,
               weeks.map((week) => week.status),
-            ).totalDeduction,
+            ).totalDeduction + parallelPoints,
       };
     }),
   );
@@ -142,7 +155,16 @@ export const scoreRoutes: MockRoute[] = [
         teams: listTeams(db, { semesterCohort: semester.cohort, group })
           .filter((team) => !teamId || team.id === teamId)
           .map((team) =>
-            teamScores(db, team, rule, weekNum, periodWeekNums, semester.status === 'ENDED'),
+            teamScores(
+              db,
+              team,
+              rule,
+              weekNum,
+              periodWeekNums,
+              semester.status === 'ENDED',
+              period === '방학',
+              semester.cohort,
+            ),
           ),
       };
       return response;

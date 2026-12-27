@@ -388,6 +388,7 @@ export function useExistingSemester({
           await updateEnrollment(member.enrollmentId ?? 0, member.version ?? 0, {
             ...(draft.kind && { seasonRole: draft.kind === 'EXTRA' ? 'COMPLETED' : draft.kind }),
             ...(draft.parallelTrack !== undefined && { parallelTrack: draft.parallelTrack }),
+            ...(draft.parallelQuit !== undefined && { parallelQuit: draft.parallelQuit }),
             ...(draft.note !== undefined && { note: draft.note?.trim() || null }),
           });
           setRowDrafts((drafts) => {

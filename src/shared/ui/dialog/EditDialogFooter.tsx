@@ -7,6 +7,8 @@ interface EditDialogFooterProps {
   isNew?: boolean;
   /** 열 때 값에서 바뀐 것이 있으면 true. 수정 창은 false인 동안 저장 버튼을 막는다. */
   isChanged?: boolean;
+  /** 저장 버튼 글자를 바꿀 때만 넘긴다. 예: '승인'. */
+  saveLabel?: string;
   onCancel: () => void;
   onSave: () => void;
   /** 있으면 바닥 왼쪽에 빨간 "삭제"를 둔다. */
@@ -21,6 +23,7 @@ export function EditDialogFooter({
   isSaving,
   isNew = false,
   isChanged = true,
+  saveLabel,
   onCancel,
   onSave,
   onDelete,
@@ -51,7 +54,7 @@ export function EditDialogFooter({
         disabled={isSaving || (!isNew && !isChanged)}
         className={PILL_OUTLINE}
       >
-        {isSaving ? '저장 중…' : isNew ? '등록' : '저장'}
+        {isSaving ? '저장 중…' : (saveLabel ?? (isNew ? '등록' : '저장'))}
       </button>
     </>
   );
