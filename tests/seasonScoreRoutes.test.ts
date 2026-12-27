@@ -13,10 +13,11 @@ import {
   seedArchivedSeasonScores,
   seasonScoreRoutes,
 } from '../src/shared/api/mock/routes/seasonScoreRoutes';
+import { scoreRoutes } from '../src/shared/api/mock/routes/scoreRoutes';
 import { createDatabase } from '../src/shared/db/createDatabase';
 import { devSeedSql, schemaSql, seedSql } from './dbSql';
 
-test('ATT-72 reads LIVE and frozen SNAPSHOT scores, with filters preserving ranks', async () => {
+test('ATT-72 reads LIVE and frozen SNAPSHOT scores, sorted by role, term desc, name', async () => {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schemaSql, `${seedSql}\n${devSeedSql}`);
   seedArchivedSeasonScores(db);
@@ -48,6 +49,19 @@ test('ATT-72 reads LIVE and frozen SNAPSHOT scores, with filters preserving rank
     live.rows.every(
       (row) => row.total_score === row.scores.reduce((sum, score) => sum + score.subtotal, 0),
     ),
+  );
+  // 순위와 병행 수료 여부는 주지 않고, 구분(BASE → ADV) → 기수 내림차순 → 이름 순이다.
+  assert.ok(live.rows.every((row) => !('rank' in row) && !('is_parallel_completed' in row)));
+  assert.deepEqual(
+    live.rows.map((row) => row.enrollment_id),
+    [...live.rows]
+      .sort(
+        (a, b) =>
+          Number(a.season_role === 'ADV') - Number(b.season_role === 'ADV') ||
+          b.term - a.term ||
+          a.name.localeCompare(b.name, 'ko'),
+      )
+      .map((row) => row.enrollment_id),
   );
   const vacation = call(27, '?unit=VACATION&season_role=BASE').data;
   assert.ok(vacation.rows.length > 0);
@@ -230,4 +244,60 @@ test('#299 스터디 점수 응답은 ATT-72대로 미이수 감점·팀장 가�
       `${row.name} STUDY 소계`,
     );
   }
+});
+
+test('병행 가점은 반기를 마감한 뒤 병행 부문 줄의 점수에만 들어간다', async () => {
+  const SQL = await initSqlJs();
+  const db = createDatabase(SQL, schemaSql, `${seedSql}\n${devSeedSql}`);
+  const router = createRouter([...seasonScoreRoutes, ...adminAccountRoutes, ...scoreRoutes]);
+  router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
+  const bonusOf = (query = '') =>
+    (
+      router.dispatch(
+        db,
+        'GET',
+        `/api/v1/admin/attendance/seasons/27/scores${query}`,
+        undefined,
+      ) as {
+        data: SeasonScores;
+      }
+    ).data.rows
+      .find((row) => row.member_id === 71)
+      ?.scores.find((score) => score.kind === 'SESSION')
+      ?.details.find((detail) => detail.rule_key === 'PARALLEL_COMPLETED')?.subtotal;
+  const baseTotals = () =>
+    (
+      router.dispatch(
+        db,
+        'GET',
+        `/api/v1/attendance/scores?group=BASE&semester=${encodeURIComponent('26-2')}`,
+        undefined,
+      ) as {
+        teams: {
+          track: string;
+          members: { userId: number; parallelPoints: number; totalScore: number }[];
+        }[];
+      }
+    ).teams.flatMap((team) =>
+      team.members
+        .filter((member) => member.userId === 71)
+        .map((member) => [team.track, member.parallelPoints, member.totalScore]),
+    );
+
+  // 진행 중: 가점 없음. 회원 71은 분석(본래)에서 감점이 없고 엔지니어링(병행)에서 지각 1회다.
+  assert.equal(bonusOf(), undefined);
+  assert.deepEqual(baseTotals(), [
+    ['ANALYSIS', 0, 0],
+    ['ENGINEERING', 0, -1],
+  ]);
+
+  db.run("UPDATE activity_season SET status = 'ARCHIVED' WHERE id = 27");
+  seedArchivedSeasonScores(db);
+  assert.equal(bonusOf(), 10);
+  assert.equal(bonusOf('?unit=SEMESTER'), 10);
+  assert.equal(bonusOf('?unit=VACATION'), undefined);
+  assert.deepEqual(baseTotals(), [
+    ['ANALYSIS', 0, 0],
+    ['ENGINEERING', 10, 9],
+  ]);
 });

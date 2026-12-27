@@ -27,6 +27,7 @@ export interface AttendanceExportRow {
   attendedCount?: number;
   hasAllStudyRounds?: boolean;
   totalScore?: number;
+  parallelScore?: number;
   absenceCount?: number;
   unexcusedAbsenceCount?: number;
   lateEarlyLeaveCount?: number;
@@ -54,6 +55,10 @@ export const countValue = (
   key:
     'absenceCount' | 'unexcusedAbsenceCount' | 'lateEarlyLeaveCount' | 'remoteCount' | 'totalScore',
 ): CsvCell => row?.[key] ?? 0;
+
+/** 병행 점수 칸. 병행하지 않으면 `-`. */
+export const parallelScoreValue = (row: AttendanceExportRow | undefined): CsvCell =>
+  row?.isConcurrent ? (row.parallelScore ?? 0) : BLANK_CELL;
 
 export const concurrentValue = (row: AttendanceExportRow | undefined): CsvCell =>
   row?.isConcurrent ? '병행' : '비병행';

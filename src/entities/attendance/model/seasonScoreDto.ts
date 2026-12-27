@@ -73,8 +73,6 @@ export interface SeasonScoreRow extends ScoreIdentity {
   track: Track;
   season_role: 'BASE' | 'ADV';
   parallel_track: Track | null;
-  is_parallel_completed: boolean | null;
-  rank: number;
   total_score: number;
   base_final_score: number | null;
   attendance: SeasonAttendanceScore;
