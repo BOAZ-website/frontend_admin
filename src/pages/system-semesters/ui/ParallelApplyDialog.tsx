@@ -7,8 +7,6 @@ import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { EDIT_FIELD_LABEL } from '@/shared/ui/systemStyles';
 
 interface ParallelApplyDialogProps {
-  /** 누구의 병행인지. 예: '김민수 (분석)'. */
-  description: string;
   /** 회원 자신의 부문. 병행 부문으로 고를 수 없다. */
   ownTrack: Track;
   term: number;
@@ -21,7 +19,6 @@ interface ParallelApplyDialogProps {
 
 /** 병행할 부문을 고르는 창. 출결이 시작되기 전의 병행은 여기서 바꾸거나 지운다. */
 export function ParallelApplyDialog({
-  description,
   ownTrack,
   term,
   current,
@@ -32,7 +29,6 @@ export function ParallelApplyDialog({
   return (
     <Dialog
       title={current ? '병행 변경' : '병행 신청'}
-      description={description}
       onClose={onCancel}
       footer={
         <EditDialogFooter

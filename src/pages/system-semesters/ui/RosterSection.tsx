@@ -291,13 +291,16 @@ export function RosterSection({
       meta: { align: 'left', isWrapped: true },
     },
     // 출결 기록이 있는 사람은 명단에서 뺄 수 없다(ATT-22 409). 아무도 뺄 수 없으면 열을 감춘다.
+    // 편집할 때만 있는 열이라 맨 끝에 고정해, 표를 옆으로 넘겨도 늘 보이게 한다.
     ...(isReadOnly || rows.every((row) => row.entry.hasAttendance)
       ? []
       : [
           {
             id: 'action',
             header: '관리',
-            size: 80,
+            // 좁게 두어 고정해도 표를 덜 가린다.
+            size: 48,
+            meta: { isPinnedRight: true, isFixedWidth: true },
             cell: ({ row }: DataTableCellContext<RosterRow>) => {
               const isExcluded = isExcludedRow(row);
               const action = isExcluded ? '되돌리기' : '제외';
@@ -380,15 +383,16 @@ export function RosterSection({
               getRowId={({ entry }) => String(entry.userId)}
               rowClassName={(row) =>
                 // 제외한 줄은 바탕을 한 단계 진하게 칠하고 글자를 흐리게 한다. 칸 경계선(slate-200)이 보이게 바탕은 그보다 옅게 두고,
-                // 되돌리기(+) 버튼이 있는 관리 칸(마지막 칸)은 흐리게 하지 않는다.
+                // 되돌리기(+) 버튼이 있는 관리 칸(마지막 칸)은 흐리게 하지 않고, 고정 칸 바탕도 줄과 같게 칠한다.
                 isExcludedRow(row)
-                  ? 'bg-slate-100 hover:bg-slate-100 [&>td:not(:last-child)]:opacity-50'
+                  ? 'bg-slate-100 hover:bg-slate-100 [&>td:not(:last-child)]:opacity-50 [&>td:last-child]:bg-slate-100'
                   : ''
               }
               // shortcut: 29rem은 1440×900에서 잰 표 위 영역(제목·탭·필터 줄)과 패널 아래 여백. 그 영역 높이가 바뀌면 다시 잰다.
               // 표 끝까지 굴린 휠이 바깥 패널까지 넘어가 패널이 따라 움직이지 않게 막는다.
+              // 옆으로는 끝에서 튕기는 움직임도 끈다. 튕기면 오른쪽에 고정한 관리 칸이 표 끝에서 떨어져 보인다.
               scroll={{
-                className: `${isTall ? 'max-h-[max(16rem,calc(100dvh-29rem))]' : 'max-h-96'} overscroll-contain`,
+                className: `${isTall ? 'max-h-[max(16rem,calc(100dvh-29rem))]' : 'max-h-96'} overscroll-y-contain overscroll-x-none`,
               }}
               tableClassName="min-w-[920px]"
               isResizable
@@ -399,7 +403,6 @@ export function RosterSection({
       </div>
       {dialogEntry && parallelDialog?.action === 'apply' && (
         <ParallelApplyDialog
-          description={`${dialogEntry.name} (${trackLabelOf(dialogEntry.track, dialogEntry.term)})`}
           ownTrack={dialogEntry.track}
           term={dialogEntry.term}
           current={dialogEntry.parallelTrack}
@@ -412,7 +415,6 @@ export function RosterSection({
       )}
       {dialogEntry && parallelDialog?.action === 'quit' && (
         <ParallelQuitDialog
-          description={`${dialogEntry.name} ${trackLabelOf(dialogEntry.parallelTrack, dialogEntry.term)} 병행`}
           current={dialogEntry.parallelQuit}
           onCancel={() => setParallelDialog(null)}
           onSave={(parallelQuit) => {

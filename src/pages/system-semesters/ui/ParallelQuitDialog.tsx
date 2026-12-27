@@ -21,8 +21,6 @@ const TYPE_OPTIONS: { value: ParallelQuitType; label: string }[] = [
 const REASON_ID = 'parallel-quit-reason';
 
 interface ParallelQuitDialogProps {
-  /** 누구의 어느 병행 부문인지. 예: '김민수 엔지니어링 병행'. */
-  description: string;
   /** 이미 넣은 포기 정보. 있으면 수정이고 지울 수 있다. */
   current: ParallelQuitDto | null;
   onCancel: () => void;
@@ -34,12 +32,7 @@ interface ParallelQuitDialogProps {
  * 병행 포기일, 종류, 사유를 받는 창(ATT-21). 세 값을 모두 받는다.
  * 포기일이 반기 기간 안인지는 서버가 검사하고, 벗어나면 명단 저장 오류로 알린다.
  */
-export function ParallelQuitDialog({
-  description,
-  current,
-  onCancel,
-  onSave,
-}: ParallelQuitDialogProps) {
+export function ParallelQuitDialog({ current, onCancel, onSave }: ParallelQuitDialogProps) {
   const [on, setOn] = useState(current?.on ?? '');
   const [isDateValid, setIsDateValid] = useState(true);
   const [type, setType] = useState<ParallelQuitType>(current?.type ?? 'GIVE_UP');
@@ -62,7 +55,6 @@ export function ParallelQuitDialog({
   return (
     <Dialog
       title={current ? '병행 포기 수정' : '병행 포기 입력'}
-      description={description}
       onClose={onCancel}
       footer={
         <EditDialogFooter
