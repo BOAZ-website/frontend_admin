@@ -22,6 +22,8 @@ const MENTORING = {
 
 /** 회차 열: 출석/결석 버튼 묶음(135px)에 칸 여백을 더한 값. */
 export const STUDY_ROUND_WIDTH = 156;
+/** 개별 회차의 회차 열: 출석/결석/미기록 버튼 묶음(202px)에 칸 여백을 더한 값. */
+export const STUDY_SINGLE_ROUND_WIDTH = 222;
 /** 사유 열의 최소 너비. 끌기 전에는 상자에 남는 폭을 쓴다. */
 export const STUDY_REASON_MIN_WIDTH = 120;
 

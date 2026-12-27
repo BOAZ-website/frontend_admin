@@ -72,15 +72,31 @@ function expectApiError(work: () => unknown, status: number, code?: string) {
 }
 
 test('시험 계정은 담당 그룹 권한까지 모든 권한을 갖고, 일반 계정의 권한은 그대로다', async () => {
-  const { login, me, testAccountId } = await setup();
+  const { db, login, me, testAccountId } = await setup();
   login(testAccountId);
   assert.deepEqual([...me().effective_permissions].sort(), PERMISSIONS.map((p) => p.key).sort());
+  // 운영 기간이 끝난 스터디도 반기가 진행 중이면 담당 권한이 남으므로(ATT-70), 맡은 그룹을 비워 둔다.
+  execute(
+    db,
+    `UPDATE admin_group_leader SET revoked_at = datetime('now') WHERE revoked_at IS NULL
+       AND enrollment_id IN (SELECT e.id FROM member_enrollment e
+         JOIN admin a ON a.member_id = e.member_id WHERE a.id = ?)`,
+    [MASTER_ID],
+  );
   login(MASTER_ID);
   assert.ok(!me().effective_permissions.includes('ATTENDANCE_STUDY_ENTRY_OWN_GROUP_READ'));
 });
 
 test('시험 계정은 그룹을 맡지 않아도 진행 중인 반기의 스터디 그룹을 모두 보고 회차를 연다', async () => {
   const { db, call, login, testAccountId, leaderGroupIds } = await setup();
+  // 운영 기간이 끝난 스터디도 반기가 진행 중이면 담당 권한이 남으므로(ATT-70), 맡은 그룹을 비워 둔다.
+  execute(
+    db,
+    `UPDATE admin_group_leader SET revoked_at = datetime('now') WHERE revoked_at IS NULL
+       AND enrollment_id IN (SELECT e.id FROM member_enrollment e
+         JOIN admin a ON a.member_id = e.member_id WHERE a.id = ?)`,
+    [MASTER_ID],
+  );
   login(MASTER_ID);
   expectApiError(() => call('GET', LEADER_GROUPS), 403);
 
