@@ -12,6 +12,7 @@ import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { queryAll } from '@/shared/db/createDatabase';
 import { todayKst } from '@/shared/lib/clock';
 
+import { isAfterParallelQuit } from '../parallelScore';
 import { listMembers, listTeams, loadSessions } from '../queries';
 import { ApiError, type MockRoute } from '../router';
 import { hasPermission, requireAny } from './adminAccountRoutes';
@@ -163,7 +164,7 @@ export function readAttendanceOverview(
         b.term - a.term ||
         a.name.localeCompare(b.name, 'ko'),
     )
-    .map(({ member_status, ...row }): OverviewRow => {
+    .map(({ member_status, parallel_quit_on, ...row }): OverviewRow => {
       const own = teams.filter(
         (team) =>
           team.group === row.season_role &&
@@ -187,7 +188,13 @@ export function readAttendanceOverview(
             ...(isApplicable ? stateOf(team, row.member_id, week) : BLANK),
             parallel:
               isApplicable && parallelTeam && row.parallel_track
-                ? { track: row.parallel_track, ...stateOf(parallelTeam, row.member_id, week) }
+                ? {
+                    track: row.parallel_track,
+                    // shortcut: 포기일부터의 병행 칸은 비운다. 포기 표시 방법이 명세에서 정해지면 맞춘다(ATT-72 협의 항목).
+                    ...(isAfterParallelQuit(week.end_date, parallel_quit_on)
+                      ? BLANK
+                      : stateOf(parallelTeam, row.member_id, week)),
+                  }
                 : null,
           };
         }),

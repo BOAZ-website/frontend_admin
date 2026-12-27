@@ -10,11 +10,8 @@ import type {
   SeasonStudyGroup,
 } from '@/entities/attendance/model/seasonScoreDto';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
-import {
-  PARALLEL_COMPLETION_BONUS,
-  regularRuleValue,
-  regularWeekPoints,
-} from '@/entities/score-rule/model/attendanceScore';
+import { regularRuleValue, regularWeekPoints } from '@/entities/score-rule/model/attendanceScore';
+import { PARALLEL_POINTS } from '@/entities/score-rule/model/parallelScore';
 import {
   isStudyPeriodEnded,
   lacksVacationStudy,
@@ -28,6 +25,7 @@ import type { ScoreRule } from '@/entities/score-rule/model/types';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 import { todayKst } from '@/shared/lib/clock';
 
+import { isAfterParallelQuit, parallelRuleKeyOf } from '../parallelScore';
 import { listMembers, listTeams, loadSessions } from '../queries';
 import { ApiError, type MockRoute } from '../router';
 import { requireAny } from './adminAccountRoutes';
@@ -40,6 +38,7 @@ const CALC_VERSION = 2;
 type Enrollment = Omit<SeasonNotScored, 'reason'> &
   Pick<SeasonScoreRow, 'parallel_track' | 'track'> & {
     member_status: string;
+    parallel_quit_on: string | null;
   };
 
 interface Season extends Record<string, unknown> {
@@ -69,7 +68,7 @@ export function enrollmentsOf(db: Database, seasonId: number): Enrollment[] {
     db,
     `
     SELECT e.id AS enrollment_id, u.id AS member_id, u.name, u.name_suffix,
-           u.term, u.track, e.parallel_track, e.season_role, u.status AS member_status
+           u.term, u.track, e.parallel_track, e.parallel_quit_on, e.season_role, u.status AS member_status
       FROM member_enrollment e JOIN member u ON u.id = e.member_id
      WHERE e.activity_season_id = ? AND e.deleted_at IS NULL AND u.deleted_at IS NULL
   `,
@@ -349,7 +348,7 @@ function calculate(
   const not_scored: SeasonNotScored[] = [];
   const bundleSize = Math.max(1, regularRuleValue(rule, 'unexcusedLatesPerAbsence'));
   for (const enrollment of enrollmentsOf(db, season.id)) {
-    const { member_status, track, parallel_track, ...identity } = enrollment;
+    const { member_status, track, parallel_track, parallel_quit_on, ...identity } = enrollment;
     const role = identity.season_role;
     if (role === 'COMPLETED' || member_status === 'WITHDRAWN' || member_status === 'EXPELLED') {
       not_scored.push({
@@ -381,6 +380,8 @@ function calculate(
         );
         const week = weeks.find(({ week_no }) => week_no === session.weekNum);
         if (week?.is_void && (role === 'BASE' || !record)) return [];
+        if (own.track === parallel_track && isAfterParallelQuit(week?.end_date, parallel_quit_on))
+          return [];
         if (record) return [record.status];
         if (
           role === 'ADV' &&
@@ -464,13 +465,10 @@ function calculate(
       converted,
       regularRuleValue(rule, 'unexcusedLatePenalty'),
     );
-    // 병행 가점은 반기를 마감한 뒤 학기 점수에 한 번 들어간다(방학 점수에는 없다).
-    addDetail(
-      sessionDetails,
-      'PARALLEL_COMPLETED',
-      Number(final && role === 'BASE' && parallel_track !== null && unit !== 'VACATION'),
-      PARALLEL_COMPLETION_BONUS,
-    );
+    // 병행 가점, 감점은 반기 전체 점수에만 넣는다(방학, 학기 구간에는 없다. ATT-72).
+    const parallelKey =
+      unit === 'SEASON' ? parallelRuleKeyOf(db, season.id, identity.member_id, final, today) : null;
+    if (parallelKey) addDetail(sessionDetails, parallelKey, 1, PARALLEL_POINTS[parallelKey]);
     const eventDetails: SeasonScoreDetail[] = [];
     for (const event of events.filter((item) => item.user_id === identity.member_id)) {
       if (event.attendance_format === 'CONFERENCE') {

@@ -12,6 +12,7 @@ const SAVED: RosterEntryDto = {
   term: 27,
   track: 'ENGINEERING',
   parallelTrack: 'ANALYSIS',
+  parallelQuit: null,
   kind: 'BASE',
   memberStatus: 'ACTIVE',
   menmenJoined: true,
@@ -41,5 +42,16 @@ test('clears the parallel track when the row becomes a completed cohort', () => 
   assert.deepEqual(mergeRowDraft(SAVED, undefined, { kind: 'EXTRA' }), {
     kind: 'EXTRA',
     parallelTrack: null,
+  });
+});
+
+test('병행 포기는 저장된 값과 다를 때만 남기고, 병행 부문을 지우면 포기 정보도 지운다', () => {
+  const quit = { on: '2026-10-05', type: 'GIVE_UP', reason: '취업으로 병행이 어려움' } as const;
+  assert.deepEqual(mergeRowDraft(SAVED, undefined, { parallelQuit: quit }), { parallelQuit: quit });
+  const quitted = { ...SAVED, parallelQuit: quit };
+  assert.equal(mergeRowDraft(quitted, undefined, { parallelQuit: { ...quit } }), null);
+  assert.deepEqual(mergeRowDraft(quitted, undefined, { parallelTrack: null }), {
+    parallelTrack: null,
+    parallelQuit: null,
   });
 });
