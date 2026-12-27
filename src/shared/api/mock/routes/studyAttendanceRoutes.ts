@@ -73,7 +73,11 @@ const EVIDENCE_RETENTION_MONTHS = 6;
 const EVIDENCE_URL_TTL_MS = 300_000;
 function isEvidenceExpired(createdAt: string): boolean {
   const limit = new Date(`${todayKst()}T00:00:00Z`);
-  limit.setUTCMonth(limit.getUTCMonth() - EVIDENCE_RETENTION_MONTHS);
+  const day = limit.getUTCDate();
+  // 6개월 전 달에 같은 날짜가 없으면(8월 31일 → 2월) 그 달 말일로 맞춘다. 0일은 전달 말일이다.
+  limit.setUTCMonth(limit.getUTCMonth() - EVIDENCE_RETENTION_MONTHS, 1);
+  const lastDay = new Date(Date.UTC(limit.getUTCFullYear(), limit.getUTCMonth() + 1, 0));
+  limit.setUTCDate(Math.min(day, lastDay.getUTCDate()));
   // created_at은 UTC(SQLite CURRENT_TIMESTAMP)라 한국 날짜로 바꿔 비교한다.
   const createdKst = new Date(Date.parse(`${createdAt.replace(' ', 'T')}Z`) + 9 * 3600000);
   return createdKst.toISOString().slice(0, 10) < limit.toISOString().slice(0, 10);

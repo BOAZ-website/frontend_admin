@@ -36,8 +36,10 @@ export function StudyReasonDialog({
   // 저장 버튼은 늘 누를 수 있고, 사유가 모자라면 저장하지 않고 칸 아래에 오류를 보인다.
   const save = () => {
     if (isSaving) return;
-    if (reasonLetterCount(reason) < MIN_LETTERS) setHasTriedSave(true);
-    else onSave(reason.trim());
+    if (reasonLetterCount(reason) < MIN_LETTERS) {
+      setHasTriedSave(true);
+      document.getElementById('study-status-reason')?.focus(); // R10-17
+    } else onSave(reason.trim());
   };
   return (
     <Dialog

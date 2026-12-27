@@ -741,7 +741,7 @@ test('ATT-50 진행일을 바꿀 때는 기록이 없는 칸까지 요청한 모
   );
 });
 
-test('ATT-44/45 보관 기간이 지난 증빙은 주소 없이 만료로 주고 410이며, 충돌은 직접 입력과 상태가 다를 때만 센다', async () => {
+test('ATT-44/45 보관 기간이 지난 증빙은 주소 없이 만료로 주고 410이며, 충돌은 직접 입력과 상태가 다를 때만 센다', async (context) => {
   const { db, dispatch, group, sheet, round, week, enrollmentId, write } = await studyWriteSetup();
   const other = sheet().data.members[1].enrollment_id;
   write([{ enrollment_id: enrollmentId, status: 'PRESENT', record_id: null, version: null }]);
@@ -788,6 +788,14 @@ test('ATT-44/45 보관 기간이 지난 증빙은 주소 없이 만료로 주고
     (error) =>
       error instanceof ApiError && error.status === 410 && error.code === 'EVIDENCE_EXPIRED',
   );
+
+  // 8월 31일의 6개월 전은 2월 말일이다. 3월 1일에 올린 증빙은 아직 보관 기간 안이다.
+  context.mock.timers.enable({ apis: ['Date'], now: new Date('2026-08-31T12:00:00+09:00') });
+  execute(db, "UPDATE submission_evidence SET created_at='2026-03-01 03:00:00' WHERE id=?", [
+    photo.evidence_id,
+  ]);
+  const monthEnd = dispatch(db, 'GET', uri, undefined) as typeof detail;
+  assert.equal(monthEnd.data.evidences.photo?.is_expired, false);
 });
 
 /** 운영지원팀으로 로그인한 임시 DB와, 진행 중 반기의 스터디 그룹 하나. */

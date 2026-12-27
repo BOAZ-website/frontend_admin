@@ -2440,7 +2440,9 @@ export function InternalCategoryAttendancePage({
         directCount > 0,
         reason,
       );
+      setApprovalReasonFor(null);
     } catch (cause) {
+      // 실패하면 사유 창을 닫지 않아 입력한 사유가 남는다(R10-4).
       alert(cause instanceof Error ? cause.message : '출결을 승인하지 못했습니다.');
       if (
         cause instanceof ApiError &&
@@ -2450,7 +2452,6 @@ export function InternalCategoryAttendancePage({
         setBlockedApprovalId(submission.submission_id);
     } finally {
       setIsApprovingStudy(false);
-      setApprovalReasonFor(null);
       reloadStudySheet();
       reloadStudySubmission();
     }
@@ -5341,7 +5342,15 @@ export function InternalCategoryAttendancePage({
           onCancel={() => {
             if (!isApprovingStudy) setApprovalReasonFor(null);
           }}
-          onSave={(reason) => void approveStudyRound(approvalReasonFor, reason)}
+          // 실패한 뒤 다시 읽은 제출이 있으면 그 version으로 다시 보낸다.
+          onSave={(reason) =>
+            void approveStudyRound(
+              pendingStudySubmission?.submission_id === approvalReasonFor.submission_id
+                ? pendingStudySubmission
+                : approvalReasonFor,
+              reason,
+            )
+          }
         />
       )}
 
