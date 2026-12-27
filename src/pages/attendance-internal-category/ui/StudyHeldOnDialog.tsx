@@ -39,8 +39,10 @@ export function StudyHeldOnDialog({
   // 날짜가 맞으면 저장 버튼을 누를 수 있고, 사유가 모자라면 저장하지 않고 칸 아래에 오류를 보인다.
   const save = () => {
     if (!isDateReady || isSaving) return;
-    if (isChange && reasonLetterCount(reason) < REASON_MIN_LETTERS) setHasTriedSave(true);
-    else onSave(heldOn, reason.trim());
+    if (isChange && reasonLetterCount(reason) < REASON_MIN_LETTERS) {
+      setHasTriedSave(true);
+      document.getElementById('study-held-on-reason')?.focus(); // R10-17
+    } else onSave(heldOn, reason.trim());
   };
 
   return (
