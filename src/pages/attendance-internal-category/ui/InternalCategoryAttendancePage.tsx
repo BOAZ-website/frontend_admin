@@ -57,6 +57,7 @@ import {
 import {
   STUDY_REASON_MIN_WIDTH,
   STUDY_ROUND_WIDTH,
+  STUDY_SINGLE_ROUND_WIDTH,
   studyColWidth,
 } from '../model/studyRoundColumns';
 import { buildWeekSubmission, countUnmarked, submissionKey } from '../model/weekSubmission';
@@ -90,8 +91,18 @@ import { EMPTY_MEMBER_SELECTION, type MemberSelection } from '@/entities/user/mo
 import { FieldError } from '@/shared/ui/field/FieldError';
 import type { UserProfile } from '@/entities/user/model/types';
 import { fetchSeasonScores } from '@/entities/attendance/api/seasonScoreApi';
-import { fetchStudySubmissionDetail } from '@/entities/attendance/api/studySubmissionReviewApi';
-import { saveStudyCell, type StudyRow } from '@/entities/attendance/api/studyAttendanceApi';
+import {
+  approveStudySubmission,
+  fetchStudySubmissionDetail,
+  type StudySubmissionDetail,
+  type StudySubmissionEvidence,
+} from '@/entities/attendance/api/studySubmissionReviewApi';
+import { ApiError } from '@/shared/api/apiError';
+import {
+  saveStudyCell,
+  type SaveStudyCellRequest,
+  type StudyRow,
+} from '@/entities/attendance/api/studyAttendanceApi';
 import { submitWeekAttendance } from '@/entities/attendance/api/submitWeekApi';
 import { fetchAttendanceScores } from '@/entities/attendance/api/attendanceApi';
 import type { MemberScoreDto } from '@/entities/attendance/model/dto';
@@ -134,7 +145,7 @@ import {
   type StudyScoreView,
 } from '../model/studyScoreView';
 import { StudyScoreSummary } from './StudyScoreSummary';
-import { StudySubmissionReview } from './StudySubmissionReview';
+import { StudyHeldOnDialog } from './StudyHeldOnDialog';
 
 /** 생성 창의 종류·부문 선택 칸. 회색 바탕 안에서 고른 칸만 흰색으로 떠 보인다(화면 위 ADV 부문 필터와 같은 모양). */
 const SEGMENT_BUTTON =
@@ -192,9 +203,28 @@ function withObjectParticle(word: string): string {
  * 수정 모드에서 출결을 바꾸기 전에 무엇을 무엇으로 바꾸는지 한 번 더 묻는다.
  * 같은 값을 다시 고르면 묻지 않고 바꾸지도 않는다.
  */
-function confirmStatusEdit(target: string, from: AttendStatus, to: AttendStatus): boolean {
+/** labels를 주면 그 이름을 먼저 쓴다(스터디는 기록 없는 칸을 '미기록'으로 부른다). */
+/** 사진·PDF 주소를 다시 받을 때의 최소 간격. 실패해도 이보다 자주 요청하지 않는다. */
+const MIN_URL_REFRESH_MS = 30_000;
+
+/** 승인 409 중 최신 제출을 다시 읽으면 풀리는 것. 나머지(반기 상태, 회차 규칙)는 다시 눌러도 같다(ATT-46). */
+const RELOADABLE_APPROVAL_CONFLICTS = new Set([
+  'OPTIMISTIC_LOCK_CONFLICT',
+  'SESSION_HAS_DIRECT_RECORDS',
+  'SUBMISSION_NOT_PENDING',
+]);
+
+const SUBMITTED_STATUS_LABEL = { PRESENT: '출석', ABSENT_STUDY: '결석' } as const;
+
+function confirmStatusEdit(
+  target: string,
+  from: AttendStatus,
+  to: AttendStatus,
+  labels: Partial<Record<AttendStatus, string>> = {},
+): boolean {
   if (from === to) return false;
-  const labelOf = (status: AttendStatus) => ATTEND_STATUS_CFG[status]?.label || status;
+  const labelOf = (status: AttendStatus) =>
+    labels[status] ?? (ATTEND_STATUS_CFG[status]?.label || status);
   return window.confirm(
     `${target} 출결을 '${labelOf(from)}'에서 '${withRoParticle(labelOf(to))}' 수정할까요?`,
   );
@@ -345,6 +375,26 @@ const INITIAL_SPLIT_RATIO: Record<InternalCategory, number> = {
 const STUDY_MENU_WIDTH = 128;
 const STUDY_MENU_GAP = 6;
 const STUDY_MENU_EDGE_PADDING = 8;
+
+/** 스터디 칸 상태 이름. 기록이 없는 칸은 '미정'이 아니라 '미기록'이다. */
+const STUDY_STATUS_LABEL: Partial<Record<AttendStatus, string>> = {
+  present: '출석',
+  absent: '결석',
+  unmarked: '미기록',
+};
+const STUDY_STATUS_OPTIONS = (['present', 'absent', 'unmarked'] as const).map((value) => ({
+  value,
+  label: STUDY_STATUS_LABEL[value] ?? value,
+}));
+
+/** 화면 상태를 스터디 출결 상태로. 출석·결석 말고는 기록 지움(null)이다. */
+function studyStatusOf(status: AttendStatus | undefined): 'PRESENT' | 'ABSENT_STUDY' | null {
+  return status === 'present' ? 'PRESENT' : status === 'absent' ? 'ABSENT_STUDY' : null;
+}
+
+function studyEditValueOf(status: 'PRESENT' | 'ABSENT_STUDY' | undefined): AttendStatus {
+  return status === 'PRESENT' ? 'present' : status === 'ABSENT_STUDY' ? 'absent' : 'unmarked';
+}
 
 const ATTEND_STATUS_STYLES: Record<AttendStatus, { active: string; inactive: string }> = {
   present: {
@@ -642,7 +692,7 @@ export function InternalCategoryAttendancePage({
     studySheet ?? (isLoadingStudySheet ? lastStudySheetRef.current : undefined);
   // 앞 스터디 값을 잠시 보여 주는 중이면 표를 흐리게 해 아직 새 값이 아님을 알린다.
   const isStudySheetStale = shownStudySheet !== undefined && shownStudySheet !== studySheet;
-  const roundColumns = useMemo<readonly WeekInfo[]>(
+  const roundColumns = useMemo<readonly (WeekInfo & { isPendingReview?: boolean })[]>(
     () =>
       category === 'STUDY'
         ? // 회차 버튼은 회차 목록 API(ATT-49)로 그린다. 표는 출결표(ATT-48)를 쓴다.
@@ -652,6 +702,7 @@ export function InternalCategoryAttendancePage({
             label: `${round.round_no}회차`,
             period: termPeriod === 'VACATION' ? '방학' : '학기',
             status: round.is_closed ? 'CLOSED' : 'OPEN',
+            isPendingReview: round.submission.status === 'PENDING',
           }))
         : weekList,
     [category, shownStudySheet, termPeriod, weekList],
@@ -713,6 +764,7 @@ export function InternalCategoryAttendancePage({
     data: studySubmission,
     isLoading: isLoadingStudySubmission,
     error: studySubmissionError,
+    reload: reloadStudySubmission,
   } = useLoaded(
     evidenceSubmissionId == null ? null : String(evidenceSubmissionId),
     fetchStudySubmissionDetail,
@@ -720,6 +772,45 @@ export function InternalCategoryAttendancePage({
   );
   const studyEvidenceLoading =
     isLoadingStudySheet || (isLoadingStudySubmission && !studySubmission);
+  // 사진·PDF 주소는 5분만 쓸 수 있으므로 가장 먼저 끝나는 시각에 상세를 다시 읽는다(ATT-44).
+  const evidenceExpiresAt = [studySubmission?.evidences.photo, studySubmission?.evidences.pdf]
+    .map((evidence) => (evidence?.url_expires_at ? Date.parse(evidence.url_expires_at) : NaN))
+    .filter((time) => !Number.isNaN(time))
+    .sort((a, b) => a - b)[0];
+  // 다시 읽기에 실패하면(옛 값이 남는다) 최소 간격 뒤에 또 읽는다.
+  useEffect(() => {
+    if (evidenceExpiresAt === undefined && !studySubmissionError) return;
+    // 다시 해도 같은 오류(제출 없음, 권한 없음 등)면 멈춘다. 시간 초과와 요청 과다만 다시 한다.
+    if (
+      studySubmissionError instanceof ApiError &&
+      studySubmissionError.status >= 400 &&
+      studySubmissionError.status < 500 &&
+      studySubmissionError.status !== 408 &&
+      studySubmissionError.status !== 429
+    )
+      return;
+    const timer = window.setTimeout(
+      reloadStudySubmission,
+      studySubmissionError || evidenceExpiresAt === undefined
+        ? MIN_URL_REFRESH_MS
+        : Math.max(MIN_URL_REFRESH_MS, evidenceExpiresAt - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [evidenceExpiresAt, studySubmissionError, reloadStudySubmission]);
+  const selectedStudyRound = studySheet?.rounds.find((round) => round.round_no === selectedWeek);
+  /** 고른 회차의 검토 대기 제출. 다른 회차의 상세가 남아 있으면 쓰지 않는다. */
+  const pendingStudySubmission =
+    studySubmission?.status === 'PENDING' &&
+    studySubmission.submission_id === selectedStudyRound?.submission.submission_id
+      ? studySubmission
+      : undefined;
+  /** 만료된 증빙 주소는 쓰지 않는다. 새 주소를 받을 때까지 "다시 불러오는 중"으로 보인다. */
+  const liveEvidenceUrl = (evidence: StudySubmissionEvidence | null | undefined) =>
+    evidence?.url && !(evidence.url_expires_at && Date.parse(evidence.url_expires_at) <= Date.now())
+      ? evidence.url
+      : undefined;
+  const isEvidenceUrlStale = (evidence: StudySubmissionEvidence | null | undefined) =>
+    Boolean(evidence?.url) && !liveEvidenceUrl(evidence);
   const studyRoundLabel = roundColumns.find((column) => column.weekNum === selectedWeek)?.label;
   const setSelectedWeek = (week: number) => {
     rememberWeekInHistory(termPeriod, week);
@@ -810,10 +901,26 @@ export function InternalCategoryAttendancePage({
     rowId: string;
     weekNum: number;
     status: AttendStatus;
+    title: string;
     description: string;
   } | null>(null);
   /** 스터디 칸을 저장하는 중이면 다른 칸 저장과 사유 창 저장을 막는다(R7-8). */
   const [isSavingStudyCell, setIsSavingStudyCell] = useState(false);
+  /**
+   * 진행일을 받는 중인 회차. first가 있으면 첫 입력(그 칸과 함께 저장), 없으면 진행일 변경.
+   * 칸 값은 저장할 때 최신 출결표에서 다시 읽는다(창을 연 사이 다른 사람이 저장했을 수 있음).
+   */
+  const [heldOnRequest, setHeldOnRequest] = useState<{
+    roundNo: number;
+    description: string;
+    currentHeldOn: string | null;
+    first?: { enrollmentId: number; status: SaveStudyCellRequest['cells'][number]['status'] };
+  } | null>(null);
+  const [isApprovingStudy, setIsApprovingStudy] = useState(false);
+  // 승인으로 기존 기록이 바뀌어 정정 사유를 받는 중인 제출(ATT-46).
+  const [approvalReasonFor, setApprovalReasonFor] = useState<StudySubmissionDetail | null>(null);
+  /** 다시 눌러도 같은 409가 나는 승인 거부를 받은 제출. 이 화면을 다시 열 때까지 승인 버튼을 막는다. */
+  const [blockedApprovalId, setBlockedApprovalId] = useState<number | null>(null);
 
   // Modals
   /** 크게 보기 창에 띄울 사진. 썸네일과 같은 사진(그 팀·주차의 DB 사진)과 그 주차 이름을 담는다. */
@@ -1232,7 +1339,9 @@ export function InternalCategoryAttendancePage({
   }, [availableTeams, pendingCreatedTeamId]);
 
   const [termFilter] = useState<string>('ALL'); // "ALL" | "28" | "27" | "26"
-  const [sortOption] = useState<'DEFAULT' | 'TERM_ASC' | 'TERM_DESC' | 'NAME_ASC'>('TERM_ASC');
+  // 스터디 구성원은 서버가 정렬해 준 순서(기수 내림차순, 이름 순)를 그대로 쓴다(ATT-48).
+  const sortOption = (category === 'STUDY' ? 'DEFAULT' : 'TERM_ASC') as
+    'DEFAULT' | 'TERM_ASC' | 'TERM_DESC' | 'NAME_ASC';
 
   // Settings: Committed/Saved State vs Modal Draft State
   // 주차 날짜는 DB 값(weekDates)으로 채운다. 아래 효과가 기수별 DB 매핑을 넣기 전까지는 비어 있다.
@@ -1977,14 +2086,8 @@ export function InternalCategoryAttendancePage({
       return true;
     });
 
-    if (category === 'STUDY') {
-      rows = [...rows].sort((a, b) => {
-        if ((a.term || 0) !== (b.term || 0)) {
-          return (a.term || 0) - (b.term || 0);
-        }
-        return a.name.localeCompare(b.name, 'ko');
-      });
-    } else {
+    // 스터디는 서버가 준 구성원 순서를 그대로 둔다(ATT-48).
+    if (category !== 'STUDY') {
       if (sortOption === 'TERM_ASC') {
         rows = [...rows].sort(
           (a, b) => (a.term || 0) - (b.term || 0) || a.name.localeCompare(b.name, 'ko'),
@@ -2020,13 +2123,7 @@ export function InternalCategoryAttendancePage({
     if (isAllSelected) {
       return filteredMatrixRows;
     }
-    const teamMembers = filteredMatrixRows.filter((r) => r.teamId === (selectedTeam?.id || ''));
-    return [...teamMembers].sort((a, b) => {
-      if ((a.term || 0) !== (b.term || 0)) {
-        return (a.term || 0) - (b.term || 0);
-      }
-      return a.name.localeCompare(b.name, 'ko');
-    });
+    return filteredMatrixRows.filter((r) => r.teamId === (selectedTeam?.id || ''));
   }, [category, isAllSelected, filteredMatrixRows, selectedTeam]);
 
   // 개별 회차 표의 이름 열 너비는 고른 팀이 아니라 탭 전체의 이름으로 정한다. 팀을 옮겨도 비율이 그대로다.
@@ -2056,7 +2153,9 @@ export function InternalCategoryAttendancePage({
           (colWidths.study_team_score || 80)
         : colWidths.study_team_memo || STUDY_REASON_MIN_WIDTH);
 
-    sum += displayedMatrixWeeks.length * STUDY_ROUND_WIDTH;
+    sum +=
+      displayedMatrixWeeks.length *
+      (selectedWeek === 0 ? STUDY_ROUND_WIDTH : STUDY_SINGLE_ROUND_WIDTH);
 
     return selectedWeek === 0 ? Math.max(sum, 720) : sum;
   }, [colWidths, displayedMatrixWeeks, isMentoringStudy, selectedWeek, studyColView]);
@@ -2143,44 +2242,39 @@ export function InternalCategoryAttendancePage({
         setPendingStudyChange(null);
         return;
       }
-      const status =
-        change.status === 'present'
-          ? 'PRESENT'
-          : change.status === 'absent'
-            ? 'ABSENT_STUDY'
-            : null;
-      if (cell.record?.status === status) {
+      const status = studyStatusOf(change.status);
+      if ((cell.record?.status ?? null) === status) {
         setPendingStudyChange(null);
         return;
       }
       if (cell.record && !reason) return;
-      const heldOn =
-        studyRow === 'GENERAL' && !round.held_on
-          ? window.prompt('스터디 실제 진행일을 입력해 주세요. (YYYY-MM-DD)')
-          : undefined;
-      if (heldOn === null || heldOn === '') return;
-      setIsSavingStudyCell(true);
-      void saveStudyCell({
-        group_id: activeStudyId,
-        round_no: round.round_no,
-        study_row: studyRow,
-        ...(heldOn ? { held_on: heldOn } : {}),
-        cells: [
-          {
-            enrollment_id: cell.enrollment_id,
-            status,
-            version: cell.record?.version ?? null,
-            ...(reason ? { reason } : {}),
-          },
-        ],
-      })
-        // 사유 창은 저장에 성공했을 때만 닫는다. 실패하면 입력한 사유를 두고 다시 저장하게 한다.
-        .then(() => setPendingStudyChange(null))
-        .catch(alertApiError)
-        .finally(() => {
-          setIsSavingStudyCell(false);
-          reloadStudySheet();
+      const cellBody = {
+        enrollment_id: cell.enrollment_id,
+        status,
+        record_id: cell.record?.record_id ?? null,
+        version: cell.record?.version ?? null,
+        ...(reason ? { reason } : {}),
+      };
+      // 일반 스터디의 첫 기록은 진행일과 함께 저장한다(ATT-50).
+      if (studyRow === 'GENERAL' && !round.held_on) {
+        setHeldOnRequest({
+          roundNo: round.round_no,
+          description: `${studyRoundLabelOf(round.round_no)} 첫 기록을 저장하려면 진행일을 입력해주세요.`,
+          currentHeldOn: null,
+          first: { enrollmentId: cell.enrollment_id, status },
         });
+        return;
+      }
+      saveStudyCells(
+        {
+          group_id: activeStudyId,
+          round_no: round.round_no,
+          study_row: studyRow,
+          cells: [cellBody],
+        },
+        // 사유 창은 저장에 성공했을 때만 닫는다. 실패하면 입력한 사유를 두고 다시 저장하게 한다.
+        () => setPendingStudyChange(null),
+      );
       return;
     }
     // 비고는 유형(멘멘/친바)과 관계없이 팀원 ID 하나에 저장한다.
@@ -2193,11 +2287,173 @@ export function InternalCategoryAttendancePage({
     });
   }
 
+  function studyRoundLabelOf(roundNo: number): string {
+    return `${selectedTeam.name} ${roundNo}회차`;
+  }
+
+  /** 스터디 출결 칸 저장(ATT-50). 실패하면 알리고, 성공하든 실패하든 출결표를 다시 읽는다. */
+  function saveStudyCells(body: SaveStudyCellRequest, onSaved: () => void) {
+    setIsSavingStudyCell(true);
+    void saveStudyCell(body)
+      .then(onSaved)
+      .catch((error: unknown) =>
+        alert(error instanceof Error ? error.message : '출결을 저장하지 못했습니다.'),
+      )
+      .finally(() => {
+        setIsSavingStudyCell(false);
+        reloadStudySheet();
+      });
+  }
+
+  /** 진행일 창의 저장: 첫 입력이면 그 칸과 함께, 변경이면 기록이 있는 칸 모두를 사유와 함께 보낸다. */
+  function saveStudyHeldOn(heldOn: string, reason: string) {
+    if (!heldOnRequest || !activeStudyId) return;
+    const round = studySheet?.rounds.find((item) => item.round_no === heldOnRequest.roundNo);
+    if (!round) {
+      setHeldOnRequest(null);
+      return;
+    }
+    // 첫 입력인데 창을 연 사이 진행일이나 그 칸의 기록이 먼저 생겼으면, 진행일 변경이 되므로 저장하지 않는다.
+    const { first } = heldOnRequest;
+    const firstCell = first
+      ? round.cells.find(
+          (cell) => cell.enrollment_id === first.enrollmentId && cell.study_row === 'GENERAL',
+        )
+      : undefined;
+    if (first && (round.held_on || !firstCell || firstCell.record)) {
+      alert(
+        '그사이 이 회차의 출결이 먼저 저장되었습니다. 최신 출결을 확인한 뒤 다시 입력해 주세요.',
+      );
+      setHeldOnRequest(null);
+      setPendingStudyChange(null);
+      return;
+    }
+    // 직접 입력이 막힌 회차(검토 대기 등)도 서버에 보내 409 안내를 그대로 보인다.
+    const cells = first
+      ? [
+          {
+            enrollment_id: first.enrollmentId,
+            status: first.status,
+            record_id: null,
+            version: null,
+          },
+        ]
+      : round.cells.flatMap((cell) =>
+          cell.study_row === 'GENERAL' && cell.record
+            ? [
+                {
+                  enrollment_id: cell.enrollment_id,
+                  status: cell.record.status,
+                  record_id: cell.record.record_id,
+                  version: cell.record.version,
+                  reason,
+                },
+              ]
+            : [],
+        );
+    saveStudyCells(
+      {
+        group_id: activeStudyId,
+        round_no: round.round_no,
+        study_row: 'GENERAL',
+        held_on: heldOn,
+        cells,
+      },
+      () => {
+        setHeldOnRequest(null);
+        setPendingStudyChange(null);
+      },
+    );
+  }
+
   function handleStatusChange(attendeeId: string, newStatus: AttendStatus, targetWeekNum?: number) {
     if (isArchivedView) return;
     const rawId = attendeeId.includes('_w') ? attendeeId.split('_w')[0] : attendeeId;
     const targetWeek = targetWeekNum || (selectedWeek === 0 ? latestWeekNum : selectedWeek);
     reportStudyChange(rawId, targetWeek, { status: newStatus });
+  }
+
+  /** 출결표(ATT-48)에서 이 행·회차의 칸. */
+  function studyCellOf(
+    row: { id: string; studyTypeLabel: '멘멘' | '친바' | null },
+    weekNum: number,
+  ) {
+    const [memberId] = row.id.split(':');
+    const studyRow: StudyRow =
+      row.studyTypeLabel === '멘멘'
+        ? 'MENMEN'
+        : row.studyTypeLabel === '친바'
+          ? 'CHINBA'
+          : 'GENERAL';
+    return studySheet?.rounds
+      .find((round) => round.round_no === weekNum)
+      ?.cells.find(
+        (item) => item.enrollment_id === Number(memberId) && item.study_row === studyRow,
+      );
+  }
+
+  /** 고른 회차가 검토 대기면 이 칸의 제출 항목(ATT-44). */
+  function pendingItemOf(
+    row: { id: string; studyTypeLabel: '멘멘' | '친바' | null },
+    weekNum: number,
+  ) {
+    if (!pendingStudySubmission || weekNum !== pendingStudySubmission.round_no) return undefined;
+    const cell = studyCellOf(row, weekNum);
+    return cell
+      ? pendingStudySubmission.items.find(
+          (item) => item.enrollment_id === cell.enrollment_id && item.study_row === cell.study_row,
+        )
+      : undefined;
+  }
+
+  /** 승인하면 상태가 바뀌는 기존 기록 수. 하나라도 있으면 승인에 정정 사유가 필요하다(ATT-46). */
+  const changedRecordCountOf = (submission: StudySubmissionDetail) =>
+    submission.items.filter(
+      (item) => item.existing_record && item.existing_record.status !== item.status,
+    ).length;
+
+  /**
+   * 검토 대기 제출 승인(ATT-46). 기존 기록이 바뀌면 사유 창을 먼저 띄우고,
+   * 바뀌지 않는 직접 입력 기록만 있으면 덮어쓸지 묻는다.
+   */
+  async function approveStudyRound(submission: StudySubmissionDetail, reason?: string) {
+    if (isApprovingStudy) return;
+    if (reason === undefined && changedRecordCountOf(submission) > 0) {
+      setApprovalReasonFor(submission);
+      return;
+    }
+    // ATT-46은 같은 칸에 직접 입력 기록이 하나라도 있으면 overwrite 없이 409다.
+    const directCount = submission.items.filter(
+      (item) => item.existing_record?.source === 'DIRECT',
+    ).length;
+    if (
+      reason === undefined &&
+      directCount > 0 &&
+      !window.confirm(`직접 입력한 기록 ${directCount}건을 제출 값으로 바꿉니다. 승인할까요?`)
+    )
+      return;
+    setIsApprovingStudy(true);
+    try {
+      await approveStudySubmission(
+        submission.submission_id,
+        submission.version,
+        directCount > 0,
+        reason,
+      );
+    } catch (cause) {
+      alert(cause instanceof Error ? cause.message : '출결을 승인하지 못했습니다.');
+      if (
+        cause instanceof ApiError &&
+        cause.status === 409 &&
+        !RELOADABLE_APPROVAL_CONFLICTS.has(cause.code)
+      )
+        setBlockedApprovalId(submission.submission_id);
+    } finally {
+      setIsApprovingStudy(false);
+      setApprovalReasonFor(null);
+      reloadStudySheet();
+      reloadStudySubmission();
+    }
   }
 
   /** 스터디 칸의 상태를 고르면: 기록이 있으면 사유 창을 띄우고, 첫 입력이면 바로 저장한다(ATT-50). */
@@ -2207,30 +2463,27 @@ export function InternalCategoryAttendancePage({
     from: AttendStatus,
     to: AttendStatus,
   ) {
-    const [memberId] = row.id.split(':');
-    const studyRow: StudyRow =
-      row.studyTypeLabel === '멘멘'
-        ? 'MENMEN'
-        : row.studyTypeLabel === '친바'
-          ? 'CHINBA'
-          : 'GENERAL';
-    const cell = studySheet?.rounds
-      .find((round) => round.round_no === week.weekNum)
-      ?.cells.find(
-        (item) => item.enrollment_id === Number(memberId) && item.study_row === studyRow,
-      );
+    const cell = studyCellOf(row, week.weekNum);
     if (!cell?.record) {
-      if (confirmStatusEdit(`${row.name} ${week.label}`, from, to))
+      if (to === 'unmarked') return;
+      if (confirmStatusEdit(`${row.name} ${week.label}`, from, to, STUDY_STATUS_LABEL))
         handleStatusChange(row.id, to, week.weekNum);
       return;
     }
-    if (cell.record.status === (to === 'present' ? 'PRESENT' : 'ABSENT_STUDY')) return;
+    if (cell.record.status === studyStatusOf(to)) return;
+    // 결석을 출석으로 바꾸는 것은 직접 입력으로 받지 않는다(ATT-50, 출결 담당 결정 2026-12-19).
+    if (cell.record.status === 'ABSENT_STUDY' && studyStatusOf(to) === 'PRESENT') {
+      alert('결석을 출석으로 바꾸려면 스터디장이 사진을 붙여 다시 제출해야 합니다.');
+      return;
+    }
     const type = row.studyTypeLabel ? ` ${row.studyTypeLabel} 스터디` : '';
+    // 기록을 지우는 것(미기록)도 사유를 받는다(ATT-50).
     setPendingStudyChange({
       rowId: row.id,
       weekNum: week.weekNum,
       status: to,
-      description: `${row.name}${type} ${week.label} ${ATTEND_STATUS_CFG[to].label}으로 변경`,
+      title: '출결 정정',
+      description: `${row.name}${type} ${week.label}를 ${STUDY_STATUS_LABEL[to] ?? ATTEND_STATUS_CFG[to].label}으로 바꿉니다`,
     });
   }
 
@@ -2969,6 +3222,68 @@ export function InternalCategoryAttendancePage({
     );
   };
 
+  /** 표 수정 버튼(연필). 스터디는 개별 회차에서, BASE와 ADV는 전체 주차에서 보인다. */
+  const tableEditButton =
+    !isAllSelected &&
+    !isArchivedView &&
+    (category === 'STUDY'
+      ? selectedWeek !== 0 && canWriteStudy
+      : selectedWeek === 0 && (category === 'SESSION' || category === 'ADV')) &&
+    (category === 'STUDY' ? (
+      // 스터디 회차 패널은 저장 버튼과 같은 알약 모양(PILL_OUTLINE)에 글자만 둔다.
+      <button
+        type="button"
+        onClick={() => setIsTableEditMode((prev) => !prev)}
+        aria-pressed={isTableEditMode}
+        className={PILL_OUTLINE}
+      >
+        {/* 칸을 고를 때마다 바로 저장하므로, 수정 중 이름은 저장을 뜻하지 않게 둔다. */}
+        {isTableEditMode ? '수정 종료' : '출결 수정'}
+      </button>
+    ) : (
+      <Tooltip label={isTableEditMode ? '적용' : '전체 수정'}>
+        <button
+          type="button"
+          onClick={() => setIsTableEditMode((prev) => !prev)}
+          // 아이콘만 있는 버튼: 평소에는 연필(전체 수정), 수정 중에는 체크(적용).
+          // 마우스를 올리면 하는 일이 바로 글자로 뜬다. 두 상태의 크기는 같다.
+          aria-pressed={isTableEditMode}
+          aria-label={isTableEditMode ? '적용' : '전체 수정'}
+          className={`inline-flex size-8 cursor-pointer items-center justify-center rounded-sm transition-colors ${
+            isTableEditMode
+              ? 'bg-slate-100 text-slate-800 hover:bg-slate-200/70'
+              : 'text-slate-400 hover:bg-slate-100 hover:text-slate-800'
+          }`}
+        >
+          {isTableEditMode ? (
+            <Check size={15} strokeWidth={2} aria-hidden="true" />
+          ) : (
+            <Edit3 size={14} aria-hidden="true" />
+          )}
+        </button>
+      </Tooltip>
+    ));
+  /** 검토 대기 제출은 사진과 표의 제출 값을 보고 이 화면에서 바로 승인한다(ATT-46). */
+  const studyApproveButton =
+    (pendingStudySubmission &&
+      pendingStudySubmission.is_reviewable &&
+      canWriteStudy &&
+      !isArchivedView && (
+        <button
+          type="button"
+          disabled={isApprovingStudy || blockedApprovalId === pendingStudySubmission.submission_id}
+          onClick={() => void approveStudyRound(pendingStudySubmission)}
+          className={PILL_OUTLINE}
+        >
+          {isApprovingStudy ? '승인 중' : '출결 승인'}
+        </button>
+      )) ||
+    // 승인이 끝난 회차는 같은 자리에 누를 수 없는 승인 완료를 둔다.
+    (selectedStudyRound?.submission.status === 'CONFIRMED' && (
+      <button type="button" disabled className={PILL_OUTLINE}>
+        승인 완료
+      </button>
+    ));
   const csvExportButton = (
     <Tooltip label="CSV 추출">
       <button
@@ -3025,6 +3340,7 @@ export function InternalCategoryAttendancePage({
         weekNum: week.weekNum,
         label: week.label,
         upcoming: isUpcomingAdvWeek(week.weekNum),
+        note: week.isPendingReview ? '검토 대기' : undefined,
       }))}
       selectedWeek={selectedWeek}
       onSelect={handleSelectWeek}
@@ -3345,6 +3661,38 @@ export function InternalCategoryAttendancePage({
                   !isTableEmpty &&
                   !(category === 'ADV' && !isAllSelected) &&
                   csvExportButton}
+                {/* 스터디 개별 회차는 제목 오른쪽에 진행일 변경과 지각 제출을 둔다. 진행일은 표 머리에 있다. */}
+                {category === 'STUDY' && selectedWeek !== 0 && selectedStudyRound && (
+                  <div className="ml-1 flex shrink-0 items-center gap-2">
+                    {canWriteStudy &&
+                      !isArchivedView &&
+                      selectedTeam.studyKind !== 'MENTORING' &&
+                      selectedStudyRound.held_on &&
+                      selectedStudyRound.can_direct_edit &&
+                      // 기록이 하나도 없으면 바꿀 칸이 없다(ATT-50은 칸을 하나 이상 받는다).
+                      selectedStudyRound.cells.some(
+                        (cell) => cell.study_row === 'GENERAL' && cell.record,
+                      ) && (
+                        <button
+                          type="button"
+                          disabled={isSavingStudyCell}
+                          onClick={() =>
+                            setHeldOnRequest({
+                              roundNo: selectedStudyRound.round_no,
+                              description: studyRoundLabelOf(selectedStudyRound.round_no),
+                              currentHeldOn: selectedStudyRound.held_on,
+                            })
+                          }
+                          className="cursor-pointer rounded-sm px-2 py-1 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-wait disabled:opacity-60"
+                        >
+                          진행일 변경
+                        </button>
+                      )}
+                    {pendingStudySubmission?.is_late && (
+                      <span className="text-xs text-amber-700">지각 제출</span>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
@@ -3358,6 +3706,12 @@ export function InternalCategoryAttendancePage({
                 </button>
               </div>
             </div>
+            {category === 'STUDY' && (studyApproveButton || tableEditButton) && (
+              <div className="flex items-center justify-end gap-2">
+                {tableEditButton}
+                {studyApproveButton}
+              </div>
+            )}
             {isExpanded && weekBar}
             {studySheetError && (
               <div role="alert" className="px-2 text-sm text-rose-700">
@@ -3368,29 +3722,13 @@ export function InternalCategoryAttendancePage({
               </div>
             )}
 
-            {/* 검토·승인은 지금 조의 시트로만 한다. 다른 조를 읽는 동안 앞 조 제출이 눌리지 않게 자리만 남긴다. */}
-            {shownStudySheet && (
-              <div
-                aria-busy={isStudySheetStale}
-                className={isStudySheetStale ? 'pointer-events-none opacity-50' : ''}
-                inert={isStudySheetStale}
-              >
-                <StudySubmissionReview
-                  key={activeStudyId ?? 'none'}
-                  pendingSubmissions={shownStudySheet.pending_submissions}
-                  canWrite={canWriteStudy && !isStudySheetStale}
-                  onChanged={reloadStudySheet}
-                />
-              </div>
-            )}
-
             {/* Photo Section: 원래처럼 사진만 깔끔하게 노출 */}
             {(() => {
               const studyTeamId = selectedTeam.id;
               const currentWeekKey = selectedWeek === 0 ? latestWeekNum : selectedWeek;
               const teamUploadedPhoto =
                 category === 'STUDY'
-                  ? studySubmission?.evidences.photo?.url
+                  ? liveEvidenceUrl(studySubmission?.evidences.photo)
                   : category === 'ADV'
                     ? attendance?.[sessionKey(`w${currentWeekKey}`, 'study', studyTeamId)]?.photoUrl
                     : undefined;
@@ -3411,7 +3749,12 @@ export function InternalCategoryAttendancePage({
                         ? '사진을 불러오는 중입니다.'
                         : category === 'STUDY' && studySubmissionError
                           ? '사진을 불러오지 못했습니다.'
-                          : '등록된 사진이 없습니다.'}
+                          : category === 'STUDY' &&
+                              isEvidenceUrlStale(studySubmission?.evidences.photo)
+                            ? '사진을 다시 불러오는 중입니다.'
+                            : category === 'STUDY' && studySubmission?.evidences.photo?.is_expired
+                              ? '보관 기간이 지나 사진을 볼 수 없습니다.'
+                              : '등록된 사진이 없습니다.'}
                     </div>
                   </div>
                 );
@@ -3451,7 +3794,7 @@ export function InternalCategoryAttendancePage({
               ) {
                 return null;
               }
-              const pdfUrl = studySubmission?.evidences.pdf?.url;
+              const pdfUrl = liveEvidenceUrl(studySubmission?.evidences.pdf);
               return (
                 <div className="flex w-full justify-center py-1">
                   {pdfUrl ? (
@@ -3493,13 +3836,16 @@ export function InternalCategoryAttendancePage({
                       <span className="min-w-0 flex-1 text-sm text-slate-500">
                         <FadeOverflowText
                           text={
-                            studyEvidenceLoading
-                              ? 'PDF를 불러오는 중입니다.'
-                              : studySubmissionError
-                                ? 'PDF를 불러오지 못했습니다.'
-                                : selectedWeek === selectedTeam.plannedSessions
-                                  ? '마지막 회차는 PDF 첨부가 선택입니다.'
-                                  : '등록된 파일이 없습니다.'
+                            studySubmissionError && !studyEvidenceLoading
+                              ? 'PDF를 불러오지 못했습니다.'
+                              : studyEvidenceLoading ||
+                                  isEvidenceUrlStale(studySubmission?.evidences.pdf)
+                                ? 'PDF를 불러오는 중입니다.'
+                                : studySubmission?.evidences.pdf?.is_expired
+                                  ? '보관 기간이 지나 PDF를 볼 수 없습니다.'
+                                  : selectedWeek === selectedTeam.plannedSessions
+                                    ? '마지막 회차는 PDF 첨부가 선택입니다.'
+                                    : '등록된 파일이 없습니다.'
                           }
                         />
                       </span>
@@ -3510,90 +3856,58 @@ export function InternalCategoryAttendancePage({
             })()}
 
             {/* ADV 총점수 집계는 제목 아래에 표를 바로 표시한다. */}
-            {!isTableEmpty &&
-              !(category === 'ADV' && isAllSelected) &&
-              (category !== 'STUDY' || selectedWeek !== 0) && (
-                <>
-                  <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1.5 pb-1 px-0.5">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {category !== 'STUDY' && (
-                        <h4 className="text-xs font-bold text-slate-900 tracking-tight whitespace-nowrap">
-                          {termPeriod === 'VACATION'
-                            ? selectedWeek === 0
-                              ? '방학 전체 (1~8주차)'
-                              : `방학 ${selectedWeek}주차`
-                            : selectedWeek === 0
-                              ? '학기 전체 (9~16주차)'
-                              : `학기 ${selectedWeek}주차`}{' '}
-                          출결 명단
-                          {selectedWeek !== 0 && savedWeekDateMapping[selectedWeek] && (
-                            <span className="ml-2 font-normal tabular-nums text-slate-500">
-                              {savedWeekDateMapping[selectedWeek]}
-                            </span>
-                          )}
-                        </h4>
+            {!isTableEmpty && !(category === 'ADV' && isAllSelected) && category !== 'STUDY' && (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1.5 pb-1 px-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="text-xs font-bold text-slate-900 tracking-tight whitespace-nowrap">
+                      {termPeriod === 'VACATION'
+                        ? selectedWeek === 0
+                          ? '방학 전체 (1~8주차)'
+                          : `방학 ${selectedWeek}주차`
+                        : selectedWeek === 0
+                          ? '학기 전체 (9~16주차)'
+                          : `학기 ${selectedWeek}주차`}{' '}
+                      출결 명단
+                      {selectedWeek !== 0 && savedWeekDateMapping[selectedWeek] && (
+                        <span className="ml-2 font-normal tabular-nums text-slate-500">
+                          {savedWeekDateMapping[selectedWeek]}
+                        </span>
                       )}
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {/* 스터디는 개별 회차에서만 수정 버튼을 표시한다. */}
-                      {!isAllSelected &&
-                        !isArchivedView &&
-                        (category === 'STUDY'
-                          ? selectedWeek !== 0
-                          : selectedWeek === 0 &&
-                            (category === 'SESSION' || category === 'ADV')) && (
-                          <Tooltip label={isTableEditMode ? '적용' : '전체 수정'}>
-                            <button
-                              type="button"
-                              onClick={() => setIsTableEditMode((prev) => !prev)}
-                              // 아이콘만 있는 버튼: 평소에는 연필(전체 수정), 수정 중에는 체크(적용).
-                              // 마우스를 올리면 하는 일이 바로 글자로 뜬다. 두 상태의 크기는 같다.
-                              aria-pressed={isTableEditMode}
-                              aria-label={isTableEditMode ? '적용' : '전체 수정'}
-                              className={`inline-flex size-8 cursor-pointer items-center justify-center rounded-sm transition-colors ${
-                                isTableEditMode
-                                  ? 'bg-slate-100 text-slate-800 hover:bg-slate-200/70'
-                                  : 'text-slate-400 hover:bg-slate-100 hover:text-slate-800'
-                              }`}
-                            >
-                              {isTableEditMode ? (
-                                <Check size={15} strokeWidth={2} aria-hidden="true" />
-                              ) : (
-                                <Edit3 size={14} aria-hidden="true" />
-                              )}
-                            </button>
-                          </Tooltip>
-                        )}
-
-                      {/* 주차 제출 버튼: BASE는 진행 중인 주차, ADV는 3주차까지(지난 주차는 제출 완료 표시)의 팀별 화면 */}
-                      {!isAllSelected &&
-                        showsSubmitControl(selectedWeek) &&
-                        (isWeekSubmittedInDb(selectedTeam.id, selectedWeek) ? (
-                          <span className="text-xs font-normal text-slate-500 select-none">
-                            {editingWeekKey ===
-                            submissionKey(viewCohort, selectedTeam.id, selectedWeek)
-                              ? '수정 중'
-                              : '제출 완료'}
-                          </span>
-                        ) : (
-                          // 제출: 종이비행기 아이콘 버튼(다른 아이콘 버튼처럼 배경 없음, 아이콘은 조금 더 진하게).
-                          <Tooltip label={isSubmittingWeek ? '제출 중' : '제출'} align="end">
-                            <button
-                              type="button"
-                              disabled={isSubmittingWeek}
-                              onClick={handleSubmitWeek}
-                              aria-label={isSubmittingWeek ? '제출 중' : '제출'}
-                              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-wait disabled:opacity-60"
-                            >
-                              <Send size={14} aria-hidden="true" />
-                            </button>
-                          </Tooltip>
-                        ))}
-                    </div>
+                    </h4>
                   </div>
-                </>
-              )}
+
+                  <div className="flex items-center gap-2">
+                    {tableEditButton}
+
+                    {/* 주차 제출 버튼: BASE는 진행 중인 주차, ADV는 3주차까지(지난 주차는 제출 완료 표시)의 팀별 화면 */}
+                    {!isAllSelected &&
+                      showsSubmitControl(selectedWeek) &&
+                      (isWeekSubmittedInDb(selectedTeam.id, selectedWeek) ? (
+                        <span className="text-xs font-normal text-slate-500 select-none">
+                          {editingWeekKey ===
+                          submissionKey(viewCohort, selectedTeam.id, selectedWeek)
+                            ? '수정 중'
+                            : '제출 완료'}
+                        </span>
+                      ) : (
+                        // 제출: 종이비행기 아이콘 버튼(다른 아이콘 버튼처럼 배경 없음, 아이콘은 조금 더 진하게).
+                        <Tooltip label={isSubmittingWeek ? '제출 중' : '제출'} align="end">
+                          <button
+                            type="button"
+                            disabled={isSubmittingWeek}
+                            onClick={handleSubmitWeek}
+                            aria-label={isSubmittingWeek ? '제출 중' : '제출'}
+                            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-wait disabled:opacity-60"
+                          >
+                            <Send size={14} aria-hidden="true" />
+                          </button>
+                        </Tooltip>
+                      ))}
+                  </div>
+                </div>
+              </>
+            )}
 
             {/* Table Container: 상단 모서리 깨짐 없는 깔끔한 솔리드 라운드 박스 */}
             {isTableEmpty ? (
@@ -3873,7 +4187,12 @@ export function InternalCategoryAttendancePage({
                               return (
                                 <th
                                   key={w.id}
-                                  style={{ width: STUDY_ROUND_WIDTH }}
+                                  style={{
+                                    width:
+                                      selectedWeek === 0
+                                        ? STUDY_ROUND_WIDTH
+                                        : STUDY_SINGLE_ROUND_WIDTH,
+                                  }}
                                   className="relative text-center px-1.5 py-4 text-[#4b4d52] font-semibold bg-slate-100"
                                 >
                                   <div className="h-9 flex flex-col items-center justify-center">
@@ -4014,6 +4333,11 @@ export function InternalCategoryAttendancePage({
                                   const canEditRound = studySheet?.rounds.find(
                                     (round) => round.round_no === w.weekNum,
                                   )?.can_direct_edit;
+                                  // 수정할 때는 판정 결과가 아니라 저장된 기록을 보인다. 기록이 없으면 미기록.
+                                  const editValue = studyEditValueOf(
+                                    studyCellOf(row, w.weekNum)?.record?.status,
+                                  );
+                                  const submittedItem = pendingItemOf(row, w.weekNum);
 
                                   return (
                                     <td
@@ -4024,19 +4348,42 @@ export function InternalCategoryAttendancePage({
                                         {selectedWeek !== 0 && isTableEditMode && canWriteStudy ? (
                                           <StatusSegment
                                             ariaLabel={`${row.name} ${row.studyTypeLabel ?? ''} ${w.label} 출결`}
-                                            value={st}
-                                            options={(['present', 'absent'] as const).map(
-                                              (value) => ({
-                                                value,
-                                                label: ATTEND_STATUS_CFG[value].label,
-                                              }),
-                                            )}
+                                            value={editValue}
+                                            options={STUDY_STATUS_OPTIONS}
                                             styles={ATTEND_STATUS_STYLES}
-                                            disabled={!canEditRound}
+                                            disabled={!canEditRound || isSavingStudyCell}
                                             onChange={(next) =>
-                                              requestStudyStatus(row, w, st, next)
+                                              requestStudyStatus(row, w, editValue, next)
                                             }
                                           />
+                                        ) : submittedItem ? (
+                                          // 승인 전 제출 값은 흐리게 보이고, 기존 공식 기록이 다르면 아래에 적는다.
+                                          <div
+                                            title={`${row.name} - ${w.label}: 제출 ${SUBMITTED_STATUS_LABEL[submittedItem.status]}(승인 전)`}
+                                            className="flex flex-col items-center leading-tight"
+                                          >
+                                            <span
+                                              className={`text-sm whitespace-nowrap select-none ${
+                                                submittedItem.status === 'ABSENT_STUDY'
+                                                  ? 'text-rose-400'
+                                                  : 'text-slate-400'
+                                              }`}
+                                            >
+                                              {SUBMITTED_STATUS_LABEL[submittedItem.status]}
+                                            </span>
+                                            {submittedItem.existing_record &&
+                                              submittedItem.existing_record.status !==
+                                                submittedItem.status && (
+                                                <span className="text-[10px] text-slate-500">
+                                                  기존{' '}
+                                                  {
+                                                    SUBMITTED_STATUS_LABEL[
+                                                      submittedItem.existing_record.status
+                                                    ]
+                                                  }
+                                                </span>
+                                              )}
+                                          </div>
                                         ) : (
                                           <div className="relative w-[66px] h-[30px] flex items-center justify-center">
                                             <span
@@ -4916,6 +5263,12 @@ export function InternalCategoryAttendancePage({
                 </ScrollTableBox>
               </div>
             )}
+            {category === 'STUDY' && selectedStudyRound?.submission.status === 'PENDING' && (
+              <p role="status" className="px-0.5 pt-2 text-sm text-slate-600">
+                검토 대기 중인 제출입니다. 흐린 출결은 제출 값이며, 사진과 함께 확인한 뒤 출결
+                승인을 눌러 주세요.
+              </p>
+            )}
           </div>
         )}
       </div>
@@ -4951,9 +5304,22 @@ export function InternalCategoryAttendancePage({
         />
       )}
 
+      {heldOnRequest && (
+        <StudyHeldOnDialog
+          description={heldOnRequest.description}
+          currentHeldOn={heldOnRequest.currentHeldOn}
+          isSaving={isSavingStudyCell}
+          onCancel={() => {
+            if (!isSavingStudyCell) setHeldOnRequest(null);
+          }}
+          onSave={saveStudyHeldOn}
+        />
+      )}
+
       {/* ─── Modal: 스터디 생성 ─── */}
       {pendingStudyChange && (
         <StudyReasonDialog
+          title={pendingStudyChange.title}
           description={pendingStudyChange.description}
           isSaving={isSavingStudyCell}
           onCancel={() => {
@@ -4963,6 +5329,19 @@ export function InternalCategoryAttendancePage({
             const { rowId, weekNum, status } = pendingStudyChange;
             reportStudyChange(rowId, weekNum, { status }, reason);
           }}
+        />
+      )}
+
+      {approvalReasonFor && (
+        <StudyReasonDialog
+          title="출결 승인"
+          description={`기존 기록 ${changedRecordCountOf(approvalReasonFor)}건이 바뀝니다`}
+          isSaving={isApprovingStudy}
+          saveLabel="승인"
+          onCancel={() => {
+            if (!isApprovingStudy) setApprovalReasonFor(null);
+          }}
+          onSave={(reason) => void approveStudyRound(approvalReasonFor, reason)}
         />
       )}
 

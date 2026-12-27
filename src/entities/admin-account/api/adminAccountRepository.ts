@@ -82,7 +82,8 @@ export function overridesOf(db: Database, adminId: number): PermissionOverrides 
  * 진행 중인 그룹만 센다(설계 4.1). 시작 전·종료된 그룹의 팀장에게는 담당 그룹 권한(_OWN_GROUP_)이 생기지 않는다.
  */
 function leadershipOf(db: Database, adminId: number): LeadershipGroup[] {
-  const states = groupStates(db);
+  // 운영 기간이 끝난 스터디도 반기가 진행 중이면 담당으로 본다(ATT-70). 빈 날짜를 넘겨 기간 종료 판정을 끈다.
+  const states = groupStates(db, '');
   const types = queryAll<{ group_id: string; group_type: LeadershipGroup }>(
     db,
     `SELECT t.id AS group_id, t.group_type

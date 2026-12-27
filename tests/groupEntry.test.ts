@@ -114,7 +114,7 @@ test('팀장에서 해임된 HOST는 그 그룹에 입력할 수 없다', async 
   expectApiError(() => saveStudy(4), 403, 'ACCESS_DENIED');
 });
 
-test('기간이 끝난 스터디(종료된 그룹)에는 팀장이어도 입력할 수 없다', async () => {
+test('기간이 끝난 스터디도 반기가 진행 중이면 팀장의 담당 권한이 남는다(ATT-70)', async () => {
   const { db, actAs, saveStudy } = await setup();
   execute(
     db,
@@ -122,7 +122,8 @@ test('기간이 끝난 스터디(종료된 그룹)에는 팀장이어도 입력�
   );
   actAs(HOST_STUDY_C);
 
-  expectApiError(() => saveStudy(4), 403, 'ACCESS_DENIED');
+  // 권한 검사를 지나 요청 본문 검사에서 멈춘다.
+  expectApiError(() => saveStudy(4), 400, 'MISSING_PARAMETER');
 });
 
 test('담당 그룹 권한을 계정 예외로 회수하면 팀장이어도 입력할 수 없다', async () => {
@@ -181,7 +182,8 @@ test('출결 입력 탭 목록: HOST에게는 본인이 팀장인 진행 중 그
     db,
     "UPDATE season_period SET start_date = '2000-01-01', end_date = '2000-01-02' WHERE period_type = 'SEMESTER'",
   );
-  expectApiError(() => readStudy(5), 403, 'ACCESS_DENIED');
+  // 운영 기간이 끝나도 반기가 진행 중이면 담당 권한은 남는다(ATT-70).
+  assert.doesNotThrow(() => readStudy(5));
 });
 
 test('출결 입력 탭 목록: 모든 그룹 조회 권한이 있으면 전체가 보인다', async () => {
