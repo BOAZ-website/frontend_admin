@@ -29,6 +29,12 @@ const REGULAR_DEFAULTS = {
 type RegularScoreKey = keyof typeof REGULAR_DEFAULTS;
 type RegularRule = Pick<ScoreRule, RegularScoreKey>;
 
+/**
+ * 부문 병행 가점(회칙 제3장 제2조 6항). 반기를 마감한 뒤 병행 부문 출결 점수에 더한다.
+ * shortcut: 점수 규칙에 항목이 없어 상수로 둔다. 병행 포기는 병행 부문을 지운 것으로만 안다. 규칙 항목이나 포기 기록이 생기면 그쪽으로 바꾼다.
+ */
+export const PARALLEL_COMPLETION_BONUS = 10;
+
 export function regularRuleValue(rule: RegularRule, key: RegularScoreKey): number {
   return rule[key] ?? REGULAR_DEFAULTS[key];
 }

@@ -117,6 +117,7 @@ import { BLANK_CELL, downloadCsv } from '@/shared/lib/csv';
 import {
   attendedCountValue,
   concurrentValue,
+  parallelScoreValue,
   countValue,
   EXPORT_ATTEND_STATUS_CODE,
   leaderValue,
@@ -1879,7 +1880,9 @@ export function InternalCategoryAttendancePage({
       (colWidths.matrix_name || 80) +
       (shouldShowMatrixTrack(category, 'ALL') ? colWidths.matrix_track || 72 : 0) +
       (colWidths.matrix_total || 75) +
-      (shouldShowConcurrentColumn(category) ? colWidths.matrix_concurrent || 82 : 0);
+      (shouldShowConcurrentColumn(category)
+        ? (colWidths.matrix_concurrent || 82) + (colWidths.matrix_parallel || 82)
+        : 0);
 
     if (selectedWeek === 0) {
       sum +=
@@ -2023,7 +2026,8 @@ export function InternalCategoryAttendancePage({
       });
 
       // 총점은 점수 API가 계산한 값이다(스터디: 개근·수료·감점 + 팀장 가점, BASE·ADV: 감점 + 무단지각 3회 환산).
-      const totalScore = apiScoreOf(member.teamId, member.id)?.totalScore ?? 0;
+      const apiScore = apiScoreOf(member.teamId, member.id);
+      const totalScore = apiScore?.totalScore ?? 0;
 
       return {
         id: member.id,
@@ -2038,6 +2042,8 @@ export function InternalCategoryAttendancePage({
         lateEarlyLeaveCount,
         remoteCount,
         totalScore,
+        // 병행 점수는 총점에 이미 들어 있다(점수 API).
+        parallelScore: apiScore?.parallelPoints ?? 0,
         isConcurrent:
           shouldShowConcurrentColumn(category) &&
           concurrentMemberIds.has(member.originalId ?? member.id),
@@ -2810,6 +2816,30 @@ export function InternalCategoryAttendancePage({
           exportValue: (row) => countValue(row, 'remoteCount'),
         },
         {
+          id: 'concurrent',
+          label: '병행 여부',
+          renderCell: (row) => (
+            <span
+              className={`text-sm font-semibold whitespace-nowrap ${
+                row?.isConcurrent ? 'text-indigo-700' : 'text-slate-500'
+              }`}
+            >
+              {row?.isConcurrent ? '병행' : '비병행'}
+            </span>
+          ),
+          exportValue: concurrentValue,
+        },
+        {
+          id: 'parallelScore',
+          label: '병행 점수',
+          renderCell: (row) => (
+            <span className="font-mono text-sm whitespace-nowrap">
+              {row?.isConcurrent ? (row.parallelScore ?? 0) : '-'}
+            </span>
+          ),
+          exportValue: parallelScoreValue,
+        },
+        {
           id: 'totalScore',
           label: '총점',
           renderCell: (row) => {
@@ -2829,20 +2859,6 @@ export function InternalCategoryAttendancePage({
             );
           },
           exportValue: (row) => countValue(row, 'totalScore'),
-        },
-        {
-          id: 'concurrent',
-          label: '병행 여부',
-          renderCell: (row) => (
-            <span
-              className={`text-sm font-semibold whitespace-nowrap ${
-                row?.isConcurrent ? 'text-indigo-700' : 'text-slate-500'
-              }`}
-            >
-              {row?.isConcurrent ? '병행' : '비병행'}
-            </span>
-          ),
-          exportValue: concurrentValue,
         },
       ];
       return {
@@ -2932,6 +2948,34 @@ export function InternalCategoryAttendancePage({
           ),
           exportValue: (row) => countValue(row, 'lateEarlyLeaveCount'),
         },
+        ...(category === 'SESSION'
+          ? [
+              {
+                id: 'concurrent',
+                label: '병행 여부',
+                renderCell: (row: { isConcurrent?: boolean }) => (
+                  <span
+                    className={`text-xs font-bold whitespace-nowrap ${
+                      row?.isConcurrent ? 'text-indigo-700' : 'text-slate-500'
+                    }`}
+                  >
+                    {row?.isConcurrent ? '병행' : '비병행'}
+                  </span>
+                ),
+                exportValue: concurrentValue,
+              },
+              {
+                id: 'parallelScore',
+                label: '병행 점수',
+                renderCell: (row: AttendanceExportRow) => (
+                  <span className="font-mono text-sm whitespace-nowrap">
+                    {row?.isConcurrent ? (row.parallelScore ?? 0) : '-'}
+                  </span>
+                ),
+                exportValue: parallelScoreValue,
+              },
+            ]
+          : []),
         {
           id: 'totalScore',
           label: '총점',
@@ -2953,24 +2997,6 @@ export function InternalCategoryAttendancePage({
           },
           exportValue: (row) => countValue(row, 'totalScore'),
         },
-        ...(category === 'SESSION'
-          ? [
-              {
-                id: 'concurrent',
-                label: '병행 여부',
-                renderCell: (row: { isConcurrent?: boolean }) => (
-                  <span
-                    className={`text-xs font-bold whitespace-nowrap ${
-                      row?.isConcurrent ? 'text-indigo-700' : 'text-slate-500'
-                    }`}
-                  >
-                    {row?.isConcurrent ? '병행' : '비병행'}
-                  </span>
-                ),
-                exportValue: concurrentValue,
-              },
-            ]
-          : []),
       ];
       return {
         defaultModalCols: cols,
@@ -4609,6 +4635,28 @@ export function InternalCategoryAttendancePage({
                               )}
                             </>
                           )}
+                          {shouldShowConcurrentColumn(category) && (
+                            <th
+                              style={{ width: `${colWidths.matrix_concurrent || 82}px` }}
+                              className="relative bg-slate-100 px-2 py-4 text-center font-semibold text-[#4b4d52]"
+                            >
+                              <div className="flex h-5 items-center justify-center">병행 여부</div>
+                              <ColumnResizeHandle
+                                {...resizeHandleProps('matrix_concurrent', '병행 여부')}
+                              />
+                            </th>
+                          )}
+                          {shouldShowConcurrentColumn(category) && (
+                            <th
+                              style={{ width: `${colWidths.matrix_parallel || 82}px` }}
+                              className="relative bg-slate-100 px-2 py-4 text-center font-semibold text-[#4b4d52]"
+                            >
+                              <div className="flex h-5 items-center justify-center">병행 점수</div>
+                              <ColumnResizeHandle
+                                {...resizeHandleProps('matrix_parallel', '병행 점수')}
+                              />
+                            </th>
+                          )}
                           <th
                             style={{ width: `${colWidths.matrix_total || 75}px` }}
                             className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
@@ -4623,17 +4671,6 @@ export function InternalCategoryAttendancePage({
                               )}
                             />
                           </th>
-                          {shouldShowConcurrentColumn(category) && (
-                            <th
-                              style={{ width: `${colWidths.matrix_concurrent || 82}px` }}
-                              className="relative bg-slate-100 px-2 py-4 text-center font-semibold text-[#4b4d52]"
-                            >
-                              <div className="flex h-5 items-center justify-center">병행 여부</div>
-                              <ColumnResizeHandle
-                                {...resizeHandleProps('matrix_concurrent', '병행 여부')}
-                              />
-                            </th>
-                          )}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200 font-mono">
@@ -4849,6 +4886,28 @@ export function InternalCategoryAttendancePage({
                                   )}
                                 </>
                               )}
+                              {shouldShowConcurrentColumn(category) && (
+                                <td className="relative bg-indigo-50/60 px-2 py-4 text-center text-sm font-normal text-[#4b4d52] font-sans">
+                                  <div className="flex h-5 items-center justify-center">
+                                    <span
+                                      className={`text-sm font-semibold ${
+                                        row.isConcurrent ? 'text-indigo-700' : 'text-slate-500'
+                                      }`}
+                                    >
+                                      {row.isConcurrent ? '병행' : '비병행'}
+                                    </span>
+                                  </div>
+                                </td>
+                              )}
+                              {shouldShowConcurrentColumn(category) && (
+                                <td className="relative bg-indigo-50/60 px-2 py-4 text-center text-sm font-normal text-[#4b4d52] font-mono">
+                                  <div className="flex h-5 items-center justify-center">
+                                    {row.isConcurrent
+                                      ? `${row.parallelScore > 0 ? '+' : ''}${row.parallelScore}점`
+                                      : '-'}
+                                  </div>
+                                </td>
+                              )}
                               {/* 총점/점수 집계 */}
                               <td className="relative text-center px-1.5 py-4 text-sm font-normal text-[#4b4d52] font-mono bg-slate-50/60">
                                 <div className="h-5 flex items-center justify-center">
@@ -4867,19 +4926,6 @@ export function InternalCategoryAttendancePage({
                                   </span>
                                 </div>
                               </td>
-                              {shouldShowConcurrentColumn(category) && (
-                                <td className="relative bg-indigo-50/60 px-2 py-4 text-center text-sm font-normal text-[#4b4d52] font-sans">
-                                  <div className="flex h-5 items-center justify-center">
-                                    <span
-                                      className={`text-sm font-semibold ${
-                                        row.isConcurrent ? 'text-indigo-700' : 'text-slate-500'
-                                      }`}
-                                    >
-                                      {row.isConcurrent ? '병행' : '비병행'}
-                                    </span>
-                                  </div>
-                                </td>
-                              )}
                             </tr>
                           );
                         })}
