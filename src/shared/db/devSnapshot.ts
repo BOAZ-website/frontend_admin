@@ -124,9 +124,7 @@ export async function loadDevSnapshot(
     );
     const bytes = bytesFor(snapshot, seedKey);
     if (snapshot !== undefined && !bytes) {
-      console.warn(
-        '스키마나 시드가 바뀌어 개발용 임시 DB 저장본을 버리고 처음 상태로 시작합니다.',
-      );
+      console.warn('스키마나 시드가 바뀌어 개발용 임시 DB 저장본을 버리고 처음 상태로 시작합니다.');
     }
     return { bytes, unreadable: false };
   } catch (error) {
