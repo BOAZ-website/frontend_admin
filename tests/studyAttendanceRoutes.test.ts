@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import initSqlJs from 'sql.js';
 
+import type { SeasonScores } from '../src/entities/attendance/model/seasonScoreDto';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { ApiError, createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
@@ -229,6 +230,25 @@ test('ATT-67/70/71/44–46 HOST 제출은 승인 전까지 공식 출결을 만�
     [approved.data.study_round.study_round_id],
   );
   assert.equal(recorded.length, pending.data.members.length);
+  const scoresOfGroup = () => {
+    dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
+    const { data } = dispatch(
+      db,
+      'GET',
+      `${base}/seasons/${group.activity_season_id}/scores`,
+      undefined,
+    ) as { data: SeasonScores };
+    return data.rows.flatMap((row) =>
+      row.study_groups
+        .filter((item) => item.group_id === group.id)
+        .map((item) => [
+          row.enrollment_id,
+          item.confirmed_round_count,
+          item.present_count,
+          row.total_score,
+        ]),
+    );
+  };
 
   // 정정 흐름(출결 담당 결정 2026-12-19): 결석을 출석으로 바꾸려면 HOST 정정 제출과 사유 있는 승인을 거친다.
   const target = pending.data.members[0].enrollment_id;
@@ -272,6 +292,9 @@ test('ATT-67/70/71/44–46 HOST 제출은 승인 전까지 공식 출결을 만�
   };
   assert.equal(confirmedView.data.can_submit, true);
   assert.equal(confirmedView.data.blocked_reason, null);
+  const scoresBeforeCorrection = scoresOfGroup();
+  assert.ok(scoresBeforeCorrection.some(([, confirmed]) => confirmed > 0));
+  dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: group.admin_id });
   const correction = dispatch(db, 'PUT', uri, {
     data: {
       version: 2,
@@ -290,6 +313,8 @@ test('ATT-67/70/71/44–46 HOST 제출은 승인 전까지 공식 출결을 만�
   );
   // 승인 전까지 공식 출결은 그대로다.
   assert.equal(recordOf().status, 'ABSENT_STUDY');
+  // 검토 대기 중에도 이미 인정된 회차는 점수에 남는다.
+  assert.deepEqual(scoresOfGroup(), scoresBeforeCorrection);
 
   dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   const approve = (reason?: string) =>

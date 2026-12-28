@@ -3,6 +3,7 @@
  * 계산식은 출결 관리 화면(InternalCategoryAttendancePage)의 점수 계산과 같다.
  *   · 스터디: 스터디 점수 현황과 같은 계산(studyScoreRoutes.ts의 groupScores, 백엔드 ATT-72)으로 스터디 하나의 총점
  *   · ADV·BASE: 지각·조퇴·결석·무단결석 감점 + 무단지각 3회 환산(attendanceScore.ts)
+ *   · BASE의 휴강 주차와 병행 부문의 포기일부터의 주차는 뺀다(seasonScoreRoutes.ts의 calculate와 같은 조건)
  *   · BASE 병행 부문 팀의 줄: 병행 가점, 감점을 더한다(parallelScore.ts. 주차를 고르거나 방학만 볼 때는 뺀다)
  *   · period(방학·학기)를 주면 그 기간의 주차만 계산한다
  * 점수 규칙은 DB(score_rules)에서 반기 시작일에 적용되던 버전을 쓴다.
@@ -17,8 +18,9 @@ import {
 import { PARALLEL_POINTS } from '@/entities/score-rule/model/parallelScore';
 import { getActiveRule } from '@/entities/score-rule/model/lib';
 import type { ScoreRule } from '@/entities/score-rule/model/types';
+import { queryAll } from '@/shared/db/createDatabase';
 
-import { parallelRuleKeyOf } from '../parallelScore';
+import { isAfterParallelQuit, parallelRuleKeyOf } from '../parallelScore';
 import {
   listMembers,
   listTeams,
@@ -34,6 +36,7 @@ import {
 import { ApiError, type MockRoute } from '../router';
 import { oneOf, parsePositiveInt } from '../validate';
 import { listScoreRules } from './scoreRuleRoutes';
+import { enrollmentsOf } from './seasonScoreRoutes';
 import { groupScores } from './studyScoreRoutes';
 
 function teamScores(
@@ -62,15 +65,32 @@ function teamScores(
   const subTypes: readonly SubType[] = team.kind === 'MENTORING' ? MENTORING_SUB_TYPES : [''];
   // 병행 점수는 반기에 한 번 주는 점수라 학기 보기(주차를 고르지 않았을 때)에만 넣는다.
   const showsParallel = team.group === 'BASE' && weekNum === undefined && !isVacation;
+  const weekOf = new Map(
+    queryAll<{ week_no: number; is_void: number; end_date: string }>(
+      db,
+      'SELECT week_no, is_void, end_date FROM season_week WHERE activity_season_id = ?',
+      [seasonId],
+    ).map((week) => [week.week_no, week]),
+  );
+  const enrollments = new Map(enrollmentsOf(db, seasonId).map((row) => [row.member_id, row]));
 
   const rows = listMembers(db, team.id).flatMap((member) =>
     subTypes.map((subType) => {
-      const weeks = sessions.map((session) => {
+      const enrollment = enrollments.get(member.userId);
+      const weeks = sessions.flatMap((session) => {
+        const week = weekOf.get(session.weekNum);
+        if (
+          (team.group === 'BASE' && week?.is_void) ||
+          (team.group !== 'STUDY' &&
+            team.track === enrollment?.parallel_track &&
+            isAfterParallelQuit(week?.end_date, enrollment.parallel_quit_on))
+        )
+          return [];
         const status =
           session.records.find(
             (record) => record.memberId === member.id && record.subType === subType,
           )?.status ?? 'unmarked';
-        return { weekNum: session.weekNum, status, points: regularWeekPoints(rule, status) };
+        return [{ weekNum: session.weekNum, status, points: regularWeekPoints(rule, status) }];
       });
       const study = studyScores?.get(member.userId);
       const isChinba = subType === '친바';
