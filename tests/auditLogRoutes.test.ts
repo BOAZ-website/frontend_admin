@@ -509,6 +509,30 @@ async function setupEcho() {
   return { call, latest };
 }
 
+test('행사 참가자 추가와 부분 저장 기록은 추가 답변의 열 이름만 남기고 값은 가린다', async () => {
+  const { call, latest } = await setup();
+  const path = '/api/v1/events/evt_ex_newcomer/attendees';
+  const customAnswers = { 연락처: '01012345678', 이메일: 'gildong@example.com' };
+  const hidden = { 연락처: '(비공개)', 이메일: '(비공개)' };
+
+  call('POST', path, {
+    id: 'att_audit',
+    isExternal: true,
+    name: '홍길동',
+    affiliation: '',
+    email: '',
+    phone: '',
+    status: 'unmarked',
+    checkedInAt: '-',
+    customAnswers,
+  });
+  assert.deepEqual(latest().requestBody?.customAnswers, hidden);
+
+  call('PATCH', `${path}/att_audit`, { customAnswers });
+  assert.deepEqual(latest().requestBody, { customAnswers: hidden });
+  assert.ok(!JSON.stringify(latest()).includes('01012345678'));
+});
+
 test('객체 본문 안의 배열·객체에 든 이름·연락처도 (비공개)로 가린다', async () => {
   const { call, latest } = await setupEcho();
   call('PATCH', '/api/v1/test/echo', {

@@ -55,8 +55,13 @@ function maskDeep(value: unknown, key?: string): unknown {
   if (key !== undefined && isSensitiveKey(key)) return HIDDEN_VALUE;
   if (Array.isArray(value)) return value.map((item) => maskDeep(item));
   if (value && typeof value === 'object') {
+    // 행사 추가 답변의 키는 행사마다 정하는 열 이름('연락처' 등)이라 이름으로 고를 수 없어 값을 모두 가린다.
+    const isAnswers = key === 'customAnswers';
     return Object.fromEntries(
-      Object.entries(value).map(([childKey, child]) => [childKey, maskDeep(child, childKey)]),
+      Object.entries(value).map(([childKey, child]) => [
+        childKey,
+        isAnswers ? HIDDEN_VALUE : maskDeep(child, childKey),
+      ]),
     );
   }
   return value;
