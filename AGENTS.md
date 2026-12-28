@@ -124,7 +124,7 @@ react-router를 쓰지 않습니다. `src/app/App.tsx`가 `ActivePage` 문자열
 
 현재 화면, 사이드바 펼침, 로그인 세션(역할 포함), 내 계정 창 상태가 `App.tsx`의 `useState`에 있고 props로 내려갑니다. 출결·팀·점수 규칙 같은 화면 데이터는 각 화면이 `model/`의 Hook으로 API에서 읽습니다. 상태 관리 라이브러리는 없습니다. 여러 페이지가 공유하는 상태를 추가할 때도 이 패턴을 따르는 것이 일관성 측면에서 유리합니다.
 
-localStorage 키는 `boaz_` 접두사를 씁니다. 출결 점수는 화면에서 계산하지 않습니다. BASE·ADV 출결 관리(`InternalCategoryAttendancePage`)는 `/api/v1/attendance/scores`가, 스터디 점수와 점수 집계 화면은 `/api/v1/admin/attendance/seasons/:seasonId/scores`가 DB의 점수 규칙으로 계산합니다(`src/entities/score-rule/model/`). BASE 병행 점수도 시스템이 계산하며 ADV 병행 점수는 범위 밖입니다. 점수 집계 화면의 병행 부문 줄만 같은 응답의 항목별 배점으로 화면에서 나눕니다(`parallelDeductions.ts`).
+localStorage 키는 `boaz_` 접두사를 씁니다. 출결 점수는 화면에서 계산하지 않습니다. BASE·ADV 출결 관리(`InternalCategoryAttendancePage`)는 `/api/v1/attendance/scores`가, 스터디 점수와 점수 집계 화면은 `/api/v1/admin/attendance/seasons/:seasonId/scores`가 DB의 점수 규칙으로 계산합니다(`src/entities/score-rule/model/`). BASE 병행 점수도 시스템이 계산하며 ADV 병행 점수는 범위 밖입니다. 점수 집계 화면은 병행 회원의 점수를 본래 부문 줄과 병행 부문 줄로 나눠 보입니다(`parallelDeductions.ts`). 학기 탭의 병행 가점·감점은 `unit=SEASON` 응답에서 가져와 세션 점수와 총점에 더합니다.
 
 ### 역할(Role) 처리
 
