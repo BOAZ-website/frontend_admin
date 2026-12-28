@@ -4,7 +4,8 @@
  *   · 응답은 백엔드 ApiResponse처럼 { status, data }로 감싼다.
  *   · 등록·수정은 multipart(data JSON 파트 + image 파일 파트)다. 임시 API는 mockTransport가 바꾼
  *     { data: 값, image: { name, type, size, dataUrl } }을 받고, 이미지는 data URL로 저장한다.
- *   · 활동 반기(half)는 백엔드에서도 이미지 저장 위치에만 쓰여서, 여기서는 형식만 검사하고 저장하지 않는다.
+ *   · 활동 반기(half)는 백엔드에서도 이미지 저장 위치에만 쓰이고 응답에 없다. 화면은 이미지 주소에서 읽으므로,
+ *     활동사진의 data URL 뒤에 백엔드 저장 경로 모양의 조각(#/activities/{기수}기/{반기}/)을 붙인다.
  */
 import {
   CATEGORY_OF,
@@ -20,6 +21,7 @@ import {
   ARCHIVE_HALF_PATTERN,
   ARCHIVE_IMAGE_MAX_BYTES,
   ARCHIVE_LINK_PATTERN,
+  halfOfImageUrl,
   isArchiveImageName,
 } from '@/entities/archive/model/rules';
 import {
@@ -183,6 +185,14 @@ function checkHalf(value: unknown): void {
   }
 }
 
+const HALF_FRAGMENT = /#\/activities\/\d+기\/\d{2}-[12]\/$/;
+
+/** data URL 뒤의 조각은 이미지를 그릴 때 무시된다. 반기가 없으면 붙이지 않는다. */
+function activityImageUrl(url: string, term: number, half: unknown): string {
+  const base = url.replace(HALF_FRAGMENT, '');
+  return half ? `${base}#/activities/${term}기/${half}/` : base;
+}
+
 function createValues(category: ArchiveCategory, body: Body): ArchiveValues {
   if (body.data === undefined) throw missingParameter();
   const data = readBody(body.data);
@@ -196,12 +206,14 @@ function createValues(category: ArchiveCategory, body: Body): ArchiveValues {
   if (category === 'activities' && !data.half) {
     throw new ApiError(400, 'MISSING_HALF', 'half가 누락되었습니다.');
   }
+  const term = termOf(data.term);
   return {
-    term: termOf(data.term),
+    term,
     title: titleOf(data.title),
     team_name: teamNameOf(data.team_name),
     track: trackOf(data.track, category),
-    image_url: image.dataUrl,
+    image_url:
+      category === 'activities' ? activityImageUrl(image.dataUrl, term, data.half) : image.dataUrl,
     links: linksOf(data.links),
     content_date: contentDateOf(data.content_date),
   };
@@ -218,12 +230,18 @@ function updatedValues(
   const data = body.data === undefined ? {} : readBody(body.data);
   checkHalf(data.half);
   const has = (key: string) => data[key] !== undefined;
+  const term = has('term') && data.term !== null ? termOf(data.term) : current.term;
+  let imageUrl = image?.dataUrl ?? current.image_url;
+  // 백엔드처럼 새 이미지가 있을 때만 저장 위치(기수·반기)를 다시 적는다. 반기를 보내지 않으면 기존 반기를 쓴다.
+  if (category === 'activities' && image) {
+    imageUrl = activityImageUrl(imageUrl, term, data.half ?? halfOfImageUrl(current.image_url));
+  }
   return {
-    term: has('term') && data.term !== null ? termOf(data.term) : current.term,
+    term,
     title: has('title') && data.title !== null ? titleOf(data.title) : current.title,
     team_name: has('team_name') ? teamNameOf(data.team_name) : current.team_name,
     track: has('track') && data.track !== null ? trackOf(data.track, category) : current.track,
-    image_url: image?.dataUrl ?? current.image_url,
+    image_url: imageUrl,
     links: has('links') && data.links !== null ? linksOf(data.links) : current.links,
     content_date: has('content_date') ? contentDateOf(data.content_date) : current.content_date,
   };

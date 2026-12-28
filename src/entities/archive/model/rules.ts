@@ -18,7 +18,8 @@ export const ARCHIVE_HALF_PATTERN = /^\d{2}-[12]$/;
 
 /**
  * 활동사진 이미지 주소에서 반기를 읽는다. 백엔드는 응답에 half를 주지 않고,
- * 이미지를 activities/{기수}기/{반기}/{부문}/... 에 저장한다. 그 모양이 아니면(임시 API 등) 빈 값이다.
+ * 이미지를 activities/{기수}기/{반기}/{부문}/... 에 저장한다. 임시 API는 활동사진의 data URL 뒤에 같은 모양의
+ * 조각을 붙인다. 그 모양이 아니면(시드 주소 등) 빈 값이다.
  */
 export function halfOfImageUrl(imageUrl: string): string {
   let path = imageUrl;
