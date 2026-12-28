@@ -72,6 +72,21 @@ async function loadAdminConsole(): Promise<AdminConsoleData> {
   return { me, myDetail, catalog, accounts, holders, auxiliaryError };
 }
 
+/** 이번에 읽지 못한 보조 값은 전에 읽은 값으로 둔다. 비우면 열려 있던 권한 창이 닫힌다. */
+export function keepUnread(
+  loaded: AdminConsoleData,
+  previous: AdminConsoleData | null,
+): AdminConsoleData {
+  if (!loaded.auxiliaryError || !previous) return loaded;
+  return {
+    ...loaded,
+    myDetail: loaded.myDetail ?? previous.myDetail,
+    catalog: loaded.catalog ?? previous.catalog,
+    // 목록을 볼 권한이 없어졌으면 전에 읽은 보유자도 보이지 않는다.
+    holders: loaded.accounts && (loaded.holders ?? previous.holders),
+  };
+}
+
 /**
  * 시스템·계정 화면의 데이터. 쓰기 요청 뒤에는 reload로 모두 다시 읽는다.
  * 처음 읽기·reload·"다시 시도"가 겹쳐도 마지막으로 보낸 요청의 결과만 반영한다(늦게 온 이전 응답은 버린다).
@@ -81,8 +96,6 @@ export function useAdminConsole(): AdminConsoleState {
   const [error, setError] = useState<Error | null>(null);
   /** 마지막으로 보낸 읽기 요청 번호. 화면을 떠나면 -1로 두어 남은 응답을 모두 버린다. */
   const latestRequestRef = useRef(0);
-  /** 화면에 있는 값이 모두 읽은 값인지. */
-  const isCompleteRef = useRef(false);
 
   const load = useCallback(async (): Promise<boolean> => {
     const requestId = latestRequestRef.current + 1;
@@ -91,14 +104,8 @@ export function useAdminConsole(): AdminConsoleState {
     try {
       const loaded = await loadAdminConsole();
       if (latestRequestRef.current !== requestId) return false;
-      // 이미 모두 읽어 둔 화면은 일부만 읽은 값으로 덮지 않는다. 덮으면 열려 있던 권한 창이 닫힌다.
-      if (loaded.auxiliaryError && isCompleteRef.current) {
-        setError(loaded.auxiliaryError);
-        return false;
-      }
-      isCompleteRef.current = loaded.auxiliaryError === null;
-      setData(loaded);
-      return true;
+      setData((previous) => keepUnread(loaded, previous));
+      return loaded.auxiliaryError === null;
     } catch (loadError) {
       if (latestRequestRef.current === requestId) setError(toError(loadError));
       return false;

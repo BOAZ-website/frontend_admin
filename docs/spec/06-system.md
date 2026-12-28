@@ -88,7 +88,7 @@
 | 동아리원 | `CLUB_MEMBER_ALL_READ/WRITE`(전체 기수 목록) `CLUB_MEMBER_ACTIVE_READ/WRITE`(활동 기수 목록) |
 
 - 이름 규칙 `<대상>_<동작>`, 동작은 `READ` / `WRITE` 둘뿐.
-- 서비스운영팀장(MASTER) 계정은 계정별 권한 수정 대상이 아니다(400 `PERMISSION_CUSTOM_NOT_ALLOWED`). 서비스운영팀장 계정은 화면과 API로 만들 수 없다(역할은 팀에서 정하고, `role`을 보내면 400 `INVALID_INPUT_VALUE`). 서비스운영팀장 계정의 팀·팀장 여부는 화면과 API로 바꿀 수 없고(403), 이관은 DB에서 직접 한다. 서비스운영팀장 계정 삭제는 MASTER가 둘 이상이면 하나를 지울 수 있고, 마지막 MASTER는 400 `LAST_MASTER`로 지울 수 없다. 역할·팀 조합이 정해진 조합이 아니면 400 `INVALID_ROLE_TEAM_COMBINATION`이다(2026-11-05 백엔드 협의). 운영진 팀·팀장·로그인 계정은 권한 관리 탭(계정 발급·이동 창)에서 정하고, 동아리원 정보 수정 창에서는 바꾸지 않는다. 팀마다 팀장은 0~1명이며 대표진·차기대표진은 팀장을 두지 않는다(400 `TEAM_HAS_NO_LEAD`).
+- 서비스운영팀장(MASTER) 계정은 계정별 권한 수정 대상이 아니다(400 `PERMISSION_CUSTOM_NOT_ALLOWED`). 서비스운영팀장 계정은 화면과 API로 만들 수 없다(역할은 팀에서 정하고, `role`을 보내면 400 `INVALID_INPUT_VALUE`). 서비스운영팀장 계정의 팀·팀장 여부는 화면과 API로 바꿀 수 없고(403), 이관은 DB에서 직접 한다. 서비스운영팀장 계정 삭제는 MASTER가 둘 이상이면 하나를 지울 수 있고, 마지막 MASTER는 400 `LAST_MASTER`로 지울 수 없다. 임시 API는 개발용 시험 계정을 MASTER 수에 넣지 않는다. 역할·팀 조합이 정해진 조합이 아니면 400 `INVALID_ROLE_TEAM_COMBINATION`이다(2026-11-05 백엔드 협의). 운영진 팀·팀장·로그인 계정은 권한 관리 탭(계정 발급·이동 창)에서 정하고, 동아리원 정보 수정 창에서는 바꾸지 않는다. 팀마다 팀장은 0~1명이며 대표진·차기대표진은 팀장을 두지 않는다(400 `TEAM_HAS_NO_LEAD`).
 - `_OWN_GROUP_` 4개는 기본 세트에 없고 **담당 그룹에서 계산**된다. 계정별 권한 화면에서 체크로 켜고 끌 수 없다.
 - PoC 화면의 `ACCOUNT_MANAGE` · `CONTENT_MANAGE` 등 10개 묶음 이름은 **폐기**. 실제 키는 위 52개다. `ATTENDANCE_ROSTER_READ/WRITE`(반기 조회, 반기 명단 CUD)는 2026-11-05 권한 매트릭스 최신화로 더했다. `ADMIN_ACCOUNT_SELF_READ` · `CLUB_MEMBER_{ALL,ACTIVE}_{READ,WRITE}` · `PERMISSION_MANAGE_READ/WRITE`는 2026-11-06 권한 매트릭스 최신화로 더했고, 키 이름은 프론트엔드가 붙인 초안이라 백엔드 enum 이름과 맞춰야 한다. `SEASON_CONFIG_WRITE`(반기 설정 CUD)는 2026-12-20 백엔드 명세 ATT-03에 맞춰 더했다.
 
@@ -181,7 +181,7 @@
 
 - 권한은 등급(MASTER 등)이 아니라 아래 권한 이름으로 판단한다. 계정마다 권한을 바꿀 수 있어서다(3.1절)
 - 화면은 권한이 없으면 버튼을 흐리게 두고 이유를 보인다(`docs/04-code-style.md` R11-2). 최종 판정은 서버(지금은 임시 API)가 한다(R11-1)
-- 예외(권한과 상관없는 고정 규칙): 서비스운영팀장(MASTER) 계정의 비밀번호·아이디는 본인만 바꾼다. 본인 계정도 삭제 권한(`ADMIN_ACCOUNT_CREATE_DELETE`)이 있으면 지울 수 있고, 마지막 MASTER는 지울 수 없다(400 `LAST_MASTER`)
+- 예외(권한과 상관없는 고정 규칙): 서비스운영팀장(MASTER) 계정의 비밀번호·아이디는 본인만 바꾼다. 본인 계정도 삭제 권한(`ADMIN_ACCOUNT_CREATE_DELETE`)이 있으면 지울 수 있고, 마지막 MASTER는 지울 수 없다(400 `LAST_MASTER`). 임시 API는 개발용 시험 계정을 MASTER 수에 넣지 않는다
 
 #### 3.5.1 권한별 대조
 

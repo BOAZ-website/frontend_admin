@@ -169,7 +169,7 @@ export function useAccountsPage(onSelfDeleted: () => void): AccountsPageState {
     const handleOpenPermissions = (holderKey: number) => {
       if (!loaded.catalog || !holders) {
         window.alert(
-          '권한 정보를 불러오지 못해 권한 창을 열 수 없습니다. 위쪽 "다시 시도"를 눌러 주세요.',
+          '권한 정보를 불러오지 못해 권한 창을 열 수 없습니다. 위쪽 안내를 확인해 주세요.',
         );
         return;
       }
