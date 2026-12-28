@@ -33,8 +33,8 @@ import { useAttendanceMeta } from '@/entities/attendance/model/useAttendanceMeta
 import { useCurrentTeams } from '@/entities/study-team/model/useCurrentTeams';
 import {
   changeAdminPassword,
-  fetchAdminAccount,
   fetchMyAccount,
+  fetchMyAccountDetail,
 } from '@/entities/admin-account/api/adminAccountApi';
 import type { AdminAccount, MyAccount } from '@/entities/admin-account/model/types';
 import { GROUP_LEADER_TEAM, SERVICE_OPERATIONS_TEAM } from '@/entities/admin-account/model/teams';
@@ -458,16 +458,22 @@ export default function App() {
     setMyAccountError(false);
     fetchMyAccount()
       .then(async (me) => {
-        // 상세를 못 읽어도 권한·이름은 /me로 보인다. 부문 그림만 빠진다.
+        // 상세를 못 읽어도 권한·이름은 /me로 보인다. 부문 그림만 빠지고, 권한 없음(403)이 아니면 알린다.
         // HOST 계정은 본인 상세도 읽을 권한이 없어(ADMIN-03 403) 요청하지 않는다.
-        const detail =
-          me.team_name === GROUP_LEADER_TEAM
-            ? null
-            : await fetchAdminAccount(me.admin_id).catch(() => null);
+        let detail: AdminAccount | null = null;
+        let isDetailFailed = false;
+        if (me.team_name !== GROUP_LEADER_TEAM) {
+          try {
+            detail = await fetchMyAccountDetail(me.admin_id);
+          } catch {
+            isDetailFailed = true;
+          }
+        }
         if (isCancelled) return;
         hasMyAccountRef.current = true;
         setMyAccount(me);
         setMyDetail(detail);
+        setMyAccountError(isDetailFailed);
       })
       .catch(() => {
         // 권한을 못 읽으면 계정 정보는 숨기고, 비밀번호 변경 가능 여부는 서버 판정에 맡긴다.
@@ -963,7 +969,7 @@ export default function App() {
         >
           {/* 위에 누구인지(사진·이름·아이디·소속 배지), 아래에 메뉴 줄(비밀번호 변경·로그아웃). */}
           {/* 보이는 제목이 없어 빈 머리글 줄(닫기 버튼 높이)만큼 위로 당긴다. 오른쪽은 닫기 버튼 자리를 비운다. */}
-          <div className={canReadSelf ? '-mt-14' : undefined}>
+          <div className={canReadSelf && !myAccountError ? '-mt-14' : undefined}>
             {myAccountError && (
               <div
                 role="alert"

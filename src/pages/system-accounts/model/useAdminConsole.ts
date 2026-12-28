@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   fetchAccountHolders,
-  fetchAdminAccount,
   fetchAdminAccounts,
   fetchMyAccount,
+  fetchMyAccountDetail,
   fetchPermissionCatalog,
 } from '@/entities/admin-account/api/adminAccountApi';
 import { can } from '@/entities/admin-account/model/can';
@@ -23,11 +23,14 @@ export interface AdminConsoleData {
    * 목록이 있거나 상세를 읽지 못했으면 null이다.
    */
   myDetail: AdminAccount | null;
-  catalog: PermissionCatalog;
+  /** 권한 카탈로그. 읽지 못했으면 null. */
+  catalog: PermissionCatalog | null;
   /** 계정 목록 조회 권한이 없으면 null(요청하지 않는다). */
   accounts: AdminAccount[] | null;
-  /** 계정을 가진 사람 전체(운영진 + HOST). 계정 목록 조회 권한이 없으면 null. */
+  /** 계정을 가진 사람 전체(운영진 + HOST). 계정 목록 조회 권한이 없거나 읽지 못했으면 null. */
   holders: AccountHolder[] | null;
+  /** 카탈로그·보유자 목록·본인 상세를 읽다 난 첫 오류. 모두 읽었으면 null. */
+  auxiliaryError: Error | null;
 }
 
 export interface AdminConsoleState {
@@ -42,23 +45,32 @@ export interface AdminConsoleState {
   reload: () => Promise<boolean>;
 }
 
-/** 로그인한 계정(/me)의 유효 권한을 먼저 읽고, 권한이 있는 데이터(계정 목록)만 요청한다. */
+const toError = (error: unknown): Error =>
+  error instanceof Error ? error : new Error(String(error));
+
+/**
+ * 로그인한 계정(/me)의 유효 권한을 먼저 읽고, 권한이 있는 데이터(계정 목록)만 요청한다.
+ * /me와 계정 목록을 못 읽으면 실패하고, 그 밖의 읽기는 실패해도 null로 두고 화면을 연다.
+ */
 async function loadAdminConsole(): Promise<AdminConsoleData> {
-  const [me, catalog] = await Promise.all([fetchMyAccount(), fetchPermissionCatalog()]);
+  let auxiliaryError: Error | null = null;
+  const optional = <T>(request: Promise<T>): Promise<T | null> =>
+    request.catch((error: unknown) => {
+      auxiliaryError ??= toError(error);
+      return null;
+    });
+  const [me, catalog] = await Promise.all([fetchMyAccount(), optional(fetchPermissionCatalog())]);
   const canReadAccounts = can(me, 'ADMIN_ACCOUNT_READ');
   const [accounts, holders, myDetail] = await Promise.all([
     canReadAccounts ? fetchAdminAccounts() : null,
-    canReadAccounts ? fetchAccountHolders() : null,
-    // 상세를 못 읽어도(본인 조회 권한 없음 등) 카드는 /me 값으로 보인다. HOST는 상세를 읽을 권한이 없어 요청하지 않는다.
+    canReadAccounts ? optional(fetchAccountHolders()) : null,
+    // 상세를 못 읽어도 카드는 /me 값으로 보인다. HOST는 상세를 읽을 권한이 없어 요청하지 않는다.
     canReadAccounts || me.team_name === GROUP_LEADER_TEAM
       ? null
-      : fetchAdminAccount(me.admin_id).catch(() => null),
+      : optional(fetchMyAccountDetail(me.admin_id)),
   ]);
-  return { me, myDetail, catalog, accounts, holders };
+  return { me, myDetail, catalog, accounts, holders, auxiliaryError };
 }
-
-const toError = (error: unknown): Error =>
-  error instanceof Error ? error : new Error(String(error));
 
 /**
  * 시스템·계정 화면의 데이터. 쓰기 요청 뒤에는 reload로 모두 다시 읽는다.
@@ -69,6 +81,8 @@ export function useAdminConsole(): AdminConsoleState {
   const [error, setError] = useState<Error | null>(null);
   /** 마지막으로 보낸 읽기 요청 번호. 화면을 떠나면 -1로 두어 남은 응답을 모두 버린다. */
   const latestRequestRef = useRef(0);
+  /** 화면에 있는 값이 모두 읽은 값인지. */
+  const isCompleteRef = useRef(false);
 
   const load = useCallback(async (): Promise<boolean> => {
     const requestId = latestRequestRef.current + 1;
@@ -77,6 +91,12 @@ export function useAdminConsole(): AdminConsoleState {
     try {
       const loaded = await loadAdminConsole();
       if (latestRequestRef.current !== requestId) return false;
+      // 이미 모두 읽어 둔 화면은 일부만 읽은 값으로 덮지 않는다. 덮으면 열려 있던 권한 창이 닫힌다.
+      if (loaded.auxiliaryError && isCompleteRef.current) {
+        setError(loaded.auxiliaryError);
+        return false;
+      }
+      isCompleteRef.current = loaded.auxiliaryError === null;
       setData(loaded);
       return true;
     } catch (loadError) {

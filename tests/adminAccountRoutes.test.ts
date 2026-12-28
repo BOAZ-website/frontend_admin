@@ -515,7 +515,76 @@ test('지운 경로(운영진 지정·계정 발급·팀 일괄 지정)는 더 �
   );
 });
 
+test('서비스운영팀·팀장으로 만들거나 옮겨도 MASTER가 생기지 않고, role은 받지 않는다', async () => {
+  const { db, call } = await setup();
+  const masterIds = () =>
+    queryAll<{ id: number }>(db, "SELECT id FROM admin WHERE role = 'MASTER'").map((r) => r.id);
+  const serviceLead = { team_name: '서비스운영팀', is_leader: true };
+  const create = { ...NEW_ACCOUNT, ...serviceLead };
+
+  expectApiError(
+    () => call('POST', '/api/v1/admin/accounts', { ...create, role: 'MASTER' }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+  expectApiError(
+    () => call('PATCH', '/api/v1/admin/accounts/5', { ...serviceLead, role: 'MASTER' }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+  call('POST', '/api/v1/admin/accounts', create);
+  call('PATCH', '/api/v1/admin/accounts/5', serviceLead);
+  assert.deepEqual(masterIds(), [1]);
+});
+
 // ─── 권한·비밀번호(이 작업 범위 밖, 필드 이름만 바뀜) ───
+
+test('서비스운영팀장(MASTER) 비밀번호는 다른 MASTER도, 권한을 받은 비MASTER도 재설정할 수 없다', async () => {
+  const { db, call, loginAs } = await setup();
+  execute(db, "UPDATE admin SET role = 'MASTER' WHERE id = 5");
+  execute(
+    db,
+    `INSERT INTO admin_permission_override (admin_id, permission, effect, granted_by, created_at) VALUES
+       (7, 'ADMIN_ACCOUNT_WRITE', 'GRANT', 1, '2026-10-17 10:00:00')`,
+  );
+  for (const actorId of [5, 7]) {
+    loginAs(actorId);
+    expectApiError(
+      () => call('PATCH', '/api/v1/admin/accounts/1/password', { new_password: 'Boaz!2030' }),
+      400,
+      'CANNOT_MODIFY_MASTER_CREDENTIALS',
+    );
+  }
+});
+
+test('MASTER 본인은 현재 비밀번호로 바꿀 수 있다', async () => {
+  const { call } = await setup();
+  assert.deepEqual(
+    call('PATCH', '/api/v1/admin/accounts/1/password', {
+      current_password: 'Boaz!2026',
+      new_password: 'Boaz!2030',
+    }),
+    { status: 200, data: null },
+  );
+});
+
+test("'05' 형태의 본인 id도 본인으로 보아 현재 비밀번호를 요구한다", async () => {
+  const { call, loginAs } = await setup();
+  // 1번은 "타 계정 정보 수정"이 있어, 타인으로 판정되면 현재 비밀번호 없이 바뀐다.
+  loginAs(1);
+  expectApiError(
+    () => call('PATCH', '/api/v1/admin/accounts/01/password', { new_password: 'Boaz!2030' }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+  // 7번은 "타 계정 정보 수정"이 없어, 타인으로 판정되면 403이다.
+  loginAs(7);
+  expectApiError(
+    () => call('PATCH', '/api/v1/admin/accounts/07/password', { new_password: 'Boaz!2030' }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+});
 
 test('세션이 없으면 운영진 계정 API는 1번 계정으로 보지 않고 401이다', async () => {
   const SQL = await initSqlJs();

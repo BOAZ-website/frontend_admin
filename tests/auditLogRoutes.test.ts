@@ -12,7 +12,7 @@ import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { ApiError } from '../src/shared/api/apiError';
 import { createRouter, type MockRoute } from '../src/shared/api/mock/router';
 import { filesOfBody } from '../src/pages/system-audit/model/bodyFiles';
-import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
+import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 async function setup() {
@@ -720,4 +720,29 @@ test('상세 칸이 깨진 JSON·배열이거나 대상 id 배열에 문자열�
       (entry) => entry.requestBody === null || typeof entry.requestBody === 'object',
     ),
   );
+});
+
+test('본인 계정을 지운 기록에도 행위자 id와 역할이 남는다', async () => {
+  const { db, call, latest } = await setup();
+  const [before] = queryAll<{ member_id: number; role: string }>(
+    db,
+    'SELECT member_id, role FROM admin WHERE id = 2',
+  );
+  execute(
+    db,
+    `INSERT INTO admin_permission_override (admin_id, permission, effect, granted_by, created_at) VALUES
+       (2, 'ADMIN_ACCOUNT_CREATE_DELETE', 'GRANT', 1, '2026-10-17 10:00:00')`,
+  );
+  call('PUT', '/api/v1/mock/admin-session', { accountId: 2 });
+  call('DELETE', '/api/v1/admin/accounts/2');
+  call('PUT', '/api/v1/mock/admin-session', { accountId: 1 });
+  const entry = latest();
+  assert.equal(entry.actorId, 2);
+  assert.equal(entry.actorRole, before.role);
+  const [row] = queryAll<{ actor_user_id: number }>(
+    db,
+    'SELECT actor_user_id FROM audit_log WHERE id = ?',
+    [entry.id],
+  );
+  assert.equal(row.actor_user_id, before.member_id);
 });

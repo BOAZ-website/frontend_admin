@@ -2,10 +2,12 @@ import { useState } from 'react';
 
 import { TRACK_IMAGE } from '@/entities/user/model/trackImage';
 import { dateTimeTextOf } from '@/shared/lib/date';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { FilterDropdown, type FilterDropdownOption } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { ResizableTh } from '@/shared/ui/table/ResizableTh';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 
@@ -86,7 +88,7 @@ export function ApplicantsOverview({
     ['지원자 수', summary.total],
     ['제출 완료', summary.submitted],
     ['임시저장', summary.draft],
-    ...visibleTracks.map((track): [string, number, string] => [
+    ...visibleTracks.tracks.map((track): [string, number, string] => [
       TRACK_LABELS[track],
       applicants.filter((applicant) => applicant.track === track).length,
       TRACK_IMAGE[track],
@@ -112,6 +114,15 @@ export function ApplicantsOverview({
         <p role="status" className="rounded-md border border-slate-200 bg-white p-6 text-sm">
           지원자 목록을 불러오는 중입니다.
         </p>
+      )}
+
+      {visibleTracks.error && (
+        <LoadFailureNotice
+          failure={toLoadFailure(visibleTracks.error)}
+          onRetry={visibleTracks.reload}
+          isRetrying={visibleTracks.isLoading}
+          title="부문별 지원자 수를 불러오지 못했습니다."
+        />
       )}
 
       <section
