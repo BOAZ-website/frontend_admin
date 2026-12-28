@@ -683,6 +683,7 @@ export function InternalCategoryAttendancePage({
   const {
     sheet: studySheet,
     error: studySheetError,
+    isReloadFailed: isStudyReloadFailed,
     isLoading: isLoadingStudySheet,
     reload: reloadStudySheet,
   } = useStudySheet(activeStudyId, studyTeams);
@@ -905,7 +906,7 @@ export function InternalCategoryAttendancePage({
     title: string;
     description: string;
   } | null>(null);
-  /** 스터디 칸을 저장하는 중이면 다른 칸 저장과 사유 창 저장을 막는다(R7-8). */
+  /** 스터디 칸을 저장하고 출결표를 다시 읽는 동안에는 다른 칸 저장과 사유 창 저장을 막는다(R7-8). */
   const [isSavingStudyCell, setIsSavingStudyCell] = useState(false);
   /**
    * 진행일을 받는 중인 회차. first가 있으면 첫 입력(그 칸과 함께 저장), 없으면 진행일 변경.
@@ -2230,6 +2231,7 @@ export function InternalCategoryAttendancePage({
     if (category === 'STUDY') {
       if (
         isSavingStudyCell ||
+        isStudyReloadFailed ||
         !canWriteStudy ||
         !activeStudyId ||
         !change.status ||
@@ -2297,17 +2299,26 @@ export function InternalCategoryAttendancePage({
     return `${selectedTeam.name} ${roundNo}회차`;
   }
 
-  /** 스터디 출결 칸 저장(ATT-50). 실패하면 알리고, 성공하든 실패하든 출결표를 다시 읽는다. */
+  /**
+   * 스터디 출결 칸 저장(ATT-50). 실패하면 알리고, 성공하든 실패하든 출결표를 다시 읽는다.
+   * 다시 읽기 전의 version·진행일로 또 저장하지 않게 읽기가 끝날 때까지 잠그고,
+   * 읽지 못했으면 다시 불러올 때까지 칸을 잠가 둔다(isStudyReloadFailed).
+   */
   function saveStudyCells(body: SaveStudyCellRequest, onSaved: () => void) {
     setIsSavingStudyCell(true);
     void saveStudyCell(body)
-      .then(onSaved)
-      .catch((error: unknown) =>
-        alert(error instanceof Error ? error.message : '출결을 저장하지 못했습니다.'),
+      .then(
+        () => true,
+        (error: unknown) => {
+          alert(error instanceof Error ? error.message : '출결을 저장하지 못했습니다.');
+          return false;
+        },
       )
-      .finally(() => {
+      .then(async (isSaved) => {
+        await reloadStudySheet();
         setIsSavingStudyCell(false);
-        reloadStudySheet();
+        // 창은 칸의 잠금이 풀릴 때 함께 닫아야 누른 칸으로 포커스가 돌아간다.
+        if (isSaved) onSaved();
       });
   }
 
@@ -2418,6 +2429,39 @@ export function InternalCategoryAttendancePage({
       (item) => item.existing_record && item.existing_record.status !== item.status,
     ).length;
 
+  /** 승인하면 제출 값으로 바꾸게 되는 직접 입력 기록 수. */
+  const directRecordCountOf = (submission: StudySubmissionDetail) =>
+    submission.items.filter((item) => item.existing_record?.source === 'DIRECT').length;
+
+  /** 사유 창의 승인. 창에 보인 제출과 version이 달라졌으면 보내지 않고 바뀐 건수를 먼저 보인다. */
+  function approveWithReason(shown: StudySubmissionDetail, reason: string) {
+    const latest =
+      pendingStudySubmission?.submission_id === shown.submission_id
+        ? pendingStudySubmission
+        : undefined;
+    if (latest?.version === shown.version) {
+      void approveStudyRound(latest, reason);
+      return;
+    }
+    const notice = '그사이 제출이 바뀌었습니다. 바뀐 내용을 확인한 뒤 다시 승인해 주세요.';
+    const changedCount = latest ? changedRecordCountOf(latest) : 0;
+    // 더는 검토 대기가 아니거나 바뀌는 기록이 없으면 창을 닫는다. 승인 버튼이 다시 확인한다.
+    if (!latest || changedCount === 0) {
+      setApprovalReasonFor(null);
+      window.alert(
+        latest ? notice : '지금은 이 제출을 승인할 수 없습니다. 출결표에서 상태를 확인해 주세요.',
+      );
+      return;
+    }
+    setApprovalReasonFor(latest);
+    const directCount = directRecordCountOf(latest);
+    const directNotice =
+      directCount > 0 ? `, 직접 입력한 기록 ${directCount}건을 제출 값으로 바꿉니다` : '';
+    window.alert(
+      `${notice}\n\n기존 기록 ${changedCount}건이 ${directCount > 0 ? '바뀌고' : '바뀝니다'}${directNotice}.`,
+    );
+  }
+
   /**
    * 검토 대기 제출 승인(ATT-46). 기존 기록이 바뀌면 사유 창을 먼저 띄우고,
    * 바뀌지 않는 직접 입력 기록만 있으면 덮어쓸지 묻는다.
@@ -2429,9 +2473,7 @@ export function InternalCategoryAttendancePage({
       return;
     }
     // ATT-46은 같은 칸에 직접 입력 기록이 하나라도 있으면 overwrite 없이 409다.
-    const directCount = submission.items.filter(
-      (item) => item.existing_record?.source === 'DIRECT',
-    ).length;
+    const directCount = directRecordCountOf(submission);
     if (
       reason === undefined &&
       directCount > 0 &&
@@ -3291,20 +3333,27 @@ export function InternalCategoryAttendancePage({
       </Tooltip>
     ));
   /** 검토 대기 제출은 사진과 표의 제출 값을 보고 이 화면에서 바로 승인한다(ATT-46). */
+  const reviewableSubmission =
+    pendingStudySubmission?.is_reviewable && canWriteStudy && !isArchivedView
+      ? pendingStudySubmission
+      : undefined;
+  /** 승인 버튼을 누를 수 있는지. 표 아래 안내도 이 값을 따른다. */
+  const canApproveStudy =
+    reviewableSubmission !== undefined &&
+    !isApprovingStudy &&
+    blockedApprovalId !== reviewableSubmission.submission_id;
+  const approveButton = reviewableSubmission ? (
+    <button
+      type="button"
+      disabled={!canApproveStudy}
+      onClick={() => void approveStudyRound(reviewableSubmission)}
+      className={PILL_OUTLINE}
+    >
+      {isApprovingStudy ? '승인 중' : '출결 승인'}
+    </button>
+  ) : null;
   const studyApproveButton =
-    (pendingStudySubmission &&
-      pendingStudySubmission.is_reviewable &&
-      canWriteStudy &&
-      !isArchivedView && (
-        <button
-          type="button"
-          disabled={isApprovingStudy || blockedApprovalId === pendingStudySubmission.submission_id}
-          onClick={() => void approveStudyRound(pendingStudySubmission)}
-          className={PILL_OUTLINE}
-        >
-          {isApprovingStudy ? '승인 중' : '출결 승인'}
-        </button>
-      )) ||
+    approveButton ||
     // 승인이 끝난 회차는 같은 자리에 누를 수 없는 승인 완료를 둔다.
     (selectedStudyRound?.submission.status === 'CONFIRMED' && (
       <button type="button" disabled className={PILL_OUTLINE}>
@@ -3702,7 +3751,7 @@ export function InternalCategoryAttendancePage({
                       ) && (
                         <button
                           type="button"
-                          disabled={isSavingStudyCell}
+                          disabled={isSavingStudyCell || isStudyReloadFailed}
                           onClick={() =>
                             setHeldOnRequest({
                               roundNo: selectedStudyRound.round_no,
@@ -4378,7 +4427,11 @@ export function InternalCategoryAttendancePage({
                                             value={editValue}
                                             options={STUDY_STATUS_OPTIONS}
                                             styles={ATTEND_STATUS_STYLES}
-                                            disabled={!canEditRound || isSavingStudyCell}
+                                            disabled={
+                                              !canEditRound ||
+                                              isSavingStudyCell ||
+                                              isStudyReloadFailed
+                                            }
                                             onChange={(next) =>
                                               requestStudyStatus(row, w, editValue, next)
                                             }
@@ -5312,8 +5365,10 @@ export function InternalCategoryAttendancePage({
             )}
             {category === 'STUDY' && selectedStudyRound?.submission.status === 'PENDING' && (
               <p role="status" className="px-0.5 pt-2 text-sm text-slate-600">
-                검토 대기 중인 제출입니다. 흐린 출결은 제출 값이며, 사진과 함께 확인한 뒤 출결
-                승인을 눌러 주세요.
+                검토 대기 중인 제출입니다.
+                {canApproveStudy
+                  ? ' 흐린 출결은 제출 값이며, 사진과 함께 확인한 뒤 출결 승인을 눌러 주세요.'
+                  : pendingStudySubmission && ' 흐린 출결은 제출 값입니다.'}
               </p>
             )}
           </div>
@@ -5388,15 +5443,7 @@ export function InternalCategoryAttendancePage({
           onCancel={() => {
             if (!isApprovingStudy) setApprovalReasonFor(null);
           }}
-          // 실패한 뒤 다시 읽은 제출이 있으면 그 version으로 다시 보낸다.
-          onSave={(reason) =>
-            void approveStudyRound(
-              pendingStudySubmission?.submission_id === approvalReasonFor.submission_id
-                ? pendingStudySubmission
-                : approvalReasonFor,
-              reason,
-            )
-          }
+          onSave={(reason) => approveWithReason(approvalReasonFor, reason)}
         />
       )}
 

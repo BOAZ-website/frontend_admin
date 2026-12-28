@@ -1279,3 +1279,60 @@ test('ATT-50/71/46 정정 흐름: 거부된 진행일 변경은 남지 않고, �
   approve('사진으로 출석 확인');
   assert.equal(heldOn(), movedDay);
 });
+
+test('ATT-46/50 ATTENDANCE_STUDY_WRITE가 회수된 계정은 승인도 직접 정정도 403이고 기록이 그대로다', async () => {
+  const { db, dispatch, group, sheet, round, week, enrollmentId, write } = await studyWriteSetup();
+  const created = write([
+    { enrollment_id: enrollmentId, status: 'PRESENT', record_id: null, version: null },
+  ]).data.results[0].record;
+  assert.ok(created);
+  const pendingRound = sheet().data.rounds.find(
+    (r) => r.study_round_id === null && r.round_no !== round.round_no,
+  );
+  assert.ok(pendingRound);
+  execute(
+    db,
+    "INSERT INTO attendance_submission(group_id,week_id,round_no,status,submitted_at) VALUES (?,?,?,'PENDING',?)",
+    [group.id, week.id, pendingRound.round_no, `${week.start_date}T12:00:00+09:00`],
+  );
+  const submission = queryAll<{ id: number; version: number }>(
+    db,
+    'SELECT id, version FROM attendance_submission WHERE group_id=? AND round_no=?',
+    [group.id, pendingRound.round_no],
+  )[0];
+  execute(
+    db,
+    `INSERT INTO admin_permission_override(admin_id,permission,effect,granted_by,created_at)
+     VALUES (1,'ATTENDANCE_STUDY_WRITE','REVOKE',1,CURRENT_TIMESTAMP)
+     ON CONFLICT(admin_id,permission) DO UPDATE SET effect='REVOKE'`,
+  );
+  const snapshot = () => [
+    queryAll(db, 'SELECT * FROM attendance_record ORDER BY id'),
+    queryAll(db, 'SELECT * FROM attendance_submission ORDER BY id'),
+  ];
+  const before = snapshot();
+  const isDenied = (error: unknown) =>
+    error instanceof ApiError && error.status === 403 && error.code === 'ACCESS_DENIED';
+
+  assert.throws(
+    () =>
+      dispatch(db, 'PATCH', `/api/v1/admin/attendance/submissions/${submission.id}/approve`, {
+        version: submission.version,
+      }),
+    isDenied,
+  );
+  assert.throws(
+    () =>
+      write([
+        {
+          enrollment_id: enrollmentId,
+          status: 'ABSENT_STUDY',
+          record_id: created.record_id,
+          version: created.version,
+          reason: '권한 없이 보낸 정정',
+        },
+      ]),
+    isDenied,
+  );
+  assert.deepEqual(snapshot(), before);
+});
