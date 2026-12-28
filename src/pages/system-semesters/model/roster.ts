@@ -74,3 +74,21 @@ export function mergeRowDraft(
   };
   return Object.keys(next).length > 0 ? next : null;
 }
+
+/**
+ * 병행 칸을 눌렀을 때 열 창. 출결이 시작된 병행은 바꾸거나 지우지 못하고 포기만 입력한다(ATT-21).
+ * 그 전이거나 방금 고른(아직 저장하지 않은) 병행은 바꿀 수 있다.
+ * ADV는 병행 출결을 따로 기록하지 않아 그 반기 출결 전체로 판정한다.
+ */
+export function parallelActionOf(
+  entry: Pick<
+    RosterEntryDto,
+    'kind' | 'parallelTrack' | 'parallelQuit' | 'hasAttendance' | 'hasParallelAttendance'
+  >,
+  savedParallelTrack: RosterEntryDto['parallelTrack'],
+): 'apply' | 'quit' {
+  if (!entry.parallelTrack) return 'apply';
+  if (entry.parallelQuit) return 'quit';
+  const hasStarted = entry.kind === 'ADV' ? entry.hasAttendance : entry.hasParallelAttendance;
+  return savedParallelTrack === entry.parallelTrack && hasStarted ? 'quit' : 'apply';
+}

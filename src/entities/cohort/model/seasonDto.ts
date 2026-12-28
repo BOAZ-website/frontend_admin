@@ -303,6 +303,8 @@ export interface Enrollment {
   is_parallel_completed: boolean | null;
   /** 이 반기에 출결 기록이 있는지. 있으면 명단에서 뺄 수 없다(ATT-22 409 ENROLLMENT_IN_USE). 협의 중인 필드. */
   has_attendance: boolean;
+  /** 이 반기의 병행 부문 BASE 출결 기록이 있는지. 백엔드 응답에는 아직 없을 수 있다. */
+  has_parallel_attendance?: boolean;
   note: string | null;
   groups: {
     /** 스터디는 activity_group.id(숫자). ADV 팀은 아직 teams.id(글자)다. */

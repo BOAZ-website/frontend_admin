@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { RosterEntryDto } from '../src/entities/cohort/model/dto';
-import { mergeRowDraft } from '../src/pages/system-semesters/model/roster';
+import { mergeRowDraft, parallelActionOf } from '../src/pages/system-semesters/model/roster';
 
 const SAVED: RosterEntryDto = {
   enrollmentId: 1,
@@ -18,6 +18,7 @@ const SAVED: RosterEntryDto = {
   menmenJoined: true,
   isParallelCompleted: false,
   hasAttendance: false,
+  hasParallelAttendance: false,
   note: null,
   groups: [],
 };
@@ -54,4 +55,20 @@ test('병행 포기는 저장된 값과 다를 때만 남기고, 병행 부문�
     parallelTrack: null,
     parallelQuit: null,
   });
+});
+
+test('병행 칸은 출결이 시작된 병행만 포기 창을 연다', () => {
+  const action = (patch: Partial<RosterEntryDto>, saved = SAVED.parallelTrack) =>
+    parallelActionOf({ ...SAVED, ...patch }, saved);
+  // BASE는 본래 부문 출결만으로 잠기지 않는다.
+  assert.equal(action({ hasAttendance: true }), 'apply');
+  assert.equal(action({ hasAttendance: true, hasParallelAttendance: true }), 'quit');
+  // ADV는 병행 출결을 따로 기록하지 않아 전체 출결로 판정한다.
+  assert.equal(action({ kind: 'ADV', hasAttendance: true }), 'quit');
+  assert.equal(action({ kind: 'ADV' }), 'apply');
+  // 아직 저장하지 않은 부문, 병행이 없는 줄, 이미 포기한 줄
+  assert.equal(action({ hasParallelAttendance: true }, 'VISUALIZATION'), 'apply');
+  assert.equal(action({ parallelTrack: null, hasAttendance: true }, null), 'apply');
+  const parallelQuit = { on: '2026-10-05', type: 'GIVE_UP', reason: '취업 준비' } as const;
+  assert.equal(action({ parallelQuit }), 'quit');
 });

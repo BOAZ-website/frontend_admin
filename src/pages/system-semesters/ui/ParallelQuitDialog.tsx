@@ -18,9 +18,16 @@ const TYPE_OPTIONS: { value: ParallelQuitType; label: string }[] = [
   { value: 'GIVE_UP', label: '포기 (감점 -10점)' },
   { value: 'FORCE_MAJEURE', label: '불가항력 인정 (감점 없음)' },
 ];
+/** ADV는 병행 감점이 없어 감점 설명을 뺀다. */
+const ADV_TYPE_OPTIONS: typeof TYPE_OPTIONS = [
+  { value: 'GIVE_UP', label: '포기' },
+  { value: 'FORCE_MAJEURE', label: '불가항력 인정' },
+];
 const REASON_ID = 'parallel-quit-reason';
 
 interface ParallelQuitDialogProps {
+  /** 포기하는 사람이 ADV인지. */
+  isAdv: boolean;
   /** 이미 넣은 포기 정보. 있으면 수정이고 지울 수 있다. */
   current: ParallelQuitDto | null;
   onCancel: () => void;
@@ -32,7 +39,7 @@ interface ParallelQuitDialogProps {
  * 병행 포기일, 종류, 사유를 받는 창(ATT-21). 세 값을 모두 받는다.
  * 포기일이 반기 기간 안인지는 서버가 검사하고, 벗어나면 명단 저장 오류로 알린다.
  */
-export function ParallelQuitDialog({ current, onCancel, onSave }: ParallelQuitDialogProps) {
+export function ParallelQuitDialog({ isAdv, current, onCancel, onSave }: ParallelQuitDialogProps) {
   const [on, setOn] = useState(current?.on ?? '');
   const [isDateValid, setIsDateValid] = useState(true);
   const [type, setType] = useState<ParallelQuitType>(current?.type ?? 'GIVE_UP');
@@ -89,7 +96,7 @@ export function ParallelQuitDialog({ current, onCancel, onSave }: ParallelQuitDi
           <SelectDropdown
             ariaLabel="병행 포기 종류"
             value={type}
-            options={TYPE_OPTIONS}
+            options={isAdv ? ADV_TYPE_OPTIONS : TYPE_OPTIONS}
             buttonClassName="h-10 w-full text-left"
             onChange={(next) => setType(next === 'FORCE_MAJEURE' ? 'FORCE_MAJEURE' : 'GIVE_UP')}
           />

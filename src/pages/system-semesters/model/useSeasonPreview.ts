@@ -41,6 +41,7 @@ export function useSeasonPreview(input: SeasonInput): SeasonPreviewState {
         menmenJoined: true,
         isParallelCompleted: null,
         hasAttendance: false,
+        hasParallelAttendance: false,
         note: null,
         groups: [],
       })),

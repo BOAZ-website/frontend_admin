@@ -4,8 +4,10 @@ import test, { after, before, mock } from 'node:test';
 import initSqlJs from 'sql.js';
 
 import type { SeasonScores } from '../src/entities/attendance/model/seasonScoreDto';
+import { toRosterEntry, updateEnrollment } from '../src/entities/cohort/api/seasonApi';
 import type { Enrollment } from '../src/entities/cohort/model/seasonDto';
 import { ApiError } from '../src/shared/api/apiError';
+import { api } from '../src/shared/api/client';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { seedArchivedSeasonScores } from '../src/shared/api/mock/routes/seasonScoreRoutes';
@@ -174,6 +176,90 @@ test('ATT-21 병행 포기 정보는 세 값을 함께 받고 사유, 날짜, �
   });
   assert.equal(cleared.parallel_quit_on, null);
   assert.equal(cleared.parallel_quit_type, null);
+});
+
+test('포기 취소는 포기 정보 세 값을 null로 보내고 서버가 지운다', async (t) => {
+  const { patch } = await setup();
+  const quitted = patch(71, QUIT);
+  const sent = t.mock.method(api, 'patch', async () => undefined);
+  await updateEnrollment(quitted.id, quitted.version, { parallelQuit: null });
+  const body = sent.mock.calls[0]?.arguments[1] as Record<string, unknown>;
+  assert.deepEqual(body, {
+    version: quitted.version,
+    parallel_quit_on: null,
+    parallel_quit_type: null,
+    parallel_quit_reason: null,
+  });
+  assert.equal(patch(71, body).parallel_quit_on, null);
+});
+
+test('병행 부문 출결 여부는 본래 부문 출결과 따로 알린다', async () => {
+  const { db, patch } = await setup();
+  const flags = () => {
+    const row = patch(71, {});
+    return [row.has_attendance, row.has_parallel_attendance];
+  };
+  assert.deepEqual(flags(), [true, true]);
+  execute(
+    db,
+    `UPDATE attendance_records SET status = 'unmarked' WHERE member_id IN (
+       SELECT tm.id FROM team_members tm JOIN teams t ON t.id = tm.team_id
+        WHERE t.semester_cohort = 27 AND tm.user_id = 71
+          AND t.group_type = 'BASE' AND t.track = 'ENGINEERING')`,
+  );
+  assert.deepEqual(flags(), [true, false]);
+  assert.equal(toRosterEntry(patch(71, {})).hasParallelAttendance, false);
+});
+
+test('병행 출결 필드가 없는 응답은 기존 출결 판정을 쓴다', async () => {
+  const { patch } = await setup();
+  const item = patch(71, {});
+  delete item.has_parallel_attendance;
+  assert.equal(toRosterEntry({ ...item, has_attendance: true }).hasParallelAttendance, true);
+  assert.equal(toRosterEntry({ ...item, has_attendance: false }).hasParallelAttendance, false);
+});
+
+test('명단 수정으로도 병행 감점을 받은 회원을 다음 반기에 다시 병행시킬 수 없다', async () => {
+  const { db, call, patch } = await setup();
+  patch(71, QUIT);
+  execute(
+    db,
+    'UPDATE member_enrollment SET parallel_track = NULL WHERE activity_season_id = 28 AND member_id = 71',
+  );
+  const [next] = queryAll<{ id: number; version: number }>(
+    db,
+    'SELECT id, version FROM member_enrollment WHERE activity_season_id = 28 AND member_id = 71',
+  );
+  assert.ok(next);
+  const error = apiError(() =>
+    call('PATCH', `${BASE}/enrollments/${next.id}`, {
+      version: next.version,
+      parallel_track: 'ENGINEERING',
+    }),
+  );
+  assert.equal(error.status, 409);
+  assert.equal(error.code, 'PARALLEL_NOT_ALLOWED');
+});
+
+test('병행 부문 결석 초과 회원은 다음 반기에 병행으로 등록할 수 없다', async () => {
+  const { db, call } = await setup();
+  for (const week of ['w3', 'w4', 'w5']) {
+    execute(
+      db,
+      `INSERT INTO attendance_records (team_id, week_id, member_id, sub_type, status)
+       VALUES ('base_27_analysis', ?, 'base_27_analysis_78', '', 'absent')`,
+      [week],
+    );
+  }
+  execute(db, 'DELETE FROM member_enrollment WHERE activity_season_id = 28 AND member_id = 78');
+  const error = apiError(() =>
+    call('POST', `${BASE}/seasons/28/enrollments`, {
+      enrollments: [{ member_id: 78, season_role: 'ADV', parallel_track: 'ANALYSIS' }],
+    }),
+  );
+  assert.equal(error.status, 409);
+  assert.equal(error.code, 'PARALLEL_NOT_ALLOWED');
+  assert.deepEqual(error.data, { member_ids: [78] });
 });
 
 test('병행 감점을 받은 회원은 다음 반기에 병행으로 등록할 수 없고, 불가항력 포기는 막지 않는다', async () => {
