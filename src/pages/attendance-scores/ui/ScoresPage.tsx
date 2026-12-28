@@ -1,11 +1,22 @@
 import { readStorage, writeStorage } from '@/shared/lib/storage';
 import { downloadCsv } from '@/shared/lib/csv';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 
-import { fetchScoreSheet } from '@/entities/attendance/api/attendanceApi';
-import type { ScoreSheetMemberDto, ScoreSheetResponse } from '@/entities/attendance/model/dto';
-import type { AttendanceStatus } from '@/entities/attendance/model/types';
+import { fetchAttendanceOverview } from '@/entities/attendance/api/attendanceOverviewApi';
+import { fetchSeasonScores } from '@/entities/attendance/api/seasonScoreApi';
+import type {
+  AttendanceOverview,
+  OverviewColumn,
+  OverviewStatus,
+} from '@/entities/attendance/model/attendanceOverviewDto';
+import type {
+  SeasonScoreKind,
+  SeasonScoreRow,
+  SeasonScores,
+  SeasonScoreUnit,
+} from '@/entities/attendance/model/seasonScoreDto';
+import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { Tooltip } from '@/shared/ui/Tooltip';
@@ -14,11 +25,11 @@ import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
 import { cohortsOf } from '@/entities/cohort/model/lib';
-import { fetchSemesterWeeks } from '@/entities/cohort/api/semesterApi';
-import type { SemesterDto, SemesterWeekDto } from '@/entities/cohort/model/dto';
+import type { SemesterDto } from '@/entities/cohort/model/dto';
 import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { getTrackFilterLabel, trackLabelOf, type Track } from '@/entities/track/model/track';
+import { parallelDeductions, parallelPointsOf } from '../model/parallelDeductions';
 import { buildScoreCsv } from '../model/scoreCsv';
 
 /** CSV 저장을 아직 할 수 없는 이유. 저장 버튼에 마우스를 올리면 보인다. */
@@ -29,29 +40,49 @@ const SCORE_PERIOD_ITEMS = [
   { id: 'FINAL', label: '학기' },
 ] as const;
 
+type ScorePeriod = (typeof SCORE_PERIOD_ITEMS)[number]['id'];
+
+const PERIOD_TYPE = { MID: 'VACATION', FINAL: 'SEMESTER' } as const;
+
 export type DisplayStatus = '출석' | '비대면' | '지각' | '조퇴' | '결석' | '인정결석' | '미정';
 
 /**
- * 점수표 한 행. 주차·감점·점수는 모두 API(GET /api/v1/attendance/score-sheet)가 계산해 내려주고,
+ * 점수표 한 행. 주차 칸은 출결 종합(ATT-79), 점수는 반기 점수 집계(ATT-72)가 계산해 내려주고,
  * 화면은 출결 상태를 표시용 글자로 바꾸기만 한다.
  */
-type MemberFullRecord = Omit<ScoreSheetMemberDto, 'statuses'> & { sessionWeeks: DisplayStatus[] };
+interface MemberFullRecord {
+  /** 등록 id */
+  id: number;
+  term: number;
+  name: string;
+  track: string;
+  parallelTrack: string | null;
+  sessionWeeks: DisplayStatus[];
+  /** 병행 부문의 주차 칸. 병행하지 않으면 null. */
+  parallelWeeks: DisplayStatus[] | null;
+  /** 지각, 조퇴, 결석, 세션 점수, 스터디 점수, 행사 점수, 총 점수 순서. 값이 없으면 `-`. */
+  scores: (number | string)[];
+  /** 병행 부문 줄의 지각, 조퇴, 결석, 세션 점수. 병행하지 않으면 null. `scores`의 앞 네 칸은 이 값을 뺀 본래 부문 몫이다. */
+  parallelScores: (number | string)[] | null;
+}
 
-function toDisplayStatus(status: AttendanceStatus | null): DisplayStatus {
-  if (status === 'present') return '출석';
-  if (status === 'remote') return '비대면';
-  if (status === 'late' || status === 'unexcusedLate') return '지각';
-  if (status === 'earlyLeave') return '조퇴';
-  if (status === 'excusedAbsent') return '인정결석';
-  if (status === 'absent' || status === 'unexcusedAbsent') return '결석';
+function toDisplayStatus(status: OverviewStatus | null): DisplayStatus {
+  if (status === 'PRESENT') return '출석';
+  if (status === 'REMOTE') return '비대면';
+  if (status === 'LATE' || status === 'UNEXCUSED_LATE') return '지각';
+  if (status === 'EARLY_LEAVE') return '조퇴';
+  if (status === 'APPROVED_ABSENCE') return '인정결석';
+  if (status === 'EXCUSED_ABSENCE' || status === 'UNEXCUSED_ABSENCE') return '결석';
   return '미정';
 }
 
-type SheetGroup = ScoreSheetResponse['group'];
+/** 점수 집계 화면은 출결 종합을 BASE, ADV 등록만 한 번에 읽는다(ATT-79). */
+const fetchOverview = (seasonId: string): Promise<AttendanceOverview> =>
+  fetchAttendanceOverview(Number(seasonId), { season_role: 'BASE,ADV' });
 
-const fetchSheet = (key: string): Promise<ScoreSheetResponse> => {
-  const group: SheetGroup = key.startsWith('BASE:') ? 'BASE' : 'ADV';
-  return fetchScoreSheet({ group, semester: key.slice(group.length + 1) });
+const fetchScores = (key: string): Promise<SeasonScores> => {
+  const [seasonId, unit] = key.split(':');
+  return fetchSeasonScores(Number(seasonId), unit as SeasonScoreUnit);
 };
 
 /** 표 위·아래 영역 높이(px, ScrollTableBox): 1440×900에서 잰 제목·탭·필터 줄(표 위쪽 242px)과 아래 여백. */
@@ -64,9 +95,8 @@ export function ScoresPage({
   semesters: readonly SemesterDto[];
   currentCohort: number | null;
 }) {
-  const savedTab = readStorage('boaz_att_scores_tab', 'session');
-  const [period, setPeriod] = useState<'MID' | 'FINAL'>(() =>
-    savedTab?.endsWith('_FINAL') ? 'FINAL' : 'MID',
+  const [period, setPeriod] = useState<ScorePeriod>(() =>
+    readStorage('boaz_att_scores_tab', 'session')?.endsWith('FINAL') ? 'FINAL' : 'MID',
   );
   const [chosenCohort, setChosenCohort] = useState<number | null>(() => {
     const saved = Number(readStorage('boaz_att_scores_cohort', 'session'));
@@ -85,58 +115,58 @@ export function ScoresPage({
   const cohortLabels = Object.fromEntries(
     semesters.map(({ cohort, semester }) => [cohort, semester]),
   );
-  const termsList = (activeSemester?.memberTerms ?? []).map(String);
+  // 고른 값이 없으면 BASE부터 보인다.
+  const termFilter = chosenTerm === 'ALL' || chosenTerm === 'ADV' ? chosenTerm : 'BASE';
 
-  const advTerm = String(activeSemester?.advTerm ?? '');
-  const termFilter =
-    chosenTerm === 'ALL' || termsList.includes(chosenTerm)
-      ? chosenTerm
-      : (termsList.find((term) => (term === advTerm) === Boolean(savedTab?.startsWith('ADV'))) ??
-        termsList[0] ??
-        '');
-  const group: SheetGroup = termFilter && termFilter === advTerm ? 'ADV' : 'BASE';
-  const showAllTerms = termFilter === 'ALL';
-  const showBase = showAllTerms ? termsList.some((term) => term !== advTerm) : group === 'BASE';
-  const showAdv = showAllTerms ? termsList.includes(advTerm) : group === 'ADV';
-  const base = useLoaded(
-    showBase && activeSemester ? `BASE:${activeSemester.semester}` : null,
-    fetchSheet,
+  const seasonKey = activeSemester ? String(activeSemester.cohort) : null;
+  const overview = useLoaded(seasonKey, fetchOverview, true);
+  // 점수 조회 권한이 없으면 출결 종합의 점수가 모두 비어 온다. 그때는 점수 집계를 부르지 않고 점수 칸을 비운다.
+  const canReadScore = overview.data?.rows.some((row) => row.score !== null) ?? false;
+  const scores = useLoaded(
+    canReadScore && seasonKey ? `${seasonKey}:${PERIOD_TYPE[period]}` : null,
+    fetchScores,
     true,
   );
-  const adv = useLoaded(
-    showAdv && activeSemester ? `ADV:${activeSemester.semester}` : null,
-    fetchSheet,
+  // 병행 가점, 감점은 반기 전체 점수에만 있다(ATT-72). 화면에는 반기 전체 탭이 없어 학기 탭에서 함께 보인다.
+  const seasonScores = useLoaded(
+    canReadScore && seasonKey && period === 'FINAL' ? `${seasonKey}:SEASON` : null,
+    fetchScores,
     true,
-  );
-  const allTermsSheet = useMemo(
-    () => mergeScoreSheets(base.data, adv.data, activeSemester),
-    [base.data, adv.data, activeSemester],
   );
 
-  const selectedSheet = showAllTerms ? allTermsSheet : group === 'BASE' ? base.data : adv.data;
-  const { data: scheduledWeeks } = useLoaded(
-    period === 'FINAL' ? (activeSemester?.semester ?? null) : null,
-    fetchSemesterWeeks,
-    true,
+  const weeks = useMemo(() => scoreWeeks(overview.data, period), [overview.data, period]);
+  const records = useMemo(
+    () =>
+      scoreRecords(
+        overview.data,
+        scores.data,
+        seasonScores.data,
+        weeks,
+        searchQuery,
+        termFilter,
+        trackFilter,
+      ),
+    [overview.data, scores.data, seasonScores.data, weeks, searchQuery, termFilter, trackFilter],
   );
+
   const handleDownloadCsv = () => {
-    if (!selectedSheet) return;
-    const weekEntries = scoreWeekEntries(selectedSheet, period, scheduledWeeks);
     const csv = buildScoreCsv(
-      weekEntries.map(({ week }) => week.label),
-      scoreRecords(selectedSheet, weekEntries, searchQuery, termFilter, trackFilter).map((m) => ({
+      weeks.map(weekLabelOf),
+      records.map((m) => ({
         term: m.term,
         trackLabel: trackLabelOf(m.track, m.term) ?? '',
         name: m.name,
         sessionWeeks: m.sessionWeeks,
-        scores: displayScores(m, selectedSheet.group, period).map((v) =>
-          typeof v === 'number' ? v : null,
-        ),
+        // CSV 열은 지각, 조퇴, 결석, 출석점수, 스터디 점수, 총 점수다.
+        scores: [0, 1, 2, 3, 4, 6].map((index) => {
+          const value = m.scores[index];
+          return typeof value === 'number' ? value : null;
+        }),
       })),
     );
     downloadCsv(
       csv,
-      `BOAZ_${activeSemester?.semester ?? ''}_${showAllTerms ? 'ALL' : group}_${period}_점수집계표_${new Date().toISOString().slice(0, 10)}.csv`,
+      `BOAZ_${activeSemester?.semester ?? ''}_${termFilter}_${period}_점수집계표_${new Date().toISOString().slice(0, 10)}.csv`,
     );
   };
 
@@ -152,7 +182,7 @@ export function ScoresPage({
             value={period}
             onChange={(nextPeriod) => {
               setPeriod(nextPeriod);
-              writeStorage('boaz_att_scores_tab', `${group}_${nextPeriod}`, 'session');
+              writeStorage('boaz_att_scores_tab', nextPeriod, 'session');
             }}
           />
         </div>
@@ -201,12 +231,13 @@ export function ScoresPage({
           onChange={setTrackFilter}
         />
         <FilterDropdown<string>
-          ariaLabel="기수 필터"
-          title="전체 기수"
+          ariaLabel="활동 기수 필터"
+          title="전체 활동 기수"
           value={termFilter}
           options={[
-            { value: 'ALL', label: '전체 기수' },
-            ...termsList.map((term) => ({ value: term, label: `${term}기` })),
+            { value: 'ALL', label: '전체 활동 기수' },
+            { value: 'BASE', label: 'BASE' },
+            { value: 'ADV', label: 'ADV' },
           ]}
           onChange={(term) => {
             setChosenTerm(term);
@@ -224,145 +255,155 @@ export function ScoresPage({
       <ScoreTable
         key={period}
         period={period}
-        result={
-          showAllTerms
-            ? {
-                data: allTermsSheet,
-                error: base.error ?? adv.error,
-                isLoading: base.isLoading || adv.isLoading,
-              }
-            : group === 'BASE'
-              ? base
-              : adv
-        }
-        searchQuery={searchQuery}
-        termFilter={termFilter}
-        trackFilter={trackFilter}
-        scheduledWeeks={scheduledWeeks}
+        weeks={weeks}
+        records={records}
+        error={overview.error ?? scores.error}
+        isLoading={!overview.data && overview.isLoading}
+        hasSheet={overview.data !== null}
       />
     </div>
   );
 }
 
-function mergeScoreSheets(
-  base: ScoreSheetResponse | null,
-  adv: ScoreSheetResponse | null,
-  semester: SemesterDto | undefined,
-): ScoreSheetResponse | null {
-  if ((!base && !adv) || !semester) return null;
-  const weeksByNumber = new Map(
-    [...(base?.weeks ?? []), ...(adv?.weeks ?? [])].map((week) => [week.weekNum, week]),
-  );
-  const weeks = [...weeksByNumber.values()].sort((a, b) => a.weekNum - b.weekNum);
-  const members = [base, adv].flatMap((sheet) => {
-    if (!sheet) return [];
-    const isBase = sheet.group === 'BASE';
-    const weekIndexes = new Map(sheet.weeks.map((week, index) => [week.weekNum, index]));
-    return sheet.members
-      .filter(
-        (row) =>
-          semester.memberTerms.includes(row.term) && (row.term === semester.advTerm) !== isBase,
-      )
-      .map((row) => ({
-        ...row,
-        statuses: weeks.map((week) => row.statuses[weekIndexes.get(week.weekNum) ?? -1] ?? null),
-        advStudyScore: isBase ? row.baseStudyScore : row.advStudyScore,
-        advMidScore: isBase ? row.baseMidScore : row.advMidScore,
-        advFinalScore: isBase ? row.baseFinalScore : row.advFinalScore,
-        isTop5: !isBase && row.isTop5,
-      }));
+/** 병행 부문 줄의 지각, 조퇴, 결석, 세션 점수 칸 색. 본래 부문 줄과 같다. */
+const PARALLEL_SCORE_CELLS = [
+  { id: '지각', className: 'text-amber-600' },
+  { id: '조퇴', className: 'text-amber-600' },
+  { id: '결석', className: 'text-rose-600' },
+  { id: '세션 점수', className: 'text-[#4b4d52] bg-slate-50/50' },
+];
+
+const weekLabelOf = (week: OverviewColumn): string => `${week.week_no}주차`;
+
+/** 그 기간의 주차 열. BASE 열과 ADV 열이 같은 주차를 가리키므로 주차마다 하나만 남긴다. */
+function scoreWeeks(overview: AttendanceOverview | null, period: ScorePeriod): OverviewColumn[] {
+  const seen = new Set<number>();
+  return (overview?.columns ?? []).filter((column) => {
+    if (
+      (column.activity_type !== 'BASE' && column.activity_type !== 'ADV') ||
+      column.period_type !== PERIOD_TYPE[period] ||
+      column.week_id === null ||
+      seen.has(column.week_id)
+    )
+      return false;
+    seen.add(column.week_id);
+    return true;
   });
-  members.sort((a, b) => a.term - b.term || a.name.localeCompare(b.name, 'ko'));
-  return { semester, group: 'ADV', weeks, members };
 }
 
-function scoreWeekEntries(
-  sheet: ScoreSheetResponse | null,
-  period: 'MID' | 'FINAL',
-  scheduledWeeks: readonly SemesterWeekDto[] | null,
-) {
-  const weeks = sheet?.weeks ?? [];
-  return (scheduledWeeks ?? weeks)
-    .filter((week) => week.period === (period === 'MID' ? '방학' : '학기'))
-    .map((week) => ({ week, index: weeks.findIndex((entry) => entry.weekNum === week.weekNum) }));
-}
-
-function displayScores(row: MemberFullRecord, group: SheetGroup, period: 'MID' | 'FINAL') {
-  if (period === 'FINAL') {
-    const attendance = row.termAttendance;
-    return [
-      attendance?.lateDeduction ?? '-',
-      attendance?.earlyLeaveDeduction ?? '-',
-      attendance?.absentDeduction ?? '-',
-      row.termSessionScore,
-      row.termStudyScore,
-      group === 'BASE' ? row.baseFinalScore : row.advFinalScore,
-    ];
-  }
+/** 지각, 조퇴, 결석, 세션 점수, 스터디 점수, 행사 점수, 총 점수 순서. 점수가 없으면 모두 `-`. */
+function displayScores(row: SeasonScoreRow | undefined): (number | string)[] {
+  if (!row) return Array.from({ length: 7 }, () => '-');
+  const session = row.scores.find((score) => score.kind === 'SESSION')?.details ?? [];
+  const deduction = (...ruleKeys: string[]) =>
+    session
+      .filter((detail) => ruleKeys.includes(detail.rule_key))
+      .reduce((sum, detail) => sum + detail.subtotal, 0);
+  const subtotalOf = (kind: SeasonScoreKind) =>
+    row.scores.find((score) => score.kind === kind)?.subtotal ?? 0;
   return [
-    row.lateDeduction,
-    row.earlyLeaveDeduction,
-    row.absentDeduction,
-    row.attendanceScore,
-    group === 'BASE' ? row.baseStudyScore : row.advStudyScore,
-    group === 'BASE' ? row.baseMidScore : row.advMidScore,
+    deduction('LATE', 'UNEXCUSED_LATE', 'UNEXCUSED_LATE_BUNDLE'),
+    deduction('EARLY_LEAVE'),
+    deduction('EXCUSED_ABSENCE', 'APPROVED_ABSENCE', 'UNEXCUSED_ABSENCE'),
+    subtotalOf('SESSION'),
+    // 스터디 점수는 스터디장, 친바 가점을 포함한 소계다. 세 소계의 합이 총 점수다.
+    subtotalOf('STUDY'),
+    subtotalOf('EVENT'),
+    row.total_score,
   ];
 }
 
 function scoreRecords(
-  sheet: ScoreSheetResponse | null,
-  weekEntries: ReturnType<typeof scoreWeekEntries>,
+  overview: AttendanceOverview | null,
+  scores: SeasonScores | null,
+  seasonScores: SeasonScores | null,
+  weeks: readonly OverviewColumn[],
   searchQuery: string,
   termFilter: string,
   trackFilter: 'ALL' | Track,
 ): MemberFullRecord[] {
   const query = searchQuery.trim();
-  return (sheet?.members ?? [])
-    .filter(
-      (row) =>
-        row.name.includes(query) &&
-        (!termFilter || termFilter === 'ALL' || String(row.term) === termFilter) &&
-        (trackFilter === 'ALL' || row.track === trackFilter),
+  const scoreOf = new Map((scores?.rows ?? []).map((row) => [row.enrollment_id, row]));
+  const seasonScoreOf = new Map((seasonScores?.rows ?? []).map((row) => [row.enrollment_id, row]));
+  return (overview?.rows ?? []).flatMap((row) => {
+    const name = displayNameOf(row.name, row.name_suffix);
+    if (
+      !name.includes(query) ||
+      (termFilter !== 'ALL' && row.season_role !== termFilter) ||
+      // 부문 필터는 그 부문을 병행하는 회원도 포함한다(ATT-79).
+      (trackFilter !== 'ALL' && row.track !== trackFilter && row.parallel_track !== trackFilter)
     )
-    .map(({ statuses, ...row }) => ({
-      ...row,
-      sessionWeeks: weekEntries.map(({ index }) => toDisplayStatus(statuses[index] ?? null)),
-    }));
+      return [];
+    const cellOf = new Map(row.cells.map((cell) => [cell.column_key, cell]));
+    const cells = weeks.map((week) => cellOf.get(`${row.season_role}:${week.week_id}`));
+    const scoreRow = scoreOf.get(row.enrollment_id);
+    const parallelPoints = parallelPointsOf(seasonScoreOf.get(row.enrollment_id));
+    // 병행 점수는 세션 점수(3번째)와 총 점수(마지막)에 더한다.
+    const scores = displayScores(scoreRow).map((score, i, all) =>
+      typeof score === 'number' && (i === 3 || i === all.length - 1)
+        ? score + parallelPoints
+        : score,
+    );
+    const parallel =
+      row.parallel_track && scoreRow
+        ? parallelDeductions(
+            scoreRow,
+            // 휴강 주차 기록은 점수에 들어가지 않는다.
+            cells.map((cell, i) => (weeks[i].is_void ? null : (cell?.parallel?.status ?? null))),
+            parallelPoints,
+          )
+        : null;
+    return [
+      {
+        id: row.enrollment_id,
+        term: row.term,
+        name,
+        track: row.track,
+        parallelTrack: row.parallel_track,
+        sessionWeeks: cells.map((cell) => toDisplayStatus(cell?.status ?? null)),
+        parallelWeeks: row.parallel_track
+          ? cells.map((cell) => toDisplayStatus(cell?.parallel?.status ?? null))
+          : null,
+        scores: scores.map((score, i) =>
+          parallel && i < parallel.length && typeof score === 'number'
+            ? score - parallel[i]
+            : score,
+        ),
+        parallelScores: row.parallel_track ? (parallel ?? ['-', '-', '-', '-']) : null,
+      },
+    ];
+  });
 }
 
 function ScoreTable({
   period,
-  result,
-  searchQuery,
-  termFilter,
-  trackFilter,
-  scheduledWeeks,
+  weeks,
+  records,
+  error,
+  isLoading,
+  hasSheet,
 }: {
-  period: 'MID' | 'FINAL';
-  result: Pick<ReturnType<typeof useLoaded<ScoreSheetResponse>>, 'data' | 'error' | 'isLoading'>;
-  searchQuery: string;
-  termFilter: string;
-  trackFilter: 'ALL' | Track;
-  scheduledWeeks: readonly SemesterWeekDto[] | null;
+  period: ScorePeriod;
+  weeks: readonly OverviewColumn[];
+  records: readonly MemberFullRecord[];
+  error: Error | null;
+  isLoading: boolean;
+  hasSheet: boolean;
 }) {
-  const { data: sheet, error: sheetError, isLoading: isLoadingSheet } = result;
-  const weekEntries = useMemo(
-    () => scoreWeekEntries(sheet, period, scheduledWeeks),
-    [sheet, period, scheduledWeeks],
-  );
-  const weeks = weekEntries.map(({ week }) => week);
   // 표마다 열 너비를 따로 기억한다. 머리가 두 줄인 표(중간 집계)는 아래 줄 칸이 열이고 너비는 colgroup에 준다.
-  const weekColumnIds = weeks.map((w) => `week-${w.weekNum}`);
+  const weekColumnIds = weeks.map((w) => `week-${w.week_no}`);
   const columnIds = [
+    '#',
     '기수',
-    '부문',
     '이름',
+    '부문',
     ...weekColumnIds,
     '지각',
     '조퇴',
     '결석',
     '출석점수',
     '스터디 점수',
+    '행사 점수',
     '중간점수',
   ];
   const resize = useColumnResize({
@@ -370,10 +411,6 @@ function ScoreTable({
     storageKey:
       period === 'MID' ? 'boaz_table_columns:scores-base-mid' : 'boaz_table_columns:scores-term',
   });
-  const filteredRecords = useMemo(
-    () => scoreRecords(sheet, weekEntries, searchQuery, termFilter, trackFilter),
-    [sheet, weekEntries, searchQuery, termFilter, trackFilter],
-  );
 
   // 출결 상태 텍스트 렌더링 (상태로 보기 모드 고정)
   const renderStatus = (st: DisplayStatus) => {
@@ -406,16 +443,17 @@ function ScoreTable({
       >
         {/* 표를 화면 높이에 맞춰 가로 막대가 늘 화면 안에 보이게 하고, 머리 줄은 위에 고정한다. */}
         <ScrollTableBox className="h-full">
-          {(sheetError || (!sheet && isLoadingSheet)) && (
+          {(error || isLoading) && (
             <div role="status" className="px-5 py-3 text-sm text-slate-500">
-              {sheetError
-                ? `점수표를 불러오지 못했습니다. (${sheetError.message})`
+              {error
+                ? `점수표를 불러오지 못했습니다. (${error.message})`
                 : '점수표를 불러오는 중입니다.'}
             </div>
           )}
-          {sheet && (
+          {hasSheet && (
             <table
-              className="w-full border-collapse text-sm whitespace-nowrap min-w-[1085px]"
+              // 머리가 두 줄인 표는 border-collapse로 두면 고정된 머리 줄 사이로 본문이 비쳐 보여, 칸마다 테두리를 준다.
+              className="w-full border-separate border-spacing-0 text-sm whitespace-nowrap min-w-[1213px]"
               style={resize.tableStyle}
             >
               <colgroup>
@@ -425,7 +463,16 @@ function ScoreTable({
               </colgroup>
               <thead>
                 {/* 1행: 대분류 및 상단 컬럼명 */}
-                <tr className="bg-slate-100 border-b border-slate-200 text-[#4b4d52] text-sm">
+                <tr className="bg-slate-100 text-[#4b4d52] text-sm [&>th]:border-b [&>th]:border-slate-200">
+                  <ResizableTh
+                    resize={resize}
+                    columnId="#"
+                    label="#"
+                    rowSpan={2}
+                    className="min-w-[48px] py-2 px-2 text-center font-normal text-xs text-slate-500 border-r border-slate-200 align-middle bg-slate-100"
+                  >
+                    #
+                  </ResizableTh>
                   <ResizableTh
                     resize={resize}
                     columnId="기수"
@@ -437,21 +484,21 @@ function ScoreTable({
                   </ResizableTh>
                   <ResizableTh
                     resize={resize}
-                    columnId="부문"
-                    label="부문"
-                    rowSpan={2}
-                    className="min-w-[105px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
-                  >
-                    부문
-                  </ResizableTh>
-                  <ResizableTh
-                    resize={resize}
                     columnId="이름"
                     label="이름"
                     rowSpan={2}
                     className="min-w-[95px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
                   >
                     이름
+                  </ResizableTh>
+                  <ResizableTh
+                    resize={resize}
+                    columnId="부문"
+                    label="부문"
+                    rowSpan={2}
+                    className="min-w-[105px] py-2 px-3 text-center font-semibold border-r border-slate-200 align-middle bg-slate-100 whitespace-nowrap"
+                  >
+                    부문
                   </ResizableTh>
 
                   {weeks.length > 0 && (
@@ -472,35 +519,44 @@ function ScoreTable({
                   <th className="min-w-[84px] py-2 px-2 text-center font-semibold text-[#4b4d52] border-r border-slate-200 bg-slate-100">
                     결석
                   </th>
-                  <th className="min-w-[84px] py-2 px-2 text-center font-semibold text-[#4b4d52] border-r border-slate-200 bg-slate-100">
-                    출석점수
-                  </th>
-
-                  <th className="min-w-[80px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100">
-                    스터디 점수
-                  </th>
                   <ResizableTh
                     resize={resize}
-                    columnId="중간점수"
-                    label="총 점수"
+                    columnId="출석점수"
+                    label="세션 점수"
                     rowSpan={2}
-                    className="min-w-[88px] py-2 px-2 text-center font-semibold bg-slate-100 text-[#4b4d52] align-middle"
-                  >
+                    className="min-w-[84px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100 text-[#4b4d52] align-middle"
+                  />
+
+                  <ResizableTh
+                    resize={resize}
+                    columnId="스터디 점수"
+                    label="스터디 점수"
+                    rowSpan={2}
+                    className="min-w-[80px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100 text-[#4b4d52] align-middle"
+                  />
+                  <ResizableTh
+                    resize={resize}
+                    columnId="행사 점수"
+                    label="행사 점수"
+                    rowSpan={2}
+                    className="min-w-[80px] py-2 px-2 text-center font-semibold border-r border-slate-200 bg-slate-100 text-[#4b4d52] align-middle"
+                  />
+                  <th className="min-w-[110px] py-2 px-2 text-center font-semibold text-[#4b4d52] bg-slate-100">
                     총 점수
-                  </ResizableTh>
+                  </th>
                 </tr>
 
                 {/* 2행: 주차(API가 내려준 주차) 및 각 컬럼 감점/안내 */}
-                <tr className="bg-slate-100 border-b border-slate-200 text-sm">
+                <tr className="bg-slate-100 text-sm [&>th]:border-b [&>th]:border-slate-200">
                   {weeks.map((w) => (
                     <ResizableTh
                       resize={resize}
-                      columnId={`week-${w.weekNum}`}
-                      label={w.label}
-                      key={w.weekNum}
+                      columnId={`week-${w.week_no}`}
+                      label={weekLabelOf(w)}
+                      key={w.week_no}
                       className="min-w-[70px] py-2 px-1 text-center border-r border-slate-200 bg-slate-100 font-semibold text-[#4b4d52] text-sm"
                     >
-                      {w.label}
+                      {weekLabelOf(w)}
                     </ResizableTh>
                   ))}
 
@@ -532,77 +588,106 @@ function ScoreTable({
                     <br />
                     무단 -4
                   </ResizableTh>
-                  <ResizableTh
-                    resize={resize}
-                    columnId="출석점수"
-                    label="출석점수"
-                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal bg-slate-100"
-                  >
-                    지각+조퇴+결석
-                  </ResizableTh>
 
                   <ResizableTh
                     resize={resize}
-                    columnId="스터디 점수"
-                    label="스터디 점수"
-                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal"
+                    columnId="중간점수"
+                    label="총 점수"
+                    className="py-2 px-1 text-center text-xs text-[#73757b] font-normal"
                   >
-                    결석 횟수 기준
+                    세션 + 스터디 + 행사
                   </ResizableTh>
                 </tr>
               </thead>
               <tbody>
-                {filteredRecords.map((m) => {
-                  const [late, early, absent, attendance, study, total] = displayScores(
-                    m,
-                    sheet.group,
-                    period,
+                {records.map((m, index) => {
+                  const [late, early, absent, attendance, study, event, total] = m.scores;
+                  // 병행 회원은 본래 부문(윗줄)과 병행 부문(아랫줄) 두 줄로 보이고, 기수, 이름, 점수 칸은 합친다.
+                  const span = m.parallelWeeks ? 2 : 1;
+                  const weekCells = (statuses: readonly DisplayStatus[]) =>
+                    statuses.map((st, i) => (
+                      <td
+                        key={weeks[i]?.week_no ?? i}
+                        className="py-4 px-2 text-center border-r border-slate-200 font-sans"
+                      >
+                        {renderStatus(st)}
+                      </td>
+                    ));
+                  const trackCell = (track: string) => (
+                    <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
+                      {trackLabelOf(track, m.term)}
+                    </td>
                   );
                   return (
-                    <tr
-                      key={m.id}
-                      className="hover:bg-slate-50/70 transition-colors border-b border-slate-200 text-sm"
-                    >
-                      <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
-                        {m.term}기
-                      </td>
-                      <td className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap">
-                        {trackLabelOf(m.track, m.term)}
-                      </td>
-                      <td className="py-4 px-3 text-center font-semibold text-slate-900 border-r border-slate-200 whitespace-nowrap">
-                        {m.name}
-                      </td>
-
-                      {m.sessionWeeks.map((st, i) => (
+                    <Fragment key={m.id}>
+                      <tr className="hover:bg-slate-50/70 transition-colors text-sm [&>td]:border-b [&>td]:border-slate-200">
                         <td
-                          key={i}
-                          className="py-4 px-2 text-center border-r border-slate-200 font-sans"
+                          rowSpan={span}
+                          className="py-4 px-2 text-center font-mono text-xs text-slate-500 border-r border-slate-200"
                         >
-                          {renderStatus(st)}
+                          {index + 1}
                         </td>
-                      ))}
+                        <td
+                          rowSpan={span}
+                          className="py-4 px-3 text-center text-[#4b4d52] font-normal border-r border-slate-200 whitespace-nowrap"
+                        >
+                          {m.term}기
+                        </td>
+                        <td
+                          rowSpan={span}
+                          className="py-4 px-3 text-center font-semibold text-slate-900 border-r border-slate-200 whitespace-nowrap"
+                        >
+                          {m.name}
+                        </td>
+                        {trackCell(m.track)}
+                        {weekCells(m.sessionWeeks)}
 
-                      <td className="py-4 px-2 text-center font-mono font-semibold text-amber-600 border-r border-slate-200">
-                        {late}
-                      </td>
-                      <td className="py-4 px-2 text-center font-mono font-semibold text-amber-600 border-r border-slate-200">
-                        {early}
-                      </td>
-                      <td className="py-4 px-2 text-center font-mono font-semibold text-rose-600 border-r border-slate-200">
-                        {absent}
-                      </td>
-                      <td className="py-4 px-2 text-center font-mono font-semibold text-[#4b4d52] bg-slate-50/50 border-r border-slate-200">
-                        {attendance}
-                      </td>
-
-                      <td className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200">
-                        {study}
-                      </td>
-
-                      <td className="py-4 px-2 text-center font-mono font-semibold text-blue-700 bg-blue-50/30">
-                        {total}
-                      </td>
-                    </tr>
+                        <td className="py-4 px-2 text-center font-mono font-semibold text-amber-600 border-r border-slate-200">
+                          {late}
+                        </td>
+                        <td className="py-4 px-2 text-center font-mono font-semibold text-amber-600 border-r border-slate-200">
+                          {early}
+                        </td>
+                        <td className="py-4 px-2 text-center font-mono font-semibold text-rose-600 border-r border-slate-200">
+                          {absent}
+                        </td>
+                        <td className="py-4 px-2 text-center font-mono font-semibold text-[#4b4d52] bg-slate-50/50 border-r border-slate-200">
+                          {attendance}
+                        </td>
+                        <td
+                          rowSpan={span}
+                          className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200"
+                        >
+                          {study}
+                        </td>
+                        <td
+                          rowSpan={span}
+                          className="py-4 px-2 text-center font-mono text-[#4b4d52] border-r border-slate-200"
+                        >
+                          {event}
+                        </td>
+                        <td
+                          rowSpan={span}
+                          className="py-4 px-2 text-center font-mono font-semibold text-blue-700 bg-blue-50/30"
+                        >
+                          {total}
+                        </td>
+                      </tr>
+                      {m.parallelWeeks && m.parallelTrack && (
+                        <tr className="hover:bg-slate-50/70 transition-colors text-sm [&>td]:border-b [&>td]:border-slate-200">
+                          {trackCell(m.parallelTrack)}
+                          {weekCells(m.parallelWeeks)}
+                          {m.parallelScores?.map((score, i) => (
+                            <td
+                              key={PARALLEL_SCORE_CELLS[i].id}
+                              className={`py-4 px-2 text-center font-mono font-semibold border-r border-slate-200 ${PARALLEL_SCORE_CELLS[i].className}`}
+                            >
+                              {score}
+                            </td>
+                          ))}
+                        </tr>
+                      )}
+                    </Fragment>
                   );
                 })}
               </tbody>

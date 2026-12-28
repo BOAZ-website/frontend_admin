@@ -4,8 +4,6 @@ import test from 'node:test';
 
 import initSqlJs from 'sql.js';
 
-import type { ScoreSheetResponse } from '../src/entities/attendance/model/dto';
-import type { SeasonScores } from '../src/entities/attendance/model/seasonScoreDto';
 import type { MemberListItem } from '../src/entities/club-member/model/memberDto';
 import type { UserProfile } from '../src/entities/user/model/types';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
@@ -148,18 +146,4 @@ test('그룹, 스터디 출석부, 반기 점수의 member_id가 반기 등록�
       assert.equal(memberId, memberOf.get(enrollmentId), path),
     );
   });
-});
-
-test('엑셀 양식 점수표의 스터디 점수가 같은 회원의 반기 STUDY 소계와 같다', async () => {
-  const { db, get } = await setup();
-  linkAccounts(db);
-  const studyOf = new Map(
-    get<{ data: SeasonScores }>(`${ATTENDANCE}/seasons/27/scores`).data.rows.map((row) => [
-      row.member_id,
-      row.scores.find((score) => score.kind === 'STUDY')?.subtotal ?? 0,
-    ]),
-  );
-  const { members } = get<ScoreSheetResponse>('/api/v1/attendance/score-sheet?group=BASE');
-  assert.ok(members.some((member) => member.baseStudyScore !== 0));
-  members.forEach((member) => assert.equal(member.baseStudyScore, studyOf.get(member.id) ?? 0));
 });

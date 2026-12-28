@@ -4,6 +4,7 @@
  * ATT-01~05, 08~11, 82, 83은 확정, ATT-12, 18, 19, 21, 22는 협의 중인 명세다(2026-11-20).
  */
 
+import type { ParallelQuitType } from '@/entities/score-rule/model/parallelScore';
 import type { Track } from '@/entities/track/model/track';
 
 /** 성공 응답. 실패는 { status, data: null, error_code, message }다. */
@@ -295,6 +296,10 @@ export interface Enrollment {
   season_role: SeasonRoleValue;
   menmen_joined: boolean;
   parallel_track: Track | null;
+  /** 병행 포기일(YYYY-MM-DD). 포기 정보 세 값은 모두 있거나 모두 null이다(ATT-21). */
+  parallel_quit_on: string | null;
+  parallel_quit_type: ParallelQuitType | null;
+  parallel_quit_reason: string | null;
   is_parallel_completed: boolean | null;
   /** 이 반기에 출결 기록이나 출결 제출 항목이 있는지. 있으면 명단에서 뺄 수 없다(ATT-22 409 ENROLLMENT_IN_USE). 협의 중인 필드. */
   has_attendance: boolean;

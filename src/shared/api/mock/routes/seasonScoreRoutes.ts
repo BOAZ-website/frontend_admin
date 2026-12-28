@@ -11,6 +11,7 @@ import type {
 } from '@/entities/attendance/model/seasonScoreDto';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { regularRuleValue, regularWeekPoints } from '@/entities/score-rule/model/attendanceScore';
+import { PARALLEL_POINTS } from '@/entities/score-rule/model/parallelScore';
 import {
   isStudyPeriodEnded,
   lacksVacationStudy,
@@ -24,6 +25,7 @@ import type { ScoreRule } from '@/entities/score-rule/model/types';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 import { todayKst } from '@/shared/lib/clock';
 
+import { isAfterParallelQuit, parallelRuleKeyOf } from '../parallelScore';
 import { listMembers, listTeams, loadSessions } from '../queries';
 import { ApiError, type MockRoute } from '../router';
 import { requireAny } from './adminAccountRoutes';
@@ -36,6 +38,7 @@ const CALC_VERSION = 2;
 type Enrollment = Omit<SeasonNotScored, 'reason'> &
   Pick<SeasonScoreRow, 'parallel_track' | 'track'> & {
     member_status: string;
+    parallel_quit_on: string | null;
   };
 
 interface Season extends Record<string, unknown> {
@@ -45,7 +48,7 @@ interface Season extends Record<string, unknown> {
   semester_study_start_on: string | null;
 }
 
-function seasonOf(db: Database, seasonId: number): Season {
+export function seasonOf(db: Database, seasonId: number): Season {
   const [season] = queryAll<Season>(db, 'SELECT * FROM activity_season WHERE id = ?', [seasonId]);
   if (!season) throw new ApiError(404, 'SEASON_NOT_FOUND', '반기를 찾을 수 없습니다.');
   return season;
@@ -60,12 +63,12 @@ function ruleOf(db: Database, season: Season): ScoreRule {
   return rule;
 }
 
-function enrollmentsOf(db: Database, seasonId: number): Enrollment[] {
+export function enrollmentsOf(db: Database, seasonId: number): Enrollment[] {
   return queryAll<Enrollment>(
     db,
     `
     SELECT e.id AS enrollment_id, u.id AS member_id, u.name, u.name_suffix,
-           u.term, u.track, e.parallel_track, e.season_role, u.status AS member_status
+           u.term, u.track, e.parallel_track, e.parallel_quit_on, e.season_role, u.status AS member_status
       FROM member_enrollment e JOIN member u ON u.id = e.member_id
      WHERE e.activity_season_id = ? AND e.deleted_at IS NULL AND u.deleted_at IS NULL
   `,
@@ -345,7 +348,7 @@ function calculate(
   const not_scored: SeasonNotScored[] = [];
   const bundleSize = Math.max(1, regularRuleValue(rule, 'unexcusedLatesPerAbsence'));
   for (const enrollment of enrollmentsOf(db, season.id)) {
-    const { member_status, track, parallel_track, ...identity } = enrollment;
+    const { member_status, track, parallel_track, parallel_quit_on, ...identity } = enrollment;
     const role = identity.season_role;
     if (role === 'COMPLETED' || member_status === 'WITHDRAWN' || member_status === 'EXPELLED') {
       not_scored.push({
@@ -357,19 +360,28 @@ function calculate(
       });
       continue;
     }
-    const team = teams.find(
+    // 병행 회원은 본래 부문과 병행 부문 BASE 출결을 합쳐 센다(ATT-72).
+    const joinedTeams = teams.filter(
       (item) =>
         item.group === role && item.members.some((member) => member.userId === identity.member_id),
     );
-    const teamMember = team?.members.find((member) => member.userId === identity.member_id);
+    const trackTeams = joinedTeams.filter(
+      (item) => role === 'ADV' || item.track === track || item.track === parallel_track,
+    );
+    // 부문을 옮긴 회원은 지금 부문과 맞는 팀이 없다. 그때는 소속 팀의 출결을 그대로 센다.
+    const ownTeams = trackTeams.length ? trackTeams : joinedTeams;
+    const team = ownTeams[0];
     let missing = 0;
-    const statuses =
-      team?.sessions.flatMap((session) => {
+    const statuses = ownTeams.flatMap((own) => {
+      const teamMember = own.members.find((member) => member.userId === identity.member_id);
+      return own.sessions.flatMap((session) => {
         const record = session.records.find(
           (item) => item.memberId === teamMember?.id && item.status !== 'unmarked',
         );
         const week = weeks.find(({ week_no }) => week_no === session.weekNum);
         if (week?.is_void && (role === 'BASE' || !record)) return [];
+        if (own.track === parallel_track && isAfterParallelQuit(week?.end_date, parallel_quit_on))
+          return [];
         if (record) return [record.status];
         if (
           role === 'ADV' &&
@@ -386,7 +398,8 @@ function calculate(
           : session.weekStatus === 'CLOSED'
             ? [null]
             : [];
-      }) ?? [];
+      });
+    });
     const count = (status: AttendanceStatus) => statuses.filter((item) => item === status).length;
     const converted = Math.floor(count('unexcusedLate') / bundleSize);
     const unexcused = count('unexcusedAbsent') + converted;
@@ -452,6 +465,10 @@ function calculate(
       converted,
       regularRuleValue(rule, 'unexcusedLatePenalty'),
     );
+    // 병행 가점, 감점은 반기 전체 점수에만 넣는다(방학, 학기 구간에는 없다. ATT-72).
+    const parallelKey =
+      unit === 'SEASON' ? parallelRuleKeyOf(db, season.id, identity.member_id, final, today) : null;
+    if (parallelKey) addDetail(sessionDetails, parallelKey, 1, PARALLEL_POINTS[parallelKey]);
     const eventDetails: SeasonScoreDetail[] = [];
     for (const event of events.filter((item) => item.user_id === identity.member_id)) {
       if (event.attendance_format === 'CONFERENCE') {
@@ -532,27 +549,11 @@ function calculate(
             [identity.member_id, season.id],
           )[0]?.total ?? null)
         : null;
-    const parallelCompleted =
-      parallel_track === null
-        ? null
-        : member_status === 'COMPLETED' &&
-          queryAll(
-            db,
-            `
-        SELECT e.member_id FROM member_enrollment e JOIN activity_season s ON s.id = e.activity_season_id
-         WHERE e.member_id = ? AND e.parallel_track = ? AND e.deleted_at IS NULL AND s.status = 'ARCHIVED'
-           AND e.season_role IN ('BASE', 'ADV')
-         GROUP BY e.member_id HAVING COUNT(DISTINCT e.season_role) = 2
-      `,
-            [identity.member_id, parallel_track],
-          ).length > 0;
     rows.push({
       ...identity,
       season_role: role,
       track,
       parallel_track,
-      is_parallel_completed: parallelCompleted,
-      rank: 0,
       total_score: scores.reduce((total, score) => total + score.subtotal, 0),
       base_final_score: previous,
       attendance,
@@ -632,7 +633,7 @@ export function seedArchivedSeasonScores(db: Database): void {
   }
 }
 
-function filterOf<T extends string>(
+export function filterOf<T extends string>(
   query: URLSearchParams,
   name: string,
   allowed?: readonly T[],
@@ -735,21 +736,11 @@ export function readSeasonScores(
   data.rows.sort(
     (a, b) =>
       (a.season_role === b.season_role ? 0 : a.season_role === 'BASE' ? -1 : 1) ||
-      b.total_score - a.total_score ||
+      b.term - a.term ||
       a.name.localeCompare(b.name, 'ko'),
   );
-  let rank = 0;
-  let position = 0;
-  let previous: SeasonScoreRow | undefined;
-  for (const row of data.rows) {
-    if (row.season_role !== previous?.season_role) position = 0;
-    position++;
-    if (row.season_role !== previous?.season_role || row.total_score !== previous.total_score)
-      rank = position;
-    row.rank = rank;
+  for (const row of data.rows)
     row.scores.sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind));
-    previous = row;
-  }
   const matches = (row: Pick<SeasonNotScored, 'term' | 'season_role'>, track?: string) =>
     (!terms.length || terms.includes(String(row.term))) &&
     (!roles.length || roles.includes(row.season_role)) &&

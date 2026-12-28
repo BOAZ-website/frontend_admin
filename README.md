@@ -42,7 +42,7 @@
 
 - `main`과 `dev`에 직접 커밋하지 않습니다.
 - 작업 브랜치는 최신 `dev`에서 만듭니다. 긴급 수정만 `main`에서 만듭니다.
-- 긴급 수정은 `main`에 병합한 뒤 `dev`에도 PR로 반영합니다.
+- 긴급 수정은 `main`에 병합한 뒤 최신 `dev`에서 만든 `hotfix/back-merge-main-into-dev` 브랜치로 `dev`에도 PR을 올립니다(engineering-playbook `conventions/git.md` "작업 브랜치·hotfix 역머지·충돌 해결").
 
 아래 명령은 bash(Git Bash, macOS 터미널)와 PowerShell 7 이상용입니다. Windows에 기본으로 깔린 Windows PowerShell 5.1은 `&&`를 지원하지 않으므로 그 아래 `powershell` 블록을 씁니다(engineering-playbook `conventions/git.md`).
 
@@ -61,7 +61,7 @@ git push -u origin 'feat/#12-attendance-export'
 
 브랜치는 `main` ← `dev` ← 작업 브랜치 한 층으로만 둡니다. 긴급 수정만 예외로 `main` ← `hotfix/*` 한 층입니다.
 
-- 다른 작업 브랜치 위에 작업 브랜치를 만들지 않습니다. 앞 작업이 꼭 필요하면 앞 PR이 `dev`에 병합된 뒤 최신 `dev`에서 새로 만듭니다.
+- 다른 작업 브랜치 위에 작업 브랜치를 만들지 않는 것이 기본입니다. 앞 PR 위에 쌓는 작업은 engineering-playbook `conventions/git.md` "작업 브랜치·hotfix 역머지·충돌 해결"의 예외 조건을 지킬 때만 합니다.
 - PR 하나에는 이슈 하나의 변경만 담습니다. 다른 이슈의 커밋이 PR에 섞이지 않게 합니다.
 - PR에 충돌이 표시되거나 `dev`의 새 변경이 작업에 필요할 때만, 최신 `dev`를 내 작업 브랜치에 병합하고 충돌을 푼 뒤 이어서 작업합니다. rebase와 강제 푸시는 하지 않습니다.
 - 리뷰를 반영할 때는 그 PR 브랜치에 커밋을 더합니다. 그 변경을 다른 작업 브랜치에 병합하지 않습니다.
@@ -84,7 +84,7 @@ git push
 
 ## 이슈와 PR
 
-- 이슈와 PR은 템플릿(`.github/ISSUE_TEMPLATE/task.md`, `.github/PULL_REQUEST_TEMPLATE.md`)의 섹션 이름과 순서를 그대로 지킵니다.
+- 이슈와 PR은 템플릿(`.github/ISSUE_TEMPLATE/task.yml`, `.github/PULL_REQUEST_TEMPLATE.md`)의 섹션 이름과 순서를 그대로 지킵니다.
 - 이슈는 작업 단위로만 만듭니다.
   - WBS 티켓 하나에 이슈 하나를 만드는 것이 기본입니다. 그 티켓 이슈가 이미 있으면 새로 만들지 않고 그 이슈에 이어서 작업합니다.
   - 티켓이 커서 나눠야 하면 운영진과 정한 뒤 나눕니다. 같은 작업 이름으로 이슈를 나누고 제목의 할 일로 구분하며, `docs/03-wbs-fe.md` 진행 현황표의 GitHub 이슈 칸에는 나눈 이슈 번호를 모두 적습니다. 예: `[feat][운영진 계정 관리] 운영진 지정 실제 API 연결`, `[feat][운영진 계정 관리] 계정 발급 실제 API 연결`
@@ -147,10 +147,10 @@ npm run build
 
 ## 템플릿 바로가기
 
-| 템플릿 | 작성하기                                                                                     | 원본                                                         |
-| ------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| 이슈   | [새 이슈 만들기](https://github.com/BOAZ-website/frontend_admin/issues/new?template=task.md) | [task.md](.github/ISSUE_TEMPLATE/task.md)                    |
-| PR     | [dev 대상 PR 만들기](https://github.com/BOAZ-website/frontend_admin/compare/dev...)          | [PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md) |
+| 템플릿 | 작성하기                                                                                      | 원본                                                         |
+| ------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| 이슈   | [새 이슈 만들기](https://github.com/BOAZ-website/frontend_admin/issues/new?template=task.yml) | [task.yml](.github/ISSUE_TEMPLATE/task.yml)                  |
+| PR     | [dev 대상 PR 만들기](https://github.com/BOAZ-website/frontend_admin/compare/dev...)           | [PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md) |
 
 PR 템플릿은 PR을 만들 때 본문에 자동으로 채워집니다. "dev 대상 PR 만들기"에서 비교할 작업 브랜치를 고르면 됩니다.
 

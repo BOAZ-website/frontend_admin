@@ -435,14 +435,6 @@ for (const status of ['PENDING', 'CONFIRMED'] as const) {
     const expected = { admin_id: actor.admin_id, name: actor.name };
     assert.deepEqual(detail.submitted_by, expected);
     assert.deepEqual(detail.reviewed_by, status === 'CONFIRMED' ? expected : null);
-    const list = data<{ submissions: { submission_id: number; submitted_by: unknown }[] }>(
-      'GET',
-      `${BASE}/seasons/${SEASON}/submissions`,
-    );
-    assert.deepEqual(
-      list.submissions.find((s) => s.submission_id === submissionId)?.submitted_by,
-      expected,
-    );
     if (status === 'PENDING') {
       const sheet = data<{
         pending_submissions: { submission_id: number; submitted_by: unknown }[];

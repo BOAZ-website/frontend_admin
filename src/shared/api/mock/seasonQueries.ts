@@ -22,6 +22,7 @@ import type {
   SeasonStatusValue,
   SeasonWeek,
 } from '@/entities/cohort/model/seasonDto';
+import type { ParallelQuitType } from '@/entities/score-rule/model/parallelScore';
 import { queryAll } from '@/shared/db/createDatabase';
 import { todayKst } from '@/shared/lib/clock';
 import type { Track } from '@/entities/track/model/track';
@@ -363,6 +364,9 @@ interface EnrollmentRow extends Record<string, unknown> {
   season_role: SeasonRoleValue;
   menmen_joined: number;
   parallel_track: Track | null;
+  parallel_quit_on: string | null;
+  parallel_quit_type: ParallelQuitType | null;
+  parallel_quit_reason: string | null;
   is_parallel_completed: number | null;
   has_attendance: number;
   note: string | null;
@@ -408,6 +412,7 @@ export function enrollmentsOf(
     db,
     `SELECT e.id AS enrollment_id, e.member_id, u.name, u.name_suffix, u.term, u.track, u.status AS member_status,
             e.season_role, e.menmen_joined, e.parallel_track, e.note, e.deleted_at,
+            e.parallel_quit_on, e.parallel_quit_type, e.parallel_quit_reason,
             e.version,
             CASE WHEN e.parallel_track IS NULL THEN NULL
                  WHEN u.status = 'COMPLETED'
@@ -451,6 +456,9 @@ export function enrollmentsOf(
     season_role: row.season_role,
     menmen_joined: row.menmen_joined === 1,
     parallel_track: row.parallel_track,
+    parallel_quit_on: row.parallel_quit_on,
+    parallel_quit_type: row.parallel_quit_type,
+    parallel_quit_reason: row.parallel_quit_reason,
     is_parallel_completed:
       row.is_parallel_completed === null ? null : row.is_parallel_completed === 1,
     has_attendance: row.has_attendance === 1,

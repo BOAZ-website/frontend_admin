@@ -156,6 +156,8 @@ export default function DevClockPanel() {
       window.alert(STORAGE_BLOCKED);
       return;
     }
+    // 시나리오가 확인할 화면을 정해 두었으면 그 화면으로 연다.
+    if (scenario.page) window.location.hash = scenario.page;
     window.location.reload();
   }
 

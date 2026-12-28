@@ -14,6 +14,17 @@ const BASE = '/api/v1/admin/attendance';
 const allowedStatuses = ['PRESENT', 'ABSENT_STUDY'] as const;
 const ok = <T>(data: T) => ({ status: 200, data });
 const invalid = (message: string) => new ApiError(400, 'INVALID_INPUT_VALUE', message);
+/** 경로의 숫자 값. 숫자가 아니면 400 INVALID_PARAMETER_TYPE이다(api-common 공통 에러). */
+function pathId(value: string): number {
+  if (!/^\d+$/.test(value))
+    throw new ApiError(400, 'INVALID_PARAMETER_TYPE', '경로 값의 형식이 올바르지 않습니다.');
+  return Number(value);
+}
+/** 요청 DTO에 없는 필드가 오면 400이다(ATT-71). */
+function rejectUnknownFields(body: Record<string, unknown>, allowed: readonly string[]): void {
+  const unknown = Object.keys(body).find((key) => !allowed.includes(key));
+  if (unknown) throw invalid(`'${unknown}'는 요청에 없는 필드입니다.`);
+}
 
 type StudyRow = 'GENERAL' | 'MENMEN' | 'CHINBA';
 type StudyStatus = (typeof allowedStatuses)[number];
@@ -27,6 +38,7 @@ interface StudyGroup extends Record<string, unknown> {
   period_type: 'VACATION' | 'SEMESTER';
   planned_sessions: number;
   season_status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+  vacation_study_start_on: string | null;
   semester_study_start_on: string | null;
   period_end_date: string;
 }
@@ -36,6 +48,10 @@ interface Week extends Record<string, unknown> {
   start_date: string;
   end_date: string;
   is_void: number;
+  /** 그룹이 속한 기간(방학·학기)의 주차면 1. 멘멘 회차는 이 주차에만 대응한다. */
+  in_period: number;
+  /** 스터디 활동 주차. 스터디 시작 주차부터 휴강을 빼고 센다. 휴강이거나 시작 전이면 null(ATT-48). */
+  activity_week_no: number | null;
 }
 interface RecordRow extends Record<string, unknown> {
   record_id: number;
@@ -49,6 +65,23 @@ interface Submission extends Record<string, unknown> {
   version: number;
   submitted_at: string;
 }
+/** 한국 시각 ISO 문자열(`+09:00`). 명세의 일시 칸 형식이다. */
+const kstIso = (time: number) =>
+  `${new Date(time + 9 * 3_600_000).toISOString().slice(0, 19)}+09:00`;
+/** 증빙 보관 기간(ATT-45 설계요약 기본안 6개월). 지나면 파일이 없는 것으로 본다. */
+const EVIDENCE_RETENTION_MONTHS = 6;
+const EVIDENCE_URL_TTL_MS = 300_000;
+function isEvidenceExpired(createdAt: string): boolean {
+  const limit = new Date(`${todayKst()}T00:00:00Z`);
+  const day = limit.getUTCDate();
+  // 6개월 전 달에 같은 날짜가 없으면(8월 31일 → 2월) 그 달 말일로 맞춘다. 0일은 전달 말일이다.
+  limit.setUTCMonth(limit.getUTCMonth() - EVIDENCE_RETENTION_MONTHS, 1);
+  const lastDay = new Date(Date.UTC(limit.getUTCFullYear(), limit.getUTCMonth() + 1, 0));
+  limit.setUTCDate(Math.min(day, lastDay.getUTCDate()));
+  // created_at은 UTC(SQLite CURRENT_TIMESTAMP)라 한국 날짜로 바꿔 비교한다.
+  const createdKst = new Date(Date.parse(`${createdAt.replace(' ', 'T')}Z`) + 9 * 3600000);
+  return createdKst.toISOString().slice(0, 10) < limit.toISOString().slice(0, 10);
+}
 const studyRows = (group: StudyGroup): StudyRow[] =>
   group.study_kind === 'MENMEN' ? ['MENMEN', 'CHINBA'] : ['GENERAL'];
 
@@ -58,14 +91,23 @@ function groupOf(db: Database, groupId: unknown): StudyGroup {
     `
     SELECT g.id, g.activity_season_id, g.season_period_id, g.name, g.track, g.study_kind,
            g.planned_sessions, p.period_type, s.status AS season_status,
-           s.semester_study_start_on, p.end_date AS period_end_date
+           s.vacation_study_start_on, s.semester_study_start_on, p.end_date AS period_end_date
     FROM activity_group g JOIN activity_season s ON s.id = g.activity_season_id
     JOIN season_period p ON p.id = g.season_period_id
     WHERE g.id = ? AND g.group_type = 'STUDY' AND g.deleted_at IS NULL
   `,
     [Number(groupId)],
   )[0];
-  if (!group) throw new ApiError(404, 'GROUP_NOT_FOUND', '스터디 그룹을 찾을 수 없습니다.');
+  if (!group) {
+    // 그룹은 있는데 스터디가 아니면 400이다(ATT-48, ATT-49).
+    if (
+      queryAll(db, 'SELECT 1 FROM activity_group WHERE id = ? AND deleted_at IS NULL', [
+        Number(groupId),
+      ]).length
+    )
+      throw invalid('스터디 그룹이 아닙니다.');
+    throw new ApiError(404, 'GROUP_NOT_FOUND', '스터디 그룹을 찾을 수 없습니다.');
+  }
   return group;
 }
 
@@ -76,33 +118,62 @@ function membersOf(db: Database, group: StudyGroup) {
     name: string;
     name_suffix: string | null;
     term: number;
+    season_role: 'BASE' | 'ADV' | 'COMPLETED';
   }>(
     db,
     `
-    SELECT e.id AS enrollment_id, u.id AS member_id, u.name, u.name_suffix, u.term
+    SELECT e.id AS enrollment_id, u.id AS member_id, u.name, u.name_suffix, u.term, e.season_role
     FROM group_membership gm JOIN member_enrollment e ON e.id = gm.enrollment_id
     JOIN member u ON u.id = e.member_id
     WHERE gm.group_id = ? AND e.deleted_at IS NULL AND u.deleted_at IS NULL
-    ORDER BY u.term, u.name, e.id
+    ORDER BY u.term DESC, u.name, e.id
   `,
     [group.id],
   ).map((member) => ({ ...member, study_rows: studyRows(group) }));
 }
 
 function weeksOf(db: Database, group: StudyGroup): Week[] {
-  return queryAll<Week>(
+  // 조회 결과에는 activity_week_no가 없고 아래에서 채운다.
+  const weeks = queryAll<Week>(
     db,
     `
-    SELECT id AS week_id, week_no, start_date, end_date, is_void
+    SELECT id AS week_id, week_no, start_date, end_date, is_void, period_id = ? AS in_period
     FROM season_week WHERE activity_season_id = ?
       AND (period_id = ? OR (? = 'VACATION' AND start_date < (
         SELECT semester_study_start_on FROM activity_season WHERE id = ?
       )))
     ORDER BY week_no
   `,
-    [group.activity_season_id, group.season_period_id, group.period_type, group.activity_season_id],
+    [
+      group.season_period_id,
+      group.activity_season_id,
+      group.season_period_id,
+      group.period_type,
+      group.activity_season_id,
+    ],
   );
+  // 활동 1주차는 소속 기간의 스터디 시작일이 속한 공통 주차다(ATT-48).
+  const startOn =
+    group.period_type === 'VACATION'
+      ? group.vacation_study_start_on
+      : group.semester_study_start_on;
+  const first = Math.max(
+    0,
+    weeks.findIndex((w) => !!startOn && w.start_date <= startOn && startOn <= w.end_date),
+  );
+  let count = 0;
+  return weeks.map((week, index) => ({
+    ...week,
+    activity_week_no: index < first || week.is_void ? null : ++count,
+  }));
 }
+
+/** 달력에 있는 YYYY-MM-DD인지. 2026-07-32 같은 값을 거른다. */
+const isRealDate = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) &&
+  new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 
 function enforceSameDayLimit(db: Database, groupId: number, roundNo: number, heldOn: string) {
   const dates = queryAll<{ held_on: string; count: number }>(
@@ -149,6 +220,7 @@ function submissionOf(db: Database, groupId: number, roundNo: number): Submissio
       `
     SELECT id AS submission_id, status, version, submitted_at FROM attendance_submission
     WHERE group_id = ? AND round_no = ?
+    ORDER BY status = 'PENDING' DESC, id DESC
   `,
       [groupId, roundNo],
     )[0] ?? null
@@ -197,12 +269,19 @@ function roundsOf(db: Database, group: StudyGroup) {
           [submission.submission_id],
         )[0]?.held_on
       : null;
+    // 멘멘 n회차는 그룹 기간의 스터디 시작 주차부터 휴강을 뺀 n번째 주차다. 밀려서 기간을 넘으면 대응 주차가 없다(ATT-49).
     const mappedWeek =
-      group.study_kind === 'MENMEN' ? weeks.filter((w) => !w.is_void)[index] : undefined;
+      group.study_kind === 'MENMEN'
+        ? weeks.filter((w) => w.in_period && w.activity_week_no !== null)[index]
+        : undefined;
     const held_on = stored?.held_on ?? pendingDate ?? heldOnFor(mappedWeek);
+    const weekOf = (date: string | null | undefined) =>
+      date ? weeks.find((w) => w.start_date <= date && date <= w.end_date) : undefined;
+    // 이미 진행일이 정해진 멘멘 회차는 그 진행일의 주차를 따른다(ATT-50).
     const week =
+      (group.study_kind === 'MENMEN' ? weekOf(stored?.held_on) : undefined) ??
       mappedWeek ??
-      (held_on ? weeks.find((w) => w.start_date <= held_on && held_on <= w.end_date) : undefined);
+      weekOf(held_on);
     const sessions = stored
       ? queryAll<{ id: number; study_row: StudyRow }>(
           db,
@@ -215,19 +294,22 @@ function roundsOf(db: Database, group: StudyGroup) {
       member.study_rows.map((study_row) => {
         const session_id = sessions.find((s) => s.study_row === study_row)?.id ?? null;
         const record = session_id === null ? null : recordOf(db, session_id, member.enrollment_id);
-        const is_missing_submission = !record && !submission && is_closed;
+        // 승인된 회차라도 공식 기록이 없는 칸은 미제출 결석이다(ATT-48).
+        const is_missing_submission = !record && submission?.status !== 'PENDING' && is_closed;
         return {
           enrollment_id: member.enrollment_id,
           study_row,
           session_id,
           record,
-          reason: record
-            ? (queryAll<{ reason: string | null }>(
-                db,
-                'SELECT reason FROM attendance_record_history WHERE record_id = ? ORDER BY id DESC LIMIT 1',
-                [record.record_id],
-              )[0]?.reason ?? null)
-            : null,
+          // 지운 칸도 마지막 사유를 준다(ATT-48).
+          reason:
+            session_id === null
+              ? null
+              : (queryAll<{ reason: string | null }>(
+                  db,
+                  'SELECT reason FROM attendance_record_history WHERE session_id = ? AND enrollment_id = ? ORDER BY id DESC LIMIT 1',
+                  [session_id, member.enrollment_id],
+                )[0]?.reason ?? null),
           effective_status:
             record?.status ?? (is_missing_submission ? ('ABSENT_STUDY' as const) : null),
           is_missing_submission,
@@ -237,7 +319,11 @@ function roundsOf(db: Database, group: StudyGroup) {
     const required = cells.filter((cell) => cell.study_row !== 'CHINBA');
     const direct =
       required.length > 0 && required.every((cell) => cell.record?.source === 'DIRECT');
-    const confirmed = submission?.status === 'CONFIRMED' || direct;
+    // 정정 제출이 검토 대기여도 승인으로 생긴 기록이 있으면 공식 인정된 회차다(ATT-71).
+    const confirmed =
+      submission?.status === 'CONFIRMED' ||
+      direct ||
+      cells.some((cell) => cell.record?.source === 'SUBMISSION');
     return {
       round_no,
       study_round_id: stored?.id ?? null,
@@ -246,11 +332,16 @@ function roundsOf(db: Database, group: StudyGroup) {
         ? {
             week_id: week.week_id,
             week_no: week.week_no,
-            activity_week_no: weeks.indexOf(week) + 1,
+            activity_week_no: week.activity_week_no,
           }
         : null,
       is_closed,
-      can_direct_edit: group.season_status === 'ACTIVE',
+      // 같은 회차에 검토 대기 제출이 있으면 승인부터 한다(ATT-48, ATT-50 SUBMISSION_PENDING).
+      // 멘멘은 대응 주차가 없거나 그 주차가 휴강이면 입력할 수 없다(ATT-48).
+      can_direct_edit:
+        group.season_status === 'ACTIVE' &&
+        submission?.status !== 'PENDING' &&
+        (group.study_kind !== 'MENMEN' || (!!week && !week.is_void)),
       display_status:
         submission?.status ??
         (direct
@@ -274,6 +365,8 @@ function roundsOf(db: Database, group: StudyGroup) {
 function directWrite(db: Database, input: Record<string, unknown>) {
   const actor = requireAny(db, 'ATTENDANCE_STUDY_WRITE');
   const group = groupOf(db, input.group_id);
+  if (group.season_status === 'ARCHIVED')
+    throw new ApiError(409, 'SEASON_ARCHIVED', '종료된 반기는 수정할 수 없습니다.');
   if (group.season_status !== 'ACTIVE')
     throw new ApiError(409, 'SEASON_NOT_ACTIVE', '진행 중인 반기만 수정할 수 있습니다.');
   const roundNo = Number(input.round_no);
@@ -282,19 +375,33 @@ function directWrite(db: Database, input: Record<string, unknown>) {
   const studyRow = studyRows(group).find((row) => row === input.study_row);
   if (!studyRow || !Array.isArray(input.cells) || input.cells.length === 0)
     throw invalid('출결 행과 셀이 필요합니다.');
+  const cellIds = input.cells.map((value) => Number(readBody(value).enrollment_id));
+  if (new Set(cellIds).size !== cellIds.length) throw invalid('같은 회원이 두 번 들어 있습니다.');
+  if (group.study_kind === 'MENMEN' && input.held_on !== undefined)
+    throw invalid('멘멘 진행일은 서버가 정합니다.');
   const members = new Set(membersOf(db, group).map((m) => m.enrollment_id));
   const existing = roundsOf(db, group)[roundNo - 1];
+  if (existing.submission.status === 'PENDING')
+    throw new ApiError(
+      409,
+      'SUBMISSION_PENDING',
+      '승인 대기 중인 제출이 있습니다. 먼저 검토해 주세요.',
+    );
   const heldOn =
     group.study_kind === 'MENMEN' ? existing.held_on : (input.held_on ?? existing.held_on);
-  if (
-    typeof heldOn !== 'string' ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(heldOn) ||
-    !weeksOf(db, group).some((w) => w.start_date <= heldOn && heldOn <= w.end_date)
-  )
-    throw invalid('스터디 기간 내 진행일이 필요합니다.');
+  const heldWeek = isRealDate(heldOn)
+    ? weeksOf(db, group).find((w) => w.start_date <= heldOn && heldOn <= w.end_date)
+    : undefined;
+  // 멘멘 회차가 휴강으로 밀려 대응 주차가 없을 때도 진행일이 없어 여기서 400이다(ATT-50).
+  if (!isRealDate(heldOn) || !heldWeek) throw invalid('스터디 기간 내 진행일이 필요합니다.');
+  if (group.study_kind === 'MENMEN' && heldWeek.is_void)
+    throw new ApiError(409, 'SEASON_WEEK_VOIDED', '공통 휴강 주차입니다.');
   if (group.study_kind === 'GENERAL') enforceSameDayLimit(db, group.id, roundNo, heldOn);
   const changingDate = existing.study_round_id !== null && heldOn !== existing.held_on;
   if (changingDate) {
+    // ATT-50: 진행일을 바꾸면 요청한 모든 칸에 사유가 있어야 한다.
+    if (!input.cells.every((value) => isValidReason(readBody(value).reason)))
+      throw invalid('진행일을 정정할 때 모든 기존 기록에 사유를 입력해야 합니다.');
     const patches = new Map(
       input.cells.map((value) => {
         const cell = readBody(value);
@@ -309,8 +416,14 @@ function directWrite(db: Database, input: Record<string, unknown>) {
         (patch.status !== null && !allowedStatuses.some((status) => status === patch.status))
       )
         throw invalid('진행일을 정정할 때 모든 기존 기록에 사유를 입력해야 합니다.');
-      if (patch.version !== recorded.record?.version)
+      if (
+        patch.version !== recorded.record?.version ||
+        patch.record_id !== recorded.record?.record_id
+      )
         throw new ApiError(409, 'OPTIMISTIC_LOCK_CONFLICT', '출결 기록 버전이 일치하지 않습니다.');
+      // 결석→출석은 칸에서 거부되므로, 진행일만 바뀌지 않게 요청 전체를 거부한다.
+      if (recorded.record?.status === 'ABSENT_STUDY' && patch.status === 'PRESENT')
+        throw invalid('결석을 출석으로 바꾸려면 스터디장이 사진을 붙여 다시 제출해야 합니다.');
     }
     execute(db, 'UPDATE study_round SET held_on=? WHERE id=?', [heldOn, existing.study_round_id]);
   }
@@ -324,6 +437,9 @@ function directWrite(db: Database, input: Record<string, unknown>) {
     'SELECT id FROM study_round WHERE group_id = ? AND round_no = ?',
     [group.id, roundNo],
   )[0].id;
+  const isNewSession = !existing.cells.some(
+    (cell) => cell.study_row === studyRow && cell.session_id !== null,
+  );
   execute(
     db,
     `INSERT INTO attendance_session(activity_season_id, activity_type, study_round_id, study_row)
@@ -350,10 +466,24 @@ function directWrite(db: Database, input: Record<string, unknown>) {
       (cell.status !== null && !allowedStatuses.some((status) => status === cell.status))
     )
       return result('INVALID', 'INVALID_INPUT_VALUE');
-    if (cell.version !== (before?.version ?? null))
+    // record_id와 version은 둘 다 null이거나 둘 다 값이어야 한다(ATT-50).
+    if (
+      cell.record_id === undefined ||
+      cell.version === undefined ||
+      (cell.record_id === null) !== (cell.version === null)
+    )
+      return result('INVALID', 'INVALID_INPUT_VALUE');
+    // 지웠다 다시 만든 기록은 version이 0부터 다시 시작하므로 record_id까지 본다.
+    if (
+      cell.record_id !== (before?.record_id ?? null) ||
+      cell.version !== (before?.version ?? null)
+    )
       return result('CONFLICT', 'OPTIMISTIC_LOCK_CONFLICT');
     if ((before?.status ?? null) === cell.status && (!changingDate || !before))
       return result('UNCHANGED', null);
+    // 결석을 출석으로 바꾸려면 HOST 정정 제출과 승인을 거친다(ATT-50, 출결 담당 결정 2026-12-19).
+    if (before?.status === 'ABSENT_STUDY' && cell.status === 'PRESENT')
+      return result('INVALID', 'SUBMISSION_EVIDENCE_REQUIRED');
     const reason = typeof cell.reason === 'string' ? cell.reason.trim() : '';
     if (before && !isValidReason(reason)) return result('INVALID', 'INVALID_INPUT_VALUE');
     if (cell.status === null)
@@ -388,10 +518,21 @@ function directWrite(db: Database, input: Record<string, unknown>) {
     );
     return result(!after ? 'DELETED' : before ? 'UPDATED' : 'CREATED', null, after);
   });
+  // 반영된 칸이 없으면 이 요청이 새로 만든 출석부와 회차를 남기지 않는다(ATT-50).
+  const isApplied = results.some((r) => ['CREATED', 'UPDATED', 'DELETED'].includes(r.result));
+  if (!isApplied) {
+    if (isNewSession) execute(db, 'DELETE FROM attendance_session WHERE id = ?', [sessionId]);
+    if (existing.study_round_id === null)
+      execute(db, 'DELETE FROM study_round WHERE id = ?', [roundId]);
+  }
   const updated = roundsOf(db, group)[roundNo - 1];
   return ok({
-    study_round: { study_round_id: roundId, round_no: roundNo, held_on: heldOn },
-    session: { session_id: sessionId, study_row: studyRow },
+    study_round: {
+      study_round_id: updated.study_round_id,
+      round_no: roundNo,
+      held_on: updated.held_on,
+    },
+    session: { session_id: isApplied || !isNewSession ? sessionId : null, study_row: studyRow },
     is_direct_completed: updated.display_status === 'DIRECT_COMPLETED',
     required_count: updated.cells.filter((cell) => cell.study_row !== 'CHINBA').length,
     recorded_count: updated.cells.filter((cell) => cell.study_row !== 'CHINBA' && cell.record)
@@ -407,7 +548,7 @@ export const studyAttendanceRoutes: MockRoute[] = [
     summary: 'ATT-49 스터디 회차 목록',
     handler: ({ db, params }) => {
       requireAny(db, 'ATTENDANCE_STUDY_READ', 'ATTENDANCE_STUDY_WRITE');
-      const group = groupOf(db, params.groupId);
+      const group = groupOf(db, pathId(params.groupId));
       const rounds = roundsOf(db, group);
       return ok({
         group_id: group.id,
@@ -437,10 +578,19 @@ export const studyAttendanceRoutes: MockRoute[] = [
     summary: 'ATT-48 스터디 출결표',
     handler: ({ db, params }) => {
       requireAny(db, 'ATTENDANCE_STUDY_READ', 'ATTENDANCE_STUDY_WRITE');
-      const group = groupOf(db, params.groupId);
+      const group = groupOf(db, pathId(params.groupId));
       const rounds = roundsOf(db, group);
       const confirmed_round_count = rounds.filter((r) => r.confirmed).length;
-      const first = weeksOf(db, group)[0];
+      const first = weeksOf(db, group).find((w) => w.activity_week_no === 1);
+      // 반기 종료가 아니라 스터디 운영 기간 종료로 최종 판정한다(ATT-72).
+      const isEnded =
+        group.season_status === 'ARCHIVED' ||
+        isStudyPeriodEnded(
+          group.period_type,
+          group.semester_study_start_on,
+          group.period_end_date,
+          todayKst(),
+        );
       const members = membersOf(db, group).map((member) => {
         const cells = rounds.flatMap((r) =>
           r.cells
@@ -451,9 +601,13 @@ export const studyAttendanceRoutes: MockRoute[] = [
           (c) => c.confirmed && c.effective_status === 'PRESENT',
         ).length;
         const missing_submission_count = cells.filter((c) => c.is_missing_submission).length;
-        const absent_count = cells.filter(
-          (c) => (c.confirmed || c.is_missing_submission) && c.effective_status === 'ABSENT_STUDY',
-        ).length;
+        // 운영 기간이 끝나면 계획 회차에서 출석을 뺀 수다(ATT-72).
+        const absent_count = isEnded
+          ? Math.max(0, group.planned_sessions - present_count)
+          : cells.filter(
+              (c) =>
+                (c.confirmed || c.is_missing_submission) && c.effective_status === 'ABSENT_STUDY',
+            ).length;
         return {
           ...member,
           present_count,
@@ -463,16 +617,11 @@ export const studyAttendanceRoutes: MockRoute[] = [
           study_result: studyResultOf({
             presentCount: present_count,
             plannedSessions: group.planned_sessions,
-            roundCount: confirmed_round_count + missing_submission_count,
-            // 반기 종료가 아니라 스터디 운영 기간 종료로 최종 판정한다(ATT-72).
-            isFinal:
-              group.season_status === 'ARCHIVED' ||
-              isStudyPeriodEnded(
-                group.period_type,
-                group.semester_study_start_on,
-                group.period_end_date,
-                todayKst(),
-              ),
+            // 공식 인정된 회차의 빈 칸은 그 회차로 이미 셌다.
+            roundCount:
+              confirmed_round_count +
+              cells.filter((c) => c.is_missing_submission && !c.confirmed).length,
+            isFinal: isEnded,
           }),
         };
       });
@@ -554,7 +703,7 @@ function leaderContext(db: Database, groupId: string, round: string, write: bool
     db,
     write ? 'ATTENDANCE_STUDY_ENTRY_OWN_GROUP_WRITE' : 'ATTENDANCE_STUDY_ENTRY_OWN_GROUP_READ',
   );
-  const group = groupOf(db, groupId);
+  const group = groupOf(db, pathId(groupId));
   if (
     !isFullAccessAccount(actor) &&
     !queryAll(
@@ -567,20 +716,12 @@ function leaderContext(db: Database, groupId: string, round: string, write: bool
   ) {
     throw new ApiError(403, 'ACCESS_DENIED', '담당 그룹만 확인할 수 있습니다.');
   }
-  // 운영 기간이 끝나면 조회는 되고 제출은 권한 조건으로 막는다(ATT-70 PERIOD_ENDED, ATT-71 403).
-  const periodEnded = isStudyPeriodEnded(
-    group.period_type,
-    group.semester_study_start_on,
-    group.period_end_date,
-    todayKst(),
-  );
-  if (write && periodEnded)
-    throw new ApiError(403, 'ACCESS_DENIED', '운영 기간이 끝난 스터디는 제출할 수 없습니다.');
-  const roundNo = Number(round);
+  // 운영 기간이 끝나도 반기가 진행 중이면 제출할 수 있다(ATT-70, ATT-71, 출결 담당 결정 2026-12-19).
+  const roundNo = pathId(round);
   if (!Number.isSafeInteger(roundNo) || roundNo < 1 || roundNo > group.planned_sessions)
     throw invalid('회차 번호가 범위를 벗어났습니다.');
   const rounds = roundsOf(db, group);
-  return { actor, group, roundNo, current: rounds[roundNo - 1], rounds, periodEnded };
+  return { actor, group, roundNo, current: rounds[roundNo - 1], rounds };
 }
 
 function evidenceOf(db: Database, submissionId: number | null) {
@@ -591,9 +732,10 @@ function evidenceOf(db: Database, submissionId: number | null) {
         content_type: string;
         file_size: number;
         url: string;
+        created_at: string;
       }>(
         db,
-        `SELECT id AS evidence_id,evidence_type,content_type,file_size,s3_key AS url
+        `SELECT id AS evidence_id,evidence_type,content_type,file_size,s3_key AS url,created_at
     FROM submission_evidence WHERE submission_id = ? AND replaced_at IS NULL`,
         [submissionId],
       )
@@ -601,12 +743,16 @@ function evidenceOf(db: Database, submissionId: number | null) {
   const of = (type: 'PHOTO' | 'PDF') => {
     const item = evidence.find((e) => e.evidence_type === type);
     if (!item) return null;
+    // 보관 기간이 지나면 오류 없이 url을 비우고 is_expired로 알린다(ATT-44).
+    const is_expired = isEvidenceExpired(item.created_at);
     return {
       evidence_id: item.evidence_id,
       content_type: item.content_type,
       file_size: item.file_size,
-      url: item.url,
-      url_expires_at: new Date(Date.now() + 300_000).toISOString(),
+      uploaded_at: kstIso(Date.parse(`${item.created_at.replace(' ', 'T')}Z`)),
+      url: is_expired ? null : item.url,
+      url_expires_at: is_expired ? null : kstIso(Date.now() + EVIDENCE_URL_TTL_MS),
+      is_expired,
     };
   };
   return { photo: of('PHOTO'), pdf: of('PDF') };
@@ -619,7 +765,7 @@ studyAttendanceRoutes.push(
     pattern: LEADER_ROUND_PATH,
     summary: 'ATT-70 HOST 스터디 회차 제출 조회',
     handler: ({ db, params }) => {
-      const { group, roundNo, current, rounds, periodEnded } = leaderContext(
+      const { group, roundNo, current, rounds } = leaderContext(
         db,
         params.groupId,
         params.roundNo,
@@ -636,15 +782,11 @@ studyAttendanceRoutes.push(
       const blocked_reason =
         group.season_status !== 'ACTIVE'
           ? 'SEASON_NOT_ACTIVE'
-          : periodEnded
-            ? 'PERIOD_ENDED'
-            : submission?.status === 'CONFIRMED'
-              ? 'SUBMISSION_ALREADY_CONFIRMED'
-              : group.study_kind === 'MENMEN' && week?.is_void
-                ? 'SEASON_WEEK_VOIDED'
-                : week && week.start_date > today
-                  ? 'WEEK_NOT_STARTED'
-                  : null;
+          : group.study_kind === 'MENMEN' && week?.is_void
+            ? 'SEASON_WEEK_VOIDED'
+            : week && week.start_date > today
+              ? 'WEEK_NOT_STARTED'
+              : null;
       return ok({
         group: {
           group_id: group.id,
@@ -657,9 +799,12 @@ studyAttendanceRoutes.push(
           rounds.find((r) => !r.confirmed && !r.submission.submission_id)?.round_no ?? roundNo,
         week: week
           ? {
-              ...week,
+              week_id: week.week_id,
+              week_no: week.week_no,
+              start_date: week.start_date,
+              end_date: week.end_date,
               is_void: !!week.is_void,
-              activity_week_no: weeks.indexOf(week) + 1,
+              activity_week_no: week.activity_week_no,
               period_week_no: weeks.indexOf(week) + 1,
             }
           : null,
@@ -716,30 +861,46 @@ studyAttendanceRoutes.push(
     },
     summary: 'ATT-71 HOST 스터디 회차 제출',
     handler: ({ db, params, body }) => {
-      const { actor, group, roundNo, current } = leaderContext(
+      const { actor, group, roundNo, current, rounds } = leaderContext(
         db,
         params.groupId,
         params.roundNo,
         true,
       );
       const input = readBody(body);
+      if (input.data === undefined)
+        throw new ApiError(400, 'MISSING_PARAMETER', '제출 내용(data)이 없습니다.');
       const data = readBody(input.data);
+      rejectUnknownFields(data, ['version', 'held_on', 'items']);
+      if (data.version === undefined) throw invalid('version이 필요합니다.');
       const before = submissionOf(db, group.id, roundNo);
       if (group.season_status !== 'ACTIVE')
         throw new ApiError(409, 'SEASON_NOT_ACTIVE', '진행 중인 반기만 제출할 수 있습니다.');
-      if (before?.status === 'CONFIRMED')
-        throw new ApiError(409, 'SUBMISSION_ALREADY_CONFIRMED', '이미 승인된 제출입니다.');
       if (data.version !== (before?.version ?? null))
         throw new ApiError(409, 'OPTIMISTIC_LOCK_CONFLICT', '제출 버전이 일치하지 않습니다.');
       if (group.study_kind === 'MENMEN' && data.held_on !== undefined)
         throw invalid('멘멘 진행일은 서버에서 정합니다.');
       const heldOn = group.study_kind === 'MENMEN' ? current.held_on : data.held_on;
       const weeks = weeksOf(db, group);
-      const week =
-        typeof heldOn === 'string'
-          ? weeks.find((w) => w.start_date <= heldOn && heldOn <= w.end_date)
-          : undefined;
-      if (!week || typeof heldOn !== 'string') throw invalid('스터디 기간 내 진행일이 필요합니다.');
+      const week = isRealDate(heldOn)
+        ? weeks.find((w) => w.start_date <= heldOn && heldOn <= w.end_date)
+        : undefined;
+      if (!week || !isRealDate(heldOn)) throw invalid('스터디 기간 내 진행일이 필요합니다.');
+      // 멘멘은 같은 그룹, 같은 주차에 한 회차만 제출한다(ATT-71).
+      if (
+        group.study_kind === 'MENMEN' &&
+        rounds.some(
+          (r) =>
+            r.round_no !== roundNo &&
+            r.week?.week_id === week.week_id &&
+            (r.study_round_id !== null || r.submission.submission_id !== null),
+        )
+      )
+        throw new ApiError(
+          409,
+          'MENMEN_WEEKLY_ROUND_EXCEEDED',
+          '멘멘은 한 주에 한 번만 제출할 수 있습니다.',
+        );
       if (group.study_kind === 'GENERAL') enforceSameDayLimit(db, group.id, roundNo, heldOn);
       if (week.start_date > todayKst())
         throw new ApiError(409, 'WEEK_NOT_STARTED', '아직 시작하지 않은 주차입니다.');
@@ -756,7 +917,14 @@ studyAttendanceRoutes.push(
         const row = rows.find((r) => r === item.study_row);
         const status = allowedStatuses.find((s) => s === item.status);
         const key = `${enrollment}:${row}`;
-        if (!members.has(enrollment) || !row || !status || keys.has(key))
+        rejectUnknownFields(item, ['enrollment_id', 'study_row', 'status']);
+        if (!members.has(enrollment))
+          throw new ApiError(
+            400,
+            'SUBMISSION_ITEM_NOT_MEMBER',
+            '구성원 출결 항목이 올바르지 않습니다.',
+          );
+        if (!row || !status || keys.has(key))
           throw invalid('구성원 출결 항목이 올바르지 않습니다.');
         keys.add(key);
         return { enrollment, row, status };
@@ -764,7 +932,14 @@ studyAttendanceRoutes.push(
       const oldEvidence = evidenceOf(db, before?.submission_id ?? null);
       const photo = input.photo === undefined ? null : readBody(input.photo);
       const pdf = input.pdf === undefined ? null : readBody(input.pdf);
-      if (!photo && !oldEvidence.photo)
+      // 공식 기록이 결석인 칸을 출석으로 바꾸는 정정 제출은 새 사진이 있어야 한다(ATT-71).
+      const isAbsentToPresent = items.some(
+        (item) =>
+          item.status === 'PRESENT' &&
+          current.cells.find((c) => c.enrollment_id === item.enrollment && c.study_row === item.row)
+            ?.record?.status === 'ABSENT_STUDY',
+      );
+      if (!photo && (!oldEvidence.photo || isAbsentToPresent))
         throw new ApiError(400, 'SUBMISSION_EVIDENCE_REQUIRED', '사진을 첨부해 주세요.');
       if (
         group.study_kind === 'MENMEN' &&
@@ -782,23 +957,25 @@ studyAttendanceRoutes.push(
         if (!file) continue;
         const types =
           kind === 'PHOTO' ? ['image/jpeg', 'image/png', 'image/webp'] : ['application/pdf'];
+        const fileMessage = '증빙 파일 형식이나 크기가 올바르지 않습니다.';
         if (
           typeof file.type !== 'string' ||
           !types.includes(file.type) ||
-          typeof file.size !== 'number' ||
-          file.size < 0 ||
-          file.size > 5 * 1024 * 1024 ||
           typeof file.dataUrl !== 'string'
         )
-          throw invalid('증빙 파일 형식이나 크기가 올바르지 않습니다.');
+          throw new ApiError(400, 'INVALID_FILE_TYPE', fileMessage);
+        if (typeof file.size !== 'number' || file.size < 0) throw invalid(fileMessage);
+        if (file.size > 5 * 1024 * 1024) throw new ApiError(400, 'FILE_SIZE_EXCEEDED', fileMessage);
         bytes += file.size;
       }
-      if (bytes > 6 * 1024 * 1024) throw invalid('요청 파일 합계는 6MB 이하여야 합니다.');
-      const now = new Date().toISOString();
+      if (bytes > 6 * 1024 * 1024)
+        throw new ApiError(400, 'FILE_SIZE_EXCEEDED', '요청 파일 합계는 6MB 이하여야 합니다.');
+      const now = kstIso(Date.now());
       if (before)
         execute(
           db,
-          'UPDATE attendance_submission SET week_id=?,submitted_by=?,submitted_at=?,version=version+1 WHERE id=?',
+          // 승인된 제출을 다시 내면 같은 행을 검토 대기로 되돌린다(ATT-71 정정 제출).
+          "UPDATE attendance_submission SET status='PENDING',week_id=?,submitted_by=?,submitted_at=?,version=version+1 WHERE id=?",
           [week.week_id, actor.id, now, before.submission_id],
         );
       else
@@ -843,7 +1020,7 @@ studyAttendanceRoutes.push(
         week: {
           week_id: week.week_id,
           week_no: week.week_no,
-          activity_week_no: weeks.indexOf(week) + 1,
+          activity_week_no: week.activity_week_no,
         },
         item_count: items.length,
         evidences: evidenceOf(db, saved.submission_id),
@@ -868,7 +1045,7 @@ function reviewContext(db: Database, submissionId: string, write: boolean) {
     reviewed_by_snapshot: string | null;
     reviewed_at: string | null;
   }>(db, 'SELECT * FROM attendance_submission WHERE id=? AND round_no IS NOT NULL', [
-    Number(submissionId),
+    pathId(submissionId),
   ])[0];
   if (!saved) throw new ApiError(404, 'SUBMISSION_NOT_FOUND', '제출을 찾을 수 없습니다.');
   const group = groupOf(db, saved.group_id);
@@ -886,7 +1063,14 @@ function reviewContext(db: Database, submissionId: string, write: boolean) {
     'SELECT id AS item_id,slot_key,study_row,enrollment_id,status FROM submission_item WHERE submission_id=?',
     [saved.id],
   );
-  return { actor, saved, group, round, week, items };
+  // 일반 스터디는 제출한 진행일을 쓴다. 정정 제출이 진행일을 바꿨을 수 있다(ATT-44, ATT-46).
+  const heldOn =
+    queryAll<{ held_on: string | null }>(
+      db,
+      'SELECT held_on FROM submission_item WHERE submission_id=? LIMIT 1',
+      [saved.id],
+    )[0]?.held_on ?? round.held_on;
+  return { actor, saved, group, round, week, items, heldOn };
 }
 studyAttendanceRoutes.push(
   {
@@ -894,37 +1078,58 @@ studyAttendanceRoutes.push(
     pattern: `${BASE}/submissions/:submissionId`,
     summary: 'ATT-44 스터디 제출 상세',
     handler: ({ db, params }) => {
-      const { saved, group, round, week, items } = reviewContext(db, params.submissionId, false);
+      const { saved, group, round, week, items, heldOn } = reviewContext(
+        db,
+        params.submissionId,
+        false,
+      );
       const members = membersOf(db, group);
-      const details = items.map((item) => {
-        const member = members.find((m) => m.enrollment_id === item.enrollment_id);
-        const record =
-          round.cells.find(
-            (c) => c.enrollment_id === item.enrollment_id && c.study_row === item.study_row,
-          )?.record ?? null;
-        return {
-          ...item,
-          member_id: member?.member_id ?? null,
-          name: member?.name ?? '',
-          name_suffix: member?.name_suffix ?? null,
-          existing_record: record,
-          has_direct_conflict: record?.source === 'DIRECT',
-        };
-      });
+      // 항목은 스터디 행(멘멘, 친바, 일반) → 이름 순이다(ATT-44).
+      const rowOrder = ['MENMEN', 'CHINBA', 'GENERAL'];
+      const details = items
+        .map((item) => {
+          const member = members.find((m) => m.enrollment_id === item.enrollment_id);
+          const record =
+            round.cells.find(
+              (c) => c.enrollment_id === item.enrollment_id && c.study_row === item.study_row,
+            )?.record ?? null;
+          return {
+            ...item,
+            member_id: member?.member_id ?? null,
+            name: member?.name ?? '',
+            name_suffix: member?.name_suffix ?? null,
+            existing_record: record,
+            // ATT-44: 직접 입력 기록이 있고 상태가 다를 때만 충돌로 센다.
+            has_direct_conflict: record?.source === 'DIRECT' && record.status !== item.status,
+          };
+        })
+        .sort(
+          (a, b) =>
+            rowOrder.indexOf(a.study_row) - rowOrder.indexOf(b.study_row) ||
+            a.name.localeCompare(b.name, 'ko'),
+        );
       return ok({
         submission_id: saved.id,
         status: saved.status,
         version: saved.version,
-        is_reviewable: saved.status === 'PENDING' && group.season_status === 'ACTIVE',
+        is_reviewable: saved.status === 'PENDING',
         group: {
           group_id: group.id,
           name: group.name,
           group_type: 'STUDY',
           study_kind: group.study_kind,
         },
-        week: { ...round.week, start_date: week.start_date, end_date: week.end_date },
+        // 제출이 속한 주차다. 정정 제출이 진행일을 옮기면 회차의 공식 주차와 다를 수 있다.
+        week: {
+          ...round.week,
+          week_id: week.week_id,
+          week_no: week.week_no,
+          activity_week_no: week.activity_week_no,
+          start_date: week.start_date,
+          end_date: week.end_date,
+        },
         round_no: saved.round_no,
-        held_on: round.held_on,
+        held_on: heldOn,
         submitted_by: submissionActor(saved.submitted_by_snapshot),
         submitted_at: saved.submitted_at,
         reviewed_by: submissionActor(saved.reviewed_by_snapshot),
@@ -950,12 +1155,14 @@ studyAttendanceRoutes.push(
     },
     summary: 'ATT-46 스터디 제출 승인',
     handler: ({ db, params, body }) => {
-      const { actor, saved, group, round, week, items } = reviewContext(
+      const { actor, saved, group, round, week, items, heldOn } = reviewContext(
         db,
         params.submissionId,
         true,
       );
       const data = readBody(body);
+      if (group.season_status === 'ARCHIVED')
+        throw new ApiError(409, 'SEASON_ARCHIVED', '종료된 반기는 수정할 수 없습니다.');
       if (group.season_status !== 'ACTIVE')
         throw new ApiError(409, 'SEASON_NOT_ACTIVE', '진행 중인 반기만 승인할 수 있습니다.');
       if (saved.status !== 'PENDING')
@@ -964,10 +1171,21 @@ studyAttendanceRoutes.push(
         throw new ApiError(409, 'OPTIMISTIC_LOCK_CONFLICT', '제출 버전이 일치하지 않습니다.');
       if (group.study_kind === 'MENMEN' && week.is_void)
         throw new ApiError(409, 'SEASON_WEEK_VOIDED', '공통 휴강 주차입니다.');
-      const heldOn = round.held_on;
       if (!heldOn || heldOn < week.start_date || heldOn > week.end_date)
         throw invalid('제출 주차 내 진행일이 필요합니다.');
       if (group.study_kind === 'GENERAL') enforceSameDayLimit(db, group.id, saved.round_no, heldOn);
+      // 멘멘은 같은 주에 공식 회차가 이미 있으면 승인하지 않는다(ATT-46).
+      if (
+        group.study_kind === 'MENMEN' &&
+        roundsOf(db, group).some(
+          (r) => r.round_no !== saved.round_no && r.confirmed && r.week?.week_id === week.week_id,
+        )
+      )
+        throw new ApiError(
+          409,
+          'MENMEN_WEEKLY_ROUND_EXCEEDED',
+          '멘멘은 한 주에 한 번만 인정됩니다.',
+        );
       const evidence = evidenceOf(db, saved.id);
       if (
         !evidence.photo ||
@@ -981,6 +1199,16 @@ studyAttendanceRoutes.push(
       );
       if (direct.length && data.overwrite !== true)
         throw new ApiError(409, 'SESSION_HAS_DIRECT_RECORDS', '직접 입력 기록을 확인해 주세요.');
+      // 승인으로 기존 공식 기록의 상태가 바뀌면 사유가 필수다(ATT-46, 출결 담당 결정 2026-12-19).
+      const isChanged = (item: (typeof items)[number]) => {
+        const record = round.cells.find(
+          (c) => c.study_row === item.study_row && c.enrollment_id === item.enrollment_id,
+        )?.record;
+        return !!record && record.status !== item.status;
+      };
+      if (items.some(isChanged) && !isValidReason(data.reason))
+        throw invalid('정정 사유를 5자 이상 200자 이하로 입력해 주세요.');
+      const reason = isValidReason(data.reason) ? data.reason.trim() : null;
       execute(
         db,
         'INSERT INTO study_round(group_id,round_no,held_on) VALUES (?,?,?) ON CONFLICT(group_id,round_no) DO UPDATE SET held_on=excluded.held_on',
@@ -1013,7 +1241,7 @@ studyAttendanceRoutes.push(
           const current = recordOf(db, sessionId, item.enrollment_id);
           execute(
             db,
-            'INSERT INTO attendance_record_history(record_id,session_id,enrollment_id,action,before_json,after_json,actor_admin_id) VALUES (?,?,?,?,?,?,?)',
+            'INSERT INTO attendance_record_history(record_id,session_id,enrollment_id,action,before_json,after_json,reason,actor_admin_id) VALUES (?,?,?,?,?,?,?,?)',
             [
               current?.record_id ?? null,
               sessionId,
@@ -1021,13 +1249,14 @@ studyAttendanceRoutes.push(
               old ? 'UPDATE' : 'CREATE',
               old ? JSON.stringify(old) : null,
               JSON.stringify(current),
+              isChanged(item) ? reason : null,
               actor.id,
             ],
           );
         }
         return { session_id: sessionId, study_row: studyRow };
       });
-      const reviewedAt = new Date().toISOString();
+      const reviewedAt = kstIso(Date.now());
       execute(
         db,
         `UPDATE attendance_submission SET status='CONFIRMED',version=version+1,reviewed_by=?,reviewed_at=? WHERE id=?`,
@@ -1102,9 +1331,7 @@ studyAttendanceRoutes.push({
               ? {
                   week_id: week.week_id,
                   week_no: week.week_no,
-                  activity_week_no: week.is_void
-                    ? null
-                    : weeks.filter((w) => !w.is_void && w.week_no <= week.week_no).length,
+                  activity_week_no: week.activity_week_no,
                   round_no: round.round_no,
                   is_closed: week.end_date < today,
                   submission_status: status,
@@ -1118,129 +1345,43 @@ studyAttendanceRoutes.push({
   },
 });
 
-studyAttendanceRoutes.push(
-  {
-    method: 'GET',
-    pattern: `${BASE}/seasons/:seasonId/submissions`,
-    summary: 'ATT-43 스터디 제출 목록',
-    handler: ({ db, params, query }) => {
-      requireAny(db, 'ATTENDANCE_STUDY_READ');
-      const seasonId = Number(params.seasonId);
-      if (!queryAll(db, 'SELECT 1 FROM activity_season WHERE id=?', [seasonId]).length)
-        throw new ApiError(404, 'SEASON_NOT_FOUND', '반기를 찾을 수 없습니다.');
-      const values = (key: string) => query.getAll(key).flatMap((entry) => entry.split(','));
-      const statuses = values('status');
-      const types = values('group_type');
-      const ids = values('group_id');
-      const weekId = query.get('week_id');
-      const page = Number(query.get('page') ?? 1);
-      const size = Number(query.get('size') ?? 20);
-      if (
-        !Number.isSafeInteger(page) ||
-        page < 1 ||
-        !Number.isSafeInteger(size) ||
-        size < 1 ||
-        size > 100 ||
-        statuses.some((s) => s !== 'PENDING' && s !== 'CONFIRMED') ||
-        types.some((t) => t !== 'STUDY' && t !== 'ADV_TEAM')
-      )
-        throw invalid('목록 조회 조건이 올바르지 않습니다.');
-      const rows = queryAll<{
-        id: number;
-        status: 'PENDING' | 'CONFIRMED';
-        group_id: number;
-        week_id: number;
-      }>(
-        db,
-        `
-      SELECT sub.id,sub.status,sub.group_id,sub.week_id FROM attendance_submission sub
-      JOIN activity_group g ON g.id=sub.group_id
-      WHERE g.activity_season_id=? AND g.group_type='STUDY' AND g.deleted_at IS NULL
-      ORDER BY CASE sub.status WHEN 'PENDING' THEN 0 ELSE 1 END,sub.submitted_at,sub.id`,
-        [seasonId],
-      ).filter(
-        (row) =>
-          (!types.length || types.includes('STUDY')) &&
-          (!ids.length || ids.includes(String(row.group_id))) &&
-          (!weekId || weekId === String(row.week_id)),
-      );
-      const selected = rows.filter((r) => !statuses.length || statuses.includes(r.status));
-      const start = (page - 1) * size;
-      const submissions = selected.slice(start, start + size).map(({ id }) => {
-        const { saved, group, round, week, items } = reviewContext(db, String(id), false);
-        const evidence = evidenceOf(db, id);
-        return {
-          submission_id: id,
-          status: saved.status,
-          version: saved.version,
-          group: {
-            group_id: group.id,
-            name: group.name,
-            group_type: 'STUDY',
-            study_kind: group.study_kind,
-          },
-          week: { ...round.week, start_date: week.start_date, end_date: week.end_date },
-          round_no: saved.round_no,
-          held_on: round.held_on,
-          item_count: items.length,
-          has_photo: !!evidence.photo,
-          has_pdf: !!evidence.pdf,
-          has_direct_records: round.cells.some((c) => c.record?.source === 'DIRECT'),
-          submitted_by: submissionActor(saved.submitted_by_snapshot),
-          submitted_at: saved.submitted_at,
-          reviewed_by: submissionActor(saved.reviewed_by_snapshot),
-          reviewed_at: saved.reviewed_at,
-          is_late:
-            new Date(new Date(saved.submitted_at).getTime() + 9 * 3600000)
-              .toISOString()
-              .slice(0, 10) > week.end_date,
-        };
-      });
-      return ok({
-        status_counts: ['PENDING', 'CONFIRMED'].map((status) => ({
-          status,
-          count: rows.filter((r) => r.status === status).length,
-        })),
-        submissions,
-        current_page: page,
-        total_pages: Math.ceil(selected.length / size),
-        size,
-        current_size: submissions.length,
-        total_size: selected.length,
-        has_next: start + size < selected.length,
-      });
-    },
-  },
-  {
-    method: 'GET',
-    pattern: `${BASE}/submissions/:submissionId/evidences/:evidenceId/url`,
-    summary: 'ATT-45 스터디 제출 증빙 URL',
-    handler: ({ db, params }) => {
-      const { saved } = reviewContext(db, params.submissionId, false);
-      const evidence = queryAll<{
-        evidence_id: number;
-        submission_id: number;
-        evidence_type: string;
-        content_type: string;
-        file_size: number;
-        url: string;
-        is_current: number;
-      }>(
-        db,
-        `
-      SELECT id AS evidence_id,submission_id,evidence_type,content_type,file_size,s3_key AS url,replaced_at IS NULL AS is_current
+studyAttendanceRoutes.push({
+  method: 'GET',
+  pattern: `${BASE}/submissions/:submissionId/evidences/:evidenceId/url`,
+  summary: 'ATT-45 스터디 제출 증빙 URL',
+  handler: ({ db, params }) => {
+    const { saved } = reviewContext(db, params.submissionId, false);
+    const evidence = queryAll<{
+      evidence_id: number;
+      submission_id: number;
+      evidence_type: string;
+      content_type: string;
+      file_size: number;
+      url: string;
+      is_current: number;
+      created_at: string;
+    }>(
+      db,
+      `
+      SELECT id AS evidence_id,submission_id,evidence_type,content_type,file_size,s3_key AS url,replaced_at IS NULL AS is_current,created_at
       FROM submission_evidence WHERE id=? AND submission_id=?`,
-        [Number(params.evidenceId), saved.id],
-      )[0];
-      if (!evidence) throw new ApiError(404, 'EVIDENCE_NOT_FOUND', '증빙을 찾을 수 없습니다.');
-      return ok({
-        ...evidence,
-        is_current: !!evidence.is_current,
-        url_expires_at: new Date(Date.now() + 300_000).toISOString(),
-      });
-    },
+      [pathId(params.evidenceId), saved.id],
+    )[0];
+    if (!evidence) throw new ApiError(404, 'EVIDENCE_NOT_FOUND', '증빙을 찾을 수 없습니다.');
+    if (isEvidenceExpired(evidence.created_at))
+      throw new ApiError(410, 'EVIDENCE_EXPIRED', '보관 기간이 지나 파일을 볼 수 없습니다.');
+    return ok({
+      evidence_id: evidence.evidence_id,
+      submission_id: evidence.submission_id,
+      evidence_type: evidence.evidence_type,
+      content_type: evidence.content_type,
+      file_size: evidence.file_size,
+      url: evidence.url,
+      is_current: !!evidence.is_current,
+      url_expires_at: kstIso(Date.now() + EVIDENCE_URL_TTL_MS),
+    });
   },
-);
+});
 
 function submissionActor(snapshot: string | null): { admin_id: number; name: string } | null {
   return snapshot === null ? null : (JSON.parse(snapshot) as { admin_id: number; name: string });
