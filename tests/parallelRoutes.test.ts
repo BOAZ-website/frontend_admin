@@ -211,12 +211,101 @@ test('병행 부문 출결 여부는 본래 부문 출결과 따로 알린다', 
   assert.equal(toRosterEntry(patch(71, {})).hasParallelAttendance, false);
 });
 
-test('병행 출결 필드가 없는 응답은 기존 출결 판정을 쓴다', async () => {
+test('병행 출결 필드가 없는 응답은 has_attendance와 관계없이 잠그지 않는다', async () => {
   const { patch } = await setup();
   const item = patch(71, {});
   delete item.has_parallel_attendance;
-  assert.equal(toRosterEntry({ ...item, has_attendance: true }).hasParallelAttendance, true);
+  assert.equal(toRosterEntry({ ...item, has_attendance: true }).hasParallelAttendance, false);
   assert.equal(toRosterEntry({ ...item, has_attendance: false }).hasParallelAttendance, false);
+});
+
+/** 27 반기에 ADV 팀을 만들고 회원을 넣는다. attended면 그 팀에 출석 한 건을 남긴다. */
+function joinAdvTeam(
+  db: Awaited<ReturnType<typeof setup>>['db'],
+  memberId: number,
+  track: string,
+  attended: boolean,
+) {
+  const id = `adv_test_${memberId}_${track}`;
+  execute(
+    db,
+    `INSERT INTO teams (id, group_type, semester_cohort, track, team_name, study_name, period, created_at)
+     VALUES (?, 'ADV', 27, ?, ?, ?, '학기', '2026-12-01')`,
+    [id, track, id, id],
+  );
+  execute(db, 'INSERT INTO team_members (id, team_id, user_id) VALUES (?, ?, ?)', [
+    `${id}_m`,
+    id,
+    memberId,
+  ]);
+  if (!attended) return;
+  execute(db, "INSERT INTO attendance_sessions (team_id, week_id) VALUES (?, 'w1')", [id]);
+  execute(
+    db,
+    `INSERT INTO attendance_records (team_id, week_id, member_id, sub_type, status)
+     VALUES (?, 'w1', ?, '', 'present')`,
+    [id, `${id}_m`],
+  );
+}
+
+/** 병행 부문(엔지니어링)과 본래 부문 가운데 고른 출결을 unmarked로 바꾼다. */
+const unmark = (db: Awaited<ReturnType<typeof setup>>['db'], memberId: number, track?: string) =>
+  execute(
+    db,
+    `UPDATE attendance_records SET status = 'unmarked' WHERE member_id IN (
+       SELECT tm.id FROM team_members tm JOIN teams t ON t.id = tm.team_id
+        WHERE t.semester_cohort = 27 AND tm.user_id = ? AND t.track = COALESCE(?, t.track))`,
+    [memberId, track ?? null],
+  );
+
+test('ADV 회원도 병행 부문 팀의 출결만 병행 출결로 본다', async () => {
+  const { db, patch } = await setup();
+  unmark(db, 71);
+  execute(
+    db,
+    "UPDATE member_enrollment SET season_role = 'ADV' WHERE activity_season_id = 27 AND member_id = 71",
+  );
+  joinAdvTeam(db, 71, 'ANALYSIS', true);
+  assert.equal(patch(71, {}).has_parallel_attendance, false);
+  joinAdvTeam(db, 71, 'ENGINEERING', true);
+  assert.equal(patch(71, {}).has_parallel_attendance, true);
+});
+
+test('ATT-21 시작한 병행은 바꾸거나 지우지 못하고, 비고 수정과 포기 입력은 된다', async () => {
+  const { patch } = await setup();
+  for (const parallel_track of ['VISUALIZATION', null]) {
+    const error = apiError(() => patch(71, { parallel_track }));
+    assert.equal(error.status, 409);
+    assert.equal(error.code, 'ENROLLMENT_IN_USE');
+    assert.equal(patch(71, {}).parallel_track, 'ENGINEERING');
+  }
+  assert.equal(patch(71, { note: '비고' }).note, '비고');
+  assert.equal(patch(71, QUIT).parallel_quit_type, 'GIVE_UP');
+});
+
+test('ATT-21 병행 부문 출결이 unmarked뿐이면 병행을 바꿀 수 있다', async () => {
+  const { db, patch } = await setup();
+  unmark(db, 71, 'ENGINEERING');
+  assert.equal(patch(71, { parallel_track: 'VISUALIZATION' }).parallel_track, 'VISUALIZATION');
+});
+
+test('ATT-21 출결이 없어도 ADV 팀이 두 곳이면 병행을 바꿀 수 없다', async () => {
+  const { db, patch } = await setup();
+  unmark(db, 71);
+  joinAdvTeam(db, 71, 'ANALYSIS', false);
+  joinAdvTeam(db, 71, 'ENGINEERING', false);
+  assert.equal(apiError(() => patch(71, { parallel_track: null })).code, 'ENROLLMENT_IN_USE');
+});
+
+test('ATT-21 병행이 없던 회원의 신규 신청은 ADV 팀이 두 곳이어도 된다', async () => {
+  const { db, patch } = await setup();
+  execute(
+    db,
+    'UPDATE member_enrollment SET parallel_track = NULL WHERE activity_season_id = 27 AND member_id = 71',
+  );
+  joinAdvTeam(db, 71, 'ANALYSIS', false);
+  joinAdvTeam(db, 71, 'ENGINEERING', false);
+  assert.equal(patch(71, { parallel_track: 'ENGINEERING' }).parallel_track, 'ENGINEERING');
 });
 
 test('명단 수정으로도 병행 감점을 받은 회원을 다음 반기에 다시 병행시킬 수 없다', async () => {

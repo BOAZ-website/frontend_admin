@@ -419,7 +419,7 @@ export function enrollmentsOf(
                       JOIN team_members tm ON tm.id = r.member_id
                       JOIN teams t ON t.id = r.team_id
                      WHERE t.semester_cohort = e.activity_season_id AND tm.user_id = e.member_id
-                       AND t.group_type = 'BASE' AND t.track = e.parallel_track
+                       AND t.track = e.parallel_track
                        AND r.status <> 'unmarked') AS has_parallel_attendance,
             CASE WHEN e.parallel_track IS NULL THEN NULL
                  WHEN u.status = 'COMPLETED'

@@ -78,17 +78,19 @@ export function mergeRowDraft(
 /**
  * 병행 칸을 눌렀을 때 열 창. 출결이 시작된 병행은 바꾸거나 지우지 못하고 포기만 입력한다(ATT-21).
  * 그 전이거나 방금 고른(아직 저장하지 않은) 병행은 바꿀 수 있다.
- * ADV는 병행 출결을 따로 기록하지 않아 그 반기 출결 전체로 판정한다.
+ * 시작 판정은 BASE·ADV 모두 병행 부문 출결이 있거나 ADV 팀이 2곳 이상인지로 한다.
  */
 export function parallelActionOf(
   entry: Pick<
     RosterEntryDto,
-    'kind' | 'parallelTrack' | 'parallelQuit' | 'hasAttendance' | 'hasParallelAttendance'
+    'parallelTrack' | 'parallelQuit' | 'hasParallelAttendance' | 'groups'
   >,
   savedParallelTrack: RosterEntryDto['parallelTrack'],
 ): 'apply' | 'quit' {
   if (!entry.parallelTrack) return 'apply';
   if (entry.parallelQuit) return 'quit';
-  const hasStarted = entry.kind === 'ADV' ? entry.hasAttendance : entry.hasParallelAttendance;
+  const hasStarted =
+    entry.hasParallelAttendance ||
+    entry.groups.filter((group) => group.groupType === 'ADV').length >= 2;
   return savedParallelTrack === entry.parallelTrack && hasStarted ? 'quit' : 'apply';
 }

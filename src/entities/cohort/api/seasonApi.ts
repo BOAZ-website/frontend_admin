@@ -321,8 +321,8 @@ export const toRosterEntry = (item: Enrollment): RosterEntryDto => ({
   menmenJoined: item.menmen_joined,
   isParallelCompleted: item.is_parallel_completed,
   hasAttendance: item.has_attendance,
-  // 새 필드가 없는 응답은 기존 판정을 써서 잠금이 느슨해지지 않게 한다.
-  hasParallelAttendance: item.has_parallel_attendance ?? item.has_attendance,
+  // 필드가 없으면 화면에서 잠그지 않고 서버의 409에 맡긴다.
+  hasParallelAttendance: item.has_parallel_attendance ?? false,
   note: item.note,
   groups: item.groups.map((group) => ({
     groupId: String(group.group_id),

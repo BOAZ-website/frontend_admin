@@ -60,12 +60,22 @@ test('병행 포기는 저장된 값과 다를 때만 남기고, 병행 부문�
 test('병행 칸은 출결이 시작된 병행만 포기 창을 연다', () => {
   const action = (patch: Partial<RosterEntryDto>, saved = SAVED.parallelTrack) =>
     parallelActionOf({ ...SAVED, ...patch }, saved);
-  // BASE는 본래 부문 출결만으로 잠기지 않는다.
-  assert.equal(action({ hasAttendance: true }), 'apply');
-  assert.equal(action({ hasAttendance: true, hasParallelAttendance: true }), 'quit');
-  // ADV는 병행 출결을 따로 기록하지 않아 전체 출결로 판정한다.
-  assert.equal(action({ kind: 'ADV', hasAttendance: true }), 'quit');
-  assert.equal(action({ kind: 'ADV' }), 'apply');
+  // BASE·ADV 모두 본래 부문 출결만으로 잠기지 않는다.
+  for (const kind of ['BASE', 'ADV'] as const) {
+    assert.equal(action({ kind, hasAttendance: true }), 'apply');
+    assert.equal(action({ kind, hasAttendance: true, hasParallelAttendance: true }), 'quit');
+  }
+  // ADV 팀이 2곳 이상이면 출결이 없어도 잠근다. 스터디는 세지 않는다.
+  const group = (groupId: string, groupType: 'ADV' | 'STUDY') => ({
+    groupId,
+    name: groupId,
+    groupType,
+    studyKind: null,
+  });
+  const adv = (...groups: RosterEntryDto['groups']) => action({ kind: 'ADV', groups });
+  assert.equal(adv(group('a', 'ADV')), 'apply');
+  assert.equal(adv(group('a', 'ADV'), group('b', 'ADV')), 'quit');
+  assert.equal(adv(group('a', 'ADV'), group('1', 'STUDY')), 'apply');
   // 아직 저장하지 않은 부문, 병행이 없는 줄, 이미 포기한 줄
   assert.equal(action({ hasParallelAttendance: true }, 'VISUALIZATION'), 'apply');
   assert.equal(action({ parallelTrack: null, hasAttendance: true }, null), 'apply');

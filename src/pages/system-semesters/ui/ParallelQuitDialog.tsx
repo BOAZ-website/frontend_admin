@@ -18,7 +18,7 @@ const TYPE_OPTIONS: { value: ParallelQuitType; label: string }[] = [
   { value: 'GIVE_UP', label: '포기 (감점 -10점)' },
   { value: 'FORCE_MAJEURE', label: '불가항력 인정 (감점 없음)' },
 ];
-/** ADV는 병행 감점이 없어 감점 설명을 뺀다. */
+/** 임시 점수가 아직 ADV 병행 점수를 계산하지 않아, ADV에는 점수를 표시하지 않는다. */
 const ADV_TYPE_OPTIONS: typeof TYPE_OPTIONS = [
   { value: 'GIVE_UP', label: '포기' },
   { value: 'FORCE_MAJEURE', label: '불가항력 인정' },
