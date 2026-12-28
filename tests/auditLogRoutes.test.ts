@@ -5,12 +5,13 @@ import initSqlJs from 'sql.js';
 
 import type { AdminAccount } from '../src/entities/admin-account/model/types';
 import type { AuditActorOption, AuditLogPage } from '../src/entities/audit-log/model/dto';
+import { ECHO_ROUTE } from './echoRoute';
 import { studyGroupApi } from './groupApi';
 import { AUDIT_ACTIONS } from '../src/entities/audit-log/model/types';
 import { AUDIT_RULES, IGNORED_WRITES, recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { ApiError } from '../src/shared/api/apiError';
-import { createRouter, type MockRoute } from '../src/shared/api/mock/router';
+import { createRouter } from '../src/shared/api/mock/router';
 import { filesOfBody } from '../src/pages/system-audit/model/bodyFiles';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
@@ -238,11 +239,11 @@ test('수행자 선택지는 기록에 나온 계정이다', async () => {
 });
 
 test('HOST 계정이 한 기록도 수행자 선택지에 나오고 actorUserId로 찾는다', async () => {
-  const { db, call } = await setup();
+  const { call } = await setupEcho();
   // 시드의 HOST 계정(host_c, admin 101번, 계정 주인 45). 운영진 계정은 없다.
   const hostUserId = 45;
   call('POST', '/api/v1/auth/login', { username: 'host_c', password: 'boaz2026!c' });
-  patchMember(db, call, 71, { major: '통계학과' });
+  call('PATCH', '/api/v1/test/echo', { major: '통계학과' });
   call('PUT', '/api/v1/mock/admin-session', { accountId: 1 });
 
   const actors = call<AuditActorOption[]>('GET', '/api/v1/admin/audit-logs/actors');
@@ -486,27 +487,15 @@ test('배열 본문(행사 참가자 명단)은 명단을 복제하지 않고 �
   for (const attendee of attendees) assert.ok(!text.includes(String(attendee.name)));
 });
 
-/**
- * 아무 키나 받는 시험용 쓰기 경로. 명세 API는 모르는 키를 400으로 막아(MEM-03 등) 가리기 규칙을 볼 수 없어서,
- * 기록 남기기(recordWrite)만 실제 앱과 같게 거친다.
- */
-const ECHO_ROUTE: MockRoute = {
-  method: 'PATCH',
-  pattern: '/api/v1/test/echo',
-  summary: '시험용: 받은 본문을 그대로 기록',
-  audit: { action: 'MEMBER_UPDATE', targetType: 'USER', targets: () => ['71'] },
-  handler: () => ({ status: 200, data: null }),
-};
-
 async function setupEcho() {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schema, seed);
   const router = createRouter([...MOCK_ROUTES, ECHO_ROUTE], { aroundWrite: recordWrite });
-  const call = <T>(method: 'GET' | 'PATCH' | 'PUT', path: string, body?: unknown) =>
+  const call = <T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT', path: string, body?: unknown) =>
     router.dispatch(db, method, path, body) as T;
   call('PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   const latest = () => call<AuditLogPage>('GET', '/api/v1/admin/audit-logs?size=1').items[0];
-  return { call, latest };
+  return { db, call, latest };
 }
 
 test('객체 본문 안의 배열·객체에 든 이름·연락처도 (비공개)로 가린다', async () => {
