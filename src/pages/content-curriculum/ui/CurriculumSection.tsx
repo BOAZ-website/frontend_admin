@@ -318,9 +318,9 @@ export function CurriculumSection() {
                       ) : (
                         <p
                           // 입력칸과 같은 높이·테두리 자리·여백을 둬서 수정을 눌러도 줄 높이와 글자 위치가 그대로다.
-                          className={`flex min-h-10 min-w-0 flex-1 items-center rounded-sm border border-transparent px-3 text-sm break-words ${title ? 'text-slate-900' : 'text-slate-400'}`}
+                          className={`flex min-h-10 min-w-0 flex-1 items-center rounded-sm border border-transparent px-3 text-sm break-words ${title ? 'text-slate-900' : 'text-slate-500'}`}
                         >
-                          {title || <span className="text-xs">–</span>}
+                          {title || <span className="text-xs">내용 없음</span>}
                         </p>
                       )}
                     </div>
