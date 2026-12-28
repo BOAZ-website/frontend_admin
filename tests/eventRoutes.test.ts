@@ -186,3 +186,13 @@ test('참가자 부분 저장은 바꿀 수 없는 칸·잘못된 값·없는 �
     404,
   );
 });
+
+test('참가자의 회원 id(userId)가 양의 정수가 아니면 명단 저장과 추가를 400으로 거절한다', async () => {
+  const { db, router } = await setup();
+  const path = '/api/v1/events/evt_ex_newcomer/attendees';
+  for (const userId of ['1', 0, -1, 1.5]) {
+    const attendee = { id: 'att_bad', name: '외부인', userId };
+    assert.throws(() => router.dispatch(db, 'PUT', path, [attendee]), { status: 400 });
+    assert.throws(() => router.dispatch(db, 'POST', path, attendee), { status: 400 });
+  }
+});

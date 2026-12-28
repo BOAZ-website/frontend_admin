@@ -20,14 +20,14 @@ CREATE TABLE recruitment (
 CREATE TABLE application_question (
   id             INTEGER PRIMARY KEY,
   recruitment_id INTEGER NOT NULL REFERENCES recruitment(id),
-  label          TEXT    NOT NULL,                       -- 표기명(예: '공통1'). 같은 공고 안에서 겹칠 수 없다
+  label          TEXT    NOT NULL,                       -- 표기명(예: '공통1'). 같은 공고 안에서 겹치지 않게 임시 API가 검사한다(UNIQUE 없음)
   category       TEXT    NOT NULL CHECK (category IN ('COMMON', 'ANALYSIS', 'VISUALIZATION', 'ENGINEERING')),
   type           TEXT    NOT NULL CHECK (type IN ('TEXT', 'TABLE')),
   content        TEXT    NOT NULL,                       -- 지원자에게 보이는 질문
   description    TEXT,                                   -- 상세 설명
   limit_length   INTEGER CHECK (limit_length > 0),       -- 글자 수 제한(TEXT)
   metadata       TEXT,                                   -- 표 정의(TABLE, JSON): multiple·columns·rows
-  order_num      INTEGER NOT NULL CHECK (order_num > 0), -- 같은 공고·같은 분류 안에서 겹칠 수 없다
+  order_num      INTEGER NOT NULL CHECK (order_num > 0), -- 같은 공고·같은 분류 안에서 겹치지 않게 임시 API가 검사한다(UNIQUE 없음)
   is_required    INTEGER NOT NULL CHECK (is_required IN (0, 1)),
   created_at     TEXT    NOT NULL DEFAULT (datetime('now')),
   updated_at     TEXT    NOT NULL DEFAULT (datetime('now'))

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { fetchMyAccount } from '@/entities/admin-account/api/adminAccountApi';
 import * as applicantApi from '@/entities/recruitment/api/applicantApi';
@@ -108,6 +108,10 @@ async function promoteUsers(request: PromoteUsersRequest): Promise<PromoteUsersR
 export function useEvaluationData(): EvaluationDataState {
   const [applicants, setApplicants] = useState<ApplicantEvaluationDto[]>([]);
   const me = useLoaded('me', loadMyAccount);
+  // 내 계정을 모르면 평가 목록에서 내 평가를 구분하지 못할 뿐이라 화면은 그대로 둔다.
+  useEffect(() => {
+    if (me.error) console.error('내 계정을 읽지 못해 내 평가를 구분하지 못합니다:', me.error);
+  }, [me.error]);
   const loadSeq = useRef(0);
 
   const fetchApplicants = useCallback(async (): Promise<ApplicantEvaluationDto[]> => {
@@ -125,7 +129,10 @@ export function useEvaluationData(): EvaluationDataState {
     throwScenarioError(mockScenario(), 'save');
     await applicantApi.saveMyEvaluation(applicant.id, input);
     // 저장은 끝났으므로 집계를 다시 읽지 못해도 저장 실패로 알리지 않는다. 목록을 다시 열면 새로 읽는다.
-    const reloaded = await fetchApplicants().catch(() => []);
+    const reloaded = await fetchApplicants().catch((error: unknown): ApplicantEvaluationDto[] => {
+      console.error('평가는 저장했지만 지원자 목록을 다시 읽지 못했습니다:', error);
+      return [];
+    });
     return (
       reloaded.find((item) => item.id === applicant.id) ?? {
         ...applicant,

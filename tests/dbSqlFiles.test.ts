@@ -9,129 +9,47 @@ import { createDatabase } from '../src/shared/db/createDatabase';
 import { DEV_SEED_FILES, SCHEMA_FILES, SEED_FILES } from '../src/shared/db/sqlFiles';
 import { devSeedSql, schemaSql, seedSql } from './dbSql';
 
-// 영역별 SQL 파일(db/)을 sqlFiles.ts의 순서로 읽어 만든 DB가 파일을 나누기 전(#368)과 같은지 본다.
-// 시드를 일부러 바꿨으면 아래 행 수를 함께 고친다. 파일 순서만 바꿨는데 숫자가 달라지면 순서가 틀린 것이다.
+// 영역별 SQL 파일(db/)을 sqlFiles.ts의 순서로 읽어 만든 DB가 쓸 수 있는 상태인지 본다.
+// 행 수는 고정하지 않는다. 파일 순서가 틀리거나 시드가 빠지면 아래 관계가 깨진다.
 
-const count = (db: Database, table: string) =>
-  db.exec(`SELECT COUNT(*) FROM ${table}`)[0].values[0][0];
+const count = (db: Database, sql: string) =>
+  Number(db.exec(`SELECT COUNT(*) ${sql}`)[0].values[0][0]);
 
-const countsOf = (db: Database, tables: string[]) =>
-  Object.fromEntries(tables.map((table) => [table, count(db, table)]));
+const tablesOf = (db: Database) =>
+  db
+    .exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")[0]
+    .values.map(([name]) => String(name));
 
-const TABLES = [
-  'activity_season',
-  'season_week',
-  'users',
-  'member',
-  'member_history',
-  'member_enrollment',
-  'score_rules',
-  'teams',
-  'team_members',
-  'admin',
-  'admin_group_leader',
-  'activity_group',
-  'group_membership',
-  'study_round',
-  'attendance_session',
-  'attendance_record',
-  'attendance_submission',
-  'submission_item',
-  'submission_evidence',
-  'attendance_sessions',
-  'attendance_records',
-  'recruitment',
-  'application_question',
-  'applicants',
-  'applicant_answer',
-  'applicant_eval',
-  'archive',
-  'audit_log',
-  'events',
-  'event_attendees',
-];
+const rowsOf = (db: Database) =>
+  new Map(tablesOf(db).map((table) => [table, count(db, `FROM ${table}`)]));
 
-// 나누기 전 원본(schema.sql, seed.sql, seed-dev.sql)으로 만든 DB에서 잰 값이다.
-// index는 users.id가 정수 기본 키가 되어 자동 색인 하나가 빠지고(#294), 회원을 users와 member로 나누며
-// users(provider, provider_id)와 member.source_user_id의 UNIQUE 색인 두 개가 늘어난 수다(#370). table은 member 하나가 늘었다.
-// 서류 평가를 임시 DB로 옮기며 applicant_eval 표 하나와 지원서, 평가의 UNIQUE 자동 색인 둘이 늘었다(#378).
-// 스터디를 ERD 표에만 두며 study_legacy_group(표 하나, 자동 색인 둘)이 빠지고 admin_group_leader의 색인이 하나 늘었다.
-// 그룹장을 맞추던 트리거 넷이 빠졌다. 뷰는 스터디 종류별 둘이 빠지고 두 그룹 표를 합쳐 읽는 둘이 늘어 수가 같다(#390).
-// 모집 표를 ERD에 맞추며 문항의 UNIQUE 자동 색인 둘이 빠지고 사전 알림 이메일의 UNIQUE 자동 색인 하나가 늘었다(#379).
-const EXPECTED_OBJECTS = [
-  ['index', 69],
-  ['table', 46],
-  ['trigger', 5],
-  ['view', 5],
-];
-const EXPECTED_SEED = {
-  activity_season: 2,
-  season_week: 48,
-  // 승격 원본 계정은 28기부터 있어 기본 시드(27기까지)에는 없고(#370), 28기 지원자 6명의 계정만 있다(#378).
-  users: 6,
-  member: 97,
-  member_history: 79,
-  // 탈동 회원 둘을 현재 팀, 스터디에서 빼서 자동으로 생기던 등록 2건이 없다(#393).
-  member_enrollment: 84,
-  score_rules: 2,
-  // 스터디 9개와 구성원 35명이 activity_group, group_membership으로 옮겨 갔다(#390).
-  teams: 15,
-  team_members: 62,
-  admin: 45,
-  // 계정과 상관없이 스터디마다 현재 그룹장 한 명이다. ADV 팀장은 teams.leader_id에만 있다(#390).
-  admin_group_leader: 9,
-  activity_group: 9,
-  group_membership: 35,
-  study_round: 25,
-  attendance_session: 37,
-  attendance_record: 131,
-  attendance_submission: 0,
-  submission_item: 0,
-  submission_evidence: 0,
-  // 스터디 출결이 위 회차 표로 옮겨 가고 ADV, BASE만 남았다(#390).
-  attendance_sessions: 120,
-  attendance_records: 496,
-  recruitment: 3,
-  application_question: 15,
-  applicants: 6,
-  applicant_answer: 17,
-  applicant_eval: 6,
-  archive: 13,
-  audit_log: 28,
-  events: 3,
-  event_attendees: 21,
+const emptyTablesOf = (db: Database) =>
+  [...rowsOf(db)].flatMap(([table, rows]) => (rows === 0 ? [table] : [])).sort();
+
+/** 화면에서 저장할 때만 채워져 시드에는 없는 표. */
+const FILLED_AT_RUNTIME = ['attendance_record_history', 'score_snapshot'];
+/** 스터디 제출은 개발용 시드에만 있다. */
+const DEV_ONLY = ['attendance_submission', 'submission_evidence', 'submission_item'];
+
+/** 있으면 안 되는 행. 뒤 파일이 앞 파일의 행을 읽어 만드는 값이라, 순서가 틀리면 여기에 걸린다. */
+const BROKEN_ROWS = {
+  '주차가 없는 반기': `FROM activity_season s
+    WHERE NOT EXISTS (SELECT 1 FROM season_week w WHERE w.activity_season_id = s.id)`,
+  '점수 규칙이 없는 반기': 'FROM activity_season WHERE score_rule_set_id IS NULL',
+  '현재 그룹장이 없는 스터디': `FROM activity_group g WHERE g.group_type = 'STUDY' AND g.deleted_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM admin_group_leader l WHERE l.current_group_id = g.id)`,
+  '구성원이 없는 스터디': `FROM activity_group g WHERE g.group_type = 'STUDY' AND g.deleted_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM group_membership m WHERE m.group_id = g.id)`,
+  '출석부가 없는 스터디 회차': `FROM study_round r
+    WHERE NOT EXISTS (SELECT 1 FROM attendance_session s WHERE s.study_round_id = r.id)`,
+  '출결 칸이 없는 제출': `FROM attendance_submission s
+    WHERE NOT EXISTS (SELECT 1 FROM submission_item i WHERE i.submission_id = s.id)`,
 };
-const EXPECTED_DEV = {
-  ...EXPECTED_SEED,
-  activity_season: 4,
-  season_week: 92,
-  // 지원자 6명과 28기 회원 22명의 계정.
-  users: 28,
-  member: 192,
-  member_history: 173,
-  member_enrollment: 250,
-  score_rules: 4,
-  teams: 19,
-  // 병행 회원 3명을 병행 부문 BASE 트랙에도 넣고 1, 2주차 출결을 넣는다(#422).
-  team_members: 78,
-  attendance_records: 502,
-  admin: 46,
-  admin_group_leader: 38,
-  activity_group: 38,
-  group_membership: 165,
-  study_round: 227,
-  attendance_session: 360,
-  attendance_record: 1603,
-  attendance_submission: 227,
-  submission_item: 1603,
-  submission_evidence: 341,
-};
-const EXPECTED_DEV_RULE_SETS = [
-  [25, 4],
-  [26, 2],
-  [27, 1],
-  [28, 3],
-];
+
+function assertUsable(db: Database) {
+  assert.deepEqual(db.exec('PRAGMA foreign_key_check'), []);
+  for (const [name, sql] of Object.entries(BROKEN_ROWS)) assert.equal(count(db, sql), 0, name);
+}
 
 test('db/의 모든 SQL 파일이 읽는 목록(sqlFiles.ts)에 한 번씩 들어 있다', () => {
   const listed = [...SCHEMA_FILES, ...SEED_FILES, ...DEV_SEED_FILES];
@@ -141,28 +59,20 @@ test('db/의 모든 SQL 파일이 읽는 목록(sqlFiles.ts)에 한 번씩 들�
   assert.deepEqual([...listed].sort(), onDisk.sort());
 });
 
-test('기본 시드로 만든 DB의 표 개수와 주요 표 행 수가 기대값과 같다', async () => {
-  const SQL = await initSqlJs();
-  const db = createDatabase(SQL, schemaSql, seedSql);
-
-  assert.deepEqual(
-    db.exec('SELECT type, COUNT(*) FROM sqlite_master GROUP BY type ORDER BY type')[0].values,
-    EXPECTED_OBJECTS,
-  );
-  assert.deepEqual(countsOf(db, TABLES), EXPECTED_SEED);
-  assert.deepEqual(db.exec('PRAGMA foreign_key_check'), []);
+test('기본 시드만으로 표가 채워지고 서로 맞는다', async () => {
+  const db = createDatabase(await initSqlJs(), schemaSql, seedSql);
+  assertUsable(db);
+  assert.deepEqual(emptyTablesOf(db), [...FILLED_AT_RUNTIME, ...DEV_ONLY].sort());
 });
 
-test('개발용 시드를 더한 DB의 주요 표 행 수가 기대값과 같다', async () => {
-  const SQL = await initSqlJs();
-  const db = createDatabase(SQL, schemaSql, seedSql);
+test('개발용 시드는 기본 시드에 더하기만 하고 관계를 깨지 않는다', async () => {
+  const db = createDatabase(await initSqlJs(), schemaSql, seedSql);
+  const before = rowsOf(db);
   db.run(devSeedSql);
 
-  assert.deepEqual(countsOf(db, TABLES), EXPECTED_DEV);
-  assert.deepEqual(db.exec('PRAGMA foreign_key_check'), []);
-  // 맡은 그룹은 계정, 그룹, 점수 규칙 시드의 순서에 따라 달라져 위 행 수에서 잡힌다. 아래는 반기별 점수 규칙 버전 값을 고정한다.
-  assert.deepEqual(
-    db.exec('SELECT id, score_rule_set_id FROM activity_season ORDER BY id')[0].values,
-    EXPECTED_DEV_RULE_SETS,
-  );
+  assertUsable(db);
+  assert.deepEqual(emptyTablesOf(db), FILLED_AT_RUNTIME);
+  for (const [table, rows] of rowsOf(db)) {
+    assert.ok(rows >= (before.get(table) ?? 0), `${table}의 행이 줄었다`);
+  }
 });

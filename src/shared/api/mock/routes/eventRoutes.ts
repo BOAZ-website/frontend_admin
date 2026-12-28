@@ -20,7 +20,7 @@ import { execute, queryAll } from '@/shared/db/createDatabase';
 
 import { notFound, resolveSemester } from '../queries';
 import { ApiError, type MockRoute } from '../router';
-import { optionalString, readBody, requiredString } from '../validate';
+import { optionalNumber, optionalString, readBody, requiredString } from '../validate';
 import { withoutKeys } from '@/shared/lib/object';
 
 function semesterEventIds(db: Database, semesterLabel?: string | null): Set<string> {
@@ -250,6 +250,7 @@ export const eventRoutes: MockRoute[] = [
         const attendee = readBody(item);
         requiredString(attendee, 'id');
         requiredString(attendee, 'name');
+        optionalNumber(attendee, 'userId');
         return { ...(attendee as unknown as AttendeeRecord), eventId: params.eventId };
       });
       const { attendees } = loadEventState(db);
@@ -273,6 +274,7 @@ export const eventRoutes: MockRoute[] = [
       const input = readBody(body);
       requiredString(input, 'id');
       requiredString(input, 'name');
+      optionalNumber(input, 'userId');
       const created = { ...(input as unknown as AttendeeRecord), eventId: params.eventId };
       const { attendees } = loadEventState(db);
       if (attendees.some((attendee) => attendee.id === created.id)) {
