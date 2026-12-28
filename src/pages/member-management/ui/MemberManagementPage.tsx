@@ -504,8 +504,9 @@ export function MemberManagementPage() {
         window.alert(blockMessage);
         return;
       }
-      const message = `${shownName}님을 ${label}(으)로 바꿀까요?
-활동 상태만 ${label}(으)로 바뀌고, 출결 기록과 팀 소속은 그대로 남습니다.`;
+      // 여기 오는 상태는 탈동과 제명뿐이라(isRemovalStatus) 조사는 '으로'다.
+      const message = `${shownName}님을 ${label}으로 바꿀까요?
+활동 상태만 ${label}으로 바뀌고, 출결 기록과 팀 소속은 그대로 남습니다.`;
       if (!window.confirm(message)) return;
     }
     const request: ClubMemberForm = {

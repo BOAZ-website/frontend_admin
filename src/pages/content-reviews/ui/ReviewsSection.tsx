@@ -267,7 +267,8 @@ export function ReviewsSection() {
         ))}
       </div>
 
-      <Pagination page={page} totalPages={totalPages} onChange={setPage} />
+      {/* 불러오는 중이거나 읽지 못하면 목록이 비어 있어 쪽 넘김을 보이지 않는다. */}
+      {reviews.length > 0 && <Pagination page={page} totalPages={totalPages} onChange={setPage} />}
 
       {/* ─── Modal: Edit / Add Review ─── */}
       {editingReview && (
