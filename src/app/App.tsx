@@ -72,6 +72,8 @@ import {
 } from './sessionRestore';
 import type { Track } from '@/entities/track/model/track';
 
+import { currentHash } from './legacyPage';
+
 const NO_TEAMS: StudyTeamInfo[] = [];
 const NO_SEMESTERS: SemesterDto[] = [];
 const NO_TRACKS: Track[] = [];
@@ -106,34 +108,25 @@ const trackOfEvaluationPage = (page: ActivePage): TrackType | undefined =>
  */
 const pageOfHash = (): string => window.location.hash.replace(/^#/, '').split('/')[0];
 
-function getInitialActivePage(): ActivePage {
-  try {
-    const hash = pageOfHash();
-    // 권한 설정 화면은 권한 관리 화면의 권한 편집 창으로 합쳤다. 예전 주소는 같은 사람을 연 채 권한 관리로 옮긴다.
-    if (hash === 'system-permissions') {
-      window.history.replaceState(
-        null,
-        '',
-        window.location.hash.replace(/^#system-permissions/, '#system-accounts'),
-      );
-      return 'system-accounts';
+/** 주소가 가리키는 화면. 예전 이름이면 주소도 지금 이름으로 고친다. 없는 화면이면 null이다. */
+function pageFromHash(): ActivePage | null {
+  const hash = `#${currentHash(window.location.hash)}`;
+  if (window.location.hash && window.location.hash !== hash) {
+    try {
+      window.history.replaceState(null, '', hash);
+    } catch {
+      // 주소 표시줄을 못 바꿔도 화면 전환에는 영향이 없다.
     }
-    if (isActivePage(hash)) return hash;
-    const saved = readStorage('boaz_active_page');
-    // 아카이빙 화면은 프로젝트·기술블로그·활동사진 메뉴로 나눴다. 예전 주소나 마지막으로 연 화면이면 프로젝트로 연다.
-    if (hash === 'content-archive' || (!hash && saved === 'content-archive')) {
-      return 'content-archive-project';
-    }
-    // 부문 구분 없던 서류 평가 화면(evaluation-evals 등)은 부문별 메뉴로 나눴다. 예전 주소나 마지막으로 연 화면이면 첫 부문(분석)으로 연다.
-    const isOldEvaluationPage = (page: string | null) =>
-      page === 'evaluation-group' || page === 'evaluation-my' || page === 'evaluation-evals';
-    if (isOldEvaluationPage(hash) || isOldEvaluationPage(saved)) {
-      return 'evaluation-analysis';
-    }
-    if (saved && isActivePage(saved)) return saved;
-  } catch {
-    // ignore
   }
+  const [page] = hash.slice(1).split('/');
+  return isActivePage(page) ? page : null;
+}
+
+function getInitialActivePage(): ActivePage {
+  const page = pageFromHash();
+  if (page) return page;
+  const saved = currentHash(readStorage('boaz_active_page') ?? '');
+  if (isActivePage(saved)) return saved;
   return 'recruiting-posts';
 }
 
@@ -175,8 +168,8 @@ export default function App() {
 
   useEffect(() => {
     const handleHashChange = () => {
-      const hash = pageOfHash();
-      if (isActivePage(hash)) setActivePage(hash);
+      const page = pageFromHash();
+      if (page) setActivePage(page);
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
