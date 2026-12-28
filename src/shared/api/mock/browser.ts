@@ -5,11 +5,13 @@ import { holdMockRequests, setMockApiRestart } from '@/shared/api/client';
 import { getDatabase } from '@/shared/db/database';
 
 import { mockRequest } from './mockTransport';
-import { handleMockRequest } from './requestHandler';
+import { handleMockRequest, waitForController } from './requestHandler';
 
 /** 임시 API가 이 탭의 요청을 받고 있는지 묻는 주소. 임시 API만 204로 답한다. */
 const PING_PATH = '/api/v1/__mock-ping';
 const PING_TIMEOUT_MS = 2000;
+/** 시작한 서비스 워커가 이 탭을 맡기를 기다리는 시간. */
+const CONTROL_TIMEOUT_MS = 1000;
 
 const worker = setupWorker(
   http.get(PING_PATH, () => new HttpResponse(null, { status: 204 })),
@@ -92,6 +94,12 @@ export async function startMockApi() {
   await getDatabase();
   const registration = await worker.start(START_OPTIONS);
   mswWorker = registration?.active ?? null;
+  // 워커에 연결되지 않은 탭은 요청이 모두 개발 서버로 가므로, 화면을 그리기 전에 안내하고 시작을 멈춘다.
+  if (!(await waitForController(navigator.serviceWorker, CONTROL_TIMEOUT_MS))) {
+    const message = '이 탭이 임시 API에 연결되지 않았습니다. 페이지를 새로고침해 주세요.';
+    window.alert(`${message}\n(강력 새로고침이 아닌 일반 새로고침)`);
+    throw new Error(message);
+  }
   // 탭이 뒤에 있는 동안 브라우저가 서비스 워커를 껐다 켜면 워커가 이 탭을 잊어 요청을 개발 서버로 넘긴다.
   // 탭이 다시 보일 때 확인하고, 잊었을 때만 다시 맡긴다. 확인하는 동안 앱의 새 요청은 기다리게 한다.
   // 그래도 샌 요청은 client.ts가 이 함수로 다시 맡긴 뒤 한 번 더 보낸다.
