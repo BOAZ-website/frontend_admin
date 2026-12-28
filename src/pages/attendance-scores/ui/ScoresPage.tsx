@@ -17,6 +17,8 @@ import type {
   SeasonScoreUnit,
 } from '@/entities/attendance/model/seasonScoreDto';
 import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
+import { toLoadFailure, type LoadFailure } from '@/shared/lib/formatApiError';
+import { InlineLoadFailure } from '@/shared/ui/status/InlineLoadFailure';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { Tooltip } from '@/shared/ui/Tooltip';
@@ -134,19 +136,23 @@ export function ScoresPage({
     true,
   );
 
+  // 학기 탭은 반기 전체 점수까지 있어야 총점이 맞는다. 하나라도 없으면 일부만 더한 값 대신 `-`를 보인다.
+  const sheetScores = period === 'FINAL' && !seasonScores.data ? null : scores.data;
+  const failedReads = [overview, scores, seasonScores].filter((read) => read.error);
+
   const weeks = useMemo(() => scoreWeeks(overview.data, period), [overview.data, period]);
   const records = useMemo(
     () =>
       scoreRecords(
         overview.data,
-        scores.data,
+        sheetScores,
         seasonScores.data,
         weeks,
         searchQuery,
         termFilter,
         trackFilter,
       ),
-    [overview.data, scores.data, seasonScores.data, weeks, searchQuery, termFilter, trackFilter],
+    [overview.data, sheetScores, seasonScores.data, weeks, searchQuery, termFilter, trackFilter],
   );
 
   const handleDownloadCsv = () => {
@@ -257,7 +263,8 @@ export function ScoresPage({
         period={period}
         weeks={weeks}
         records={records}
-        error={overview.error ?? scores.error}
+        failure={toLoadFailure(failedReads[0]?.error)}
+        onRetry={() => failedReads.forEach((read) => read.reload())}
         isLoading={!overview.data && overview.isLoading}
         hasSheet={overview.data !== null}
       />
@@ -379,14 +386,16 @@ function ScoreTable({
   period,
   weeks,
   records,
-  error,
+  failure,
+  onRetry,
   isLoading,
   hasSheet,
 }: {
   period: ScorePeriod;
   weeks: readonly OverviewColumn[];
   records: readonly MemberFullRecord[];
-  error: Error | null;
+  failure: LoadFailure | null;
+  onRetry: () => void;
   isLoading: boolean;
   hasSheet: boolean;
 }) {
@@ -443,12 +452,20 @@ function ScoreTable({
       >
         {/* 표를 화면 높이에 맞춰 가로 막대가 늘 화면 안에 보이게 하고, 머리 줄은 위에 고정한다. */}
         <ScrollTableBox className="h-full">
-          {(error || isLoading) && (
-            <div role="status" className="px-5 py-3 text-sm text-slate-500">
-              {error
-                ? `점수표를 불러오지 못했습니다. (${error.message})`
-                : '점수표를 불러오는 중입니다.'}
+          {failure ? (
+            <div className="px-3 py-3">
+              <InlineLoadFailure
+                failure={failure}
+                title="점수표를 불러오지 못했습니다."
+                onRetry={onRetry}
+              />
             </div>
+          ) : (
+            isLoading && (
+              <div role="status" className="px-5 py-3 text-sm text-slate-500">
+                점수표를 불러오는 중입니다.
+              </div>
+            )
           )}
           {hasSheet && (
             <table
