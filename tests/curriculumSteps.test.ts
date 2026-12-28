@@ -114,4 +114,6 @@ test('isAlreadySaved does not skip the request while a different one is unresolv
   assert.equal(isAlreadySaved(latest, [week(1, 'a')], [{ id: 1, steps: [week(1, 'b')] }]), false);
   assert.equal(isAlreadySaved(null, [], []), true);
   assert.equal(isAlreadySaved(null, [], [{ id: 1, steps: [week(1, 'b')] }]), true);
+  // 결과를 모르는 등록은 늦게 반영될 수 있어, 지울 것이 없어도 끝난 것으로 보지 않는다.
+  assert.equal(isAlreadySaved(null, [], [{ id: null, steps: [week(1, 'b')] }]), false);
 });

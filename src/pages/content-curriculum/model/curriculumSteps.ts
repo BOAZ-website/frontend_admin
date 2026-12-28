@@ -104,7 +104,11 @@ export function isAlreadySaved(
 ): boolean {
   return (
     isSameSteps(latest?.curriculum_steps ?? [], steps) &&
-    // 지울 커리큘럼이 없으면 다시 보낼 요청도 없다.
-    (latest === null || unknown.every((sent) => isSameSteps(sent.steps, steps)))
+    unknown.every(
+      (sent) =>
+        isSameSteps(sent.steps, steps) ||
+        // 이미 지워진 커리큘럼을 고치는 요청은 늦게 처리돼도 반영되지 않는다. 등록은 뒤늦게 반영될 수 있다.
+        (latest === null && sent.id !== null),
+    )
   );
 }

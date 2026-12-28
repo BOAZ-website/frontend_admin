@@ -238,6 +238,11 @@ export function CurriculumSection() {
       } else if (latest) {
         await deleteCurriculum(latest.id);
         finish(null, message);
+      } else {
+        // 앞서 보낸 등록의 결과를 몰라 지울 대상이 아직 없다. 성공으로 알리지 않고 편집을 둔다.
+        window.alert(
+          '앞서 보낸 등록이 반영됐는지 알 수 없습니다. 늦게 반영될 수 있으니 잠시 뒤 다시 저장해 주세요.',
+        );
       }
     } catch (error) {
       if (isResultUnknownError(error)) {
