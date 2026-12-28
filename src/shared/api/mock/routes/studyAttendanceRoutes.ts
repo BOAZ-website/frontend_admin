@@ -779,6 +779,14 @@ studyAttendanceRoutes.push(
           ? weeks.find((w) => w.start_date <= today && today <= w.end_date)
           : undefined;
       const submission = submissionOf(db, group.id, roundNo);
+      const pendingHeldOn =
+        submission?.status === 'PENDING'
+          ? queryAll<{ held_on: string | null }>(
+              db,
+              'SELECT held_on FROM submission_item WHERE submission_id = ? LIMIT 1',
+              [submission.submission_id],
+            )[0]?.held_on
+          : null;
       const blocked_reason =
         group.season_status !== 'ACTIVE'
           ? 'SEASON_NOT_ACTIVE'
@@ -808,8 +816,11 @@ studyAttendanceRoutes.push(
               period_week_no: weeks.indexOf(week) + 1,
             }
           : null,
+        // 정정 제출이 검토를 기다리면 그 진행일을 채운다. 승인된 진행일을 채우면 다시 낼 때 예전 날짜로 돌아간다.
         suggested_held_on:
-          current.held_on ?? (week && group.study_kind === 'GENERAL' ? today : null),
+          pendingHeldOn ??
+          current.held_on ??
+          (week && group.study_kind === 'GENERAL' ? today : null),
         display_status: current.display_status,
         is_closed: current.is_closed,
         can_submit: blocked_reason === null && (group.study_kind !== 'MENMEN' || !!week),
