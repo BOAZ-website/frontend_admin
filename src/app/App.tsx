@@ -442,8 +442,12 @@ export default function App() {
   /** 로그인이 끝났다고 이미 물어본 세션. */
   const askedSessionRef = useRef<AuthSession | null>(null);
 
+  /** 로그아웃 요청을 기다리는 중인지. 겹쳐 누른 요청이 늦게 끝나 다시 로그인한 세션을 닫지 않게 한다. */
+  const isLoggingOutRef = useRef(false);
+
   async function handleLogout() {
-    if (!window.confirm('로그아웃할까요?')) return;
+    if (isLoggingOutRef.current || !window.confirm('로그아웃할까요?')) return;
+    isLoggingOutRef.current = true;
     try {
       await logout();
     } catch (error) {
@@ -452,6 +456,8 @@ export default function App() {
         `로그아웃을 마치지 못했습니다. 잠시 후 다시 시도해 주세요.\n\n오류: ${errorCodeLine(error) ?? '알 수 없음'}`,
       );
       return;
+    } finally {
+      isLoggingOutRef.current = false;
     }
     closeSignedOutSession();
   }
@@ -473,7 +479,9 @@ export default function App() {
     } catch {
       // 주소를 바꾸지 못해도 세션은 종료된다.
     }
-    clearLoginState();
+    // 다른 탭에서 다른 계정으로 로그인했으면 그 계정의 기록은 지우지 않는다.
+    const saved = parseLoginRecord(readStorage(LOGIN_RECORD_KEY));
+    clearLoginState(saved && saved.username !== session?.username ? null : undefined);
     closeSession();
   }
 
