@@ -436,7 +436,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 읽지 못함 | `-` | `text-slate-500` normal |
 
 - 점수 글자는 14px 고정폭(`font-mono`). 단위 `점`은 칸에 따라 붙임
-- 횟수(`CountValue.tsx`): 1 이상은 `#4b4d52` semibold, 0과 읽지 못함(`-`)은 `text-slate-500` normal
+- 횟수(`CountValue.tsx`): 1 이상은 `#4b4d52` normal, 0과 읽지 못함(`-`)은 `text-slate-500` normal
 - 상태 버튼 색: `ATTEND_STATUS_STYLES`(`attendStatusButtonClass.ts`)
 - 삭제 메뉴 항목(팀 삭제, 행사 삭제): `text-rose-600`, 마우스 올림 `bg-rose-50`(`MENU_DANGER`, `src/shared/ui/systemStyles.ts`)
 - 스터디 점수 머리글 안내(`STUDY_TEAM_SCORE_NOTE`, 두 줄): 멘멘 `친바 + 스터디 점수` / `+ 미이수 감점 + 팀장 가점`, 일반 `스터디 점수 + 미이수 감점` / `+ 팀장 가점`
