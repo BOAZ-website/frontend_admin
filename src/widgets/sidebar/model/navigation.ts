@@ -35,6 +35,7 @@ const SIDEBAR_NAV = [
         pages: [
           { id: 'recruiting-posts', label: '모집 공고' },
           { id: 'recruiting-questions', label: '지원서 문항' },
+          { id: 'recruiting-preview', label: '지원서 미리보기' },
         ],
       },
       {
