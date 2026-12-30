@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 
 import {
@@ -6,12 +6,17 @@ import {
   fetchCurriculum,
   saveCurriculumSteps,
 } from '@/entities/curriculum/api/curriculumApi';
-import type { Curriculum, CurriculumTrack } from '@/entities/curriculum/model/types';
+import type {
+  Curriculum,
+  CurriculumStep,
+  CurriculumTrack,
+} from '@/entities/curriculum/model/types';
 import { getCurrentTrackLabel } from '@/entities/track/model/track';
 import { isApiError, isResultUnknownError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { useLoaded } from '@/shared/lib/useLoaded';
-import { toLoadFailure } from '@/shared/lib/formatApiError';
+import { formatApiError, toLoadFailure } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { FIELD_INPUT, PILL_BTN, PILL_DANGER, PILL_OUTLINE } from '@/shared/ui/systemStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
@@ -19,11 +24,16 @@ import { UnderlineTabs } from '@/shared/ui/tabs/UnderlineTabs';
 import { useToast } from '@/shared/ui/useToast';
 
 import {
-  stepsFromTitles,
-  titlesOf,
-  titlesWithInsertedWeek,
-  titlesWithoutWeek,
-  type StepTitles,
+  draftOf,
+  draftWithInsertedWeek,
+  draftWithoutWeek,
+  duplicatedWeeks,
+  isAlreadySaved,
+  isChangedByOthers,
+  isSameSteps,
+  stepsFromDraft,
+  type StepDraft,
+  type UnknownRequest,
 } from '../model/curriculumSteps';
 
 /** 부문 탭. 지금 공개 중인 커리큘럼이라 지금 이름을 쓴다(분석은 AI). */
@@ -41,8 +51,8 @@ const TOTAL_WEEKS = 19;
 const WEEK_BTN =
   'flex cursor-pointer items-center justify-center rounded-md border border-dashed border-slate-300 text-slate-400 transition-colors hover:border-slate-400 hover:bg-white hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40';
 
-/** 화면이 들고 있는 커리큘럼이 서버와 달라졌을 수 있어 다시 읽어야 하는 오류. */
-const STALE_ERROR_CODES = new Set(['TIMEOUT', 'CURRICULUM_NOT_FOUND', 'DUPLICATE_TRACK']);
+/** 다른 관리자가 먼저 지우거나 등록해 화면이 서버와 달라진 오류. */
+const STALE_ERROR_CODES = new Set(['CURRICULUM_NOT_FOUND', 'DUPLICATE_TRACK']);
 
 /** useLoaded에 넘기는 읽기 함수는 모듈 최상위에 둔다. */
 const loadCurriculum = (track: string) => fetchCurriculum(track as CurriculumTrack);
@@ -61,8 +71,12 @@ export function CurriculumSection() {
   const [saved, setSaved] = useState<{ track: CurriculumTrack; value: Curriculum | null } | null>(
     null,
   );
-  /** 수정 중인 주차별 글자. null이면 보기 상태다. */
-  const [draft, setDraft] = useState<StepTitles | null>(null);
+  /** 수정 중인 주차별 입력값. null이면 보기 상태다. */
+  const [draft, setDraft] = useState<StepDraft | null>(null);
+  /** 편집을 시작할 때 받은 값. 저장 직전에 서버 값과 비교한다. */
+  const [base, setBase] = useState<Curriculum | null>(null);
+  /** 보냈지만 결과를 알 수 없는 요청. 늦게 처리되면 서버 값이 이것이 된다. */
+  const unknownSentRef = useRef<UnknownRequest[]>([]);
   /**
    * 방학세션 마지막 주차. 백엔드에는 방학·학기 구분이 없어 공식 사이트처럼 7을 기본으로 둔다.
    * 수정 중에 방학 +를 누르면 늘어나고, 보기 상태로 돌아가면 7로 되돌린다(공식 사이트는 늘 7로 나눈다).
@@ -77,20 +91,30 @@ export function CurriculumSection() {
       ? saved.value
       : (curriculum.data ?? null);
   const serverSteps = shown?.curriculum_steps ?? [];
-  const serverTitles = titlesOf(serverSteps);
+  const duplicated = duplicatedWeeks(serverSteps);
   // 읽는 중이거나 읽지 못했으면 주차 목록을 모르므로, 덮어쓰기로 기존 주차를 지우지 않게 고치지 못하게 한다.
   const isReady = !curriculum.isLoading && !curriculum.error;
   const isEditing = draft !== null;
   const isDirty =
     isEditing &&
-    JSON.stringify(stepsFromTitles(draft)) !== JSON.stringify(stepsFromTitles(serverTitles));
+    !isSameSteps(stepsFromDraft(draft), stepsFromDraft(draftOf(base?.curriculum_steps ?? [])));
   // 저장하지 않은 수정이 있으면 새로고침·탭 닫기·주소 이동 전에 브라우저가 한 번 묻는다(문구는 브라우저가 정한다).
   useEffect(() => {
-    if (!isDirty) return;
+    if (!isDirty && !isSaving) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [isDirty]);
+  }, [isDirty, isSaving]);
+
+  // 사이드바로 다른 메뉴에 갈 때도 묻는다. 저장 중에는 결과를 안내할 수 있게 머문다.
+  useEffect(() => {
+    if (!isDirty && !isSaving) return;
+    return registerLeaveGuard(() => {
+      if (!isSaving) return window.confirm('커리큘럼의 저장하지 않은 변경을 버리고 나갈까요?');
+      window.alert('커리큘럼을 저장하는 중입니다. 끝난 뒤에 다시 이동해 주세요.');
+      return false;
+    });
+  }, [isDirty, isSaving]);
 
   const trackLabel = TRACK_TABS.find((tab) => tab.id === track)?.label ?? track;
 
@@ -123,31 +147,40 @@ export function CurriculumSection() {
   /** 학기세션 끝에 빈 주차를 하나 더 연다. 비운 채 저장하면 다시 사라진다. */
   function addSemesterWeek() {
     const step = lastWeek + 1;
-    setDraft((current) => ({ ...current, [step]: '' }));
+    setDraft((current) => ({ ...current, [step]: { title: '', desc: null } }));
     focusWeek(step);
   }
 
   /** 방학세션 끝에 빈 주차를 끼워 넣고 학기세션 주차 번호를 하나씩 뒤로 민다. */
   function addBaseWeek() {
     const step = baseLastWeek + 1;
-    setDraft((current) => titlesWithInsertedWeek(current ?? {}, step));
+    setDraft((current) => draftWithInsertedWeek(current ?? {}, step));
     setBaseLastWeek(step);
     focusWeek(step);
   }
 
   /** step 주차를 빼고 뒤 주차 번호를 하나씩 당긴다. 방학세션 주차를 빼면 방학세션도 한 주 줄어든다. */
   function removeWeek(step: number) {
-    setDraft((current) => titlesWithoutWeek(current ?? {}, step));
+    setDraft((current) => draftWithoutWeek(current ?? {}, step));
     if (step <= baseLastWeek) setBaseLastWeek(baseLastWeek - 1);
+  }
+
+  function openEditor() {
+    setBase(shown);
+    setDraft({
+      ...Object.fromEntries(weeks.map((step) => [step, { title: '', desc: null }])),
+      ...draftOf(serverSteps),
+    });
   }
 
   function closeEditor() {
     setDraft(null);
     setBaseLastWeek(BASE_SESSION_MAX_STEP);
+    unknownSentRef.current = [];
   }
 
   function changeTrack(next: CurriculumTrack) {
-    if (next === track) return;
+    if (next === track || isSaving) return;
     if (isDirty && !window.confirm('저장하지 않은 변경을 버리고 부문을 바꿀까요?')) {
       return;
     }
@@ -156,33 +189,99 @@ export function CurriculumSection() {
     closeEditor();
   }
 
-  /**
-   * 목록을 보내고 서버에서 다시 읽는다(R7-6).
-   * 응답이 늦어 저장됐는지 모르거나, 다른 관리자가 먼저 지우거나 등록해 화면이 서버와 다르면 다시 읽기만 한다.
-   */
-  async function send(request: () => Promise<Curriculum | null>, message: string) {
-    setIsSaving(true);
-    try {
-      const value = await request();
-      setSaved({ track, value });
+  /** 서버에서 다시 읽는다(R7-6). value는 다시 읽기가 끝나기 전에 보여 줄 값이다. */
+  function refresh(value?: Curriculum | null) {
+    setSaved(value === undefined ? null : { track, value });
+    curriculum.reload();
+  }
+
+  function finish(value: Curriculum | null, message: string) {
+    refresh(value);
+    closeEditor();
+    showToast(message);
+  }
+
+  /** 다른 관리자의 수정을 알리고, 확인을 받았을 때만 초안을 버리고 최신 값을 보여 준다. */
+  function offerLatest(reason: string) {
+    refresh();
+    if (
+      window.confirm(
+        `${reason}\n입력한 내용을 버리고 최신 값을 볼까요?\n취소하면 입력한 내용이 남습니다. 필요한 내용을 복사한 뒤 편집을 다시 시작해 저장해 주세요.`,
+      )
+    ) {
       closeEditor();
-      curriculum.reload();
-      showToast(message);
-    } catch (error) {
-      alertApiError(error);
-      if ((isApiError(error) && STALE_ERROR_CODES.has(error.code)) || isResultUnknownError(error)) {
-        setSaved(null);
-        closeEditor();
-        curriculum.reload();
-      }
-    } finally {
-      setIsSaving(false);
     }
   }
 
-  async function deleteAll(current: Curriculum) {
-    await deleteCurriculum(current.id);
-    return null;
+  /** 주차 목록을 보낸다. steps가 비면 커리큘럼을 지운다(주차 0개로는 덮어쓸 수 없다, 백엔드 @NotEmpty). */
+  async function submit(steps: CurriculumStep[], message: string) {
+    let latest: Curriculum | null;
+    try {
+      latest = await fetchCurriculum(track);
+    } catch (error) {
+      alertApiError(error);
+      return;
+    }
+    if (isAlreadySaved(latest, steps, unknownSentRef.current)) {
+      finish(latest, message);
+      return;
+    }
+    if (isChangedByOthers(latest, base, unknownSentRef.current)) {
+      offerLatest(`다른 관리자가 먼저 ${trackLabel} 커리큘럼을 수정해 요청을 보내지 않았습니다.`);
+      return;
+    }
+
+    try {
+      // 조회와 저장 사이에 들어온 수정, 앞선 요청이 이 요청보다 늦게 반영되는 경우는 막지 못한다. 막으려면 백엔드의 버전 조건이 필요하다.
+      if (steps.length > 0) {
+        finish(await saveCurriculumSteps(track, latest, steps), message);
+      } else if (latest) {
+        await deleteCurriculum(latest.id);
+        finish(null, message);
+      } else {
+        // 앞서 보낸 등록의 결과를 몰라 지울 대상이 아직 없다. 성공으로 알리지 않고 편집을 둔다.
+        window.alert(
+          '앞서 보낸 등록이 반영됐는지 알 수 없습니다. 늦게 반영될 수 있으니 잠시 뒤 다시 저장해 주세요.',
+        );
+      }
+    } catch (error) {
+      if (isResultUnknownError(error)) {
+        await checkResult(error, { id: latest?.id ?? null, steps }, message);
+        return;
+      }
+      alertApiError(error);
+      if (isApiError(error) && STALE_ERROR_CODES.has(error.code)) {
+        offerLatest(`다른 관리자가 먼저 ${trackLabel} 커리큘럼을 수정했습니다.`);
+      }
+    }
+  }
+
+  /** 결과를 알 수 없으면 서버 값을 다시 조회해 보낸 값과 같은지 본다. 다르면 초안을 둔다. */
+  async function checkResult(error: unknown, sent: UnknownRequest, message: string) {
+    unknownSentRef.current.push(sent);
+    try {
+      const value = await fetchCurriculum(track);
+      if (isAlreadySaved(value, sent.steps, unknownSentRef.current)) {
+        finish(value, message);
+        return;
+      }
+      refresh(value);
+    } catch {
+      // 다시 조회하지 못해도 아래에서 저장 여부를 알 수 없다고 안내한다.
+      refresh();
+    }
+    window.alert(
+      `저장 여부를 알 수 없습니다. 입력한 내용은 그대로 두었습니다. 늦게 반영될 수 있으니 잠시 뒤 확인해 주세요.\n\n${formatApiError(error)}`,
+    );
+  }
+
+  async function send(steps: CurriculumStep[], message: string) {
+    setIsSaving(true);
+    try {
+      await submit(steps, message);
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   function cancel() {
@@ -192,34 +291,30 @@ export function CurriculumSection() {
 
   function save() {
     if (!draft) return;
-    if (!isDirty) {
+    // 결과를 모르는 요청이 있으면 처음 값으로 되돌렸어도 서버 값을 확인하고 보낸다.
+    if (!isDirty && unknownSentRef.current.length === 0) {
       closeEditor();
       return;
     }
-    const steps = stepsFromTitles(draft);
+    const steps = stepsFromDraft(draft);
     // 확인창에서 취소하면 편집을 이어 간다.
-    // 주차 0개로는 덮어쓸 수 없어(백엔드 @NotEmpty) 모든 칸을 비우면 부문 커리큘럼을 지운다.
     if (steps.length === 0) {
-      if (!shown) return closeEditor();
       if (!window.confirm(`모든 주차가 비어 ${trackLabel} 커리큘럼이 삭제됩니다. 저장할까요?`)) {
         return;
       }
-      void send(() => deleteAll(shown), `${trackLabel} 커리큘럼을 삭제했습니다.`);
+      void send(steps, `${trackLabel} 커리큘럼을 삭제했습니다.`);
       return;
     }
     if (!window.confirm(`${trackLabel} 커리큘럼을 저장할까요?`)) {
       return;
     }
-    void send(
-      () => saveCurriculumSteps(track, shown, steps),
-      `${trackLabel} 커리큘럼을 저장했습니다.`,
-    );
+    void send(steps, `${trackLabel} 커리큘럼을 저장했습니다.`);
   }
 
   function removeAll() {
-    if (!shown) return;
+    if (!base) return;
     if (!window.confirm(`${trackLabel} 커리큘럼 전체를 삭제할까요? 되돌릴 수 없습니다.`)) return;
-    void send(() => deleteAll(shown), `${trackLabel} 커리큘럼을 삭제했습니다.`);
+    void send([], `${trackLabel} 커리큘럼을 삭제했습니다.`);
   }
 
   return (
@@ -234,7 +329,7 @@ export function CurriculumSection() {
                 <button
                   type="button"
                   onClick={removeAll}
-                  disabled={!shown || isSaving}
+                  disabled={!base || isSaving}
                   aria-label={`${trackLabel} 커리큘럼 삭제`}
                   className={PILL_DANGER}
                 >
@@ -257,10 +352,8 @@ export function CurriculumSection() {
           ) : (
             <button
               type="button"
-              onClick={() =>
-                setDraft(Object.fromEntries(weeks.map((step) => [step, serverTitles[step] ?? ''])))
-              }
-              disabled={!isReady || isSaving}
+              onClick={openEditor}
+              disabled={!isReady || isSaving || duplicated.length > 0}
               className={PILL_OUTLINE}
             >
               편집
@@ -285,6 +378,16 @@ export function CurriculumSection() {
         />
       )}
 
+      {duplicated.length > 0 && (
+        <p
+          role="alert"
+          className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        >
+          {duplicated.join(', ')}주차가 여러 개 등록돼 있어 편집할 수 없습니다. 저장하면 하나만 남을
+          수 있으니 개발 담당자에게 알려 주세요.
+        </p>
+      )}
+
       {/* 공식 사이트처럼 방학세션은 왼쪽, 학기세션은 오른쪽에 둔다. 좁은 화면에서는 위아래로 쌓는다. */}
       <div className="grid items-start gap-6 lg:grid-cols-2">
         {groups.map((group) => (
@@ -296,7 +399,10 @@ export function CurriculumSection() {
             <ol aria-busy={curriculum.isLoading} className="space-y-2">
               {group.weeks.map((step) => {
                 const removeLabel = `${group.short} ${step}주차 삭제`;
-                const title = serverTitles[step] ?? '';
+                const title = serverSteps
+                  .filter((item) => item.step === step)
+                  .map((item) => item.title)
+                  .join(' / ');
                 return (
                   <li key={step} className="flex gap-2">
                     <div className="flex min-w-0 flex-1 items-center gap-3 rounded-md border border-slate-200 bg-white px-4 py-3">
@@ -305,9 +411,15 @@ export function CurriculumSection() {
                       </span>
                       {isEditing ? (
                         <input
-                          value={draft[step] ?? ''}
+                          value={draft[step]?.title ?? ''}
                           onChange={(event) =>
-                            setDraft((current) => ({ ...current, [step]: event.target.value }))
+                            setDraft((current) => ({
+                              ...current,
+                              [step]: {
+                                desc: current?.[step]?.desc ?? null,
+                                title: event.target.value,
+                              },
+                            }))
                           }
                           disabled={isSaving}
                           placeholder="주제 입력"
