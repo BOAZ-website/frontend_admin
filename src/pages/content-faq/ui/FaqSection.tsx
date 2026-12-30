@@ -19,7 +19,9 @@ import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { useToast } from '@/shared/ui/useToast';
 
 import {
+  applyStep,
   changesOf,
+  confirmBase,
   dropIndexOf,
   moveToIndex,
   saveStepsOf,
@@ -118,6 +120,10 @@ export function FaqSection() {
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(() => new Set());
   /** 편집 중인 목록. null이면 보기 상태다. */
   const [draft, setDraft] = useState<FaqItem[] | null>(null);
+  /** 보냈지만 실패해 반영됐는지 모르는 요청. 다음에 저장할 때 서버 목록과 맞춰 본다. */
+  const unconfirmed = useRef<FaqSaveStep<FaqItem> | null>(null);
+  /** 화면의 목록이 서버와 다를 수 있다(저장 실패, 다른 관리자의 변경). 편집을 끝낼 때 다시 읽는다. */
+  const isStale = useRef(false);
   const { showToast, closeToast, toastNode } = useToast();
   /** 저장을 눌렀는데 빈 칸이 있었으면 true. 빈 칸마다 빨간 테두리와 안내 문구를 보인다. */
   const [showErrors, setShowErrors] = useState(false);
@@ -367,6 +373,12 @@ export function FaqSection() {
     setDraft(null);
     setShowErrors(false);
     closeToast();
+    if (isStale.current) {
+      isStale.current = false;
+      unconfirmed.current = null;
+      setSaved(null);
+      loaded.reload();
+    }
   }
 
   function save() {
@@ -402,40 +414,63 @@ export function FaqSection() {
 
   /**
    * 바뀐 FAQ마다 등록·수정·삭제 요청을 차례로 보낸 뒤 서버에서 다시 읽는다(백엔드에 한꺼번에 저장하는 API가 없다).
-   * 중간에 실패하면 앞 요청은 이미 반영됐으므로, 서버 목록을 다시 읽고 편집은 그대로 둔다.
-   * 이미 등록된 새 FAQ는 서버 id로 바꿔 두어 다시 저장할 때 두 번 등록하지 않는다.
+   * 편집을 시작한 뒤 다른 관리자가 목록을 바꿨으면 보내지 않는다(다른 관리자의 FAQ를 지우거나 되돌리지 않게).
+   * 중간에 실패하면 반영된 요청까지만 저장된 것으로 보고 편집은 그대로 둔다. 이미 등록된 새 FAQ는 서버 id로 바꿔 두어
+   * 다시 저장할 때 두 번 등록하지 않는다.
    */
   async function send(next: FaqItem[]) {
+    closeToast();
     setIsSaving(true);
     const createdIds = new Map<string, string>();
+    const withServerIds = (items: FaqItem[]) =>
+      items.map((item) => ({ ...item, id: createdIds.get(item.id) ?? item.id }));
+    let base: readonly FaqItem[] = faqs;
     try {
-      for (const step of saveStepsOf(faqs, next)) await sendStep(step, createdIds);
-      setSaved(await loadFaqs());
+      const confirmed = confirmBase(base, unconfirmed.current, await loadFaqs());
+      if (!confirmed) {
+        isStale.current = true;
+        window.alert(
+          '편집하는 동안 다른 관리자가 FAQ를 바꿔 저장하지 않았습니다.\n쓴 내용을 따로 복사해 두고, 취소를 누른 뒤 다시 편집해 주세요.',
+        );
+        return;
+      }
+      base = confirmed.base;
+      if (confirmed.createdId && unconfirmed.current?.kind === 'create') {
+        createdIds.set(unconfirmed.current.item.id, confirmed.createdId);
+      }
+      unconfirmed.current = null;
+      for (const step of saveStepsOf(base, withServerIds(next))) {
+        unconfirmed.current = step;
+        const createdId = await sendStep(step);
+        unconfirmed.current = null;
+        base = applyStep(base, step, createdId);
+        if (step.kind === 'create' && createdId) createdIds.set(step.item.id, createdId);
+      }
+      const done = base;
+      // 저장은 끝났으므로 다시 읽기에 실패해도 보낸 내용으로 보인다.
+      setSaved(await loadFaqs().catch(() => [...done]));
+      isStale.current = false;
       setDraft(null);
       showToast('FAQ를 저장했습니다.');
     } catch (error) {
       alertApiError(error);
-      setDraft(
-        (current) =>
-          current?.map((item) => {
-            const id = createdIds.get(item.id);
-            return id ? { ...item, id } : item;
-          }) ?? null,
-      );
-      // 다시 읽기도 실패하면 다음 저장이 409·404로 거절되고 그때 다시 읽는다.
-      setSaved(await loadFaqs().catch(() => saved));
+      isStale.current = true;
+      setDraft((current) => current && withServerIds(current));
+      setSaved([...base]);
     } finally {
       setIsSaving(false);
     }
   }
 
-  async function sendStep(step: FaqSaveStep<FaqItem>, createdIds: Map<string, string>) {
-    if (step.kind === 'delete') return deleteFaq(Number(step.id));
+  /** 요청 하나를 보낸다. 등록이면 서버가 준 id를 돌려준다. */
+  async function sendStep(step: FaqSaveStep<FaqItem>): Promise<string | undefined> {
+    if (step.kind === 'delete') {
+      await deleteFaq(Number(step.id));
+      return undefined;
+    }
     if (step.kind === 'create') {
       const { category, question, answer, orderNum } = step.item;
-      const faq = await createFaq({ category, question, answer, order_num: orderNum });
-      createdIds.set(step.item.id, String(faq.id));
-      return;
+      return String((await createFaq({ category, question, answer, order_num: orderNum })).id);
     }
     const { orderNum, category, ...text } = step.changes;
     await updateFaq(Number(step.id), {
@@ -444,6 +479,7 @@ export function FaqSection() {
       ...(category !== undefined && { category: category as FaqCategory }),
       ...(orderNum !== undefined && { order_num: orderNum }),
     });
+    return undefined;
   }
 
   return (
@@ -516,7 +552,11 @@ export function FaqSection() {
         )}
         {draft ? (
           // 편집 중에도 보기 표와 같은 틀(카테고리 칸 + Q./A. 줄)을 쓴다.
-          <div className="overflow-hidden rounded-md border border-slate-200 bg-white">
+          // 저장하는 동안에는 전체를 잠근다(그사이 쓴 내용이 저장되지 않고 사라지지 않게).
+          <fieldset
+            disabled={isSaving}
+            className="min-w-0 overflow-hidden rounded-md border border-slate-200 bg-white"
+          >
             {tableHeader}
             <div className="divide-y divide-slate-200">
               {editCategories.map((category) => {
@@ -700,7 +740,7 @@ export function FaqSection() {
                 );
               })}
             </div>
-          </div>
+          </fieldset>
         ) : (
           <div className="overflow-hidden rounded-md border border-slate-200 bg-white">
             {tableHeader}
