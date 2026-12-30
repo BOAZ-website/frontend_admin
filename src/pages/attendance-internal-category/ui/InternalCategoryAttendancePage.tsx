@@ -20,7 +20,9 @@ import {
   X,
   Send,
 } from 'lucide-react';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
+import { InlineLoadFailure } from '@/shared/ui/status/InlineLoadFailure';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { sessionKey } from '@/entities/attendance/model/lib';
@@ -136,6 +138,7 @@ import { CATEGORY_TITLES } from '../model/categoryTitles';
 import { AttendancePeriodTabs } from './AttendancePeriodTabs';
 import { BaseAttendanceCreateModal } from './BaseAttendanceCreateModal';
 import { SelectedStudyMembers } from './SelectedStudyMembers';
+import { ScoreValue } from './ScoreValue';
 import { StudyMemberPicker } from './StudyMemberPicker';
 import { useGroupSettings } from '../model/useGroupSettings';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
@@ -683,6 +686,7 @@ export function InternalCategoryAttendancePage({
   const {
     sheet: studySheet,
     error: studySheetError,
+    isReloadFailed: isStudyReloadFailed,
     isLoading: isLoadingStudySheet,
     reload: reloadStudySheet,
   } = useStudySheet(activeStudyId, studyTeams);
@@ -905,7 +909,7 @@ export function InternalCategoryAttendancePage({
     title: string;
     description: string;
   } | null>(null);
-  /** 스터디 칸을 저장하는 중이면 다른 칸 저장과 사유 창 저장을 막는다(R7-8). */
+  /** 스터디 칸을 저장하고 출결표를 다시 읽는 동안에는 다른 칸 저장과 사유 창 저장을 막는다(R7-8). */
   const [isSavingStudyCell, setIsSavingStudyCell] = useState(false);
   /**
    * 진행일을 받는 중인 회차. first가 있으면 첫 입력(그 칸과 함께 저장), 없으면 진행일 변경.
@@ -1621,9 +1625,18 @@ export function InternalCategoryAttendancePage({
   // 출결 기록(attendance)이 바뀌면 다시 읽어, 저장한 출결이 점수에 바로 반영된다.
   const scoreGroup = category === 'STUDY' ? 'STUDY' : category === 'ADV' ? 'ADV' : 'BASE';
   const scorePeriod = usesOneToEightWeeks ? '방학' : '학기';
-  const [memberScores, setMemberScores] = useState<
-    ReadonlyMap<string, MemberScoreDto & { hasAllStudyRounds?: boolean }>
-  >(() => new Map());
+  const scoreScope = [scoreGroup, scorePeriod, termPeriod, viewCohort, viewSemester?.semester].join(
+    ':',
+  );
+  const [scoreState, setScoreState] = useState<{
+    scope: string;
+    scores: ReadonlyMap<string, MemberScoreDto & { hasAllStudyRounds?: boolean }> | null;
+    error: unknown;
+  }>({ scope: '', scores: null, error: null });
+  const [scoreReloadCount, setScoreReloadCount] = useState(0);
+  // 아직 읽지 않았거나 읽지 못했으면 null이다. 0점과 구분해 점수 칸에 `-`를 보인다.
+  const memberScores = scoreState.scope === scoreScope ? scoreState.scores : null;
+  const scoreFailure = scoreState.scope === scoreScope ? toLoadFailure(scoreState.error) : null;
   useEffect(() => {
     if (!isDbCategory) return;
     let isCancelled = false;
@@ -1664,10 +1677,10 @@ export function InternalCategoryAttendancePage({
     };
     load()
       .then((result) => {
-        if (!isCancelled) setMemberScores(result);
+        if (!isCancelled) setScoreState({ scope: scoreScope, scores: result, error: null });
       })
-      .catch(() => {
-        if (!isCancelled) setMemberScores(new Map());
+      .catch((error: unknown) => {
+        if (!isCancelled) setScoreState({ scope: scoreScope, scores: null, error });
       });
     return () => {
       isCancelled = true;
@@ -1677,6 +1690,8 @@ export function InternalCategoryAttendancePage({
     isDbCategory,
     scoreGroup,
     scorePeriod,
+    scoreReloadCount,
+    scoreScope,
     termPeriod,
     viewCohort,
     viewSemester?.semester,
@@ -1684,8 +1699,8 @@ export function InternalCategoryAttendancePage({
   /** 회원 한 줄의 API 점수. 멘멘 스터디는 줄 구분(멘멘·친바)이 있고, 구분을 모르면 멘멘 줄을 쓴다. */
   const apiScoreOf = useCallback(
     (teamId: string, memberId: string, subType?: '멘멘' | '친바' | null) =>
-      memberScores.get(memberScoreKey(teamId, memberId, subType ?? '')) ??
-      (subType ? undefined : memberScores.get(memberScoreKey(teamId, memberId, '멘멘'))),
+      memberScores?.get(memberScoreKey(teamId, memberId, subType ?? '')) ??
+      (subType ? undefined : memberScores?.get(memberScoreKey(teamId, memberId, '멘멘'))),
     [memberScores],
   );
 
@@ -2027,7 +2042,7 @@ export function InternalCategoryAttendancePage({
 
       // 총점은 점수 API가 계산한 값이다(스터디: 개근·수료·감점 + 팀장 가점, BASE·ADV: 감점 + 무단지각 3회 환산).
       const apiScore = apiScoreOf(member.teamId, member.id);
-      const totalScore = apiScore?.totalScore ?? 0;
+      const totalScore = memberScores && (apiScore?.totalScore ?? 0);
 
       return {
         id: member.id,
@@ -2043,7 +2058,7 @@ export function InternalCategoryAttendancePage({
         remoteCount,
         totalScore,
         // 병행 점수는 총점에 이미 들어 있다(점수 API).
-        parallelScore: apiScore?.parallelPoints ?? 0,
+        parallelScore: memberScores && (apiScore?.parallelPoints ?? 0),
         isConcurrent:
           shouldShowConcurrentColumn(category) &&
           concurrentMemberIds.has(member.originalId ?? member.id),
@@ -2061,6 +2076,7 @@ export function InternalCategoryAttendancePage({
     studyTeams,
     resolveStudyCell,
     apiScoreOf,
+    memberScores,
   ]);
 
   const filteredMatrixRows = useMemo(() => {
@@ -2172,7 +2188,7 @@ export function InternalCategoryAttendancePage({
         ...row,
         studyTypeLabel: null as '멘멘' | '친바' | null,
         studyTypeIndex: 0,
-        attendedCount: apiScoreOf(row.teamId, row.id)?.attendedCount ?? 0,
+        attendedCount: memberScores && (apiScoreOf(row.teamId, row.id)?.attendedCount ?? 0),
         hasAllStudyRounds: apiScoreOf(row.teamId, row.id)?.hasAllStudyRounds ?? false,
       }));
     }
@@ -2197,8 +2213,8 @@ export function InternalCategoryAttendancePage({
           weekData,
           studyTypeLabel,
           studyTypeIndex,
-          totalScore: score?.totalScore ?? 0,
-          attendedCount: score?.attendedCount ?? 0,
+          totalScore: memberScores && (score?.totalScore ?? 0),
+          attendedCount: memberScores && (score?.attendedCount ?? 0),
           hasAllStudyRounds: score?.hasAllStudyRounds ?? false,
         };
       }),
@@ -2213,6 +2229,7 @@ export function InternalCategoryAttendancePage({
     studyTeams,
     resolveStudyCell,
     apiScoreOf,
+    memberScores,
   ]);
 
   /** 이 화면에서 바꾼 상태·비고를 공용 저장소(DB)에 저장한다. rawId는 멤버ID 또는 "멤버ID:멘멘"/"멤버ID:친바". */
@@ -2230,6 +2247,7 @@ export function InternalCategoryAttendancePage({
     if (category === 'STUDY') {
       if (
         isSavingStudyCell ||
+        isStudyReloadFailed ||
         !canWriteStudy ||
         !activeStudyId ||
         !change.status ||
@@ -2297,17 +2315,26 @@ export function InternalCategoryAttendancePage({
     return `${selectedTeam.name} ${roundNo}회차`;
   }
 
-  /** 스터디 출결 칸 저장(ATT-50). 실패하면 알리고, 성공하든 실패하든 출결표를 다시 읽는다. */
+  /**
+   * 스터디 출결 칸 저장(ATT-50). 실패하면 알리고, 성공하든 실패하든 출결표를 다시 읽는다.
+   * 다시 읽기 전의 version·진행일로 또 저장하지 않게 읽기가 끝날 때까지 잠그고,
+   * 읽지 못했으면 다시 불러올 때까지 칸을 잠가 둔다(isStudyReloadFailed).
+   */
   function saveStudyCells(body: SaveStudyCellRequest, onSaved: () => void) {
     setIsSavingStudyCell(true);
     void saveStudyCell(body)
-      .then(onSaved)
-      .catch((error: unknown) =>
-        alert(error instanceof Error ? error.message : '출결을 저장하지 못했습니다.'),
+      .then(
+        () => true,
+        (error: unknown) => {
+          alert(error instanceof Error ? error.message : '출결을 저장하지 못했습니다.');
+          return false;
+        },
       )
-      .finally(() => {
+      .then(async (isSaved) => {
+        await reloadStudySheet();
         setIsSavingStudyCell(false);
-        reloadStudySheet();
+        // 창은 칸의 잠금이 풀릴 때 함께 닫아야 누른 칸으로 포커스가 돌아간다.
+        if (isSaved) onSaved();
       });
   }
 
@@ -2418,6 +2445,39 @@ export function InternalCategoryAttendancePage({
       (item) => item.existing_record && item.existing_record.status !== item.status,
     ).length;
 
+  /** 승인하면 제출 값으로 바꾸게 되는 직접 입력 기록 수. */
+  const directRecordCountOf = (submission: StudySubmissionDetail) =>
+    submission.items.filter((item) => item.existing_record?.source === 'DIRECT').length;
+
+  /** 사유 창의 승인. 창에 보인 제출과 version이 달라졌으면 보내지 않고 바뀐 건수를 먼저 보인다. */
+  function approveWithReason(shown: StudySubmissionDetail, reason: string) {
+    const latest =
+      pendingStudySubmission?.submission_id === shown.submission_id
+        ? pendingStudySubmission
+        : undefined;
+    if (latest?.version === shown.version) {
+      void approveStudyRound(latest, reason);
+      return;
+    }
+    const notice = '그사이 제출이 바뀌었습니다. 바뀐 내용을 확인한 뒤 다시 승인해 주세요.';
+    const changedCount = latest ? changedRecordCountOf(latest) : 0;
+    // 더는 검토 대기가 아니거나 바뀌는 기록이 없으면 창을 닫는다. 승인 버튼이 다시 확인한다.
+    if (!latest || changedCount === 0) {
+      setApprovalReasonFor(null);
+      window.alert(
+        latest ? notice : '지금은 이 제출을 승인할 수 없습니다. 출결표에서 상태를 확인해 주세요.',
+      );
+      return;
+    }
+    setApprovalReasonFor(latest);
+    const directCount = directRecordCountOf(latest);
+    const directNotice =
+      directCount > 0 ? `, 직접 입력한 기록 ${directCount}건을 제출 값으로 바꿉니다` : '';
+    window.alert(
+      `${notice}\n\n기존 기록 ${changedCount}건이 ${directCount > 0 ? '바뀌고' : '바뀝니다'}${directNotice}.`,
+    );
+  }
+
   /**
    * 검토 대기 제출 승인(ATT-46). 기존 기록이 바뀌면 사유 창을 먼저 띄우고,
    * 바뀌지 않는 직접 입력 기록만 있으면 덮어쓸지 묻는다.
@@ -2429,9 +2489,7 @@ export function InternalCategoryAttendancePage({
       return;
     }
     // ATT-46은 같은 칸에 직접 입력 기록이 하나라도 있으면 overwrite 없이 409다.
-    const directCount = submission.items.filter(
-      (item) => item.existing_record?.source === 'DIRECT',
-    ).length;
+    const directCount = directRecordCountOf(submission);
     if (
       reason === undefined &&
       directCount > 0 &&
@@ -2582,7 +2640,7 @@ export function InternalCategoryAttendancePage({
                   label: '참여 횟수',
                   renderCell: (row: (typeof displayedStudyTeamRows)[number]) => (
                     <span className="font-mono text-sm text-[#4b4d52] font-normal whitespace-nowrap">
-                      {row?.attendedCount ?? 0}회
+                      {row.attendedCount === null ? '-' : `${row.attendedCount}회`}
                     </span>
                   ),
                   exportValue: attendedCountValue,
@@ -2619,21 +2677,8 @@ export function InternalCategoryAttendancePage({
                   id: 'totalScore',
                   label: '점수',
                   renderCell: (row: (typeof displayedStudyTeamRows)[number]) => {
-                    if (!row.hasAllStudyRounds) return null;
-                    const score = row?.totalScore ?? 0;
-                    return (
-                      <span
-                        className={`font-semibold font-mono whitespace-nowrap ${
-                          score === 0
-                            ? 'text-slate-500 font-normal'
-                            : score < 0
-                              ? 'text-rose-600'
-                              : 'text-emerald-700'
-                        }`}
-                      >
-                        {score}
-                      </span>
-                    );
+                    if (row.totalScore !== null && !row.hasAllStudyRounds) return null;
+                    return <ScoreValue score={row?.totalScore} />;
                   },
                   exportValue: studyScoreValue,
                 },
@@ -2684,42 +2729,14 @@ export function InternalCategoryAttendancePage({
               if (!isMember) {
                 return <span className="text-slate-500 whitespace-nowrap">-</span>;
               }
-              const sc = row?.totalScore ?? 0;
-              return (
-                <span
-                  className={`font-semibold font-mono whitespace-nowrap ${
-                    sc === 0
-                      ? 'text-slate-500 font-normal'
-                      : sc < 0
-                        ? 'text-rose-600'
-                        : 'text-emerald-700'
-                  }`}
-                >
-                  {sc}
-                </span>
-              );
+              return <ScoreValue score={row?.totalScore} />;
             },
             exportValue: (row: AttendanceExportRow) => teamScoreValue(row, team.id),
           })),
           {
             id: 'totalScore',
             label: '총점',
-            renderCell: (row) => {
-              const score = row?.totalScore ?? 0;
-              return (
-                <span
-                  className={`font-semibold font-mono whitespace-nowrap ${
-                    score === 0
-                      ? 'text-slate-500 font-normal'
-                      : score < 0
-                        ? 'text-rose-600'
-                        : 'text-emerald-700'
-                  }`}
-                >
-                  {score}
-                </span>
-              );
-            },
+            renderCell: (row) => <ScoreValue score={row?.totalScore} />,
             exportValue: (row) => countValue(row, 'totalScore'),
           },
         ];
@@ -2834,7 +2851,7 @@ export function InternalCategoryAttendancePage({
           label: '병행 점수',
           renderCell: (row) => (
             <span className="font-mono text-sm whitespace-nowrap">
-              {row?.isConcurrent ? (row.parallelScore ?? 0) : '-'}
+              {row?.isConcurrent ? (row.parallelScore ?? '-') : '-'}
             </span>
           ),
           exportValue: parallelScoreValue,
@@ -2842,22 +2859,7 @@ export function InternalCategoryAttendancePage({
         {
           id: 'totalScore',
           label: '총점',
-          renderCell: (row) => {
-            const score = row?.totalScore ?? 0;
-            return (
-              <span
-                className={`font-semibold font-mono whitespace-nowrap ${
-                  score === 0
-                    ? 'text-slate-500 font-normal'
-                    : score < 0
-                      ? 'text-rose-600'
-                      : 'text-emerald-700'
-                }`}
-              >
-                {score}
-              </span>
-            );
-          },
+          renderCell: (row) => <ScoreValue score={row?.totalScore} />,
           exportValue: (row) => countValue(row, 'totalScore'),
         },
       ];
@@ -2969,7 +2971,7 @@ export function InternalCategoryAttendancePage({
                 label: '병행 점수',
                 renderCell: (row: AttendanceExportRow) => (
                   <span className="font-mono text-sm whitespace-nowrap">
-                    {row?.isConcurrent ? (row.parallelScore ?? 0) : '-'}
+                    {row?.isConcurrent ? (row.parallelScore ?? '-') : '-'}
                   </span>
                 ),
                 exportValue: parallelScoreValue,
@@ -2979,22 +2981,7 @@ export function InternalCategoryAttendancePage({
         {
           id: 'totalScore',
           label: '총점',
-          renderCell: (row) => {
-            const score = row?.totalScore ?? 0;
-            return (
-              <span
-                className={`font-semibold font-mono whitespace-nowrap ${
-                  score === 0
-                    ? 'text-slate-500 font-normal'
-                    : score < 0
-                      ? 'text-rose-600'
-                      : 'text-emerald-700'
-                }`}
-              >
-                {score}
-              </span>
-            );
-          },
+          renderCell: (row) => <ScoreValue score={row?.totalScore} />,
           exportValue: (row) => countValue(row, 'totalScore'),
         },
       ];
@@ -3291,20 +3278,27 @@ export function InternalCategoryAttendancePage({
       </Tooltip>
     ));
   /** 검토 대기 제출은 사진과 표의 제출 값을 보고 이 화면에서 바로 승인한다(ATT-46). */
+  const reviewableSubmission =
+    pendingStudySubmission?.is_reviewable && canWriteStudy && !isArchivedView
+      ? pendingStudySubmission
+      : undefined;
+  /** 승인 버튼을 누를 수 있는지. 표 아래 안내도 이 값을 따른다. */
+  const canApproveStudy =
+    reviewableSubmission !== undefined &&
+    !isApprovingStudy &&
+    blockedApprovalId !== reviewableSubmission.submission_id;
+  const approveButton = reviewableSubmission ? (
+    <button
+      type="button"
+      disabled={!canApproveStudy}
+      onClick={() => void approveStudyRound(reviewableSubmission)}
+      className={PILL_OUTLINE}
+    >
+      {isApprovingStudy ? '승인 중' : '출결 승인'}
+    </button>
+  ) : null;
   const studyApproveButton =
-    (pendingStudySubmission &&
-      pendingStudySubmission.is_reviewable &&
-      canWriteStudy &&
-      !isArchivedView && (
-        <button
-          type="button"
-          disabled={isApprovingStudy || blockedApprovalId === pendingStudySubmission.submission_id}
-          onClick={() => void approveStudyRound(pendingStudySubmission)}
-          className={PILL_OUTLINE}
-        >
-          {isApprovingStudy ? '승인 중' : '출결 승인'}
-        </button>
-      )) ||
+    approveButton ||
     // 승인이 끝난 회차는 같은 자리에 누를 수 없는 승인 완료를 둔다.
     (selectedStudyRound?.submission.status === 'CONFIRMED' && (
       <button type="button" disabled className={PILL_OUTLINE}>
@@ -3702,7 +3696,7 @@ export function InternalCategoryAttendancePage({
                       ) && (
                         <button
                           type="button"
-                          disabled={isSavingStudyCell}
+                          disabled={isSavingStudyCell || isStudyReloadFailed}
                           onClick={() =>
                             setHeldOnRequest({
                               roundNo: selectedStudyRound.round_no,
@@ -3747,6 +3741,14 @@ export function InternalCategoryAttendancePage({
                   다시 불러오기
                 </button>
               </div>
+            )}
+
+            {scoreFailure && (
+              <InlineLoadFailure
+                failure={scoreFailure}
+                title="점수를 불러오지 못했습니다."
+                onRetry={() => setScoreReloadCount((count) => count + 1)}
+              />
             )}
 
             {/* Photo Section: 원래처럼 사진만 깔끔하게 노출 */}
@@ -4073,19 +4075,7 @@ export function InternalCategoryAttendancePage({
                                   >
                                     <div className="h-8 flex items-center justify-center">
                                       {isMember ? (
-                                        <span
-                                          className={`text-sm font-semibold ${
-                                            row.totalScore === 0
-                                              ? 'text-slate-500 font-normal'
-                                              : row.totalScore < 0
-                                                ? 'text-rose-600 font-semibold'
-                                                : 'text-emerald-700 font-semibold'
-                                          }`}
-                                        >
-                                          {row.totalScore > 0
-                                            ? `+${row.totalScore}점`
-                                            : `${row.totalScore}점`}
-                                        </span>
+                                        <ScoreValue score={row.totalScore} unit="점" />
                                       ) : (
                                         <span className="text-slate-200 font-mono">-</span>
                                       )}
@@ -4095,19 +4085,7 @@ export function InternalCategoryAttendancePage({
                               })}
                               <td className="relative text-center px-2 py-4 text-sm font-normal text-[#4b4d52] font-mono bg-slate-50/60">
                                 <div className="h-5 flex items-center justify-center">
-                                  <span
-                                    className={`text-sm font-semibold ${
-                                      row.totalScore === 0
-                                        ? 'text-slate-500 font-normal'
-                                        : row.totalScore < 0
-                                          ? 'text-rose-600 font-semibold'
-                                          : 'text-emerald-700 font-semibold'
-                                    }`}
-                                  >
-                                    {row.totalScore > 0
-                                      ? `+${row.totalScore}점`
-                                      : `${row.totalScore}점`}
-                                  </span>
+                                  <ScoreValue score={row.totalScore} unit="점" />
                                 </div>
                               </td>
                             </tr>
@@ -4378,7 +4356,11 @@ export function InternalCategoryAttendancePage({
                                             value={editValue}
                                             options={STUDY_STATUS_OPTIONS}
                                             styles={ATTEND_STATUS_STYLES}
-                                            disabled={!canEditRound || isSavingStudyCell}
+                                            disabled={
+                                              !canEditRound ||
+                                              isSavingStudyCell ||
+                                              isStudyReloadFailed
+                                            }
                                             onChange={(next) =>
                                               requestStudyStatus(row, w, editValue, next)
                                             }
@@ -4456,7 +4438,9 @@ export function InternalCategoryAttendancePage({
                                   <>
                                     <td className="relative px-2 py-4 text-center text-sm font-sans font-normal text-[#4b4d52]">
                                       <div className="h-5 flex items-center justify-center font-mono">
-                                        {row.attendedCount}회
+                                        {row.attendedCount === null
+                                          ? '-'
+                                          : `${row.attendedCount}회`}
                                       </div>
                                     </td>
                                     {isFirstTypeRow && (
@@ -4479,20 +4463,8 @@ export function InternalCategoryAttendancePage({
                                     )}
                                     <td className="relative border-l border-slate-200 text-center px-1.5 py-4 text-sm font-normal text-[#4b4d52] font-mono bg-slate-50/60">
                                       <div className="h-5 flex items-center justify-center">
-                                        {row.hasAllStudyRounds && (
-                                          <span
-                                            className={`text-sm font-semibold ${
-                                              effectiveScore === 0
-                                                ? 'text-slate-500 font-normal'
-                                                : effectiveScore < 0
-                                                  ? 'text-rose-600 font-semibold'
-                                                  : 'text-emerald-700 font-semibold'
-                                            }`}
-                                          >
-                                            {effectiveScore > 0
-                                              ? `+${effectiveScore}점`
-                                              : `${effectiveScore}점`}
-                                          </span>
+                                        {(effectiveScore === null || row.hasAllStudyRounds) && (
+                                          <ScoreValue score={effectiveScore} unit="점" />
                                         )}
                                       </div>
                                     </td>{' '}
@@ -4709,9 +4681,11 @@ export function InternalCategoryAttendancePage({
                           const effectiveScore =
                             selectedWeek === 0
                               ? row.totalScore
-                              : (apiScoreOf(row.teamId, row.id)?.weeks.find(
+                              : memberScores &&
+                                (apiScoreOf(row.teamId, row.id)?.weeks.find(
                                   (week) => week.weekNum === selectedWeek,
-                                )?.points ?? 0);
+                                )?.points ??
+                                  0);
 
                           return (
                             <tr
@@ -4902,7 +4876,7 @@ export function InternalCategoryAttendancePage({
                               {shouldShowConcurrentColumn(category) && (
                                 <td className="relative bg-indigo-50/60 px-2 py-4 text-center text-sm font-normal text-[#4b4d52] font-mono">
                                   <div className="flex h-5 items-center justify-center">
-                                    {row.isConcurrent
+                                    {row.isConcurrent && row.parallelScore !== null
                                       ? `${row.parallelScore > 0 ? '+' : ''}${row.parallelScore}점`
                                       : '-'}
                                   </div>
@@ -4911,19 +4885,7 @@ export function InternalCategoryAttendancePage({
                               {/* 총점/점수 집계 */}
                               <td className="relative text-center px-1.5 py-4 text-sm font-normal text-[#4b4d52] font-mono bg-slate-50/60">
                                 <div className="h-5 flex items-center justify-center">
-                                  <span
-                                    className={`text-sm font-semibold ${
-                                      effectiveScore === 0
-                                        ? 'text-slate-500 font-normal'
-                                        : effectiveScore < 0
-                                          ? 'text-rose-600 font-semibold'
-                                          : 'text-emerald-700 font-semibold'
-                                    }`}
-                                  >
-                                    {effectiveScore > 0
-                                      ? `+${effectiveScore}점`
-                                      : `${effectiveScore}점`}
-                                  </span>
+                                  <ScoreValue score={effectiveScore} unit="점" />
                                 </div>
                               </td>
                             </tr>
@@ -5312,8 +5274,10 @@ export function InternalCategoryAttendancePage({
             )}
             {category === 'STUDY' && selectedStudyRound?.submission.status === 'PENDING' && (
               <p role="status" className="px-0.5 pt-2 text-sm text-slate-600">
-                검토 대기 중인 제출입니다. 흐린 출결은 제출 값이며, 사진과 함께 확인한 뒤 출결
-                승인을 눌러 주세요.
+                검토 대기 중인 제출입니다.
+                {canApproveStudy
+                  ? ' 흐린 출결은 제출 값이며, 사진과 함께 확인한 뒤 출결 승인을 눌러 주세요.'
+                  : pendingStudySubmission && ' 흐린 출결은 제출 값입니다.'}
               </p>
             )}
           </div>
@@ -5388,15 +5352,7 @@ export function InternalCategoryAttendancePage({
           onCancel={() => {
             if (!isApprovingStudy) setApprovalReasonFor(null);
           }}
-          // 실패한 뒤 다시 읽은 제출이 있으면 그 version으로 다시 보낸다.
-          onSave={(reason) =>
-            void approveStudyRound(
-              pendingStudySubmission?.submission_id === approvalReasonFor.submission_id
-                ? pendingStudySubmission
-                : approvalReasonFor,
-              reason,
-            )
-          }
+          onSave={(reason) => approveWithReason(approvalReasonFor, reason)}
         />
       )}
 
@@ -5941,6 +5897,7 @@ export function InternalCategoryAttendancePage({
 
       {pdfPreview && (
         <PdfPreviewModal
+          key={pdfPreview.url}
           url={pdfPreview.url}
           name={pdfPreview.name}
           onClose={() => setPdfPreview(null)}

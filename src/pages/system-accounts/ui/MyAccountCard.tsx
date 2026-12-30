@@ -9,7 +9,8 @@ import { TABLE_BOX } from '@/shared/ui/table/tableStyles';
 import { PermissionChips } from './PermissionChips';
 
 interface MyAccountCardProps {
-  catalog: PermissionCatalog;
+  /** 읽지 못했으면 null. */
+  catalog: PermissionCatalog | null;
   me: MyAccount;
   /** 본인 계정 상세(ADMIN-03). 읽지 못했으면 null이고 부문·기수·아이디는 '-'로 둔다. */
   detail: AdminAccount | null;
@@ -56,7 +57,11 @@ export function MyAccountCard({ catalog, me, detail }: MyAccountCardProps) {
 
       <div className="mt-4 border-t border-slate-100 pt-4">
         <p className="mb-2 text-xs font-semibold text-slate-500">권한</p>
-        <PermissionChips catalog={catalog} effectivePermissions={me.effective_permissions} />
+        {catalog ? (
+          <PermissionChips catalog={catalog} effectivePermissions={me.effective_permissions} />
+        ) : (
+          <span className="text-xs text-slate-500">권한 목록을 불러오지 못했습니다.</span>
+        )}
       </div>
     </section>
   );

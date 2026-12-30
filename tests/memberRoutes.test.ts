@@ -10,6 +10,7 @@ import type {
   WithdrawnMemberPage,
 } from '../src/entities/club-member/model/memberDto';
 import { ApiError } from '../src/shared/api/apiError';
+import { recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
@@ -19,6 +20,7 @@ async function setup() {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schema, seed);
   const router = createRouter(MOCK_ROUTES);
+  router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   const list = (query: string) =>
     (router.dispatch(db, 'GET', `/api/v1/admin/members${query}`) as { data: MemberListItem[] })
       .data;
@@ -117,6 +119,7 @@ async function setupWrite() {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schema, seed);
   const router = createRouter(MOCK_ROUTES);
+  router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   const call = <T>(method: string, path: string, body?: unknown) =>
     router.dispatch(db, method, path, body) as { status: number; data: T };
   const create = (body: Record<string, unknown>) =>
@@ -561,4 +564,138 @@ test('MEM-08은 그 기수의 활동 회원만 수료로 바꾸고 version을 �
   }
   // 다른 기수는 그대로다.
   assert.equal(list('?status=ACTIVE&term=26').length, otherTerm);
+});
+
+// ─── 쓰기 권한: MEM-02·03·04·08 ───
+
+/**
+ * 감사 기록까지 거치는 라우터. accountId를 주지 않으면 로그인하지 않은 요청이다.
+ * permissions를 주면 그 계정의 권한을 이 목록으로 바꾼다.
+ */
+async function setupGuard(accountId?: number, permissions?: string[]) {
+  const SQL = await initSqlJs();
+  const db = createDatabase(SQL, schema, seed);
+  const router = createRouter(MOCK_ROUTES, { aroundWrite: recordWrite });
+  if (permissions) {
+    router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
+    router.dispatch(db, 'PUT', `/api/v1/admin/accounts/${accountId}/permissions`, { permissions });
+  }
+  if (accountId !== undefined) {
+    router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId });
+  }
+  const call = <T>(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown) =>
+    (router.dispatch(db, method, path, body) as { data: T }).data;
+  /** 그 상태의 운영진 계정 없는 회원 한 명. */
+  const memberOf = (status: string) =>
+    queryAll<{ id: number; version: number; term: number }>(
+      db,
+      `SELECT id, version, term FROM member WHERE deleted_at IS NULL AND status = ?
+          AND id NOT IN (SELECT member_id FROM admin) LIMIT 1`,
+      [status],
+    )[0];
+  const snapshot = () => [
+    queryAll(db, 'SELECT * FROM member ORDER BY id'),
+    queryAll(db, 'SELECT COUNT(*) FROM audit_log'),
+  ];
+  return { call, memberOf, snapshot };
+}
+
+/** 활동 회원을 대상으로 한 네 쓰기 요청. */
+function activeWrites({ call, memberOf }: Awaited<ReturnType<typeof setupGuard>>) {
+  const { id, version, term } = memberOf('ACTIVE');
+  return [
+    () => call('POST', BASE, { ...newMember, status: 'ACTIVE' }),
+    () => call('PATCH', `${BASE}/${id}`, { version, major: '통계학' }),
+    () => call('DELETE', `${BASE}/${id}`),
+    () => call('POST', `${BASE}/completion`, { term }),
+  ];
+}
+
+test('권한 없는 계정(디자인팀, HOST)의 회원 쓰기는 403이고 회원·version·감사 로그가 그대로다', async () => {
+  for (const accountId of [7, 101]) {
+    const guard = await setupGuard(accountId);
+    const { id, version } = guard.memberOf('COMPLETED');
+    const before = guard.snapshot();
+    for (const write of [
+      ...activeWrites(guard),
+      () => guard.call('POST', BASE, newMember),
+      () => guard.call('PATCH', `${BASE}/${id}`, { version, major: '통계학' }),
+      () => guard.call('DELETE', `${BASE}/${id}`),
+    ]) {
+      expectApiError(write, 403, 'ACCESS_DENIED');
+    }
+    assert.deepEqual(guard.snapshot(), before);
+  }
+});
+
+test('로그인하지 않은 회원 쓰기는 형식이 틀려도 401이다', async () => {
+  const guard = await setupGuard();
+  for (const write of [
+    ...activeWrites(guard),
+    () => guard.call('POST', BASE, {}),
+    () => guard.call('PATCH', `${BASE}/abc`, {}),
+    () => guard.call('DELETE', `${BASE}/abc`),
+    () => guard.call('POST', `${BASE}/completion`, []),
+  ]) {
+    expectApiError(write, 401, 'TOKEN_NOT_FOUND');
+  }
+});
+
+test('전체 기수 권한만 있으면(대표진) 비활동 회원은 쓰고, 활동 회원이 걸리면 403이다', async () => {
+  const guard = await setupGuard(2);
+  const { id, version } = guard.memberOf('COMPLETED');
+  const before = guard.snapshot();
+  for (const write of [
+    ...activeWrites(guard),
+    () => guard.call('PATCH', `${BASE}/${id}`, { version, status: 'ACTIVE' }),
+  ]) {
+    expectApiError(write, 403, 'ACCESS_DENIED');
+  }
+  assert.deepEqual(guard.snapshot(), before);
+
+  const created = guard.call<{ member_id: number }>('POST', BASE, newMember).member_id;
+  guard.call('PATCH', `${BASE}/${created}`, { version: 0, major: '통계학' });
+  guard.call('DELETE', `${BASE}/${created}`);
+});
+
+test('활동 회원 권한만 있으면 활동 회원은 쓰고, 비활동 회원은 403이다', async () => {
+  const guard = await setupGuard(7, ['CLUB_MEMBER_ACTIVE_WRITE']);
+  const { id, version } = guard.memberOf('COMPLETED');
+  const before = guard.snapshot();
+  for (const write of [
+    () => guard.call('POST', BASE, newMember),
+    () => guard.call('PATCH', `${BASE}/${id}`, { version, major: '통계학' }),
+    () => guard.call('DELETE', `${BASE}/${id}`),
+  ]) {
+    expectApiError(write, 403, 'ACCESS_DENIED');
+  }
+  assert.deepEqual(guard.snapshot(), before);
+
+  const active = guard.memberOf('ACTIVE');
+  guard.call('PATCH', `${BASE}/${active.id}`, { version: active.version, major: '통계학' });
+  // 권한(403)을 지나 상태 충돌(409)까지 간다.
+  expectApiError(
+    () => guard.call('POST', `${BASE}/completion`, { term: active.term }),
+    409,
+    'MEMBER_HAS_OPERATOR_ADMIN',
+  );
+});
+
+test('형식 오류 400과 없는 회원 404는 403보다 먼저이고, 403은 version 409보다 먼저다', async () => {
+  const { call, memberOf } = await setupGuard(7);
+  expectApiError(() => call('POST', BASE, {}), 400, 'INVALID_INPUT_VALUE');
+  expectApiError(() => call('PATCH', `${BASE}/9999`, {}), 400, 'INVALID_INPUT_VALUE');
+  expectApiError(() => call('DELETE', `${BASE}/abc`), 400, 'INVALID_PARAMETER_TYPE');
+  expectApiError(() => call('POST', `${BASE}/completion`, {}), 400, 'INVALID_INPUT_VALUE');
+  expectApiError(
+    () => call('PATCH', `${BASE}/9999`, { version: 0, major: '통계학' }),
+    404,
+    'MEMBER_NOT_FOUND',
+  );
+  expectApiError(() => call('DELETE', `${BASE}/9999`), 404, 'MEMBER_NOT_FOUND');
+  expectApiError(
+    () => call('PATCH', `${BASE}/${memberOf('ACTIVE').id}`, { version: 99, major: '통계학' }),
+    403,
+    'ACCESS_DENIED',
+  );
 });

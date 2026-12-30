@@ -556,7 +556,7 @@ GitHub 이슈와 노션 링크는 생성 시 채운다.
 - 규모 `한 주` · 현재 상태: 완료 (임시 API) (`src/pages/system-accounts/ui/SystemAccountsPage.tsx`의 `운영진 계정` 표, `src/shared/api/mock/routes/adminAccountRoutes.ts`) · GitHub 이슈 #46 (#38에서 분할). 별도 메뉴 없이 사이드바 `권한 관리` 화면 안에 있다(2026-10-22 결정)
 - **선행:** SYS-DSN · SYS-AUTH · PLT-CONFIRM · PLT-ERRMSG. 확인 필요: SYS-API-1
 - **Why:** 운영진 계정 발급·수정·삭제를 DB 직접 수정 없이 화면에서 한다.
-- **What:** FE 기능 ID: ACC-01 계정 조회·지표·필터 · ACC-02 역할·권한 확인 · ACC-03 계정 발급 · ACC-04 계정 수정 — 오버라이드 삭제 경고, 본인 변경 차단 · ACC-05 비밀번호 변경 · ACC-06 계정 삭제 — 마지막 보유자 차단, 확인 모달
+- **What:** FE 기능 ID: ACC-01 계정 조회·지표·필터 · ACC-02 역할·권한 확인 · ACC-03 계정 발급 · ACC-04 계정 수정 — 오버라이드 삭제 경고, 본인 변경 차단 · ACC-05 비밀번호 변경 · ACC-06 계정 삭제 — 마지막 MASTER 차단, 확인 모달
 - **제외(BE 몫):** `updateAccount` 강등 경로의 락아웃 검사
 - **Acceptance:**
   - [ ] 실제 API로 계정 발급·수정·삭제·비밀번호 변경이 된다

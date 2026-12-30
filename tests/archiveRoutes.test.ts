@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import initSqlJs from 'sql.js';
 
+import { halfOfImageUrl } from '../src/entities/archive/model/rules';
 import type { ArchivePage, ArchiveTermsResponse } from '../src/entities/archive/model/types';
 import { ApiError } from '../src/shared/api/apiError';
 import { recordWrite } from '../src/shared/api/mock/audit';
@@ -215,4 +216,50 @@ test('writes need CONTENT_WRITE', async () => {
     403,
     'ACCESS_DENIED',
   );
+});
+
+test('keeps the half of an activity photo in its image url', async () => {
+  const { call, list } = await setup();
+  call('POST', '/api/v1/admin/archiving/activities', {
+    data: { ...projectData, track: 'ALL', half: '26-1' },
+    image: IMAGE,
+  });
+  const find = () => list('/api/v1/archiving/activities?term=22').posts[0];
+  const { id, image_url } = find();
+  assert.equal(halfOfImageUrl(image_url), '26-1');
+  const patch = (body: unknown) => call('PATCH', `/api/v1/admin/archiving/activities/${id}`, body);
+
+  patch({ data: { title: '제목만' } });
+  assert.equal(find().image_url, image_url);
+  patch({ data: { half: '26-2' }, image: IMAGE });
+  assert.equal(halfOfImageUrl(find().image_url), '26-2');
+  patch({ image: IMAGE });
+  assert.equal(halfOfImageUrl(find().image_url), '26-2');
+  // 새 이미지가 없으면 반기를 보내도 저장 위치가 그대로다.
+  patch({ data: { half: '25-1' } });
+  assert.equal(halfOfImageUrl(find().image_url), '26-2');
+});
+
+test('does not keep uploaded file contents in the audit log', async () => {
+  const { db, call } = await setup();
+  const [{ last }] = queryAll<{ last: number }>(db, 'SELECT MAX(id) AS last FROM audit_log');
+  call('POST', '/api/v1/admin/archiving/activities', {
+    data: { ...projectData, track: 'ALL', half: '26-1' },
+    image: IMAGE,
+  });
+  call('POST', '/api/v1/admin/reviews', {
+    name: '새후기',
+    term: 22,
+    track: 'ANALYSIS',
+    content: '후기',
+    image_url: IMAGE.dataUrl,
+  });
+  const logs = queryAll<{ detail: string }>(db, 'SELECT detail FROM audit_log WHERE id > ?', [
+    last,
+  ]);
+  assert.equal(logs.length, 2);
+  for (const { detail } of logs) assert.ok(!detail.includes(';base64,'));
+  // 파일의 형식과 크기는 남는다.
+  assert.ok(logs[0].detail.includes('"type":"image/png"'));
+  assert.ok(logs[0].detail.includes('"size":100'));
 });

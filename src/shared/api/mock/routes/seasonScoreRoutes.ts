@@ -180,6 +180,9 @@ function studyScoresOf(
       )
         confirmed.add(round);
     }
+    // 출결 시트처럼, 정정 제출이 검토 대기여도 승인으로 생긴 기록이 있으면 인정된 회차다(ATT-71).
+    for (const record of records)
+      if (record.source === 'SUBMISSION') confirmed.add(record.round_no);
     const excluded = new Set([
       ...records.map((record) => record.round_no),
       ...queryAll<{ round_no: number }>(
@@ -368,8 +371,11 @@ function calculate(
     const trackTeams = joinedTeams.filter(
       (item) => role === 'ADV' || item.track === track || item.track === parallel_track,
     );
-    // 부문을 옮긴 회원은 지금 부문과 맞는 팀이 없다. 그때는 소속 팀의 출결을 그대로 센다.
-    const ownTeams = trackTeams.length ? trackTeams : joinedTeams;
+    // 부문을 옮긴 회원은 지금 본래 부문 팀이 없다(병행 부문으로 옮겼으면 그 팀은 병행 팀이다).
+    // 그때는 병행 팀을 포함한 소속 팀의 출결을 한 번씩 센다.
+    const hasOwnTrackTeam =
+      track !== parallel_track && joinedTeams.some((item) => item.track === track);
+    const ownTeams = hasOwnTrackTeam ? trackTeams : joinedTeams;
     const team = ownTeams[0];
     let missing = 0;
     const statuses = ownTeams.flatMap((own) => {

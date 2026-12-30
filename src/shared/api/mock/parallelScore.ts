@@ -13,7 +13,7 @@ import { listMembers, listTeams, loadSessions } from './queries';
 /**
  * 그 반기에 회원에게 적용할 병행 가점, 감점 항목(ATT-72). 병행 회원이 아니면 null.
  * 점수 API(ATT-72), BASE 출결 관리 점수 API, 재병행 금지(ATT-19, ATT-21)가 같이 쓴다.
- * shortcut: 병행 부문 출결은 BASE 팀만 기록한다. ADV 병행 출결과 휴동을 기록하게 되면 여기에 더한다.
+ * shortcut: 병행 점수는 BASE 팀 출결로만 계산한다. ADV 병행 점수와 휴동을 계산하게 되면 여기에 더한다.
  */
 export function parallelRuleKeyOf(
   db: Database,

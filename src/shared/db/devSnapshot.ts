@@ -108,7 +108,7 @@ export function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 
 /**
  * 저장본 읽기 결과. unreadable은 저장소가 실패했거나 시간이 넘은 경우로, 저장본이 있을 수도 있다.
- * 이때는 시드로 시작하되 바로 저장하지 않는다(읽지 못한 저장본을 시드로 덮어쓰지 않게).
+ * 이때는 시드로 시작하되 그 세션에서는 저장하지 않는다(읽지 못한 저장본을 덮어쓰지 않게).
  */
 export type LoadedSnapshot = { bytes: Uint8Array | null; unreadable: boolean };
 
@@ -125,7 +125,7 @@ export async function loadDevSnapshot(
     return { bytes: bytesFor(snapshot, seedKey), unreadable: false };
   } catch (error) {
     console.error(
-      '개발용 임시 DB 저장본을 읽지 못해 시드로 시작합니다. 이번에 쓰기를 하면 이전 저장본을 덮어씁니다:',
+      '개발용 임시 DB 저장본을 읽지 못해 시드로 시작합니다. 이번에 바꾼 내용은 저장하지 않습니다:',
       error instanceof Error ? error.message : String(error),
     );
     return { bytes: null, unreadable: true };

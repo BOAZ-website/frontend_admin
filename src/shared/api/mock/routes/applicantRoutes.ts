@@ -3,6 +3,7 @@
  * 경로, 응답 키, 오류 코드, 검사 순서는 backend-docs 명세를 따르고 응답은 { status, data }로 감싼다.
  * 전체 부문 권한(EVALUATION_ALL_TRACK_WRITE)이 없으면 목록은 본인 부문만 주고, 다른 부문 지원서는 403이다.
  */
+import { positiveIntOf } from '@/shared/lib/inputFormat';
 import type { Database } from 'sql.js';
 
 import {
@@ -269,8 +270,7 @@ export const applicantRoutes: MockRoute[] = [
       action: 'DECISION_CONFIRM',
       targetType: 'APPLICATION',
       targets: ({ params }) => {
-        const id = Number(params.applicantId);
-        return Number.isInteger(id) && id > 0 ? [String(id)] : [];
+        return positiveIntOf(params.applicantId) === null ? [] : [params.applicantId];
       },
       compareTable: 'applicants',
     },

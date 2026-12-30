@@ -194,6 +194,7 @@ export function ArchiveEditorDialog({
         type="file"
         accept=".jpg,.jpeg,.png,.webp"
         onChange={handleImagePick}
+        disabled={isSaving}
         className="hidden"
       />
       <Dialog
@@ -232,7 +233,11 @@ export function ArchiveEditorDialog({
           </>
         }
       >
-        <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        {/* 저장 중에 고친 값은 저장되지 않으므로 편집 영역을 모두 잠근다. */}
+        <fieldset
+          disabled={isSaving}
+          className="grid min-w-0 grid-cols-1 items-start gap-6 border-0 p-0 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"
+        >
           <div>
             {/* 오른쪽 칸 이름들과 같은 모양·같은 높이로 둔다. */}
             <span className={EDIT_FIELD_LABEL}>
@@ -339,6 +344,7 @@ export function ArchiveEditorDialog({
                   value={form.track}
                   options={trackEditOptions(type, form.term)}
                   onChange={(track) => change('track', track)}
+                  disabled={isSaving}
                   buttonClassName={`${EDIT_SELECT_BUTTON} ${form.track ? 'text-slate-900!' : 'text-slate-500!'} ${errors.track ? 'border-red-600!' : ''}`}
                 />
               </FormField>
@@ -399,7 +405,7 @@ export function ArchiveEditorDialog({
               />
             </FormField>
           </div>
-        </div>
+        </fieldset>
       </Dialog>
     </>
   );

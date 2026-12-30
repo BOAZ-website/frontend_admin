@@ -181,4 +181,19 @@ test('병행 수료: BASE·ADV 등록이 모두 같은 병행 부문이고 두 �
 
   run('UPDATE cohorts SET is_current = 0 WHERE cohort = 27');
   assert.equal(completedOf(), true);
+
+  // ADV 등록에서 병행을 포기하면 그 반기와 이전 반기 명단 모두 병행 수료가 아니다.
+  const previousOf = () =>
+    dataOf<EnrollmentList>('GET', `${BASE}/seasons/26/enrollments`).enrollments.find(
+      (row) => row.member_id === userId,
+    )?.is_parallel_completed;
+  assert.equal(previousOf(), true);
+  run(
+    `UPDATE member_enrollment SET parallel_quit_on = '2026-10-05', parallel_quit_type = 'GIVE_UP',
+       parallel_quit_reason = '취업으로 병행 세션 참여가 어려움'
+     WHERE member_id = ? AND activity_season_id = 27`,
+    [userId],
+  );
+  assert.equal(previousOf(), false);
+  assert.equal(completedOf(), false);
 });

@@ -397,7 +397,7 @@ test('쓰기 응답은 명세의 상태 값과 data로 감싼다(등록 201, 수
   assert.deepEqual(send('DELETE', `${BASE}/subscriptions`), { status: 200, data: null });
 });
 
-test('경로의 id가 숫자가 아니면 400 INVALID_PARAMETER_TYPE이고, 0은 없는 id라 404다', async () => {
+test('경로의 id가 양의 정수가 아니면 400 INVALID_PARAMETER_TYPE이다', async () => {
   const { call } = await setup();
 
   expectApiError(() => call('PATCH', `${BASE}/abc`, {}), 400, 'INVALID_PARAMETER_TYPE');
@@ -405,8 +405,10 @@ test('경로의 id가 숫자가 아니면 400 INVALID_PARAMETER_TYPE이고, 0은
   expectApiError(() => call('GET', `${BASE}/abc/questions`), 400, 'INVALID_PARAMETER_TYPE');
   expectApiError(() => call('PATCH', `${BASE}/questions/abc`, {}), 400, 'INVALID_PARAMETER_TYPE');
   expectApiError(() => call('DELETE', `${BASE}/questions/abc`), 400, 'INVALID_PARAMETER_TYPE');
-  expectApiError(() => call('DELETE', `${BASE}/0`), 404, 'RECRUITMENT_NOT_FOUND');
-  expectApiError(() => call('DELETE', `${BASE}/questions/0`), 404, 'QUESTIONS_NOT_FOUND');
+  for (const id of ['0', '1e2', '0x10', '1.0']) {
+    expectApiError(() => call('DELETE', `${BASE}/${id}`), 400, 'INVALID_PARAMETER_TYPE');
+    expectApiError(() => call('DELETE', `${BASE}/questions/${id}`), 400, 'INVALID_PARAMETER_TYPE');
+  }
 });
 
 test('문항 등록은 필수 값, 공고, 요청 안의 겹침, 유형별 값 순서로 검사한다(REC-ADMIN-06)', async () => {
@@ -600,7 +602,7 @@ test('리크루팅 쓰기는 대상 공고와 함께 감사 기록에 남고, �
   assert.equal(count(), before);
 });
 
-test('감사 대상 추출은 권한 검사를 앞지르지 않고, 0x2 같은 표기도 핸들러와 같은 공고 번호로 남긴다', async () => {
+test('감사 대상 추출은 권한 검사를 앞지르지 않고, 경로의 공고 번호를 대상으로 남긴다', async () => {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schema, seed);
   const router = createRouter(MOCK_ROUTES, { aroundWrite: recordWrite });
@@ -617,7 +619,7 @@ test('감사 대상 추출은 권한 검사를 앞지르지 않고, 0x2 같은 �
   expectApiError(() => call('POST', `${BASE}/questions`, {}), 403, 'ACCESS_DENIED');
 
   call('PUT', '/api/v1/mock/admin-session', { accountId: MASTER_ID });
-  call('DELETE', `${BASE}/0x${TERM_27.toString(16)}`);
+  call('DELETE', `${BASE}/${TERM_27}`);
   assert.equal(targetIds(), `["${TERM_27}"]`);
 });
 

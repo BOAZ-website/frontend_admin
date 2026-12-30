@@ -24,10 +24,11 @@ export interface AttendanceExportRow {
   teamId?: string;
   weekData?: Record<number, { status?: AttendanceStatus; memo?: string } | undefined>;
   studyTypeLabel?: '멘멘' | '친바' | null;
-  attendedCount?: number;
+  /** 점수 API에서 읽는 값(참여 횟수·총점·병행 점수)은 읽지 못했으면 null이다. */
+  attendedCount?: number | null;
   hasAllStudyRounds?: boolean;
-  totalScore?: number;
-  parallelScore?: number;
+  totalScore?: number | null;
+  parallelScore?: number | null;
   absenceCount?: number;
   unexcusedAbsenceCount?: number;
   lateEarlyLeaveCount?: number;
@@ -49,23 +50,27 @@ export const weekStatusValue = (row: AttendanceExportRow | undefined, weekNum: n
   return status === 'unmarked' ? BLANK_CELL : EXPORT_ATTEND_STATUS_CODE[status] || BLANK_CELL;
 };
 
-/** 횟수·점수 칸은 숫자 그대로. 값이 없으면 0. */
+/** 점수 API에서 읽지 못한 값(null)은 0이 아니라 `-`로 적는다. */
+const scoreCell = (value: number | null | undefined): CsvCell =>
+  value === null ? BLANK_CELL : (value ?? 0);
+
+/** 횟수·점수 칸은 숫자 그대로. 값이 없으면 0, 읽지 못했으면 `-`. */
 export const countValue = (
   row: AttendanceExportRow | undefined,
   key:
     'absenceCount' | 'unexcusedAbsenceCount' | 'lateEarlyLeaveCount' | 'remoteCount' | 'totalScore',
-): CsvCell => row?.[key] ?? 0;
+): CsvCell => scoreCell(row?.[key]);
 
 /** 병행 점수 칸. 병행하지 않으면 `-`. */
 export const parallelScoreValue = (row: AttendanceExportRow | undefined): CsvCell =>
-  row?.isConcurrent ? (row.parallelScore ?? 0) : BLANK_CELL;
+  row?.isConcurrent ? scoreCell(row.parallelScore) : BLANK_CELL;
 
 export const concurrentValue = (row: AttendanceExportRow | undefined): CsvCell =>
   row?.isConcurrent ? '병행' : '비병행';
 
 /** 팀별 점수 열: 그 팀 소속이 아니면 `-`. */
 export const teamScoreValue = (row: AttendanceExportRow | undefined, teamId: string): CsvCell =>
-  row?.teamId === teamId ? (row.totalScore ?? 0) : BLANK_CELL;
+  row?.teamId === teamId ? scoreCell(row.totalScore) : BLANK_CELL;
 
 export const studyTypeValue = (row: AttendanceExportRow): CsvCell => row.studyTypeLabel ?? '';
 
@@ -73,10 +78,10 @@ export const memoValue = (row: AttendanceExportRow, week: number): CsvCell =>
   row.weekData?.[week]?.memo ?? '';
 
 export const attendedCountValue = (row: AttendanceExportRow | undefined): CsvCell =>
-  `${row?.attendedCount ?? 0}회`;
+  row?.attendedCount === null ? BLANK_CELL : `${row?.attendedCount ?? 0}회`;
 
 export const leaderValue = (isLeader: boolean): CsvCell => (isLeader ? '1' : BLANK_CELL);
 
-/** 스터디 점수: 모든 회차가 확정되기 전에는 빈칸. */
+/** 스터디 점수: 모든 회차가 확정되기 전에는 빈칸, 읽지 못했으면 `-`. */
 export const studyScoreValue = (row: AttendanceExportRow): CsvCell =>
-  row.hasAllStudyRounds ? (row.totalScore ?? 0) : '';
+  row.totalScore === null || row.hasAllStudyRounds ? scoreCell(row.totalScore) : '';
