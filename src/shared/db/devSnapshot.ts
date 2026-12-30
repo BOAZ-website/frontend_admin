@@ -122,7 +122,11 @@ export async function loadDevSnapshot(
       run('readonly', (store) => store.get(recordKeyOf(scenarioId))),
       STORAGE_TIMEOUT_MS,
     );
-    return { bytes: bytesFor(snapshot, seedKey), unreadable: false };
+    const bytes = bytesFor(snapshot, seedKey);
+    if (snapshot !== undefined && !bytes) {
+      console.warn('스키마나 시드가 바뀌어 개발용 임시 DB 저장본을 버리고 처음 상태로 시작합니다.');
+    }
+    return { bytes, unreadable: false };
   } catch (error) {
     console.error(
       '개발용 임시 DB 저장본을 읽지 못해 시드로 시작합니다. 이번에 바꾼 내용은 저장하지 않습니다:',

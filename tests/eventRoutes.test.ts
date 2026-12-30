@@ -210,3 +210,13 @@ test('행사는 만들 때 보낸 반기 소속으로 저장되고, 수정해도
   assert.deepEqual(idsOf('26-1'), ['evt_api']);
   assert.ok(!idsOf('26-2').includes('evt_api'));
 });
+
+test('참가자의 회원 id(userId)가 양의 정수가 아니면 명단 저장과 추가를 400으로 거절한다', async () => {
+  const { db, router } = await setup();
+  const path = '/api/v1/events/evt_ex_newcomer/attendees';
+  for (const userId of ['1', 0, -1, 1.5]) {
+    const attendee = { id: 'att_bad', name: '외부인', userId };
+    assert.throws(() => router.dispatch(db, 'PUT', path, [attendee]), { status: 400 });
+    assert.throws(() => router.dispatch(db, 'POST', path, attendee), { status: 400 });
+  }
+});
