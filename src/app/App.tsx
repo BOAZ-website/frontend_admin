@@ -171,13 +171,17 @@ export default function App() {
     const handleHashChange = (event: HashChangeEvent) => {
       const page = pageFromHash();
       if (!page || page === activePage) return;
+      // 예전 이름이면 pageFromHash가 고친 주소다. '/' 뒤의 위치(고른 계정 등)까지 그대로 연다.
+      const targetUrl = window.location.href;
+      let hasMoved = false;
       const goToPage = () => {
-        if (pageOfHash() !== page) window.history.pushState(null, '', `#${page}`);
+        hasMoved = true;
+        if (window.location.href !== targetUrl) window.history.pushState(null, '', targetUrl);
         setActivePage(page);
       };
       if (confirmLeave(goToPage)) goToPage();
       // 주소는 이미 바뀌었으므로, 머물면 보던 화면의 주소로 되돌린다.
-      else window.history.pushState(null, '', event.oldURL);
+      else if (!hasMoved) window.history.pushState(null, '', event.oldURL);
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
