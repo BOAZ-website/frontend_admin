@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pencil } from 'lucide-react';
 
 import type { Review } from '@/entities/review/model/types';
@@ -11,6 +11,7 @@ import {
 } from '@/entities/track/model/track';
 
 import { alertApiError } from '@/shared/lib/alertApiError';
+import { DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
@@ -77,6 +78,8 @@ export function ReviewsSection() {
 
   const [editingReview, setEditingReview] = useState<ReviewDraft | null>(null);
   const [isNew, setIsNew] = useState(false);
+  // 창을 열 때 넣은 값. 닫을 때 바뀐 내용이 있는지 비교한다.
+  const openedDraft = useRef<ReviewDraft | null>(null);
   // 요청이 끝날 때까지 버튼을 잠가 같은 등록·삭제가 두 번 가지 않게 한다(R7-8).
   const [isSaving, setIsSaving] = useState(false);
   const [errors, setErrors] = useState<ReviewErrors>({});
@@ -106,10 +109,23 @@ export function ReviewsSection() {
   /** 한 칸을 고치면 그 칸의 오류만 지운다. */
   const clearError = (field: ReviewField) => setErrors((prev) => ({ ...prev, [field]: undefined }));
 
+  function openEditor(draft: ReviewDraft) {
+    openedDraft.current = draft;
+    setEditingReview(draft);
+  }
+
+  function handleClose() {
+    // 저장 중에 닫고 다른 후기를 열면, 끝난 요청이 새로 연 창을 닫아 버린다(아카이빙과 같음).
+    if (isSaving) return;
+    const isChanged = JSON.stringify(editingReview) !== JSON.stringify(openedDraft.current);
+    if (isChanged && !window.confirm(DISCARD_INPUT_MESSAGE)) return;
+    setEditingReview(null);
+  }
+
   function handleAddNew() {
     setErrors({});
     setIsNew(true);
-    setEditingReview({
+    openEditor({
       id: 0,
       name: '',
       // 기수·부문은 비워 두고 시작한다. 기수가 비어 있으면 부문 목록은 지금 이름(AI)으로 보인다.
@@ -123,7 +139,7 @@ export function ReviewsSection() {
     setErrors({});
     setIsNew(false);
     // 200자를 넘게 저장된 글은 앞 200자만 보여 주고, 저장하면 그 뒤는 지워진다.
-    setEditingReview({ id, name, track, term, content: content.slice(0, CONTENT_MAX) });
+    openEditor({ id, name, track, term, content: content.slice(0, CONTENT_MAX) });
   }
 
   async function handleSave() {
@@ -273,8 +289,7 @@ export function ReviewsSection() {
       {editingReview && (
         <Dialog
           title={isNew ? '새 수료자 후기 등록' : '수료자 후기 수정'}
-          // 저장 중에 닫고 다른 후기를 열면, 끝난 요청이 새로 연 창을 닫아 버린다(아카이빙과 같음).
-          onClose={() => !isSaving && setEditingReview(null)}
+          onClose={handleClose}
           closeLabel="편집 창 닫기"
           width="lg"
           footer={
@@ -291,7 +306,7 @@ export function ReviewsSection() {
               )}
               <button
                 type="button"
-                onClick={() => setEditingReview(null)}
+                onClick={handleClose}
                 disabled={isSaving}
                 className={`${PILL_BTN} text-slate-600 hover:bg-slate-100 hover:text-slate-900`}
               >
@@ -308,7 +323,7 @@ export function ReviewsSection() {
             </>
           }
         >
-          <div className="space-y-1 text-xs">
+          <fieldset disabled={isSaving} className="min-w-0 space-y-1 border-0 p-0 text-xs">
             <div className="grid grid-cols-2 gap-x-3">
               <FormField
                 label="이름"
@@ -374,6 +389,7 @@ export function ReviewsSection() {
                   setEditingReview((prev) => (prev ? { ...prev, track } : null));
                   clearError('track');
                 }}
+                disabled={isSaving}
                 buttonClassName={`${EDIT_SELECT_BUTTON} ${editingReview.track ? 'text-slate-900!' : 'text-slate-500!'} ${errors.track ? 'border-red-600!' : ''}`}
               />
             </FormField>
@@ -407,7 +423,7 @@ export function ReviewsSection() {
                 className={`block w-full resize-none rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed text-slate-900 outline-none transition-colors placeholder:text-slate-500 hover:border-slate-300 ${errors.content ? 'border-red-600!' : ''}`}
               />
             </FormField>
-          </div>
+          </fieldset>
         </Dialog>
       )}
     </div>

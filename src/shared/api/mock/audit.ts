@@ -37,6 +37,8 @@ const SENSITIVE_KEYS: ReadonlySet<string> = new Set([
 /** 이 글자가 이름에 들어간 키는 목록에 없어도 가린다(initialPassword, access_token 등). */
 const SENSITIVE_KEY_PARTS: readonly string[] = ['password', 'token', 'secret'];
 const HIDDEN_VALUE = '(비공개)';
+/** 올린 파일의 내용(data URL). 키 이름과 상관없이 가린다(이미지·PDF·출결 사진). */
+const FILE_DATA_PATTERN = /^data:[^,]*;base64,/;
 
 const normalizeKey = (key: string) => key.toLowerCase().replace(/[_-]/g, '');
 
@@ -48,11 +50,12 @@ const isSensitiveKey = (key: string): boolean => {
 };
 
 /**
- * 값을 기록할 모양으로 바꾼다. 개인정보 키의 값은 가리고, 배열·객체는 안쪽까지 같은 규칙으로 가린다
+ * 값을 기록할 모양으로 바꾼다. 개인정보 키의 값과 파일 내용은 가리고, 배열·객체는 안쪽까지 같은 규칙으로 가린다
  * (예: 행사 참가자 명단 배열의 각 참가자 name·phone).
  */
 function maskDeep(value: unknown, key?: string): unknown {
   if (key !== undefined && isSensitiveKey(key)) return HIDDEN_VALUE;
+  if (typeof value === 'string' && FILE_DATA_PATTERN.test(value)) return HIDDEN_VALUE;
   if (Array.isArray(value)) return value.map((item) => maskDeep(item));
   if (value && typeof value === 'object') {
     return Object.fromEntries(
