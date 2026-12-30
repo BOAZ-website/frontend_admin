@@ -276,21 +276,6 @@ export function RecruitmentManagePage({
                 );
               })}
             </div>
-
-            <div className="flex justify-end gap-2 pt-4 border-t border-slate-200">
-              <button
-                type="button"
-                className="h-9 px-4 rounded-sm border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold cursor-pointer"
-              >
-                임시 저장 (DRAFT)
-              </button>
-              <button
-                type="button"
-                className="h-9 px-4 rounded-sm bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
-              >
-                지원서 최종 제출 (SUBMITTED)
-              </button>
-            </div>
           </div>
         </div>
       )}

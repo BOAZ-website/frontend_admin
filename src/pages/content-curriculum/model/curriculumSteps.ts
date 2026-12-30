@@ -29,18 +29,7 @@ export function stepsFromDraft(draft: StepDraft): CurriculumStep[] {
     .map(({ step, title, desc }) => ({ step, title, desc: desc ?? title }));
 }
 
-/** at 주차에 빈 칸을 끼워 넣고, at 이상인 주차 번호를 하나씩 뒤로 민다(방학세션 끝에 주차를 더할 때). */
-export function draftWithInsertedWeek(draft: StepDraft, at: number): StepDraft {
-  return Object.fromEntries([
-    ...Object.entries(draft).map(([step, input]) => {
-      const n = Number(step);
-      return [n >= at ? n + 1 : n, input] as const;
-    }),
-    [at, { title: '', desc: null }] as const,
-  ]);
-}
-
-/** at 주차를 빼고, 뒤 주차 번호를 하나씩 당긴다(실수로 더한 주차를 뺄 때). */
+/** at 주차를 빼고, 뒤 주차 번호를 하나씩 당긴다(학기세션 주차를 뺄 때). */
 export function draftWithoutWeek(draft: StepDraft, at: number): StepDraft {
   return Object.fromEntries(
     Object.entries(draft)
