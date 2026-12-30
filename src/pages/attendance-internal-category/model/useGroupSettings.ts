@@ -12,7 +12,7 @@ import type { GroupDetailDto } from '@/entities/study-team/model/groupDto';
 import { ApiError } from '@/shared/api/apiError';
 
 /** 스터디 설정 창 상태. 그룹 상세(ATT-25)를 읽어 version을 들고, 바꾸는 요청마다 다시 읽는다. */
-export interface GroupSettingsState {
+interface GroupSettingsState {
   detail: GroupDetailDto | null;
   /** 창 안 빨간 줄에 보일 오류 문구. 없으면 빈 문자열. */
   message: string;

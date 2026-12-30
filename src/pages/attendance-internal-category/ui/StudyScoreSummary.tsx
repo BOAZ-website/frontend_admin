@@ -10,29 +10,44 @@ import { Download } from 'lucide-react';
 import { fetchSeasonScores } from '@/entities/attendance/api/seasonScoreApi';
 import { fetchStudySheet } from '@/entities/attendance/api/studyAttendanceApi';
 import type { StudyScoreGroupDto, StudyScoreRowDto } from '@/entities/attendance/model/dto';
-import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { fetchSeasonIdOfTerm } from '@/entities/cohort/api/seasonApi';
 import { fetchGroups } from '@/entities/study-team/api/groupApi';
 import type { StudyPeriod } from '@/entities/study-team/model/dto';
-import { getTrackLabel, TRACKS } from '@/entities/track/model/track';
+import { TRACKS } from '@/entities/track/model/track';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { ResizableTh } from '@/shared/ui/table/ResizableTh';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
-import { useColumnResize } from '@/shared/ui/table/useColumnResize';
+import { nameColumnWidth } from '@/shared/ui/table/nameColumn';
 import type { ColumnResize } from '@/shared/ui/table/useColumnResize';
 
 import {
   buildStudyScoreCsv,
   generalTable,
-  isRoundAttended,
   mentoringTable,
   overallTable,
-  roundedScore,
   studyScoreTableCells,
+  type MemberLine,
   type ScoreColumn,
+  type StudyLine,
 } from '../model/studyScoreTable';
 import { STUDY_SCORE_VIEW_TITLES, type StudyScoreView } from '../model/studyScoreView';
+import { ATTEND_STATUS_TEXT } from '@/entities/attendance/ui/attendStatusTextClass';
+import { CountValue } from '@/entities/attendance/ui/CountValue';
+import {
+  COUNT_BG,
+  ROW_CLASS,
+  HEAD_CELL,
+  NAME_CELL,
+  NOTE_HEAD_CELL,
+  NUMBER_CELL,
+  STATUS_CELL,
+  SUMMARY_HEAD_ROW,
+  TOTAL_BG,
+} from '@/shared/ui/table/tableStyles';
+import { NoteHeading } from '@/entities/attendance/ui/NoteHeading';
+import { ScoreValue } from '@/entities/attendance/ui/ScoreValue';
+import { useFillColumnResize } from './useFillColumnResize';
 
 interface StudyScoreSummaryProps {
   view: StudyScoreView;
@@ -44,75 +59,59 @@ interface StudyScoreSummaryProps {
   headerAction: ReactNode;
 }
 
-// 칸 크기·선·바탕은 스터디 팀 출결 표, 글자 색·굵기는 운영지원팀 점수 엑셀(멘멘·일반 스터디 탭, 스터디 집계)을 따른다.
-const TH =
-  'px-2 py-4 text-center text-sm font-semibold text-[#4b4d52] bg-slate-100 whitespace-nowrap min-w-[72px]';
-const TD = 'px-2 py-4 leading-5 text-center text-sm text-[#4b4d52] whitespace-nowrap';
-/** 총 점수 열: 엑셀처럼 머리글과 값을 파랑 굵게. */
-const TOTAL_TH = TH.replace('text-[#4b4d52]', 'text-blue-600');
-/** 같은 묶음(부문·조·스터디명·기수)을 합친 칸. */
-const MERGED_TD = `${TD} bg-white align-middle font-bold text-slate-900`;
-const ROW = 'hover:bg-slate-50/70 transition-colors divide-x divide-slate-200';
-const EMPTY = <span className="text-slate-200">-</span>;
+// 줄·칸 모양과 열 너비 규칙은 ADV 총점수 집계 표와 같다.
+const TD = `${NUMBER_CELL} whitespace-nowrap`;
+/** 같은 묶음(부문·조·스터디명)을 합친 칸. */
+const MERGED_TD = `${NAME_CELL} bg-white align-middle whitespace-nowrap`;
 
-/** 글자 칸 폭: 너비를 바꾸기 전에는 기본 폭(112px)에서 끊고, 바꾼 뒤에는 열 폭을 따른다. */
-const fitClass = (resize: ColumnResize, id: string) =>
-  resize.widthOf(id) === undefined ? 'mx-auto max-w-28' : '';
-
-/** 한 줄 글자 칸 내용. 넘치면 끝을 흐리게 지운다(마우스를 올리면 전체). */
-const FitText = ({ text, resize, id }: { text: string; resize: ColumnResize; id: string }) => (
-  <FadeOverflowText text={text} className={fitClass(resize, id)} />
-);
+type ScoreHeading = Pick<ScoreColumn<never>, 'id' | 'label' | 'width' | 'note'>;
 
 /** 머리 칸 목록에 맞춘 열 너비 조정. 표마다 한 번 부른다. */
-const useScoreColumns = (columns: readonly ScoreColumn[], table: string) =>
-  useColumnResize({
-    columnIds: columns.map((column) => column.id),
+function useScoreColumns(
+  columns: readonly ScoreHeading[],
+  table: string,
+  lines: readonly MemberLine[],
+): ColumnResize {
+  const defaults = Object.fromEntries(
+    columns.map(({ id, width }) => [
+      id,
+      id === 'name' ? nameColumnWidth(lines.map(({ row }) => row.name)).width : width,
+    ]),
+  );
+  const { colWidths, widthOf, handleProps, tableStyleOf } = useFillColumnResize({
+    layoutKey: columns.map((column) => column.id).join('|'),
+    defaults,
+    fillKey: 'total',
     // 반기 요약 표처럼 끌어 정한 너비를 브라우저 탭을 닫을 때까지 기억한다.
-    storageKey: `boaz_table_columns:study-score-${table}`,
+    storageKey: `boaz_table_columns:study-score-fill-${table}`,
   });
+  const minWidth = columns.reduce((sum, column) => sum + colWidths[column.id], 0);
+  return { widthOf, handleProps, tableStyle: tableStyleOf(minWidth) };
+}
 
-/**
- * 끌어서 너비를 바꾸는 머리 칸. 이름은 한 줄로 두고, 너비를 바꾸기 전에는 기본 폭(112px)을 넘는 끝을 흐리게 지운다.
- * 너비를 바꾼 뒤에는 그 폭에 맞춰 흐린다(마우스를 올리면 전체 이름).
- */
+/** 끌어서 너비를 바꾸는 머리 칸. 열보다 긴 이름은 끝을 흐리게 지운다(마우스를 올리면 전체 이름). */
 function ScoreHeaderRow({
   columns,
   resize,
 }: {
-  columns: readonly ScoreColumn[];
+  columns: readonly ScoreHeading[];
   resize: ColumnResize;
 }) {
   return (
-    <tr className="border-b border-slate-200 divide-x divide-slate-200">
+    <tr className={SUMMARY_HEAD_ROW}>
       {columns.map((column) => (
         <ResizableTh
           key={column.id}
           resize={resize}
           columnId={column.id}
           label={column.label}
-          className={column.isTotal ? TOTAL_TH : TH}
+          className={`${column.note ? NOTE_HEAD_CELL : HEAD_CELL} text-sm`}
         >
-          <FadeOverflowText text={column.label} className={fitClass(resize, column.id)} />
+          {column.note && <NoteHeading label={column.label} lines={column.note} />}
         </ResizableTh>
       ))}
     </tr>
   );
-}
-
-const formatScore = (value: number | null) =>
-  value === null ? EMPTY : String(roundedScore(value));
-
-function RoundCell({ status }: { status: AttendanceStatus | null }) {
-  if (status === null) return <td className={TD}>{EMPTY}</td>;
-  const isAttended = isRoundAttended(status);
-  return (
-    <td className={`${TD} ${isAttended ? '' : 'text-rose-600'}`}>{isAttended ? '출석' : '결석'}</td>
-  );
-}
-
-function TotalCell({ value }: { value: number }) {
-  return <td className={`${TD} font-bold text-blue-600`}>{formatScore(value)}</td>;
 }
 
 /** 같은 값이 이어지는 줄을 합칠 때 칸 수. 앞 줄과 이어지면 0(칸을 그리지 않음). */
@@ -125,150 +124,94 @@ function spanAt<T>(items: readonly T[], index: number, keyOf: (item: T) => strin
 }
 
 /** 역할 표시: 멘토는 노란 바탕, 팀장은 굵은 글자. */
-function NameCell({
-  name,
-  group,
-  resize,
+const roleNameClass = ({ group }: StudyLine) =>
+  `relative px-2 py-4 text-center text-sm whitespace-nowrap text-slate-900 ${
+    group.isMentor ? 'bg-yellow-100' : ''
+  } ${group.isLeader ? 'font-bold' : ''}`;
+
+function ScoreTable<Line extends MemberLine>({
+  table,
+  lines,
+  columns,
+  keyOf,
+  nameClassOf,
 }: {
-  name: string;
-  group: StudyScoreGroupDto;
-  resize: ColumnResize;
+  /** 너비를 기억하는 이름. 표마다 다르게 준다. */
+  table: string;
+  lines: readonly Line[];
+  columns: readonly ScoreColumn<Line>[];
+  keyOf: (line: Line) => string | number;
+  nameClassOf: (line: Line) => string;
 }) {
-  return (
-    <td
-      className={`${TD} text-slate-900 ${group.isMentor ? 'bg-yellow-100' : ''} ${
-        group.isLeader ? 'font-bold' : ''
-      }`}
-    >
-      <FitText text={name} resize={resize} id="name" />
-    </td>
-  );
-}
-
-function MentoringTable({ rows, cohort }: { rows: StudyScoreRowDto[]; cohort: number }) {
-  const { lines, roundCount, columns } = mentoringTable(rows);
-  const resize = useScoreColumns(columns, 'mentoring');
-  return (
-    <table className="w-full text-sm border-collapse" style={resize.tableStyle}>
-      <thead>
-        <ScoreHeaderRow columns={columns} resize={resize} />
-      </thead>
-      <tbody className="divide-y divide-slate-200 font-mono">
-        {lines.map(({ row, group }, index) => {
-          const trackSpan = spanAt(lines, index, (line) => line.group.track);
-          const teamSpan = spanAt(lines, index, (line) => line.group.groupId);
-          return (
-            <tr key={`${group.groupId}-${row.userId}`} className={ROW}>
-              {trackSpan > 0 && (
-                <td rowSpan={trackSpan} className={MERGED_TD}>
-                  <FitText text={getTrackLabel(group.track, cohort)} resize={resize} id="track" />
-                </td>
-              )}
-              {teamSpan > 0 && (
-                <td rowSpan={teamSpan} className={MERGED_TD}>
-                  <FitText text={group.name} resize={resize} id="team" />
-                </td>
-              )}
-              <NameCell name={row.name} group={group} resize={resize} />
-              {Array.from({ length: roundCount }, (_, round) => (
-                <RoundCell key={round} status={group.rounds[round] ?? null} />
-              ))}
-              <td className={TD}>{group.chinbaPresentCount ?? EMPTY}</td>
-              <td className={TD}>{formatScore(group.chinbaPoints)}</td>
-              <td className={TD}>{group.presentCount}</td>
-              <td className={TD}>{formatScore(group.points)}</td>
-              <td className={TD}>
-                {formatScore(group.points === null ? null : group.failPenalty)}
-              </td>
-              <td className={TD}>{formatScore(group.leaderBonus)}</td>
-              <TotalCell value={group.totalScore} />
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-  );
-}
-
-function GeneralTable({ rows }: { rows: StudyScoreRowDto[] }) {
-  const { lines, roundCount, columns } = generalTable(rows);
-  const resize = useScoreColumns(columns, 'general');
-  return (
-    <table className="w-full text-sm border-collapse" style={resize.tableStyle}>
-      <thead>
-        <ScoreHeaderRow columns={columns} resize={resize} />
-      </thead>
-      <tbody className="divide-y divide-slate-200 font-mono">
-        {lines.map(({ row, group }, index) => {
-          const teamSpan = spanAt(lines, index, (line) => line.group.groupId);
-          return (
-            <tr key={`${group.groupId}-${row.userId}`} className={ROW}>
-              {teamSpan > 0 && (
-                <td rowSpan={teamSpan} className={MERGED_TD}>
-                  <FitText text={group.name} resize={resize} id="study-name" />
-                </td>
-              )}
-              <NameCell name={row.name} group={group} resize={resize} />
-              <td className={TD}>{row.term}기</td>
-              {Array.from({ length: roundCount }, (_, round) => (
-                <RoundCell key={round} status={group.rounds[round] ?? null} />
-              ))}
-              <td className={TD}>{group.confirmedRoundCount}</td>
-              <td className={TD}>{group.absentCount}</td>
-              <td className={TD}>{formatScore(group.points)}</td>
-              <td className={TD}>
-                {formatScore(group.points === null ? null : group.failPenalty)}
-              </td>
-              <td className={TD}>{formatScore(group.leaderBonus)}</td>
-              <TotalCell value={group.totalScore} />
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-  );
-}
-
-function OverallTable({
-  rows,
-  period,
-  cohort,
-}: {
-  rows: StudyScoreRowDto[];
-  period: StudyPeriod;
-  cohort: number;
-}) {
-  const { hasMentoring, generalStudies, columns } = overallTable(rows, period, cohort);
-  const resize = useScoreColumns(columns, 'overall');
-  return (
-    <table className="w-full text-sm border-collapse" style={resize.tableStyle}>
-      <thead>
-        <ScoreHeaderRow columns={columns} resize={resize} />
-      </thead>
-      <tbody className="divide-y divide-slate-200 font-mono">
-        {rows.map((row) => (
-          <tr key={row.userId} className={ROW}>
-            <td className={TD}>{row.term}기</td>
-            <td className={`${TD} text-slate-900`}>
-              <FitText text={row.name} resize={resize} id="name" />
+  const resize = useScoreColumns(columns, table, lines);
+  const cellOf = (column: ScoreColumn<Line>, line: Line, index: number) => {
+    switch (column.kind) {
+      case 'merged': {
+        const span = spanAt(lines, index, column.mergeKeyOf);
+        return (
+          span > 0 && (
+            <td key={column.id} rowSpan={span} className={MERGED_TD}>
+              <FadeOverflowText text={column.valueOf(line)} />
             </td>
-            {hasMentoring && (
-              <td className={TD}>
-                {row.studyGroups.some((group) => group.study_kind === 'MENMEN')
-                  ? formatScore(row.studyKindSubtotals.MENMEN)
-                  : EMPTY}
-              </td>
-            )}
-            {generalStudies.map((study) => (
-              <td key={study.groupId} className={TD}>
-                {formatScore(
-                  row.studyGroups.find((group) => group.groupId === study.groupId)?.totalScore ??
-                    null,
-                )}
-              </td>
-            ))}
-            <td className={TD}>{row.studyGroups.length}</td>
-            <TotalCell value={row.totalScore} />
+          )
+        );
+      }
+      case 'name':
+        return (
+          <td key={column.id} className={nameClassOf(line)}>
+            <FadeOverflowText text={column.valueOf(line) ?? ''} />
+          </td>
+        );
+      case 'text':
+        return (
+          <td key={column.id} className={TD}>
+            {column.valueOf(line)}
+          </td>
+        );
+      case 'round': {
+        const text = column.valueOf(line);
+        return text === null ? (
+          <td key={column.id} className={TD}>
+            <ScoreValue score={null} />
+          </td>
+        ) : (
+          <td key={column.id} className={`${STATUS_CELL} whitespace-nowrap`}>
+            <span
+              className={`text-sm ${ATTEND_STATUS_TEXT[text === '출석' ? 'present' : 'absent']}`}
+            >
+              {text}
+            </span>
+          </td>
+        );
+      }
+      case 'count':
+      case 'absence':
+        return (
+          <td
+            key={column.id}
+            className={column.kind === 'absence' ? `${TD} ${COUNT_BG.absence}` : TD}
+          >
+            <CountValue count={column.valueOf(line)} />
+          </td>
+        );
+      case 'score':
+      case 'total':
+        return (
+          <td key={column.id} className={column.kind === 'total' ? `${TD} ${TOTAL_BG}` : TD}>
+            <ScoreValue score={column.valueOf(line)} />
+          </td>
+        );
+    }
+  };
+  return (
+    <table className="w-full table-fixed text-sm border-collapse" style={resize.tableStyle}>
+      <thead className="bg-slate-100 select-none">
+        <ScoreHeaderRow columns={columns} resize={resize} />
+      </thead>
+      <tbody className="divide-y divide-slate-200 font-mono">
+        {lines.map((line, index) => (
+          <tr key={keyOf(line)} className={ROW_CLASS}>
+            {columns.map((column) => cellOf(column, line, index))}
           </tr>
         ))}
       </tbody>
@@ -276,7 +219,19 @@ function OverallTable({
   );
 }
 
-async function loadRows(cohort: number, period: StudyPeriod, view: StudyScoreView) {
+interface StudyScores {
+  rows: StudyScoreRowDto[];
+  /** 서버가 준 스터디 목록 순서. 표와 CSV의 스터디 순서다. */
+  groupIds: string[];
+}
+
+const studyLineKey = ({ row, group }: StudyLine) => `${group.groupId}-${row.userId}`;
+
+async function loadScores(
+  cohort: number,
+  period: StudyPeriod,
+  view: StudyScoreView,
+): Promise<StudyScores> {
   const unit = period === '방학' ? 'VACATION' : 'SEMESTER';
   const seasonId = await fetchSeasonIdOfTerm(cohort);
   const [scores, groups] = await Promise.all([
@@ -297,7 +252,7 @@ async function loadRows(cohort: number, period: StudyPeriod, view: StudyScoreVie
               ),
           ),
         );
-  return scores.rows.map<StudyScoreRowDto>((row) => {
+  const rows = scores.rows.map<StudyScoreRowDto>((row) => {
     const study = row.scores.find((score) => score.kind === 'STUDY');
     const studyGroups = row.study_groups.map<StudyScoreGroupDto>((score) => {
       const group = activeGroups.find((item) => Number(item.group_id) === score.group_id);
@@ -356,6 +311,7 @@ async function loadRows(cohort: number, period: StudyPeriod, view: StudyScoreVie
         study?.details.find((detail) => detail.rule_key === 'STUDY_NONE_COMPLETED')?.subtotal ?? 0,
     };
   });
+  return { rows, groupIds: activeGroups.map((group) => String(group.group_id)) };
 }
 
 export function StudyScoreSummary({
@@ -367,14 +323,14 @@ export function StudyScoreSummary({
   headerAction,
 }: StudyScoreSummaryProps) {
   const key = `${cohort}:${period}:${view}`;
-  const [visited, setVisited] = useState<ReadonlyMap<string, StudyScoreRowDto[]>>(new Map());
+  const [visited, setVisited] = useState<ReadonlyMap<string, StudyScores>>(new Map());
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
   const data = visited.get(key);
   const error = failure?.key === key ? failure.message : null;
 
   useEffect(() => {
     let isCancelled = false;
-    loadRows(cohort, period, view)
+    loadScores(cohort, period, view)
       .then((response) => {
         if (isCancelled) return;
         setVisited((previous) => new Map(previous).set(key, response));
@@ -392,7 +348,8 @@ export function StudyScoreSummary({
     };
   }, [cohort, key, period, refreshKey, view]);
 
-  const rows = (data ?? []).filter(
+  const groupIds = data?.groupIds ?? [];
+  const rows = (data?.rows ?? []).filter(
     (row) =>
       view === 'ALL' ||
       row.studyGroups.some(
@@ -416,7 +373,7 @@ export function StudyScoreSummary({
                 className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-slate-400 hover:bg-slate-100 hover:text-slate-800"
                 onClick={() =>
                   downloadCsv(
-                    buildStudyScoreCsv(studyScoreTableCells(view, rows, period, cohort)),
+                    buildStudyScoreCsv(studyScoreTableCells(view, rows, groupIds, period, cohort)),
                     `BOAZ_${semester ?? cohort}_${period}_${title}.csv`,
                   )
                 }
@@ -449,11 +406,29 @@ export function StudyScoreSummary({
           <div className="min-h-0 overflow-hidden rounded-md border border-slate-200 bg-white shadow-2xs">
             <ScrollTableBox className="h-full">
               {view === 'MENTORING' ? (
-                <MentoringTable rows={rows} cohort={cohort} />
+                <ScoreTable
+                  key="mentoring"
+                  table="mentoring"
+                  {...mentoringTable(rows, groupIds, cohort)}
+                  keyOf={studyLineKey}
+                  nameClassOf={roleNameClass}
+                />
               ) : view === 'GENERAL' ? (
-                <GeneralTable rows={rows} />
+                <ScoreTable
+                  key="general"
+                  table="general"
+                  {...generalTable(rows, groupIds)}
+                  keyOf={studyLineKey}
+                  nameClassOf={roleNameClass}
+                />
               ) : (
-                <OverallTable rows={rows} period={period} cohort={cohort} />
+                <ScoreTable
+                  key="overall"
+                  table="overall"
+                  {...overallTable(rows, groupIds, period, cohort)}
+                  keyOf={({ row }) => row.userId}
+                  nameClassOf={() => `${NAME_CELL} whitespace-nowrap`}
+                />
               )}
             </ScrollTableBox>
           </div>

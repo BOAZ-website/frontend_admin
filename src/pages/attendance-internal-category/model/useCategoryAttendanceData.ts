@@ -68,7 +68,7 @@ interface Source {
   groupVersions: Record<string, number>;
 }
 
-export interface CategoryAttendanceData {
+interface CategoryAttendanceData {
   status: 'loading' | 'ready' | 'error';
   error: Error | null;
   teams: StudyTeamInfo[];

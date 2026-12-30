@@ -122,8 +122,6 @@ export interface MemberScoreDto {
   points?: number | null;
   chinba_points?: number | null;
   leader_bonus?: number;
-  /** BASE만. 이 줄의 병행 점수(가점은 양수, 감점은 음수). 병행 부문 팀의 줄이 아니면 0. totalScore에 들어 있다. */
-  parallelPoints?: number;
   totalScore: number;
 }
 

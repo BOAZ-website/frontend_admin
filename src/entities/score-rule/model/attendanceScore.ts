@@ -33,6 +33,27 @@ export function regularRuleValue(rule: RegularRule, key: RegularScoreKey): numbe
   return rule[key] ?? REGULAR_DEFAULTS[key];
 }
 
+/** 표 머리글에 붙이는 배점 설명(점수 집계, 출결 관리의 총점수 집계). 숫자는 모두 규칙 값이다. */
+export function regularRuleNotes(
+  rule: RegularRule,
+): Record<
+  'late' | 'lateBundle' | 'earlyLeave' | 'lateOrEarlyLeave' | 'absent' | 'unexcusedAbsent',
+  string
+> {
+  const value = (key: RegularScoreKey) => regularRuleValue(rule, key);
+  const late = value('latePenalty');
+  const earlyLeave = value('earlyLeavePenalty');
+  return {
+    late: `기본 ${late}`,
+    lateBundle: `(${value('unexcusedLatesPerAbsence')}회 ${value('unexcusedLatePenalty')})`,
+    earlyLeave: `기본 ${earlyLeave}`,
+    // 지각과 조퇴를 한 열에서 세는 표에 쓴다.
+    lateOrEarlyLeave: late === earlyLeave ? `기본 ${late}` : `지각 ${late}, 조퇴 ${earlyLeave}`,
+    absent: `기본 ${value('absentPenalty')}`,
+    unexcusedAbsent: `무단 ${value('unexcusedAbsentPenalty')}`,
+  };
+}
+
 /**
  * 한 주차의 감점(주차별 표시용). 무단지각은 그 주에는 지각 감점으로 보이고,
  * 3회 환산은 합계(regularAttendanceSummary)에서 반영한다.

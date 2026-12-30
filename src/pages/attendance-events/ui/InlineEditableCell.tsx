@@ -1,4 +1,5 @@
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
+import { TEXT_BODY } from '@/shared/ui/table/tableStyles';
 import { useRef, useState } from 'react';
 
 interface InlineEditableCellProps {
@@ -25,7 +26,7 @@ export function InlineEditableCell({
   // Esc로 취소하면 이어지는 blur에서 저장하지 않는다.
   const isCancelledRef = useRef(false);
 
-  const textClass = isBold ? 'font-semibold text-slate-900' : 'font-normal text-[#4b4d52]';
+  const textClass = isBold ? 'font-semibold text-slate-900' : `font-normal ${TEXT_BODY}`;
 
   function startEditing() {
     setDraft(value);

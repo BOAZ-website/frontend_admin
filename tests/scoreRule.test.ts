@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import initSqlJs from 'sql.js';
 
+import { regularRuleNotes } from '../src/entities/score-rule/model/attendanceScore';
 import { getRuleForDate } from '../src/entities/score-rule/model/lib';
 import type { ScoreRule } from '../src/entities/score-rule/model/types';
 import { createRouter } from '../src/shared/api/mock/router';
@@ -20,6 +21,27 @@ test('날짜에 해당하는 최신 규칙을 적용하고 초안은 제외한�
   } as ScoreRule;
   assert.equal(getRuleForDate([draft, active], '2026-10-02'), active);
   assert.equal(getRuleForDate([], '2026-10-02'), undefined);
+});
+
+test('머리글 배점 설명은 규칙 값을 쓰고 값이 없으면 기본 배점을 쓴다', () => {
+  assert.deepEqual(regularRuleNotes({} as ScoreRule), {
+    late: '기본 -1',
+    lateBundle: '(3회 -4)',
+    earlyLeave: '기본 -1',
+    lateOrEarlyLeave: '기본 -1',
+    absent: '기본 -3',
+    unexcusedAbsent: '무단 -4',
+  });
+  const changed = regularRuleNotes({
+    latePenalty: -2,
+    absentPenalty: -5,
+    unexcusedLatesPerAbsence: 2,
+    unexcusedLatePenalty: -6,
+  } as ScoreRule);
+  assert.equal(changed.late, '기본 -2');
+  assert.equal(changed.lateBundle, '(2회 -6)');
+  assert.equal(changed.absent, '기본 -5');
+  assert.equal(changed.lateOrEarlyLeave, '지각 -2, 조퇴 -1');
 });
 
 test('규칙 정보 수정은 제목과 기간을 저장하고 배점은 유지한다', async () => {

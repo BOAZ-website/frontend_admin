@@ -2,67 +2,22 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight, Maximize2, Minimize2, Pencil, Send } from 'lucide-react';
 
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
+import { ATTEND_STATUS_TEXT } from '@/entities/attendance/ui/attendStatusTextClass';
 import { useSplitRatio } from '@/shared/lib/useSplitRatio';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
-import { SplitDivider } from '@/shared/ui/SplitView';
+import { SPLIT_PANEL_ENTER, SplitDivider } from '@/shared/ui/SplitView';
 import { ColumnResizeHandle } from '@/shared/ui/table/ColumnResizeHandle';
 import type { ColumnResize } from '@/shared/ui/table/useColumnResize';
 import { Tooltip } from '@/shared/ui/Tooltip';
+import { TEXT_BODY } from '@/shared/ui/table/tableStyles';
+import { ATTEND_STATUS_STYLES } from '@/entities/attendance/ui/attendStatusButtonClass';
 
 /** 출결 입력(ADV·스터디) 화면이 같이 쓰는 조각. 두 탭의 모양을 같게 둔다. */
 
 type Period = '방학' | '학기';
 
 const PERIODS: readonly Period[] = ['방학', '학기'];
-
-const ATTEND_STATUS_STYLES: Record<AttendanceStatus, { active: string; inactive: string }> = {
-  present: {
-    active: 'bg-[#def2e6] text-[#0f5132] font-bold border border-[#b6e3c9] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#0f5132] hover:bg-white/60 border border-transparent font-normal',
-  },
-  late: {
-    active: 'bg-[#fceed2] text-[#7c4a03] font-bold border border-[#f5d5a4] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-normal',
-  },
-  earlyLeave: {
-    active: 'bg-[#fef3c7] text-[#7c4a03] font-bold border border-[#fde68a] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-normal',
-  },
-  absent: {
-    active: 'bg-[#fce4e6] text-[#8a1c32] font-bold border border-[#f8b4bc] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#8a1c32] hover:bg-white/60 border border-transparent font-normal',
-  },
-  excusedAbsent: {
-    active: 'bg-[#eff6ff] text-[#1e40af] font-bold border border-[#bfdbfe] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#1e40af] hover:bg-white/60 border border-transparent font-normal',
-  },
-  remote: {
-    active: 'bg-[#eef2ff] text-[#4338ca] font-bold border border-[#c7d2fe] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#4338ca] hover:bg-white/60 border border-transparent font-normal',
-  },
-  unexcusedLate: {
-    active: 'bg-[#fff7ed] text-[#c2410c] font-bold border border-[#fed7aa] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#c2410c] hover:bg-white/60 border border-transparent font-normal',
-  },
-  unexcusedAbsent: {
-    active: 'bg-[#fee2e2] text-[#991b1b] font-bold border border-[#fca5a5] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#991b1b] hover:bg-white/60 border border-transparent font-normal',
-  },
-  unmarked: {
-    active: 'bg-[#e9eef4] text-slate-800 font-bold border border-slate-300 shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-slate-700 hover:bg-white/60 border border-transparent font-normal',
-  },
-};
 
 /** 표 머리 오른쪽에 수정·저장 아이콘 버튼을 놓는 자리. 버튼은 이 안에서 공용 말풍선(Tooltip)으로 감싼다. */
 const EDIT_ICON_SLOT_CLASS = 'absolute right-2 top-1/2 z-10 -translate-y-1/2';
@@ -246,7 +201,7 @@ export function InputSplitLayout({
       <div
         className={`min-w-0 flex-1 h-full overflow-y-auto ${
           isPanelBoxed
-            ? 'rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-5 animate-in slide-in-from-right duration-150'
+            ? `rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-5 ${SPLIT_PANEL_ENTER}`
             : ''
         }`}
       >
@@ -489,18 +444,29 @@ interface MemberThProps {
   minWidth?: number;
   /** 넓은 칸(비고·누적 출석)처럼 좌우 여백을 조금 더 둔다. */
   isWide?: boolean;
+  /** 글자 대신 보일 두 줄 머리글. label은 열 너비 조절 손잡이의 이름으로 계속 쓴다. */
+  heading?: ReactNode;
   children?: ReactNode;
 }
 
 /** 팀원 표의 머리 칸(끌어서 너비를 바꾸는 손잡이 포함). */
-export function MemberTh({ id, label, resize, width, minWidth, isWide, children }: MemberThProps) {
+export function MemberTh({
+  id,
+  label,
+  resize,
+  width,
+  minWidth,
+  isWide,
+  heading,
+  children,
+}: MemberThProps) {
   return (
     <th
       data-column-id={id}
       style={{ width, minWidth }}
-      className={`relative text-center ${isWide ? 'px-3' : 'px-2'} py-4 text-[#4b4d52] font-semibold bg-slate-100`}
+      className={`relative text-center ${isWide ? 'px-3' : 'px-2'} ${heading ? 'py-1' : 'py-4'} ${TEXT_BODY} font-semibold bg-slate-100`}
     >
-      <div className="h-5 flex items-center justify-center">{label}</div>
+      {heading ?? <div className="h-5 flex items-center justify-center">{label}</div>}
       {children}
       <ColumnResizeHandle {...resize.handleProps(id, label)} />
     </th>
@@ -554,24 +520,23 @@ export function StatusButtons<T extends string>({
   );
 }
 
-const STATUS_TEXT: Record<AttendanceStatus, { label: string; className: string }> = {
-  present: { label: '출석', className: 'text-emerald-600 font-semibold' },
-  remote: { label: '비대면', className: 'text-indigo-600 font-semibold' },
-  late: { label: '지각', className: 'text-amber-600 font-semibold' },
-  earlyLeave: { label: '조퇴', className: 'text-amber-700 font-semibold' },
-  absent: { label: '결석', className: 'text-rose-600 font-semibold' },
-  excusedAbsent: { label: '인정결석', className: 'text-blue-600 font-semibold' },
-  unexcusedLate: { label: '무단지각', className: 'text-orange-600 font-semibold' },
-  unexcusedAbsent: { label: '무단결석', className: 'text-red-700 font-semibold' },
-  unmarked: { label: '미정', className: 'text-slate-500 font-normal' },
+const STATUS_LABEL: Record<AttendanceStatus, string> = {
+  present: '출석',
+  remote: '비대면',
+  late: '지각',
+  earlyLeave: '조퇴',
+  absent: '결석',
+  excusedAbsent: '인정결석',
+  unexcusedLate: '무단지각',
+  unexcusedAbsent: '무단결석',
+  unmarked: '미정',
 };
 
 /** 고칠 수 없을 때 표 칸에 보이는 출결 글자. */
 export function StatusText({ status }: { status: AttendanceStatus }) {
-  const { label, className } = STATUS_TEXT[status];
   return (
     <div className="flex items-center justify-center h-8 font-sans text-sm">
-      <span className={className}>{label}</span>
+      <span className={ATTEND_STATUS_TEXT[status]}>{STATUS_LABEL[status]}</span>
     </div>
   );
 }

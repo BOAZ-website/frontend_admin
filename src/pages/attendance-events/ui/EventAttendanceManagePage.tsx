@@ -2,7 +2,7 @@ import { measureColumnWidth } from '@/shared/ui/table/measureColumnWidth';
 import { downloadCsv } from '@/shared/lib/csv';
 import { STATUS_SEGMENT_BUTTON, STATUS_SEGMENT_GROUP } from '@/shared/ui/StatusSegment';
 import * as Popover from '@radix-ui/react-popover';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { readStorage, writeStorage } from '@/shared/lib/storage';
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
 
@@ -52,7 +52,7 @@ import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { FieldError } from '@/shared/ui/field/FieldError';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { CreateButton } from '@/shared/ui/CreateButton';
-import { PILL_OUTLINE } from '@/shared/ui/systemStyles';
+import { MENU_DANGER, PILL_OUTLINE } from '@/shared/ui/systemStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { FadeScrollRow } from '@/shared/ui/FadeScrollRow';
@@ -129,13 +129,16 @@ import {
 import { AutoWidthInput } from './AutoWidthInput';
 import { ComboInput, type ComboInputOption } from './ComboInput';
 import { InlineEditableCell } from './InlineEditableCell';
+import { ATTEND_STATUS_TEXT } from '@/entities/attendance/ui/attendStatusTextClass';
 import { EventScoreTables, type EventScoreView } from './EventScoreTables';
 import { NewEventRosterSection } from './NewEventRosterSection';
 import { withoutKeys } from '@/shared/lib/object';
 import { useSplitRatio } from '@/shared/lib/useSplitRatio';
-import { SplitDivider } from '@/shared/ui/SplitView';
+import { SPLIT_PANEL_ENTER, SPLIT_PANEL_EXPAND, SplitDivider } from '@/shared/ui/SplitView';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 import { UnderlineTabs } from '@/shared/ui/tabs/UnderlineTabs';
+import { HEAD_CELL, TEXT_BODY } from '@/shared/ui/table/tableStyles';
+import { ATTEND_STATUS_STYLES } from '@/entities/attendance/ui/attendStatusButtonClass';
 
 // ─── 그룹 계정 관리 화면(HostsPage)과 같은 버튼·입력칸·표 스타일 ───
 /** 팝업 제목 옆 닫기 버튼. */
@@ -277,14 +280,6 @@ function EventMeta({ event }: { event: AttendanceEvent }) {
   );
 }
 
-/** 닫힌 출결 열의 글자 색. 참석(출석)은 초록, 불참(결석)은 빨강, 미정은 연한 회색, 나머지는 진한 회색이다. */
-function collapsedStatusTextClass(status: AttendStatus): string {
-  if (status === 'present') return 'text-emerald-600';
-  if (status === 'absent') return 'text-rose-600';
-  if (status === 'unmarked') return 'text-slate-500 font-normal';
-  return 'text-slate-800';
-}
-
 /** 버튼으로 고르는 선택 컬럼인지(뒤풀이 비용 O/X 등). */
 function isSelectColumn(cf: CustomFormField): boolean {
   return cf.type === 'SELECT' && Boolean(cf.options?.length);
@@ -351,49 +346,6 @@ const MEMBER_LOCK_HINT = '회원 정보는 수정할 수 없습니다.';
 const OPTION_BTN_ACTIVE = 'bg-white text-slate-900 font-bold border border-slate-300 shadow-2xs';
 const OPTION_BTN_INACTIVE =
   'text-slate-500 hover:text-slate-700 hover:bg-white/60 border border-transparent font-normal';
-
-const ATTEND_STATUS_STYLES: Record<AttendStatus, { active: string; inactive: string }> = {
-  present: {
-    active: 'bg-[#def2e6] text-[#0f5132] font-bold border border-[#b6e3c9] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#0f5132] hover:bg-white/60 border border-transparent font-normal',
-  },
-  late: {
-    active: 'bg-[#fceed2] text-[#7c4a03] font-bold border border-[#f5d5a4] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-normal',
-  },
-  earlyLeave: {
-    active: 'bg-[#fef3c7] text-[#7c4a03] font-bold border border-[#fde68a] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-normal',
-  },
-  absent: {
-    active: 'bg-[#fce4e6] text-[#8a1c32] font-bold border border-[#f8b4bc] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#8a1c32] hover:bg-white/60 border border-transparent font-normal',
-  },
-  excusedAbsent: {
-    active: 'bg-[#eff6ff] text-[#1e40af] font-bold border border-[#bfdbfe] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#1e40af] hover:bg-white/60 border border-transparent font-normal',
-  },
-  unexcusedLate: {
-    active: 'bg-[#fff7ed] text-[#c2410c] font-bold border border-[#fed7aa] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#c2410c] hover:bg-white/60 border border-transparent font-normal',
-  },
-  unexcusedAbsent: {
-    active: 'bg-[#fee2e2] text-[#991b1b] font-bold border border-[#fca5a5] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#991b1b] hover:bg-white/60 border border-transparent font-normal',
-  },
-  unmarked: {
-    active: 'bg-[#e9eef4] text-slate-800 font-bold border border-slate-300 shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-slate-700 hover:bg-white/60 border border-transparent font-normal',
-  },
-};
 
 /**
  * 추가 컬럼 칸에 보여 줄 값. 명단에 적힌 값(customAnswers)을 먼저 쓰고,
@@ -480,7 +432,7 @@ const EVENT_KIND_LABELS: Record<EventAttendanceFormat, { section: string; score:
 };
 
 /** 점수 집계를 열었을 때 왼쪽 행사 목록의 처음 비율(%). 표가 넓어 목록은 제목이 보일 만큼만 둔다. */
-const SCORE_LIST_RATIO = 16;
+const SCORE_LIST_RATIO = 18;
 
 /** 행사 출결 화면. 행사·참가자는 EventAttendanceContainer가 API로 읽어 넘겨 주고, 바꾸면 API로 저장한다. */
 export function EventAttendanceManagePage({
@@ -895,6 +847,16 @@ export function EventAttendanceManagePage({
   const isEventShown = subTab === 'live' || scoreView === 'EVENT';
   // 목록 화면에서 패널을 전체 화면으로 키웠는지.
   const isPanelExpanded = subTab === 'events' && isScoreFullScreen;
+  // 확장·축소 때 창을 다시 만들지 않고 움직임만 처음부터 재생한다(점수 표·포커스·스크롤 유지).
+  // 확장·축소 클래스의 keyframes 이름이 같아 클래스만 바꾸면 다시 재생되지 않는다.
+  const scorePanelRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const panel = scorePanelRef.current;
+    if (!panel) return;
+    panel.style.animation = 'none';
+    void panel.offsetWidth; // 스타일을 한 번 계산시켜야 다시 재생된다.
+    panel.style.animation = '';
+  }, [isScoreFullScreen]);
 
   /**
    * 다른 시트로 넘어간다. 지금 시트에 저장하지 않은 수정 내용이 있으면 브라우저 확인 창으로 묻는다.
@@ -2261,10 +2223,11 @@ export function EventAttendanceManagePage({
         />
       )}
       {/* 전체 화면의 첫 줄: 현황과 생성·편집 버튼. 목록 화면의 패널에서는 현황은 '+ 행사' 줄, 버튼은 패널 제목 줄에 둔다. */}
-      {subTab === 'live' && (
+      {/* 목록 화면에서 패널을 확장하면 '+ 행사' 줄이 숨겨지므로 현황을 여기에 보인다(버튼은 패널 제목 줄에 이미 있다). */}
+      {(subTab === 'live' || isPanelExpanded) && (
         <div className="flex items-center gap-2.5 sm:gap-3.5 py-1 px-1 text-xs text-slate-500 flex-wrap border-b border-slate-100 pb-3 font-normal">
           {eventStats}
-          <div className="ml-auto">{eventActions}</div>
+          {subTab === 'live' && <div className="ml-auto">{eventActions}</div>}
         </div>
       )}
 
@@ -2347,10 +2310,12 @@ export function EventAttendanceManagePage({
               <col style={{ width: '80px', minWidth: '80px', maxWidth: '80px' }} />
             </colgroup>
             <thead className="bg-slate-100 select-none">
-              <tr className="border-b border-slate-200 divide-x divide-slate-200 bg-slate-100 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-11">
+              <tr
+                className={`border-b border-slate-200 divide-x divide-slate-200 bg-slate-100 ${TEXT_BODY} font-semibold text-sm whitespace-nowrap h-11`}
+              >
                 <th
                   style={{ width: `${colWidths.index || 48}px`, minWidth: '48px' }}
-                  className="relative text-center px-2 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
+                  className={HEAD_CELL}
                 >
                   #
                   <ColumnResizeHandle {...resizeHandleProps('index', '#')} />
@@ -2366,7 +2331,7 @@ export function EventAttendanceManagePage({
                           width: `${extraColWidth(cf)}px`,
                           minWidth: `${isCollapsed ? COLLAPSED_STATUS_WIDTH : 120}px`,
                         }}
-                        className="relative text-center px-2 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
+                        className={HEAD_CELL}
                       >
                         {isSelectColumn(cf) ? (
                           // 선택 컬럼은 눌러서 열고 닫는다. 닫으면 고른 값만 글자로 보여 준다.
@@ -2391,7 +2356,7 @@ export function EventAttendanceManagePage({
                         width: `${statusColumnWidth(column)}px`,
                         minWidth: `${isColumnCollapsed(column) ? COLLAPSED_STATUS_WIDTH : defaultStatusWidth}px`,
                       }}
-                      className="relative text-center px-2 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
+                      className={HEAD_CELL}
                     >
                       {/* 출결 열은 눌러서 열고 닫는다. 닫으면 고른 출결만 글자로 보여 준다. */}
                       <ColumnToggleButton
@@ -2407,10 +2372,7 @@ export function EventAttendanceManagePage({
                   return (
                     <>
                       {eventExtraCols.slice(0, statusColumnAt).map(renderExtraTh)}
-                      <th
-                        style={{ width: `${colWidths.name || 130}px` }}
-                        className="relative text-center px-2 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
-                      >
+                      <th style={{ width: `${colWidths.name || 130}px` }} className={HEAD_CELL}>
                         이름
                         <ColumnResizeHandle {...resizeHandleProps('name', '이름')} />
                       </th>
@@ -2422,7 +2384,7 @@ export function EventAttendanceManagePage({
                 {!isMemoHidden && (
                   <th
                     style={{ width: `${colWidths.memo || 240}px` }}
-                    className="relative text-center px-3 py-4 bg-slate-100 text-sm font-semibold text-[#4b4d52]"
+                    className={`relative text-center px-3 py-4 bg-slate-100 text-sm font-semibold ${TEXT_BODY}`}
                   >
                     비고
                     <ColumnResizeHandle {...resizeHandleProps('memo', '비고')} />
@@ -2491,16 +2453,16 @@ export function EventAttendanceManagePage({
                     return (
                       <td
                         key={cf.id}
-                        className="relative text-center px-2 py-1.5 h-[50px] text-sm text-[#4b4d52]"
+                        className={`relative text-center px-2 py-1.5 h-[50px] text-sm ${TEXT_BODY}`}
                         onClick={(e) => e.stopPropagation()}
                       >
                         {isExtraColumnCollapsed(cf) ? (
                           // 닫힌 선택 컬럼: 고른 값만 글자로 보여 준다. 고르지 않았으면 -.
                           <div className="h-9 flex items-center justify-center">
                             {val ? (
-                              <span className="text-sm font-semibold text-[#4b4d52]">{val}</span>
+                              <span className={`text-sm font-semibold ${TEXT_BODY}`}>{val}</span>
                             ) : (
-                              <span className="text-sm text-[#4b4d52]">-</span>
+                              <span className={`text-sm ${TEXT_BODY}`}>-</span>
                             )}
                           </div>
                         ) : isSelectColumn(cf) ? (
@@ -2563,10 +2525,10 @@ export function EventAttendanceManagePage({
                           <LockedOrPlainCell
                             isLocked={isLockedCell && (isRowEditing || isInlineEditing)}
                             onLockedClick={() => setNotice(MEMBER_LOCK_HINT)}
-                            className="text-[#4b4d52] font-normal"
+                            className={`${TEXT_BODY} font-normal`}
                           >
                             {(val && (isPhoneLabel(cf.label) ? formatPhone(val) : val)) || (
-                              <span className="text-[#4b4d52]">-</span>
+                              <span className={TEXT_BODY}>-</span>
                             )}
                           </LockedOrPlainCell>
                         )}
@@ -2589,11 +2551,11 @@ export function EventAttendanceManagePage({
                                 (option) => option.code === customStatusIn(att),
                               );
                               return picked ? (
-                                <span className="text-sm font-semibold text-[#4b4d52]">
+                                <span className={`text-sm font-semibold ${TEXT_BODY}`}>
                                   {picked.label}
                                 </span>
                               ) : (
-                                <span className="text-sm font-normal text-[#4b4d52]">미정</span>
+                                <span className={`text-sm font-normal ${TEXT_BODY}`}>미정</span>
                               );
                             })()
                           ) : column.kind === 'custom' ? (
@@ -2648,11 +2610,9 @@ export function EventAttendanceManagePage({
                           ) : isCollapsed ? (
                             // 닫힌 출결 열: 고른 출결만 글자로 보여 준다. 칸이 없으면(외부 참석자의 2차) -.
                             current === undefined ? (
-                              <span className="text-sm text-[#4b4d52]">-</span>
+                              <span className={`text-sm ${TEXT_BODY}`}>-</span>
                             ) : (
-                              <span
-                                className={`text-sm font-semibold ${collapsedStatusTextClass(current)}`}
-                              >
+                              <span className={`text-sm ${ATTEND_STATUS_TEXT[current]}`}>
                                 {statusLabelOf(eventFormat, current)}
                               </span>
                             )
@@ -2692,7 +2652,7 @@ export function EventAttendanceManagePage({
                               })}
                             </div>
                           ) : (
-                            <span className="text-sm text-[#4b4d52]">-</span>
+                            <span className={`text-sm ${TEXT_BODY}`}>-</span>
                           )}
                         </div>
                       </td>
@@ -2706,7 +2666,9 @@ export function EventAttendanceManagePage({
                         isRowEditing ? 'bg-slate-50/90' : 'hover:bg-slate-50/70'
                       }`}
                     >
-                      <td className="relative text-center px-3 py-2 h-[50px] text-[#4b4d52] text-sm">
+                      <td
+                        className={`relative text-center px-3 py-2 h-[50px] ${TEXT_BODY} text-sm`}
+                      >
                         <div className="h-8 flex items-center justify-center">{idx + 1}</div>
                       </td>
 
@@ -2714,7 +2676,7 @@ export function EventAttendanceManagePage({
                       {extraCols.slice(0, statusColumnAt).map(renderExtraCell)}
                       {/* 이름: 운영지원팀 명단처럼 출결 열 바로 앞에 둔다 */}
                       <td
-                        className="relative text-center px-2 py-1.5 h-[50px] text-sm text-[#4b4d52]"
+                        className={`relative text-center px-2 py-1.5 h-[50px] text-sm ${TEXT_BODY}`}
                         onClick={(e) => e.stopPropagation()}
                       >
                         {isInlineEditing && !isMember ? (
@@ -2764,13 +2726,15 @@ export function EventAttendanceManagePage({
                               className="w-full text-center h-8 px-2.5 text-xs rounded-sm outline-none bg-white border border-slate-300 text-slate-800 placeholder:text-slate-500 shadow-2xs"
                             />
                           ) : (
-                            <div className="w-full h-8 px-2.5 border border-transparent flex items-center justify-center text-sm text-[#4b4d52]">
+                            <div
+                              className={`w-full h-8 px-2.5 border border-transparent flex items-center justify-center text-sm ${TEXT_BODY}`}
+                            >
                               {att.memo ? (
                                 <span className="min-w-0">
                                   <FadeOverflowText text={att.memo} />
                                 </span>
                               ) : (
-                                <span className="text-[#4b4d52]">-</span>
+                                <span className={TEXT_BODY}>-</span>
                               )}
                             </div>
                           )}
@@ -2863,7 +2827,10 @@ export function EventAttendanceManagePage({
   );
 
   return (
-    <div className="space-y-6 w-full">
+    // 목록 화면은 스터디 출결 관리처럼 본문 높이를 채우고, 분할 영역이 남는 높이를 갖는다.
+    <div
+      className={`space-y-6 w-full ${subTab === 'events' ? 'flex h-full min-h-0 flex-col' : ''}`}
+    >
       {/* ─── 1. Top Breadcrumb & Navigation Bar ─── */}
       {/* 패널을 전체 화면으로 키우면 스터디 출결 관리처럼 제목 줄도 가려 패널이 본문 전체를 차지한다. */}
       <div
@@ -3002,7 +2969,7 @@ export function EventAttendanceManagePage({
 
       {/* ─── TAB 2: 전체 행사 목록 ─── */}
       {subTab === 'events' && (
-        <div className="space-y-4">
+        <div className="flex min-h-0 flex-1 flex-col space-y-4">
           {/* 새 행사 생성은 행사 목록 화면에서만 한다. 스터디 출결 관리처럼 반기 줄 아래 오른쪽에 둔다. */}
           <div
             className={`${isPanelExpanded ? 'hidden' : 'flex'} shrink-0 items-center gap-4 px-1`}
@@ -3021,9 +2988,8 @@ export function EventAttendanceManagePage({
           </div>
           <div
             ref={containerRef}
-            // 높이를 화면에 맞춰 고정하고(위 제목·버튼 줄과 아래 여백을 뺀 높이), 목록과 패널이 따로 스크롤된다.
-            // 전체 화면일 때는 헤더(3.5rem)와 본문 위아래 여백(1.75rem씩)만 뺀다.
-            className={`flex min-h-[420px] ${isPanelExpanded ? 'h-[calc(100dvh-7rem)]' : 'h-[calc(100dvh-15.5rem)]'}`}
+            // 위 제목·버튼 줄을 뺀 남는 높이를 채우고, 목록과 패널이 따로 스크롤된다.
+            className="flex min-h-0 flex-1"
           >
             <div
               style={listStyle}
@@ -3123,7 +3089,7 @@ export function EventAttendanceManagePage({
                                         <button
                                           type="button"
                                           onClick={() => handleDeleteEvent(evt.id, evt.title)}
-                                          className={`${EVENT_MENU_ITEM} text-red-600 hover:bg-red-50`}
+                                          className={`${EVENT_MENU_ITEM} ${MENU_DANGER}`}
                                         >
                                           행사 삭제
                                         </button>
@@ -3142,7 +3108,9 @@ export function EventAttendanceManagePage({
             </div>
             {!isScoreFullScreen && <SplitDivider {...divider} />}
             <div
-              className={`${isScoreFullScreen ? '' : 'ml-2'} h-full min-w-0 flex-1 overflow-y-auto overscroll-contain rounded-md border border-slate-200/90 bg-white p-6 lg:p-7`}
+              // 다른 출결 화면의 오른쪽 창과 같은 규칙: 열릴 때와 축소할 때는 오른쪽에서 들어오고, 확장할 때는 가운데에서 커진다. 열린 채로 행사만 바꾸면 움직이지 않는다.
+              ref={scorePanelRef}
+              className={`${isScoreFullScreen ? SPLIT_PANEL_EXPAND : SPLIT_PANEL_ENTER} h-full min-w-0 flex-1 overflow-y-auto overscroll-contain rounded-md border border-slate-200/90 bg-white p-6 lg:p-7`}
             >
               {scoreView === 'EVENT' ? (
                 <div className="space-y-4">
@@ -3705,13 +3673,15 @@ export function EventAttendanceManagePage({
                       <ScrollTableBox>
                         <table className="min-w-full w-max text-sm text-left whitespace-nowrap">
                           <thead>
-                            <tr className="bg-slate-100 border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] text-sm font-semibold">
+                            <tr
+                              className={`bg-slate-100 border-b border-slate-200 divide-x divide-slate-200 ${TEXT_BODY} text-sm font-semibold`}
+                            >
                               <th className="px-3 py-4 text-center w-10"></th>
                               {tableColumnsOf(editingEvent, false).map((column) =>
                                 column.kind === 'field' ? (
                                   <th
                                     key={column.key}
-                                    className="px-3 py-4 whitespace-nowrap text-[#4b4d52] font-semibold"
+                                    className={`px-3 py-4 whitespace-nowrap ${TEXT_BODY} font-semibold`}
                                   >
                                     <AutoWidthInput
                                       value={column.field.label}
@@ -3725,7 +3695,7 @@ export function EventAttendanceManagePage({
                                 ) : (
                                   <th
                                     key={column.key}
-                                    className={`px-3 py-4 whitespace-nowrap font-semibold text-[#4b4d52] ${
+                                    className={`px-3 py-4 whitespace-nowrap font-semibold ${TEXT_BODY} ${
                                       column.kind === 'status' ? 'text-center' : ''
                                     }`}
                                   >
@@ -3736,12 +3706,12 @@ export function EventAttendanceManagePage({
                             </tr>
                           </thead>
                           <tbody>
-                            <tr className="divide-x divide-slate-200 text-[#4b4d52]">
+                            <tr className={`divide-x divide-slate-200 ${TEXT_BODY}`}>
                               <td className="px-3 py-4 text-center text-sm">1</td>
                               {tableColumnsOf(editingEvent, false).map((column) => (
                                 <td
                                   key={column.key}
-                                  className={`px-3 py-4 text-sm text-[#4b4d52] ${
+                                  className={`px-3 py-4 text-sm ${TEXT_BODY} ${
                                     column.kind === 'name'
                                       ? 'font-semibold'
                                       : column.kind === 'status'

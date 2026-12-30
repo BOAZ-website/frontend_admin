@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { scrollFadeMask } from '@/shared/lib/useScrollFade';
 import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
@@ -38,7 +38,8 @@ export function AttendancePeriodTabs({
     }
   };
 
-  useEffect(() => {
+  // 화살표와 끝 흐림이 첫 그림부터 맞게 보이도록 그리기 전에 잰다.
+  useLayoutEffect(() => {
     checkWeekScroll();
     const handleResize = () => checkWeekScroll();
     window.addEventListener('resize', handleResize);

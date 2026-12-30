@@ -24,10 +24,12 @@ const rowOf = (details: [ruleKey: string, count: number, points: number][]) =>
 
 test('병행 줄은 병행 부문 칸의 횟수에 항목별 배점을 곱하고 점수에 안 드는 칸은 세지 않는다', () => {
   // 휴강 주차의 지각은 호출하는 쪽이 null로 넘긴다.
-  assert.deepEqual(
-    parallelDeductions(rowOf([['LATE', 1, -1]]), [null, 'LATE', 'PRESENT'], 0),
-    [-1, 0, 0, -1],
-  );
+  assert.deepEqual(parallelDeductions(rowOf([['LATE', 1, -1]]), [null, 'LATE', 'PRESENT']), {
+    late: -1,
+    earlyLeave: 0,
+    absent: 0,
+    attendance: -1,
+  });
   assert.deepEqual(
     parallelDeductions(
       rowOf([
@@ -35,18 +37,19 @@ test('병행 줄은 병행 부문 칸의 횟수에 항목별 배점을 곱하고
         ['EXCUSED_ABSENCE', 2, -3],
       ]),
       ['EARLY_LEAVE', 'EXCUSED_ABSENCE'],
-      10,
     ),
-    [0, -1, -3, 6],
+    { late: 0, earlyLeave: -1, absent: -3, attendance: -4 },
   );
 });
 
 test('무단지각이 묶음 감점으로 환산되면 병행 줄에는 무단지각 감점을 넣지 않는다', () => {
   const late = ['UNEXCUSED_LATE', 'UNEXCUSED_LATE', 'UNEXCUSED_LATE', 'UNEXCUSED_LATE'] as const;
-  assert.deepEqual(
-    parallelDeductions(rowOf([['UNEXCUSED_LATE', 2, -1]]), late.slice(0, 2), 0),
-    [-2, 0, 0, -2],
-  );
+  assert.deepEqual(parallelDeductions(rowOf([['UNEXCUSED_LATE', 2, -1]]), late.slice(0, 2)), {
+    late: -2,
+    earlyLeave: 0,
+    absent: 0,
+    attendance: -2,
+  });
   assert.deepEqual(
     parallelDeductions(
       rowOf([
@@ -54,9 +57,8 @@ test('무단지각이 묶음 감점으로 환산되면 병행 줄에는 무단�
         ['UNEXCUSED_LATE_BUNDLE', 1, -4],
       ]),
       late,
-      -10,
     ),
-    [0, 0, 0, -10],
+    { late: 0, earlyLeave: 0, absent: 0, attendance: 0 },
   );
 });
 

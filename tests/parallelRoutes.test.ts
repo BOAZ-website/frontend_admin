@@ -54,7 +54,7 @@ async function setup() {
       ?.details.map((detail) => [detail.rule_key, detail.subtotal]) ?? [];
   const parallelOf = (memberId: number, unit = 'SEASON') =>
     sessionOf(memberId, unit).filter(([key]) => String(key).startsWith('PARALLEL_'));
-  /** BASE 출결 관리 점수 API에서 그 회원의 [부문, 병행 점수, 총점]. */
+  /** BASE 출결 관리 점수 API에서 그 회원의 [부문, 총점]. 총점에 병행 점수는 들어가지 않는다. */
   const baseLines = (memberId: number, period: string) =>
     (
       call(
@@ -63,13 +63,13 @@ async function setup() {
       ) as {
         teams: {
           track: string;
-          members: { userId: number; parallelPoints: number; totalScore: number }[];
+          members: { userId: number; totalScore: number }[];
         }[];
       }
     ).teams.flatMap((team) =>
       team.members
         .filter((member) => member.userId === memberId)
-        .map((member) => [team.track, member.parallelPoints, member.totalScore]),
+        .map((member) => [team.track, member.totalScore]),
     );
   return { db, call, patch, sessionOf, parallelOf, baseLines };
 }
@@ -94,14 +94,14 @@ test('병행 포기는 반기 전체 점수와 학기 출결 관리 줄에만 -1
   assert.deepEqual(parallelOf(71), [['PARALLEL_QUIT', -10]]);
   assert.deepEqual(parallelOf(71, 'SEMESTER'), []);
   assert.deepEqual(parallelOf(71, 'VACATION'), []);
-  // 병행 부문(엔지니어링) 줄: 방학에는 지각 -1만, 학기에는 병행 점수 -10.
+  // 병행 부문(엔지니어링) 줄: 방학에는 지각 -1만. 학기에도 병행 점수 -10은 출결 관리 총점에 넣지 않는다.
   assert.deepEqual(baseLines(71, '방학'), [
-    ['ANALYSIS', 0, 0],
-    ['ENGINEERING', 0, -1],
+    ['ANALYSIS', 0],
+    ['ENGINEERING', -1],
   ]);
   assert.deepEqual(baseLines(71, '학기'), [
-    ['ANALYSIS', 0, 0],
-    ['ENGINEERING', -10, -10],
+    ['ANALYSIS', 0],
+    ['ENGINEERING', 0],
   ]);
 
   patch(71, { parallel_quit_type: 'FORCE_MAJEURE' });
@@ -387,15 +387,15 @@ function totalsOf({ call }: Awaited<ReturnType<typeof setup>>, memberId: number)
   ];
 }
 
-test('포기한 회원은 출결 관리 점수와 점수 집계 점수가 같다', async () => {
+test('포기한 회원의 출결 관리 점수는 점수 집계 세션 소계에서 포기 감점을 뺀 값이다', async () => {
   const api = await setup();
-  // 1주차에 포기하면 병행 부문(엔지니어링)의 지각은 세지 않고 포기 감점만 남는다.
+  // 1주차에 포기하면 병행 부문(엔지니어링)의 지각은 세지 않는다. 포기 감점 -10은 세션 소계에만 있고 출결 관리 총점에는 없다.
   const [week1] = queryAll<{ start_date: string }>(
     api.db,
     'SELECT start_date FROM season_week WHERE activity_season_id = 27 AND week_no = 1',
   );
   api.patch(71, { ...QUIT, parallel_quit_on: week1.start_date });
-  assert.deepEqual(totalsOf(api, 71), [-10, -10]);
+  assert.deepEqual(totalsOf(api, 71), [0, -10]);
 });
 
 test('휴강 주차는 출결 관리 점수와 점수 집계에서 똑같이 뺀다', async () => {
@@ -425,12 +425,12 @@ test('본래 부문이 바뀐 병행 회원의 이전 팀 출결은 한 번씩�
   }
 });
 
-test('반기를 마감하면 출결 관리의 병행 부문 줄에 완료 가점 +10을 더한다', async () => {
+test('반기를 마감해도 출결 관리 총점에 병행 완료 가점을 넣지 않는다', async () => {
   const { db, baseLines } = await setup();
-  const parallel = () => baseLines(72, '학기').map(([, points]) => points);
-  assert.deepEqual(parallel(), [0, 0]);
+  const totals = () => baseLines(72, '학기').map(([, total]) => total);
+  const before = totals();
   execute(db, "UPDATE activity_season SET status = 'ARCHIVED' WHERE id = 27");
-  assert.deepEqual(parallel(), [0, 10]);
+  assert.deepEqual(totals(), before);
 });
 
 test('포기 주차부터 점수 집계의 병행 칸은 비고 그 전 주차는 남는다', async () => {

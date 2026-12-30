@@ -8,6 +8,7 @@ import type {
   StudyEntryStatus,
 } from '@/entities/attendance/api/studyLeaderApi';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
+import { WeekHeading } from '@/entities/attendance/ui/WeekHeading';
 import { isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { formatFileSize } from '@/shared/lib/file';
@@ -19,6 +20,13 @@ import { PdfPreviewModal } from '@/shared/ui/PdfPreviewModal';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { PageLoadingBody, PageLoadingState } from '@/shared/ui/status/PageLoadingState';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+import {
+  BODY_CELL,
+  HEAD_ROW,
+  NAME_CELL,
+  ROW_CLASS,
+  TEXT_BODY,
+} from '@/shared/ui/table/tableStyles';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 import { useToast } from '@/shared/ui/useToast';
 
@@ -244,7 +252,7 @@ interface StudyRoundPanelProps {
   onConflict: () => void;
 }
 
-/** 오른쪽 패널: 제출 상태, 활동 사진·PDF, 진행일, 출결 표. */
+/** 오른쪽 패널: 제출 상태, 활동 사진·PDF, 진행일 입력, 출결 표(머리글에 회차·진행일). */
 function StudyRoundPanel({
   round,
   canWrite,
@@ -311,6 +319,9 @@ function StudyRoundPanel({
   const pdfName = pdfDraft?.file.name ?? (round.evidences.pdf ? 'PDF 자료' : null);
   const showPdf = isMenmen || round.pdf_required || round.evidences.pdf !== null;
   const showHeldOn = isGeneral || round.suggested_held_on !== null;
+  const isHeldOnEditable = isGeneral && canEdit;
+  // 고칠 수 있을 때는 표 위 입력칸에 보이므로 머리글에는 적지 않는다.
+  const headHeldOn = isHeldOnEditable ? null : round.suggested_held_on;
 
   // 제출할 수 없는 이유. 없으면(null) 제출할 수 있다. 재제출 때는 이미 낸 사진·PDF를 그대로 쓴다.
   const submitBlock = !isWritable
@@ -460,21 +471,15 @@ function StudyRoundPanel({
           />
         )}
 
-        {showHeldOn && (
+        {isHeldOnEditable && (
           <div className="flex w-full max-w-[360px] items-center gap-3">
             <span className="shrink-0 text-sm text-slate-700">진행일</span>
-            {isGeneral && canEdit ? (
-              <DatePickerField
-                ariaLabel="진행일"
-                value={heldOnDraft}
-                onChange={setHeldOnDraft}
-                disabled={isSubmitting}
-              />
-            ) : (
-              <span className="text-sm tabular-nums text-slate-900">
-                {round.suggested_held_on ?? '—'}
-              </span>
-            )}
+            <DatePickerField
+              ariaLabel="진행일"
+              value={heldOnDraft}
+              onChange={setHeldOnDraft}
+              disabled={isSubmitting}
+            />
           </div>
         )}
       </div>
@@ -490,13 +495,28 @@ function StudyRoundPanel({
           <ScrollTableBox className="select-none relative">
             <table className="w-full text-sm table-fixed border-collapse" style={tableStyle}>
               <thead className="bg-slate-100 select-none">
-                <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-12">
+                <tr className={HEAD_ROW}>
                   <MemberTh id="name" label="이름" resize={resize} width={colWidth('name')} />
                   <MemberTh id="year" label="기수" resize={resize} width={colWidth('year')} />
                   {isMenmen && (
                     <MemberTh id="type" label="유형" resize={resize} width={colWidth('type')} />
                   )}
-                  <MemberTh id="status" label="출결" resize={resize} width={colWidth('status')} />
+                  <MemberTh
+                    id="status"
+                    label="출결"
+                    resize={resize}
+                    width={colWidth('status')}
+                    heading={
+                      <>
+                        <WeekHeading
+                          label={`${round.round_no}회차`}
+                          date={headHeldOn ?? undefined}
+                          isSpacious={false}
+                        />
+                        <span className="sr-only">출결</span>
+                      </>
+                    }
+                  />
                   {/* 끌기 전에는 누적 출석이 남는 폭을 채운다(너비를 정하지 않음). */}
                   <MemberTh
                     id="count"
@@ -540,28 +560,19 @@ function StudyRoundPanel({
                       const value = statusDraft[key];
                       const isFirstRow = rowIndex === 0;
                       return (
-                        <tr
-                          key={key}
-                          className="hover:bg-slate-50/70 transition-colors divide-x divide-slate-200 h-12"
-                        >
+                        <tr key={key} className={ROW_CLASS}>
                           {isFirstRow && (
                             <>
-                              <td
-                                rowSpan={rowSpan}
-                                className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans"
-                              >
+                              <td rowSpan={rowSpan} className={NAME_CELL}>
                                 <FadeOverflowText text={name} />
                               </td>
-                              <td
-                                rowSpan={rowSpan}
-                                className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm whitespace-nowrap"
-                              >
+                              <td rowSpan={rowSpan} className={`${BODY_CELL} whitespace-nowrap`}>
                                 {member.term}기
                               </td>
                             </>
                           )}
                           {isMenmen && (
-                            <td className="relative px-2 py-4 text-center text-[#4b4d52] text-sm font-sans font-normal whitespace-nowrap">
+                            <td className={`${BODY_CELL} font-sans whitespace-nowrap`}>
                               {ROW_LABEL[row]}
                             </td>
                           )}
@@ -585,7 +596,7 @@ function StudyRoundPanel({
                           {isFirstRow && (
                             <td
                               rowSpan={rowSpan}
-                              className="relative border-l border-slate-200 px-3 py-2 text-center font-normal text-[#4b4d52] text-sm font-sans tabular-nums whitespace-nowrap"
+                              className={`relative border-l border-slate-200 px-3 py-2 text-center font-normal ${TEXT_BODY} text-sm font-sans tabular-nums whitespace-nowrap`}
                             >
                               {member.present_count}회
                             </td>

@@ -14,6 +14,13 @@ import type { UserRole } from '@/entities/user/model/types';
 import { uploadFile } from '@/shared/lib/file';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
+import {
+  BODY_CELL,
+  HEAD_ROW,
+  NAME_CELL,
+  ROW_CLASS,
+  TEXT_BODY,
+} from '@/shared/ui/table/tableStyles';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 import { getTrackLabel, TRACKS, trackLabelOf } from '@/entities/track/model/track';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
@@ -560,7 +567,7 @@ export function InputPage({
                     style={memberTableStyle}
                   >
                     <thead className="bg-slate-100 select-none">
-                      <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-12">
+                      <tr className={HEAD_ROW}>
                         <MemberTh
                           id="name"
                           label="이름"
@@ -624,14 +631,14 @@ export function InputPage({
                           key={m.id}
                           className="border-b border-slate-200 last:border-b-0 font-mono [&>tr+tr]:border-t [&>tr+tr]:border-slate-200"
                         >
-                          <tr className="hover:bg-slate-50/70 transition-colors divide-x divide-slate-200 h-12">
-                            <td className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans">
+                          <tr className={ROW_CLASS}>
+                            <td className={NAME_CELL}>
                               <FadeOverflowText text={m.name} />
                             </td>
-                            <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm whitespace-nowrap">
+                            <td className={`${BODY_CELL} whitespace-nowrap`}>
                               {m.year ? `${m.year}기` : '—'}
                             </td>
-                            <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans whitespace-nowrap">
+                            <td className={`${BODY_CELL} font-sans whitespace-nowrap`}>
                               {trackLabelOf(m.track, Number(m.year)) ?? '-'}
                             </td>
                             <td className="relative px-2 py-1.5 text-center">
@@ -659,7 +666,9 @@ export function InputPage({
                                   />
                                 </div>
                               ) : (
-                                <div className="h-8 leading-8 text-center font-sans text-sm font-normal text-[#4b4d52] px-2">
+                                <div
+                                  className={`h-8 leading-8 text-center font-sans text-sm font-normal ${TEXT_BODY} px-2`}
+                                >
                                   {currentMemo ? (
                                     <FadeOverflowText text={currentMemo} />
                                   ) : (
