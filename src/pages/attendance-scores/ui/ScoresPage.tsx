@@ -564,7 +564,7 @@ function ScoreTable({
                     resize={resize}
                     columnId="지각"
                     label="지각"
-                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#6b6e75] font-normal leading-tight"
                   >
                     기본 -1
                     <br />
@@ -574,7 +574,7 @@ function ScoreTable({
                     resize={resize}
                     columnId="조퇴"
                     label="조퇴"
-                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#6b6e75] font-normal"
                   >
                     기본 -1
                   </ResizableTh>
@@ -582,7 +582,7 @@ function ScoreTable({
                     resize={resize}
                     columnId="결석"
                     label="결석"
-                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#73757b] font-normal leading-tight"
+                    className="py-2 px-1 text-center border-r border-slate-200 text-xs text-[#6b6e75] font-normal leading-tight"
                   >
                     기본 -3
                     <br />
@@ -593,7 +593,7 @@ function ScoreTable({
                     resize={resize}
                     columnId="중간점수"
                     label="총 점수"
-                    className="py-2 px-1 text-center text-xs text-[#73757b] font-normal"
+                    className="py-2 px-1 text-center text-xs text-[#6b6e75] font-normal"
                   >
                     세션 + 스터디 + 행사
                   </ResizableTh>

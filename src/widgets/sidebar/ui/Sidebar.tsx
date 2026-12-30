@@ -102,8 +102,7 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
     isMovingToggleFocusRef.current = false;
   }, [open]);
 
-  const toggleSection = (sectionId: string, e?: React.MouseEvent) => {
-    e?.stopPropagation();
+  const toggleSection = (sectionId: string) => {
     setExpandedSection((prev) => (prev === sectionId ? '' : sectionId));
   };
 
@@ -121,35 +120,40 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
 
         return (
           <div key={section.id} className="space-y-1">
-            {/* 섹션 줄(관리자 콘솔에만 있는 맨 위 단계). 누르면 펼치고 그 섹션의 첫 화면으로 간다. */}
+            {/* 섹션 줄(관리자 콘솔에만 있는 맨 위 단계). 누르면 펼치고 그 섹션의 첫 화면으로 간다.
+                화살표는 펼치기만 하므로, button 안에 button이 들어가지 않게 두 button을 나란히 두고 화살표를 줄 위에 얹는다. */}
             <div
-              onClick={() => {
-                toggleSection(section.id);
-                if (section.id === 'recruiting') {
-                  onChange('recruiting-posts');
-                } else if (section.id === 'evaluation') {
-                  onChange('evaluation-applicants');
-                } else if (section.id === 'attendance') {
-                  onChange(currentRole === 'HOST' ? 'att-input-study' : 'att-session');
-                } else if (section.id === 'content') {
-                  onChange('content-archive-project');
-                } else if (section.id === 'system') {
-                  onChange('system-members');
-                }
-              }}
-              className={`group flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left transition-all select-none ${
+              className={`relative rounded-lg transition-all select-none ${
                 isSelected
-                  ? 'font-semibold text-slate-900'
-                  : 'font-semibold text-slate-700 hover:bg-slate-100/70 hover:text-slate-900'
+                  ? 'text-slate-900'
+                  : 'text-slate-700 hover:bg-slate-100/70 hover:text-slate-900'
               }`}
             >
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="truncate text-sm tracking-tight">{section.label}</span>
-              </div>
               <button
                 type="button"
-                onClick={(e) => toggleSection(section.id, e)}
-                className={`-mr-1 cursor-pointer rounded-sm p-1 text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-700 ${SIDEBAR_FOCUS}`}
+                onClick={() => {
+                  toggleSection(section.id);
+                  if (section.id === 'recruiting') {
+                    onChange('recruiting-posts');
+                  } else if (section.id === 'evaluation') {
+                    onChange('evaluation-applicants');
+                  } else if (section.id === 'attendance') {
+                    onChange(currentRole === 'HOST' ? 'att-input-study' : 'att-session');
+                  } else if (section.id === 'content') {
+                    onChange('content-archive-project');
+                  } else if (section.id === 'system') {
+                    onChange('system-members');
+                  }
+                }}
+                className={`flex min-h-10 w-full cursor-pointer items-center rounded-lg py-2 pr-8 pl-3 text-left font-semibold ${SIDEBAR_FOCUS}`}
+                aria-expanded={isExpanded}
+              >
+                <span className="truncate text-sm tracking-tight">{section.label}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleSection(section.id)}
+                className={`absolute top-2 right-2 cursor-pointer rounded-sm p-1 text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-700 ${SIDEBAR_FOCUS}`}
                 aria-label={`${section.label} ${isExpanded ? '접기' : '펼치기'}`}
                 aria-expanded={isExpanded}
               >
@@ -240,7 +244,7 @@ export function Sidebar({ activePage, onChange, open, onToggle, currentRole }: S
       }}
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget)) return;
-        // 마우스로 메뉴 안의 포커스 안 받는 칸(맨 위 카테고리 줄 등)을 누르면 포커스가 body로 빠진다. 커서가 메뉴 위에 있으면 닫지 않는다.
+        // 마우스로 메뉴 안의 포커스 안 받는 칸(그룹 제목 등)을 누르면 포커스가 body로 빠진다. 커서가 메뉴 위에 있으면 닫지 않는다.
         if (peekPanelRef.current?.matches(':hover')) return;
         setIsPeeking(false);
       }}
