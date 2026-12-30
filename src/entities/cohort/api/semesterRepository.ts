@@ -20,12 +20,12 @@ export interface SemesterScheduleInput {
 
 /**
  * 병행 수료 조건 하나: 같은 회원이 그 구분(BASE·ADV)으로, 지금 등록과 같은 병행 부문으로 등록했고 그 반기가 종료됐다.
- * 종료 반기는 진행·진행 예정이 아니고 지우지 않은 반기다.
+ * 종료 반기는 진행·진행 예정이 아니고 지우지 않은 반기다. 병행을 포기한 등록은 뺀다.
  */
 export const PARALLEL_DONE_SQL = (role: 'BASE' | 'ADV') =>
   `SELECT 1 FROM member_enrollment o JOIN cohorts oc ON oc.cohort = o.activity_season_id
     WHERE o.member_id = e.member_id AND o.season_role = '${role}' AND o.deleted_at IS NULL
-      AND o.parallel_track = e.parallel_track
+      AND o.parallel_track = e.parallel_track AND o.parallel_quit_on IS NULL
       AND oc.is_current = 0 AND oc.is_preparing = 0 AND oc.deleted_at IS NULL`;
 
 /**

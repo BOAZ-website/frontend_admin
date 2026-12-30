@@ -17,7 +17,7 @@ import {
 } from '@/shared/ui/table/DataTable';
 import { getTrackFilterLabel, TRACKS, trackLabelOf } from '@/entities/track/model/track';
 
-import type { RosterRowDraft } from '../model/roster';
+import { parallelActionOf, type RosterRowDraft } from '../model/roster';
 import { ParallelApplyDialog } from './ParallelApplyDialog';
 import { ParallelQuitDialog } from './ParallelQuitDialog';
 import { SectionBox } from './SectionBox';
@@ -235,20 +235,18 @@ export function RosterSection({
       size: 96,
       cell: ({ row }) => {
         if (!canEditSaved(row) || row.entry.kind === 'EXTRA') return parallelText(row.entry);
-        const { userId, parallelTrack, parallelQuit, hasAttendance } = row.entry;
-        // 출결이 시작된 병행은 바꾸거나 지우지 못하고 포기만 입력한다(ATT-21). 그 전이거나 방금 고른 병행은 바꿀 수 있다.
-        const isLocked =
-          parallelQuit !== null || (row.savedParallelTrack === parallelTrack && hasAttendance);
-        const action = parallelTrack && isLocked ? 'quit' : 'apply';
+        const { userId, parallelTrack } = row.entry;
+        const action = parallelActionOf(row.entry, row.savedParallelTrack);
+        const shownText = parallelLabel(row.entry) ?? NO_PARALLEL_LABEL;
         return (
           // 편집할 때도 글자만 보이고, 누르면 병행 신청(변경)이나 병행 포기 창이 열린다.
           <button
             type="button"
             className={`${PARALLEL_TEXT_BTN} ${parallelTrack ? '' : 'text-slate-400'}`}
-            aria-label={`${row.entry.name} ${ACTION_LABEL[action]}`}
+            aria-label={`${row.entry.name}, ${shownText}, ${ACTION_LABEL[action]}`}
             onClick={() => setParallelDialog({ userId, action })}
           >
-            {parallelLabel(row.entry) ?? NO_PARALLEL_LABEL}
+            {shownText}
           </button>
         );
       },
@@ -415,6 +413,7 @@ export function RosterSection({
       )}
       {dialogEntry && parallelDialog?.action === 'quit' && (
         <ParallelQuitDialog
+          isAdv={dialogEntry.kind === 'ADV'}
           current={dialogEntry.parallelQuit}
           onCancel={() => setParallelDialog(null)}
           onSave={(parallelQuit) => {

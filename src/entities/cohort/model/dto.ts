@@ -131,6 +131,8 @@ export interface RosterEntryDto {
   isParallelCompleted: boolean | null;
   /** 이 반기에 출결 기록이 있는지. 있으면 명단에서 뺄 수 없다. */
   hasAttendance: boolean;
+  /** 병행 부문 출결 기록이 있는지. 있으면 병행은 바꾸지 못하고 포기만 입력한다. */
+  hasParallelAttendance: boolean;
   note: string | null;
   /** 이 반기에 속한 ADV 팀·스터디. */
   groups: RosterGroupDto[];
