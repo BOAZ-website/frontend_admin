@@ -3,19 +3,16 @@
  * 응답의 { status, data }를 벗긴다. 수정은 이전 주차 목록을 남기지 않고 덮어쓴다.
  */
 import { api, withQuery } from '@/shared/api/client';
+import type { ApiEnvelope } from '@/shared/api/responseData';
 
 import type { Curriculum, CurriculumStep, CurriculumTrack } from '../model/types';
 
 const PUBLIC_BASE = '/api/v1/curriculums';
 const ADMIN_BASE = '/api/v1/admin/curriculums';
 
-interface Envelope<T> {
-  data: T;
-}
-
 /** 부문의 커리큘럼. 아직 없으면 null이다. */
 export async function fetchCurriculum(track: CurriculumTrack): Promise<Curriculum | null> {
-  const { data } = await api.get<Envelope<Curriculum[]>>(withQuery(PUBLIC_BASE, { track }));
+  const { data } = await api.get<ApiEnvelope<Curriculum[]>>(withQuery(PUBLIC_BASE, { track }));
   return data[0] ?? null;
 }
 
@@ -29,10 +26,10 @@ export async function saveCurriculumSteps(
   steps: CurriculumStep[],
 ): Promise<Curriculum> {
   const { data } = current
-    ? await api.put<Envelope<Curriculum>>(`${ADMIN_BASE}/${current.id}`, {
+    ? await api.put<ApiEnvelope<Curriculum>>(`${ADMIN_BASE}/${current.id}`, {
         curriculum_steps: steps,
       })
-    : await api.post<Envelope<Curriculum>>(ADMIN_BASE, { track, curriculum_steps: steps });
+    : await api.post<ApiEnvelope<Curriculum>>(ADMIN_BASE, { track, curriculum_steps: steps });
   return data;
 }
 

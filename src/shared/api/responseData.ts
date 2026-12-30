@@ -1,5 +1,11 @@
 import { ApiError } from './apiError';
 
+/** 성공 응답. 실패는 { status, data: null, error_code, message }다. */
+export interface ApiEnvelope<T> {
+  status: number;
+  data: T;
+}
+
 export function invalidApiResponse(operation: 'read' | 'write' = 'read'): ApiError {
   if (operation === 'read') {
     return new ApiError(200, 'INVALID_RESPONSE', '요청을 처리하지 못했습니다.');

@@ -4,12 +4,6 @@
  */
 import type { ArchiveTrack } from './types';
 
-/** 성공 응답. 실패는 { status, data: null, error_code, message }다. */
-export interface ApiEnvelope<T> {
-  status: number;
-  data: T;
-}
-
 /** 목록 조회 조건. track은 프로젝트·기술블로그만, term은 프로젝트·활동사진만 받는다. size는 100까지다. */
 export interface ArchiveListQuery {
   track?: ArchiveTrack;

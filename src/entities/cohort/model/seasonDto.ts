@@ -7,12 +7,6 @@
 import type { ParallelQuitType } from '@/entities/score-rule/model/parallelScore';
 import type { Track } from '@/entities/track/model/track';
 
-/** 성공 응답. 실패는 { status, data: null, error_code, message }다. */
-export interface ApiEnvelope<T> {
-  status: number;
-  data: T;
-}
-
 export type SeasonStatusValue = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
 export type HalfValue = 'H1' | 'H2';
 export type PeriodTypeValue = 'VACATION' | 'SEMESTER';

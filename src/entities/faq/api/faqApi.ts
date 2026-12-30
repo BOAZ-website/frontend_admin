@@ -3,6 +3,7 @@
  * 응답의 { status, data }를 벗긴다. 관리자용 목록 조회 API가 없어 공개 조회를 쓴다.
  */
 import { api, withQuery } from '@/shared/api/client';
+import type { ApiEnvelope } from '@/shared/api/responseData';
 
 import {
   FAQ_CATEGORIES,
@@ -15,13 +16,9 @@ import {
 const PUBLIC_BASE = '/api/v1/archiving/faqs';
 const ADMIN_BASE = '/api/v1/admin/faqs';
 
-interface Envelope<T> {
-  data: T;
-}
-
 /** 카테고리 하나의 FAQ(order_num 순). 백엔드는 category가 필수다. */
 async function fetchFaqs(category: FaqCategory): Promise<Faq[]> {
-  const { data } = await api.get<Envelope<Faq[]>>(withQuery(PUBLIC_BASE, { category }));
+  const { data } = await api.get<ApiEnvelope<Faq[]>>(withQuery(PUBLIC_BASE, { category }));
   return data;
 }
 
@@ -31,12 +28,12 @@ export async function fetchAllFaqs(): Promise<Faq[]> {
 }
 
 export async function createFaq(request: FaqCreateRequest): Promise<Faq> {
-  const { data } = await api.post<Envelope<Faq>>(ADMIN_BASE, request);
+  const { data } = await api.post<ApiEnvelope<Faq>>(ADMIN_BASE, request);
   return data;
 }
 
 export async function updateFaq(id: number, request: FaqUpdateRequest): Promise<Faq> {
-  const { data } = await api.patch<Envelope<Faq>>(`${ADMIN_BASE}/${id}`, request);
+  const { data } = await api.patch<ApiEnvelope<Faq>>(`${ADMIN_BASE}/${id}`, request);
   return data;
 }
 
