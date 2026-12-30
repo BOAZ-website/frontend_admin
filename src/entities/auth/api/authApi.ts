@@ -3,7 +3,7 @@
  * 비밀번호는 요청에만 쓰고 브라우저에 저장하지 않는다.
  */
 import { ApiError, isApiError } from '@/shared/api/apiError';
-import { api, setAccessToken, shouldUseMockApi } from '@/shared/api/client';
+import { ADMIN_REFRESH_PATH, api, setAccessToken, shouldUseMockApi } from '@/shared/api/client';
 import { invalidApiResponse, responseData } from '@/shared/api/responseData';
 import { fetchMyAccount } from '@/entities/admin-account/api/adminAccountApi';
 import { serverSession } from '../model/serverSession';
@@ -45,13 +45,18 @@ async function authenticate(path: string, request?: LoginRequest): Promise<AuthS
   }
 }
 
-/** 로그아웃한다. 세션이 지워져 다시 로그인하기 전까지 요청자가 필요한 API는 401이다. */
+/**
+ * 로그아웃한다. 세션이 지워져 다시 로그인하기 전까지 요청자가 필요한 API는 401이다.
+ * 토큰이 만료됐으면 client가 갱신한 뒤 다시 보낸다. 갱신도 거절되면(401) 서버에서 이미 끝난 로그인이라 로그아웃으로 본다.
+ * 네트워크 오류·시간 초과·5xx면 토큰을 남기고 오류를 던져 다시 시도할 수 있게 한다.
+ */
 export async function logout(): Promise<void> {
   try {
     await api.post(shouldUseMockApi() ? '/api/v1/auth/logout' : '/api/v1/auth/admin/logout');
-  } finally {
-    setAccessToken(null);
+  } catch (error) {
+    if (!isApiError(error, { status: 401 })) throw error;
   }
+  setAccessToken(null);
 }
 
 /**
@@ -66,7 +71,7 @@ export async function logout(): Promise<void> {
 export async function restoreSession(username: string): Promise<AuthSession> {
   if (shouldUseMockApi()) return api.put('/api/v1/mock/admin-session', { username });
   setAccessToken(null);
-  const session = await authenticate('/api/v1/auth/admin/refresh');
+  const session = await authenticate(ADMIN_REFRESH_PATH);
   if (session.username !== username) {
     setAccessToken(null);
     throw new ApiError(
