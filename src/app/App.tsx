@@ -324,6 +324,7 @@ export default function App() {
     sessionRef.current = session;
   }, [session]);
   // 복구를 시작할 때 읽은 로그인 기록. 복구를 포기할 때 그 사이 다른 탭에서 다시 로그인한 기록을 지우지 않는 데 쓴다.
+  // 복구를 포기해도 남긴다. 같은 계정으로 다시 로그인하면 보던 화면을, 다른 계정이면 첫 화면을 연다.
   const [returningRecord, setReturningRecord] = useState(() => {
     migrateLegacyLogin({ read: readStorage, remove: removeStorage, write: writeStorage });
     const record = parseLoginRecord(readStorage(LOGIN_RECORD_KEY));
@@ -423,7 +424,6 @@ export default function App() {
         // 네트워크·시간 초과·5xx는 쿠키나 저장한 로그인 상태를 지우지 않고 재시도한다.
         if (shouldClearSessionOnRestoreError(error)) {
           clearLoginState(savedRecord);
-          setReturningRecord(null);
           setLoginNotice(restoreNoticeOf(error));
         } else {
           setRestoreError(error);
@@ -696,7 +696,6 @@ export default function App() {
             label: '로그인 화면으로',
             onClick: () => {
               clearLoginState(returningRecord);
-              setReturningRecord(null);
               setRestoreError(null);
               setIsRestoringSession(false);
             },
