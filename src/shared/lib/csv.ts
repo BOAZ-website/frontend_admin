@@ -36,10 +36,22 @@ const isFormulaLike = (text: string, { skipLeadingControlGuard }: CsvOptions) =>
     ? JAVA_STRIP_LEADING.test(text)
     : /^[\t\r]/.test(text) || /^\s*[=+\-@]/.test(text);
 
+/**
+ * 수식 방지 `'`를 붙일 값인지. 기본 모드는 원래 `'=x`였던 값을 다시 읽을 때 구분하도록 앞의 `'`들을 빼고 본다.
+ * `skipLeadingControlGuard` 모드는 백엔드와 같은 출력을 내야 해서 원문 그대로 본다.
+ */
+const needsGuard = (text: string, options: CsvOptions) =>
+  isFormulaLike(options.skipLeadingControlGuard ? text : text.replace(/^'+/, ''), options);
+
+/** 기본 모드로 내보낸 칸에서 수식 방지 `'` 하나를 지운다. 붙이는 기준과 같은 함수를 쓴다. */
+export function unguardCsvText(text: string): string {
+  return text.startsWith("'") && needsGuard(text.slice(1), {}) ? text.slice(1) : text;
+}
+
 export function encodeCsvCell(cell: CsvCell, options: CsvOptions = {}): string {
   if (typeof cell === 'number')
     return Number.isFinite(cell) ? String(cell) : quote(BLANK_CELL.plain);
-  if (typeof cell === 'string') return quote(isFormulaLike(cell, options) ? `'${cell}` : cell);
+  if (typeof cell === 'string') return quote(needsGuard(cell, options) ? `'${cell}` : cell);
   return quote(cell.plain);
 }
 

@@ -45,3 +45,9 @@ test('백엔드 모드의 앞 공백 판정은 Java stripLeading 기준이다', 
   assert.equal(encodeCsvCell('\t일반'), `"'\t일반"`);
   assert.equal(encodeCsvCell('\u00A0-1'), `"'\u00A0-1"`);
 });
+
+test("앞의 작은따옴표 뒤가 수식이면 기본 모드만 `'`를 하나 더 붙인다", () => {
+  assert.equal(encodeCsvCell("'=x"), `"''=x"`);
+  assert.equal(encodeCsvCell("'홍길동"), `"'홍길동"`);
+  assert.equal(encodeCsvCell("'=x", { skipLeadingControlGuard: true }), `"'=x"`);
+});
