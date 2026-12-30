@@ -1,19 +1,14 @@
 import type { MyAccount } from '@/entities/admin-account/model/types';
 import { invalidApiResponse } from '@/shared/api/responseData';
+import { readTokenClaims } from '@/shared/api/tokenClaims';
 import type { AuthSession } from './types';
 
 /** 서버가 /accounts/me에서 인증한 뒤, 토큰의 표시용 정보로 기존 화면 세션을 구성한다. */
 export function serverSession(token: string, me: MyAccount): AuthSession {
   let stage = 'token-format';
   try {
-    const parts = token.split('.');
-    if (parts.length !== 3 || !parts[1]) throw new Error('토큰 형식 불일치');
-    const payload = parts[1];
-    stage = 'payload-decode';
-    const bytes = Uint8Array.from(atob(payload.replace(/-/g, '+').replace(/_/g, '/')), (c) =>
-      c.charCodeAt(0),
-    );
-    const claims = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
+    const claims = readTokenClaims(token);
+    if (!claims) throw new Error('토큰 형식 불일치');
     stage = 'session-claims';
     const role = claims.role;
     if (
