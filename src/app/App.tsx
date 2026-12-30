@@ -167,13 +167,21 @@ export default function App() {
   const [listRequest, setListRequest] = useState(0);
 
   useEffect(() => {
-    const handleHashChange = () => {
+    // 뒤로·앞으로 가기나 주소 입력으로 화면이 바뀔 때도 사이드바처럼 저장하지 않은 입력을 먼저 묻는다.
+    const handleHashChange = (event: HashChangeEvent) => {
       const page = pageFromHash();
-      if (page) setActivePage(page);
+      if (!page || page === activePage) return;
+      const goToPage = () => {
+        if (pageOfHash() !== page) window.history.pushState(null, '', `#${page}`);
+        setActivePage(page);
+      };
+      if (confirmLeave(goToPage)) goToPage();
+      // 주소는 이미 바뀌었으므로, 머물면 보던 화면의 주소로 되돌린다.
+      else window.history.pushState(null, '', event.oldURL);
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
-  }, []);
+  }, [activePage]);
 
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
     const saved = readStorage('boaz_sidebar_open_v2');

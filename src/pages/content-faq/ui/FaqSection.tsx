@@ -370,6 +370,11 @@ export function FaqSection() {
 
   function cancel() {
     if (isDirty && !window.confirm('고친 내용을 저장하지 않고 편집을 끝낼까요?')) return;
+    finishEditing();
+  }
+
+  /** 편집을 끝낸다. 화면이 서버와 다를 수 있으면 목록을 다시 읽는다. */
+  function finishEditing() {
     setDraft(null);
     setShowErrors(false);
     closeToast();
@@ -398,7 +403,7 @@ export function FaqSection() {
     setShowErrors(false);
     const { created, updated, deleted } = changesOf(faqs, next);
     if (created.length + updated.length + deleted.length === 0) {
-      setDraft(null);
+      finishEditing();
       return;
     }
     if (
