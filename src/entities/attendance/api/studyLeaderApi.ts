@@ -1,4 +1,5 @@
 import { api } from '@/shared/api/client';
+import { responseData } from '@/shared/api/responseData';
 
 const groupsPath = '/api/v1/admin/attendance/leader/groups';
 type StudyKind = 'MENMEN' | 'GENERAL';
@@ -60,7 +61,7 @@ export interface LeaderStudyRound {
 }
 
 export async function fetchLeaderStudyGroups(): Promise<LeaderStudyGroup[]> {
-  const { data } = await api.get<{ data: (LeaderStudyGroup | LeaderAdvGroup)[] }>(groupsPath);
+  const data = responseData<(LeaderStudyGroup | LeaderAdvGroup)[]>(await api.get(groupsPath));
   return data.filter((group): group is LeaderStudyGroup => group.group_type === 'STUDY');
 }
 
@@ -71,8 +72,7 @@ export async function fetchLeaderStudyRound(
   groupId: number,
   roundNo: number,
 ): Promise<LeaderStudyRound> {
-  const { data } = await api.get<{ data: LeaderStudyRound }>(submissionPath(groupId, roundNo));
-  return data;
+  return responseData(await api.get(submissionPath(groupId, roundNo)));
 }
 
 export async function submitLeaderStudyRound(

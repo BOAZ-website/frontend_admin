@@ -1,4 +1,5 @@
 import { api } from '@/shared/api/client';
+import { responseData } from '@/shared/api/responseData';
 
 export type StudyRow = 'MENMEN' | 'CHINBA' | 'GENERAL';
 export type StudyStatus = 'PRESENT' | 'ABSENT_STUDY';
@@ -80,16 +81,12 @@ export interface StudyRoundList {
 const BASE = '/api/v1/admin/attendance';
 
 export async function fetchStudySheet(groupId: number): Promise<StudySheet> {
-  const response = await api.get<{ data: StudySheet }>(`${BASE}/study/groups/${groupId}/sheet`);
-  return response.data;
+  return responseData(await api.get(`${BASE}/study/groups/${groupId}/sheet`));
 }
 
 /** 스터디 회차 목록(ATT-49). 회차 버튼과 회차별 상태를 그린다. */
 export async function fetchStudyRounds(groupId: number): Promise<StudyRoundList> {
-  const response = await api.get<{ data: StudyRoundList }>(
-    `${BASE}/study/groups/${groupId}/rounds`,
-  );
-  return response.data;
+  return responseData(await api.get(`${BASE}/study/groups/${groupId}/rounds`));
 }
 
 /** ATT-50 요청. */
@@ -109,9 +106,10 @@ export interface SaveStudyCellRequest {
 }
 
 export async function saveStudyCell(request: SaveStudyCellRequest): Promise<void> {
-  const { data } = await api.put<{
-    data: { results: { result: string; error_code: string | null }[] };
-  }>(`${BASE}/study/records`, request);
+  const data = responseData<{ results: { result: string; error_code: string | null }[] }>(
+    await api.put(`${BASE}/study/records`, request),
+    'write',
+  );
   const failure = data.results.find(({ result }) => result === 'CONFLICT' || result === 'INVALID');
   if (failure) {
     throw new Error(

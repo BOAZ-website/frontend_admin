@@ -1,7 +1,7 @@
 /** 백엔드 회원 API(MEM-01 목록, MEM-02 등록, MEM-03 수정, MEM-04 삭제, MEM-05 계정 생성용 선택지, MEM-06 탈동 목록, MEM-07 한 명, MEM-08 기수 수료) 호출. 응답 포장({ status, data })을 벗기고 화면 모양으로 바꾼다. */
 import type { MemberStatusValue } from '@/entities/cohort/model/seasonDto';
 import { api, withQuery } from '@/shared/api/client';
-import type { ApiEnvelope } from '@/shared/api/responseData';
+import { responseData } from '@/shared/api/responseData';
 import type { Track } from '@/entities/track/model/track';
 
 import type {
@@ -21,8 +21,8 @@ import type { ClubMember, MemberSummary } from '../model/types';
 export async function fetchMembers(
   statuses: readonly MemberStatusValue[],
 ): Promise<MemberSummary[]> {
-  const { data } = await api.get<ApiEnvelope<MemberListItem[]>>(
-    withQuery('/api/v1/admin/members', { status: statuses.join(',') }),
+  const data = responseData<MemberListItem[]>(
+    await api.get(withQuery('/api/v1/admin/members', { status: statuses.join(',') })),
   );
   return data.map((item) => ({
     id: item.member_id,
@@ -64,8 +64,8 @@ export async function fetchClubMemberRows(
   statuses: readonly MemberStatusValue[],
   track?: Track,
 ): Promise<ClubMember[]> {
-  const { data } = await api.get<ApiEnvelope<MemberListItem[]>>(
-    withQuery('/api/v1/admin/members', { status: statuses.join(','), track }),
+  const data = responseData<MemberListItem[]>(
+    await api.get(withQuery('/api/v1/admin/members', { status: statuses.join(','), track })),
   );
   return data.map(toClubMember);
 }
@@ -74,8 +74,8 @@ export async function fetchClubMemberRows(
 export async function fetchWithdrawnMembers(
   page: number,
 ): Promise<{ members: ClubMember[]; currentPage: number; totalPages: number }> {
-  const { data } = await api.get<ApiEnvelope<WithdrawnMemberPage>>(
-    withQuery('/api/v1/admin/members/withdrawn', { page }),
+  const data = responseData<WithdrawnMemberPage>(
+    await api.get(withQuery('/api/v1/admin/members/withdrawn', { page })),
   );
   return {
     members: data.members.map(toClubMember),
@@ -86,17 +86,17 @@ export async function fetchWithdrawnMembers(
 
 /** 동아리원 한 명(MEM-07). 없거나 지운 회원이면 404 MEMBER_NOT_FOUND다. */
 export async function fetchClubMember(memberId: number): Promise<ClubMember> {
-  const { data } = await api.get<ApiEnvelope<MemberListItem>>(
-    `/api/v1/admin/members/${encodeURIComponent(memberId)}`,
+  const data = responseData<MemberListItem>(
+    await api.get(`/api/v1/admin/members/${encodeURIComponent(memberId)}`),
   );
   return toClubMember(data);
 }
 
 /** 회원 등록(MEM-02). 응답의 member_id를 돌려준다. 반기 명단에는 들어가지 않는다(반기 관리에서 더한다). */
 export async function createMember(fields: MemberWriteFields): Promise<number> {
-  const { data } = await api.post<ApiEnvelope<{ member_id: number }>>(
-    '/api/v1/admin/members',
-    memberCreateBody(fields),
+  const data = responseData<{ member_id: number }>(
+    await api.post('/api/v1/admin/members', memberCreateBody(fields)),
+    'write',
   );
   return data.member_id;
 }
@@ -122,8 +122,7 @@ export async function updateMember(
  * admin_id가 있으면 그 회원의 HOST 계정이 있어, 계정 만들기(ADMIN-02)에 아이디·비밀번호를 보내지 않는다.
  */
 export async function fetchMemberOptions(): Promise<MemberOptionItem[]> {
-  const { data } = await api.get<ApiEnvelope<MemberOptionItem[]>>('/api/v1/admin/members/options');
-  return data;
+  return responseData(await api.get('/api/v1/admin/members/options'));
 }
 
 /**
@@ -139,9 +138,9 @@ export async function deleteMember(memberId: number): Promise<void> {
  * 대상이 없으면 409 MEMBER_NO_ACTIVE_IN_TERM, 운영진 계정 보유자가 있으면 409 MEMBER_HAS_OPERATOR_ADMIN이다.
  */
 export async function completeTerm(term: number): Promise<number> {
-  const { data } = await api.post<ApiEnvelope<{ term: number; completed_count: number }>>(
-    '/api/v1/admin/members/completion',
-    { term },
+  const data = responseData<{ term: number; completed_count: number }>(
+    await api.post('/api/v1/admin/members/completion', { term }),
+    'write',
   );
   return data.completed_count;
 }

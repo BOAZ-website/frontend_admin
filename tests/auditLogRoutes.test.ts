@@ -387,7 +387,7 @@ test('계정을 발급하면 누구에게 어떤 등급·팀·권한을 줬는�
 
 test('권한을 바꾸면 더한 권한과 뺀 권한이 남는다', async () => {
   const { call, latest, rowOf } = await setup();
-  const before = call<AdminAccount[]>('GET', '/api/v1/admin/accounts').find(
+  const before = call<{ data: AdminAccount[] }>('GET', '/api/v1/admin/accounts').data.find(
     (account) => account.admin_id === 6,
   )!;
   const removedKey = before.effective_permissions.find((key) => key !== 'CONTENT_WRITE')!;

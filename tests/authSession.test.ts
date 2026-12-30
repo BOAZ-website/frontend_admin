@@ -253,7 +253,10 @@ test('세션: HOST 세션은 /admin/accounts/me로 본인 계정을 보고, 운�
   const { call, login } = await setup();
   login(HOST_C.username, HOST_C.password);
 
-  const me = call<{ admin_id: number; team_name: string }>('GET', '/api/v1/admin/accounts/me');
+  const { data: me } = call<{ data: { admin_id: number; team_name: string } }>(
+    'GET',
+    '/api/v1/admin/accounts/me',
+  );
   assert.equal(me.admin_id, HOST_C.id);
   assert.equal(me.team_name, '그룹리더');
   expectApiError(() => call('GET', '/api/v1/admin/accounts'), 403);

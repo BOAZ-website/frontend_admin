@@ -3,7 +3,7 @@
  * 경로는 백엔드 ArchiveController(조회)·ArchiveAdminController(등록·수정·삭제)와 같고, 응답의 { status, data }를 벗긴다.
  */
 import { api, withQuery } from '@/shared/api/client';
-import type { ApiEnvelope } from '@/shared/api/responseData';
+import { responseData } from '@/shared/api/responseData';
 
 import type { ArchiveCreateRequest, ArchiveListQuery, ArchiveUpdateRequest } from '../model/dto';
 import type {
@@ -16,8 +16,6 @@ import type {
 const PUBLIC_BASE = '/api/v1/archiving';
 const ADMIN_BASE = '/api/v1/admin/archiving';
 
-const dataOf = async <T>(request: Promise<ApiEnvelope<T>>): Promise<T> => (await request).data;
-
 /** 등록·수정 본문. data는 JSON 파트, image는 파일 파트다. 둘 다 없는 파트는 넣지 않는다. */
 function multipartOf(data: object | null, image: File | null): FormData {
   const form = new FormData();
@@ -27,18 +25,16 @@ function multipartOf(data: object | null, image: File | null): FormData {
 }
 
 /** 한 종류의 목록 한 쪽. 날짜가 늦은 순, 같으면 제목 순이다. */
-export function fetchArchives(
+export async function fetchArchives(
   category: ArchiveCategory,
   query: ArchiveListQuery,
 ): Promise<ArchivePage> {
-  return dataOf(api.get(withQuery(`${PUBLIC_BASE}/${category}`, { ...query })));
+  return responseData(await api.get(withQuery(`${PUBLIC_BASE}/${category}`, { ...query })));
 }
 
 /** 자료가 있는 기수 목록(세 종류 합쳐서). 큰 기수부터, 7기 이전(0)은 맨 뒤다. */
 export async function fetchArchiveTerms(): Promise<ArchiveTerm[]> {
-  const { terms } = await dataOf(
-    api.get<ApiEnvelope<ArchiveTermsResponse>>(`${PUBLIC_BASE}/terms`),
-  );
+  const { terms } = responseData<ArchiveTermsResponse>(await api.get(`${PUBLIC_BASE}/terms`));
   return terms;
 }
 

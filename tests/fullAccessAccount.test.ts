@@ -31,10 +31,7 @@ async function setup() {
   const testAccountId = queryAll<{ id: number }>(db, 'SELECT id FROM admin WHERE member_id = ?', [
     FULL_ACCESS_USER_ID,
   ])[0].id;
-  const me = () =>
-    router.dispatch(db, 'GET', '/api/v1/admin/accounts/me', undefined) as {
-      effective_permissions: string[];
-    };
+  const me = () => call<{ effective_permissions: string[] }>('GET', '/api/v1/admin/accounts/me');
   const leaderGroupIds = () =>
     call<{ group_id: number }[]>('GET', LEADER_GROUPS)
       .map((group) => group.group_id)
@@ -160,9 +157,9 @@ test('시험 계정이 있어도 "타 계정 정보 수정" 권한의 마지막 
        (5, 'ADMIN_ACCOUNT_WRITE', 'GRANT', 1, '2026-10-17 10:00:00')`,
   );
   login(1);
-  const five = raw<{ admin_id: number; effective_permissions: string[] }[]>(
+  const five = raw<{ data: { admin_id: number; effective_permissions: string[] }[] }>(
     '/api/v1/admin/accounts',
-  ).find((account) => account.admin_id === 5)!;
+  ).data.find((account) => account.admin_id === 5)!;
   const permissions = five.effective_permissions.filter((key) => key !== 'ADMIN_ACCOUNT_WRITE');
   expectApiError(
     () => call('PUT', '/api/v1/admin/accounts/5/permissions', { permissions }),
@@ -181,7 +178,7 @@ test('시험 계정이 있어도 마지막 MASTER는 지울 수 없고, 시험 �
   login(MASTER_ID);
   remove(testAccountId);
   assert.ok(
-    !raw<{ admin_id: number }[]>('/api/v1/admin/accounts').some(
+    !raw<{ data: { admin_id: number }[] }>('/api/v1/admin/accounts').data.some(
       (account) => account.admin_id === testAccountId,
     ),
   );

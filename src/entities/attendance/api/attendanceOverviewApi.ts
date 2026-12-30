@@ -1,4 +1,5 @@
 import { api, withQuery } from '@/shared/api/client';
+import { responseData } from '@/shared/api/responseData';
 
 import type { AttendanceOverview } from '../model/attendanceOverviewDto';
 
@@ -7,8 +8,7 @@ export async function fetchAttendanceOverview(
   seasonId: number,
   query: { season_role?: string; activity_type?: string; period_type?: string } = {},
 ): Promise<AttendanceOverview> {
-  const response = await api.get<{ status: number; data: AttendanceOverview }>(
-    withQuery(`/api/v1/admin/attendance/seasons/${seasonId}/overview`, query),
+  return responseData(
+    await api.get(withQuery(`/api/v1/admin/attendance/seasons/${seasonId}/overview`, query)),
   );
-  return response.data;
 }

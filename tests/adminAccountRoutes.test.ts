@@ -28,8 +28,16 @@ async function setup() {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schema, seed);
   const router = createRouter(adminAccountRoutes);
-  const call = <T>(method: Method, path: string, body?: unknown) =>
-    router.dispatch(db, method, path, body) as T;
+  // 계정 조회·수정·권한 저장은 봉투의 data를 벗겨 돌려준다. 생성·삭제·비밀번호는 status도 검사하므로 그대로 둔다.
+  const call = <T>(method: Method, path: string, body?: unknown) => {
+    const result = router.dispatch(db, method, path, body);
+    const isBare =
+      method !== 'POST' &&
+      method !== 'DELETE' &&
+      path.startsWith('/api/v1/admin/accounts') &&
+      !path.endsWith('/password');
+    return (isBare ? (result as { data: unknown }).data : result) as T;
+  };
   const loginAs = (accountId: number) =>
     call<AdminAccount>('PUT', '/api/v1/mock/admin-session', { accountId });
   // 임시 API는 세션이 없으면 401이다. 시험은 1번 계정(서비스운영팀장)으로 로그인한 채 시작한다.

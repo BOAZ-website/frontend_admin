@@ -1,5 +1,6 @@
 import type { StudyRow, StudyStatus } from '@/entities/attendance/api/studyAttendanceApi';
 import { api } from '@/shared/api/client';
+import { responseData } from '@/shared/api/responseData';
 
 const basePath = '/api/v1/admin/attendance/submissions';
 
@@ -41,8 +42,7 @@ export interface StudySubmissionDetail {
 }
 
 export async function fetchStudySubmissionDetail(key: string): Promise<StudySubmissionDetail> {
-  const { data } = await api.get<{ data: StudySubmissionDetail }>(`${basePath}/${key}`);
-  return data;
+  return responseData(await api.get(`${basePath}/${key}`));
 }
 
 export async function fetchStudySubmissionEvidenceUrl(
@@ -50,10 +50,7 @@ export async function fetchStudySubmissionEvidenceUrl(
   evidenceId: number,
 ): Promise<{ url: string; url_expires_at: string }> {
   // 보관 기간이 지났으면 410 EVIDENCE_EXPIRED로 실패한다(ATT-45).
-  const { data } = await api.get<{ data: { url: string; url_expires_at: string } }>(
-    `${basePath}/${submissionId}/evidences/${evidenceId}/url`,
-  );
-  return data;
+  return responseData(await api.get(`${basePath}/${submissionId}/evidences/${evidenceId}/url`));
 }
 
 export async function approveStudySubmission(

@@ -3,8 +3,8 @@
  * 경로는 백엔드 AdminController 기준이며, 권한 커스텀·카탈로그 응답 형태는 백엔드와 협의가 필요하다.
  */
 import { isApiError } from '@/shared/api/apiError';
-import { api, shouldUseMockApi } from '@/shared/api/client';
-import { type ApiEnvelope, invalidApiResponse, responseData } from '@/shared/api/responseData';
+import { api } from '@/shared/api/client';
+import { invalidApiResponse, responseData } from '@/shared/api/responseData';
 
 import type {
   AdminCreateRequest,
@@ -24,8 +24,7 @@ export function fetchAccountHolders(): Promise<AccountHolder[]> {
 
 /** 내 계정(ADMIN-07). HOST를 포함해 로그인한 모든 계정이 읽을 수 있다. */
 export async function fetchMyAccount(): Promise<MyAccount> {
-  const response = await api.get<unknown>('/api/v1/admin/accounts/me');
-  const me = (shouldUseMockApi() ? response : responseData<unknown>(response)) as MyAccount;
+  const me = responseData<MyAccount>(await api.get('/api/v1/admin/accounts/me'));
   if (
     !me ||
     !Number.isSafeInteger(me.admin_id) ||
@@ -41,13 +40,13 @@ export async function fetchMyAccount(): Promise<MyAccount> {
 }
 
 /** 운영진 계정 목록(ADMIN-01). HOST 계정은 빠진다. */
-export function fetchAdminAccounts(): Promise<AdminAccount[]> {
-  return api.get('/api/v1/admin/accounts');
+export async function fetchAdminAccounts(): Promise<AdminAccount[]> {
+  return responseData(await api.get('/api/v1/admin/accounts'));
 }
 
 /** 계정 하나(ADMIN-03). 본인 계정은 "본인 계정 조회" 권한으로 읽는다. HOST 계정은 본인이어도 403이다. */
-export function fetchAdminAccount(accountId: number): Promise<AdminAccount> {
-  return api.get(accountPath(accountId));
+export async function fetchAdminAccount(accountId: number): Promise<AdminAccount> {
+  return responseData(await api.get(accountPath(accountId)));
 }
 
 /**
@@ -65,31 +64,27 @@ export function fetchMyAccountDetail(accountId: number): Promise<AdminAccount | 
 export async function createAdminAccount(
   request: AdminCreateRequest,
 ): Promise<AdminCreateResponse> {
-  const { data } = await api.post<ApiEnvelope<AdminCreateResponse>>(
-    '/api/v1/admin/accounts',
-    request,
-  );
-  return data;
+  return responseData(await api.post('/api/v1/admin/accounts', request), 'write');
 }
 
 /** 팀·팀장 여부 수정(ADMIN-04). 팀이 바뀌면 그 계정의 권한 예외와 로그인이 지워진다. */
-export function updateAdminAccount(
+export async function updateAdminAccount(
   accountId: number,
   request: AdminUpdateRequest,
 ): Promise<{ admin_id: number }> {
-  return api.patch(accountPath(accountId), request);
+  return responseData(await api.patch(accountPath(accountId), request), 'write');
 }
 
-export function changeAdminPassword(
+export async function changeAdminPassword(
   accountId: number,
   request: AdminPasswordRequest,
 ): Promise<void> {
-  return api.patch(`${accountPath(accountId)}/password`, request);
+  responseData(await api.patch(`${accountPath(accountId)}/password`, request), 'write');
 }
 
 /** 계정 해지(ADMIN-05). 본인 계정도 지울 수 있고, 마지막 MASTER 계정만 400 LAST_MASTER다. */
-export function deleteAdminAccount(accountId: number): Promise<void> {
-  return api.delete(accountPath(accountId));
+export async function deleteAdminAccount(accountId: number): Promise<void> {
+  responseData(await api.delete(accountPath(accountId)), 'write');
 }
 
 export function fetchPermissionCatalog(): Promise<PermissionCatalog> {
@@ -97,9 +92,9 @@ export function fetchPermissionCatalog(): Promise<PermissionCatalog> {
 }
 
 /** 체크된 최종 권한 집합을 보낸다. 기본 세트와의 차이 계산은 서버가 한다. */
-export function saveAccountPermissions(
+export async function saveAccountPermissions(
   accountId: number,
   request: AdminPermissionsRequest,
 ): Promise<AdminAccount> {
-  return api.put(`${accountPath(accountId)}/permissions`, request);
+  return responseData(await api.put(`${accountPath(accountId)}/permissions`, request), 'write');
 }

@@ -160,7 +160,9 @@ function clearLoginState(restoring?: LoginRecord | null) {
 export default function App() {
   // 점수 규칙의 원본은 DB다. 목록을 API에서 읽고, 규칙 화면에서 바꾸면 다시 읽는다.
   // 점수 계산은 점수 API가 적용 중인 규칙으로 하므로, 출결 화면에 규칙을 내려주지 않는다.
-  const { rules: scoreRules, reload: reloadScoreRules } = useScoreRules();
+  // 로그인할 때마다 새로 정하는 값(로그인 전·로그아웃 뒤에는 null). 아래 세 조회는 이 값이 바뀔 때 다시 읽는다.
+  const [loginKey, setLoginKey] = useState<string | null>(null);
+  const { rules: scoreRules, reload: reloadScoreRules } = useScoreRules(loginKey);
 
   const [activePage, setActivePage] = useState<ActivePage>(getInitialActivePage);
   // 사이드바 메뉴를 누른 횟수. 바뀌면 행사 출결·서류 평가 화면이 상세를 닫고 목록으로 돌아간다.
@@ -218,13 +220,13 @@ export default function App() {
     error: teamDbError,
     isInitialLoading: isTeamsInitialLoading,
     reload: refreshTeamState,
-  } = useCurrentTeams();
+  } = useCurrentTeams(loginKey);
   // 반기(현재·다음 반기, 반기 표기, ADV 기수)와 주차 진행 상태는 화면이 계산하지 않고 반기 API에서 받는다.
   const {
     meta: attendanceMeta,
     error: attendanceMetaError,
     reload: reloadAttendanceMeta,
-  } = useAttendanceMeta();
+  } = useAttendanceMeta(loginKey);
   const semesters = attendanceMeta?.semesters ?? NO_SEMESTERS;
   const currentSemester = attendanceMeta?.currentSemester ?? null;
   const nextSemester = attendanceMeta?.nextSemester ?? null;
@@ -351,6 +353,17 @@ export default function App() {
   const hostAdvTeam =
     session?.leaderTeamIds.find((id) => advTeams.some((team) => team.id === id)) ?? '';
 
+  /** 방금 로그인한 HOST의 담당 팀 id. 팀을 읽으면 한 번만 진입 화면을 정하고 비운다. */
+  const hostLandingTeamRef = useRef<string | null>(null);
+  useEffect(() => {
+    const teamId = hostLandingTeamRef.current;
+    if (teamId === null || currentTeams === null) return;
+    hostLandingTeamRef.current = null;
+    if (currentTeams.some((team) => team.id === teamId)) {
+      setActivePage((page) => (page === 'att-input-study' ? 'att-input-adv' : page));
+    }
+  }, [currentTeams]);
+
   useEffect(() => {
     if (!isRestoringSession) return;
     let isCancelled = false;
@@ -363,7 +376,9 @@ export default function App() {
     }
     restoreSession(savedRecord.username)
       .then((restored) => {
-        if (!isCancelled) setSession(restored);
+        if (isCancelled) return;
+        setSession(restored);
+        setLoginKey(newLoginId());
       })
       .catch((error: unknown) => {
         if (isCancelled) return;
@@ -400,6 +415,8 @@ export default function App() {
       // 임시 API 세션 정리에 실패해도 화면은 로그아웃한다.
     }
     setSession(null);
+    setLoginKey(null);
+    hostLandingTeamRef.current = null;
     setReturningRecord(null);
     try {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -510,6 +527,7 @@ export default function App() {
 
   function handleLoginSuccess(next: AuthSession) {
     setSession(next);
+    setLoginKey(newLoginId());
     setLoginNotice(null);
     // 탭 표식을 못 지우면 재로그인 뒤 새로고침에서 복원되지 않고 다시 로그인한다. 안전한 쪽이라 의도한 동작이다.
     removeStorage(TAB_LOGGED_OUT_KEY, 'session');
@@ -531,8 +549,9 @@ export default function App() {
     }
     const role = userRoleOf(next);
     if (role === 'HOST') {
-      const isAdvTeam = advTeams.some((team) => team.id === next.leaderTeamIds[0]);
-      setActivePage(isAdvTeam ? 'att-input-adv' : 'att-input-study');
+      // 담당 팀이 ADV인지는 팀을 읽은 뒤에 안다. 먼저 스터디 입력을 열고 아래 effect가 ADV 입력으로 옮긴다.
+      hostLandingTeamRef.current = next.leaderTeamIds[0] ?? null;
+      setActivePage('att-input-study');
     } else if (role === 'CONTENT_ADMIN') {
       setActivePage('content-archive-project');
     } else if (role === 'SUPER') {

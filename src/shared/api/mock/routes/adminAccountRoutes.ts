@@ -62,6 +62,7 @@ import {
   stringArray,
 } from '../validate';
 
+const ok = <T>(data: T) => ({ status: 200, data });
 const badRequest = (code: string, message: string) => new ApiError(400, code, message);
 const conflict = (code: string, message: string) => new ApiError(409, code, message);
 
@@ -363,9 +364,11 @@ export const adminAccountRoutes: MockRoute[] = [
       'ADMIN-01 운영진 계정 목록(HOST 제외). 팀 → 팀장 먼저 → 부문 → 이름 순. 권한 화면용 기본 권한 세트·맡은 그룹·예외·유효 권한을 더 싣는다',
     handler: ({ db }) => {
       requireAny(db, 'ADMIN_ACCOUNT_READ');
-      return listAdminRows(db)
-        .map((row) => toAdminAccount(db, row))
-        .sort(compareAccounts);
+      return ok(
+        listAdminRows(db)
+          .map((row) => toAdminAccount(db, row))
+          .sort(compareAccounts),
+      );
     },
   },
   {
@@ -383,14 +386,14 @@ export const adminAccountRoutes: MockRoute[] = [
     pattern: '/api/v1/admin/accounts/me',
     summary:
       'ADMIN-07 내 계정. admin_id, name, display_name, team_name, effective_permissions만 준다. 권한 검사 없음',
-    handler: ({ db }) => toMyAccount(db, actorOf(db)),
+    handler: ({ db }) => ok(toMyAccount(db, actorOf(db))),
   },
   {
     method: 'GET',
     pattern: '/api/v1/admin/accounts/:accountId',
     summary:
       'ADMIN-03 계정 하나. 본인은 본인 계정 조회, 운영진 계정은 운영진 계정 조회, HOST 계정은 HOST 계정 조회 권한이 필요하다(없으면 403, 계정이 없으면 404 ADMIN_NOT_FOUND)',
-    handler: ({ db, params }) => toAdminAccount(db, requireAccountRead(db, params.accountId)),
+    handler: ({ db, params }) => ok(toAdminAccount(db, requireAccountRead(db, params.accountId))),
   },
   {
     method: 'POST',
@@ -496,7 +499,7 @@ export const adminAccountRoutes: MockRoute[] = [
         team_name: teamName,
         is_team_lead: isLeader === undefined ? target.is_team_lead : Number(isLeader),
       });
-      return { admin_id: target.id };
+      return ok({ admin_id: target.id });
     },
   },
   {
@@ -589,7 +592,7 @@ export const adminAccountRoutes: MockRoute[] = [
       };
       guardLockout(db, actor, new Map([[target.id, { overrides }]]));
       replaceOverrides(db, target.id, overrides, actor.id);
-      return toAdminAccount(db, target);
+      return ok(toAdminAccount(db, target));
     },
   },
   ...(MOCK_SESSION_SWITCH_ENABLED ? [mockSessionSwitchRoute] : []),
