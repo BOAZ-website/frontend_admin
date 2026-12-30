@@ -54,8 +54,8 @@ GitHub 이슈와 노션 링크는 생성 시 채운다.
 | PLT-DEPLOY | 없음 | M0 | #28 |  | 티켓 전체(본문 What·Acceptance 참고) |
 | PLT-ROUTER | 없음 | M0 |  |  | 티켓 전체(본문 What·Acceptance 참고) |
 | PLT-STATE | 없음 | M0 |  |  | 티켓 전체(본문 What·Acceptance 참고) |
-| PLT-SESSION | 임시 API | M0 | #57 |  | 실제 로그인, 토큰 보관·재발급, `/me` 권한 목록 컨텍스트. 지금은 임시 API 세션(새로고침 뒤 저장한 아이디로 되살림) |
-| PLT-CLIENT | 일부 | M0 |  |  | 인증 헤더, 401 응답 시 토큰 재발급 후 재시도, 응답 봉투(status·data) 해제. 오류 본문을 `code` 키로 읽고 있어 백엔드 `error_code`와 맞춰야 함. 회원 ID(`member_id`)를 임시 DB처럼 문자열로 보내고 있어, 백엔드(ADMIN-02 등은 숫자만 받음)에 맞춰 숫자로 바꿔야 함. |
+| PLT-SESSION | 일부 | M0 | #57 · #340 |  | 로그인·새로고침 복원·토큰 만료 시 재발급·로그아웃 실패 안내는 있음. 남은 작업: 실제 서버에서 확인 |
+| PLT-CLIENT | 일부 | M0 | #340 |  | 인증 헤더, 401 응답 시 토큰 재발급 후 재시도, 응답 봉투(status·data) 해제, `error_code` 읽기는 있음. 회원 ID(`member_id`)를 임시 DB처럼 문자열로 보내고 있어, 백엔드(ADMIN-02 등은 숫자만 받음)에 맞춰 숫자로 바꿔야 함. |
 | PLT-QUERY | 없음 | M0 |  |  | 티켓 전체(본문 What·Acceptance 참고) |
 | PLT-STATUS-UI | 일부 | M0 |  |  | 로딩·빈 상태 공용 컴포넌트, 지정 화면 적용 |
 | PLT-ERRMSG | 일부 | M0 |  |  | 에러 코드별 한글 메시지 표, 등록되지 않은 코드 처리 |
