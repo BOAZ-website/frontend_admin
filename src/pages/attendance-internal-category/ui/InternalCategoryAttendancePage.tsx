@@ -20,7 +20,9 @@ import {
   X,
   Send,
 } from 'lucide-react';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
+import { InlineLoadFailure } from '@/shared/ui/status/InlineLoadFailure';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { sessionKey } from '@/entities/attendance/model/lib';
@@ -136,6 +138,7 @@ import { CATEGORY_TITLES } from '../model/categoryTitles';
 import { AttendancePeriodTabs } from './AttendancePeriodTabs';
 import { BaseAttendanceCreateModal } from './BaseAttendanceCreateModal';
 import { SelectedStudyMembers } from './SelectedStudyMembers';
+import { ScoreValue } from './ScoreValue';
 import { StudyMemberPicker } from './StudyMemberPicker';
 import { useGroupSettings } from '../model/useGroupSettings';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
@@ -1622,9 +1625,18 @@ export function InternalCategoryAttendancePage({
   // 출결 기록(attendance)이 바뀌면 다시 읽어, 저장한 출결이 점수에 바로 반영된다.
   const scoreGroup = category === 'STUDY' ? 'STUDY' : category === 'ADV' ? 'ADV' : 'BASE';
   const scorePeriod = usesOneToEightWeeks ? '방학' : '학기';
-  const [memberScores, setMemberScores] = useState<
-    ReadonlyMap<string, MemberScoreDto & { hasAllStudyRounds?: boolean }>
-  >(() => new Map());
+  const scoreScope = [scoreGroup, scorePeriod, termPeriod, viewCohort, viewSemester?.semester].join(
+    ':',
+  );
+  const [scoreState, setScoreState] = useState<{
+    scope: string;
+    scores: ReadonlyMap<string, MemberScoreDto & { hasAllStudyRounds?: boolean }> | null;
+    error: unknown;
+  }>({ scope: '', scores: null, error: null });
+  const [scoreReloadCount, setScoreReloadCount] = useState(0);
+  // 아직 읽지 않았거나 읽지 못했으면 null이다. 0점과 구분해 점수 칸에 `-`를 보인다.
+  const memberScores = scoreState.scope === scoreScope ? scoreState.scores : null;
+  const scoreFailure = scoreState.scope === scoreScope ? toLoadFailure(scoreState.error) : null;
   useEffect(() => {
     if (!isDbCategory) return;
     let isCancelled = false;
@@ -1665,10 +1677,10 @@ export function InternalCategoryAttendancePage({
     };
     load()
       .then((result) => {
-        if (!isCancelled) setMemberScores(result);
+        if (!isCancelled) setScoreState({ scope: scoreScope, scores: result, error: null });
       })
-      .catch(() => {
-        if (!isCancelled) setMemberScores(new Map());
+      .catch((error: unknown) => {
+        if (!isCancelled) setScoreState({ scope: scoreScope, scores: null, error });
       });
     return () => {
       isCancelled = true;
@@ -1678,6 +1690,8 @@ export function InternalCategoryAttendancePage({
     isDbCategory,
     scoreGroup,
     scorePeriod,
+    scoreReloadCount,
+    scoreScope,
     termPeriod,
     viewCohort,
     viewSemester?.semester,
@@ -1685,8 +1699,8 @@ export function InternalCategoryAttendancePage({
   /** 회원 한 줄의 API 점수. 멘멘 스터디는 줄 구분(멘멘·친바)이 있고, 구분을 모르면 멘멘 줄을 쓴다. */
   const apiScoreOf = useCallback(
     (teamId: string, memberId: string, subType?: '멘멘' | '친바' | null) =>
-      memberScores.get(memberScoreKey(teamId, memberId, subType ?? '')) ??
-      (subType ? undefined : memberScores.get(memberScoreKey(teamId, memberId, '멘멘'))),
+      memberScores?.get(memberScoreKey(teamId, memberId, subType ?? '')) ??
+      (subType ? undefined : memberScores?.get(memberScoreKey(teamId, memberId, '멘멘'))),
     [memberScores],
   );
 
@@ -2028,7 +2042,7 @@ export function InternalCategoryAttendancePage({
 
       // 총점은 점수 API가 계산한 값이다(스터디: 개근·수료·감점 + 팀장 가점, BASE·ADV: 감점 + 무단지각 3회 환산).
       const apiScore = apiScoreOf(member.teamId, member.id);
-      const totalScore = apiScore?.totalScore ?? 0;
+      const totalScore = memberScores && (apiScore?.totalScore ?? 0);
 
       return {
         id: member.id,
@@ -2044,7 +2058,7 @@ export function InternalCategoryAttendancePage({
         remoteCount,
         totalScore,
         // 병행 점수는 총점에 이미 들어 있다(점수 API).
-        parallelScore: apiScore?.parallelPoints ?? 0,
+        parallelScore: memberScores && (apiScore?.parallelPoints ?? 0),
         isConcurrent:
           shouldShowConcurrentColumn(category) &&
           concurrentMemberIds.has(member.originalId ?? member.id),
@@ -2062,6 +2076,7 @@ export function InternalCategoryAttendancePage({
     studyTeams,
     resolveStudyCell,
     apiScoreOf,
+    memberScores,
   ]);
 
   const filteredMatrixRows = useMemo(() => {
@@ -2173,7 +2188,7 @@ export function InternalCategoryAttendancePage({
         ...row,
         studyTypeLabel: null as '멘멘' | '친바' | null,
         studyTypeIndex: 0,
-        attendedCount: apiScoreOf(row.teamId, row.id)?.attendedCount ?? 0,
+        attendedCount: memberScores && (apiScoreOf(row.teamId, row.id)?.attendedCount ?? 0),
         hasAllStudyRounds: apiScoreOf(row.teamId, row.id)?.hasAllStudyRounds ?? false,
       }));
     }
@@ -2198,8 +2213,8 @@ export function InternalCategoryAttendancePage({
           weekData,
           studyTypeLabel,
           studyTypeIndex,
-          totalScore: score?.totalScore ?? 0,
-          attendedCount: score?.attendedCount ?? 0,
+          totalScore: memberScores && (score?.totalScore ?? 0),
+          attendedCount: memberScores && (score?.attendedCount ?? 0),
           hasAllStudyRounds: score?.hasAllStudyRounds ?? false,
         };
       }),
@@ -2214,6 +2229,7 @@ export function InternalCategoryAttendancePage({
     studyTeams,
     resolveStudyCell,
     apiScoreOf,
+    memberScores,
   ]);
 
   /** 이 화면에서 바꾼 상태·비고를 공용 저장소(DB)에 저장한다. rawId는 멤버ID 또는 "멤버ID:멘멘"/"멤버ID:친바". */
@@ -2624,7 +2640,7 @@ export function InternalCategoryAttendancePage({
                   label: '참여 횟수',
                   renderCell: (row: (typeof displayedStudyTeamRows)[number]) => (
                     <span className="font-mono text-sm text-[#4b4d52] font-normal whitespace-nowrap">
-                      {row?.attendedCount ?? 0}회
+                      {row.attendedCount === null ? '-' : `${row.attendedCount}회`}
                     </span>
                   ),
                   exportValue: attendedCountValue,
@@ -2661,21 +2677,8 @@ export function InternalCategoryAttendancePage({
                   id: 'totalScore',
                   label: '점수',
                   renderCell: (row: (typeof displayedStudyTeamRows)[number]) => {
-                    if (!row.hasAllStudyRounds) return null;
-                    const score = row?.totalScore ?? 0;
-                    return (
-                      <span
-                        className={`font-semibold font-mono whitespace-nowrap ${
-                          score === 0
-                            ? 'text-slate-500 font-normal'
-                            : score < 0
-                              ? 'text-rose-600'
-                              : 'text-emerald-700'
-                        }`}
-                      >
-                        {score}
-                      </span>
-                    );
+                    if (row.totalScore !== null && !row.hasAllStudyRounds) return null;
+                    return <ScoreValue score={row?.totalScore} />;
                   },
                   exportValue: studyScoreValue,
                 },
@@ -2726,42 +2729,14 @@ export function InternalCategoryAttendancePage({
               if (!isMember) {
                 return <span className="text-slate-500 whitespace-nowrap">-</span>;
               }
-              const sc = row?.totalScore ?? 0;
-              return (
-                <span
-                  className={`font-semibold font-mono whitespace-nowrap ${
-                    sc === 0
-                      ? 'text-slate-500 font-normal'
-                      : sc < 0
-                        ? 'text-rose-600'
-                        : 'text-emerald-700'
-                  }`}
-                >
-                  {sc}
-                </span>
-              );
+              return <ScoreValue score={row?.totalScore} />;
             },
             exportValue: (row: AttendanceExportRow) => teamScoreValue(row, team.id),
           })),
           {
             id: 'totalScore',
             label: '총점',
-            renderCell: (row) => {
-              const score = row?.totalScore ?? 0;
-              return (
-                <span
-                  className={`font-semibold font-mono whitespace-nowrap ${
-                    score === 0
-                      ? 'text-slate-500 font-normal'
-                      : score < 0
-                        ? 'text-rose-600'
-                        : 'text-emerald-700'
-                  }`}
-                >
-                  {score}
-                </span>
-              );
-            },
+            renderCell: (row) => <ScoreValue score={row?.totalScore} />,
             exportValue: (row) => countValue(row, 'totalScore'),
           },
         ];
@@ -2876,7 +2851,7 @@ export function InternalCategoryAttendancePage({
           label: '병행 점수',
           renderCell: (row) => (
             <span className="font-mono text-sm whitespace-nowrap">
-              {row?.isConcurrent ? (row.parallelScore ?? 0) : '-'}
+              {row?.isConcurrent ? (row.parallelScore ?? '-') : '-'}
             </span>
           ),
           exportValue: parallelScoreValue,
@@ -2884,22 +2859,7 @@ export function InternalCategoryAttendancePage({
         {
           id: 'totalScore',
           label: '총점',
-          renderCell: (row) => {
-            const score = row?.totalScore ?? 0;
-            return (
-              <span
-                className={`font-semibold font-mono whitespace-nowrap ${
-                  score === 0
-                    ? 'text-slate-500 font-normal'
-                    : score < 0
-                      ? 'text-rose-600'
-                      : 'text-emerald-700'
-                }`}
-              >
-                {score}
-              </span>
-            );
-          },
+          renderCell: (row) => <ScoreValue score={row?.totalScore} />,
           exportValue: (row) => countValue(row, 'totalScore'),
         },
       ];
@@ -3011,7 +2971,7 @@ export function InternalCategoryAttendancePage({
                 label: '병행 점수',
                 renderCell: (row: AttendanceExportRow) => (
                   <span className="font-mono text-sm whitespace-nowrap">
-                    {row?.isConcurrent ? (row.parallelScore ?? 0) : '-'}
+                    {row?.isConcurrent ? (row.parallelScore ?? '-') : '-'}
                   </span>
                 ),
                 exportValue: parallelScoreValue,
@@ -3021,22 +2981,7 @@ export function InternalCategoryAttendancePage({
         {
           id: 'totalScore',
           label: '총점',
-          renderCell: (row) => {
-            const score = row?.totalScore ?? 0;
-            return (
-              <span
-                className={`font-semibold font-mono whitespace-nowrap ${
-                  score === 0
-                    ? 'text-slate-500 font-normal'
-                    : score < 0
-                      ? 'text-rose-600'
-                      : 'text-emerald-700'
-                }`}
-              >
-                {score}
-              </span>
-            );
-          },
+          renderCell: (row) => <ScoreValue score={row?.totalScore} />,
           exportValue: (row) => countValue(row, 'totalScore'),
         },
       ];
@@ -3798,6 +3743,14 @@ export function InternalCategoryAttendancePage({
               </div>
             )}
 
+            {scoreFailure && (
+              <InlineLoadFailure
+                failure={scoreFailure}
+                title="점수를 불러오지 못했습니다."
+                onRetry={() => setScoreReloadCount((count) => count + 1)}
+              />
+            )}
+
             {/* Photo Section: 원래처럼 사진만 깔끔하게 노출 */}
             {(() => {
               const studyTeamId = selectedTeam.id;
@@ -4122,19 +4075,7 @@ export function InternalCategoryAttendancePage({
                                   >
                                     <div className="h-8 flex items-center justify-center">
                                       {isMember ? (
-                                        <span
-                                          className={`text-sm font-semibold ${
-                                            row.totalScore === 0
-                                              ? 'text-slate-500 font-normal'
-                                              : row.totalScore < 0
-                                                ? 'text-rose-600 font-semibold'
-                                                : 'text-emerald-700 font-semibold'
-                                          }`}
-                                        >
-                                          {row.totalScore > 0
-                                            ? `+${row.totalScore}점`
-                                            : `${row.totalScore}점`}
-                                        </span>
+                                        <ScoreValue score={row.totalScore} unit="점" />
                                       ) : (
                                         <span className="text-slate-200 font-mono">-</span>
                                       )}
@@ -4144,19 +4085,7 @@ export function InternalCategoryAttendancePage({
                               })}
                               <td className="relative text-center px-2 py-4 text-sm font-normal text-[#4b4d52] font-mono bg-slate-50/60">
                                 <div className="h-5 flex items-center justify-center">
-                                  <span
-                                    className={`text-sm font-semibold ${
-                                      row.totalScore === 0
-                                        ? 'text-slate-500 font-normal'
-                                        : row.totalScore < 0
-                                          ? 'text-rose-600 font-semibold'
-                                          : 'text-emerald-700 font-semibold'
-                                    }`}
-                                  >
-                                    {row.totalScore > 0
-                                      ? `+${row.totalScore}점`
-                                      : `${row.totalScore}점`}
-                                  </span>
+                                  <ScoreValue score={row.totalScore} unit="점" />
                                 </div>
                               </td>
                             </tr>
@@ -4509,7 +4438,9 @@ export function InternalCategoryAttendancePage({
                                   <>
                                     <td className="relative px-2 py-4 text-center text-sm font-sans font-normal text-[#4b4d52]">
                                       <div className="h-5 flex items-center justify-center font-mono">
-                                        {row.attendedCount}회
+                                        {row.attendedCount === null
+                                          ? '-'
+                                          : `${row.attendedCount}회`}
                                       </div>
                                     </td>
                                     {isFirstTypeRow && (
@@ -4532,20 +4463,8 @@ export function InternalCategoryAttendancePage({
                                     )}
                                     <td className="relative border-l border-slate-200 text-center px-1.5 py-4 text-sm font-normal text-[#4b4d52] font-mono bg-slate-50/60">
                                       <div className="h-5 flex items-center justify-center">
-                                        {row.hasAllStudyRounds && (
-                                          <span
-                                            className={`text-sm font-semibold ${
-                                              effectiveScore === 0
-                                                ? 'text-slate-500 font-normal'
-                                                : effectiveScore < 0
-                                                  ? 'text-rose-600 font-semibold'
-                                                  : 'text-emerald-700 font-semibold'
-                                            }`}
-                                          >
-                                            {effectiveScore > 0
-                                              ? `+${effectiveScore}점`
-                                              : `${effectiveScore}점`}
-                                          </span>
+                                        {(effectiveScore === null || row.hasAllStudyRounds) && (
+                                          <ScoreValue score={effectiveScore} unit="점" />
                                         )}
                                       </div>
                                     </td>{' '}
@@ -4762,9 +4681,11 @@ export function InternalCategoryAttendancePage({
                           const effectiveScore =
                             selectedWeek === 0
                               ? row.totalScore
-                              : (apiScoreOf(row.teamId, row.id)?.weeks.find(
+                              : memberScores &&
+                                (apiScoreOf(row.teamId, row.id)?.weeks.find(
                                   (week) => week.weekNum === selectedWeek,
-                                )?.points ?? 0);
+                                )?.points ??
+                                  0);
 
                           return (
                             <tr
@@ -4955,7 +4876,7 @@ export function InternalCategoryAttendancePage({
                               {shouldShowConcurrentColumn(category) && (
                                 <td className="relative bg-indigo-50/60 px-2 py-4 text-center text-sm font-normal text-[#4b4d52] font-mono">
                                   <div className="flex h-5 items-center justify-center">
-                                    {row.isConcurrent
+                                    {row.isConcurrent && row.parallelScore !== null
                                       ? `${row.parallelScore > 0 ? '+' : ''}${row.parallelScore}점`
                                       : '-'}
                                   </div>
@@ -4964,19 +4885,7 @@ export function InternalCategoryAttendancePage({
                               {/* 총점/점수 집계 */}
                               <td className="relative text-center px-1.5 py-4 text-sm font-normal text-[#4b4d52] font-mono bg-slate-50/60">
                                 <div className="h-5 flex items-center justify-center">
-                                  <span
-                                    className={`text-sm font-semibold ${
-                                      effectiveScore === 0
-                                        ? 'text-slate-500 font-normal'
-                                        : effectiveScore < 0
-                                          ? 'text-rose-600 font-semibold'
-                                          : 'text-emerald-700 font-semibold'
-                                    }`}
-                                  >
-                                    {effectiveScore > 0
-                                      ? `+${effectiveScore}점`
-                                      : `${effectiveScore}점`}
-                                  </span>
+                                  <ScoreValue score={effectiveScore} unit="점" />
                                 </div>
                               </td>
                             </tr>
