@@ -12,7 +12,7 @@ import { WeekHeading } from '@/entities/attendance/ui/WeekHeading';
 import { isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { formatFileSize } from '@/shared/lib/file';
-import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
+import { confirmLeave, registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { DatePickerField } from '@/shared/ui/DatePickerField';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
@@ -87,6 +87,11 @@ const releaseDraft = (draft: FileDraft | null) => {
   if (draft) URL.revokeObjectURL(draft.url);
 };
 
+/** 회차·스터디·기간을 바꾸면 입력 초안이 사라지므로, 제출하지 않은 입력이 있으면 먼저 묻는다. */
+const moveAfterConfirm = (move: () => void) => {
+  if (confirmLeave(move)) move();
+};
+
 interface StudyInputPageProps {
   title: string;
   /** 스터디 출결 입력 권한(ATTENDANCE_STUDY_ENTRY_OWN_GROUP_WRITE). 없으면 읽기만 한다. */
@@ -108,9 +113,19 @@ export function StudyInputPage({
   const data = useStudyInputData(currentPeriod, onDataChanged);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const { groupsState, group, roundNo, roundState } = data;
+  const selectPeriod: StudyInputState['selectPeriod'] = (next) => {
+    if (next !== data.period) moveAfterConfirm(() => data.selectPeriod(next));
+  };
+  const selectGroup: StudyInputState['selectGroup'] = (next) => {
+    if (next.group_id !== group?.group_id || (next.suggested_round_no ?? 1) !== roundNo)
+      moveAfterConfirm(() => data.selectGroup(next));
+  };
+  const selectRound: StudyInputState['selectRound'] = (next) => {
+    if (next !== roundNo) moveAfterConfirm(() => data.selectRound(next));
+  };
 
   const header = (
-    <InputPageHeader title={title} period={data.period} onPeriodChange={data.selectPeriod} />
+    <InputPageHeader title={title} period={data.period} onPeriodChange={selectPeriod} />
   );
 
   if (!groupsState.data) {
@@ -136,7 +151,7 @@ export function StudyInputPage({
         unit="회차"
         resetKey={`${data.period}:${group?.group_id ?? ''}`}
         activeId={roundNo ?? 0}
-        onSelect={data.selectRound}
+        onSelect={selectRound}
         items={Array.from({ length: group?.planned_sessions ?? 0 }, (_, index) => ({
           id: index + 1,
           label: `${index + 1}회차`,
@@ -147,7 +162,7 @@ export function StudyInputPage({
       <InputSplitLayout
         isFullScreen={isFullScreen}
         isPanelBoxed={group !== null}
-        list={<StudyGroupList data={data} isHost={isHost} />}
+        list={<StudyGroupList data={{ ...data, selectGroup }} isHost={isHost} />}
       >
         {group === null ? (
           <EmptyState
@@ -300,13 +315,13 @@ function StudyRoundPanel({
     pdfDraft !== null ||
     heldOnDraft !== (round.suggested_held_on ?? '') ||
     slots.some(({ key }) => statusDraft[key] !== savedStatuses[key]);
-  // 제출하지 않은 입력이 있으면 새로고침·탭 닫기와 다른 메뉴로 옮기기 전에 묻는다(R12-14).
+  // 제출하지 않은 입력이 있으면 새로고침·탭 닫기와 다른 메뉴·회차·스터디로 옮기기 전에 묻는다(R12-14).
   useEffect(() => {
     if (!isDirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener('beforeunload', warn);
     const unregister = registerLeaveGuard(() =>
-      window.confirm('제출하지 않은 스터디 출결을 버리고 나갈까요?'),
+      window.confirm('제출하지 않은 스터디 출결을 버리고 이동할까요?'),
     );
     return () => {
       window.removeEventListener('beforeunload', warn);

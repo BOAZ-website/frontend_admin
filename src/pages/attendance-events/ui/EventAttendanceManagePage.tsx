@@ -519,6 +519,8 @@ export function EventAttendanceManagePage({
     }
 
     const handlePopState = (e: PopStateEvent) => {
+      // 다른 메뉴로 가는 이동은 App이 묻는다. 여기서도 물으면 확인 창이 두 번 뜬다.
+      if (!/^#att-events(\/|$)/.test(window.location.hash)) return;
       const state = e.state;
       const isLeavingDetail = !(state && state.subTab === 'detail');
       if (isLeavingDetail && !leaveGuardRef.current()) {

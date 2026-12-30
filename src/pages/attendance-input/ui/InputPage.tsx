@@ -13,6 +13,7 @@ import type { Member, StudyTeamInfo } from '@/entities/study-team/model/types';
 import type { UserRole } from '@/entities/user/model/types';
 import { uploadFile } from '@/shared/lib/file';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import {
   BODY_CELL,
@@ -219,6 +220,23 @@ export function InputPage({
   const [photoDrafts, setPhotoDrafts] = useState<Record<string, PhotoDraft>>({});
   /** 제출 요청을 보내는 중. 응답이 올 때까지 입력과 제출을 막는다. */
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // 초안은 팀·주차마다 따로 남으므로, 이 화면을 떠날 때만 묻는다(R12-14).
+  const hasDraft = [extStatuses, memos, photoDrafts].some(
+    (drafts) => Object.keys(drafts).length > 0,
+  );
+  useEffect(() => {
+    if (!hasDraft) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    const unregister = registerLeaveGuard(() =>
+      window.confirm('제출하지 않은 ADV 출결을 버리고 이동할까요?'),
+    );
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      unregister();
+    };
+  }, [hasDraft]);
 
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState<boolean>(false);

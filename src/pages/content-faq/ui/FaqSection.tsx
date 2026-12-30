@@ -370,6 +370,11 @@ export function FaqSection() {
 
   function cancel() {
     if (isDirty && !window.confirm('고친 내용을 저장하지 않고 편집을 끝낼까요?')) return;
+    finishEditing();
+  }
+
+  /** 편집을 끝낸다. 화면이 서버와 다를 수 있으면 목록을 다시 읽는다. */
+  function finishEditing() {
     setDraft(null);
     setShowErrors(false);
     closeToast();
@@ -398,7 +403,7 @@ export function FaqSection() {
     setShowErrors(false);
     const { created, updated, deleted } = changesOf(faqs, next);
     if (created.length + updated.length + deleted.length === 0) {
-      setDraft(null);
+      finishEditing();
       return;
     }
     if (
@@ -447,9 +452,14 @@ export function FaqSection() {
         if (step.kind === 'create' && createdId) createdIds.set(step.item.id, createdId);
       }
       const done = base;
-      // 저장은 끝났으므로 다시 읽기에 실패해도 보낸 내용으로 보인다.
-      setSaved(await loadFaqs().catch(() => [...done]));
       isStale.current = false;
+      // 저장은 끝났으므로 다시 읽기에 실패해도 보낸 내용으로 보이고, 다음 편집을 마칠 때 다시 읽는다.
+      setSaved(
+        await loadFaqs().catch(() => {
+          isStale.current = true;
+          return [...done];
+        }),
+      );
       setDraft(null);
       showToast('FAQ를 저장했습니다.');
     } catch (error) {
