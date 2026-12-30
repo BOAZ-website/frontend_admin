@@ -64,6 +64,45 @@ export function addMembers(
   };
 }
 
+/** 저장된 명단에서 바꾼 내용. 전체 명단을 들고 있으면 그사이 다른 사람이 바꾼 스터디원을 되돌리게 된다. */
+export interface MemberSelectionChanges {
+  added: readonly UserProfile[];
+  removedIds: readonly number[];
+  /** 바꾸지 않았으면 undefined, 지정을 해제했으면 null. */
+  leaderId: number | null | undefined;
+}
+
+/** 저장된 명단과 고른 명단을 비교해 바꾼 내용만 뽑는다. */
+export function diffMemberSelection(
+  saved: MemberSelection,
+  next: MemberSelection,
+): MemberSelectionChanges {
+  const savedIds = new Set(saved.members.map((m) => m.id));
+  const nextIds = new Set(next.members.map((m) => m.id));
+  return {
+    added: next.members.filter((m) => !savedIds.has(m.id)),
+    removedIds: saved.members.filter((m) => !nextIds.has(m.id)).map((m) => m.id),
+    leaderId: next.leaderId === saved.leaderId ? undefined : next.leaderId,
+  };
+}
+
+/** 바꾼 내용을 최신 명단에 적용한다. 스터디장이 명단에서 빠졌으면 지정을 해제해 다시 고르게 한다. */
+export function applyMemberSelectionChanges(
+  saved: MemberSelection,
+  changes: MemberSelectionChanges,
+): MemberSelection {
+  const { members } = addMembers(
+    { ...saved, members: saved.members.filter((m) => !changes.removedIds.includes(m.id)) },
+    changes.added,
+  );
+  const { leaderId } = changes;
+  if (leaderId === undefined) {
+    const isLeaderRemoved = saved.leaderId !== null && changes.removedIds.includes(saved.leaderId);
+    return { members, leaderId: isLeaderRemoved ? null : saved.leaderId };
+  }
+  return { members, leaderId: members.some((m) => m.id === leaderId) ? leaderId : null };
+}
+
 export function findLeader(selection: MemberSelection): UserProfile | null {
   return selection.members.find((m) => m.id === selection.leaderId) ?? null;
 }
