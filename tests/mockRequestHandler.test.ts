@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { ApiError } from '../src/shared/api/apiError';
-import { handleMockRequest, readRequestBody } from '../src/shared/api/mock/requestHandler';
+import {
+  handleMockRequest,
+  readRequestBody,
+  waitForController,
+} from '../src/shared/api/mock/requestHandler';
 
 const url = 'http://localhost/api/v1/admin/archiving';
 
@@ -94,4 +98,13 @@ test('알 수 없는 오류는 500 INTERNAL_SERVER_ERROR를 다른 오류와 같
     error_code: 'INTERNAL_SERVER_ERROR',
     message: '임시 API 요청을 처리하지 못했습니다.',
   });
+});
+
+test('서비스 워커가 탭을 맡으면 true, 끝내 맡지 않으면 false', async () => {
+  const container = Object.assign(new EventTarget(), { controller: null as ServiceWorker | null });
+  assert.equal(await waitForController(container, 10), false);
+  const waiting = waitForController(container, 1000);
+  container.controller = {} as ServiceWorker;
+  container.dispatchEvent(new Event('controllerchange'));
+  assert.equal(await waiting, true);
 });
