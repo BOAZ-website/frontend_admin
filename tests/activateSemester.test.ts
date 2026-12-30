@@ -150,6 +150,9 @@ test('방학 스터디에 들지 않은 신입이 있으면 이름을 보여 묻
   assert.deepEqual(calls, ['check:26-2']);
   assert.match(asked[1], /신입이 2명/);
   assert.match(asked[1], /- 27기 김민수98/);
+  // 감점 값은 점수 규칙에서 바뀌므로 문구에 숫자로 적지 않는다.
+  assert.match(asked[1], /'방학 스터디 미참여' 감점/);
+  assert.doesNotMatch(asked[1], /\d+점/);
 });
 
 test('신입 경고에서 확인하면 그대로 종료하고 활성화한다', async () => {

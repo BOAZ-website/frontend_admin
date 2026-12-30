@@ -46,7 +46,7 @@ export function archiveBlockMessage(
 
 /**
  * 방학 스터디에 속하지 않은 신입이 있으면 종료 전에 물을 문구를 만든다. 없으면 null.
- * 종료를 막지는 않는다(ATT-10 경고). 스터디를 하지 않은 신입은 점수에서 5점을 뺀다(ATT-72).
+ * 종료를 막지는 않는다(ATT-10 경고). 감점 값은 점수 규칙에서 바뀌므로 숫자를 적지 않는다(ATT-72).
  */
 export function newbieStudyWarning(
   currentName: string,
@@ -56,7 +56,7 @@ export function newbieStudyWarning(
   if (missing.length === 0) return null;
   const lines = missing.map((member) => `- ${member.term}기 ${member.name}`);
   return `${currentName} 반기에 방학 스터디에 들지 않은 신입이 ${missing.length}명 있습니다.
-이대로 종료하면 이 신입들은 스터디 점수에서 5점이 빠집니다.
+이대로 종료하면 이 신입들에게 점수 규칙의 '방학 스터디 미참여' 감점이 적용됩니다.
 ${lines.join('\n')}
 그래도 종료할까요?`;
 }
