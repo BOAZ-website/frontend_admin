@@ -1,5 +1,6 @@
 /** 출결 그룹 API(백엔드 ATT-24~32). 바꾸는 요청은 모두 version을 보내고, 응답의 새 version을 다음 요청에 쓴다. */
 import { api } from '@/shared/api/client';
+import type { ApiEnvelope } from '@/shared/api/responseData';
 
 import type {
   CreateStudyGroupRequest,
@@ -13,10 +14,7 @@ import type {
 
 const BASE = '/api/v1/admin/attendance';
 
-interface Envelope<T> {
-  data: T;
-}
-const dataOf = async <T>(request: Promise<Envelope<T>>): Promise<T> => (await request).data;
+const dataOf = async <T>(request: Promise<ApiEnvelope<T>>): Promise<T> => (await request).data;
 const groupPath = (groupId: string) => `${BASE}/groups/${encodeURIComponent(groupId)}`;
 
 /** ATT-24 그룹 목록. groupType을 주면 그 종류만. */
@@ -25,12 +23,14 @@ export function fetchGroups(
   groupType?: 'STUDY' | 'ADV_TEAM',
 ): Promise<GroupSummaryDto[]> {
   const query = groupType ? `?group_type=${groupType}` : '';
-  return dataOf(api.get<Envelope<GroupSummaryDto[]>>(`${BASE}/seasons/${seasonId}/groups${query}`));
+  return dataOf(
+    api.get<ApiEnvelope<GroupSummaryDto[]>>(`${BASE}/seasons/${seasonId}/groups${query}`),
+  );
 }
 
 /** ATT-25 그룹 상세. */
 export function fetchGroupDetail(groupId: string): Promise<GroupDetailDto> {
-  return dataOf(api.get<Envelope<GroupDetailDto>>(groupPath(groupId)));
+  return dataOf(api.get<ApiEnvelope<GroupDetailDto>>(groupPath(groupId)));
 }
 
 /** ATT-26 스터디 생성. */
@@ -38,7 +38,9 @@ export function createStudyGroup(
   seasonId: number,
   request: CreateStudyGroupRequest,
 ): Promise<GroupDetailDto> {
-  return dataOf(api.post<Envelope<GroupDetailDto>>(`${BASE}/seasons/${seasonId}/groups`, request));
+  return dataOf(
+    api.post<ApiEnvelope<GroupDetailDto>>(`${BASE}/seasons/${seasonId}/groups`, request),
+  );
 }
 
 /** ATT-27 그룹 이름 수정. */
@@ -47,7 +49,7 @@ export function renameGroup(
   name: string,
   version: number,
 ): Promise<GroupDetailDto> {
-  return dataOf(api.patch<Envelope<GroupDetailDto>>(groupPath(groupId), { name, version }));
+  return dataOf(api.patch<ApiEnvelope<GroupDetailDto>>(groupPath(groupId), { name, version }));
 }
 
 /** ATT-28 그룹 삭제. */
@@ -62,7 +64,7 @@ export function addGroupMember(
   version: number,
 ): Promise<GroupMembershipResult> {
   return dataOf(
-    api.post<Envelope<GroupMembershipResult>>(`${groupPath(groupId)}/memberships`, {
+    api.post<ApiEnvelope<GroupMembershipResult>>(`${groupPath(groupId)}/memberships`, {
       enrollment_id: enrollmentId,
       version,
     }),
@@ -76,7 +78,7 @@ export function removeGroupMember(
   version: number,
 ): Promise<GroupMembershipResult> {
   return dataOf(
-    api.delete<Envelope<GroupMembershipResult>>(`${groupPath(groupId)}/memberships`, {
+    api.delete<ApiEnvelope<GroupMembershipResult>>(`${groupPath(groupId)}/memberships`, {
       enrollment_id: enrollmentId,
       version,
     }),
@@ -90,7 +92,7 @@ export function assignGroupLeader(
   version: number,
 ): Promise<GroupLeaderResult> {
   return dataOf(
-    api.put<Envelope<GroupLeaderResult>>(`${groupPath(groupId)}/leader`, {
+    api.put<ApiEnvelope<GroupLeaderResult>>(`${groupPath(groupId)}/leader`, {
       enrollment_id: enrollmentId,
       version,
     }),
@@ -104,7 +106,7 @@ export function correctPlannedSessions(
   version: number,
 ): Promise<PlannedSessionsResult> {
   return dataOf(
-    api.patch<Envelope<PlannedSessionsResult>>(`${groupPath(groupId)}/planned-sessions`, {
+    api.patch<ApiEnvelope<PlannedSessionsResult>>(`${groupPath(groupId)}/planned-sessions`, {
       planned_sessions: plannedSessions,
       version,
     }),
@@ -117,7 +119,7 @@ export async function fetchSeasonPeriodId(
   periodType: PeriodType,
 ): Promise<number | null> {
   const detail = await dataOf(
-    api.get<Envelope<{ periods: { id: number; period_type: PeriodType }[] }>>(
+    api.get<ApiEnvelope<{ periods: { id: number; period_type: PeriodType }[] }>>(
       `${BASE}/seasons/${seasonId}`,
     ),
   );

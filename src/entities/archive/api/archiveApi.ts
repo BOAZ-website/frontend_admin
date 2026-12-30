@@ -3,13 +3,9 @@
  * 경로는 백엔드 ArchiveController(조회)·ArchiveAdminController(등록·수정·삭제)와 같고, 응답의 { status, data }를 벗긴다.
  */
 import { api, withQuery } from '@/shared/api/client';
+import type { ApiEnvelope } from '@/shared/api/responseData';
 
-import type {
-  ApiEnvelope,
-  ArchiveCreateRequest,
-  ArchiveListQuery,
-  ArchiveUpdateRequest,
-} from '../model/dto';
+import type { ArchiveCreateRequest, ArchiveListQuery, ArchiveUpdateRequest } from '../model/dto';
 import type {
   ArchiveCategory,
   ArchivePage,

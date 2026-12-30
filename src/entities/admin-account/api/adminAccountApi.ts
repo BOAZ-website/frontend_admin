@@ -2,10 +2,9 @@
  * 운영진 계정 API 호출. 화면은 경로를 직접 쓰지 않고 이 함수들을 부른다.
  * 경로는 백엔드 AdminController 기준이며, 권한 커스텀·카탈로그 응답 형태는 백엔드와 협의가 필요하다.
  */
-import type { ApiEnvelope } from '@/entities/cohort/model/seasonDto';
 import { isApiError } from '@/shared/api/apiError';
 import { api, shouldUseMockApi } from '@/shared/api/client';
-import { invalidApiResponse, responseData } from '@/shared/api/responseData';
+import { type ApiEnvelope, invalidApiResponse, responseData } from '@/shared/api/responseData';
 
 import type {
   AdminCreateRequest,

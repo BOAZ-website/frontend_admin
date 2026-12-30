@@ -5,6 +5,7 @@
 import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import { ApiError } from '@/shared/api/apiError';
 import { api, withQuery } from '@/shared/api/client';
+import type { ApiEnvelope } from '@/shared/api/responseData';
 import type { Track } from '@/entities/track/model/track';
 
 import type { ParallelQuitDto, RosterEntryDto, SemesterActivity } from '../model/dto';
@@ -20,7 +21,6 @@ import {
   type WeekVoidImpact,
 } from '../model/season';
 import type {
-  ApiEnvelope,
   ArchiveReadiness,
   BaseWeekday,
   CreateSeasonResult,

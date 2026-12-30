@@ -1,6 +1,7 @@
 /** 백엔드 회원 API(MEM-01 목록, MEM-02 등록, MEM-03 수정, MEM-04 삭제, MEM-05 계정 생성용 선택지, MEM-06 탈동 목록, MEM-07 한 명, MEM-08 기수 수료) 호출. 응답 포장({ status, data })을 벗기고 화면 모양으로 바꾼다. */
-import type { ApiEnvelope, MemberStatusValue } from '@/entities/cohort/model/seasonDto';
+import type { MemberStatusValue } from '@/entities/cohort/model/seasonDto';
 import { api, withQuery } from '@/shared/api/client';
+import type { ApiEnvelope } from '@/shared/api/responseData';
 import type { Track } from '@/entities/track/model/track';
 
 import type {
