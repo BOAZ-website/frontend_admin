@@ -51,56 +51,60 @@ const commit = execFileSync('git', ['-C', backend, 'rev-parse', '--verify', `${r
 }).trim();
 const work = mkdtempSync(join(tmpdir(), 'boaz-api-types-'));
 let server;
-try {
-  run('git', ['-C', backend, 'archive', '-o', join(work, 'backend.tar'), commit]);
-  run('tar', ['-xf', 'backend.tar'], { cwd: work });
-  run('./gradlew', ['-q', 'bootJar', '-x', 'test'], { cwd: work });
-  const jar = readdirSync(join(work, 'build/libs')).find((name) => !name.endsWith('-plain.jar'));
-
-  const port = await freePort();
-  const unused = 'unused';
-  server = spawn(join(JAVA_HOME, 'bin/java'), ['-jar', join('build/libs', jar)], {
-    cwd: work,
-    stdio: ['ignore', 'ignore', 'inherit'],
-    // 문서만 만들므로 DB와 외부 서비스에 접속하지 않는다. 시작할 때 필요한 값은 임시로 채운다.
-    env: {
-      PATH: process.env.PATH,
-      SPRING_PROFILES_ACTIVE: 'local',
-      SERVER_ADDRESS: '127.0.0.1',
-      SERVER_PORT: String(port),
-      SPRING_SQL_INIT_MODE: 'never',
-      SPRING_JPA_HIBERNATE_DDL_AUTO: 'none',
-      SPRING_JPA_PROPERTIES_HIBERNATE_BOOT_ALLOW_JDBC_METADATA_ACCESS: 'false',
-      JWT_SECRET: randomBytes(48).toString('hex'),
-      GOOGLE_CLIENT_ID: unused,
-      GOOGLE_CLIENT_SECRET: unused,
-      S3_ARCHIVING_BUCKET_NAME: unused,
-      S3_ATTENDANCE_BUCKET_NAME: unused,
-      S3_RECRUITMENT_BUCKET_NAME: unused,
-    },
-  });
-  // 예시 값에는 비밀번호 같은 문자열이 있고 타입에는 필요 없어 뺀다.
-  const document = JSON.parse(await fetchDocument(server, port), (key, value) =>
-    key === 'example' ? undefined : value,
-  );
-  writeFileSync(join(work, 'openapi.json'), JSON.stringify(document));
-
-  // openapi-typescript 7은 TypeScript 5만 지원해, 이 저장소의 TypeScript 6과 따로 실행한다.
-  const types = join(work, 'schema.d.ts');
-  run('npx', [
-    '--yes',
-    '--package=openapi-typescript@7.13.0',
-    '--package=typescript@5.9.3',
-    'openapi-typescript',
-    join(work, 'openapi.json'),
-    '-o',
-    types,
-  ]);
-  const header = `/** 백엔드 ${commit} 기준. 직접 고치지 않고 \`npm run generate:types\`로 다시 만든다. */\n`;
-  writeFileSync(OUTPUT, header + readFileSync(types, 'utf8'));
-  run('npx', ['prettier', '--write', OUTPUT]);
-  console.log(`백엔드 ${commit} 기준으로 ${OUTPUT}을 만들었습니다.`);
-} finally {
+process.once('exit', () => {
   server?.kill();
   rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-}
+});
+// 중간에 끊어도 위 정리를 거치게 한다.
+for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(1));
+
+run('git', ['-C', backend, 'archive', '-o', join(work, 'backend.tar'), commit]);
+run('tar', ['-xf', 'backend.tar'], { cwd: work });
+run('./gradlew', ['-q', '--no-daemon', 'bootJar', '-x', 'test'], { cwd: work });
+const jar = readdirSync(join(work, 'build/libs')).find((name) => !name.endsWith('-plain.jar'));
+
+const port = await freePort();
+const unused = 'unused';
+server = spawn(join(JAVA_HOME, 'bin/java'), ['-jar', join('build/libs', jar)], {
+  cwd: work,
+  stdio: ['ignore', 'ignore', 'inherit'],
+  // 문서만 만들므로 DB와 외부 서비스에 접속하지 않는다. 시작할 때 필요한 값은 임시로 채운다.
+  env: {
+    PATH: process.env.PATH,
+    SPRING_PROFILES_ACTIVE: 'local',
+    SERVER_ADDRESS: '127.0.0.1',
+    SERVER_PORT: String(port),
+    SPRING_SQL_INIT_MODE: 'never',
+    SPRING_JPA_HIBERNATE_DDL_AUTO: 'none',
+    SPRING_JPA_PROPERTIES_HIBERNATE_BOOT_ALLOW_JDBC_METADATA_ACCESS: 'false',
+    JWT_SECRET: randomBytes(48).toString('hex'),
+    GOOGLE_CLIENT_ID: unused,
+    GOOGLE_CLIENT_SECRET: unused,
+    S3_ARCHIVING_BUCKET_NAME: unused,
+    S3_ATTENDANCE_BUCKET_NAME: unused,
+    S3_RECRUITMENT_BUCKET_NAME: unused,
+  },
+});
+// 예시 값에는 비밀번호 같은 문자열이 있고 타입에는 필요 없어 뺀다.
+const document = JSON.parse(await fetchDocument(server, port), (key, value) =>
+  key === 'example' ? undefined : value,
+);
+writeFileSync(join(work, 'openapi.json'), JSON.stringify(document));
+
+// openapi-typescript 7은 TypeScript 5만 지원해, 이 저장소의 TypeScript 6과 따로 실행한다.
+const types = join(work, 'schema.d.ts');
+run('npx', [
+  '--yes',
+  '--package=openapi-typescript@7.13.0',
+  '--package=typescript@5.9.3',
+  'openapi-typescript',
+  join(work, 'openapi.json'),
+  '--alphabetize', // 백엔드가 필드 순서를 실행마다 다르게 내보내 이름순으로 맞춘다.
+  '-o',
+  types,
+]);
+const header = `/** 백엔드 ${commit} 기준. 직접 고치지 않고 \`npm run generate:types\`로 다시 만든다. */\n`;
+writeFileSync(OUTPUT, header + readFileSync(types, 'utf8'));
+run('npx', ['prettier', '--write', OUTPUT]);
+console.log(`백엔드 ${commit} 기준으로 ${OUTPUT}을 만들었습니다.`);
+server.kill();

@@ -96,7 +96,8 @@ test('로그인·내 계정·명단·전체 CSV가 계약대로 연결되며 요
       ? envelope({ access_token: token })
       : path.endsWith('/me')
         ? envelope(me)
-        : envelope(list),
+        : // 백엔드 LocalDateTime은 소수 초까지 온다.
+          envelope(list.map((item) => ({ ...item, created_at: `${item.created_at}.123456` }))),
   );
   const session = await auth.login({ username: 'operator', password: 'test-password' });
   const loaded = await recruitment.fetchSubscriptions();
