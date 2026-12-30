@@ -519,7 +519,7 @@ const parse = (data: FaqListResponse) => data.items;
 type AttendanceStatus = 'present' | 'late' | 'absent';
 ```
 
-- 근거: `any`와 `as`는 타입 검사를 끄는 것이라, 실제 서버 응답 모양이 다를 때 화면에서 처음 오류가 남. 기존 `any` 22건은 `eslint-suppressions.json`에 억제되어 있어 CI가 통과하지만, 새 `any`는 ESLint가 막음
+- 근거: `any`와 `as`는 타입 검사를 끄는 것이라, 실제 서버 응답 모양이 다를 때 화면에서 처음 오류가 남. 기존 `any` 1건은 `eslint-suppressions.json`에 억제되어 있어 CI가 통과하지만, 새 `any`는 ESLint가 막음
 - 다시 볼 때: 응답 검증 도구(zod 등)를 들일 때 R9-2에 그 도구 사용을 넣음
 
 ## 10. 오류 처리와 로그
@@ -640,13 +640,13 @@ function readDraft(): ScoreRuleDraft | null {
 
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
-| R12-6 | **반드시** 색은 `docs/05-design-system.md` 6-3절의 클래스·값을 씀(관리자 색의 정본, 결정 0017). 서류 평가 앱과 같게 Tailwind 클래스(`slate-*`, `red-600` 등)를 직접 쓰고, 6-3절에 없는 색(`sky-*`, `blue-*`, `rose-*`, 직접 적은 hex 등)은 새로 쓰지 않음. `theme.css`의 역할 변수(`--primary` 등)는 서류 평가 앱과 같은 값으로 두므로, 역할 클래스(`bg-primary`, `text-destructive` 등)는 새로 쓰지 않음(두 앱 모두 `--primary`가 `--destructive`와 같은 빨강). 상태는 의미 색(판정·위험)으로 나타내되 색만으로 구분하지 않고, 배지·알림에 아이콘이나 문구를 함께 둠(ADOPT-05-04). 빨강·초록은 오류·정상, 추가·제외처럼 뜻이 있을 때만 씀. 예외: 출결·시스템 및 계정 화면 표(R12-19)의 표 클래스 색, 표 안의 상태 글자 색과 열 머리 색은 2026-12-01 기준 구현을 유지함 | 리뷰 |
+| R12-6 | **반드시** 색은 `docs/05-design-system.md` 6-3절의 클래스·값을 씀(관리자 색의 정본, 결정 0017). 서류 평가 앱과 같게 Tailwind 클래스(`slate-*`, `red-600` 등)를 직접 쓰고, 6-3절에 없는 색(`sky-*`, `blue-*`, `rose-*`, 직접 적은 hex 등)은 새로 쓰지 않음. `theme.css`의 역할 변수(`--primary` 등)는 서류 평가 앱과 같은 값으로 두므로, 역할 클래스(`bg-primary`, `text-destructive` 등)는 새로 쓰지 않음(두 앱 모두 `--primary`가 `--destructive`와 같은 빨강). 상태는 의미 색(판정·위험)으로 나타내되 색만으로 구분하지 않고, 배지·알림에 아이콘이나 문구를 함께 둠(ADOPT-05-04). 빨강·초록은 오류·정상, 추가·제외처럼 뜻이 있을 때만 씀. 예외: 출결·시스템 및 계정 화면 표(R12-19)의 표 클래스 색과 열 머리 색은 2026-12-01 기준 구현을 유지하고, 출결 화면 표 안의 상태·점수 글자 색은 R12-23의 공용 정의를 씀. 출결 화면의 삭제 메뉴 항목(팀 삭제, 행사 삭제)은 `shared/ui/systemStyles.ts`의 `MENU_DANGER`(`rose-600`)를 씀 | 리뷰 |
 | R12-7 | **반드시** 본문 글자는 12px(`text-xs`) 이상. 글자 크기는 `theme.css`의 글자 단계(`text-xs` 12px, `text-sm` 14px, `text-base` 16px, `text-lg` 18px, `text-xl` 20px, `text-2xl` 24px)로 씀. 이 단계는 서류 평가 앱과 같은 배율로, 기본 글자(14px)와 글자 클래스가 없는 기본 요소(제목, `label`, `button`, `input`)의 크기는 그대로 두고 글자 단계만 16px 기준으로 둠(#111). 이 글자 단계는 2026-12-06 ADOPT-06-07로 확정됨. `text-3xl` 이상은 서류 평가 앱처럼 14px 기준 그대로 둠(예: `ApplicantsOverview.tsx`의 지원자 수, 26.25px). 읽어야 하는 글자의 색은 본문 `slate-900`, 보조 `slate-500`, 메뉴 글자·글자 버튼 `slate-600`, 서류 평가 탭 본문·보조 글자, 판정·위험 글자색, 어두운 바탕 위의 흰 글자 중에서 쓰고, 값과 대비 조건은 `docs/05-design-system.md` 6-3절을 따름. `slate-500`보다 밝은 회색(`slate-400` 등, 경계 값은 6-3절)은 읽는 글자에 쓰지 않음 | 리뷰 |
 | R12-8 | **반드시** 서체는 Pretendard 하나이고, 아이디·코드만 고정폭 서체를 씀. **금지**: 새 서체를 들이는 것 | 리뷰 |
 | R12-9 | **반드시** 표·목록·폼은 왼쪽 정렬, 숫자는 오른쪽 정렬 | 리뷰 |
 | R12-10 | **금지**: 그라데이션, 반투명 흐림 효과(`backdrop-blur`), 이모지 장식, 뜻 없는 장식 아이콘. 그림자는 팝업·드롭다운처럼 떠 있는 것에만 씀. 예외: 사이드바의 옅은 그림자(`docs/05-design-system.md` 6-1절, 서류 평가 앱과 같음), 출결 관리형 표 상자의 `shadow-2xs`(R12-19, 6-6절), 넘친 글자 끝 흐림(`FadeOverflowText`, R12-19), 표에 고정한(`sticky`) 칸의 왼쪽 줄을 그리는 안쪽 그림자(`shadow-[inset_1px_0_0_…]`, 고정한 칸이 표의 칸 사이 선을 덮어 테두리 대신 씀) | 리뷰 |
 | R12-18 | **반드시** 키보드 포커스는 서류 평가 앱 방식으로 보임(`docs/05-design-system.md` 6-5절 키보드 포커스 표): (1) 입력칸이 아닌 요소는 브라우저 윤곽선을 끔. (2) 글자 입력칸·`select`·`textarea`와 드롭다운 버튼(`role="combobox"`)은 1px 테두리 색만 `slate-400`으로 진해짐. (3) 그 밖의 버튼과 포커스를 받는 영역은 Tab으로 왔을 때만 안쪽 1px `slate-400` 선(`box-shadow: inset`)과 `slate-100` 70% 바탕으로 보이고, 원래 바탕이 있는 선택된 버튼은 선만 더함. 주 버튼은 바깥 2px(`ring-2`), 사이드바 메뉴·상단바 로그아웃은 바깥 1px(`ring-1`) 선을 씀. (4) Windows 고대비 모드(`forced-colors: active`)에서는 입력칸을 포함한 모든 요소에 1px `CanvasText` 윤곽선을 되살림. 예외: 밑줄 탭(`src/shared/ui/tabs/UnderlineTabs.tsx`)은 글자 둘레 여백 상자의 테두리가 이 모드에서도 남으므로 윤곽선을 겹쳐 그리지 않음. 목록을 `document.body`에 그리는 컴포넌트(Radix Popover 등)는 페이지 CSS가 닿지 않으므로 이 표시를 컴포넌트 클래스에 둠. 오류가 난 입력칸은 평소 테두리를 `red-600`로 두고, 입력칸 아래 문구와 `aria-invalid`로 알림. 포커스 중에는 테두리가 `slate-400`으로 바뀌고 오류 문구는 그대로 남아, 포커스 표시와 오류 표시가 다른 요소로 구분됨. **금지**: (4) 없이 `box-shadow`로만 포커스를 그리는 것(고대비 모드에서 사라짐). 지금 어기는 곳과 맡을 이슈는 부록 | 리뷰 |
-| R12-19 | **반드시** 서류 평가 탭 밖 표의 머리글·본문 글자(크기·굵기·색), 행 높이, 칸 사이 선은 서류 평가 표와 같은 값을 씀(`docs/05-design-system.md` 6-6절, #138). 새 표는 표 컴포넌트(`shared/ui/table/`)나 표 클래스(`systemStyles.ts`의 `TH_CLASS`·`TD_CLASS`·`ROW_CLASS`)를 씀. 화면마다 그대로 두는 것: 표 상자 모양(`TABLE_BOX` 등), 칸 좌우 여백·열 너비, 칸 안 버튼·입력칸 크기, 칸 안 상태 글자 색. 이름 칸은 semibold `text-slate-900`을 씀. 머리글 바탕은 `bg-slate-100` 하나만 씀(예외: 동아리원 명단 표의 오른쪽에 고정한 상세 열은 다른 열과 구분하려고 머리 `bg-slate-200`, 본문 `bg-slate-50`을 씀). 열 너비를 고정한 표(`table-fixed`)의 글자 칸은 옆 칸으로 넘치지 않게 함. 머리글 칸(`TH_CLASS`, `Th`)은 `truncate`, 본문 칸(`Td`, `TD_CLASS`와 `FadeTd`)은 말줄임표 대신 끝을 흐리고(`FadeOverflowText`, 흐림 너비 `min(2.5rem, 40%)`) 마우스를 올리면 전체 글자를 보임. `TD_CLASS`의 가운데 정렬은 R12-9(왼쪽 정렬, 숫자는 오른쪽)의 예외임. 예외: 대비 기준(R12-7)에 못 미치는 상태 글자·열 머리 색은 기준에 맞게 올림(예: '미정' `slate-400` → `slate-500`). 표 상자의 `shadow-2xs`도 유지함(R12-10 예외). 사이드바를 접으면 표가 바로 전체 폭으로 넓어지는 동작(모션 없음), 분할 화면(`SplitView.tsx`)의 패널을 닫으면 목록이 즉시 전체 폭으로 넓어지는 동작도 유지함. 서류 평가 탭의 표는 서류 평가 앱 표와 같게 맞춤(#115). 표 값은 `docs/05-design-system.md` 6-6절. **금지**: 표 칸 글자에 12px(`text-xs`)·`slate-*` 글자색·`font-bold`를 새로 쓰는 것(상태 글자 색, 이름 칸 `slate-900`, 머리 칸 보조 줄 12px `#73757b` 제외) | 리뷰 |
+| R12-19 | **반드시** 서류 평가 탭 밖 표의 머리글·본문 글자(크기·굵기·색), 행 높이, 칸 사이 선은 서류 평가 표와 같은 값을 씀(`docs/05-design-system.md` 6-6절, #138). 새 표는 표 컴포넌트(`shared/ui/table/`)나 표 클래스(`shared/ui/table/tableStyles.ts`의 `TH_CLASS`·`TD_CLASS`·`ROW_CLASS`, 출결·점수 표는 R12-22)를 씀. 화면마다 그대로 두는 것: 표 상자 모양(`TABLE_BOX` 등), 칸 좌우 여백·열 너비, 칸 안 버튼·입력칸 크기. 출결 상태 글자 색은 화면마다 두지 않음(R12-23). 이름 칸은 semibold `text-slate-900`을 씀. 머리글 바탕은 `bg-slate-100` 하나만 씀(예외: 동아리원 명단 표의 오른쪽에 고정한 상세 열은 다른 열과 구분하려고 머리 `bg-slate-200`, 본문 `bg-slate-50`을 씀). 열 너비를 고정한 표(`table-fixed`)의 글자 칸은 옆 칸으로 넘치지 않게 함. 머리글 칸(`TH_CLASS`, `Th`)은 `truncate`, 본문 칸(`Td`, `TD_CLASS`와 `FadeTd`)은 말줄임표 대신 끝을 흐리고(`FadeOverflowText`, 흐림 너비 `min(2.5rem, 40%)`) 마우스를 올리면 전체 글자를 보임. `TD_CLASS`의 가운데 정렬은 R12-9(왼쪽 정렬, 숫자는 오른쪽)의 예외임. 예외: 대비 기준(R12-7)에 못 미치는 상태 글자·열 머리 색은 기준에 맞게 올림(예: '미정' `slate-400` → `slate-500`). 표 상자의 `shadow-2xs`도 유지함(R12-10 예외). 사이드바를 접으면 표가 바로 전체 폭으로 넓어지는 동작(모션 없음), 분할 화면(`SplitView.tsx`)의 패널을 닫으면 목록이 즉시 전체 폭으로 넓어지는 동작도 유지함. 서류 평가 탭의 표는 서류 평가 앱 표와 같게 맞춤(#115). 표 값은 `docs/05-design-system.md` 6-6절. **금지**: 표 칸 글자에 12px(`text-xs`)·`slate-*` 글자색·`font-bold`를 새로 쓰는 것(상태 글자 색, 이름 칸 `slate-900`, 머리 칸 보조 줄 12px `#73757b` 제외) | 리뷰 |
 | R12-20 | **반드시** 넘치는 표는 `shared/ui/table/ScrollTableBox.tsx`로 넘김(`Table`·`DataTable`은 `scroll` 옵션). 직접 만든 `<table>`은 `TABLE_BOX`(`shared/ui/table/tableStyles.ts`) 상자 안에서 이 상자로 감쌈. 화면 높이에 맞출 때는 `reservedPx`(1440×900에서 잰 표 위·아래 영역 px)를 줌. 스크롤 막대는 앱 전체의 `shared/ui/scrollbar/FloatingScrollbars.tsx`가 내용 위에 겹쳐 그리고, 색·두께·사라지는 시간은 `shared/ui/scrollbar/scrollbarStyles.ts`에서만 정함(2026-12-13 채택). **금지**: 표 바로 바깥 상자에 `overflow-auto`·`overflow-x-auto`를 직접 쓰는 것, 화면 코드에서 `scrollbar-width`·`scrollbar-gutter`·`::-webkit-scrollbar`로 막대를 꾸미거나 자리를 잡는 것(브라우저 막대는 `app/styles/tailwind.css` 한 곳에서 모두 숨김). 예외: 서류 평가 탭 표(`review-design.css`의 `.review-table-scroll`)는 서류 평가 앱 조각을 그대로 둠 근거: 브라우저 막대가 11px 자리를 차지해 표·패널 오른쪽과 아래에 빈 줄이 생겼음 | `tests/scrollbarGuard.test.ts` |
 | R12-21 | **반드시** 칸 아래 오류 문구는 `FieldError`의 모양(`mt-1 text-xs text-red-600`, 오류가 없어도 한 줄 높이를 잡아 아래 칸이 밀리지 않게 함)을 씀. 입력 조각(`ComboInput`·`DateTextInput`·`DatePickerField`·`SelectDropdown`)은 `id`와 오류 문구 id를 받아 실제 입력 요소(버튼)에 `aria-invalid`·`aria-describedby`를 붙임. 화면에서 오류 문구 클래스를 따로 만들지 않음. 예외: `FormField`는 칸이 많은 창(지원서 문항)이 화면보다 길어지지 않게 오류가 있을 때만 `FieldError`를 그림(#182) | 리뷰 |
 
@@ -665,6 +665,20 @@ function readDraft(): ScoreRuleDraft | null {
 - 근거(R12-18): 서류 평가 앱 2026-12-06 배포본(BOAZ-website/frontend_recruiting_admin#39·#49·#61)과 같게 맞춤(2026-12-07). `slate-400`은 흰 바탕 2.56:1, 두께 1px로 engineering-playbook `products/admin.md` "접근성 최소 기준"(3:1·2px 이상)과 다르며, 그 기준의 "예외는 저장소 명세"에 따라 `docs/05-design-system.md` 6-7절에 예외로 적음. engineering-playbook 결정 0020(#179)으로 정함. `box-shadow`와 바탕색은 Windows 고대비 모드에서 지워지므로 그 모드에서만 윤곽선을 되살림
 - 근거(R12-15~R12-17): 확인·안내 창이 어떤 화면은 기본 창, 어떤 화면은 직접 만든 창이면 같은 종류의 물음이 다르게 보여 쓰는 사람이 헷갈림. 2026-11-13 기준 `window.confirm` 38곳·`window.alert` 20곳으로 이미 대부분이 기본 창임(프론트엔드 담당 결정, 2026-11-13). 화면 조각 정리 계획은 [`05-design-system.md`](05-design-system.md)
 - 다시 볼 때: Tailwind 테마에 간격·색·모서리 토큰을 따로 정의할 때. 입력하는 팝업용 공통 `Modal`이 생기면 R12-11~R12-13을 "`Modal`을 씀"으로 줄임. 기본 창으로 표현할 수 없는 확인(대상 이름을 직접 입력해야 실행 등)이 필요해지면 R12-15를 다시 봄
+
+### 12-5. 출결·점수 표
+
+대상: BASE·ADV·스터디 출결 관리, 출결 점수 집계, 행사 출결·점수 집계, 출결 입력의 표. 값은 `docs/05-design-system.md` 6-6절.
+
+| ID | 규칙 | 검사 |
+| --- | --- | --- |
+| R12-22 | **반드시** 표의 줄·칸 클래스와 글자 회색은 `shared/ui/table/tableStyles.ts`의 상수(`HEAD_ROW`, `HEAD_CELL`, `BODY_CELL`, `NUMBER_CELL`, `TEXT_BODY`, `TEXT_MUTED` 등)를, 공통 열의 기본 너비는 `columnWidths.ts`·`nameColumn.ts`의 상수를 씀. **금지**: 같은 값을 화면에 클래스 문자열이나 숫자로 다시 적는 것 | 리뷰 |
+| R12-23 | **반드시** 출결 상태 글자·버튼 색과 점수·횟수 글자, 주차·안내 머리글은 `entities/attendance/ui/`의 정의(`ATTEND_STATUS_TEXT`, `ATTEND_STATUS_STYLES`, `ScoreValue`, `CountValue`, `WeekHeading`, `NoteHeading`)를 씀. 점수 문자열은 `entities/attendance/model/scoreText.ts`의 `scoreText`로 만듦. **금지**: 화면에 상태별 색 표나 점수 부호 처리를 따로 두는 것 | 리뷰 |
+| R12-24 | **반드시** 표의 열은 `model/`의 열 목록 하나에 적고 머리글·너비·본문 순서·CSV 열이 그 목록에서 나오게 함. **금지**: `model/`에 Tailwind 클래스를 두는 것. 열 모양은 `ui/`에 둠(예: `attendance-scores/ui/scoreColumnClass.ts`) | 리뷰 |
+| R12-25 | **반드시** 표의 행·열 순서는 서버가 준 순서를 따름. **금지**: 화면에서 다시 정렬하는 것 | 리뷰 |
+| R12-26 | **반드시** 같은 뜻의 머리글 안내 문구는 상수 하나를 정해 여러 표가 함께 씀(예: `studyScoreTable.ts`의 `STUDY_TEAM_SCORE_NOTE`) | 리뷰 |
+
+- 근거: 같은 표 모양·색·열이 화면마다 따로 정의돼 있어 화면끼리 값이 달라졌음(2026-12-30 공용 정의로 모음)
 
 ## 13. 화면 문구
 
@@ -833,9 +847,9 @@ R0-3에 따라 예외로 두는 위반임. R0-4 범위 안에서 해당 파일�
 | R12-17 | 공통 `Dialog` 없이 직접 만든 팝업: 17개 파일(`shared/ui/PdfPreviewModal.tsx`, `systemStyles.ts`, `pages/` 아래 15개. `PasswordResetDialog.tsx`는 `pages/system-accounts/ui/`로 옮겼고 이 15개에 든다. 2026-11-23 `grep -rln "fixed inset-0" src` 기준, 드롭다운 바탕 포함) | 그 화면을 고칠 때 `Dialog`로 바꿈. 내 계정 창(`app/App.tsx`)과 로그인 창(`widgets/login-modal/`)은 #92에서 바꿈 |
 | R8-5 | 반기 관리 밖 탭의 감사 규칙이 `shared/api/mock/audit.ts`의 `AUDIT_RULES`·`IGNORED_WRITES`에 모여 있음 (2026-11-20 기준) | 그 탭의 라우트를 고칠 때 규칙을 라우트의 `audit`으로 옮기고 `audit.ts`에서 지움 |
 | R6-11 | `eslint-disable` 2곳(`app/App.tsx`, `EventAttendanceManagePage`) | 의존성을 고쳐 지움 |
-| R6-11 | `InternalCategoryAttendancePage`의 `exhaustive-deps` 5건(`eslint-suppressions.json`) | 의존성을 고치고 억제 파일의 건수를 줄임 |
+| R6-11 | `InternalCategoryAttendancePage`의 `exhaustive-deps` 2건(`eslint-suppressions.json`) | 의존성을 고치고 억제 파일의 건수를 줄임 |
 | R7-1 | `ui/` 파일 8개(회의록 기준, 지금 7개): `InternalCategoryAttendancePage`, `BaseAttendanceCreateModal`, `StudyMemberPicker`, `RulesPage`, `ScoresPage`, `MemberManagementPage`, `SystemAccountsPage` (`LoginModal`은 #172에서 삭제) | API 호출을 `model/`의 Hook으로 옮김 |
-| R9-1 | `any` 22건: `InternalCategoryAttendancePage` 12, `RecruitmentManagePage` 6, `EvaluationManagePage` 3, `CurriculumSection` 1 (`eslint-suppressions.json` 기준) | 구체 타입으로 바꾸고 억제 파일의 건수를 줄임 |
+| R9-1 | `any` 1건: `InternalCategoryAttendancePage` (`eslint-suppressions.json` 기준) | 구체 타입으로 바꾸고 억제 파일의 건수를 줄임 |
 | R10-6 | 빈 `catch` 13곳 (회의록 기준) | 무시해도 되는 곳은 주석을 달고, 아니면 `alertApiError`로 바꿈 |
 | R12-1 | `rounded-xl` 이상과 모서리 임의 값 67곳(9개 파일, 2026-12-02 기준): `RecruitmentManagePage.tsx` 39, `ArchivingSection.tsx` 10, `FaqSection.tsx` 6, `CurriculumSection.tsx` 5, `Sidebar.tsx` 2, `ReviewsSection.tsx` 2, `CheckListPopover.tsx`·`SemesterCalendar.tsx`·`InternalCategoryAttendancePage.tsx` 각 1 | 12-1절 표의 클래스로 바꿈. 사이드바·공통 조각은 #114, 출결·반기 관리는 #116. 콘텐츠 화면은 #140, 리크루팅 공고 화면(`RecruitmentManagePage.tsx`)은 #141에서 바꿈 |
 | R12-1 | 관리자 콘솔 `src/app/styles/review-design.css`의 모서리 직접 값(2026-12-02 기준): 16px(`:132`), 12px(`:158`, `:182`, `:209`, `:306`), 8px(`:29`, `:47`), 6px(`:327`, `:572`, `:654`), 0.25rem(`:59`) | #115에서 서류 평가 앱 `review-design.css`의 같은 규칙과 같은 값으로 맞춤(R12-1 예외) |
@@ -849,7 +863,6 @@ R0-3에 따라 예외로 두는 위반임. R0-4 범위 안에서 해당 파일�
 | R12-18 | `FIELD_INPUT`을 쓰지 않고 `<input>`·`<textarea>`가 있는 26개 파일(2026-12-02 기준, 체크박스만 있는 파일 포함) | 서류 평가 탭은 #115, 출결·시스템 및 계정 화면은 #116. 공통 입력 조각과 콘텐츠·리크루팅 공고 화면은 담당 이슈를 정해야 함 [확인 필요: 담당 이슈] |
 | R12-18 | 모든 요소(입력칸 포함)의 포커스가 반투명 윤곽선(`theme.css`의 `outline-ring/50`)임 | #114에서 R12-18 (1)~(4)로 바꿈 |
 | R12-18 | 포커스를 테두리 색으로만 보이는 `focus:border-slate-400`·`focus:border-blue-500` 42곳과 `focus-visible:ring-slate-300`(`CreateButton` 등 9개 파일) 13곳, 모두 55곳(26개 파일, 2026-12-02 기준) | #114의 전역 규칙(R12-18)으로 대신하고, 화면 파일에 붙은 포커스 클래스는 맡은 화면 범위대로 #115·#116에서 지움 |
-| 그 밖 | `eslint-suppressions.json`의 `react-refresh/only-export-components` 2건(`InternalCategoryAttendancePage`), `no-unused-vars` 1건(`RecruitmentManagePage`) | 고치고 억제 파일의 건수를 줄임 |
 
 ## 부록 B. 자동으로 검사되는 것
 

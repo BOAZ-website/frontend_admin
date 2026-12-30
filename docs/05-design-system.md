@@ -103,7 +103,7 @@ D5-1에 따라 1단계(값 정리)가 끝나기 전에는 `admin/`으로 옮기�
 
 | 조각 | 파일 | a | b | c | 먼저 고칠 점 | 5-2절 단계 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 표 | `table/Table.tsx`, `DataTable.tsx`, `ScrollTableBox.tsx`, `ResizableTh.tsx`, `ColumnResizeHandle.tsx`, `useColumnResize.ts`, `measureColumnWidth.ts`, `withFade.tsx`, `FadeTd.tsx`, `tableStyles.ts`, `nameColumn.ts` | ○ (업무 규칙이던 `studyRoundColumns.ts`는 #261에서 출결 화면 `model/`로 뺌) | ○ | △ | 직접 적은 hex `#4b4d52`(`tableStyles.ts`, `Table.tsx`)를 6-6절 클래스로, `nameColumn.ts`의 글꼴 문자열 `'600 14px Pretendard, sans-serif'`는 `core/` 글꼴 정정(design-system#98 2번) 뒤 맞춤. 표를 아직 안 쓰는 화면 8개 전환(3절) | 2 일부 완료 |
+| 표 | `table/Table.tsx`, `DataTable.tsx`, `ScrollTableBox.tsx`, `ResizableTh.tsx`, `ColumnResizeHandle.tsx`, `useColumnResize.ts`, `measureColumnWidth.ts`, `withFade.tsx`, `FadeTd.tsx`, `tableStyles.ts`, `nameColumn.ts`, `columnWidths.ts` | ○ (업무 규칙이던 `studyRoundColumns.ts`는 #261에서 출결 화면 `model/`로 뺌) | ○ | △ | 직접 적은 hex `#4b4d52`(`tableStyles.ts`, `Table.tsx`)를 6-6절 클래스로, `nameColumn.ts`의 글꼴 문자열 `'600 14px Pretendard, sans-serif'`는 `core/` 글꼴 정정(design-system#98 2번) 뒤 맞춤. 표를 아직 안 쓰는 화면 8개 전환(3절) | 2 일부 완료 |
 | 스크롤 막대 | `scrollbar/*` 4개 | ○ | ○ | △ | `scrollbarStyles.ts`의 직접 hex `#e2e8f0` → `slate-200` 대응 확인 | 2 완료(#181) → 3 대기 |
 | 읽기 실패 안내 | `status/LoadFailureNotice.tsx`, `PageLoadingState.tsx`, `RETRY_BTN` | △ 기본 문구('데이터를 불러오지 못했습니다.', '권한이 없습니다.', '다시 시도')는 업무 무관한 공통 문구 | ○ (#261에서 `failure` 요약을 받게 바꿈) | ○ | `RETRY_BTN`은 `systemStyles.ts`에 있어 같이 가야 함 | 2 완료(#191) |
 | 빈 상태 | `empty/EmptyState.tsx` | ○ | ○ | ○ | 없음 | 2 완료(#175) |
@@ -242,7 +242,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | E1 | 글자 크기 | Tailwind 글자 단계 12·14·16·18·20·24px만 씀(6-2절). `text-3xl` 이상은 R12-7대로 14px 기준 그대로 둠(예: 지원자 수 26.25px) | 11·13·15·21px도 직접 씀 | #111(PR #117)로 머지됐고 ADOPT-06-07로 확정됨. 12px 미만 금지(R12-7) |
 | E2 | 굵기 | 300·400·600·700만 씀. 서류 평가 앱의 medium(500)은 400 | 메뉴 항목 등에 500 | 결정 0017의 `core/` 글꼴 굵기 4종 |
 | E3 | 간격 | 정수 간격 클래스만 씀(반 단위는 가장 가까운 정수). 예: 사이드바 메뉴 줄 사이 `space-y-1`(3.5px) | `px-2.5`, `space-y-0.5`(1.75px) 등 | R12-5 |
-| E4 | 출결·시스템 및 계정 화면 표 | 2026-12-10 #138에서 글자 크기·굵기·색·행 높이·칸 사이 선을 서류 평가 표와 같게 맞춤(6-6절). 다르게 두는 것은 표 상자 모양, 칸 좌우 여백·열 너비, 칸 안 버튼·입력칸 크기, 출결 상태 글자 색, 이름 칸 글자색(`slate-900`)뿐임. 여닫을 때 표가 바로 넓어지는 동작은 유지 | 회색 머리글, 50px 행, 가운데 정렬 | R12-19(2026-12-01 PM 확정 내용을 2026-12-10 #138에서 바꿈) |
+| E4 | 출결·시스템 및 계정 화면 표 | 2026-12-10 #138에서 글자 크기·굵기·색·행 높이·칸 사이 선을 서류 평가 표와 같게 맞춤(6-6절). 다르게 두는 것은 표 상자 모양, 칸 좌우 여백·열 너비, 칸 안 버튼·입력칸 크기, 출결 화면의 상태·점수 글자 색(6-6절), 이름 칸 글자색(`slate-900`)뿐임. 여닫을 때 표가 바로 넓어지는 동작은 유지 | 회색 머리글, 50px 행, 가운데 정렬 | R12-19(2026-12-01 PM 확정 내용을 2026-12-10 #138에서 바꿈) |
 | E5 | 사이드바 접기 | 모션 없이 바로 접힘 | 0.2초 폭 줄임 모션(`App.tsx:626`) | R12-19(표가 바로 전체 폭으로 넓어지는 동작 유지) |
 | E6 | 상단바 경로 표시 | 상단바 왼쪽에 화면 경로(예: 출결 관리 > 출결 점수 집계)를 둠(6-1절) | 화면 제목·경로 없음 | 관리자 콘솔은 메뉴가 3단계라 현재 위치를 알려야 함 |
 | E7 | 떠 있는 사이드바 닫힘 | 메뉴를 눌러도 열린 채 두고, 커서가 메뉴 둘레 여유 영역(오른쪽 16px)을 넘어 본문 쪽으로 가면 바로 닫음 | 메뉴를 누르면 바로 닫고, 벗어나면 0.2초 뒤에 닫음 | 메뉴에 가려진 본문 왼쪽의 탭·버튼을 누르면 메뉴 항목이 대신 눌리던 문제를 막고, 메뉴를 여러 번 옮겨 다닐 수 있게 함(2026-12-07, PR #119) |
@@ -300,7 +300,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 판정: 보류 | 글자 `#7c4a03`, 바탕 `#fef3c7`(6.65:1), 테두리 `#fde68a` | `review-design.css:697`–`:701` |
 | 판정: 불합격 | 글자 `#8a1c32`, 바탕 `#fce4e6`(7.58:1), 테두리 `#f8b4bc` | `review-design.css:702`–`:706` |
 | 알림·말풍선 바탕 | `slate-800` `#1e293b`. 위 글자 `#ffffff`(14.63:1) | `src/shared/ui/Toast.tsx:24`, `review-design.css:1405` |
-| 출결·시스템 및 계정 화면 표 안 상태 글자 색, 열 머리 색 | 관리자 콘솔의 2026-12-01 기준 구현 유지(E4). 대비 기준에 못 미치는 색만 올림(예: '미정' `slate-400` → `slate-500`, R12-19) | `src/pages/attendance-scores/ui/ScoresPage.tsx:161`(관리자 콘솔) |
+| 출결 화면 표 안 상태 글자·점수 글자 색 | 화면 공통 한 벌(E4). 값은 6-6절 "출결 화면 표 공용 값" | `src/entities/attendance/ui/attendStatusTextClass.ts`, `ScoreValue.tsx`(관리자 콘솔) |
 
 - 서류 평가 탭(`.evaluation-page`)은 위 표의 "서류 평가 탭" 값으로 `--foreground`·`--muted-foreground`를 덮어쓰고 글자·바탕·테두리 클래스를 일괄로 바꾼다. 서류 평가 앱과 같은 방식이다(`review-design.css:2`–`:6`).
 - 판정 색은 판정 버튼(`.review-choices`)과 표 열 머리(`review-design.css:200`–`:208`)에 쓴다. 관리자 콘솔 출결 화면의 상태 칩과 같은 색이다(`review-design.css:685` 주석). 상태는 색만으로 구분하지 않는다(6-7절).
@@ -381,7 +381,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 
 ### 6-6. 표
 
-서류 평가 탭의 표는 서류 평가 앱과 같게 맞춘다. 서류 평가 탭 밖의 표(출결·시스템 및 계정·콘텐츠·리크루팅 공고)는 글자와 행을 서류 평가 표와 같은 값으로 맞춘다(#138): 머리글 `bg-slate-100`·14px·semibold·`#4b4d52`, 본문 칸 14px·normal·`#4b4d52`, 위아래 `py-4`로 행 48px, 칸·행 사이 `slate-200` 1px 선. 이름 칸과 분할 화면 왼쪽 목록 항목은 semibold `slate-900`으로 두어 다른 칸과 구분한다(서류 평가 표의 이름 칸 `#4b4d52`와 다름). 머리글 바탕은 열 뜻과 상관없이 `slate-100` 하나로 쓴다. 열 너비를 고정한 표(`table-fixed`)는 열보다 긴 글자가 옆 칸으로 넘치지 않게 한다. 머리글 칸은 말줄임(`truncate`), 본문 칸은 끝을 흐리고(`FadeOverflowText`, 흐림 너비 `min(2.5rem, 40%)`) 마우스를 올리면 전체 글자를 보인다. 표 위 도구 줄의 검색칸·필터 버튼 글자도 14px로 쓴다. 표 상자 모양, 칸 좌우 여백·열 너비, 칸 안 버튼·입력칸 크기, 출결 상태 글자 색은 화면마다 지금 값을 둔다(E4).
+서류 평가 탭의 표는 서류 평가 앱과 같게 맞춘다. 서류 평가 탭 밖의 표(출결·시스템 및 계정·콘텐츠·리크루팅 공고)는 글자와 행을 서류 평가 표와 같은 값으로 맞춘다(#138): 머리글 `bg-slate-100`·14px·semibold·`#4b4d52`, 본문 칸 14px·normal·`#4b4d52`, 위아래 `py-4`로 행 48px, 칸·행 사이 `slate-200` 1px 선. 이름 칸과 분할 화면 왼쪽 목록 항목은 semibold `slate-900`으로 두어 다른 칸과 구분한다(서류 평가 표의 이름 칸 `#4b4d52`와 다름). 머리글 바탕은 열 뜻과 상관없이 `slate-100` 하나로 쓴다. 열 너비를 고정한 표(`table-fixed`)는 열보다 긴 글자가 옆 칸으로 넘치지 않게 한다. 머리글 칸은 말줄임(`truncate`), 본문 칸은 끝을 흐리고(`FadeOverflowText`, 흐림 너비 `min(2.5rem, 40%)`) 마우스를 올리면 전체 글자를 보인다. 표 위 도구 줄의 검색칸·필터 버튼 글자도 14px로 쓴다. 표 상자 모양, 칸 좌우 여백·열 너비, 칸 안 버튼·입력칸 크기는 화면마다 지금 값을 둔다(E4). 출결 상태 글자 색은 화면마다 두지 않고 출결 화면 전체가 한 벌을 쓴다(아래 "출결 화면 표 공용 값").
 
 **서류 평가 표(서류 평가 앱과 같음)**
 
@@ -412,6 +412,49 @@ const columns: DataTableColumn<RosterRow>[] = [
 - 출결 관리형 표 상자의 `shadow-2xs`는 표 유지 예외로 그대로 둔다(R12-10 예외)
 - 사이드바를 접거나 분할 화면 패널을 닫으면 표가 바로 전체 폭으로 넓어지는 동작(모션 없음, E5)도 그대로 둔다
 - 새 화면에 표를 넣을 때는 출결·시스템 및 계정 화면이면 공용 표형(`src/shared/ui/table/`)을, 서류 평가 탭이면 서류 평가 표를 쓴다
+
+**출결 화면 표 공용 값**(2026-12-30)
+
+대상: BASE·ADV·스터디 출결 관리, 출결 점수 집계, 행사 출결·점수 집계, 출결 입력. 코드 규칙은 [`04-code-style.md`](04-code-style.md) 12-5절.
+
+| 상태 | 표 안 글자(`ATTEND_STATUS_TEXT`, `src/entities/attendance/ui/attendStatusTextClass.ts`) |
+| --- | --- |
+| 출석 | `text-emerald-700` semibold |
+| 지각, 조퇴 | `text-amber-700` semibold |
+| 결석 | `text-rose-600` semibold |
+| 인정결석 | `text-blue-700` semibold |
+| 비대면 | `text-indigo-700` semibold |
+| 무단지각 | `text-orange-700` semibold |
+| 무단결석 | `text-red-700` semibold |
+| 미정 | `text-slate-500` normal |
+
+| 점수(`ScoreValue.tsx`, 표기 `scoreText.ts`) | 표기 | 색·굵기 |
+| --- | --- | --- |
+| 양수 | `+2.5` | `text-slate-700` semibold |
+| 음수 | `-1` | `text-rose-600` semibold |
+| 0 | `0`(부호 없음) | `text-slate-500` normal |
+| 읽지 못함 | `-` | `text-slate-500` normal |
+
+- 점수 글자는 14px 고정폭(`font-mono`). 단위 `점`은 칸에 따라 붙임
+- 횟수(`CountValue.tsx`): 1 이상은 `#4b4d52` semibold, 0과 읽지 못함(`-`)은 `text-slate-500` normal
+- 상태 버튼 색: `ATTEND_STATUS_STYLES`(`attendStatusButtonClass.ts`)
+- 삭제 메뉴 항목(팀 삭제, 행사 삭제): `text-rose-600`, 마우스 올림 `bg-rose-50`(`MENU_DANGER`, `src/shared/ui/systemStyles.ts`)
+- 스터디 점수 머리글 안내(`STUDY_TEAM_SCORE_NOTE`, 두 줄): 멘멘 `친바 + 스터디 점수` / `+ 미이수 감점 + 팀장 가점`, 일반 `스터디 점수 + 미이수 감점` / `+ 팀장 가점`
+
+| 열 | 기본 너비(px) | 정의 |
+| --- | --- | --- |
+| 순번(#) | 42 | `INDEX_WIDTH`(`src/shared/ui/table/columnWidths.ts`) |
+| 기수 | 52 | `TERM_WIDTH` |
+| 부문 | 72 | `TRACK_WIDTH` |
+| 주차·회차 | 92 | `WEEK_WIDTH` |
+| 이름 | 112(긴 이름은 180까지) | `NAME_WIDTH`, `NAME_MAX_WIDTH`(`nameColumn.ts`) |
+| 횟수 | 80 | `COUNT_WIDTH`(`src/pages/attendance-internal-category/model/tableColumnWidths.ts`) |
+| 이름이 긴 횟수(친바 참여 횟수 등) | 96 | `STUDY_SCORE_COL_WIDTHS.longCount`(같은 파일) |
+| 점수 | 104 | `SCORE_WIDTH`(같은 파일) |
+| 스터디 하나의 총 점수(멘멘·일반 집계의 총 점수, 스터디 팀 표의 점수) | 136 | `STUDY_SCORE_COL_WIDTHS.studyTotal`(같은 파일) |
+| 최종 스터디 점수(전체 집계) | 112 | `STUDY_SCORE_COL_WIDTHS.overallTotal`(같은 파일) |
+
+- BASE·ADV 전체 주차 표의 결석(55), 무단결석(68), 지각조퇴(68, 지각과 조퇴 배점이 다르면 88), 병행 여부(82) 열과 주차 하나의 팀 표(이름 100, 기수 70, 부문 80), 점수 집계 표의 점수 열(70~110)은 위 값과 다른 자체 너비를 씀
 
 ### 6-7. 합격 기준
 
