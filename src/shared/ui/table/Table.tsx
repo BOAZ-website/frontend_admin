@@ -4,6 +4,7 @@ import { FadeOverflowText } from '../FadeOverflowText';
 import { withFade } from './withFade';
 import { ScrollTableBox } from './ScrollTableBox';
 import type { ScrollTableBoxOptions } from './ScrollTableBox';
+import { TEXT_BODY } from './tableStyles';
 
 /**
  * 관리자 화면 표의 기본 조각. 표가 "어떻게 생겼는지"(테두리·머리 칸·세로줄·모서리·글자)만 정하고,
@@ -82,7 +83,7 @@ export function Table({
               '--column-fill-last': 1,
             } as CSSProperties)
       }
-      className={`w-full border-collapse text-sm text-[#4b4d52] ${tableClassName}`}
+      className={`w-full border-collapse text-sm ${TEXT_BODY} ${tableClassName}`}
     >
       {caption && <caption className="sr-only">{caption}</caption>}
       {children}
@@ -147,8 +148,8 @@ export function Th({
 }: ThProps) {
   const look =
     scope === 'row'
-      ? 'px-2 py-4 font-semibold text-[#4b4d52]'
-      : 'bg-slate-100 px-2 py-4 font-semibold text-[#4b4d52]';
+      ? `px-2 py-4 font-semibold ${TEXT_BODY}`
+      : `bg-slate-100 px-2 py-4 font-semibold ${TEXT_BODY}`;
   return (
     <th
       scope={scope}

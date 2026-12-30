@@ -686,7 +686,7 @@
   font-size: 12px;
 }
 /*
- * 평가 버튼은 관리자 콘솔 출결 화면의 상태 칩(InternalCategoryAttendancePage ATTEND_STATUS_CFG)과 같은 색이다.
+ * 평가 버튼은 관리자 콘솔 출결 화면의 상태 칩(ATTEND_STATUS_STYLES, src/entities/attendance/ui/attendStatusButtonClass.ts)과 같은 색이다.
  * 합격 = 출석(참석), 보류 = 조퇴, 불합격 = 결석(불참). 고르면 옅은 바탕·진한 글씨·같은 계열 테두리(1px)로 칠한다.
  */
 .applicant-review .review-choices button[aria-pressed='true'] {
@@ -751,7 +751,7 @@
 }
 /*
  * 저장하지 않은 수정이 있으면 저장하기 버튼을 강조한다. 색은 관리자 콘솔 출결 화면의 "미정" 칩
- * (InternalCategoryAttendancePage ATTEND_STATUS_CFG.unmarked)과 같고, 판정 버튼 칩과 같은 결이다.
+ * (src/entities/attendance/ui/attendStatusButtonClass.ts의 ATTEND_STATUS_STYLES.unmarked)과 같고, 판정 버튼 칩과 같은 결이다.
  */
 .applicant-review .review-submit.is-dirty {
   background: #e9eef4 !important;

@@ -5,6 +5,13 @@ import { TrashIcon } from './TrashIcon';
 
 import { useSplitRatio } from '@/shared/lib/useSplitRatio';
 
+/** 분할 화면 오른쪽 창이 열리거나 확장에서 분할로 돌아올 때: 오른쪽에서 들어온다. */
+export const SPLIT_PANEL_ENTER =
+  'animate-in slide-in-from-right duration-150 motion-reduce:animate-none';
+/** 오른쪽 창을 전체 화면으로 확장할 때: 가운데에서 커진다. */
+export const SPLIT_PANEL_EXPAND =
+  'animate-in zoom-in-95 fade-in duration-200 motion-reduce:animate-none';
+
 interface SplitViewProps {
   /** 왼쪽 목록의 화면 읽기 프로그램용 이름. */
   listLabel: string;
@@ -73,7 +80,7 @@ export function SplitView({
       {/* 오른쪽: 상세 패널 */}
       {isOpen && (
         <section
-          className="flex h-full min-w-0 flex-1 flex-col space-y-4 overflow-y-auto *:shrink-0 overscroll-contain rounded-md border border-slate-200/90 bg-white p-6 animate-in slide-in-from-right duration-150 lg:p-7"
+          className={`flex h-full min-w-0 flex-1 flex-col space-y-4 overflow-y-auto *:shrink-0 overscroll-contain rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 ${SPLIT_PANEL_ENTER}`}
           aria-label={panelTitle}
         >
           <div
