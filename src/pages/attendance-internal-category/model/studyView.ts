@@ -6,7 +6,7 @@ import type { Member, StudyTeamInfo } from '@/entities/study-team/model/types';
 
 import type { InternalAttendee, TeamMeta } from '../ui/InternalCategoryAttendancePage';
 
-export interface StudyView {
+interface StudyView {
   teams: TeamMeta[];
   attendees: InternalAttendee[];
 }

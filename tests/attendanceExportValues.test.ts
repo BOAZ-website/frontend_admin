@@ -6,11 +6,8 @@ import {
   concurrentValue,
   countValue,
   leaderValue,
-  memoValue,
   nameValue,
-  parallelScoreValue,
   studyScoreValue,
-  teamScoreValue,
   termValue,
   trackValue,
   weekStatusValue,
@@ -46,13 +43,7 @@ test('횟수·점수는 숫자 그대로(음수 포함)이고 없으면 0이다'
   assert.equal(countValue(undefined, 'lateEarlyLeaveCount'), 0);
 });
 
-test('팀 점수 열은 소속 팀만 숫자, 나머지는 -다', () => {
-  assert.equal(teamScoreValue({ teamId: 'a', totalScore: -1.5 }, 'a'), -1.5);
-  assert.equal(teamScoreValue({ teamId: 'a' }, 'a'), 0);
-  assert.equal(teamScoreValue({ teamId: 'b', totalScore: 4 }, 'a'), BLANK_CELL);
-});
-
-test('부문·병행·스터디장·스터디 점수·비고·참여 횟수 칸', () => {
+test('부문·병행·스터디장·스터디 점수·참여 횟수 칸', () => {
   assert.equal(trackValue('AI'), 'AI');
   assert.equal(trackValue('', BLANK_CELL), BLANK_CELL);
   assert.equal(trackValue(''), '');
@@ -62,8 +53,6 @@ test('부문·병행·스터디장·스터디 점수·비고·참여 횟수 칸'
   assert.equal(leaderValue(false), BLANK_CELL);
   assert.equal(studyScoreValue({ hasAllStudyRounds: true, totalScore: -2 }), -2);
   assert.equal(studyScoreValue({ hasAllStudyRounds: false, totalScore: 5 }), '');
-  assert.equal(memoValue({ weekData: { 2: { memo: '=사유' } } }, 2), '=사유');
-  assert.equal(memoValue({}, 2), '');
   assert.equal(attendedCountValue({ attendedCount: 3 }), '3회');
   assert.equal(attendedCountValue(undefined), '0회');
 });
@@ -72,16 +61,12 @@ test('점수를 읽지 못한 칸(null)은 0이 아니라 -다', () => {
   const row = {
     teamId: 'a',
     totalScore: null,
-    parallelScore: null,
     attendedCount: null,
     isConcurrent: true,
   };
   assert.equal(countValue(row, 'totalScore'), BLANK_CELL);
-  assert.equal(teamScoreValue(row, 'a'), BLANK_CELL);
-  assert.equal(parallelScoreValue(row), BLANK_CELL);
   assert.equal(attendedCountValue(row), BLANK_CELL);
   assert.equal(studyScoreValue({ ...row, hasAllStudyRounds: false }), BLANK_CELL);
   // 읽은 0점은 그대로 0이다.
   assert.equal(countValue({ totalScore: 0 }, 'totalScore'), 0);
-  assert.equal(parallelScoreValue({ isConcurrent: true, parallelScore: 0 }), 0);
 });

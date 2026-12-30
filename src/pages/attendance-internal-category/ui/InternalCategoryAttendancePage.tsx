@@ -1,7 +1,17 @@
 import { fetchSeasonIdOfTerm, fetchSeasonWeeks } from '@/entities/cohort/api/seasonApi';
 import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import * as Popover from '@radix-ui/react-popover';
-import { Activity, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Activity,
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
 import {
   BookOpen,
@@ -52,28 +62,53 @@ import { useSeasonRoster } from '@/entities/cohort/model/useSeasonRoster';
 import { getTrackLabel, TRACKS, trackLabelOf, type Track } from '@/entities/track/model/track';
 
 import {
-  shouldShowConcurrentColumn,
-  shouldShowMatrixTrack,
-  sortConcurrentMembersLast,
-} from '../model/baseAttendanceConcurrent';
+  matrixCsvColumns,
+  studyCsvColumns,
+  type MatrixCsvKind,
+  type StudyCsvKind,
+} from '../model/attendanceCsvColumns';
 import {
-  STUDY_REASON_MIN_WIDTH,
-  STUDY_ROUND_WIDTH,
-  STUDY_SINGLE_ROUND_WIDTH,
-  studyColWidth,
-} from '../model/studyRoundColumns';
+  isWeekColumn,
+  matrixColumns,
+  studyTeamColumns,
+  weekRosterColumns,
+  type MatrixColumnKind,
+  type StudyTeamColumnKind,
+  type TableColumn,
+  type WeekRosterColumnKind,
+  type WeekTableColumn,
+} from '../model/attendanceTableColumns';
+import { shouldShowConcurrentColumn } from '../model/baseAttendanceConcurrent';
+import { roundRangeLabel } from '../model/studyRoundColumns';
+import { defaultStatusColWidth } from '../model/tableColumnWidths';
 import { buildWeekSubmission, countUnmarked, submissionKey } from '../model/weekSubmission';
 import { useLoaded } from '@/shared/lib/useLoaded';
+import { fetchAppliedScoreRule } from '@/entities/score-rule/api/scoreRuleApi';
+import { regularRuleNotes } from '@/entities/score-rule/model/attendanceScore';
 import { useSplitRatio } from '@/shared/lib/useSplitRatio';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { StatusSegment } from '@/shared/ui/StatusSegment';
 import { nameColumnWidth } from '@/shared/ui/table/nameColumn';
-import { measureColumnWidth } from '@/shared/ui/table/measureColumnWidth';
 import { StudyReasonDialog } from './StudyReasonDialog';
+import { CountValue } from '@/entities/attendance/ui/CountValue';
+import {
+  BODY_CELL,
+  COUNT_BG,
+  COUNT_HEAD_BG,
+  NAME_CELL,
+  NARROW_BODY_CELL,
+  NUMBER_CELL,
+  ROW_CLASS,
+  STATUS_CELL,
+  TEXT_BODY,
+  TOTAL_BG,
+} from '@/shared/ui/table/tableStyles';
+import { useFillColumnResize } from './useFillColumnResize';
 import {
   EDIT_FIELD_LABEL,
   FIELD_INPUT,
+  MENU_DANGER,
   PILL_BTN,
   PILL_DANGER,
   PILL_OUTLINE,
@@ -84,9 +119,7 @@ import { Tooltip } from '@/shared/ui/Tooltip';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { useToast } from '@/shared/ui/useToast';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
-import { SplitDivider } from '@/shared/ui/SplitView';
-import { ColumnResizeHandle } from '@/shared/ui/table/ColumnResizeHandle';
-import type { ColumnResizeHandleProps } from '@/shared/ui/table/ColumnResizeHandle';
+import { SPLIT_PANEL_ENTER, SPLIT_PANEL_EXPAND, SplitDivider } from '@/shared/ui/SplitView';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { PdfPreviewModal } from '@/shared/ui/PdfPreviewModal';
 import {
@@ -125,29 +158,32 @@ import { BLANK_CELL, downloadCsv } from '@/shared/lib/csv';
 import {
   attendedCountValue,
   concurrentValue,
-  parallelScoreValue,
   countValue,
   EXPORT_ATTEND_STATUS_CODE,
   leaderValue,
-  memoValue,
   nameValue,
   studyScoreValue,
   studyTypeValue,
-  teamScoreValue,
   termValue,
   trackValue,
   weekStatusValue,
   type AttendanceExportRow,
 } from '../model/attendanceExportValues';
+import {
+  ATTEND_STATUS_TEXT,
+  EXPORT_STATUS_TEXT,
+} from '@/entities/attendance/ui/attendStatusTextClass';
 import { buildAttendanceCsv, type CsvColumn } from '../model/attendanceCsv';
 import { CATEGORY_TITLES } from '../model/categoryTitles';
 import { AttendancePeriodTabs } from './AttendancePeriodTabs';
+import { AttendanceTableHead } from './AttendanceTableHead';
 import { BaseAttendanceCreateModal } from './BaseAttendanceCreateModal';
 import { SelectedStudyMembers } from './SelectedStudyMembers';
-import { ScoreValue } from './ScoreValue';
+import { ScoreValue } from '@/entities/attendance/ui/ScoreValue';
 import { StudyMemberPicker } from './StudyMemberPicker';
 import { useGroupSettings } from '../model/useGroupSettings';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+import { ATTEND_STATUS_STYLES } from '@/entities/attendance/ui/attendStatusButtonClass';
 
 import {
   STUDY_SCORE_VIEW_TITLES,
@@ -234,7 +270,7 @@ function confirmStatusEdit(
 ): boolean {
   if (from === to) return false;
   const labelOf = (status: AttendStatus) =>
-    labels[status] ?? (ATTEND_STATUS_CFG[status]?.label || status);
+    labels[status] ?? (ATTEND_STATUS_LABEL[status] || status);
   return window.confirm(
     `${target} 출결을 '${labelOf(from)}'에서 '${withRoParticle(labelOf(to))}' 수정할까요?`,
   );
@@ -273,7 +309,6 @@ export interface InternalAttendee {
   checkedInAt: string;
   memo?: string;
   weekNum?: number;
-  weekLabel?: string;
   /** 활동 기수. 없으면 기본(현재) 기수의 목 데이터로 본다. */
   cohort?: number;
 }
@@ -283,8 +318,6 @@ const TERM_PERIOD_ITEMS = [
   { id: 'VACATION', label: '방학' },
   { id: 'SEMESTER', label: '학기' },
 ] as const;
-/** 키보드 ←·→ 한 번에 바뀌는 열 너비(px). 다른 표(useColumnResize)와 같다. */
-const RESIZE_STEP_PX = 16;
 const NO_WEEK_DATES: Readonly<Record<number, string>> = {};
 
 const CATEGORY_CONFIG: Record<
@@ -293,9 +326,6 @@ const CATEGORY_CONFIG: Record<
     title: string;
     subTitle: string;
     icon: any;
-    themeColor: string;
-    badgeBg: string;
-    badgeBorder: string;
     teamLabel: string;
     teams: TeamMeta[];
     initialAttendees: InternalAttendee[];
@@ -305,9 +335,6 @@ const CATEGORY_CONFIG: Record<
     title: CATEGORY_TITLES.SESSION,
     subTitle: '분석, 시각화, 엔지니어링 3개 트랙별 BASE 출석 현황을 실시간으로 관리합니다.',
     icon: Calendar,
-    themeColor: '#0f172a',
-    badgeBg: '#f8fafc',
-    badgeBorder: '#e2e8f0',
     teamLabel: '트랙',
     // 트랙과 트랙원·출결은 DB(teams/team_members/attendance_*)에서 온다.
     teams: [],
@@ -317,9 +344,6 @@ const CATEGORY_CONFIG: Record<
     title: CATEGORY_TITLES.STUDY,
     subTitle: '멘멘 스터디와 일반 스터디의 회차별 출석 및 인증 내역을 관리합니다.',
     icon: BookOpen,
-    themeColor: '#0f172a',
-    badgeBg: '#f8fafc',
-    badgeBorder: '#e2e8f0',
     teamLabel: '스터디 팀',
     // 스터디 팀·명단은 임시 DB(db/study-seed.sql)에서 내려받은 값으로 채운다.
     teams: [],
@@ -329,9 +353,6 @@ const CATEGORY_CONFIG: Record<
     title: CATEGORY_TITLES.ADV,
     subTitle: '산학 연계 및 실무 프로젝트 어드브 팀별 마일스톤 및 멘토링 출결을 관리합니다.',
     icon: Rocket,
-    themeColor: '#0f172a',
-    badgeBg: '#f8fafc',
-    badgeBorder: '#e2e8f0',
     teamLabel: '프로젝트 팀',
     // 팀·팀원·출결은 DB(teams/team_members/attendance_*)에서 온다.
     teams: [],
@@ -339,37 +360,16 @@ const CATEGORY_CONFIG: Record<
   },
 };
 
-const ATTEND_STATUS_CFG: Record<
-  AttendStatus,
-  { label: string; code: string; color: string; bg: string; border: string }
-> = {
-  present: { label: '출석', code: '0', color: '#0f5132', bg: '#def2e6', border: '#b6e3c9' },
-  late: { label: '지각', code: '1', color: '#7c4a03', bg: '#fceed2', border: '#f5d5a4' },
-  earlyLeave: { label: '조퇴', code: '1E', color: '#7c4a03', bg: '#fef3c7', border: '#fde68a' },
-  absent: { label: '결석', code: '2', color: '#8a1c32', bg: '#fce4e6', border: '#f8b4bc' },
-  excusedAbsent: {
-    label: '인정결석',
-    code: '3',
-    color: '#1e40af',
-    bg: '#eff6ff',
-    border: '#bfdbfe',
-  },
-  remote: { label: '비대면', code: 'ON', color: '#4338ca', bg: '#eef2ff', border: '#c7d2fe' },
-  unexcusedLate: {
-    label: '무단지각',
-    code: '4',
-    color: '#c2410c',
-    bg: '#fff7ed',
-    border: '#fed7aa',
-  },
-  unexcusedAbsent: {
-    label: '무단결석',
-    code: '5',
-    color: '#991b1b',
-    bg: '#fee2e2',
-    border: '#fca5a5',
-  },
-  unmarked: { label: '미정', code: '-', color: '#334155', bg: '#e9eef4', border: '#cbd5e1' },
+const ATTEND_STATUS_LABEL: Record<AttendStatus, string> = {
+  present: '출석',
+  late: '지각',
+  earlyLeave: '조퇴',
+  absent: '결석',
+  excusedAbsent: '인정결석',
+  remote: '비대면',
+  unexcusedLate: '무단지각',
+  unexcusedAbsent: '무단결석',
+  unmarked: '미정',
 };
 
 /** 스터디 관리(…) 버튼에 마우스를 이만큼 올려 두면 메뉴가 열린다. 지나가기만 할 때는 열리지 않는다. */
@@ -406,106 +406,62 @@ function studyEditValueOf(status: 'PRESENT' | 'ABSENT_STUDY' | undefined): Atten
   return status === 'PRESENT' ? 'present' : status === 'ABSENT_STUDY' ? 'absent' : 'unmarked';
 }
 
-const ATTEND_STATUS_STYLES: Record<AttendStatus, { active: string; inactive: string }> = {
-  present: {
-    active: 'bg-[#def2e6] text-[#0f5132] font-bold border border-[#b6e3c9] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#0f5132] hover:bg-white/60 border border-transparent font-normal',
-  },
-  late: {
-    active: 'bg-[#fceed2] text-[#7c4a03] font-bold border border-[#f5d5a4] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-normal',
-  },
-  earlyLeave: {
-    active: 'bg-[#fef3c7] text-[#7c4a03] font-bold border border-[#fde68a] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#7c4a03] hover:bg-white/60 border border-transparent font-normal',
-  },
-  absent: {
-    active: 'bg-[#fce4e6] text-[#8a1c32] font-bold border border-[#f8b4bc] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#8a1c32] hover:bg-white/60 border border-transparent font-normal',
-  },
-  excusedAbsent: {
-    active: 'bg-[#eff6ff] text-[#1e40af] font-bold border border-[#bfdbfe] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#1e40af] hover:bg-white/60 border border-transparent font-normal',
-  },
-  remote: {
-    active: 'bg-[#eef2ff] text-[#4338ca] font-bold border border-[#c7d2fe] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#4338ca] hover:bg-white/60 border border-transparent font-normal',
-  },
-  unexcusedLate: {
-    active: 'bg-[#fff7ed] text-[#c2410c] font-bold border border-[#fed7aa] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#c2410c] hover:bg-white/60 border border-transparent font-normal',
-  },
-  unexcusedAbsent: {
-    active: 'bg-[#fee2e2] text-[#991b1b] font-bold border border-[#fca5a5] shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-[#991b1b] hover:bg-white/60 border border-transparent font-normal',
-  },
-  unmarked: {
-    active: 'bg-[#e9eef4] text-slate-800 font-bold border border-slate-300 shadow-2xs',
-    inactive:
-      'text-slate-500 hover:text-slate-700 hover:bg-white/60 border border-transparent font-normal',
-  },
-};
+/** 고를 수 있는 출결 상태. 비대면은 ADV에만 있다. */
+const statusOptionsOf = (statuses: readonly AttendStatus[]) =>
+  statuses.map((value) => ({ value, label: ATTEND_STATUS_LABEL[value] }));
+const BASE_STATUS_OPTIONS = statusOptionsOf([
+  'present',
+  'late',
+  'earlyLeave',
+  'absent',
+  'excusedAbsent',
+  'unexcusedLate',
+  'unexcusedAbsent',
+  'unmarked',
+]);
+const ADV_STATUS_OPTIONS = statusOptionsOf([
+  'present',
+  'late',
+  'earlyLeave',
+  'absent',
+  'excusedAbsent',
+  'remote',
+  'unexcusedLate',
+  'unexcusedAbsent',
+  'unmarked',
+]);
 
-const EXPORT_ATTEND_STATUS_STYLE: Record<AttendStatus, string> = {
-  present: 'text-[#4b4d52] font-normal',
-  late: 'text-[#4b4d52] font-normal',
-  earlyLeave: 'text-[#4b4d52] font-normal',
-  absent: 'text-[#4b4d52] font-normal',
-  excusedAbsent: 'text-[#4b4d52] font-normal',
-  remote: 'text-[#4b4d52] font-normal',
-  unexcusedLate: 'text-[#4b4d52] font-normal',
-  unexcusedAbsent: 'text-[#4b4d52] font-normal',
-  unmarked: 'text-slate-500 font-normal',
-};
-
-export interface ExportColumnConfig {
-  id:
-    | 'term'
-    | 'name'
-    | 'week'
-    | 'absence'
-    | 'unexcusedAbsence'
-    | 'lateEarlyLeave'
-    | 'remote'
-    | 'totalScore'
-    | 'track'
-    | 'teamName'
-    | 'status'
-    | 'checkedInAt'
-    | 'memo';
-  label: string;
-  enabled: boolean;
+interface CsvCells {
+  /** 미리보기 칸. */
+  renderCell: (row: AttendanceExportRow) => React.ReactNode;
+  exportValue: CsvColumn<AttendanceExportRow>['exportValue'];
 }
 
-interface ModalColItem extends CsvColumn<AttendanceExportRow> {
+interface ModalColItem extends CsvColumn<AttendanceExportRow>, CsvCells {
   id: string;
-  subLabel?: string;
-  renderCell: (row: any) => React.ReactNode;
+  /** 표의 열 종류(attendanceTableColumns). */
+  kind: string;
 }
 
-const DEFAULT_EXPORT_COLUMNS: ExportColumnConfig[] = [
-  { id: 'term', label: '기수', enabled: true },
-  { id: 'name', label: '이름', enabled: true },
-  { id: 'week', label: '날짜', enabled: true },
-  { id: 'absence', label: '결석', enabled: true },
-  { id: 'unexcusedAbsence', label: '무단결석', enabled: true },
-  { id: 'lateEarlyLeave', label: '지각조퇴', enabled: true },
-  { id: 'remote', label: '비대면 횟수', enabled: true },
-  { id: 'totalScore', label: '총점', enabled: true },
-];
+/** CSV의 주차·회차 열. 상태 이름 대신 숫자 코드를 적는다. */
+const csvWeekCells = (weekNum: number): CsvCells => ({
+  renderCell: (row) => {
+    const status = row.weekData?.[weekNum]?.status || 'unmarked';
+    return (
+      <span
+        className={`font-mono text-sm whitespace-nowrap ${EXPORT_STATUS_TEXT[status] || 'text-slate-500'}`}
+      >
+        {EXPORT_ATTEND_STATUS_CODE[status] || '-'}
+      </span>
+    );
+  },
+  exportValue: (row) => weekStatusValue(row, weekNum),
+});
 
 /** 팀 생성 결과: 서버가 만든 팀 id, 또는 실패. 실패는 API 오류이거나, 요청 전에 막은 사유 문구다. */
 export type CreateTeamResult = { teamId: string } | { error: unknown };
 
-export interface InternalCategoryAttendancePageProps {
+interface InternalCategoryAttendancePageProps {
   category: InternalCategory;
   attendance?: AttendanceState;
   /** 공용 저장소(DB)의 팀·팀원(스터디 화면은 스터디 팀, BASE 화면은 BASE 트랙). 이 화면은 이 값에서 파생해 조회한다. */
@@ -734,7 +690,8 @@ export function InternalCategoryAttendancePage({
     if (saved !== null && !isNaN(Number(saved))) return Number(saved);
     return 0;
   });
-  useEffect(() => {
+  // 화면을 그리기 전에 되돌려, 저장된 주차가 잠깐 선택돼 보이지 않게 한다.
+  useLayoutEffect(() => {
     const restoreWeek = () => {
       const entry = window.history.state?.attendanceWeek;
       if (entry?.category !== category) return;
@@ -763,12 +720,17 @@ export function InternalCategoryAttendancePage({
     }
   };
   const storedWeek = termPeriod === 'VACATION' ? selectedWeekVacation : selectedWeekSemester;
+  // ADV 총점수 집계는 주차를 고르지 않고 늘 전체 주차를 보인다(스터디 총 점수 집계와 같다).
+  const isAdvTotalView = category === 'ADV' && selectedTeamId === 'ALL';
   const selectedWeek =
-    category === 'STUDY' &&
-    !isLoadingStudySheet &&
-    !roundColumns.some((column) => column.weekNum === storedWeek)
+    isAdvTotalView ||
+    (category === 'STUDY' &&
+      !isLoadingStudySheet &&
+      !roundColumns.some((column) => column.weekNum === storedWeek))
       ? 0
       : storedWeek;
+  // 병행 여부와 세션 출석 점수는 총점수 집계에서만 보인다. ADV 팀의 전체 주차는 주차별 출석 상태와 횟수 열까지만 보인다(BASE는 집계 카드가 없어 전체 주차에 둔다).
+  const showsMatrixSummary = selectedWeek === 0 && (category !== 'ADV' || isAdvTotalView);
   const evidenceSubmissionId = studySheet?.rounds.find((round) => round.round_no === selectedWeek)
     ?.submission.submission_id;
   const {
@@ -861,6 +823,9 @@ export function InternalCategoryAttendancePage({
   }, [category, selectedWeekSemester]);
 
   const [isPeekOpen, setIsPeekOpen] = useState(true);
+  // 오른쪽 창은 열릴 때(화면 진입, 확장·축소)만 들어오는 움직임을 보이고, 열린 채로 내용만 바뀔 때는 움직이지 않는다(다른 분할 화면 SplitView와 같은 규칙).
+  // 들어오는 움직임이 끝난 모양('split'·'expanded')을 기억해, 집계와 스터디를 오가며 창이 다시 그려져도 다시 움직이지 않게 한다.
+  const [enteredPeekKey, setEnteredPeekKey] = useState<string | null>(null);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
   // Draggable Split Pane State
@@ -1374,10 +1339,6 @@ export function InternalCategoryAttendancePage({
   }, [availableTeams, pendingCreatedTeamId]);
 
   const [termFilter] = useState<string>('ALL'); // "ALL" | "28" | "27" | "26"
-  // 스터디 구성원은 서버가 정렬해 준 순서(기수 내림차순, 이름 순)를 그대로 쓴다(ATT-48).
-  const sortOption = (category === 'STUDY' ? 'DEFAULT' : 'TERM_ASC') as
-    'DEFAULT' | 'TERM_ASC' | 'TERM_DESC' | 'NAME_ASC';
-
   // Settings: Committed/Saved State vs Modal Draft State
   // 주차 날짜는 DB 값(weekDates)으로 채운다. 아래 효과가 기수별 DB 매핑을 넣기 전까지는 비어 있다.
   const [legacyWeekDates, setSavedWeekDateMapping] = useState<Record<number, string>>({});
@@ -1392,11 +1353,8 @@ export function InternalCategoryAttendancePage({
         : legacyWeekDates,
     [category, legacyWeekDates, shownStudySheet],
   );
-  const [savedExportColumns, setSavedExportColumns] =
-    useState<ExportColumnConfig[]>(DEFAULT_EXPORT_COLUMNS);
   const [savedCustomColOrder, setSavedCustomColOrder] = useState<string[] | null>(null);
 
-  const [exportColumns, setExportColumns] = useState<ExportColumnConfig[]>(DEFAULT_EXPORT_COLUMNS);
   const [customColOrder, setCustomColOrder] = useState<string[] | null>(null);
 
   // BASE·ADV는 주차 날짜가 DB의 기수별 매핑이다. 기수를 바꾸거나 DB 값이 바뀌면 화면 매핑도 그 값으로 맞춘다.
@@ -1407,7 +1365,6 @@ export function InternalCategoryAttendancePage({
   }, [dbWeekDates]);
 
   const handleOpenSettingsModal = () => {
-    setExportColumns(savedExportColumns.map((c) => ({ ...c })));
     setCustomColOrder(savedCustomColOrder ? [...savedCustomColOrder] : null);
     setDraggedColIdx(null);
     setDropTarget(null);
@@ -1415,7 +1372,6 @@ export function InternalCategoryAttendancePage({
   };
 
   const handleCloseOrCancelSettings = () => {
-    setExportColumns(savedExportColumns.map((c) => ({ ...c })));
     setCustomColOrder(savedCustomColOrder ? [...savedCustomColOrder] : null);
     setDraggedColIdx(null);
     setDropTarget(null);
@@ -1425,137 +1381,29 @@ export function InternalCategoryAttendancePage({
   const [isSavedFeedback, setIsSavedFeedback] = useState(false);
 
   const handleSaveSettings = () => {
-    setSavedExportColumns(exportColumns.map((c) => ({ ...c })));
     setSavedCustomColOrder(customColOrder ? [...customColOrder] : null);
     setIsSavedFeedback(true);
     setTimeout(() => setIsSavedFeedback(false), 2000);
   };
 
   const handleSaveAndExportCsv = () => {
-    setSavedExportColumns(exportColumns.map((c) => ({ ...c })));
     setSavedCustomColOrder(customColOrder ? [...customColOrder] : null);
     handleExportCsv();
     setShowSettingsModal(false);
   };
 
-  // Table Column Resizing State
-  /** 열마다 처음 끌 때 잰 너비. 이보다 좁게는 줄이지 못한다(좁히면 출결 버튼 등 칸 내용이 깨진다). */
-  const minColWidths = useRef<Record<string, number>>({});
-  const [colWidths, setColWidths] = useState<Record<string, number>>({
-    week: 80,
-    track: 80,
-    teamName: 160,
-    name: 100,
-    term: 70,
-    status: 564,
-    memo: 240,
-    matrix_index: 42,
-    matrix_term: 52,
-    matrix_name: 80,
-    matrix_track: 72,
-    matrix_team: 100,
-    matrix_w_1: 92,
-    matrix_w_2: 92,
-    matrix_w_3: 92,
-    matrix_w_4: 92,
-    matrix_w_5: 92,
-    matrix_w_6: 92,
-    matrix_w_7: 92,
-    matrix_w_8: 92,
-    matrix_w_9: 92,
-    matrix_w_10: 92,
-    matrix_w_11: 92,
-    matrix_w_12: 92,
-    matrix_w_13: 92,
-    matrix_w_14: 92,
-    matrix_w_15: 92,
-    matrix_w_16: 92,
-    matrix_absence: 55,
-    matrix_unexcusedAbsence: 68,
-    matrix_late: 68,
-    matrix_remote: 80,
-    matrix_total: 70,
-  });
-
-  useEffect(() => {
-    setColWidths((prev) => ({
-      ...prev,
-      status: category === 'SESSION' ? 360 : 110,
-    }));
-    // 표 구성이 바뀌면 가장 좁은 너비도 새 표에서 다시 잰다.
-    minColWidths.current = {};
-  }, [category, config.teams]);
-
-  const [resizingColKey, setResizingColKey] = useState<string | null>(null);
-  // 한 번이라도 열을 조절했으면, 줄여서 남는 폭은 다른 열에 나누지 않고 오른쪽 빈 칸이 채운다.
-  const [hasResized, setHasResized] = useState(false);
-  const fillStyle = hasResized ? { '--column-fill-last': 1 } : null;
-
-  /** 손잡이가 든 머리 칸의 지금 너비와, 그 열의 가장 좁은 너비(처음 잰 너비). */
-  const measureColumn = (handle: HTMLElement, key: string) => {
-    const cell = handle.closest('th');
-    if (!cell) return null;
-    minColWidths.current[key] = measureColumnWidth(cell) ?? cell.offsetWidth;
-    setHasResized(true);
-    return { cell, width: cell.offsetWidth, minWidth: minColWidths.current[key] };
-  };
-
-  // 열 너비는 이 표들만의 방식으로 둔다(주차·팀 열의 기본·최소 너비, 표 최소 폭 계산이 너비에 묶여 있어
-  // useColumnResize를 쓰지 않는다). 손잡이 모양과 가장 좁은 너비 규칙은 다른 표와 같다.
-  const handleResizeStart = (e: React.PointerEvent<HTMLElement>, key: string) => {
-    const measured = measureColumn(e.currentTarget, key);
-    if (!measured) return;
-    e.preventDefault();
-    const { width: startWidth, minWidth } = measured;
-    const startX = e.clientX;
-    setResizingColKey(key);
-
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-
-    const handlePointerMove = (moveEvent: PointerEvent) => {
-      const targetWidth = Math.max(minWidth, startWidth + moveEvent.clientX - startX);
-      setColWidths((prev) => ({ ...prev, [key]: targetWidth }));
-    };
-
-    const handlePointerUp = () => {
-      setResizingColKey(null);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-      window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', handlePointerUp);
-      window.removeEventListener('pointercancel', handlePointerUp);
-    };
-
-    window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerup', handlePointerUp);
-    window.addEventListener('pointercancel', handlePointerUp);
-  };
-
-  /** 키보드 ←·→로 열 너비를 바꾼다(다른 표와 같은 16px씩). */
-  const handleResizeKey = (e: React.KeyboardEvent<HTMLElement>, key: string) => {
-    const step = { ArrowLeft: -RESIZE_STEP_PX, ArrowRight: RESIZE_STEP_PX }[e.key];
-    const measured = step === undefined ? null : measureColumn(e.currentTarget, key);
-    if (step === undefined || !measured) return;
-    e.preventDefault();
-    setColWidths((prev) => ({
-      ...prev,
-      [key]: Math.max(measured.minWidth, measured.width + step),
-    }));
-  };
-
-  /** 머리 칸 손잡이(ColumnResizeHandle)의 속성. */
-  const resizeHandleProps = (key: string, label: string): ColumnResizeHandleProps => ({
-    label,
-    width: colWidths[key],
-    isActive: resizingColKey === key,
-    onPointerDown: (e) => handleResizeStart(e, key),
-    onAutoFit: (width) => {
-      setHasResized(true);
-      setColWidths((prev) => ({ ...prev, [key]: width }));
-    },
-    onKeyDown: (e) => handleResizeKey(e, key),
-  });
+  /**
+   * 총점수 집계 머리글의 배점 안내. 보는 반기에 적용된 점수 규칙에서 읽고, 못 읽으면 `-`로 둔다.
+   */
+  const { data: appliedScoreRule } = useLoaded(
+    showsMatrixSummary && category !== 'STUDY' ? (viewSemester?.semester ?? null) : null,
+    fetchAppliedScoreRule,
+    true,
+  );
+  const ruleNotes = useMemo(
+    () => (appliedScoreRule ? regularRuleNotes(appliedScoreRule) : null),
+    [appliedScoreRule],
+  );
 
   // Column Drag & Drop State with | indicator between columns
   const [draggedColIdx, setDraggedColIdx] = useState<number | null>(null);
@@ -1648,8 +1496,6 @@ export function InternalCategoryAttendancePage({
   const baseAttendees = isAllSelected
     ? attendees
     : attendees.filter((a) => a.teamId === (selectedTeam?.id || ''));
-
-  const activeSubmittedWeeks = weekList.filter((w) => isHeldWeek(weeks, w.weekNum));
 
   // 점수는 화면에서 계산하지 않고 점수 API에서 받는다(API가 적용 중인 점수 규칙으로 계산한다).
   // 출결 기록(attendance)이 바뀌면 다시 읽어, 저장한 출결이 점수에 바로 반영된다.
@@ -1761,36 +1607,21 @@ export function InternalCategoryAttendancePage({
     [attendance, isDbCategory, studyTeams],
   );
 
-  const toWeekAttendee = (
-    attendee: InternalAttendee,
-    weekNum: number,
-    weekLabel: string,
-    idWithWeek: boolean,
-  ): InternalAttendee => {
-    const cell = resolveStudyCell(attendee.teamId, weekNum, attendee.id);
+  const currentTeamAttendees = baseAttendees.map((attendee): InternalAttendee => {
+    const cell = resolveStudyCell(attendee.teamId, selectedWeek, attendee.id);
     return {
       ...attendee,
-      id: idWithWeek ? `${attendee.id}_w${weekNum}` : attendee.id,
       originalId: attendee.id,
-      weekNum,
-      weekLabel,
+      weekNum: selectedWeek,
       status: (cell?.status ?? 'unmarked') as AttendStatus,
       checkedInAt: '-',
       memo: cell?.memo,
     };
-  };
-
-  const derivedTeamAttendees: InternalAttendee[] =
-    selectedWeek === 0
-      ? activeSubmittedWeeks.flatMap((w) =>
-          baseAttendees.map((a) => toWeekAttendee(a, w.weekNum, w.label, true)),
-        )
-      : baseAttendees.map((a) => toWeekAttendee(a, selectedWeek, `${selectedWeek}주차`, false));
-
-  const currentTeamAttendees: InternalAttendee[] = derivedTeamAttendees;
+  });
 
   const filteredAttendees = useMemo(() => {
-    let list = currentTeamAttendees.filter((a) => {
+    // 행 순서는 서버가 준 그대로 둔다.
+    return currentTeamAttendees.filter((a) => {
       if (termFilter !== 'ALL') {
         if (`${a.term}` !== termFilter) {
           return false;
@@ -1811,21 +1642,7 @@ export function InternalCategoryAttendancePage({
       }
       return true;
     });
-
-    if (sortOption === 'TERM_ASC') {
-      list = [...list].sort(
-        (a, b) => (a.term || 0) - (b.term || 0) || a.name.localeCompare(b.name, 'ko'),
-      );
-    } else if (sortOption === 'TERM_DESC') {
-      list = [...list].sort(
-        (a, b) => (b.term || 0) - (a.term || 0) || a.name.localeCompare(b.name, 'ko'),
-      );
-    } else if (sortOption === 'NAME_ASC') {
-      list = [...list].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-    }
-
-    return list;
-  }, [currentTeamAttendees, termFilter, attendStatusFilter, attendeeSearch, sortOption]);
+  }, [currentTeamAttendees, termFilter, attendStatusFilter, attendeeSearch]);
 
   // ADV Overall Matrix Rows calculation & BASE Term (전체 주차) Matrix calculation
   const isMatrixMode =
@@ -1835,8 +1652,7 @@ export function InternalCategoryAttendancePage({
   const distinctMembers = useMemo(() => {
     const map = new Map<string, InternalAttendee>();
     baseAttendees.forEach((a) => {
-      const safeId = String(a.id || '');
-      const baseId = a.originalId || (safeId.includes('_w') ? safeId.split('_w')[0] : safeId);
+      const baseId = a.originalId || String(a.id || '');
       if (!map.has(baseId)) {
         map.set(baseId, { ...a, id: baseId, originalId: baseId });
       }
@@ -1911,118 +1727,103 @@ export function InternalCategoryAttendancePage({
     const id = teamId ?? selectedTeam.id;
     return !isWeekSubmittedInDb(id, week) || editingWeekKey === submissionKey(viewCohort, id, week);
   };
-  // 전체 주차 화면은 주차별 행이 섞여 있어 열 너비는 선택 가능한 폭으로 유지한다.
-  const isBaseStatusColumnWide =
-    category === 'SESSION'
-      ? selectedWeek === 0 || isBaseWeekSelectable()
-      : category === 'ADV' && !isAllSelected && selectedWeek !== 0 && isBaseWeekSelectable();
+  const isBaseStatusColumnWide = isBaseWeekSelectable();
 
-  // 매트릭스 표 최소 너비 계산 (각 컬럼이 찌그러지지 않도록 합산)
-  const matrixTableMinWidth = useMemo(() => {
-    let sum =
-      (colWidths.matrix_index || 42) +
-      (colWidths.matrix_term || 52) +
-      (colWidths.matrix_name || 80) +
-      (shouldShowMatrixTrack(category, 'ALL') ? colWidths.matrix_track || 72 : 0) +
-      (colWidths.matrix_total || 75) +
-      (shouldShowConcurrentColumn(category)
-        ? (colWidths.matrix_concurrent || 82) + (colWidths.matrix_parallel || 82)
-        : 0);
-
-    if (selectedWeek === 0) {
-      sum +=
-        (colWidths.matrix_absence || 60) +
-        (colWidths.matrix_unexcusedAbsence || 68) +
-        (colWidths.matrix_late || 68) +
-        (category === 'ADV' ? colWidths.matrix_remote || 80 : 0);
-    }
-
-    displayedMatrixWeeks.forEach((w) => {
-      const isEditable = isWeekDirectEditable(w.weekNum) && selectedWeek !== 0;
-      const colKey = `matrix_w_${w.weekNum}`;
-      const minColWidth = isEditable ? 556 : 0;
-      const defaultColWidth = isEditable ? 564 : 92;
-      const effectiveWidth = Math.max(colWidths[colKey] || defaultColWidth, minColWidth);
-      sum += effectiveWidth;
-    });
-
-    return Math.max(sum, selectedWeek === 0 ? 850 : 550);
-  }, [
+  // 열 너비는 표 모양(열 구성)마다 따로 기억한다. 한 표에서 끈 너비가 열 구성이 다른 표로 옮겨 가지 않는다.
+  const tableLayoutKey = [
     category,
-    colWidths,
-    displayedMatrixWeeks,
-    selectedWeek,
     termPeriod,
-    savedWeekDateMapping,
-    isWeekDirectEditable,
-  ]);
-
-  // 단일 팀 표 최소 너비 계산
-  const singleTeamTableMinWidth = useMemo(() => {
-    const isSingleTeamEditable =
-      (category === 'SESSION' &&
-        (selectedWeek === 0 || weekStatusOf(weeks, selectedWeek) !== 'CLOSED')) ||
-      (category === 'ADV' && isWeekDirectEditable(selectedWeek) && selectedWeek !== 0);
-    // 좁은 출결 열도 수정 모드의 드롭다운(76px)이 들어가는 폭이다(보기·수정 모드 너비가 같다).
-    const statusMinWidth = isSingleTeamEditable ? 556 : 92;
-    const statusDefaultWidth = isSingleTeamEditable ? 564 : 92;
-    const statusEffectiveWidth = isSingleTeamEditable
-      ? Math.max(colWidths.status || statusDefaultWidth, statusMinWidth)
-      : colWidths.status && colWidths.status < 200
-        ? Math.max(colWidths.status, statusMinWidth)
-        : statusDefaultWidth;
-
-    let sum =
-      (colWidths.name || 70) +
-      (colWidths.term || 50) +
-      statusEffectiveWidth +
-      (colWidths.memo || 240);
-    if (selectedWeek === 0) {
-      sum += colWidths.week || 60;
-    }
-    if (category !== 'SESSION' && isAllSelected) {
-      sum += colWidths.track || 60;
-    }
-    if (isAllSelected && category !== 'SESSION') {
-      sum += colWidths.teamName || 90;
-    }
-    if (category !== 'SESSION' && !isAllSelected) {
-      sum += colWidths.track || 60;
-    }
-    // 관리 열은 수정 모드가 아니어도 자리를 잡아 둔다(수정을 눌러도 열이 다시 배치되지 않게).
-    if (showsManageColumn) {
-      sum += 40;
-    }
-    return Math.max(sum, 690);
-  }, [
-    category,
-    selectedWeek,
     isAllSelected,
-    showsManageColumn,
+    selectedWeek === 0,
+    displayedMatrixWeeks.length,
+    isMentoringStudy,
+    isBaseStatusColumnWide,
+  ].join('|');
+  // 이름 열 너비는 고른 팀이 아니라 탭 전체의 이름으로 정한다. 팀을 옮겨도 비율이 그대로다.
+  const nameWidth = useMemo(
+    () => nameColumnWidth(attendees.map((row) => row.name)).width,
+    [attendees],
+  );
+  const matrixTableColumns = useMemo(
+    () =>
+      matrixColumns({
+        weeks: displayedMatrixWeeks,
+        isAdv: category === 'ADV',
+        isSummary: showsMatrixSummary,
+        ruleNotes,
+        nameWidth,
+      }),
+    [category, displayedMatrixWeeks, nameWidth, ruleNotes, showsMatrixSummary],
+  );
+  const studyTableColumns = useMemo(
+    () =>
+      studyTeamColumns({
+        rounds: displayedMatrixWeeks,
+        isMentoring: isMentoringStudy,
+        isSingleRound: selectedWeek !== 0,
+        isEditing: isTableEditMode,
+        nameWidth,
+      }),
+    [displayedMatrixWeeks, isMentoringStudy, isTableEditMode, nameWidth, selectedWeek],
+  );
+  const rosterTableColumns = weekRosterColumns({
+    isAdv: category === 'ADV',
+    hasStatusButtons: isBaseStatusColumnWide,
+    hasManage: showsManageColumn,
+    isEditing: isTableEditMode,
+  });
+  /** 지금 보이는 표의 열. */
+  const tableColumns: readonly TableColumn<string>[] =
+    category === 'STUDY'
+      ? studyTableColumns
+      : isMatrixMode
+        ? matrixTableColumns
+        : rosterTableColumns;
+  const minColWidths = Object.fromEntries(
+    tableColumns.map(({ id, minWidth = 0 }) => [id, minWidth]),
+  );
+  const {
     colWidths,
-    termPeriod,
-    isWeekDirectEditable,
-    weeks,
-  ]);
+    hasResized,
+    widthOf,
+    handleProps,
+    tableStyleOf: resizableTableStyle,
+  } = useFillColumnResize({
+    layoutKey: tableLayoutKey,
+    defaults: Object.fromEntries(tableColumns.map(({ id, width }) => [id, width])),
+    // 남는 폭은 마지막 내용 열이 받는다(관리 열은 빼고).
+    fillKey: tableColumns.filter((column) => column.kind !== 'manage').at(-1)?.id ?? '',
+    fillsFromStart: category === 'STUDY' || isMatrixMode,
+    minWidths: minColWidths,
+    // 탭마다 화면이 따로 떠 있어 key를 나눈다. 한 탭 안의 표는 layoutKey로 갈린다.
+    storageKey: `boaz_table_columns:attendance-${category.toLowerCase()}`,
+  });
+  const tableResize = {
+    handleProps,
+    widthOf: (id: string) => {
+      const width = widthOf(id);
+      return width === undefined ? undefined : Math.max(width, minColWidths[id]);
+    },
+  };
 
-  // 전체 스터디 표 최소 너비 계산 (각 컬럼이 정확히 합산되어 테이블 우측 여백이 남지 않도록)
-  const studyAllTableMinWidth = useMemo(() => {
-    let sum =
-      (colWidths.study_all_index || 42) +
-      (colWidths.study_all_term || 55) +
-      (colWidths.study_all_track || 65) +
-      (colWidths.study_all_name || 80) +
-      (colWidths.study_all_score || 70);
-
-    config.teams.forEach((team) => {
-      const colKey = `study_all_col_${team.id}`;
-      const defaultWidth = 160;
-      const minWidth = 0;
-      sum += Math.max(colWidths[colKey] || defaultWidth, minWidth);
-    });
-
-    return Math.max(sum, 780);
-  }, [colWidths, config.teams]);
+  /** 표 최소 너비: 열 너비의 합. 끌기 전에는 표마다 정한 폭보다 좁아지지 않는다. */
+  const tableMinWidth = (() => {
+    const sum = tableColumns.reduce(
+      (total, { id }) => total + Math.max(colWidths[id], minColWidths[id]),
+      0,
+    );
+    if (category === 'STUDY' || hasResized) return sum;
+    if (isMatrixMode) return Math.max(sum, 850);
+    // 제출해 잠긴 주차도 고칠 때와 같은 폭을 잡아, 수정을 눌러도 표 폭이 그대로다.
+    const isWeekEditable =
+      category === 'SESSION'
+        ? weekStatusOf(weeks, selectedWeek) !== 'CLOSED'
+        : isWeekDirectEditable(selectedWeek);
+    return Math.max(
+      sum - colWidths.status + defaultStatusColWidth(category === 'ADV', isWeekEditable),
+      690,
+    );
+  })();
 
   // 병행은 그 반기 등록에 병행 부문이 있는 사람이다(member_enrollment.parallel_track).
   const concurrentMemberIds = useMemo(
@@ -2087,8 +1888,6 @@ export function InternalCategoryAttendancePage({
         lateEarlyLeaveCount,
         remoteCount,
         totalScore,
-        // 병행 점수는 총점에 이미 들어 있다(점수 API).
-        parallelScore: memberScores && (apiScore?.parallelPoints ?? 0),
         isConcurrent:
           shouldShowConcurrentColumn(category) &&
           concurrentMemberIds.has(member.originalId ?? member.id),
@@ -2110,7 +1909,8 @@ export function InternalCategoryAttendancePage({
   ]);
 
   const filteredMatrixRows = useMemo(() => {
-    let rows = matrixRows.filter((row) => {
+    // 행 순서는 서버가 준 그대로 둔다.
+    return matrixRows.filter((row) => {
       if (termFilter !== 'ALL') {
         if (`${row.term}` !== termFilter) {
           return false;
@@ -2137,80 +1937,14 @@ export function InternalCategoryAttendancePage({
       }
       return true;
     });
-
-    // 스터디는 서버가 준 구성원 순서를 그대로 둔다(ATT-48).
-    if (category !== 'STUDY') {
-      if (sortOption === 'TERM_ASC') {
-        rows = [...rows].sort(
-          (a, b) => (a.term || 0) - (b.term || 0) || a.name.localeCompare(b.name, 'ko'),
-        );
-      } else if (sortOption === 'TERM_DESC') {
-        rows = [...rows].sort(
-          (a, b) => (b.term || 0) - (a.term || 0) || a.name.localeCompare(b.name, 'ko'),
-        );
-      } else if (sortOption === 'NAME_ASC') {
-        rows = [...rows].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-      }
-    }
-
-    if (category === 'SESSION') {
-      rows = sortConcurrentMembersLast(rows);
-    }
-
-    return rows;
-  }, [
-    category,
-    matrixRows,
-    termFilter,
-    attendeeSearch,
-    attendStatusFilter,
-    displayedMatrixWeeks,
-    sortOption,
-  ]);
+  }, [matrixRows, termFilter, attendeeSearch, attendStatusFilter, displayedMatrixWeeks]);
 
   const studyTeamRows = useMemo(() => {
     if (category !== 'STUDY') {
       return [];
     }
-    if (isAllSelected) {
-      return filteredMatrixRows;
-    }
     return filteredMatrixRows.filter((r) => r.teamId === (selectedTeam?.id || ''));
-  }, [category, isAllSelected, filteredMatrixRows, selectedTeam]);
-
-  // 개별 회차 표의 이름 열 너비는 고른 팀이 아니라 탭 전체의 이름으로 정한다. 팀을 옮겨도 비율이 그대로다.
-  const studyName = useMemo(
-    () => nameColumnWidth(category === 'STUDY' ? attendees.map((row) => row.name) : []),
-    [attendees, category],
-  );
-  const studyColView = useMemo(
-    () => ({
-      isRoundView: selectedWeek !== 0,
-      isMentoring: isMentoringStudy,
-      nameWidth: studyName.width,
-    }),
-    [selectedWeek, isMentoringStudy, studyName.width],
-  );
-
-  // 각 스터디별 표 최소 너비 계산 (각 컬럼이 정확히 합산되어 테이블 우측 여백이 남지 않도록)
-  const studyTeamTableMinWidth = useMemo(() => {
-    let sum =
-      studyColWidth(studyColView, colWidths, 'study_team_index', 42) +
-      studyColWidth(studyColView, colWidths, 'study_team_term', 55) +
-      studyColWidth(studyColView, colWidths, 'study_team_name', 80) +
-      (isMentoringStudy ? studyColWidth(studyColView, colWidths, 'study_team_type', 72) : 0) +
-      (selectedWeek === 0
-        ? (colWidths.study_team_attended || 85) +
-          (colWidths.study_team_leader || 85) +
-          (colWidths.study_team_score || 80)
-        : colWidths.study_team_memo || STUDY_REASON_MIN_WIDTH);
-
-    sum +=
-      displayedMatrixWeeks.length *
-      (selectedWeek === 0 ? STUDY_ROUND_WIDTH : STUDY_SINGLE_ROUND_WIDTH);
-
-    return selectedWeek === 0 ? Math.max(sum, 720) : sum;
-  }, [colWidths, displayedMatrixWeeks, isMentoringStudy, selectedWeek, studyColView]);
+  }, [category, filteredMatrixRows, selectedTeam]);
 
   const displayedStudyTeamRows = useMemo(() => {
     if (!isMentoringStudy) {
@@ -2431,9 +2165,8 @@ export function InternalCategoryAttendancePage({
 
   function handleStatusChange(attendeeId: string, newStatus: AttendStatus, targetWeekNum?: number) {
     if (isArchivedView) return;
-    const rawId = attendeeId.includes('_w') ? attendeeId.split('_w')[0] : attendeeId;
     const targetWeek = targetWeekNum || (selectedWeek === 0 ? latestWeekNum : selectedWeek);
-    reportStudyChange(rawId, targetWeek, { status: newStatus });
+    reportStudyChange(attendeeId, targetWeek, { status: newStatus });
   }
 
   /** 출결표(ATT-48)에서 이 행·회차의 칸. */
@@ -2578,7 +2311,7 @@ export function InternalCategoryAttendancePage({
       weekNum: week.weekNum,
       status: to,
       title: '출결 정정',
-      description: `${row.name}${type} ${week.label}를 ${STUDY_STATUS_LABEL[to] ?? ATTEND_STATUS_CFG[to].label}으로 바꿉니다`,
+      description: `${row.name}${type} ${week.label}를 ${STUDY_STATUS_LABEL[to] ?? ATTEND_STATUS_LABEL[to]}으로 바꿉니다`,
     });
   }
 
@@ -2587,8 +2320,7 @@ export function InternalCategoryAttendancePage({
     reportStudyChange(attendeeId, targetWeek, { memo });
   }
 
-  function handleDeleteAttendee(attendeeId: string) {
-    const memberId = attendeeId.split('_w')[0];
+  function handleDeleteAttendee(memberId: string) {
     const name = attendees.find((a) => a.id === memberId)?.name ?? '이 부원';
     if (!window.confirm(`${name}님을 이 스터디 명단에서 제외할까요?`)) {
       return;
@@ -2600,333 +2332,33 @@ export function InternalCategoryAttendancePage({
   const { defaultModalCols, previewRows, defaultExportFilename } = useMemo(() => {
     const periodLabel = termPeriod === 'VACATION' ? '방학' : '학기';
 
+    /** 열 목록에 미리보기 칸과 CSV 값을 붙인다. */
+    const withCells = <Kind extends string>(
+      columns: readonly TableColumn<Kind>[],
+      cells: Readonly<Record<Kind, CsvCells>>,
+    ): ModalColItem[] =>
+      columns.map((column) => ({
+        id: column.id,
+        kind: column.kind,
+        label: column.label,
+        ...(isWeekColumn(column) ? csvWeekCells(column.weekNum) : cells[column.kind]),
+      }));
+
     if (category === 'STUDY') {
-      if (!isAllSelected) {
-        const teamNameClean = (selectedTeam?.name || '개별스터디').replace(/[^\w가-힣]/g, '_');
-        const cols: ModalColItem[] = [
-          {
-            id: 'term',
-            label: '기수',
-            renderCell: (row) => (
-              <span className="font-mono text-[#4b4d52] text-sm px-3 whitespace-nowrap">
-                {row?.term ?? 28}기
-              </span>
-            ),
-            exportValue: termValue,
-          },
-          {
-            id: 'name',
-            label: '이름',
-            renderCell: (row) => (
-              <span className="font-semibold text-slate-900 text-sm px-4 whitespace-nowrap">
-                {row?.name ?? ''}
-              </span>
-            ),
-            exportValue: nameValue,
-          },
-          ...(isMentoringStudy
-            ? [
-                {
-                  id: 'studyType',
-                  label: '유형',
-                  renderCell: (row: (typeof displayedStudyTeamRows)[number]) => row.studyTypeLabel,
-                  exportValue: studyTypeValue,
-                },
-              ]
-            : []),
-          ...displayedMatrixWeeks.map((w) => {
-            const rawDate = (savedWeekDateMapping[w.weekNum] || '')?.trim();
-            const hasDate = Boolean(rawDate && rawDate !== '-');
-            return {
-              id: `w_${w.weekNum}`,
-              label: hasDate ? `${rawDate} (${w.label})` : w.label,
-              renderCell: (row: any) => {
-                const cell = row?.weekData ? row.weekData[w.weekNum] : undefined;
-                const st: AttendStatus = cell?.status || 'unmarked';
-                const code = EXPORT_ATTEND_STATUS_CODE[st] || '-';
-                const styleClass = EXPORT_ATTEND_STATUS_STYLE[st] || 'text-slate-500';
-                return (
-                  <span className={`font-mono text-sm whitespace-nowrap ${styleClass}`}>
-                    {code}
-                  </span>
-                );
-              },
-              exportValue: (row: AttendanceExportRow) => weekStatusValue(row, w.weekNum),
-            };
-          }),
-          ...(selectedWeek !== 0
-            ? [
-                {
-                  id: 'memo',
-                  label: '사유',
-                  renderCell: (row: (typeof displayedStudyTeamRows)[number]) =>
-                    row.weekData[selectedWeek]?.memo || '-',
-                  exportValue: (row: AttendanceExportRow) => memoValue(row, selectedWeek),
-                },
-              ]
-            : [
-                {
-                  id: 'attendedCount',
-                  label: '참여 횟수',
-                  renderCell: (row: (typeof displayedStudyTeamRows)[number]) => (
-                    <span className="font-mono text-sm text-[#4b4d52] font-normal whitespace-nowrap">
-                      {row.attendedCount === null ? '-' : `${row.attendedCount}회`}
-                    </span>
-                  ),
-                  exportValue: attendedCountValue,
-                },
-                {
-                  id: 'isLeader',
-                  label: '스터디장',
-                  renderCell: (row: (typeof displayedStudyTeamRows)[number]) => {
-                    const isLeader =
-                      apiScoreOf(
-                        row.teamId ?? '',
-                        (row.id ?? '').split(':')[0],
-                        row.studyTypeLabel ?? undefined,
-                      )?.isLeader ?? false;
-                    return (
-                      <span
-                        className={`text-sm font-semibold font-mono whitespace-nowrap ${isLeader ? 'text-slate-900' : 'text-slate-500 font-normal'}`}
-                      >
-                        {isLeader ? '1' : '-'}
-                      </span>
-                    );
-                  },
-                  exportValue: (row: AttendanceExportRow) => {
-                    const isLeader =
-                      apiScoreOf(
-                        row.teamId ?? '',
-                        (row.id ?? '').split(':')[0],
-                        row.studyTypeLabel ?? undefined,
-                      )?.isLeader ?? false;
-                    return leaderValue(isLeader);
-                  },
-                },
-                {
-                  id: 'totalScore',
-                  label: '점수',
-                  renderCell: (row: (typeof displayedStudyTeamRows)[number]) => {
-                    if (row.totalScore !== null && !row.hasAllStudyRounds) return null;
-                    return <ScoreValue score={row?.totalScore} />;
-                  },
-                  exportValue: studyScoreValue,
-                },
-              ]),
-        ];
-        return {
-          defaultModalCols: cols,
-          previewRows: displayedStudyTeamRows,
-          defaultExportFilename: `BOAZ_스터디_${teamNameClean}_출결_${periodLabel}.csv`,
-        };
-      } else {
-        const cols: ModalColItem[] = [
-          {
-            id: 'term',
-            label: '기수',
-            renderCell: (row) => (
-              <span className="font-mono text-[#4b4d52] text-sm px-3 whitespace-nowrap">
-                {row?.term ?? 28}기
-              </span>
-            ),
-            exportValue: termValue,
-          },
-          {
-            id: 'track',
-            label: '부문',
-            renderCell: (row) => (
-              <span className="text-[#4b4d52] text-sm px-3 whitespace-nowrap">
-                {trackNameOf(row?.track, row?.term)}
-              </span>
-            ),
-            exportValue: (row) => trackValue(trackNameOf(row?.track, row?.term)),
-          },
-          {
-            id: 'name',
-            label: '이름',
-            renderCell: (row) => (
-              <span className="font-semibold text-slate-900 text-sm px-4 whitespace-nowrap">
-                {row?.name ?? ''}
-              </span>
-            ),
-            exportValue: nameValue,
-          },
-          ...(config.teams || []).map((team) => ({
-            id: `team_${team.id}`,
-            label: team.name,
-            renderCell: (row: any) => {
-              const isMember = row?.teamId === team.id;
-              if (!isMember) {
-                return <span className="text-slate-500 whitespace-nowrap">-</span>;
-              }
-              return <ScoreValue score={row?.totalScore} />;
-            },
-            exportValue: (row: AttendanceExportRow) => teamScoreValue(row, team.id),
-          })),
-          {
-            id: 'totalScore',
-            label: '총점',
-            renderCell: (row) => <ScoreValue score={row?.totalScore} />,
-            exportValue: (row) => countValue(row, 'totalScore'),
-          },
-        ];
-        return {
-          defaultModalCols: cols,
-          previewRows: filteredMatrixRows || [],
-          defaultExportFilename: `BOAZ_스터디_전체통합_출결_${periodLabel}.csv`,
-        };
-      }
-    } else if (category === 'ADV') {
-      const cols: ModalColItem[] = [
-        {
-          id: 'term',
-          label: '기수',
+      const teamNameClean = (selectedTeam?.name || '개별스터디').replace(/[^\w가-힣]/g, '_');
+      const isLeaderRow = (row: AttendanceExportRow) =>
+        apiScoreOf(row.teamId ?? '', (row.id ?? '').split(':')[0], row.studyTypeLabel ?? undefined)
+          ?.isLeader ?? false;
+      const cells: Record<StudyCsvKind, CsvCells> = {
+        term: {
           renderCell: (row) => (
-            <span className="font-mono text-[#4b4d52] text-sm px-2 whitespace-nowrap">
+            <span className={`font-mono ${TEXT_BODY} text-sm px-3 whitespace-nowrap`}>
               {row?.term ?? 28}기
             </span>
           ),
           exportValue: termValue,
         },
-        {
-          id: 'name',
-          label: '이름',
-          renderCell: (row) => (
-            <span className="font-semibold text-slate-900 text-sm px-3 whitespace-nowrap">
-              {row?.name ?? ''}
-            </span>
-          ),
-          exportValue: nameValue,
-        },
-        {
-          id: 'track',
-          label: '부문',
-          renderCell: (row) => (
-            <span className="text-[#4b4d52] text-sm px-2.5 whitespace-nowrap">
-              {trackNameOf(row?.track, row?.term)}
-            </span>
-          ),
-          exportValue: (row) => trackValue(trackNameOf(row?.track, row?.term)),
-        },
-        ...displayedMatrixWeeks.map((w) => {
-          const rawDate = (savedWeekDateMapping[w.weekNum] || '')?.trim();
-          const hasDate = Boolean(rawDate && rawDate !== '-');
-          return {
-            id: `w_${w.weekNum}`,
-            label: hasDate ? rawDate : w.label,
-            renderCell: (row: any) => {
-              const cell = row?.weekData ? row.weekData[w.weekNum] : undefined;
-              const st: AttendStatus = cell?.status || 'unmarked';
-              const code = EXPORT_ATTEND_STATUS_CODE[st] || '-';
-              const styleClass = EXPORT_ATTEND_STATUS_STYLE[st] || 'text-slate-500';
-              return (
-                <span className={`font-mono text-sm whitespace-nowrap ${styleClass}`}>{code}</span>
-              );
-            },
-            exportValue: (row: AttendanceExportRow) => weekStatusValue(row, w.weekNum),
-          };
-        }),
-        {
-          id: 'absence',
-          label: '결석',
-          renderCell: (row) => (
-            <span className="font-mono text-sm whitespace-nowrap">{row?.absenceCount ?? 0}</span>
-          ),
-          exportValue: (row) => countValue(row, 'absenceCount'),
-        },
-        {
-          id: 'unexcusedAbsence',
-          label: '무단결석',
-          renderCell: (row) => (
-            <span className="font-mono text-sm whitespace-nowrap">
-              {row?.unexcusedAbsenceCount ?? 0}
-            </span>
-          ),
-          exportValue: (row) => countValue(row, 'unexcusedAbsenceCount'),
-        },
-        {
-          id: 'lateEarlyLeave',
-          label: '지각조퇴',
-          renderCell: (row) => (
-            <span className="font-mono text-sm whitespace-nowrap">
-              {row?.lateEarlyLeaveCount ?? 0}
-            </span>
-          ),
-          exportValue: (row) => countValue(row, 'lateEarlyLeaveCount'),
-        },
-        {
-          id: 'remote',
-          label: '비대면 횟수',
-          renderCell: (row) => (
-            <span className="font-mono text-sm whitespace-nowrap">{row?.remoteCount ?? 0}</span>
-          ),
-          exportValue: (row) => countValue(row, 'remoteCount'),
-        },
-        {
-          id: 'concurrent',
-          label: '병행 여부',
-          renderCell: (row) => (
-            <span
-              className={`text-sm font-semibold whitespace-nowrap ${
-                row?.isConcurrent ? 'text-indigo-700' : 'text-slate-500'
-              }`}
-            >
-              {row?.isConcurrent ? '병행' : '비병행'}
-            </span>
-          ),
-          exportValue: concurrentValue,
-        },
-        {
-          id: 'parallelScore',
-          label: '병행 점수',
-          renderCell: (row) => (
-            <span className="font-mono text-sm whitespace-nowrap">
-              {row?.isConcurrent ? (row.parallelScore ?? '-') : '-'}
-            </span>
-          ),
-          exportValue: parallelScoreValue,
-        },
-        {
-          id: 'totalScore',
-          label: '총점',
-          renderCell: (row) => <ScoreValue score={row?.totalScore} />,
-          exportValue: (row) => countValue(row, 'totalScore'),
-        },
-      ];
-      return {
-        defaultModalCols: cols,
-        previewRows: filteredMatrixRows || [],
-        defaultExportFilename: `BOAZ_ADV_출결통합집계_${periodLabel}.csv`,
-      };
-    } else {
-      const trackNameClean = (selectedTeam?.name || getTrackLabel('ANALYSIS', viewCohort)).replace(
-        /[^\w가-힣]/g,
-        '_',
-      );
-      const cols: ModalColItem[] = [
-        {
-          id: 'term',
-          label: '기수',
-          renderCell: (row) => (
-            <span className="font-mono text-[#4b4d52] text-sm px-3 whitespace-nowrap">
-              {row?.term ?? 28}기
-            </span>
-          ),
-          exportValue: termValue,
-        },
-        {
-          id: 'track',
-          label: '부문',
-          renderCell: (row) => (
-            <span className="px-3 text-sm font-normal whitespace-nowrap text-[#4b4d52]">
-              {trackNameOf(row?.track, row?.term) || '-'}
-            </span>
-          ),
-          exportValue: (row) => trackValue(trackNameOf(row?.track, row?.term), BLANK_CELL),
-        },
-        {
-          id: 'name',
-          label: '이름',
+        name: {
           renderCell: (row) => (
             <span className="font-semibold text-slate-900 text-sm px-4 whitespace-nowrap">
               {row?.name ?? ''}
@@ -2934,107 +2366,131 @@ export function InternalCategoryAttendancePage({
           ),
           exportValue: nameValue,
         },
-        ...displayedMatrixWeeks.map((w) => {
-          const rawDate = (savedWeekDateMapping[w.weekNum] || '')?.trim();
-          const hasDate = Boolean(rawDate && rawDate !== '-');
-          return {
-            id: `w_${w.weekNum}`,
-            label: hasDate ? rawDate : w.label,
-            renderCell: (row: any) => {
-              const cell = row?.weekData ? row.weekData[w.weekNum] : undefined;
-              const st: AttendStatus = cell?.status || 'unmarked';
-              const code = EXPORT_ATTEND_STATUS_CODE[st] || '-';
-              const styleClass = EXPORT_ATTEND_STATUS_STYLE[st] || 'text-slate-500';
-              return (
-                <span className={`font-mono text-sm whitespace-nowrap ${styleClass}`}>{code}</span>
-              );
-            },
-            exportValue: (row: AttendanceExportRow) => weekStatusValue(row, w.weekNum),
-          };
-        }),
-        {
-          id: 'absence',
-          label: '결석',
+        type: { renderCell: (row) => row.studyTypeLabel, exportValue: studyTypeValue },
+        attended: {
           renderCell: (row) => (
-            <span className="font-mono text-sm whitespace-nowrap">{row?.absenceCount ?? 0}</span>
-          ),
-          exportValue: (row) => countValue(row, 'absenceCount'),
-        },
-        {
-          id: 'unexcusedAbsence',
-          label: '무단결석',
-          renderCell: (row) => (
-            <span className="font-mono text-sm whitespace-nowrap">
-              {row?.unexcusedAbsenceCount ?? 0}
+            <span className={`font-mono text-sm ${TEXT_BODY} font-normal whitespace-nowrap`}>
+              {row.attendedCount === null ? '-' : `${row.attendedCount}회`}
             </span>
           ),
-          exportValue: (row) => countValue(row, 'unexcusedAbsenceCount'),
+          exportValue: attendedCountValue,
         },
-        {
-          id: 'lateEarlyLeave',
-          label: '지각조퇴',
-          renderCell: (row) => (
-            <span className="font-mono text-sm whitespace-nowrap">
-              {row?.lateEarlyLeaveCount ?? 0}
-            </span>
-          ),
-          exportValue: (row) => countValue(row, 'lateEarlyLeaveCount'),
+        leader: {
+          renderCell: (row) => {
+            const isLeader = isLeaderRow(row);
+            return (
+              <span
+                className={`text-sm font-semibold font-mono whitespace-nowrap ${isLeader ? 'text-slate-900' : 'text-slate-500 font-normal'}`}
+              >
+                {isLeader ? '1' : '-'}
+              </span>
+            );
+          },
+          exportValue: (row) => leaderValue(isLeaderRow(row)),
         },
-        ...(category === 'SESSION'
-          ? [
-              {
-                id: 'concurrent',
-                label: '병행 여부',
-                renderCell: (row: { isConcurrent?: boolean }) => (
-                  <span
-                    className={`text-xs font-bold whitespace-nowrap ${
-                      row?.isConcurrent ? 'text-indigo-700' : 'text-slate-500'
-                    }`}
-                  >
-                    {row?.isConcurrent ? '병행' : '비병행'}
-                  </span>
-                ),
-                exportValue: concurrentValue,
-              },
-              {
-                id: 'parallelScore',
-                label: '병행 점수',
-                renderCell: (row: AttendanceExportRow) => (
-                  <span className="font-mono text-sm whitespace-nowrap">
-                    {row?.isConcurrent ? (row.parallelScore ?? '-') : '-'}
-                  </span>
-                ),
-                exportValue: parallelScoreValue,
-              },
-            ]
-          : []),
-        {
-          id: 'totalScore',
-          label: '총점',
-          renderCell: (row) => <ScoreValue score={row?.totalScore} />,
-          exportValue: (row) => countValue(row, 'totalScore'),
+        total: {
+          renderCell: (row) =>
+            row.totalScore !== null && !row.hasAllStudyRounds ? null : (
+              <ScoreValue score={row.totalScore} />
+            ),
+          exportValue: studyScoreValue,
         },
-      ];
+      };
       return {
-        defaultModalCols: cols,
-        previewRows: filteredMatrixRows || [],
-        defaultExportFilename: `BOAZ_BASE_${trackNameClean}_출결집계_${periodLabel}.csv`,
+        defaultModalCols: withCells(
+          studyCsvColumns(displayedMatrixWeeks, isMentoringStudy, savedWeekDateMapping),
+          cells,
+        ),
+        previewRows: displayedStudyTeamRows,
+        defaultExportFilename: `BOAZ_스터디_${teamNameClean}_출결_${periodLabel}.csv`,
       };
     }
+
+    const countCells = (
+      key: 'absenceCount' | 'unexcusedAbsenceCount' | 'lateEarlyLeaveCount' | 'remoteCount',
+    ): CsvCells => ({
+      renderCell: (row) => (
+        <span className="font-mono text-sm whitespace-nowrap">{row?.[key] ?? 0}</span>
+      ),
+      exportValue: (row) => countValue(row, key),
+    });
+    // 미리보기 창은 ADV만 연다. BASE는 바로 내려받아 renderCell을 쓰지 않는다.
+    const cells: Record<MatrixCsvKind, CsvCells> = {
+      term: {
+        renderCell: (row) => (
+          <span className={`font-mono ${TEXT_BODY} text-sm px-2 whitespace-nowrap`}>
+            {row?.term ?? 28}기
+          </span>
+        ),
+        exportValue: termValue,
+      },
+      track: {
+        renderCell: (row) => (
+          <span className={`${TEXT_BODY} text-sm px-2.5 whitespace-nowrap`}>
+            {trackNameOf(row?.track, row?.term)}
+          </span>
+        ),
+        exportValue: (row) =>
+          trackValue(
+            trackNameOf(row?.track, row?.term),
+            category === 'SESSION' ? BLANK_CELL : undefined,
+          ),
+      },
+      name: {
+        renderCell: (row) => (
+          <span className="font-semibold text-slate-900 text-sm px-3 whitespace-nowrap">
+            {row?.name ?? ''}
+          </span>
+        ),
+        exportValue: nameValue,
+      },
+      absence: countCells('absenceCount'),
+      unexcusedAbsence: countCells('unexcusedAbsenceCount'),
+      late: countCells('lateEarlyLeaveCount'),
+      remote: countCells('remoteCount'),
+      concurrent: {
+        renderCell: (row) => (
+          <span
+            className={`text-sm font-semibold whitespace-nowrap ${
+              row?.isConcurrent ? 'text-indigo-700' : 'text-slate-500'
+            }`}
+          >
+            {row?.isConcurrent ? '병행' : '비병행'}
+          </span>
+        ),
+        exportValue: concurrentValue,
+      },
+      total: {
+        renderCell: (row) => <ScoreValue score={row?.totalScore} />,
+        exportValue: (row) => countValue(row, 'totalScore'),
+      },
+    };
+    const trackNameClean = (selectedTeam?.name || getTrackLabel('ANALYSIS', viewCohort)).replace(
+      /[^\w가-힣]/g,
+      '_',
+    );
+    return {
+      defaultModalCols: withCells(
+        matrixCsvColumns(displayedMatrixWeeks, category === 'ADV', savedWeekDateMapping),
+        cells,
+      ),
+      previewRows: filteredMatrixRows,
+      defaultExportFilename:
+        category === 'ADV'
+          ? `BOAZ_ADV_출결통합집계_${periodLabel}.csv`
+          : `BOAZ_BASE_${trackNameClean}_출결집계_${periodLabel}.csv`,
+    };
   }, [
     category,
-    isAllSelected,
     displayedMatrixWeeks,
+    isMentoringStudy,
     savedWeekDateMapping,
     displayedStudyTeamRows,
-    selectedWeek,
     apiScoreOf,
-    isMentoringStudy,
     filteredMatrixRows,
     selectedTeam,
     termPeriod,
     viewCohort,
-    config.teams,
   ]);
 
   const activeModalCols = useMemo(() => {
@@ -3042,11 +2498,10 @@ export function InternalCategoryAttendancePage({
       return defaultModalCols;
     }
     const map = new Map(defaultModalCols.map((c) => [c.id, c]));
-    const concurrentColumn = map.get('concurrent');
-    map.delete('concurrent');
+    const concurrentColumn = defaultModalCols.find((c) => c.kind === 'concurrent');
+    if (concurrentColumn) map.delete(concurrentColumn.id);
     const ordered: ModalColItem[] = [];
     customColOrder.forEach((id) => {
-      if (id === 'concurrent') return;
       const item = map.get(id);
       if (item) {
         ordered.push(item);
@@ -3082,13 +2537,17 @@ export function InternalCategoryAttendancePage({
     if (selectedTeamId === teamId) {
       setSelectedTeamId('ALL');
       setIsPeekOpen(false);
+      // 다시 열 때 들어오는 움직임을 보이게 한다.
+      setEnteredPeekKey(null);
     }
     return true;
   };
 
   const [openStudyMenuId, setOpenStudyMenuId] = useState<string | null>(null);
   const studyMenuHoverTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** 마우스를 올려서 연 메뉴면 true. 클릭·키보드로 연 메뉴는 고정이라 마우스가 떠나도 닫지 않는다. */
   const isStudyMenuHoverOpenRef = useRef(false);
+  const isStudyMenuPinned = () => openStudyMenuId !== null && !isStudyMenuHoverOpenRef.current;
   useEffect(() => () => clearTimeout(studyMenuHoverTimerRef.current), []);
   const isInStudyMenu = (target: EventTarget | null) =>
     target instanceof Element && target.closest('[data-study-menu]') !== null;
@@ -3104,8 +2563,13 @@ export function InternalCategoryAttendancePage({
     );
   };
   useEffect(() => {
-    if (openStudyMenuId === null) return;
-    const closeOnScroll = () => setOpenStudyMenuId(null);
+    if (openStudyMenuId === null) {
+      isStudyMenuHoverOpenRef.current = false;
+      return;
+    }
+    const closeOnScroll = () => {
+      if (isStudyMenuHoverOpenRef.current) setOpenStudyMenuId(null);
+    };
     window.addEventListener('scroll', closeOnScroll, true);
     return () => window.removeEventListener('scroll', closeOnScroll, true);
   }, [openStudyMenuId]);
@@ -3123,14 +2587,19 @@ export function InternalCategoryAttendancePage({
             aria-label={`${team.name} ${category === 'STUDY' ? '스터디' : '팀'} 관리`}
             data-study-menu-trigger={team.id}
             onClick={(event) => {
-              clearTimeout(studyMenuHoverTimerRef.current);
-              isStudyMenuHoverOpenRef.current = false;
+              // 마우스를 올려 열린 메뉴를 누르면 닫지 않고 고정하고, 고정된 메뉴를 누르면 닫는다. 그래서 Radix의 여닫기는 막는다.
+              event.preventDefault();
               event.stopPropagation();
+              clearTimeout(studyMenuHoverTimerRef.current);
+              const isClosing = isStudyMenuPinned() && openStudyMenuId === team.id;
+              isStudyMenuHoverOpenRef.current = false;
               positionStudyMenu(event.currentTarget);
+              setOpenStudyMenuId(isClosing ? null : team.id);
             }}
             onMouseEnter={(event) => {
               const trigger = event.currentTarget;
               clearTimeout(studyMenuHoverTimerRef.current);
+              if (isStudyMenuPinned()) return;
               studyMenuHoverTimerRef.current = setTimeout(() => {
                 isStudyMenuHoverOpenRef.current = true;
                 positionStudyMenu(trigger);
@@ -3139,8 +2608,10 @@ export function InternalCategoryAttendancePage({
             }}
             onMouseLeave={(event) => {
               clearTimeout(studyMenuHoverTimerRef.current);
-              // 메뉴로 옮겨 가는 중이 아니면 바로 닫는다.
-              if (!isInStudyMenu(event.relatedTarget)) setOpenStudyMenuId(null);
+              // 마우스를 올려 연 메뉴는 메뉴로 옮겨 가는 중이 아니면 바로 닫는다.
+              if (isStudyMenuHoverOpenRef.current && !isInStudyMenu(event.relatedTarget)) {
+                setOpenStudyMenuId(null);
+              }
             }}
             className="shrink-0 cursor-pointer rounded-sm p-1.5 text-slate-500 transition-colors hover:bg-slate-300/30 hover:text-slate-700 focus-visible:bg-slate-300/30 data-[state=open]:bg-slate-200/70 data-[state=open]:text-slate-900"
           >
@@ -3156,11 +2627,14 @@ export function InternalCategoryAttendancePage({
             collisionPadding={STUDY_MENU_EDGE_PADDING}
             style={{ width: STUDY_MENU_WIDTH }}
             data-study-menu=""
+            // 고정한 채 목록을 넘겨 ⋯ 버튼이 가려지면 메뉴도 숨긴다.
+            hideWhenDetached
             // 마우스를 올려 연 메뉴는 포커스를 가져가지 않는다. 키보드로 열면 지금처럼 메뉴로 들어간다.
             onOpenAutoFocus={(event) => {
               if (isStudyMenuHoverOpenRef.current) event.preventDefault();
             }}
             onMouseLeave={(event) => {
+              if (!isStudyMenuHoverOpenRef.current) return;
               const next = event.relatedTarget;
               const isBackToTrigger =
                 next instanceof Node && Boolean(studyMenuTriggerOf(team.id)?.contains(next));
@@ -3183,7 +2657,7 @@ export function InternalCategoryAttendancePage({
                 <button
                   type="button"
                   onClick={() => void confirmAndDeleteTeam(team.id)}
-                  className="block w-full cursor-pointer rounded-sm px-3 py-2 text-left text-xs text-red-600 hover:bg-red-50"
+                  className={`block w-full cursor-pointer rounded-sm px-3 py-2 text-left text-xs ${MENU_DANGER}`}
                 >
                   팀 삭제
                 </button>
@@ -3345,21 +2819,449 @@ export function InternalCategoryAttendancePage({
     </Tooltip>
   );
 
+  /** 스터디 팀 하나의 전체 회차 화면. */
+  const isStudyAllRounds = category === 'STUDY' && !isAllSelected && selectedWeek === 0;
+  /** 표 위 설명 줄의 기간. 스터디는 실제 회차 범위를 적는다. */
+  const rosterScopeLabel =
+    category === 'STUDY'
+      ? `${scorePeriod} 전체${roundRangeLabel(roundColumns.map((column) => column.weekNum))}`
+      : selectedWeek !== 0
+        ? `${scorePeriod} ${selectedWeek}주차`
+        : usesOneToEightWeeks
+          ? '방학 전체 (1~8주차)'
+          : '학기 전체 (9~16주차)';
+
+  const editStatusOptions = category === 'ADV' ? ADV_STATUS_OPTIONS : BASE_STATUS_OPTIONS;
+
+  // 본문 칸. 열 종류마다 하나씩 두어, 열을 더하고 칸을 빠뜨리면 타입 검사에서 걸린다.
+  type MatrixRow = (typeof filteredMatrixRows)[number];
+  const matrixCells: Record<MatrixColumnKind, (row: MatrixRow, index: number) => ReactNode> = {
+    index: (_row, index) => (
+      <td className={`relative px-1 py-4 text-center font-normal ${TEXT_BODY} text-sm`}>
+        <div className="h-5 flex items-center justify-center">{index + 1}</div>
+      </td>
+    ),
+    term: (row) => (
+      <td className={NARROW_BODY_CELL}>
+        <div className="h-5 flex items-center justify-center">{row.term}기</div>
+      </td>
+    ),
+    track: (row) => (
+      <td className={`${NARROW_BODY_CELL} font-sans`}>
+        <div className="h-5 flex items-center justify-center font-normal">
+          {trackNameOf(row.track, row.term)}
+        </div>
+      </td>
+    ),
+    name: (row) => (
+      <td className={NAME_CELL}>
+        <FadeOverflowText text={row.name} />
+      </td>
+    ),
+    absence: (row) => (
+      <td className={`${NUMBER_CELL} ${COUNT_BG.absence}`}>
+        <div className="h-5 flex items-center justify-center">
+          <CountValue count={row.absenceCount} />
+        </div>
+      </td>
+    ),
+    unexcusedAbsence: (row) => (
+      <td className={`${NUMBER_CELL} ${COUNT_BG.unexcusedAbsence}`}>
+        <div className="h-5 flex items-center justify-center">
+          <CountValue count={row.unexcusedAbsenceCount} />
+        </div>
+      </td>
+    ),
+    late: (row) => (
+      <td className={`${NUMBER_CELL} ${COUNT_BG.late}`}>
+        <div className="h-5 flex items-center justify-center">
+          <CountValue count={row.lateEarlyLeaveCount} />
+        </div>
+      </td>
+    ),
+    remote: (row) => (
+      <td className={`${NUMBER_CELL} ${COUNT_BG.remote}`}>
+        <div className="h-5 flex items-center justify-center">
+          <CountValue count={row.remoteCount} />
+        </div>
+      </td>
+    ),
+    concurrent: (row) => (
+      <td className={`${BODY_CELL} font-sans ${COUNT_BG.concurrent}`}>
+        <div className="flex h-5 items-center justify-center">
+          <span
+            className={`text-sm font-semibold ${
+              row.isConcurrent ? 'text-indigo-700' : 'text-slate-500'
+            }`}
+          >
+            {row.isConcurrent ? '병행' : '비병행'}
+          </span>
+        </div>
+      </td>
+    ),
+    total: (row) => (
+      <td className={`${NUMBER_CELL} ${TOTAL_BG}`}>
+        <div className="h-5 flex items-center justify-center">
+          <ScoreValue score={row.totalScore} unit="점" />
+        </div>
+      </td>
+    ),
+  };
+  const matrixWeekCell = (row: MatrixRow, week: WeekTableColumn) => {
+    const cell = row.weekData[week.weekNum];
+    const st = cell?.status || 'unmarked';
+    const statusLabel = ATTEND_STATUS_LABEL[st] || ATTEND_STATUS_LABEL.unmarked;
+    const rawDate = savedWeekDateMapping[week.weekNum]?.trim();
+    const hasDate = Boolean(rawDate && rawDate !== '-');
+
+    return (
+      <td
+        className={`${STATUS_CELL} transition-colors ${isTableEditMode ? 'bg-slate-100/50' : ''}`}
+      >
+        <div className="h-8 flex items-center justify-center w-full">
+          {isTableEditMode ? (
+            // 행사 출결의 기수 드롭다운과 같은 모양의 선택 드롭다운
+            <div className="w-[76px]">
+              <SelectDropdown
+                ariaLabel={`${row.name} ${week.label} 출결`}
+                value={st}
+                options={editStatusOptions}
+                onChange={(next) => {
+                  if (confirmStatusEdit(`${row.name} ${week.label}`, st, next)) {
+                    handleStatusChange(row.id, next, week.weekNum);
+                  }
+                }}
+                buttonClassName="h-[30px] w-full text-left"
+              />
+            </div>
+          ) : (
+            <div className="relative w-[66px] h-[30px] flex items-center justify-center">
+              <span
+                title={`${row.name} - ${week.label}${hasDate ? ` (${rawDate})` : ''}: ${statusLabel}${cell?.memo ? `\n비고: ${cell.memo}` : ''}`}
+                className={`text-sm whitespace-nowrap select-none ${ATTEND_STATUS_TEXT[st] || ATTEND_STATUS_TEXT.unmarked}`}
+              >
+                {statusLabel}
+              </span>
+            </div>
+          )}
+        </div>
+      </td>
+    );
+  };
+
+  type StudyTeamRow = (typeof displayedStudyTeamRows)[number];
+  /** 멘멘 스터디는 한 사람의 멘멘·친바 두 줄을 합친 칸으로 그린다. 둘째 줄에서는 그 칸을 그리지 않는다. */
+  const studyMergedCell = (row: StudyTeamRow, className: string, children: ReactNode) =>
+    row.studyTypeIndex === 0 && (
+      <td
+        rowSpan={isMentoringStudy ? 2 : 1}
+        className={`${className} bg-white ${isMentoringStudy ? 'border-b border-b-slate-200' : ''}`}
+      >
+        {children}
+      </td>
+    );
+  const studyTeamCells: Record<
+    StudyTeamColumnKind,
+    (row: StudyTeamRow, index: number) => ReactNode
+  > = {
+    index: (row, index) =>
+      studyMergedCell(
+        row,
+        `relative px-1 py-4 text-center font-normal ${TEXT_BODY} text-sm`,
+        <div className="h-5 flex items-center justify-center">
+          {isMentoringStudy ? Math.floor(index / 2) + 1 : index + 1}
+        </div>,
+      ),
+    term: (row) =>
+      studyMergedCell(
+        row,
+        NARROW_BODY_CELL,
+        <div className="h-5 flex items-center justify-center">{row.term}기</div>,
+      ),
+    name: (row) => studyMergedCell(row, NAME_CELL, <FadeOverflowText text={row.name} />),
+    type: (row) => <td className={`${BODY_CELL} font-sans`}>{row.studyTypeLabel}</td>,
+    reason: (row) => (
+      <td
+        className={`px-3 py-4 text-sm font-sans font-normal ${TEXT_BODY} whitespace-pre-wrap break-words`}
+      >
+        {row.weekData[selectedWeek]?.memo || (
+          <span className="block text-center text-slate-200">-</span>
+        )}
+      </td>
+    ),
+    attended: (row) => (
+      <td className={`${BODY_CELL} font-sans`}>
+        <div className="h-5 flex items-center justify-center font-mono">
+          <CountValue count={row.attendedCount} unit="회" />
+        </div>
+      </td>
+    ),
+    leader: (row) =>
+      studyMergedCell(
+        row,
+        `${BODY_CELL} border-l border-slate-200 font-sans`,
+        <div className="h-5 flex items-center justify-center font-mono">
+          {apiScoreOf(row.teamId, row.id.split(':')[0], row.studyTypeLabel ?? undefined)
+            ?.isLeader ? (
+            <span className="text-sm font-semibold text-slate-900">O</span>
+          ) : (
+            <span className="text-slate-500">-</span>
+          )}
+        </div>,
+      ),
+    total: (row) => (
+      <td className={`${NUMBER_CELL} border-l border-slate-200 ${TOTAL_BG}`}>
+        <div className="h-5 flex items-center justify-center">
+          {(row.totalScore === null || row.hasAllStudyRounds) && (
+            <ScoreValue score={row.totalScore} unit="점" />
+          )}
+        </div>
+      </td>
+    ),
+  };
+  const studyRoundCell = (row: StudyTeamRow, week: WeekTableColumn) => {
+    const cell = row.weekData[week.weekNum];
+    const st = cell?.status || 'unmarked';
+    const statusLabel = ATTEND_STATUS_LABEL[st];
+    const rawDate = savedWeekDateMapping[week.weekNum]?.trim();
+    const hasDate = Boolean(rawDate && rawDate !== '-');
+    const canEditRound = studySheet?.rounds.find(
+      (round) => round.round_no === week.weekNum,
+    )?.can_direct_edit;
+    // 수정할 때는 판정 결과가 아니라 저장된 기록을 보인다. 기록이 없으면 미기록.
+    const editValue = studyEditValueOf(studyCellOf(row, week.weekNum)?.record?.status);
+    const submittedItem = pendingItemOf(row, week.weekNum);
+
+    return (
+      <td className={STATUS_CELL}>
+        <div className="h-[34px] flex items-center justify-center w-full">
+          {selectedWeek !== 0 && isTableEditMode && canWriteStudy ? (
+            <StatusSegment
+              ariaLabel={`${row.name} ${row.studyTypeLabel ?? ''} ${week.label} 출결`}
+              value={editValue}
+              options={STUDY_STATUS_OPTIONS}
+              styles={ATTEND_STATUS_STYLES}
+              disabled={!canEditRound || isSavingStudyCell || isStudyReloadFailed}
+              onChange={(next) => requestStudyStatus(row, week, editValue, next)}
+            />
+          ) : submittedItem ? (
+            // 승인 전 제출 값은 흐리게 보이고, 기존 공식 기록이 다르면 아래에 적는다.
+            <div
+              title={`${row.name} - ${week.label}: 제출 ${SUBMITTED_STATUS_LABEL[submittedItem.status]}(승인 전)`}
+              className="flex flex-col items-center leading-tight"
+            >
+              <span
+                className={`text-sm whitespace-nowrap select-none ${
+                  submittedItem.status === 'ABSENT_STUDY' ? 'text-rose-400' : 'text-slate-400'
+                }`}
+              >
+                {SUBMITTED_STATUS_LABEL[submittedItem.status]}
+              </span>
+              {submittedItem.existing_record &&
+                submittedItem.existing_record.status !== submittedItem.status && (
+                  <span className="text-[10px] text-slate-500">
+                    기존 {SUBMITTED_STATUS_LABEL[submittedItem.existing_record.status]}
+                  </span>
+                )}
+            </div>
+          ) : (
+            <div className="relative w-[66px] h-[30px] flex items-center justify-center">
+              <span
+                title={`${row.name} - ${week.label}${hasDate ? ` (${rawDate})` : ''}: ${statusLabel}${cell?.memo ? `\n사유: ${cell.memo}` : ''}`}
+                className={`text-sm whitespace-nowrap select-none ${ATTEND_STATUS_TEXT[st]}`}
+              >
+                {statusLabel}
+              </span>
+            </div>
+          )}
+        </div>
+      </td>
+    );
+  };
+
+  const rosterCells: Record<WeekRosterColumnKind, (att: InternalAttendee) => ReactNode> = {
+    name: (att) => (
+      <td className={NAME_CELL}>
+        <FadeOverflowText text={att.name} />
+      </td>
+    ),
+    term: (att) => <td className={`${BODY_CELL} whitespace-nowrap`}>{att.term}기</td>,
+    track: (att) => (
+      <td className={`${BODY_CELL} font-sans whitespace-nowrap`}>
+        {trackNameOf(att.track, att.term) || '-'}
+      </td>
+    ),
+    status: (att) =>
+      isBaseWeekSelectable(att.weekNum, att.teamId) && !isTableEditMode ? (
+        <td className="relative px-2 py-1.5 text-center">
+          <div className="flex items-center justify-center w-full px-1">
+            <StatusSegment
+              ariaLabel="출결 상태"
+              value={att.status}
+              options={BASE_STATUS_OPTIONS}
+              styles={ATTEND_STATUS_STYLES}
+              onChange={(next) => handleStatusChange(att.originalId || att.id, next, att.weekNum)}
+            />
+          </div>
+        </td>
+      ) : isTableEditMode ? (
+        <td className="relative px-2 py-1.5 text-center whitespace-nowrap bg-slate-100/50">
+          <div className="flex items-center justify-center w-full">
+            {/* 행사 출결의 기수 드롭다운과 같은 모양의 선택 드롭다운 */}
+            <div className="w-[76px]">
+              <SelectDropdown
+                ariaLabel={`${att.name} 출결`}
+                value={att.status || 'unmarked'}
+                options={editStatusOptions}
+                onChange={(next) => {
+                  const weekLabel =
+                    weekList.find((week) => week.weekNum === att.weekNum)?.label ?? '';
+                  if (
+                    confirmStatusEdit(
+                      `${att.name} ${weekLabel}`.trim(),
+                      att.status || 'unmarked',
+                      next,
+                    )
+                  ) {
+                    handleStatusChange(att.originalId || att.id, next, att.weekNum);
+                  }
+                }}
+                buttonClassName="h-[30px] w-full text-left"
+              />
+            </div>
+          </div>
+        </td>
+      ) : (
+        <td className="relative px-2 py-1.5 text-center whitespace-nowrap">
+          <div className="flex items-center justify-center w-full">
+            <div className="relative w-[70px] h-[30px] flex items-center justify-center">
+              <span
+                className={`text-sm font-sans ${ATTEND_STATUS_TEXT[att.status] || ATTEND_STATUS_TEXT.unmarked}`}
+              >
+                {att.status === 'unmarked'
+                  ? ATTEND_STATUS_LABEL.unmarked
+                  : ATTEND_STATUS_LABEL[att.status] || att.status}
+              </span>
+            </div>
+          </div>
+        </td>
+      ),
+    memo: (att) =>
+      category !== 'ADV' && isBaseWeekSelectable(att.weekNum, att.teamId) ? (
+        <td className="relative px-3 py-2 text-center">
+          <div className="h-8 flex items-center justify-center">
+            <input
+              type="text"
+              value={att.memo || ''}
+              onChange={(e) =>
+                handleMemoChange(att.originalId || att.id, e.target.value, att.weekNum)
+              }
+              placeholder="—"
+              className="w-full h-8 text-center px-3 text-xs font-sans text-slate-700 placeholder:text-slate-500 placeholder:font-mono rounded-sm bg-white border border-slate-200 hover:border-slate-300 outline-none transition-all shadow-2xs"
+            />
+          </div>
+        </td>
+      ) : (
+        <td className={`relative px-3 py-4 text-center font-normal ${TEXT_BODY} text-sm font-sans`}>
+          <div className="h-5 flex items-center justify-center">
+            {att.memo ? (
+              // 줄어들 수 있어야(min-w-0) 긴 비고의 끝이 흐려진다.
+              <span className="min-w-0">
+                <FadeOverflowText text={att.memo} />
+              </span>
+            ) : (
+              <span className="text-slate-500 font-mono">-</span>
+            )}
+          </div>
+        </td>
+      ),
+    manage: (att) => (
+      <td className="px-2 py-1.5 text-center">
+        {isTableEditMode && (
+          <button
+            onClick={() => handleDeleteAttendee(att.id)}
+            className="p-1 text-slate-400 hover:text-slate-800 rounded hover:bg-slate-100 transition-colors cursor-pointer"
+            title="명단에서 삭제"
+          >
+            <TrashIcon size={12} />
+          </button>
+        )}
+      </td>
+    ),
+  };
+  /** 비고 머리 칸의 이 주차 출결 전체 수정 버튼. */
+  const weekEditButton =
+    !isAllSelected &&
+    !isArchivedView &&
+    weekStatusOf(weeks, selectedWeek) !== 'UPCOMING' &&
+    (() => {
+      const key = submissionKey(viewCohort, selectedTeam.id, selectedWeek);
+      const isSubmitted = isWeekSubmittedInDb(selectedTeam.id, selectedWeek);
+      const usesSubmissionEdit = isSubmittableWeek(selectedWeek) && isSubmitted;
+
+      if (category !== 'ADV' && !usesSubmissionEdit) {
+        return null;
+      }
+
+      const isEditingThisWeek = editingWeekKey === key || isTableEditMode;
+      const completeEdit = () => {
+        if (editingWeekKey === key) {
+          void handleSubmitWeek();
+          return;
+        }
+        setIsTableEditMode(false);
+      };
+      const startEdit = () => {
+        if (usesSubmissionEdit) {
+          setEditingWeekKey(key);
+          return;
+        }
+        setIsTableEditMode(true);
+      };
+
+      return (
+        <button
+          type="button"
+          disabled={isSubmittingWeek}
+          onClick={isEditingThisWeek ? completeEdit : startEdit}
+          className="absolute right-2 top-1/2 z-10 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm border border-slate-200 bg-slate-100 text-slate-500 transition-[background-color,color,transform] duration-150 hover:bg-slate-200 hover:text-slate-800 active:scale-95 disabled:cursor-wait disabled:opacity-60"
+          title={
+            isEditingThisWeek
+              ? usesSubmissionEdit
+                ? '수정 완료 (변경 내용을 다시 제출)'
+                : '수정 완료'
+              : '이 주차 출결 전체 수정'
+          }
+          aria-label={isEditingThisWeek ? '수정 완료' : '출결 전체 수정'}
+        >
+          {isEditingThisWeek ? (
+            <Check size={15} strokeWidth={2} aria-hidden="true" />
+          ) : (
+            <Edit3 size={14} aria-hidden="true" />
+          )}
+        </button>
+      );
+    })();
+
   // 보여줄 출결 기록이 하나도 없으면 표 없이 안내 글자만 보여 준다.
-  const fillAvailableTableHeight =
-    (category === 'STUDY' && selectedWeek === 0) || (category === 'ADV' && isAllSelected);
+  const fillAvailableTableHeight = (category === 'STUDY' && selectedWeek === 0) || isAdvTotalView;
 
   const isTableEmpty =
     category === 'STUDY'
-      ? isAllSelected
-        ? filteredMatrixRows.length === 0
-        : displayedStudyTeamRows.length === 0
+      ? displayedStudyTeamRows.length === 0
       : isMatrixMode
         ? filteredMatrixRows.length === 0
         : filteredAttendees.length === 0;
 
   // 확장하면 머리 줄·버튼 줄을 숨기고 표 패널이 화면 위쪽까지 차지한다.
   const isExpanded = isFullScreen && isPeekOpen;
+  const peekKey = isExpanded ? 'expanded' : 'split';
+  const peekEnterClass =
+    enteredPeekKey === peekKey ? '' : isExpanded ? SPLIT_PANEL_EXPAND : SPLIT_PANEL_ENTER;
+  /** 창 자신의 움직임이 끝났을 때만 기억한다(안쪽 드롭다운 등의 움직임은 무시). */
+  const markPeekEntered = (event: React.AnimationEvent<HTMLElement>) => {
+    if (event.target === event.currentTarget) setEnteredPeekKey(peekKey);
+  };
   const createButton = isArchivedView ? null : category === 'ADV' ? (
     <CreateButton
       label="ADV"
@@ -3380,7 +3282,7 @@ export function InternalCategoryAttendancePage({
     />
   ) : null;
 
-  const weekBar = (
+  const periodTabs = (
     <AttendancePeriodTabs
       unit={category === 'STUDY' ? '회차' : '주차'}
       entries={roundColumns.map((week) => ({
@@ -3394,6 +3296,15 @@ export function InternalCategoryAttendancePage({
       onSelect={handleSelectWeek}
     />
   );
+  // 회차 목록을 처음 읽는 동안은 '전체 회차' 하나만 있는 줄이 보였다 바뀌지 않게 자리만 잡아 둔다.
+  const weekBar =
+    isLoadingStudySheet && !shownStudySheet ? (
+      <div className="invisible" aria-hidden="true" inert>
+        {periodTabs}
+      </div>
+    ) : (
+      periodTabs
+    );
 
   return (
     <div className="flex flex-col flex-1 h-full min-h-0 space-y-3 w-full">
@@ -3434,13 +3345,14 @@ export function InternalCategoryAttendancePage({
       {!isExpanded &&
         (() => {
           // 점수 집계를 볼 때도 주차 막대 자리를 비워 둬, 아래 화면이 위아래로 튀지 않게 한다.
-          const bar = showStudyScore ? (
-            <div className="invisible" aria-hidden="true" inert>
-              {weekBar}
-            </div>
-          ) : (
-            weekBar
-          );
+          const bar =
+            showStudyScore || isAdvTotalView ? (
+              <div className="invisible" aria-hidden="true" inert>
+                {weekBar}
+              </div>
+            ) : (
+              weekBar
+            );
           return createButton ? (
             // 만들기 버튼(BASE·ADV·스터디)은 주차 막대와 같은 줄 오른쪽 끝에 둔다.
             <div className="flex items-center gap-3">
@@ -3664,10 +3576,9 @@ export function InternalCategoryAttendancePage({
           <Activity mode={isPeekOpen && showStudyScore ? 'visible' : 'hidden'}>
             <div
               // 확장·축소 때 key가 바뀌어 다시 그려지며, 확장은 가운데에서 커지고 분할은 오른쪽에서 들어온다.
-              key={isExpanded ? 'expanded' : 'split'}
-              className={`rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 pb-4! flex flex-col gap-4 motion-reduce:animate-none ${
-                isExpanded ? 'animate-in zoom-in-95 fade-in duration-200' : ''
-              } min-w-0 flex-1 h-full overflow-y-auto overscroll-x-none`}
+              key={peekKey}
+              onAnimationEnd={markPeekEntered}
+              className={`rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 pb-4! flex flex-col gap-4 ${peekEnterClass} min-w-0 flex-1 h-full overflow-y-auto overscroll-x-none`}
             >
               <StudyScoreSummary
                 view={studyScoreView}
@@ -3694,10 +3605,9 @@ export function InternalCategoryAttendancePage({
         {isPeekOpen && !showStudyScore && (
           <div
             // 확장·축소 때 key가 바뀌어 다시 그려지며, 확장은 가운데에서 커지고 분할은 오른쪽에서 들어온다.
-            key={isExpanded ? 'expanded' : 'split'}
-            className={`rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-4 animate-in motion-reduce:animate-none ${
-              isExpanded ? 'zoom-in-95 fade-in duration-200' : 'slide-in-from-right duration-150'
-            } min-w-0 flex-1 h-full overflow-y-auto overscroll-x-none ${fillAvailableTableHeight ? 'flex flex-col [&>*]:shrink-0' : ''}`}
+            key={peekKey}
+            onAnimationEnd={markPeekEntered}
+            className={`rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-4 ${peekEnterClass} min-w-0 flex-1 h-full overflow-y-auto overscroll-x-none ${fillAvailableTableHeight ? 'flex flex-col [&>*]:shrink-0' : ''}`}
           >
             {/* Peek Detail Header */}
             <div className="flex items-center justify-between gap-4 pb-3 border-b border-slate-100">
@@ -3760,7 +3670,7 @@ export function InternalCategoryAttendancePage({
                 {studyApproveButton}
               </div>
             )}
-            {isExpanded && weekBar}
+            {isExpanded && !isAdvTotalView && weekBar}
             {studySheetError && (
               <div role="alert" className="px-2 text-sm text-rose-700">
                 {studySheetError}{' '}
@@ -3912,19 +3822,12 @@ export function InternalCategoryAttendancePage({
             })()}
 
             {/* ADV 총점수 집계는 제목 아래에 표를 바로 표시한다. */}
-            {!isTableEmpty && !(category === 'ADV' && isAllSelected) && category !== 'STUDY' && (
+            {!isTableEmpty && !isAdvTotalView && (category !== 'STUDY' || isStudyAllRounds) && (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1.5 pb-1 px-0.5">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h4 className="text-xs font-bold text-slate-900 tracking-tight whitespace-nowrap">
-                      {termPeriod === 'VACATION'
-                        ? selectedWeek === 0
-                          ? '방학 전체 (1~8주차)'
-                          : `방학 ${selectedWeek}주차`
-                        : selectedWeek === 0
-                          ? '학기 전체 (9~16주차)'
-                          : `학기 ${selectedWeek}주차`}{' '}
-                      출결 명단
+                      {rosterScopeLabel} 출결 명단
                       {selectedWeek !== 0 && savedWeekDateMapping[selectedWeek] && (
                         <span className="ml-2 font-normal tabular-nums text-slate-500">
                           {savedWeekDateMapping[selectedWeek]}
@@ -3985,1317 +3888,64 @@ export function InternalCategoryAttendancePage({
                         (isExpanded ? EXPANDED_SAVED_PX - WEEK_BAR_PX : 0)
                   }
                 >
-                  {category === 'STUDY' ? (
-                    isAllSelected ? (
-                      /* ─── 전체 스터디 테이블 ─── */
-                      /* 컬럼: 기수, 부문, 이름, 각 스터디명 컬럼들 (누적 점수 표시), 총점 */
-                      <table
-                        className="w-full text-sm table-fixed border-collapse"
-                        style={{
-                          ...fillStyle,
-                          minWidth: hasResized ? '100%' : `${studyAllTableMinWidth}px`,
-                        }}
-                      >
-                        <thead className="bg-slate-100 select-none">
-                          <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-12">
-                            <th
-                              style={{ width: `${colWidths.study_all_index || 42}px` }}
-                              className="relative text-center px-1 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                            >
-                              <div className="h-5 flex items-center justify-center">#</div>
-                              <ColumnResizeHandle {...resizeHandleProps('study_all_index', '#')} />
-                            </th>
-                            <th
-                              style={{ width: `${colWidths.study_all_term || 55}px` }}
-                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                            >
-                              <div className="h-5 flex items-center justify-center">기수</div>
-                              <ColumnResizeHandle
-                                {...resizeHandleProps('study_all_term', '기수')}
-                              />
-                            </th>
-                            <th
-                              style={{ width: `${colWidths.study_all_track || 65}px` }}
-                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                            >
-                              <div className="h-5 flex items-center justify-center">부문</div>
-                              <ColumnResizeHandle
-                                {...resizeHandleProps('study_all_track', '부문')}
-                              />
-                            </th>
-                            <th
-                              style={{ width: `${colWidths.study_all_name || 80}px` }}
-                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                            >
-                              <div className="h-5 flex items-center justify-center">이름</div>
-                              <ColumnResizeHandle
-                                {...resizeHandleProps('study_all_name', '이름')}
-                              />
-                            </th>
-                            {config.teams.map((team) => {
-                              const colKey = `study_all_col_${team.id}`;
-                              const defaultWidth = 160;
-                              const minWidth = 0;
-                              const effectiveWidth = Math.max(
-                                colWidths[colKey] || defaultWidth,
-                                minWidth,
-                              );
-
-                              return (
-                                <th
-                                  key={team.id}
-                                  style={{ width: `${effectiveWidth}px` }}
-                                  className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                                >
-                                  <div className="h-5 flex flex-col items-center justify-center px-1">
-                                    <FadeOverflowText
-                                      text={team.name}
-                                      className="font-semibold text-sm"
-                                    />
-                                  </div>
-                                  <ColumnResizeHandle {...resizeHandleProps(colKey, team.name)} />
-                                </th>
-                              );
-                            })}
-                            <th
-                              style={{ width: `${colWidths.study_all_score || 70}px` }}
-                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                            >
-                              <div className="h-5 flex items-center justify-center">총점</div>
-                              <ColumnResizeHandle
-                                {...resizeHandleProps('study_all_score', '총점')}
-                              />
-                            </th>
+                  <table
+                    className="w-full text-sm table-fixed border-collapse"
+                    style={resizableTableStyle(tableMinWidth)}
+                  >
+                    <AttendanceTableHead
+                      columns={tableColumns}
+                      resize={tableResize}
+                      isTall={category === 'STUDY' || showsMatrixSummary}
+                      weekDates={savedWeekDateMapping}
+                      memoAction={weekEditButton}
+                    />
+                    {category === 'STUDY' ? (
+                      <tbody className="divide-y divide-slate-200 font-mono">
+                        {displayedStudyTeamRows.map((row, index) => (
+                          <tr
+                            key={row.id}
+                            className={`${ROW_CLASS} ${row.studyTypeIndex === 1 ? '[&>td]:border-b [&>td]:border-b-slate-200' : ''}`}
+                          >
+                            {studyTableColumns.map((column) => (
+                              <Fragment
+                                key={isWeekColumn(column) ? `week-${column.weekNum}` : column.id}
+                              >
+                                {isWeekColumn(column)
+                                  ? studyRoundCell(row, column)
+                                  : studyTeamCells[column.kind](row, index)}
+                              </Fragment>
+                            ))}
                           </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-200 font-mono">
-                          {filteredMatrixRows.map((row, idx) => (
-                            <tr
-                              key={row.id}
-                              className="hover:bg-slate-50/70 transition-colors divide-x divide-slate-200 h-12"
-                            >
-                              <td className="relative px-1 py-4 text-center font-normal text-[#4b4d52] text-sm">
-                                <div className="h-5 flex items-center justify-center">
-                                  {idx + 1}
-                                </div>
-                              </td>
-                              <td className="relative px-1.5 py-4 text-center font-normal text-[#4b4d52] text-sm">
-                                <div className="h-5 flex items-center justify-center">
-                                  {row.term}기
-                                </div>
-                              </td>
-                              <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans">
-                                <div className="h-5 flex items-center justify-center">
-                                  {trackNameOf(row.track, row.term)}
-                                </div>
-                              </td>
-                              <td className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans">
-                                <FadeOverflowText text={row.name} />
-                              </td>
-                              {config.teams.map((team) => {
-                                const isMember = row.teamId === team.id;
-
-                                return (
-                                  <td
-                                    key={team.id}
-                                    className="relative text-center px-1.5 py-1.5 font-mono bg-white"
-                                  >
-                                    <div className="h-8 flex items-center justify-center">
-                                      {isMember ? (
-                                        <ScoreValue score={row.totalScore} unit="점" />
-                                      ) : (
-                                        <span className="text-slate-200 font-mono">-</span>
-                                      )}
-                                    </div>
-                                  </td>
-                                );
-                              })}
-                              <td className="relative text-center px-2 py-4 text-sm font-normal text-[#4b4d52] font-mono bg-slate-50/60">
-                                <div className="h-5 flex items-center justify-center">
-                                  <ScoreValue score={row.totalScore} unit="점" />
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                        ))}
+                      </tbody>
+                    ) : isMatrixMode ? (
+                      <tbody className="divide-y divide-slate-200 font-mono">
+                        {filteredMatrixRows.map((row, index) => (
+                          <tr key={row.id} className={ROW_CLASS}>
+                            {matrixTableColumns.map((column) => (
+                              <Fragment
+                                key={isWeekColumn(column) ? `week-${column.weekNum}` : column.id}
+                              >
+                                {isWeekColumn(column)
+                                  ? matrixWeekCell(row, column)
+                                  : matrixCells[column.kind](row, index)}
+                              </Fragment>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
                     ) : (
-                      /* ─── 각 스터디별 테이블 ─── */
-                      /* 컬럼: 기수, 이름, 1주차~8주차, 참여 횟수, 스터디장, 점수 */
-                      <table
-                        className="w-full text-sm table-fixed border-collapse"
-                        style={
-                          // 개별 회차 표는 사유 열(또는 사유를 끈 뒤의 빈 칸)이 남는 폭을 받으므로 오른쪽 빈 칸 규칙을 쓰지 않는다.
-                          selectedWeek !== 0
-                            ? { minWidth: `${studyTeamTableMinWidth}px` }
-                            : {
-                                ...fillStyle,
-                                minWidth: hasResized ? '100%' : `${studyTeamTableMinWidth}px`,
-                              }
-                        }
-                      >
-                        <thead className="bg-slate-100 select-none">
-                          <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-12">
-                            <th
-                              style={{
-                                width: studyColWidth(
-                                  studyColView,
-                                  colWidths,
-                                  'study_team_index',
-                                  42,
-                                ),
-                              }}
-                              className="relative text-center px-1 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                            >
-                              <div className="h-5 flex items-center justify-center">#</div>
-                              {selectedWeek === 0 && (
-                                <ColumnResizeHandle
-                                  {...resizeHandleProps('study_team_index', '#')}
-                                />
-                              )}
-                            </th>
-                            <th
-                              style={{
-                                width: studyColWidth(
-                                  studyColView,
-                                  colWidths,
-                                  'study_team_term',
-                                  55,
-                                ),
-                              }}
-                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                            >
-                              <div className="h-5 flex items-center justify-center">기수</div>
-                              {selectedWeek === 0 && (
-                                <ColumnResizeHandle
-                                  {...resizeHandleProps('study_team_term', '기수')}
-                                />
-                              )}
-                            </th>
-                            <th
-                              style={{
-                                width: studyColWidth(
-                                  studyColView,
-                                  colWidths,
-                                  'study_team_name',
-                                  80,
-                                ),
-                              }}
-                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                            >
-                              <div className="h-5 flex items-center justify-center">이름</div>
-                              {(selectedWeek === 0 || studyName.isOver) && (
-                                <ColumnResizeHandle
-                                  {...resizeHandleProps(
-                                    selectedWeek === 0 ? 'study_team_name' : 'study_round_name',
-                                    '이름',
-                                  )}
-                                />
-                              )}
-                            </th>
-                            {isMentoringStudy && (
-                              <th
-                                style={{
-                                  width: studyColWidth(
-                                    studyColView,
-                                    colWidths,
-                                    'study_team_type',
-                                    72,
-                                  ),
-                                }}
-                                className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                              >
-                                <div className="h-5 flex items-center justify-center">유형</div>
-                                {selectedWeek === 0 && (
-                                  <ColumnResizeHandle
-                                    {...resizeHandleProps('study_team_type', '유형')}
-                                  />
-                                )}
-                              </th>
-                            )}
-                            {displayedMatrixWeeks.map((w) => {
-                              const rawDate = savedWeekDateMapping[w.weekNum]?.trim();
-                              const hasDate = Boolean(rawDate && rawDate !== '-');
-                              return (
-                                <th
-                                  key={w.id}
-                                  style={{
-                                    width:
-                                      selectedWeek === 0
-                                        ? STUDY_ROUND_WIDTH
-                                        : STUDY_SINGLE_ROUND_WIDTH,
-                                  }}
-                                  className="relative text-center px-1.5 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                                >
-                                  <div className="h-9 flex flex-col items-center justify-center">
-                                    {hasDate ? (
-                                      <>
-                                        <div className="font-semibold text-slate-900 text-sm leading-none">
-                                          {w.label}
-                                        </div>
-                                        <div className="font-mono text-xs text-[#73757b] font-normal leading-tight mt-1">
-                                          {rawDate}
-                                        </div>
-                                      </>
-                                    ) : (
-                                      <div className="font-semibold text-[#4b4d52] text-sm leading-none">
-                                        {w.label}
-                                      </div>
-                                    )}
-                                  </div>
-                                </th>
-                              );
-                            })}
-                            {selectedWeek !== 0 ? (
-                              <>
-                                <th
-                                  style={{ width: colWidths.study_team_memo }}
-                                  className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                                >
-                                  <div className="h-5 flex items-center justify-center">사유</div>
-                                  <ColumnResizeHandle
-                                    {...resizeHandleProps('study_team_memo', '사유')}
-                                  />
-                                </th>
-                                {/* 상자에 남는 폭을 받는 빈 칸. 없으면 사유 열이 화면 끝까지 늘어나 끌 수 없다. */}
-                                {colWidths.study_team_memo !== undefined && (
-                                  <th aria-hidden="true" className="bg-slate-100 p-0" />
-                                )}
-                              </>
-                            ) : (
-                              <>
-                                <th
-                                  style={{ width: `${colWidths.study_team_attended || 85}px` }}
-                                  className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                                >
-                                  <div className="h-5 flex items-center justify-center">
-                                    참여 횟수
-                                  </div>
-                                  <ColumnResizeHandle
-                                    {...resizeHandleProps('study_team_attended', '참여 횟수')}
-                                  />
-                                </th>
-                                <th
-                                  style={{ width: `${colWidths.study_team_leader || 85}px` }}
-                                  className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                                >
-                                  <div className="h-5 flex items-center justify-center">
-                                    스터디장
-                                  </div>
-                                  <ColumnResizeHandle
-                                    {...resizeHandleProps('study_team_leader', '스터디장')}
-                                  />
-                                </th>
-                                <th
-                                  style={{ width: `${colWidths.study_team_score || 80}px` }}
-                                  className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                                >
-                                  <div className="h-5 flex items-center justify-center">점수</div>
-                                  <ColumnResizeHandle
-                                    {...resizeHandleProps('study_team_score', '점수')}
-                                  />
-                                </th>{' '}
-                              </>
-                            )}
+                      <tbody className="divide-y divide-slate-200 font-mono">
+                        {filteredAttendees.map((att) => (
+                          <tr key={att.id} className={ROW_CLASS}>
+                            {rosterTableColumns.map((column) => (
+                              <Fragment key={column.id}>{rosterCells[column.kind](att)}</Fragment>
+                            ))}
                           </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-200 font-mono">
-                          {displayedStudyTeamRows.map((row, idx) => {
-                            const isLeader =
-                              apiScoreOf(
-                                row.teamId,
-                                row.id.split(':')[0],
-                                row.studyTypeLabel ?? undefined,
-                              )?.isLeader ?? false;
-                            const effectiveScore = row.totalScore;
-
-                            const isFirstTypeRow = !isMentoringStudy || row.studyTypeIndex === 0;
-                            const isLastTypeRow = isMentoringStudy && row.studyTypeIndex === 1;
-
-                            return (
-                              <tr
-                                key={row.id}
-                                className={`hover:bg-slate-50/70 transition-colors divide-x divide-slate-200 h-12 ${
-                                  isLastTypeRow ? '[&>td]:border-b [&>td]:border-b-slate-200' : ''
-                                }`}
-                              >
-                                {isFirstTypeRow && (
-                                  <>
-                                    <td
-                                      rowSpan={isMentoringStudy ? 2 : 1}
-                                      className={`relative px-1 py-4 text-center font-normal text-[#4b4d52] text-sm bg-white ${
-                                        isMentoringStudy ? 'border-b border-b-slate-200' : ''
-                                      }`}
-                                    >
-                                      <div className="h-5 flex items-center justify-center">
-                                        {isMentoringStudy ? Math.floor(idx / 2) + 1 : idx + 1}
-                                      </div>
-                                    </td>
-                                    <td
-                                      rowSpan={isMentoringStudy ? 2 : 1}
-                                      className={`relative px-1.5 py-4 text-center font-normal text-[#4b4d52] text-sm bg-white ${
-                                        isMentoringStudy ? 'border-b border-b-slate-200' : ''
-                                      }`}
-                                    >
-                                      <div className="h-5 flex items-center justify-center">
-                                        {row.term}기
-                                      </div>
-                                    </td>
-                                    <td
-                                      rowSpan={isMentoringStudy ? 2 : 1}
-                                      className={`relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans bg-white ${
-                                        isMentoringStudy ? 'border-b border-b-slate-200' : ''
-                                      }`}
-                                    >
-                                      <FadeOverflowText text={row.name} />
-                                    </td>
-                                  </>
-                                )}
-                                {isMentoringStudy && (
-                                  <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans">
-                                    {row.studyTypeLabel}
-                                  </td>
-                                )}
-                                {displayedMatrixWeeks.map((w) => {
-                                  const cell = row.weekData[w.weekNum];
-                                  const st = cell?.status || 'unmarked';
-                                  const cfg = ATTEND_STATUS_CFG[st] || ATTEND_STATUS_CFG.unmarked;
-                                  const rawDate = savedWeekDateMapping[w.weekNum]?.trim();
-                                  const hasDate = Boolean(rawDate && rawDate !== '-');
-                                  const canEditRound = studySheet?.rounds.find(
-                                    (round) => round.round_no === w.weekNum,
-                                  )?.can_direct_edit;
-                                  // 수정할 때는 판정 결과가 아니라 저장된 기록을 보인다. 기록이 없으면 미기록.
-                                  const editValue = studyEditValueOf(
-                                    studyCellOf(row, w.weekNum)?.record?.status,
-                                  );
-                                  const submittedItem = pendingItemOf(row, w.weekNum);
-
-                                  return (
-                                    <td
-                                      key={w.id}
-                                      className="relative text-center px-2.5 py-2 font-sans"
-                                    >
-                                      <div className="h-[34px] flex items-center justify-center w-full">
-                                        {selectedWeek !== 0 && isTableEditMode && canWriteStudy ? (
-                                          <StatusSegment
-                                            ariaLabel={`${row.name} ${row.studyTypeLabel ?? ''} ${w.label} 출결`}
-                                            value={editValue}
-                                            options={STUDY_STATUS_OPTIONS}
-                                            styles={ATTEND_STATUS_STYLES}
-                                            disabled={
-                                              !canEditRound ||
-                                              isSavingStudyCell ||
-                                              isStudyReloadFailed
-                                            }
-                                            onChange={(next) =>
-                                              requestStudyStatus(row, w, editValue, next)
-                                            }
-                                          />
-                                        ) : submittedItem ? (
-                                          // 승인 전 제출 값은 흐리게 보이고, 기존 공식 기록이 다르면 아래에 적는다.
-                                          <div
-                                            title={`${row.name} - ${w.label}: 제출 ${SUBMITTED_STATUS_LABEL[submittedItem.status]}(승인 전)`}
-                                            className="flex flex-col items-center leading-tight"
-                                          >
-                                            <span
-                                              className={`text-sm whitespace-nowrap select-none ${
-                                                submittedItem.status === 'ABSENT_STUDY'
-                                                  ? 'text-rose-400'
-                                                  : 'text-slate-400'
-                                              }`}
-                                            >
-                                              {SUBMITTED_STATUS_LABEL[submittedItem.status]}
-                                            </span>
-                                            {submittedItem.existing_record &&
-                                              submittedItem.existing_record.status !==
-                                                submittedItem.status && (
-                                                <span className="text-[10px] text-slate-500">
-                                                  기존{' '}
-                                                  {
-                                                    SUBMITTED_STATUS_LABEL[
-                                                      submittedItem.existing_record.status
-                                                    ]
-                                                  }
-                                                </span>
-                                              )}
-                                          </div>
-                                        ) : (
-                                          <div className="relative w-[66px] h-[30px] flex items-center justify-center">
-                                            <span
-                                              title={`${row.name} - ${w.label}${hasDate ? ` (${rawDate})` : ''}: ${cfg.label}${cell?.memo ? `\n사유: ${cell.memo}` : ''}`}
-                                              className={`text-sm whitespace-nowrap select-none font-normal ${
-                                                st === 'present'
-                                                  ? 'text-[#4b4d52]'
-                                                  : st === 'late' || st === 'earlyLeave'
-                                                    ? 'text-amber-700'
-                                                    : st === 'absent'
-                                                      ? 'text-rose-600'
-                                                      : st === 'excusedAbsent'
-                                                        ? 'text-blue-700'
-                                                        : st === 'remote'
-                                                          ? 'text-indigo-700'
-                                                          : st === 'unexcusedLate'
-                                                            ? 'text-orange-700'
-                                                            : st === 'unexcusedAbsent'
-                                                              ? 'text-red-700'
-                                                              : 'text-slate-500'
-                                              }`}
-                                            >
-                                              {cfg.label}
-                                            </span>
-                                          </div>
-                                        )}
-                                      </div>
-                                    </td>
-                                  );
-                                })}
-                                {selectedWeek !== 0 ? (
-                                  <>
-                                    <td className="px-3 py-4 text-sm font-sans font-normal text-[#4b4d52] whitespace-pre-wrap break-words">
-                                      {row.weekData[selectedWeek]?.memo || (
-                                        <span className="block text-center text-slate-200">-</span>
-                                      )}
-                                    </td>
-                                    {colWidths.study_team_memo !== undefined && (
-                                      <td aria-hidden="true" className="p-0" />
-                                    )}
-                                  </>
-                                ) : (
-                                  <>
-                                    <td className="relative px-2 py-4 text-center text-sm font-sans font-normal text-[#4b4d52]">
-                                      <div className="h-5 flex items-center justify-center font-mono">
-                                        {row.attendedCount === null
-                                          ? '-'
-                                          : `${row.attendedCount}회`}
-                                      </div>
-                                    </td>
-                                    {isFirstTypeRow && (
-                                      <td
-                                        rowSpan={isMentoringStudy ? 2 : 1}
-                                        className={`relative border-l border-slate-200 px-2 py-4 text-sm font-normal text-[#4b4d52] text-center font-sans bg-white ${
-                                          isMentoringStudy ? 'border-b border-b-slate-200' : ''
-                                        }`}
-                                      >
-                                        <div className="h-5 flex items-center justify-center font-mono">
-                                          {isLeader ? (
-                                            <span className="text-xs font-bold text-slate-900">
-                                              O
-                                            </span>
-                                          ) : (
-                                            <span className="text-slate-200">-</span>
-                                          )}
-                                        </div>
-                                      </td>
-                                    )}
-                                    <td className="relative border-l border-slate-200 text-center px-1.5 py-4 text-sm font-normal text-[#4b4d52] font-mono bg-slate-50/60">
-                                      <div className="h-5 flex items-center justify-center">
-                                        {(effectiveScore === null || row.hasAllStudyRounds) && (
-                                          <ScoreValue score={effectiveScore} unit="점" />
-                                        )}
-                                      </div>
-                                    </td>{' '}
-                                  </>
-                                )}
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    )
-                  ) : isMatrixMode ? (
-                    <table
-                      className="w-full text-sm table-fixed border-collapse"
-                      style={{
-                        ...fillStyle,
-                        minWidth: hasResized ? '100%' : `${matrixTableMinWidth}px`,
-                      }}
-                    >
-                      <thead className="bg-slate-100 select-none">
-                        <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-12">
-                          <th
-                            style={{ width: `${colWidths.matrix_index || 42}px` }}
-                            className="relative text-center px-1 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                          >
-                            <div className="h-5 flex items-center justify-center">#</div>
-                            <ColumnResizeHandle {...resizeHandleProps('matrix_index', '#')} />
-                          </th>
-                          <th
-                            style={{ width: `${colWidths.matrix_term || 52}px` }}
-                            className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                          >
-                            <div className="h-5 flex items-center justify-center">기수</div>
-                            <ColumnResizeHandle {...resizeHandleProps('matrix_term', '기수')} />
-                          </th>
-                          {shouldShowConcurrentColumn(category) && (
-                            <th
-                              style={{ width: `${colWidths.matrix_track || 72}px` }}
-                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                            >
-                              <div className="h-5 flex items-center justify-center">부문</div>
-                              <ColumnResizeHandle {...resizeHandleProps('matrix_track', '부문')} />
-                            </th>
-                          )}
-                          <th
-                            style={{ width: `${colWidths.matrix_name || 80}px` }}
-                            className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                          >
-                            <div className="h-5 flex items-center justify-center">이름</div>
-                            <ColumnResizeHandle {...resizeHandleProps('matrix_name', '이름')} />
-                          </th>
-                          {category !== 'SESSION' && shouldShowMatrixTrack(category, 'ALL') && (
-                            <th
-                              style={{ width: `${colWidths.matrix_track || 72}px` }}
-                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                            >
-                              <div className="h-5 flex items-center justify-center">부문</div>
-                              <ColumnResizeHandle {...resizeHandleProps('matrix_track', '부문')} />
-                            </th>
-                          )}
-                          {displayedMatrixWeeks.map((w) => {
-                            const isEditable =
-                              isWeekDirectEditable(w.weekNum) && selectedWeek !== 0;
-                            const rawDate = savedWeekDateMapping[w.weekNum]?.trim();
-                            const hasDate = Boolean(rawDate && rawDate !== '-');
-                            const colKey = `matrix_w_${w.weekNum}`;
-                            const minColWidth = isEditable ? 556 : 0;
-                            const defaultColWidth = isEditable ? 564 : 92;
-                            const effectiveColWidth = Math.max(
-                              colWidths[colKey] || defaultColWidth,
-                              minColWidth,
-                            );
-                            return (
-                              <th
-                                key={w.id}
-                                style={{ width: `${effectiveColWidth}px` }}
-                                className="relative text-center px-1.5 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                              >
-                                <div className="h-9 flex flex-col items-center justify-center">
-                                  {hasDate ? (
-                                    <>
-                                      <div className="font-semibold text-slate-900 text-sm leading-none">
-                                        {w.label}
-                                      </div>
-                                      <div className="font-mono text-xs text-[#73757b] font-normal leading-tight mt-1">
-                                        {rawDate}
-                                      </div>
-                                    </>
-                                  ) : (
-                                    <div className="font-semibold text-[#4b4d52] text-sm leading-none">
-                                      {w.label}
-                                    </div>
-                                  )}
-                                </div>
-                                <ColumnResizeHandle {...resizeHandleProps(colKey, w.label)} />
-                              </th>
-                            );
-                          })}
-                          {selectedWeek === 0 && (
-                            <>
-                              <th
-                                style={{ width: `${colWidths.matrix_absence || 60}px` }}
-                                className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                              >
-                                <div className="h-5 flex items-center justify-center">결석</div>
-                                <ColumnResizeHandle
-                                  {...resizeHandleProps('matrix_absence', '결석')}
-                                />
-                              </th>
-                              <th
-                                style={{ width: `${colWidths.matrix_unexcusedAbsence || 68}px` }}
-                                className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                              >
-                                <div className="h-5 flex items-center justify-center">무단결석</div>
-                                <ColumnResizeHandle
-                                  {...resizeHandleProps('matrix_unexcusedAbsence', '무단결석')}
-                                />
-                              </th>
-                              <th
-                                style={{ width: `${colWidths.matrix_late || 68}px` }}
-                                className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                              >
-                                <div className="h-5 flex items-center justify-center">지각조퇴</div>
-                                <ColumnResizeHandle
-                                  {...resizeHandleProps('matrix_late', '지각조퇴')}
-                                />
-                              </th>
-                              {category === 'ADV' && (
-                                <th
-                                  style={{ width: `${colWidths.matrix_remote || 80}px` }}
-                                  className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                                >
-                                  <div className="h-5 flex items-center justify-center">
-                                    비대면 횟수
-                                  </div>
-                                  <ColumnResizeHandle
-                                    {...resizeHandleProps('matrix_remote', '비대면 횟수')}
-                                  />
-                                </th>
-                              )}
-                            </>
-                          )}
-                          {shouldShowConcurrentColumn(category) && (
-                            <th
-                              style={{ width: `${colWidths.matrix_concurrent || 82}px` }}
-                              className="relative bg-slate-100 px-2 py-4 text-center font-semibold text-[#4b4d52]"
-                            >
-                              <div className="flex h-5 items-center justify-center">병행 여부</div>
-                              <ColumnResizeHandle
-                                {...resizeHandleProps('matrix_concurrent', '병행 여부')}
-                              />
-                            </th>
-                          )}
-                          {shouldShowConcurrentColumn(category) && (
-                            <th
-                              style={{ width: `${colWidths.matrix_parallel || 82}px` }}
-                              className="relative bg-slate-100 px-2 py-4 text-center font-semibold text-[#4b4d52]"
-                            >
-                              <div className="flex h-5 items-center justify-center">병행 점수</div>
-                              <ColumnResizeHandle
-                                {...resizeHandleProps('matrix_parallel', '병행 점수')}
-                              />
-                            </th>
-                          )}
-                          <th
-                            style={{ width: `${colWidths.matrix_total || 75}px` }}
-                            className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                          >
-                            <div className="h-5 flex items-center justify-center">
-                              {selectedWeek === 0 ? '총점' : '점수'}
-                            </div>
-                            <ColumnResizeHandle
-                              {...resizeHandleProps(
-                                'matrix_total',
-                                selectedWeek === 0 ? '총점' : '점수',
-                              )}
-                            />
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200 font-mono">
-                        {filteredMatrixRows.map((row, idx) => {
-                          const availableStatuses: AttendStatus[] = [
-                            'present',
-                            'late',
-                            'earlyLeave',
-                            'absent',
-                            'excusedAbsent',
-                            'unexcusedLate',
-                            'unexcusedAbsent',
-                            'unmarked',
-                          ];
-
-                          const editDropdownStatuses: AttendStatus[] =
-                            category === 'SESSION'
-                              ? availableStatuses
-                              : [
-                                  'present',
-                                  'late',
-                                  'earlyLeave',
-                                  'absent',
-                                  'excusedAbsent',
-                                  'remote',
-                                  'unexcusedLate',
-                                  'unexcusedAbsent',
-                                  'unmarked',
-                                ];
-                          const editStatusOptions = editDropdownStatuses.map((status) => ({
-                            value: status,
-                            label: ATTEND_STATUS_CFG[status]?.label || status,
-                          }));
-
-                          // 주차를 고르면 그 주차의 점수(점수 API의 주차별 점수)를 보여 준다.
-                          const effectiveScore =
-                            selectedWeek === 0
-                              ? row.totalScore
-                              : memberScores &&
-                                (apiScoreOf(row.teamId, row.id)?.weeks.find(
-                                  (week) => week.weekNum === selectedWeek,
-                                )?.points ??
-                                  0);
-
-                          return (
-                            <tr
-                              key={row.id}
-                              className="hover:bg-slate-50/70 transition-colors divide-x divide-slate-200 h-12"
-                            >
-                              <td className="relative px-1 py-4 text-center font-normal text-[#4b4d52] text-sm">
-                                <div className="h-5 flex items-center justify-center">
-                                  {idx + 1}
-                                </div>
-                              </td>
-                              <td className="relative px-1.5 py-4 text-center font-normal text-[#4b4d52] text-sm">
-                                <div className="h-5 flex items-center justify-center">
-                                  {row.term}기
-                                </div>
-                              </td>
-                              {shouldShowConcurrentColumn(category) && (
-                                <td className="relative px-1.5 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans">
-                                  <div className="h-5 flex items-center justify-center font-normal">
-                                    {trackNameOf(row.track, row.term)}
-                                  </div>
-                                </td>
-                              )}
-                              <td className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans">
-                                <FadeOverflowText text={row.name} />
-                              </td>
-                              {category !== 'SESSION' && shouldShowMatrixTrack(category, 'ALL') && (
-                                <td className="relative px-1.5 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans">
-                                  <div className="h-5 flex items-center justify-center font-normal">
-                                    {trackNameOf(row.track, row.term)}
-                                  </div>
-                                </td>
-                              )}
-                              {displayedMatrixWeeks.map((w) => {
-                                const isEditableDirect =
-                                  isWeekDirectEditable(w.weekNum) && selectedWeek !== 0;
-                                const cell = row.weekData[w.weekNum];
-                                const st = cell?.status || 'unmarked';
-                                const cfg = ATTEND_STATUS_CFG[st] || ATTEND_STATUS_CFG.unmarked;
-                                const rawDate = savedWeekDateMapping[w.weekNum]?.trim();
-                                const hasDate = Boolean(rawDate && rawDate !== '-');
-
-                                if (isEditableDirect && !isTableEditMode) {
-                                  return (
-                                    <td key={w.id} className="relative px-2 py-1.5 text-center">
-                                      <div className="flex items-center justify-center w-full px-1">
-                                        <StatusSegment
-                                          ariaLabel="출결 상태"
-                                          value={st}
-                                          options={availableStatuses.map((value) => ({
-                                            value,
-                                            label: ATTEND_STATUS_CFG[value].label,
-                                          }))}
-                                          styles={ATTEND_STATUS_STYLES}
-                                          onChange={(next) =>
-                                            handleStatusChange(row.id, next, w.weekNum)
-                                          }
-                                        />
-                                      </div>
-                                    </td>
-                                  );
-                                }
-
-                                return (
-                                  <td
-                                    key={w.id}
-                                    className={`relative text-center px-1 py-1.5 font-sans transition-colors ${isTableEditMode ? 'bg-slate-100/50' : ''}`}
-                                  >
-                                    <div className="h-8 flex items-center justify-center w-full">
-                                      {isTableEditMode ? (
-                                        // 행사 출결의 기수 드롭다운과 같은 모양의 선택 드롭다운
-                                        <div className="w-[76px]">
-                                          <SelectDropdown
-                                            ariaLabel={`${row.name} ${w.label} 출결`}
-                                            value={st}
-                                            options={editStatusOptions}
-                                            onChange={(next) => {
-                                              if (
-                                                confirmStatusEdit(
-                                                  `${row.name} ${w.label}`,
-                                                  st,
-                                                  next,
-                                                )
-                                              ) {
-                                                handleStatusChange(row.id, next, w.weekNum);
-                                              }
-                                            }}
-                                            buttonClassName="h-[30px] w-full text-left"
-                                          />
-                                        </div>
-                                      ) : (
-                                        <div className="relative w-[66px] h-[30px] flex items-center justify-center">
-                                          <span
-                                            title={`${row.name} - ${w.label}${hasDate ? ` (${rawDate})` : ''}: ${cfg.label}${cell?.memo ? `\n비고: ${cell.memo}` : ''}`}
-                                            className={`text-sm whitespace-nowrap select-none font-semibold ${
-                                              st === 'present'
-                                                ? 'text-emerald-700'
-                                                : st === 'late' || st === 'earlyLeave'
-                                                  ? 'text-amber-700'
-                                                  : st === 'absent'
-                                                    ? 'text-rose-600'
-                                                    : st === 'excusedAbsent'
-                                                      ? 'text-blue-700'
-                                                      : st === 'remote'
-                                                        ? 'text-indigo-700'
-                                                        : st === 'unexcusedLate'
-                                                          ? 'text-orange-700'
-                                                          : st === 'unexcusedAbsent'
-                                                            ? 'text-red-700'
-                                                            : 'text-slate-500 font-normal'
-                                            }`}
-                                          >
-                                            {cfg.label}
-                                          </span>
-                                        </div>
-                                      )}
-                                    </div>
-                                  </td>
-                                );
-                              })}
-                              {selectedWeek === 0 && (
-                                <>
-                                  {/* 결석 카운트 */}
-                                  <td className="relative text-center px-1.5 py-4 text-sm font-normal text-[#4b4d52] font-mono bg-pink-50/80">
-                                    <div className="h-5 flex items-center justify-center">
-                                      {row.absenceCount > 0 ? (
-                                        <span className="text-sm font-semibold text-[#4b4d52]">
-                                          {row.absenceCount}
-                                        </span>
-                                      ) : (
-                                        <span className="text-slate-500 font-normal">0</span>
-                                      )}
-                                    </div>
-                                  </td>
-                                  {/* 무단결석 카운트 */}
-                                  <td className="relative text-center px-1.5 py-4 text-sm font-normal text-[#4b4d52] font-mono bg-red-100/70">
-                                    <div className="h-5 flex items-center justify-center">
-                                      {row.unexcusedAbsenceCount > 0 ? (
-                                        <span className="text-sm font-semibold text-[#4b4d52]">
-                                          {row.unexcusedAbsenceCount}
-                                        </span>
-                                      ) : (
-                                        <span className="text-slate-500 font-normal">0</span>
-                                      )}
-                                    </div>
-                                  </td>
-                                  {/* 지각조퇴 카운트 */}
-                                  <td className="relative text-center px-1.5 py-4 text-sm font-normal text-[#4b4d52] font-mono bg-amber-50/80">
-                                    <div className="h-5 flex items-center justify-center">
-                                      {row.lateEarlyLeaveCount > 0 ? (
-                                        <span className="text-sm font-semibold text-[#4b4d52]">
-                                          {row.lateEarlyLeaveCount}
-                                        </span>
-                                      ) : (
-                                        <span className="text-slate-500 font-normal">0</span>
-                                      )}
-                                    </div>
-                                  </td>
-                                  {/* 비대면 카운트 (ADV 전용) */}
-                                  {category === 'ADV' && (
-                                    <td className="relative text-center px-1.5 py-4 text-sm font-normal text-[#4b4d52] font-mono bg-indigo-50/80">
-                                      <div className="h-5 flex items-center justify-center">
-                                        {row.remoteCount > 0 ? (
-                                          <span className="text-sm font-semibold text-[#4b4d52]">
-                                            {row.remoteCount}
-                                          </span>
-                                        ) : (
-                                          <span className="text-slate-500 font-normal">0</span>
-                                        )}
-                                      </div>
-                                    </td>
-                                  )}
-                                </>
-                              )}
-                              {shouldShowConcurrentColumn(category) && (
-                                <td className="relative bg-indigo-50/60 px-2 py-4 text-center text-sm font-normal text-[#4b4d52] font-sans">
-                                  <div className="flex h-5 items-center justify-center">
-                                    <span
-                                      className={`text-sm font-semibold ${
-                                        row.isConcurrent ? 'text-indigo-700' : 'text-slate-500'
-                                      }`}
-                                    >
-                                      {row.isConcurrent ? '병행' : '비병행'}
-                                    </span>
-                                  </div>
-                                </td>
-                              )}
-                              {shouldShowConcurrentColumn(category) && (
-                                <td className="relative bg-indigo-50/60 px-2 py-4 text-center text-sm font-normal text-[#4b4d52] font-mono">
-                                  <div className="flex h-5 items-center justify-center">
-                                    {row.isConcurrent && row.parallelScore !== null
-                                      ? `${row.parallelScore > 0 ? '+' : ''}${row.parallelScore}점`
-                                      : '-'}
-                                  </div>
-                                </td>
-                              )}
-                              {/* 총점/점수 집계 */}
-                              <td className="relative text-center px-1.5 py-4 text-sm font-normal text-[#4b4d52] font-mono bg-slate-50/60">
-                                <div className="h-5 flex items-center justify-center">
-                                  <ScoreValue score={effectiveScore} unit="점" />
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
+                        ))}
                       </tbody>
-                    </table>
-                  ) : (
-                    <table
-                      className="w-full text-sm table-fixed border-collapse"
-                      style={{
-                        ...fillStyle,
-                        minWidth: hasResized ? '100%' : `${singleTeamTableMinWidth}px`,
-                      }}
-                    >
-                      <thead className="bg-slate-100 select-none">
-                        <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap h-12">
-                          {selectedWeek === 0 && (
-                            <th
-                              style={{ width: `${colWidths.week}px` }}
-                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                            >
-                              <div className="h-5 flex items-center justify-center">주차</div>
-                              <ColumnResizeHandle {...resizeHandleProps('week', '주차')} />
-                            </th>
-                          )}
-                          {category !== 'SESSION' && isAllSelected && (
-                            <th
-                              style={{ width: `${colWidths.track}px` }}
-                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                            >
-                              <div className="h-5 flex items-center justify-center">부문</div>
-                              <ColumnResizeHandle {...resizeHandleProps('track', '부문')} />
-                            </th>
-                          )}
-                          {isAllSelected && category !== 'SESSION' && (
-                            <th
-                              style={{ width: `${colWidths.teamName}px` }}
-                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                            >
-                              <div className="h-5 flex items-center justify-center">소속 팀</div>
-                              <ColumnResizeHandle {...resizeHandleProps('teamName', '소속 팀')} />
-                            </th>
-                          )}
-                          <th
-                            style={{ width: `${colWidths.name}px` }}
-                            className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                          >
-                            <div className="h-5 flex items-center justify-center">이름</div>
-                            <ColumnResizeHandle {...resizeHandleProps('name', '이름')} />
-                          </th>
-                          <th
-                            style={{ width: `${colWidths.term}px` }}
-                            className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                          >
-                            <div className="h-5 flex items-center justify-center">기수</div>
-                            <ColumnResizeHandle {...resizeHandleProps('term', '기수')} />
-                          </th>
-                          {category !== 'SESSION' && !isAllSelected && (
-                            <th
-                              style={{ width: `${colWidths.track}px` }}
-                              className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                            >
-                              <div className="h-5 flex items-center justify-center">부문</div>
-                              <ColumnResizeHandle {...resizeHandleProps('track', '부문')} />
-                            </th>
-                          )}
-                          {(() => {
-                            const isSingleTeamEditable = isBaseStatusColumnWide;
-                            const statusMinWidth = isSingleTeamEditable ? 556 : 92;
-                            const statusDefaultWidth = isSingleTeamEditable ? 564 : 92;
-                            const effectiveStatusWidth = isSingleTeamEditable
-                              ? Math.max(colWidths.status || statusDefaultWidth, statusMinWidth)
-                              : colWidths.status && colWidths.status < 200
-                                ? Math.max(colWidths.status, statusMinWidth)
-                                : statusDefaultWidth;
-
-                            return (
-                              <th
-                                style={{
-                                  width: `${effectiveStatusWidth}px`,
-                                  minWidth: `${statusMinWidth}px`,
-                                }}
-                                className="relative text-center px-2 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                              >
-                                <div className="h-5 flex items-center justify-center">출결</div>
-                                <ColumnResizeHandle {...resizeHandleProps('status', '출결')} />
-                              </th>
-                            );
-                          })()}
-                          <th
-                            style={{ width: `${colWidths.memo || 240}px` }}
-                            className="relative text-center px-3 py-4 text-[#4b4d52] font-semibold bg-slate-100"
-                          >
-                            <div className="h-5 flex items-center justify-center">비고</div>
-                            <ColumnResizeHandle {...resizeHandleProps('memo', '비고')} />
-                            {!isAllSelected &&
-                              selectedWeek !== 0 &&
-                              !isArchivedView &&
-                              weekStatusOf(weeks, selectedWeek) !== 'UPCOMING' &&
-                              (() => {
-                                const key = submissionKey(
-                                  viewCohort,
-                                  selectedTeam.id,
-                                  selectedWeek,
-                                );
-                                const isSubmitted = isWeekSubmittedInDb(
-                                  selectedTeam.id,
-                                  selectedWeek,
-                                );
-                                const usesSubmissionEdit =
-                                  isSubmittableWeek(selectedWeek) && isSubmitted;
-
-                                if (category !== 'ADV' && !usesSubmissionEdit) {
-                                  return null;
-                                }
-
-                                const isEditingThisWeek = editingWeekKey === key || isTableEditMode;
-                                const completeEdit = () => {
-                                  if (editingWeekKey === key) {
-                                    void handleSubmitWeek();
-                                    return;
-                                  }
-                                  setIsTableEditMode(false);
-                                };
-                                const startEdit = () => {
-                                  if (usesSubmissionEdit) {
-                                    setEditingWeekKey(key);
-                                    return;
-                                  }
-                                  setIsTableEditMode(true);
-                                };
-
-                                return (
-                                  <button
-                                    type="button"
-                                    disabled={isSubmittingWeek}
-                                    onClick={isEditingThisWeek ? completeEdit : startEdit}
-                                    className="absolute right-2 top-1/2 z-10 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm border border-slate-200 bg-slate-100 text-slate-500 transition-[background-color,color,transform] duration-150 hover:bg-slate-200 hover:text-slate-800 active:scale-95 disabled:cursor-wait disabled:opacity-60"
-                                    title={
-                                      isEditingThisWeek
-                                        ? usesSubmissionEdit
-                                          ? '수정 완료 (변경 내용을 다시 제출)'
-                                          : '수정 완료'
-                                        : '이 주차 출결 전체 수정'
-                                    }
-                                    aria-label={isEditingThisWeek ? '수정 완료' : '출결 전체 수정'}
-                                  >
-                                    {isEditingThisWeek ? (
-                                      <Check size={15} strokeWidth={2} aria-hidden="true" />
-                                    ) : (
-                                      <Edit3 size={14} aria-hidden="true" />
-                                    )}
-                                  </button>
-                                );
-                              })()}
-                          </th>
-                          {showsManageColumn && (
-                            <th
-                              style={{ width: '40px' }}
-                              className="text-center px-1 py-4 text-[#4b4d52] font-semibold bg-slate-100 w-10"
-                            >
-                              <div className="h-5 flex items-center justify-center">
-                                {isTableEditMode ? '관리' : ''}
-                              </div>
-                            </th>
-                          )}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200 font-mono">
-                        {filteredAttendees.map((att) => {
-                          const availableStatuses: AttendStatus[] = [
-                            'present',
-                            'late',
-                            'earlyLeave',
-                            'absent',
-                            'excusedAbsent',
-                            'unexcusedLate',
-                            'unexcusedAbsent',
-                            'unmarked',
-                          ];
-
-                          const editDropdownStatuses: AttendStatus[] =
-                            category === 'ADV'
-                              ? [
-                                  'present',
-                                  'late',
-                                  'earlyLeave',
-                                  'absent',
-                                  'excusedAbsent',
-                                  'remote',
-                                  'unexcusedLate',
-                                  'unexcusedAbsent',
-                                  'unmarked',
-                                ]
-                              : [
-                                  'present',
-                                  'late',
-                                  'earlyLeave',
-                                  'absent',
-                                  'excusedAbsent',
-                                  'unexcusedLate',
-                                  'unexcusedAbsent',
-                                  'unmarked',
-                                ];
-                          const editStatusOptions = editDropdownStatuses.map((status) => ({
-                            value: status,
-                            label: ATTEND_STATUS_CFG[status]?.label || status,
-                          }));
-
-                          const isDirectEditable = isBaseWeekSelectable(att.weekNum, att.teamId);
-
-                          return (
-                            <tr
-                              key={att.id}
-                              className="hover:bg-slate-50/70 transition-colors divide-x divide-slate-200 h-12"
-                            >
-                              {selectedWeek === 0 && (
-                                <td className="relative text-center px-2 py-1.5 whitespace-nowrap">
-                                  <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
-                                    {att.weekLabel || `${att.weekNum}주차`}
-                                  </span>
-                                </td>
-                              )}
-                              {category !== 'SESSION' && isAllSelected && (
-                                <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans whitespace-nowrap">
-                                  {trackNameOf(att.track, att.term) || '-'}
-                                </td>
-                              )}
-                              {isAllSelected && category !== 'SESSION' && (
-                                <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans whitespace-nowrap">
-                                  <FadeOverflowText text={att.teamName || '-'} />
-                                </td>
-                              )}
-                              <td className="relative px-2 py-4 text-center font-semibold text-slate-900 text-sm font-sans">
-                                <FadeOverflowText text={att.name} />
-                              </td>
-                              <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm whitespace-nowrap">
-                                {att.term}기
-                              </td>
-                              {category !== 'SESSION' && !isAllSelected && (
-                                <td className="relative px-2 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans whitespace-nowrap">
-                                  {trackNameOf(att.track, att.term) || '-'}
-                                </td>
-                              )}
-
-                              {isDirectEditable && !isTableEditMode ? (
-                                <td className="relative px-2 py-1.5 text-center">
-                                  <div className="flex items-center justify-center w-full px-1">
-                                    <StatusSegment
-                                      ariaLabel="출결 상태"
-                                      value={att.status}
-                                      options={availableStatuses.map((value) => ({
-                                        value,
-                                        label: ATTEND_STATUS_CFG[value].label,
-                                      }))}
-                                      styles={ATTEND_STATUS_STYLES}
-                                      onChange={(next) =>
-                                        handleStatusChange(
-                                          att.originalId || att.id,
-                                          next,
-                                          att.weekNum,
-                                        )
-                                      }
-                                    />
-                                  </div>
-                                </td>
-                              ) : isTableEditMode ? (
-                                <td className="relative px-2 py-1.5 text-center whitespace-nowrap bg-slate-100/50">
-                                  <div className="flex items-center justify-center w-full">
-                                    {/* 행사 출결의 기수 드롭다운과 같은 모양의 선택 드롭다운 */}
-                                    <div className="w-[76px]">
-                                      <SelectDropdown
-                                        ariaLabel={`${att.name} 출결`}
-                                        value={att.status || 'unmarked'}
-                                        options={editStatusOptions}
-                                        onChange={(next) => {
-                                          const weekLabel =
-                                            weekList.find((week) => week.weekNum === att.weekNum)
-                                              ?.label ?? '';
-                                          if (
-                                            confirmStatusEdit(
-                                              `${att.name} ${weekLabel}`.trim(),
-                                              att.status || 'unmarked',
-                                              next,
-                                            )
-                                          ) {
-                                            handleStatusChange(
-                                              att.originalId || att.id,
-                                              next,
-                                              att.weekNum,
-                                            );
-                                          }
-                                        }}
-                                        buttonClassName="h-[30px] w-full text-left"
-                                      />
-                                    </div>
-                                  </div>
-                                </td>
-                              ) : (
-                                <td className="relative px-2 py-1.5 text-center whitespace-nowrap">
-                                  <div className="flex items-center justify-center w-full">
-                                    <div className="relative w-[70px] h-[30px] flex items-center justify-center">
-                                      <span
-                                        className={`text-sm font-semibold font-sans ${
-                                          att.status === 'present'
-                                            ? 'text-emerald-700 font-semibold'
-                                            : att.status === 'late' || att.status === 'earlyLeave'
-                                              ? 'text-amber-700 font-semibold'
-                                              : att.status === 'absent'
-                                                ? 'text-rose-700 font-semibold'
-                                                : att.status === 'excusedAbsent'
-                                                  ? 'text-blue-700 font-semibold'
-                                                  : att.status === 'remote'
-                                                    ? 'text-indigo-700 font-semibold'
-                                                    : att.status === 'unexcusedLate'
-                                                      ? 'text-orange-700 font-semibold'
-                                                      : att.status === 'unexcusedAbsent'
-                                                        ? 'text-red-700 font-semibold'
-                                                        : 'text-slate-500 font-normal font-mono'
-                                        }`}
-                                      >
-                                        {att.status === 'unmarked'
-                                          ? ATTEND_STATUS_CFG.unmarked.label
-                                          : ATTEND_STATUS_CFG[att.status]?.label || att.status}
-                                      </span>
-                                    </div>
-                                  </div>
-                                </td>
-                              )}
-
-                              {category !== 'ADV' &&
-                              isBaseWeekSelectable(att.weekNum, att.teamId) ? (
-                                <td className="relative px-3 py-2 text-center">
-                                  <div className="h-8 flex items-center justify-center">
-                                    <input
-                                      type="text"
-                                      value={att.memo || ''}
-                                      onChange={(e) =>
-                                        handleMemoChange(
-                                          att.originalId || att.id,
-                                          e.target.value,
-                                          att.weekNum,
-                                        )
-                                      }
-                                      placeholder="—"
-                                      className="w-full h-8 text-center px-3 text-xs font-sans text-slate-700 placeholder:text-slate-500 placeholder:font-mono rounded-sm bg-white border border-slate-200 hover:border-slate-300 outline-none transition-all shadow-2xs"
-                                    />
-                                  </div>
-                                </td>
-                              ) : (
-                                <td className="relative px-3 py-4 text-center font-normal text-[#4b4d52] text-sm font-sans">
-                                  <div className="h-5 flex items-center justify-center">
-                                    {att.memo ? (
-                                      // 줄어들 수 있어야(min-w-0) 긴 비고의 끝이 흐려진다.
-                                      <span className="min-w-0">
-                                        <FadeOverflowText text={att.memo} />
-                                      </span>
-                                    ) : (
-                                      <span className="text-slate-500 font-mono">-</span>
-                                    )}
-                                  </div>
-                                </td>
-                              )}
-                              {showsManageColumn && (
-                                <td className="px-2 py-1.5 text-center">
-                                  {isTableEditMode && (
-                                    <button
-                                      onClick={() => handleDeleteAttendee(att.id)}
-                                      className="p-1 text-slate-400 hover:text-slate-800 rounded hover:bg-slate-100 transition-colors cursor-pointer"
-                                      title="명단에서 삭제"
-                                    >
-                                      <TrashIcon size={12} />
-                                    </button>
-                                  )}
-                                </td>
-                              )}
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  )}
+                    )}
+                  </table>
                 </ScrollTableBox>
               </div>
             )}
@@ -5540,7 +4190,8 @@ export function InternalCategoryAttendancePage({
                 </div>
               </div>
 
-              <div>
+              {/* 목록이 남는 높이를 받도록 flex 칸으로 감싼다(보통 div면 목록 높이가 0이 된다). */}
+              <div className="flex flex-col lg:min-h-0 lg:grow lg:basis-0">
                 <SelectedStudyMembers
                   value={newStudySelection}
                   onChange={(next) => {
@@ -5763,10 +4414,7 @@ export function InternalCategoryAttendancePage({
 
                   <button
                     type="button"
-                    onClick={() => {
-                      setCustomColOrder(null);
-                      setExportColumns(DEFAULT_EXPORT_COLUMNS);
-                    }}
+                    onClick={() => setCustomColOrder(null)}
                     className="text-xs text-slate-500 hover:text-slate-900 flex items-center gap-1 font-normal cursor-pointer transition-colors"
                   >
                     <RotateCcw size={12} />
@@ -5812,7 +4460,9 @@ export function InternalCategoryAttendancePage({
                     >
                       <thead className="select-none divide-x divide-slate-200 border-b border-slate-200">
                         <tr className="h-12 divide-x divide-slate-200">
-                          <th className="w-10 text-center py-4 px-1 text-sm text-[#4b4d52] font-mono font-semibold bg-slate-100">
+                          <th
+                            className={`w-10 text-center py-4 px-1 text-sm ${TEXT_BODY} font-mono font-semibold bg-slate-100`}
+                          >
                             #
                           </th>
                           {activeModalCols.map((col, idx) => {
@@ -5822,18 +4472,7 @@ export function InternalCategoryAttendancePage({
                             const isDropRight =
                               dropTarget?.index === idx && dropTarget?.position === 'right';
 
-                            const headerBg =
-                              col.id === 'absence'
-                                ? 'bg-pink-100/90 text-[#4b4d52]'
-                                : col.id === 'unexcusedAbsence'
-                                  ? 'bg-red-200/90 text-[#4b4d52]'
-                                  : col.id === 'lateEarlyLeave'
-                                    ? 'bg-amber-100 text-[#4b4d52]'
-                                    : col.id === 'remote'
-                                      ? 'bg-indigo-100 text-[#4b4d52]'
-                                      : col.id === 'totalScore'
-                                        ? 'bg-slate-100 text-[#4b4d52]'
-                                        : 'bg-slate-100 text-[#4b4d52]';
+                            const headerBg = `${COUNT_HEAD_BG[col.kind] ?? 'bg-slate-100'} ${TEXT_BODY}`;
 
                             return (
                               <th
@@ -5864,19 +4503,21 @@ export function InternalCategoryAttendancePage({
                           })}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-200 font-sans text-sm text-[#4b4d52]">
-                        {previewRows.slice(0, 5).map((row: any, rIdx: number) => (
+                      <tbody className={`divide-y divide-slate-200 font-sans text-sm ${TEXT_BODY}`}>
+                        {previewRows.slice(0, 5).map((row, rIdx) => (
                           <tr
                             key={row.id || rIdx}
                             className="h-12 hover:bg-slate-50/70 transition-colors divide-x divide-slate-200"
                           >
-                            <td className="text-center text-[#4b4d52] font-mono text-sm font-normal px-1 py-4">
+                            <td
+                              className={`text-center ${TEXT_BODY} font-mono text-sm font-normal px-1 py-4`}
+                            >
                               {rIdx + 1}
                             </td>
                             {activeModalCols.map((col) => (
                               <td
                                 key={col.id}
-                                className={`text-center px-2.5 py-4 whitespace-nowrap ${col.id === 'totalScore' ? 'bg-slate-50/50 font-semibold' : ''}`}
+                                className={`text-center px-2.5 py-4 whitespace-nowrap ${col.kind === 'total' ? `${TOTAL_BG} font-semibold` : ''}`}
                               >
                                 {col.renderCell(row)}
                               </td>

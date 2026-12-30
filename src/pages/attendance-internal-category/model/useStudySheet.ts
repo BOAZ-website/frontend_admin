@@ -8,7 +8,7 @@ import {
 } from '@/entities/attendance/api/studyAttendanceApi';
 
 /** 출결표(ATT-48)와 회차 목록(ATT-49). 승인 뒤 둘이 어긋나지 않게 함께 불러온다. */
-export type LoadedStudySheet = StudySheet & { roundList: StudyRoundList };
+type LoadedStudySheet = StudySheet & { roundList: StudyRoundList };
 
 export function useStudySheet(groupId: number | null, groups: unknown) {
   const [revision, setRevision] = useState(0);
