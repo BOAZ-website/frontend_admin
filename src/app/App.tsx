@@ -357,7 +357,7 @@ export default function App() {
   const hostAdvTeam =
     session?.leaderTeamIds.find((id) => advTeams.some((team) => team.id === id)) ?? '';
 
-  /** 방금 로그인한 HOST의 담당 팀 id. 팀을 읽으면 한 번만 진입 화면을 정하고 비운다. */
+  /** 방금 로그인했거나 새로고침으로 계정이 바뀐 HOST의 담당 팀 id. 팀을 읽으면 한 번만 진입 화면을 정하고 비운다. */
   const hostLandingTeamRef = useRef<string | null>(null);
   useEffect(() => {
     const teamId = hostLandingTeamRef.current;
@@ -379,7 +379,7 @@ export default function App() {
     }
     const role = userRoleOf(next);
     if (role === 'HOST') {
-      // 담당 팀이 ADV인지는 팀을 읽은 뒤에 안다. 먼저 스터디 입력을 열고 아래 effect가 ADV 입력으로 옮긴다.
+      // 담당 팀이 ADV인지는 팀을 읽은 뒤에 안다. 먼저 스터디 입력을 열고 위 effect가 ADV 입력으로 옮긴다.
       hostLandingTeamRef.current = next.leaderTeamIds[0] ?? null;
       setActivePage('att-input-study');
     } else if (role === 'CONTENT_ADMIN') {
