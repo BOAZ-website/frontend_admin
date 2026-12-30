@@ -25,7 +25,6 @@ import { useToast } from '@/shared/ui/useToast';
 
 import {
   draftOf,
-  draftWithInsertedWeek,
   draftWithoutWeek,
   duplicatedWeeks,
   isAlreadySaved,
@@ -42,7 +41,10 @@ const TRACK_TABS = (['ANALYSIS', 'VISUALIZATION', 'ENGINEERING'] as const).map((
   label: getCurrentTrackLabel(id),
 })) satisfies readonly { id: CurriculumTrack; label: string }[];
 
-/** 공식 사이트(frontend curriculum-section)가 1~7주차를 방학세션, 그 뒤를 학기세션으로 나눠 보여 준다. */
+/**
+ * 공식 사이트(frontend curriculum-section)가 1~7주차를 방학세션, 그 뒤를 학기세션으로 나눠 보여 준다.
+ * 백엔드에는 방학·학기 구분이 없어, 경계가 어긋나지 않게 방학세션 주차는 더하거나 빼지 못하게 한다.
+ */
 const BASE_SESSION_MAX_STEP = 7;
 /** 학기세션 마지막 주차. 공식 사이트 예시 자료와 같은 19주차까지 칸을 미리 그린다. */
 const TOTAL_WEEKS = 19;
@@ -77,11 +79,6 @@ export function CurriculumSection() {
   const [base, setBase] = useState<Curriculum | null>(null);
   /** 보냈지만 결과를 알 수 없는 요청. 늦게 처리되면 서버 값이 이것이 된다. */
   const unknownSentRef = useRef<UnknownRequest[]>([]);
-  /**
-   * 방학세션 마지막 주차. 백엔드에는 방학·학기 구분이 없어 공식 사이트처럼 7을 기본으로 둔다.
-   * 수정 중에 방학 +를 누르면 늘어나고, 보기 상태로 돌아가면 7로 되돌린다(공식 사이트는 늘 7로 나눈다).
-   */
-  const [baseLastWeek, setBaseLastWeek] = useState(BASE_SESSION_MAX_STEP);
   const [isSaving, setIsSaving] = useState(false);
   const { showToast, toastNode } = useToast();
 
@@ -120,24 +117,22 @@ export function CurriculumSection() {
 
   // 보기 상태는 19주차까지 칸을 그린다. 편집 중에는 열어 둔 칸(draft 키)만큼 그려서 +·−로 늘이고 줄인다.
   const lastWeek = isEditing
-    ? Math.max(baseLastWeek, ...Object.keys(draft).map(Number))
+    ? Math.max(BASE_SESSION_MAX_STEP, ...Object.keys(draft).map(Number))
     : Math.max(TOTAL_WEEKS, ...serverSteps.map((item) => item.step));
   const weeks = Array.from({ length: lastWeek }, (_, index) => index + 1);
   const rangeOf = (from: number, to: number) => (from > to ? '없음' : `${from}~${to}주차`);
   const groups = [
     {
       label: '방학세션',
-      short: '방학',
       isBase: true,
-      hint: rangeOf(1, baseLastWeek),
-      weeks: weeks.filter((step) => step <= baseLastWeek),
+      hint: rangeOf(1, BASE_SESSION_MAX_STEP),
+      weeks: weeks.filter((step) => step <= BASE_SESSION_MAX_STEP),
     },
     {
       label: '학기세션',
-      short: '학기',
       isBase: false,
-      hint: rangeOf(baseLastWeek + 1, lastWeek),
-      weeks: weeks.filter((step) => step > baseLastWeek),
+      hint: rangeOf(BASE_SESSION_MAX_STEP + 1, lastWeek),
+      weeks: weeks.filter((step) => step > BASE_SESSION_MAX_STEP),
     },
   ];
 
@@ -151,18 +146,9 @@ export function CurriculumSection() {
     focusWeek(step);
   }
 
-  /** 방학세션 끝에 빈 주차를 끼워 넣고 학기세션 주차 번호를 하나씩 뒤로 민다. */
-  function addBaseWeek() {
-    const step = baseLastWeek + 1;
-    setDraft((current) => draftWithInsertedWeek(current ?? {}, step));
-    setBaseLastWeek(step);
-    focusWeek(step);
-  }
-
-  /** step 주차를 빼고 뒤 주차 번호를 하나씩 당긴다. 방학세션 주차를 빼면 방학세션도 한 주 줄어든다. */
+  /** 학기세션의 step 주차를 빼고 뒤 주차 번호를 하나씩 당긴다. */
   function removeWeek(step: number) {
     setDraft((current) => draftWithoutWeek(current ?? {}, step));
-    if (step <= baseLastWeek) setBaseLastWeek(baseLastWeek - 1);
   }
 
   function openEditor() {
@@ -175,7 +161,6 @@ export function CurriculumSection() {
 
   function closeEditor() {
     setDraft(null);
-    setBaseLastWeek(BASE_SESSION_MAX_STEP);
     unknownSentRef.current = [];
   }
 
@@ -398,7 +383,7 @@ export function CurriculumSection() {
             </h3>
             <ol aria-busy={curriculum.isLoading} className="space-y-2">
               {group.weeks.map((step) => {
-                const removeLabel = `${group.short} ${step}주차 삭제`;
+                const removeLabel = `학기 ${step}주차 삭제`;
                 const title = serverSteps
                   .filter((item) => item.step === step)
                   .map((item) => item.title)
@@ -436,7 +421,7 @@ export function CurriculumSection() {
                         </p>
                       )}
                     </div>
-                    {isEditing && (
+                    {isEditing && !group.isBase && (
                       // 행 높이(58px)에 가까운 폭(w-16, 56px)으로 거의 정사각형을 만든다. 높이는 행에 맞춰 늘어난다.
                       <Tooltip label={removeLabel} align="end">
                         <button
@@ -454,17 +439,14 @@ export function CurriculumSection() {
                 );
               })}
             </ol>
-            {isEditing && (
+            {isEditing && !group.isBase && (
               // 말풍선이 버튼을 inline-flex로 감싸므로 grid 칸에 넣어 + 버튼이 줄 폭(− 칸 끝까지)을 채우게 한다.
               <div className="grid">
                 {/* 버튼이 화면 맨 아래에 있어 말풍선을 위로 띄운다. 아래로 띄우면 화면 끝에서 잘린다. */}
-                <Tooltip
-                  side="top"
-                  label={`${group.short} ${(group.isBase ? baseLastWeek : lastWeek) + 1}주차 생성`}
-                >
+                <Tooltip side="top" label={`학기 ${lastWeek + 1}주차 생성`}>
                   <button
                     type="button"
-                    onClick={group.isBase ? addBaseWeek : addSemesterWeek}
+                    onClick={addSemesterWeek}
                     disabled={isSaving}
                     aria-label={`${group.label} 주차 추가`}
                     className={`h-12 w-full ${WEEK_BTN}`}

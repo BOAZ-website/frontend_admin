@@ -3,7 +3,6 @@ import test from 'node:test';
 
 import {
   draftOf,
-  draftWithInsertedWeek,
   draftWithoutWeek,
   duplicatedWeeks,
   isAlreadySaved,
@@ -39,14 +38,6 @@ test('stepsFromDraft keeps filled weeks in step order and copies title to a new 
     stepsFromDraft({ 9: input(' 아홉 '), 1: input('하나'), 3: input('  ', '설명'), 2: input('') }),
     [week(1, '하나'), week(9, '아홉')],
   );
-});
-
-test('draftWithInsertedWeek opens a blank week and moves desc with later weeks', () => {
-  assert.deepEqual(draftWithInsertedWeek({ 7: input('칠'), 8: input('팔', '설명') }, 8), {
-    7: input('칠'),
-    8: input(''),
-    9: input('팔', '설명'),
-  });
 });
 
 test('draftWithoutWeek drops a week and pulls later weeks forward with desc', () => {
