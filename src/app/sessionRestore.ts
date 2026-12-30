@@ -9,6 +9,8 @@
  * 지우기·쓰기가 둘 다 실패해도 탭 표식이 막는다. 용량 초과는 removeItem이 되므로 문제없다.
  * 한계: 읽기는 되는데 지우기·쓰기와 탭 표식이 모두 실패하는 저장소(읽기 전용·일부만 막힌 경우)에서는 로그아웃 뒤에도 되살릴 수 있다.
  */
+import { roleTitleOf } from '@/entities/admin-account/model/roleTitle';
+import type { AuthSession } from '@/entities/auth/model/types';
 import { isApiError } from '@/shared/api/apiError';
 
 /** 인증 거절일 때만 로그인 기록을 버린다. 일시 장애는 재시도한다. */
@@ -147,6 +149,22 @@ export function shouldRestoreSession(saved: {
   tabLoggedOut: string | null;
 }): boolean {
   return saved.tabLoggedOut === null && saved.record !== null;
+}
+
+/** 이 탭에서 마지막으로 연 계정의 id(sessionStorage). LOGIN_RECORD_KEY는 모든 탭이 함께 써서 탭의 계정이 바뀐 것을 알 수 없다. */
+export const TAB_ACCOUNT_KEY = 'boaz_tab_account';
+
+/** 새로고침으로 되살린 계정이 이 탭에서 쓰던 계정과 다른지. 기록이 없으면(새 탭, 저장소를 못 씀) 바뀌지 않은 것으로 본다. */
+export function isTabAccountChanged(savedAccountId: string | null, accountId: number): boolean {
+  return savedAccountId !== null && savedAccountId !== String(accountId);
+}
+
+/** 다른 탭에서 로그인한 계정으로 이 탭이 열렸을 때의 안내. */
+export function accountChangedNotice(
+  session: Pick<AuthSession, 'name' | 'role' | 'teamName'>,
+): string {
+  const title = roleTitleOf(session);
+  return `다른 탭에서 로그인한 ${session.name}${title ? `(${title})` : ''} 계정으로 열렸습니다.`;
 }
 
 /** 복구 오류가 로그인 화면에 알릴 사유가 있으면 그 문구. 없으면 null. */

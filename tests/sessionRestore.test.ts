@@ -7,7 +7,9 @@ import {
   LEGACY_LOGIN_MARKER_KEY,
   LEGACY_USERNAME_KEY,
   LOGIN_RECORD_KEY,
+  accountChangedNotice,
   clearSavedLogin,
+  isTabAccountChanged,
   migrateLegacyLogin,
   newLoginId,
   ownsSavedLogin,
@@ -275,5 +277,31 @@ describe('restoreNoticeOf', () => {
     assert.match(restoreNoticeOf(changed) ?? '', /다른 탭에서 다른 계정/);
     assert.equal(restoreNoticeOf(new ApiError(401, 'UNAUTHORIZED', 'x')), null);
     assert.equal(restoreNoticeOf(new Error('x')), null);
+  });
+});
+
+describe('새로고침한 탭의 계정 변경', () => {
+  it('이 탭에서 쓰던 계정과 다를 때만 바뀐 것으로 본다', () => {
+    assert.equal(isTabAccountChanged('1', 2), true);
+    assert.equal(isTabAccountChanged('1', 1), false);
+  });
+
+  it('기록이 없으면(새 탭, 저장소를 못 씀) 알리지 않는다', () => {
+    assert.equal(isTabAccountChanged(null, 1), false);
+  });
+
+  it('안내에 이름과 소속을 넣고, 소속이 없으면 이름만 쓴다', () => {
+    assert.equal(
+      accountChangedNotice({ name: '홍길동', role: 'TEAM', teamName: '기획팀' }),
+      '다른 탭에서 로그인한 홍길동(기획팀) 계정으로 열렸습니다.',
+    );
+    assert.match(
+      accountChangedNotice({ name: '홍길동', role: 'HOST', teamName: null }),
+      /홍길동\(그룹 리더\) 계정/,
+    );
+    assert.match(
+      accountChangedNotice({ name: '홍길동', role: 'TEAM', teamName: null }),
+      /홍길동 계정/,
+    );
   });
 });
