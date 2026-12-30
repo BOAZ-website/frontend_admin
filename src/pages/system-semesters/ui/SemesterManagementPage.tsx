@@ -19,7 +19,9 @@ import {
   type SemesterDraft,
 } from '../model/semesterDraft';
 import { emptySemesterDraft } from '../model/useNewSemesterForm';
-import { useMyPermission } from '@/entities/admin-account/model/useMyPermission';
+import { can } from '@/entities/admin-account/model/can';
+import { useMyAccount } from '@/entities/admin-account/model/useMyPermission';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 
 import { loadSelectedSeasonId, saveSelectedSeasonId } from '../model/viewMemory';
 import { SeasonOverviewPanel } from './SeasonOverviewPanel';
@@ -59,8 +61,9 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
   const seasonsState = useSeasons();
   const { seasons: semesters, error, reload } = seasonsState;
   // 권한이 없으면 그 버튼을 숨긴다(반기 설정: 생성, 활성화, 삭제, 일정 수정 / 명단: 추가, 편집).
-  const canConfig = useMyPermission('SEASON_CONFIG_WRITE');
-  const canWriteRoster = useMyPermission('ATTENDANCE_ROSTER_WRITE');
+  const myAccount = useMyAccount();
+  const canConfig = myAccount.data !== null && can(myAccount.data, 'SEASON_CONFIG_WRITE');
+  const canWriteRoster = myAccount.data !== null && can(myAccount.data, 'ATTENDANCE_ROSTER_WRITE');
   // undefined는 아직 아무것도 고르지 않은 처음 상태다. 이때는 진행 반기를 열어 둔다.
   // 새로고침하면 마지막으로 연 반기를 다시 연다(viewMemory).
   const [chosen, setChosen] = useState<Selection | undefined>(() => {
@@ -218,6 +221,15 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
         {TITLE}
         {canConfig && <CreateButton label="반기 생성" onClick={handleNew} />}
       </div>
+      {/* 내 계정을 못 읽으면 버튼이 숨는다. 권한이 없는 것과 구분되게 알린다. */}
+      {myAccount.error && (
+        <LoadFailureNotice
+          failure={toLoadFailure(myAccount.error)}
+          onRetry={myAccount.reload}
+          isRetrying={myAccount.isLoading}
+          title="내 권한을 불러오지 못해 일부 버튼이 보이지 않을 수 있습니다."
+        />
+      )}
       <SplitView
         listLabel="반기 목록"
         // 반기 이름만 보이는 목록이라 좁게 시작한다. 표·달력에 자리를 더 준다.

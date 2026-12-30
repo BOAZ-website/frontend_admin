@@ -48,14 +48,15 @@ interface AccountsPageDerived {
   pageTitle: string;
   /** 권한 창에 보일 사람. 창이 닫혀 있으면 null. */
   permissionHolder: AccountHolder | null;
-  /** 그룹 리더 계정 표의 사람(이름순). */
-  groupLeaders: AccountHolder[];
+  /** 그룹 리더 계정 표의 사람(이름순). 보유자 목록을 읽지 못했으면 null. */
+  groupLeaders: AccountHolder[] | null;
   canManagePermissions: boolean;
   canIssueAccounts: boolean;
   /** 다른 운영진의 팀·팀장 여부를 바꿀 수 있는지(ADMIN-04, 타 계정 정보 수정 권한). */
   canChangeTeams: boolean;
   isSelf: (account: AdminAccount) => boolean;
-  handleOpenPermissions: (account: AdminAccount) => void;
+  /** 그 사람(회원 id)의 권한 창을 연다. 창에 필요한 정보를 읽지 못했으면 알린다. */
+  handleOpenPermissions: (holderKey: number) => void;
   handleResetOthersPassword: (newPassword: string) => Promise<void>;
   handleIssueCredentials: (
     member: MemberOptionItem,
@@ -156,16 +157,24 @@ export function useAccountsPage(onSelfDeleted: () => void): AccountsPageState {
     /** 권한 창에 보일 사람(운영진 또는 HOST 계정만 있는 사람). 계정 목록에 없으면 창을 열지 않는다. */
     const permissionHolder = holders?.find((holder) => holder.key === permissionTargetKey) ?? null;
     /** 그룹 리더 계정 표의 사람: 그룹을 맡았거나 HOST 계정이 있는 사람(운영진 여부와 관계없이), 이름순. */
-    const groupLeaders = (holders ?? [])
-      .filter((holder) => holder.leaderGroups.length > 0 || holder.hostLogins.length > 0)
-      .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    const groupLeaders =
+      holders
+        ?.filter((holder) => holder.leaderGroups.length > 0 || holder.hostLogins.length > 0)
+        .sort((a, b) => a.name.localeCompare(b.name, 'ko')) ?? null;
     // 주소에 계정이 없는 사람이 들어오면 창 없이 권한 관리 화면만 열고, 주소도 '#system-accounts'로 되돌린다.
     if (permissionTargetKey !== null && holders && !permissionHolder) {
       setPermissionTargetKey(null);
     }
 
-    const handleOpenPermissions = (account: AdminAccount) =>
-      setPermissionTargetKey(account.member_id);
+    const handleOpenPermissions = (holderKey: number) => {
+      if (!loaded.catalog || !holders) {
+        window.alert(
+          '권한 정보를 불러오지 못해 권한 창을 열 수 없습니다. 위쪽 안내를 확인해 주세요.',
+        );
+        return;
+      }
+      setPermissionTargetKey(holderKey);
+    };
 
     /**
      * API 요청을 보내고 성공하면 데이터를 다시 읽는다. 실패하면 서버가 돌려준 사유를 알린다.

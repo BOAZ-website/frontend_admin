@@ -33,8 +33,8 @@ import { useAttendanceMeta } from '@/entities/attendance/model/useAttendanceMeta
 import { useCurrentTeams } from '@/entities/study-team/model/useCurrentTeams';
 import {
   changeAdminPassword,
-  fetchAdminAccount,
   fetchMyAccount,
+  fetchMyAccountDetail,
 } from '@/entities/admin-account/api/adminAccountApi';
 import type { AdminAccount, MyAccount } from '@/entities/admin-account/model/types';
 import { GROUP_LEADER_TEAM, SERVICE_OPERATIONS_TEAM } from '@/entities/admin-account/model/teams';
@@ -54,7 +54,7 @@ import { isActivePage, PAGE_LABELS } from '@/shared/config/pageLabels';
 import { IS_DEV_ACCOUNTS_ENABLED } from '@/shared/config/devAccounts';
 import { shouldUseMockApi } from '@/shared/api/client';
 import { confirmLeave, DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
-import { formatApiError, toLoadFailure } from '@/shared/lib/formatApiError';
+import { errorCodeLine, formatApiError, toLoadFailure } from '@/shared/lib/formatApiError';
 import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
 import {
   LOGIN_RECORD_KEY,
@@ -433,8 +433,8 @@ export default function App() {
   const [myAccount, setMyAccount] = useState<MyAccount | null | undefined>(undefined);
   /** 내 계정 상세(ADMIN-03). 부문·기수(프로필 그림)를 여기서 얻는다. 못 읽으면(HOST 계정 등) null이다. */
   const [myDetail, setMyDetail] = useState<AdminAccount | null>(null);
-  /** 내 계정 읽기 실패 여부. 실패하면 알림과 다시 시도 버튼을 보인다. */
-  const [myAccountError, setMyAccountError] = useState(false);
+  /** 내 계정을 읽지 못한 오류. 있으면 알림과 다시 시도 버튼을 보인다. */
+  const [myAccountError, setMyAccountError] = useState<unknown>(null);
   /** 다시 시도 버튼을 누를 때마다 늘려 읽기 effect를 다시 돌린다. */
   const [myAccountRetry, setMyAccountRetry] = useState(0);
   const myPermissions =
@@ -455,25 +455,31 @@ export default function App() {
     if (sessionAccountId === undefined) return;
     if (!showMyProfileModal && hasMyAccountRef.current) return;
     let isCancelled = false;
-    setMyAccountError(false);
+    setMyAccountError(null);
     fetchMyAccount()
       .then(async (me) => {
-        // 상세를 못 읽어도 권한·이름은 /me로 보인다. 부문 그림만 빠진다.
+        // 상세를 못 읽어도 권한·이름은 /me로 보인다. 부문 그림만 빠지고, 권한 없음(403)이 아니면 알린다.
         // HOST 계정은 본인 상세도 읽을 권한이 없어(ADMIN-03 403) 요청하지 않는다.
-        const detail =
-          me.team_name === GROUP_LEADER_TEAM
-            ? null
-            : await fetchAdminAccount(me.admin_id).catch(() => null);
+        let detail: AdminAccount | null = null;
+        let detailError: unknown = null;
+        if (me.team_name !== GROUP_LEADER_TEAM) {
+          try {
+            detail = await fetchMyAccountDetail(me.admin_id);
+          } catch (error) {
+            detailError = error;
+          }
+        }
         if (isCancelled) return;
         hasMyAccountRef.current = true;
         setMyAccount(me);
         setMyDetail(detail);
+        setMyAccountError(detailError);
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         // 권한을 못 읽으면 계정 정보는 숨기고, 비밀번호 변경 가능 여부는 서버 판정에 맡긴다.
         if (!isCancelled) {
           setMyAccount(null);
-          setMyAccountError(true);
+          setMyAccountError(error);
         }
       });
     return () => {
@@ -559,7 +565,7 @@ export default function App() {
   function closeMyProfile() {
     setShowMyProfileModal(false);
     // 상단바의 부문 캐릭터가 계속 쓰므로 계정 정보는 지우지 않는다.
-    setMyAccountError(false);
+    setMyAccountError(null);
     collapseMyPassword();
   }
 
@@ -963,13 +969,16 @@ export default function App() {
         >
           {/* 위에 누구인지(사진·이름·아이디·소속 배지), 아래에 메뉴 줄(비밀번호 변경·로그아웃). */}
           {/* 보이는 제목이 없어 빈 머리글 줄(닫기 버튼 높이)만큼 위로 당긴다. 오른쪽은 닫기 버튼 자리를 비운다. */}
-          <div className={canReadSelf ? '-mt-14' : undefined}>
-            {myAccountError && (
+          <div className={canReadSelf && !myAccountError ? '-mt-14' : undefined}>
+            {Boolean(myAccountError) && (
               <div
                 role="alert"
                 className="mb-3 flex items-center justify-between gap-3 rounded-sm bg-red-50 px-3 py-2 text-xs text-red-700"
               >
-                <span>내 계정 정보를 불러오지 못했습니다.</span>
+                <span>
+                  내 계정 정보를 불러오지 못했습니다.
+                  <span className="block">{errorCodeLine(myAccountError)}</span>
+                </span>
                 <button
                   type="button"
                   onClick={() => setMyAccountRetry((count) => count + 1)}

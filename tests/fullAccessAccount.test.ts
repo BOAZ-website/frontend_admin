@@ -170,3 +170,19 @@ test('시험 계정이 있어도 "타 계정 정보 수정" 권한의 마지막 
     'LAST_ACCOUNT_MANAGER',
   );
 });
+
+test('시험 계정이 있어도 마지막 MASTER는 지울 수 없고, 시험 계정은 지울 수 있다', async () => {
+  const { db, raw, login, testAccountId } = await setup();
+  const router = createRouter(MOCK_ROUTES);
+  const remove = (id: number) =>
+    router.dispatch(db, 'DELETE', `/api/v1/admin/accounts/${id}`, undefined);
+  login(testAccountId);
+  expectApiError(() => remove(MASTER_ID), 400, 'LAST_MASTER');
+  login(MASTER_ID);
+  remove(testAccountId);
+  assert.ok(
+    !raw<{ admin_id: number }[]>('/api/v1/admin/accounts').some(
+      (account) => account.admin_id === testAccountId,
+    ),
+  );
+});

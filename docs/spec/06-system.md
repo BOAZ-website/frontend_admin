@@ -88,7 +88,7 @@
 | 동아리원 | `CLUB_MEMBER_ALL_READ/WRITE`(전체 기수 목록) `CLUB_MEMBER_ACTIVE_READ/WRITE`(활동 기수 목록) |
 
 - 이름 규칙 `<대상>_<동작>`, 동작은 `READ` / `WRITE` 둘뿐.
-- 서비스운영팀장(MASTER) 계정은 계정별 권한 수정 대상이 아니다(400 `PERMISSION_CUSTOM_NOT_ALLOWED`). 서비스운영팀장 계정은 운영진 추가로 만들 수 없고(400 `MASTER_NOT_CREATABLE`), 이월은 DB에서 직접 바꾼다. 서비스운영팀장은 권한 관리에서 다른 팀으로 옮길 수 있고(본인이어도), 옮기면 그 팀 역할이 되며 서비스운영팀장 자리는 잠시 비어도 된다. 서비스운영팀장 계정을 운영진에서 빼는 것(계정 삭제)은 400 `CANNOT_MOVE_MASTER`이고 DB에서 직접 지운다(2026-11-06 결정). 역할·팀 조합이 정해진 조합이 아니면 400 `INVALID_ROLE_TEAM_COMBINATION`이다(2026-11-05 백엔드 협의). 운영진 팀·팀장·로그인 계정은 권한 관리 탭(계정 발급·이동 창)에서 정하고, 동아리원 정보 수정 창에서는 바꾸지 않는다. 팀마다 팀장은 0~1명이며 대표진·차기대표진은 팀장을 두지 않는다(400 `TEAM_HAS_NO_LEAD`).
+- 서비스운영팀장(MASTER) 계정은 계정별 권한 수정 대상이 아니다(400 `PERMISSION_CUSTOM_NOT_ALLOWED`). 서비스운영팀장 계정은 화면과 API로 만들 수 없다(역할은 팀에서 정하고, `role`을 보내면 400 `INVALID_INPUT_VALUE`). 서비스운영팀장 계정의 팀·팀장 여부는 화면과 API로 바꿀 수 없고(403), 이관은 DB에서 직접 한다. 서비스운영팀장 계정 삭제는 MASTER가 둘 이상이면 하나를 지울 수 있고, 마지막 MASTER는 400 `LAST_MASTER`로 지울 수 없다. 임시 API는 개발용 시험 계정을 MASTER 수에 넣지 않는다. 역할·팀 조합이 정해진 조합이 아니면 400 `INVALID_ROLE_TEAM_COMBINATION`이다(2026-11-05 백엔드 협의). 운영진 팀·팀장·로그인 계정은 권한 관리 탭(계정 발급·이동 창)에서 정하고, 동아리원 정보 수정 창에서는 바꾸지 않는다. 팀마다 팀장은 0~1명이며 대표진·차기대표진은 팀장을 두지 않는다(400 `TEAM_HAS_NO_LEAD`).
 - `_OWN_GROUP_` 4개는 기본 세트에 없고 **담당 그룹에서 계산**된다. 계정별 권한 화면에서 체크로 켜고 끌 수 없다.
 - PoC 화면의 `ACCOUNT_MANAGE` · `CONTENT_MANAGE` 등 10개 묶음 이름은 **폐기**. 실제 키는 위 52개다. `ATTENDANCE_ROSTER_READ/WRITE`(반기 조회, 반기 명단 CUD)는 2026-11-05 권한 매트릭스 최신화로 더했다. `ADMIN_ACCOUNT_SELF_READ` · `CLUB_MEMBER_{ALL,ACTIVE}_{READ,WRITE}` · `PERMISSION_MANAGE_READ/WRITE`는 2026-11-06 권한 매트릭스 최신화로 더했고, 키 이름은 프론트엔드가 붙인 초안이라 백엔드 enum 이름과 맞춰야 한다. `SEASON_CONFIG_WRITE`(반기 설정 CUD)는 2026-12-20 백엔드 명세 ATT-03에 맞춰 더했다.
 
@@ -181,7 +181,7 @@
 
 - 권한은 등급(MASTER 등)이 아니라 아래 권한 이름으로 판단한다. 계정마다 권한을 바꿀 수 있어서다(3.1절)
 - 화면은 권한이 없으면 버튼을 흐리게 두고 이유를 보인다(`docs/04-code-style.md` R11-2). 최종 판정은 서버(지금은 임시 API)가 한다(R11-1)
-- 예외(권한과 상관없는 고정 규칙): 서비스운영팀장(MASTER) 계정의 비밀번호·아이디는 본인만 바꾼다. 본인 계정은 지울 수 없다
+- 예외(권한과 상관없는 고정 규칙): 서비스운영팀장(MASTER) 계정의 비밀번호·아이디는 본인만 바꾼다. 본인 계정도 삭제 권한(`ADMIN_ACCOUNT_CREATE_DELETE`)이 있으면 지울 수 있고, 마지막 MASTER는 지울 수 없다(400 `LAST_MASTER`). 임시 API는 개발용 시험 계정을 MASTER 수에 넣지 않는다
 
 #### 3.5.1 권한별 대조
 
@@ -192,9 +192,9 @@
 | `ADMIN_ACCOUNT_READ` | 운영진 계정 목록 조회 | O O O O X X X | 권한 관리 화면의 운영진 표. 없으면 내 계정 카드만 보임(`useAdminConsole.ts`) | `GET /api/v1/admin/accounts`, `GET /api/v1/admin/account-holders` | `GET /accounts`에 같은 권한. 기본값 같음. `account-holders`는 없음 |
 | `ADMIN_ACCOUNT_SELF_READ` | 본인 계정 정보 조회 | O O O O O O X | 내 계정 창의 이름·아이디·소속 영역은 이 권한이 있을 때만 보인다. 이름 아래 직함(서비스운영팀장, 기획팀 팀장, 그룹 리더)은 로그인 세션의 등급·팀으로 만들어 누구에게나 보임(`roleTitle.ts`) | `GET /api/v1/admin/accounts/me`(로그인한 계정이면 HOST 세션도 본인 정보를 받는다. `actorOf`만 확인) | `GET /accounts/me`는 권한 검사 없이 모든 계정이 조회(ADMIN-07). `GET /accounts/{id}`에서 본인 조회에 씀. 기본값 같음 |
 | `ADMIN_ACCOUNT_SELF_WRITE` | 본인 계정 정보 수정 / 비밀번호 변경 | O O O O O O O | 내 계정 창의 비밀번호 칸 | `PATCH /api/v1/admin/accounts/:id/password`(본인), `PATCH /api/v1/admin/accounts/:id`(본인) | 두 경로에 같은 권한(ADMIN-06·04). 기본값 같음 |
-| `ADMIN_ACCOUNT_WRITE` | 타 계정 정보 수정 / 비밀번호 변경 | O X X X X X X | 권한 관리 표의 비밀번호 재설정, HOST 계정 화면의 운영진 계정 재설정. 마지막 보유자와 본인에게서는 회수할 수 없음 | 같은 두 경로(다른 계정) | 같음. 기본값 같음 |
+| `ADMIN_ACCOUNT_WRITE` | 타 계정 정보 수정 / 비밀번호 변경 | O X X X X X X | 권한 관리 표의 비밀번호 재설정, HOST 계정 화면의 운영진 계정 재설정. 권한 저장에서 마지막 보유자와 본인에게서는 회수할 수 없음 | 같은 두 경로(다른 계정) | 같음. 기본값 같음 |
 | `ADMIN_ACCOUNT_CREATE_DELETE` | 운영진 계정 생성 / 삭제 | O X X X X X X | 권한 관리 "+ 계정" 버튼, 삭제 버튼 | `POST /api/v1/admin/accounts`, `DELETE /api/v1/admin/accounts/:id`, `GET /api/v1/admin/members/options` | `POST /accounts`(ADMIN-02), `DELETE /accounts/{id}`(ADMIN-05), `GET /members/options`(MEM-05)에 같은 권한 |
-| `ADMIN_PERMISSION_WRITE` | 운영진 계정 권한 부여(커스텀) | O X X X X X X | 권한 창의 저장. 마지막 보유자와 본인에게서는 회수할 수 없음 | `PUT /api/v1/admin/accounts/:id/permissions` | 권한 이름과 기본값은 있음. 권한 저장 API는 없음 |
+| `ADMIN_PERMISSION_WRITE` | 운영진 계정 권한 부여(커스텀) | O X X X X X X | 권한 창의 저장. 권한 저장에서 마지막 보유자와 본인에게서는 회수할 수 없음 | `PUT /api/v1/admin/accounts/:id/permissions` | 권한 이름과 기본값은 있음. 권한 저장 API는 없음 |
 | `PERMISSION_MANAGE_READ` | 권한 관리 조회 | O O O O O X X | 아직 판단에 쓰지 않음(카탈로그에만 있음) | 없음 | 이름은 `ADMIN_PERMISSION_READ`. 기본값 같음 |
 | `PERMISSION_MANAGE_WRITE` | 권한 관리 CUD | O X X O X X X | 아직 판단에 쓰지 않음(카탈로그에만 있음) | 없음 | 없음 |
 | `HOST_ACCOUNT_READ` | HOST 계정 발급 조회 | O O O X O X X | 그룹 계정 관리 화면 | `GET /api/v1/hosts` | 권한 이름과 기본값은 있음. HOST 계정 API는 없음 |
@@ -263,7 +263,7 @@ API는 하나다: `PATCH /api/v1/admin/accounts/{id}/password`(ADMIN-06). 경로
 | 목록 조회 | `ADMIN_ACCOUNT_READ` 보유자만. 본인 정보는 `/me`로 별도 |
 | role·teamName 변경 | 해당 계정의 **오버라이드 전부 삭제** → 변경 전 경고 모달에 명시 |
 | 본인 role·teamName 변경 | **금지** (락아웃 방지) |
-| 락아웃 방지 | `ADMIN_ACCOUNT_WRITE`·`ADMIN_PERMISSION_WRITE` 각각에 대해, 유효 보유자가 1명이면 회수·삭제·비활성화·강등 **네 경로 전부 차단**. 자기 자신의 회수는 카운트와 무관하게 차단. `ADMIN_PERMISSION_WRITE`를 넣은 이유: 마지막 보유자가 자기 권한을 빼면 빼앗긴 권한을 다시 줄 사람이 없어진다(2026-10-25 추가, 백엔드와 같은 규칙으로 맞출지 확인 필요) |
+| 락아웃 방지 | `ADMIN_ACCOUNT_WRITE`·`ADMIN_PERMISSION_WRITE` 각각에 대해, 권한 저장(PUT)에서 유효 보유자가 1명이면 회수를 차단하고, 자기 자신의 회수는 카운트와 무관하게 차단. 이 차단은 권한 저장에만 해당하며 계정 삭제·팀 변경에는 적용하지 않는다(계정 삭제는 마지막 MASTER만 400 `LAST_MASTER`). `ADMIN_PERMISSION_WRITE`를 넣은 이유: 마지막 보유자가 자기 권한을 빼면 빼앗긴 권한을 다시 줄 사람이 없어진다(2026-10-25 추가, 백엔드와 같은 규칙으로 맞출지 확인 필요) |
 | 겸임자 표시 | 소속은 리더십 행 기준으로 ADV·스터디 둘 다 표시 |
 | 조합 검증 | `(SUPER, 그룹리더)` 같은 무의미 조합은 권한 0으로 닫힘 → 생성·수정 시 유효 조합 검증 |
 

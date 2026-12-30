@@ -506,6 +506,8 @@ export function recordWrite(request: MockRequest, route: MockRoute, run: () => u
   // 미리 계산처럼 저장하지 않는 요청은 경로의 audit.isSkipped가 정한다.
   if (!rule || rule.isSkipped?.(request)) return run();
   const { db } = request;
+  // 본인 계정을 지우는 요청은 처리 뒤에 행위자가 없으므로 먼저 읽어 둔다.
+  const actor = actorSnapshot(db);
   const beforeIds = rule.targets(request, undefined);
   const before = rule.before?.(request, beforeIds) ?? {};
   const rowBefore = rule.compareTable ? rowValues(request, rule.compareTable, beforeIds[0]) : {};
@@ -530,7 +532,7 @@ export function recordWrite(request: MockRequest, route: MockRoute, run: () => u
   };
   insertAuditLog(db, {
     occurredAt: now(),
-    ...actorSnapshot(db),
+    ...actor,
     action: rule.action,
     targetType: rule.targetType,
     targetIds,

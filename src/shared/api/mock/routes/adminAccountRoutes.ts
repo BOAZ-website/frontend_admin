@@ -117,7 +117,8 @@ export function requireAny(db: Database, ...keys: string[]): AdminRow {
  */
 function requireAccountWrite(db: Database, accountId: string) {
   const actor = actorOf(db);
-  const isSelf = String(actor.id) === accountId;
+  // findTarget과 같이 숫자로 비교한다. 글자로 비교하면 '05' 같은 id가 타인으로 판정된다.
+  const isSelf = Number(accountId) === actor.id;
   if (isSelf) requireAny(db, 'ADMIN_ACCOUNT_SELF_WRITE', 'ADMIN_ACCOUNT_WRITE');
   else requireAny(db, 'ADMIN_ACCOUNT_WRITE');
   return { actor, isSelf, target: findTarget(db, accountId) };
@@ -130,7 +131,7 @@ function requireAccountWrite(db: Database, accountId: string) {
  */
 function requirePasswordWrite(db: Database, accountId: string) {
   const actor = actorOf(db);
-  if (String(actor.id) === accountId || hasPermission(db, actor, 'ADMIN_ACCOUNT_WRITE')) {
+  if (Number(accountId) === actor.id || hasPermission(db, actor, 'ADMIN_ACCOUNT_WRITE')) {
     return requireAccountWrite(db, accountId);
   }
   requireAny(db, 'HOST_ACCOUNT_WRITE');
@@ -520,7 +521,6 @@ export const adminAccountRoutes: MockRoute[] = [
         if (!currentPassword) {
           throw badRequest('INVALID_INPUT_VALUE', '현재 비밀번호를 입력해 주세요.');
         }
-        // 백엔드처럼 401로 답한다. 토큰 문제가 아니므로 실제 API 연결 때 error_code로 구분한다(PLT-CLIENT).
         if (currentPassword !== target.password) {
           // 401은 인증 실패에만 쓴다(backend-docs ADMIN-06, 2026-10-30 결정). 401이면 화면이 토큰 갱신을 시도한다.
           throw new ApiError(400, 'INVALID_CURRENT_PASSWORD', '현재 비밀번호가 올바르지 않습니다.');
@@ -537,8 +537,11 @@ export const adminAccountRoutes: MockRoute[] = [
     handler: ({ db, params }) => {
       requireAny(db, 'ADMIN_ACCOUNT_CREATE_DELETE');
       const target = findTarget(db, params.accountId);
-      const masterCount = listAdminRows(db).filter((row) => row.role === 'MASTER').length;
-      if (target.role === 'MASTER' && masterCount <= 1) {
+      // 대상을 지운 뒤 남는 MASTER를 센다. 개발용 시험 계정은 실제 관리자가 아니라 뺀다.
+      const hasOtherMaster = listAdminRows(db).some(
+        (row) => row.role === 'MASTER' && row.id !== target.id && !isFullAccessAccount(row),
+      );
+      if (target.role === 'MASTER' && !hasOtherMaster) {
         throw badRequest('LAST_MASTER', '마지막 서비스운영팀장(MASTER) 계정은 삭제할 수 없습니다.');
       }
       deleteAdmin(db, target.id);

@@ -597,7 +597,7 @@
 | ACC-03 | 계정 발급 — 유효 조합 검증 (`ADMIN_ACCOUNT_CREATE_DELETE`) | FE + BE |
 | ACC-04 | 계정 수정 — role·teamName 변경 시 **오버라이드 전삭제 경고**, 본인 role·teamName 변경 차단 | FE + BE |
 | ACC-05 | 비밀번호 변경 — 본인 `SELF_WRITE` / 타인 `WRITE`, 전달 경로(SYS-B-3) | FE + BE |
-| ACC-06 | 계정 삭제 — 락아웃 차단(마지막 `ADMIN_ACCOUNT_WRITE` 보유자), 토큰 무효화, PLT-CONFIRM | FE + BE |
+| ACC-06 | 계정 삭제 — 락아웃 차단(마지막 MASTER), 토큰 무효화, PLT-CONFIRM | FE + BE |
 | — | 락아웃 카운트 검사를 `updateAccount` 강등 경로에도 적용 (문서 7.1 지적) | BE |
 
 ### SYS-PERM 계정별 권한 관리

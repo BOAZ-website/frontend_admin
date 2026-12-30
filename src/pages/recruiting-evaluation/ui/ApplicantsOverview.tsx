@@ -87,7 +87,7 @@ export function ApplicantsOverview({
     ['지원자 수', summary.total],
     ['제출 완료', summary.submitted],
     ['임시저장', summary.draft],
-    ...visibleTracks.map((track): [string, number, string] => [
+    ...visibleTracks.tracks.map((track): [string, number, string] => [
       TRACK_LABELS[track],
       applicants.filter((applicant) => applicant.track === track).length,
       TRACK_IMAGE[track],
@@ -120,6 +120,15 @@ export function ApplicantsOverview({
         <p role="status" className="rounded-md border border-slate-200 bg-white p-6 text-sm">
           지원자 목록을 불러오는 중입니다.
         </p>
+      )}
+
+      {visibleTracks.error && (
+        <LoadFailureNotice
+          failure={toLoadFailure(visibleTracks.error)}
+          onRetry={visibleTracks.reload}
+          isRetrying={visibleTracks.isLoading}
+          title="부문별 지원자 수를 불러오지 못했습니다."
+        />
       )}
 
       <section
