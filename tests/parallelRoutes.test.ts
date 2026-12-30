@@ -3,6 +3,7 @@ import test, { after, before, mock } from 'node:test';
 
 import initSqlJs from 'sql.js';
 
+import type { AttendanceOverview } from '../src/entities/attendance/model/attendanceOverviewDto';
 import type { SeasonScores } from '../src/entities/attendance/model/seasonScoreDto';
 import type { Enrollment } from '../src/entities/cohort/model/seasonDto';
 import { ApiError } from '../src/shared/api/apiError';
@@ -192,4 +193,93 @@ test('병행 감점을 받은 회원은 다음 반기에 병행으로 등록할 
 
   patch(71, { parallel_quit_type: 'FORCE_MAJEURE' });
   assert.equal((enroll() as { status: number }).status, 201);
+});
+
+/** BASE 회원의 [출결 관리 점수 API의 줄 총점 합, 점수 API(ATT-72)의 세션 소계]. */
+function totalsOf({ call }: Awaited<ReturnType<typeof setup>>, memberId: number) {
+  const { teams } = call('GET', `/api/v1/attendance/scores?group=BASE&semester=26-2`) as {
+    teams: { members: { userId: number; totalScore: number }[] }[];
+  };
+  const { data } = call('GET', `${BASE}/seasons/27/scores`) as { data: SeasonScores };
+  return [
+    teams
+      .flatMap((team) => team.members)
+      .filter((member) => member.userId === memberId)
+      .reduce((sum, member) => sum + member.totalScore, 0),
+    data.rows
+      .find((row) => row.member_id === memberId)
+      ?.scores.find((score) => score.kind === 'SESSION')?.subtotal,
+  ];
+}
+
+test('포기한 회원은 출결 관리 점수와 점수 집계 점수가 같다', async () => {
+  const api = await setup();
+  // 1주차에 포기하면 병행 부문(엔지니어링)의 지각은 세지 않고 포기 감점만 남는다.
+  const [week1] = queryAll<{ start_date: string }>(
+    api.db,
+    'SELECT start_date FROM season_week WHERE activity_season_id = 27 AND week_no = 1',
+  );
+  api.patch(71, { ...QUIT, parallel_quit_on: week1.start_date });
+  assert.deepEqual(totalsOf(api, 71), [-10, -10]);
+});
+
+test('휴강 주차는 출결 관리 점수와 점수 집계에서 똑같이 뺀다', async () => {
+  const api = await setup();
+  const [before] = totalsOf(api, 78);
+  // 2주차는 회원 78의 분석(병행) 결석 주차다.
+  execute(
+    api.db,
+    'UPDATE season_week SET is_void = 1 WHERE activity_season_id = 27 AND week_no = 2',
+  );
+  const [managed, aggregated] = totalsOf(api, 78);
+  assert.equal(managed, aggregated);
+  assert.notEqual(managed, before);
+});
+
+test('본래 부문이 바뀐 병행 회원의 이전 팀 출결은 한 번씩만 남는다', async () => {
+  const { db, call } = await setup();
+  const attendance = () =>
+    (call('GET', `${BASE}/seasons/27/scores`) as { data: SeasonScores }).data.rows.find(
+      (row) => row.member_id === 78,
+    )?.attendance;
+  const before = attendance();
+  // ANALYSIS는 이 회원의 병행 부문이다.
+  for (const track of ['ENGINEERING', 'ANALYSIS']) {
+    execute(db, 'UPDATE member SET track = ? WHERE id = 78', [track]);
+    assert.deepEqual(attendance(), before, track);
+  }
+});
+
+test('반기를 마감하면 출결 관리의 병행 부문 줄에 완료 가점 +10을 더한다', async () => {
+  const { db, baseLines } = await setup();
+  const parallel = () => baseLines(72, '학기').map(([, points]) => points);
+  assert.deepEqual(parallel(), [0, 0]);
+  execute(db, "UPDATE activity_season SET status = 'ARCHIVED' WHERE id = 27");
+  assert.deepEqual(parallel(), [0, 10]);
+});
+
+test('포기 주차부터 점수 집계의 병행 칸은 비고 그 전 주차는 남는다', async () => {
+  const { db, call, patch } = await setup();
+  const parallelCells = () =>
+    (call('GET', `${BASE}/seasons/27/overview`) as { data: AttendanceOverview }).data.rows
+      .find((row) => row.member_id === 78)!
+      .cells.flatMap((cell) => (cell.parallel ? [cell.parallel.status] : []));
+  for (const week of ['w3', 'w4']) {
+    execute(
+      db,
+      `INSERT INTO attendance_records (team_id, week_id, member_id, sub_type, status)
+       VALUES ('base_27_analysis', ?, 'base_27_analysis_78', '', 'absent')`,
+      [week],
+    );
+  }
+  const before = parallelCells();
+  const [week3] = queryAll<{ start_date: string }>(
+    db,
+    'SELECT start_date FROM season_week WHERE activity_season_id = 27 AND week_no = 3',
+  );
+  patch(78, { ...QUIT, parallel_quit_on: week3.start_date });
+  const after = parallelCells();
+  assert.deepEqual(after.slice(0, 2), before.slice(0, 2));
+  assert.ok(before.slice(2).some((status) => status !== null));
+  assert.ok(after.slice(2).every((status) => status === null));
 });
