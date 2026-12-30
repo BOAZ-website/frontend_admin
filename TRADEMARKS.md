@@ -10,7 +10,6 @@ BOAZ 이름, 로고, 캐릭터, 사진은 BOAZ가 관리합니다.
 | --------- | ------------------------------------------------------------ |
 | 로고      | `src/shared/assets/boaz-logo.png`                            |
 | 캐릭터    | `src/shared/assets/characters/`, `src/shared/assets/tracks/` |
-| 사진      | `public/images/study/sample-study-photo.jpg`                 |
 | 화면 캡처 | `docs/screens/images/`                                       |
 
 외부 자료의 출처는 [ATTRIBUTIONS.md](./ATTRIBUTIONS.md)에 있습니다.

@@ -181,9 +181,9 @@ SELECT sub.id, 'R' || r.round_no || ':' || s.study_row, r.round_no,
   JOIN attendance_session s ON s.study_round_id = r.id JOIN attendance_record rec ON rec.session_id = s.id;
 -- 마지막 회차가 아닌 멘멘 제출에는 활동 보고서(PDF)도 있다.
 INSERT INTO submission_evidence (submission_id, evidence_type, s3_key, content_type, file_size)
-SELECT id, 'PHOTO', '/images/study/sample-study-photo.jpg', 'image/jpeg', 386338 FROM attendance_submission
+SELECT id, 'PHOTO', '/images/study/sample-study-photo.jpg', 'image/jpeg', 24853 FROM attendance_submission
 UNION ALL
-SELECT sub.id, 'PDF', '/files/study/sample-mentoring-report.pdf', 'application/pdf', 2562212
+SELECT sub.id, 'PDF', '/files/study/sample-mentoring-report.pdf', 'application/pdf', 16792
   FROM attendance_submission sub JOIN activity_group g ON g.id = sub.group_id
  WHERE g.study_kind = 'MENMEN' AND sub.round_no < g.planned_sessions;
 UPDATE attendance_record SET source = 'SUBMISSION'
