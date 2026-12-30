@@ -6,6 +6,7 @@
  *     { data: 값, image: { name, type, size, dataUrl } }을 받고, 이미지는 data URL로 저장한다.
  *   · 활동 반기(half)는 백엔드에서도 이미지 저장 위치에만 쓰여서, 여기서는 형식만 검사하고 저장하지 않는다.
  */
+import { positiveIntOf } from '@/shared/lib/inputFormat';
 import {
   CATEGORY_OF,
   deleteArchive,
@@ -231,8 +232,8 @@ function updatedValues(
 
 /** 경로의 id. 숫자가 아니면 400이다. */
 function idOf(value: string | undefined): number {
-  const id = Number(value);
-  if (!Number.isInteger(id) || id < 1) throw invalidParameter();
+  const id = positiveIntOf(value);
+  if (id === null) throw invalidParameter();
   return id;
 }
 

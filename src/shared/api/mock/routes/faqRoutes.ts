@@ -2,6 +2,7 @@
  * FAQ API. 경로·응답 키(snake_case)·오류 코드는 백엔드 FaqController·FaqAdminController와 FaqService를 따른다.
  * FAQ는 하나씩 등록·수정·삭제하고, 카테고리 안에서 order_num이 겹치면 409 DUPLICATE_ORDER_NUM이다.
  */
+import { positiveIntOf } from '@/shared/lib/inputFormat';
 import {
   deleteFaqRow,
   findFaq,
@@ -52,8 +53,8 @@ function orderNumOf(body: Body): number {
 }
 
 function requireFaq(db: MockRequest['db'], value: string | undefined): Faq {
-  const id = Number(value);
-  if (!Number.isInteger(id)) throw invalidParameter();
+  const id = positiveIntOf(value);
+  if (id === null) throw invalidParameter();
   const found = findFaq(db, id);
   if (!found) throw notFound();
   return found;

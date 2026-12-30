@@ -225,6 +225,7 @@ test('분류·수행자·기간·검색어로 거르고, 최신 기록부터 한
   const second = list('size=5&page=2');
   assert.notEqual(second.items[0].id, all.items[0].id);
 
+  expectApiError(() => list('page=1e2'), 400);
   expectApiError(() => list('category=NOPE'), 400);
   expectApiError(() => list('from=2026/10/01'), 400);
 });

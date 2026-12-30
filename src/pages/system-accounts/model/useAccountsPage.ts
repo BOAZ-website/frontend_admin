@@ -1,3 +1,4 @@
+import { positiveIntOf } from '@/shared/lib/inputFormat';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import {
@@ -31,9 +32,8 @@ const HTTP_FORBIDDEN = 403;
 /** 주소 '#system-accounts/<key>'의 사람 key(회원 id). 없으면 null. */
 function holderKeyOfHash(): number | null {
   const [page, key] = window.location.hash.replace(/^#/, '').split('/');
-  if (page !== ACCOUNTS_HASH || !key) return null;
-  const id = Number(key);
-  return Number.isInteger(id) && id > 0 ? id : null;
+  if (page !== ACCOUNTS_HASH) return null;
+  return positiveIntOf(key);
 }
 
 /** 계정 발급·비밀번호 재설정 뒤 띄우는 전달문. */

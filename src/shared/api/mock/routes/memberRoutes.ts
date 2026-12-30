@@ -5,6 +5,7 @@
  * shortcut: 회원 조회·쓰기 권한(MEMBER_ACTIVE_READ·MEMBER_ALL_READ·MEMBER_*_WRITE, 403)은 검사하지 않는다. 임시 권한 이름이 아직
  * CLUB_MEMBER_*라, 권한 이름을 명세로 바꿀 때 함께 넣는다.
  */
+import { positiveIntOf } from '@/shared/lib/inputFormat';
 import type { Database } from 'sql.js';
 
 import {
@@ -48,10 +49,8 @@ const badType = (message: string) => new ApiError(400, 'INVALID_PARAMETER_TYPE',
 
 /** 경로의 회원 id. 백엔드의 Long 경로 변수처럼 양의 정수가 아니면 400이다. */
 function memberIdParam(params: MockRequest['params']): number {
-  const id = Number(params.memberId);
-  // Number()는 '1e2', '0x10'도 받으므로 숫자 글자만 통과시킨다.
-  if (!/^[1-9]\d*$/.test(params.memberId) || !Number.isSafeInteger(id))
-    throw badType('member_id 값은 양의 정수여야 합니다.');
+  const id = positiveIntOf(params.memberId);
+  if (id === null) throw badType('member_id 값은 양의 정수여야 합니다.');
   return id;
 }
 
@@ -71,8 +70,8 @@ function statusesOf(query: URLSearchParams): MemberStatusValue[] {
 function termOf(query: URLSearchParams): number | null {
   const raw = query.get('term');
   if (raw === null) return null;
-  const term = Number(raw);
-  if (!Number.isInteger(term) || term < 1) throw badType('term 값은 양의 정수여야 합니다.');
+  const term = positiveIntOf(raw);
+  if (term === null) throw badType('term 값은 양의 정수여야 합니다.');
   return term;
 }
 
