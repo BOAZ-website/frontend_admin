@@ -358,6 +358,20 @@ test('ATT-67/70/71/44–46 HOST 제출은 승인 전까지 공식 출결을 만�
   );
   // 승인 전까지 공식 출결은 그대로다.
   assert.equal(recordOf().status, 'ABSENT_STUDY');
+  // 정정 제출이 바꾼 진행일을 다시 고칠 때 채운다(승인된 진행일로 되돌리지 않는다).
+  const setPendingDate = (heldOn: string) =>
+    execute(db, 'UPDATE submission_item SET held_on=? WHERE submission_id=?', [
+      heldOn,
+      submissionId,
+    ]);
+  const nextDay = `${week.start_date.slice(0, 8)}${String(Number(week.start_date.slice(8)) + 1).padStart(2, '0')}`;
+  setPendingDate(nextDay);
+  const pendingView = dispatch(db, 'GET', uri, undefined) as {
+    data: { suggested_held_on: string | null };
+  };
+  assert.equal(pendingView.data.suggested_held_on, nextDay);
+  setPendingDate(week.start_date);
+
   // 검토 대기 중에도 이미 인정된 회차는 점수에 남는다.
   assert.deepEqual(scoresOfGroup(), scoresBeforeCorrection);
 

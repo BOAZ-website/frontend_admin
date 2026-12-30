@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import type {
@@ -11,6 +11,7 @@ import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { formatFileSize } from '@/shared/lib/file';
+import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { DatePickerField } from '@/shared/ui/DatePickerField';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
@@ -239,7 +240,7 @@ interface StudyRoundPanelProps {
   isFullScreen: boolean;
   onToggleFullScreen: () => void;
   onSubmit: StudyInputState['submit'];
-  /** 다른 사람이 먼저 제출해 409로 실패했을 때 최신 내용을 다시 읽는다. */
+  /** 다른 사람이 먼저 제출해 실패했을 때 최신 내용을 다시 읽는다. */
   onConflict: () => void;
 }
 
@@ -285,6 +286,26 @@ function StudyRoundPanel({
     member.study_rows.map((row) => ({ key: `${member.enrollment_id}:${row}`, member, row })),
   );
 
+  const savedStatuses = initialStatuses();
+  const isDirty =
+    photoDraft !== null ||
+    pdfDraft !== null ||
+    heldOnDraft !== (round.suggested_held_on ?? '') ||
+    slots.some(({ key }) => statusDraft[key] !== savedStatuses[key]);
+  // 제출하지 않은 입력이 있으면 새로고침·탭 닫기와 다른 메뉴로 옮기기 전에 묻는다(R12-14).
+  useEffect(() => {
+    if (!isDirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    const unregister = registerLeaveGuard(() =>
+      window.confirm('제출하지 않은 스터디 출결을 버리고 나갈까요?'),
+    );
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      unregister();
+    };
+  }, [isDirty]);
+
   const photoUrl = photoDraft?.url ?? round.evidences.photo?.url ?? null;
   const pdfUrl = pdfDraft?.url ?? round.evidences.pdf?.url ?? null;
   const pdfName = pdfDraft?.file.name ?? (round.evidences.pdf ? 'PDF 자료' : null);
@@ -329,8 +350,8 @@ function StudyRoundPanel({
       );
     } catch (cause) {
       alertApiError(cause);
-      if (isApiError(cause, { status: 409 })) onConflict();
-      // 그 밖의 실패는 입력한 값을 그대로 둔다(R10-4).
+      // 다른 사람이 먼저 제출했을 때만 다시 읽는다. 그 밖의 실패는 입력한 값을 그대로 둔다(R10-4).
+      if (isApiError(cause, { code: 'OPTIMISTIC_LOCK_CONFLICT' })) onConflict();
     } finally {
       setIsSubmitting(false);
     }
