@@ -43,6 +43,7 @@ import {
   ADMIN_TEAM_NAMES,
   type AdminAccount,
   type AdminRole,
+  type MyAccount,
   type PermissionCatalog,
 } from '@/entities/admin-account/model/types';
 import { queryAll } from '@/shared/db/createDatabase';
@@ -259,7 +260,7 @@ function rejectNullFields(data: Body, keys: readonly string[]): void {
  * 운영진 팀 이름. 백엔드처럼 Admin.TeamName enum 이름과 글자가 똑같아야 한다(공백도 다르면 400).
  * 그룹리더는 enum에 있지만 운영진 팀이 아니라 400이다.
  */
-function operatorTeamOf(value: unknown): string {
+function operatorTeamOf(value: unknown): MyAccount['team_name'] {
   // optionalString·requiredString은 앞뒤 공백을 지우므로 본문 값을 그대로 본다.
   if (typeof value !== 'string') {
     throw badRequest('INVALID_INPUT_VALUE', 'team_name 값이 필요합니다.');
@@ -267,10 +268,11 @@ function operatorTeamOf(value: unknown): string {
   if (value === GROUP_LEADER_TEAM) {
     throw badRequest('INVALID_INPUT_VALUE', '그룹리더는 운영진 팀으로 정할 수 없습니다.');
   }
-  if (!ADMIN_TEAM_NAMES.includes(value)) {
+  const teamName = ADMIN_TEAM_NAMES.find((name) => name === value);
+  if (!teamName) {
     throw badRequest('INVALID_INPUT_VALUE', '운영진 팀 이름이 올바르지 않습니다.');
   }
-  return value;
+  return teamName;
 }
 
 /** 아이디 형식(ADMIN-02): 4~20자, 영문 소문자·숫자·_만. */
