@@ -404,6 +404,7 @@ export function useAuditLogs(query: AuditLogQuery): AuditLogsState {
 | R7-8 | **반드시** 저장 버튼은 요청이 끝날 때까지 비활성화해 같은 요청이 두 번 가지 않게 함 | 리뷰 |
 | R7-9 | **반드시** 새 API의 경로·요청·응답 모양은 `docs/spec/`의 해당 도메인 명세를 따름. 명세에 없으면 18절에 따라 멈춤 | 리뷰 |
 | R7-10 | **반드시** 백엔드 명세에 있는 API는 요청·응답 필드 이름을 명세 그대로(snake_case) 씀. 예: 비밀번호 변경 `{ current_password, new_password }`(ADMIN-06). 임시 API도 같은 이름으로 받음. **금지**: 화면 편의로 camelCase 이름을 따로 만드는 것 | 리뷰 |
+| R7-11 | **반드시** 백엔드와 연동한 API의 응답 타입은 백엔드 `dev`에서 만든 `shared/api/schema.d.ts`에서 가져옴. 백엔드 문서에 필수 표시가 없어 모든 필드가 선택으로 나오므로, 항상 값이 있는 것을 백엔드 코드에서 확인한 필드만 `Required<Pick<...>>`로 하나씩 적음. **금지**: 응답 타입 전체를 `Required`로 덮는 것, `schema.d.ts`를 직접 고치는 것. 임시 API만 쓰는 화면은 직접 적은 타입을 두고, 백엔드와 연동할 때 바꿈 | 리뷰 |
 
 ```tsx
 // entities/faq/api/faqApi.ts
@@ -440,6 +441,7 @@ const handleSave = async () => {
 ```
 
 - 근거: 데이터를 가져오는 방법이 바뀌어도(임시 API → 실제 서버, 캐시 라이브러리 도입) Hook과 API 함수만 고치고 화면 파일은 그대로 둘 수 있음. `client.ts`가 시간 초과(10초), 오류 응답 읽기, 응답 없는 성공(204)을 한곳에서 처리함 R7-10(2026-11-23, #92): 비밀번호 변경 요청을 camelCase로 보내고 있어 백엔드 ADMIN-06(snake_case)과 맞지 않았음
+- R7-11(2026-12-30, #424): 생성한 타입은 실행 중 응답을 검사하지 않으므로 `responseData()`와 필드 확인은 그대로 둠. 지금은 내 계정과 사전 알림만 바꿈. 다시 만드는 방법은 `git -C ../backend fetch origin` 뒤 `JAVA_HOME`을 JDK 21로 두고 `npm run generate:types`. 기준 커밋은 `schema.d.ts` 첫 줄에 남음
 - 다시 볼 때: 캐시 라이브러리를 들이면 R7-6을 "캐시 무효화"로 바꿈
 
 ## 8. 임시 API와 임시 DB

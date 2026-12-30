@@ -2,6 +2,7 @@
  * 리크루팅(모집 공고·지원서 문항·사전 알림 신청) 타입.
  * 키 이름과 값은 백엔드 응답(snake_case) 그대로다. 백엔드 `domain/recruitment/dto/response`가 기준이다.
  */
+import type { components } from '@/shared/api/schema';
 
 export const QUESTION_CATEGORIES = ['COMMON', 'ANALYSIS', 'VISUALIZATION', 'ENGINEERING'] as const;
 export type QuestionCategory = (typeof QUESTION_CATEGORIES)[number];
@@ -46,10 +47,10 @@ interface QuestionBase {
 export type Question = QuestionBase &
   ({ type: 'TEXT'; limit_length: number } | { type: 'TABLE'; metadata: QuestionMetadata });
 
-/** 사전 알림 신청. 서버가 보관하는 값은 이메일과 신청 시각뿐이다. */
-export interface Subscription {
-  id: number;
-  email: string;
-  /** 'YYYY-MM-DDTHH:mm:ss' */
-  created_at: string;
-}
+/**
+ * 사전 알림 신청. 서버가 보관하는 값은 이메일과 신청 시각뿐이다. created_at은 API 함수가 초까지 자른 'YYYY-MM-DDTHH:mm:ss'다.
+ * 백엔드 문서에 필수 표시가 없어, 백엔드 코드에서 항상 값이 있는 것을 확인한 필드만 Required로 적는다.
+ */
+export type Subscription = Required<
+  Pick<components['schemas']['SubscriptionResponse'], 'id' | 'email' | 'created_at'>
+>;

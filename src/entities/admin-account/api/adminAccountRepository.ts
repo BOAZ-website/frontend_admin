@@ -36,7 +36,7 @@ export interface AdminFields {
   track: string;
   /** member.term */
   term: number;
-  team_name: string;
+  team_name: MyAccount['team_name'];
   /** 0 또는 1. 그 팀의 팀장인지. */
   is_team_lead: number;
   created_by: number | null;

@@ -1,3 +1,5 @@
+import type { components } from '@/shared/api/schema';
+
 import type {
   BaseSetColumn,
   BaseSetKey,
@@ -26,7 +28,7 @@ export type AccountRole = AdminRole | 'HOST';
  * 고를 수 있는 팀 목록은 권한 카탈로그 API(GET /api/v1/admin/permissions)가 이 목록 그대로 준다.
  * 차기대표진은 팀이 아니라 대표진 안의 자리지만, 권한 세트가 달라 따로 둔다.
  */
-export const ADMIN_TEAM_NAMES: readonly string[] = [
+export const ADMIN_TEAM_NAMES: readonly MyAccount['team_name'][] = [
   '기획팀',
   '대외협력팀',
   PRESIDENT_TEAM,
@@ -75,16 +77,15 @@ export interface AdminAccount {
 /**
  * 내 계정(GET /api/v1/admin/accounts/me, 백엔드 ADMIN-07). 상단바 표시와 메뉴·버튼 제어에 쓰는 다섯 필드뿐이다.
  * 부문·기수·아이디가 필요하면 본인 상세(ADMIN-03)를 읽는다.
+ * HOST의 team_name은 그룹리더다. 화면은 effective_permissions로 버튼·메뉴를 보이거나 숨기고, 서버도 요청마다 다시 검사한다.
+ * 백엔드 문서에 필수 표시가 없어, 백엔드 코드에서 항상 값이 있는 것을 확인한 필드만 Required로 적는다.
  */
-export interface MyAccount {
-  admin_id: number;
-  name: string;
-  display_name: string;
-  /** HOST는 그룹리더. */
-  team_name: string;
-  /** 화면은 이 목록으로 버튼·메뉴를 보이거나 숨긴다. 서버도 요청마다 다시 검사한다. */
-  effective_permissions: string[];
-}
+export type MyAccount = Required<
+  Pick<
+    components['schemas']['AdminMeResponse'],
+    'admin_id' | 'name' | 'display_name' | 'team_name' | 'effective_permissions'
+  >
+>;
 
 /**
  * 권한 카탈로그(GET /api/v1/admin/permissions). 권한 목록, 기본 권한 세트 열과 규칙, 운영진 팀 목록이다.

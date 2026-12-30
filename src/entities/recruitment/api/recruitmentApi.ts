@@ -111,7 +111,11 @@ export async function fetchSubscriptions(): Promise<Subscription[]> {
   ) {
     throw invalidApiResponse();
   }
-  return subscriptions as Subscription[];
+  // 백엔드는 소수 초(.123456)까지 보내므로 초까지만 남긴다.
+  return (subscriptions as Subscription[]).map((item) => ({
+    ...item,
+    created_at: item.created_at.slice(0, 19),
+  }));
 }
 
 /** [REC-ADMIN-12] 사전 알림 신청 명단을 모두 지운다. 한 명만 지우는 API는 없다. */
