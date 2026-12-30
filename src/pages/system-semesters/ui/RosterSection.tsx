@@ -4,26 +4,22 @@ import type { ReactNode } from 'react';
 
 import { CLUB_MEMBER_STATUS_LABELS } from '@/entities/club-member/model/types';
 import type { RosterEntryDto, RosterKind } from '@/entities/cohort/model/dto';
+import type { ParallelQuitType } from '@/entities/score-rule/model/parallelScore';
 import { FIELD_INPUT, MODAL_CONFIRM_BTN } from '@/shared/ui/systemStyles';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { Tooltip } from '@/shared/ui/Tooltip';
-import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import {
   type DataTableCellContext,
   type DataTableColumn,
   DataTable,
 } from '@/shared/ui/table/DataTable';
-import {
-  getTrackFilterLabel,
-  getTrackLabel,
-  isTrack,
-  TRACKS,
-  trackLabelOf,
-} from '@/entities/track/model/track';
+import { getTrackFilterLabel, TRACKS, trackLabelOf } from '@/entities/track/model/track';
 
-import type { RosterRowDraft } from '../model/roster';
+import { parallelActionOf, type RosterRowDraft } from '../model/roster';
+import { ParallelApplyDialog } from './ParallelApplyDialog';
+import { ParallelQuitDialog } from './ParallelQuitDialog';
 import { SectionBox } from './SectionBox';
 
 /** 관리 칸의 제외(−)·되돌리기(+) 버튼. 동아리원 명단 관리 칸의 아이콘 버튼과 같은 모양이다. 줄 높이를 늘리지 않게 위아래로 당긴다. */
@@ -34,24 +30,37 @@ const KIND_LABEL: Record<RosterKind, string> = { BASE: 'BASE', ADV: 'ADV', EXTRA
 /** 명단 표의 한 줄: 저장된 사람(고친 값을 덮어 보인다). */
 interface RosterRow {
   entry: RosterEntryDto;
+  /** 저장된 병행 부문. 지금 값과 다르면 방금 고른 병행이라 바꿀 수 있다. */
+  savedParallelTrack: RosterEntryDto['parallelTrack'];
 }
+
+/** 병행을 포기한 사람의 병행 칸에 부문 뒤에 붙이는 글자. */
+const QUIT_LABEL: Record<ParallelQuitType, string> = { GIVE_UP: '포기', FORCE_MAJEURE: '불가항력' };
+/** 편집할 때의 병행 칸. 표 글자 그대로 두고 밑줄로 누를 수 있음을 알린다. */
+const PARALLEL_TEXT_BTN =
+  'cursor-pointer rounded-sm underline decoration-slate-300 underline-offset-4 transition-colors hover:text-slate-900 hover:decoration-slate-600';
+/** 병행 칸을 누르면 여는 창과 그 접근성 이름. */
+const ACTION_LABEL = { apply: '병행 신청', quit: '병행 포기' } as const;
 
 /** 병행하지 않는 사람의 병행 칸 글자. 편집할 때 드롭다운 첫 선택지와 같다. */
 const NO_PARALLEL_LABEL = '해당 없음';
 
 /** 병행 부문과 병행 수료 여부. 병행하지 않으면 연한 회색 「해당 없음」. */
-const parallelText = ({ parallelTrack, isParallelCompleted, term }: RosterEntryDto) => {
-  const label = trackLabelOf(parallelTrack, term);
+const parallelText = (entry: RosterEntryDto) => {
+  const label = parallelLabel(entry);
   if (!label) return <span className="text-slate-400">{NO_PARALLEL_LABEL}</span>;
-  if (isParallelCompleted === null) return label;
-  return `${label} · ${isParallelCompleted ? '수료' : '미수료'}`;
+  if (entry.parallelQuit || entry.isParallelCompleted === null) return label;
+  return `${label} · ${entry.isParallelCompleted ? '수료' : '미수료'}`;
+};
+
+/** 병행 부문 이름. 포기했으면 뒤에 종류를 붙인다. 병행하지 않으면 null. */
+const parallelLabel = ({ parallelTrack, parallelQuit, term }: RosterEntryDto) => {
+  const label = trackLabelOf(parallelTrack, term);
+  return label && parallelQuit ? `${label} (${QUIT_LABEL[parallelQuit.type]})` : label;
 };
 
 /** 비고 길이 한도(백엔드 ATT-19·21). */
 const MAX_NOTE_LENGTH = 500;
-
-/** 병행 부문 선택지. 비우면 병행하지 않는다. 회원 자신의 부문은 고를 수 없다. */
-const NO_PARALLEL = 'none';
 
 const ALL = 'ALL';
 const TRACK_FILTER_OPTIONS = [
@@ -144,11 +153,18 @@ export function RosterSection({
   // 저장된 줄은 고친 값(초안)을 덮어 보인다.
   const rows: RosterRow[] = saved.map((entry) => ({
     entry: { ...entry, ...rowDrafts?.get(entry.userId) },
+    savedParallelTrack: entry.parallelTrack,
   }));
   // 콘텐츠 아카이빙과 같은 부문·기수·이름 필터. 화면에서만 거르고 저장할 명단은 그대로다.
   const [trackFilter, setTrackFilter] = useState<string>(ALL);
   const [termFilter, setTermFilter] = useState<string>(ALL);
   const [keyword, setKeyword] = useState('');
+  /** 병행 신청, 포기 창을 연 사람과 종류. */
+  const [parallelDialog, setParallelDialog] = useState<{
+    userId: number;
+    action: keyof typeof ACTION_LABEL;
+  } | null>(null);
+  const dialogEntry = rows.find(({ entry }) => entry.userId === parallelDialog?.userId)?.entry;
   const termOptions = [
     { value: ALL, label: '전체 기수' },
     ...[...new Set(rows.map(({ entry }) => entry.term))]
@@ -219,28 +235,19 @@ export function RosterSection({
       size: 96,
       cell: ({ row }) => {
         if (!canEditSaved(row) || row.entry.kind === 'EXTRA') return parallelText(row.entry);
-        const { userId, track, parallelTrack: value, term } = row.entry;
+        const { userId, parallelTrack } = row.entry;
+        const action = parallelActionOf(row.entry, row.savedParallelTrack);
+        const shownText = parallelLabel(row.entry) ?? NO_PARALLEL_LABEL;
         return (
-          // 드롭다운(30px)은 글자 한 줄(20px)보다 10px 높다. 위아래로 5px씩 당겨, 편집을 눌러도 줄 높이가 그대로이게 한다.
-          <div className="-my-[5px]">
-            <SelectDropdown
-              ariaLabel={`${row.entry.name} 병행 부문`}
-              value={value ?? NO_PARALLEL}
-              options={[
-                { value: NO_PARALLEL, label: NO_PARALLEL_LABEL },
-                ...TRACKS.filter((option) => option !== track).map((option) => ({
-                  value: option,
-                  label: getTrackLabel(option, term),
-                })),
-              ]}
-              buttonClassName="h-[30px] w-full text-center"
-              isTextRegular
-              isListBeside
-              onChange={(next) =>
-                onChangeRow?.(userId, { parallelTrack: isTrack(next) ? next : null })
-              }
-            />
-          </div>
+          // 편집할 때도 글자만 보이고, 누르면 병행 신청(변경)이나 병행 포기 창이 열린다.
+          <button
+            type="button"
+            className={`${PARALLEL_TEXT_BTN} ${parallelTrack ? '' : 'text-slate-400'}`}
+            aria-label={`${row.entry.name}, ${shownText}, ${ACTION_LABEL[action]}`}
+            onClick={() => setParallelDialog({ userId, action })}
+          >
+            {shownText}
+          </button>
         );
       },
     },
@@ -282,13 +289,16 @@ export function RosterSection({
       meta: { align: 'left', isWrapped: true },
     },
     // 출결 기록이 있는 사람은 명단에서 뺄 수 없다(ATT-22 409). 아무도 뺄 수 없으면 열을 감춘다.
+    // 편집할 때만 있는 열이라 맨 끝에 고정해, 표를 옆으로 넘겨도 늘 보이게 한다.
     ...(isReadOnly || rows.every((row) => row.entry.hasAttendance)
       ? []
       : [
           {
             id: 'action',
             header: '관리',
-            size: 80,
+            // 좁게 두어 고정해도 표를 덜 가린다.
+            size: 48,
+            meta: { isPinnedRight: true, isFixedWidth: true },
             cell: ({ row }: DataTableCellContext<RosterRow>) => {
               const isExcluded = isExcludedRow(row);
               const action = isExcluded ? '되돌리기' : '제외';
@@ -371,15 +381,16 @@ export function RosterSection({
               getRowId={({ entry }) => String(entry.userId)}
               rowClassName={(row) =>
                 // 제외한 줄은 바탕을 한 단계 진하게 칠하고 글자를 흐리게 한다. 칸 경계선(slate-200)이 보이게 바탕은 그보다 옅게 두고,
-                // 되돌리기(+) 버튼이 있는 관리 칸(마지막 칸)은 흐리게 하지 않는다.
+                // 되돌리기(+) 버튼이 있는 관리 칸(마지막 칸)은 흐리게 하지 않고, 고정 칸 바탕도 줄과 같게 칠한다.
                 isExcludedRow(row)
-                  ? 'bg-slate-100 hover:bg-slate-100 [&>td:not(:last-child)]:opacity-50'
+                  ? 'bg-slate-100 hover:bg-slate-100 [&>td:not(:last-child)]:opacity-50 [&>td:last-child]:bg-slate-100'
                   : ''
               }
               // shortcut: 29rem은 1440×900에서 잰 표 위 영역(제목·탭·필터 줄)과 패널 아래 여백. 그 영역 높이가 바뀌면 다시 잰다.
               // 표 끝까지 굴린 휠이 바깥 패널까지 넘어가 패널이 따라 움직이지 않게 막는다.
+              // 옆으로는 끝에서 튕기는 움직임도 끈다. 튕기면 오른쪽에 고정한 관리 칸이 표 끝에서 떨어져 보인다.
               scroll={{
-                className: `${isTall ? 'max-h-[max(16rem,calc(100dvh-29rem))]' : 'max-h-96'} overscroll-contain`,
+                className: `${isTall ? 'max-h-[max(16rem,calc(100dvh-29rem))]' : 'max-h-96'} overscroll-y-contain overscroll-x-none`,
               }}
               tableClassName="min-w-[920px]"
               isResizable
@@ -388,6 +399,29 @@ export function RosterSection({
           </>
         )}
       </div>
+      {dialogEntry && parallelDialog?.action === 'apply' && (
+        <ParallelApplyDialog
+          ownTrack={dialogEntry.track}
+          term={dialogEntry.term}
+          current={dialogEntry.parallelTrack}
+          onCancel={() => setParallelDialog(null)}
+          onSave={(parallelTrack) => {
+            onChangeRow?.(dialogEntry.userId, { parallelTrack });
+            setParallelDialog(null);
+          }}
+        />
+      )}
+      {dialogEntry && parallelDialog?.action === 'quit' && (
+        <ParallelQuitDialog
+          isAdv={dialogEntry.kind === 'ADV'}
+          current={dialogEntry.parallelQuit}
+          onCancel={() => setParallelDialog(null)}
+          onSave={(parallelQuit) => {
+            onChangeRow?.(dialogEntry.userId, { parallelQuit });
+            setParallelDialog(null);
+          }}
+        />
+      )}
     </SectionBox>
   );
 }

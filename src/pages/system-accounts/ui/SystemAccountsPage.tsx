@@ -1,3 +1,5 @@
+import { compareTeamNames } from '@/entities/admin-account/model/teams';
+import { ADMIN_TEAM_NAMES } from '@/entities/admin-account/model/types';
 import { AccountDeliveryDialog } from '@/features/account-delivery/ui/AccountDeliveryDialog';
 import { PAGE_LABELS } from '@/shared/config/pageLabels';
 import { formatApiError, toLoadFailure } from '@/shared/lib/formatApiError';
@@ -57,7 +59,7 @@ export function SystemAccountsPage({ onSelfDeleted }: SystemAccountsPageProps) {
     );
   }
 
-  const { me, myDetail, catalog, accounts } = data;
+  const { me, myDetail, catalog, accounts, auxiliaryError } = data;
   const page = view.derive(data);
   const { actions, pageTitle, permissionHolder, groupLeaders, canManagePermissions } = page;
 
@@ -84,6 +86,13 @@ export function SystemAccountsPage({ onSelfDeleted }: SystemAccountsPageProps) {
           title="계정 정보를 다시 불러오지 못해 화면이 최신이 아닐 수 있습니다."
         />
       )}
+      {!error && auxiliaryError && (
+        <LoadFailureNotice
+          failure={toLoadFailure(auxiliaryError)}
+          onRetry={() => void reload()}
+          title="일부 계정 정보를 불러오지 못했습니다."
+        />
+      )}
 
       {/* 계정 목록 조회 권한이 있어야 운영진 표를 본다. 없으면 내 계정 정보만 보인다. */}
       {accounts ? (
@@ -92,16 +101,16 @@ export function SystemAccountsPage({ onSelfDeleted }: SystemAccountsPageProps) {
           accounts={accounts}
           actions={actions}
           onResetPassword={view.setPasswordTarget}
-          onPermissions={page.handleOpenPermissions}
+          onPermissions={(account) => page.handleOpenPermissions(account.member_id)}
           onDelete={page.handleDeleteAccount}
           groupLeaders={groupLeaders}
-          onOpenHolder={(holder) => view.setPermissionTargetKey(holder.key)}
+          onOpenHolder={(holder) => page.handleOpenPermissions(holder.key)}
         />
       ) : (
         <MyAccountCard catalog={catalog} me={me} detail={myDetail} />
       )}
 
-      {permissionHolder && accounts && (
+      {permissionHolder && accounts && catalog && (
         <AccountPermissionDialog
           catalog={catalog}
           me={me}
@@ -127,7 +136,7 @@ export function SystemAccountsPage({ onSelfDeleted }: SystemAccountsPageProps) {
 
       {view.isIssueOpen && accounts && (
         <CredentialIssueModal
-          teamNames={catalog.teamNames}
+          teamNames={catalog?.teamNames ?? [...ADMIN_TEAM_NAMES].sort(compareTeamNames)}
           onClose={() => view.setIsIssueOpen(false)}
           onSubmit={page.handleIssueCredentials}
         />

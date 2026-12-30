@@ -24,6 +24,25 @@ export async function readRequestBody(request: Request): Promise<unknown> {
   }
 }
 
+/**
+ * 서비스 워커가 이 탭을 맡았는지(controller). 첫 방문은 워커가 켜진 직후 맡으므로 잠시 기다린다.
+ * false면 요청이 임시 API를 거치지 않고 개발 서버로 간다(강력 새로고침 등).
+ */
+export function waitForController(
+  container: Pick<ServiceWorkerContainer, 'controller' | 'addEventListener'>,
+  timeoutMs: number,
+): Promise<boolean> {
+  if (container.controller) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      resolve(Boolean(container.controller));
+    };
+    const timer = setTimeout(done, timeoutMs);
+    container.addEventListener('controllerchange', done, { once: true });
+  });
+}
+
 type RunMockRequest = (method: HttpMethod, path: string, body: unknown) => Promise<unknown>;
 
 /** MSW 핸들러 본문. `run`은 mockRequest(browser.ts가 넘김). 임시 DB(WASM)를 Node 테스트에서 불러오지 않으려고 직접 가져오지 않는다. 임시 API 결과를 JSON(없으면 204)으로, 오류를 `{ status, data, error_code, message }`로 돌려준다(백엔드 공통 오류 형식). */

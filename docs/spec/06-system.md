@@ -8,7 +8,7 @@
 | 상태 | **v1.5** — §4.6 반기 관리(SYS-SEM)와 임시 API 계약 초안 추가(2026-11-05). v1.4에서 §3.4 기능별 권한 매트릭스로 대표진·차기대표진(SUPER) 기본 세트 확정(SYS-A-5 해결). v1.3에서 SYS-ACC와 SYS-PERM을 사이드바 `권한 관리` 한 화면으로 합치고, 권한 편집을 작은 창(팝업)으로 바꾼 구성 반영(2026-10-22 결정, SYS-B-1 수정). v1.2에서 4.2 진입 방식·편집 방식과 역할별 기본 권한 조회 반영. v1.1에서 권한 재설계 문서 기준으로 4.2 · 3장 · 6장 정리. 화면 레이아웃은 PoC |
 | 미결 항목 | 매트릭스 행 확인 1건(`SYS-A-6` 콘텐츠 조회·본인 계정 조회 행) · 백엔드 협의 2건(`SYS-A-2` 감사 로그, `SYS-A-7` 기본 세트 조회 API) · 기획·디자인 정리 3건 (6장) |
 
-> **이 문서는 당위 문서이며, 권한 체계의 정본이다.** [`spec/02-role-model.md`](02-role-model.md) §2의 Permission 10종을 **52개 카탈로그로 대체한다.** 역할 4종(`MASTER` · `SUPER` · `TEAM` · `HOST`) 정의는 그대로 유효하며, `TeamName`에 `그룹리더`가 추가된다.
+> **이 문서는 당위 문서다. 역할·팀별 기본 권한의 원본은 백엔드 `DefaultPermissions`(backend 저장소 `dev`)이고, §3.3·§3.4의 표와 `src/entities/admin-account/model/permissions.ts`는 화면 개발에 쓰는 사본이다.** 기본 권한을 바꿀 때는 백엔드를 먼저 고친 뒤 이 문서와 코드를 함께 고친다. 백엔드와 다른 항목은 §3.4 "백엔드와 다른 항목"에 적는다. [`spec/02-role-model.md`](02-role-model.md) §2의 Permission 10종을 **52개 카탈로그로 대체한다.** 역할 4종(`MASTER` · `SUPER` · `TEAM` · `HOST`) 정의는 그대로 유효하며, `TeamName`에 `그룹리더`가 추가된다.
 > 현재 화면에 무엇이 구현되어 있는지는 [`screens/05-system.md`](../screens/05-system.md), 개발 순서와 규모는 [`01-wbs.md`](../01-wbs.md)의 Epic 4를 본다.
 > 본 문서의 화면 ID(`SYS-*`)와 기능 ID(`ACC-01` 등)는 WBS의 티켓 키·하위 항목과 1:1로 대응한다.
 
@@ -88,9 +88,9 @@
 | 동아리원 | `CLUB_MEMBER_ALL_READ/WRITE`(전체 기수 목록) `CLUB_MEMBER_ACTIVE_READ/WRITE`(활동 기수 목록) |
 
 - 이름 규칙 `<대상>_<동작>`, 동작은 `READ` / `WRITE` 둘뿐.
-- 서비스운영팀장(MASTER) 계정은 계정별 권한 수정 대상이 아니다(400 `PERMISSION_CUSTOM_NOT_ALLOWED`). 서비스운영팀장 계정은 운영진 추가로 만들 수 없고(400 `MASTER_NOT_CREATABLE`), 이월은 DB에서 직접 바꾼다. 서비스운영팀장은 권한 관리에서 다른 팀으로 옮길 수 있고(본인이어도), 옮기면 그 팀 역할이 되며 서비스운영팀장 자리는 잠시 비어도 된다. 서비스운영팀장 계정을 운영진에서 빼는 것(계정 삭제)은 400 `CANNOT_MOVE_MASTER`이고 DB에서 직접 지운다(2026-11-06 결정). 역할·팀 조합이 정해진 조합이 아니면 400 `INVALID_ROLE_TEAM_COMBINATION`이다(2026-11-05 백엔드 협의). 운영진 팀·팀장·로그인 계정은 권한 관리 탭(계정 발급·이동 창)에서 정하고, 동아리원 정보 수정 창에서는 바꾸지 않는다. 팀마다 팀장은 0~1명이며 대표진·차기대표진은 팀장을 두지 않는다(400 `TEAM_HAS_NO_LEAD`).
+- 서비스운영팀장(MASTER) 계정은 계정별 권한 수정 대상이 아니다(400 `PERMISSION_CUSTOM_NOT_ALLOWED`). 서비스운영팀장 계정은 화면과 API로 만들 수 없다(역할은 팀에서 정하고, `role`을 보내면 400 `INVALID_INPUT_VALUE`). 서비스운영팀장 계정의 팀·팀장 여부는 화면과 API로 바꿀 수 없고(403), 이관은 DB에서 직접 한다. 서비스운영팀장 계정 삭제는 MASTER가 둘 이상이면 하나를 지울 수 있고, 마지막 MASTER는 400 `LAST_MASTER`로 지울 수 없다. 임시 API는 개발용 시험 계정을 MASTER 수에 넣지 않는다. 역할·팀 조합이 정해진 조합이 아니면 400 `INVALID_ROLE_TEAM_COMBINATION`이다(2026-11-05 백엔드 협의). 운영진 팀·팀장·로그인 계정은 권한 관리 탭(계정 발급·이동 창)에서 정하고, 동아리원 정보 수정 창에서는 바꾸지 않는다. 팀마다 팀장은 0~1명이며 대표진·차기대표진은 팀장을 두지 않는다(400 `TEAM_HAS_NO_LEAD`).
 - `_OWN_GROUP_` 4개는 기본 세트에 없고 **담당 그룹에서 계산**된다. 계정별 권한 화면에서 체크로 켜고 끌 수 없다.
-- PoC 화면의 `ACCOUNT_MANAGE` · `CONTENT_MANAGE` 등 10개 묶음 이름은 **폐기**. 실제 키는 위 52개다. `ATTENDANCE_ROSTER_READ/WRITE`(반기 조회·CUD)는 2026-11-05 권한 매트릭스 최신화로 더했다. `ADMIN_ACCOUNT_SELF_READ` · `CLUB_MEMBER_{ALL,ACTIVE}_{READ,WRITE}` · `PERMISSION_MANAGE_READ/WRITE`는 2026-11-06 권한 매트릭스 최신화로 더했고, 키 이름은 프론트엔드가 붙인 초안이라 백엔드 enum 이름과 맞춰야 한다. `SEASON_CONFIG_WRITE`(반기 설정 CUD)는 2026-12-20 백엔드 명세 ATT-03에 맞춰 더했다.
+- PoC 화면의 `ACCOUNT_MANAGE` · `CONTENT_MANAGE` 등 10개 묶음 이름은 **폐기**. 실제 키는 위 52개다. `ATTENDANCE_ROSTER_READ/WRITE`(반기 조회, 반기 명단 CUD)는 2026-11-05 권한 매트릭스 최신화로 더했다. `ADMIN_ACCOUNT_SELF_READ` · `CLUB_MEMBER_{ALL,ACTIVE}_{READ,WRITE}` · `PERMISSION_MANAGE_READ/WRITE`는 2026-11-06 권한 매트릭스 최신화로 더했고, 키 이름은 프론트엔드가 붙인 초안이라 백엔드 enum 이름과 맞춰야 한다. `SEASON_CONFIG_WRITE`(반기 설정 CUD)는 2026-12-20 백엔드 명세 ATT-03에 맞춰 더했다.
 
 ### 3.4 기능별 권한 매트릭스
 
@@ -138,7 +138,7 @@
 | HOST 계정 발급 조회 | O | O | O | X | O | X | X | X |
 | 점수 규칙 CUD | O | O | O | X | O | X | X | X |
 | 점수 규칙 조회 (R) | O | O | O | X | O | X | X | X |
-| 반기 CUD `ATTENDANCE_ROSTER_WRITE` | O | O | O | O | O | X | X | X |
+| 반기 명단 CUD `ATTENDANCE_ROSTER_WRITE` | O | X | X | X | O | X | X | X |
 | 반기 조회 (R) `ATTENDANCE_ROSTER_READ` | O | O | O | O | O | X | X | X |
 | 반기 설정 CUD(확정, 수정, 활성화, 휴강, 종료, 삭제) `SEASON_CONFIG_WRITE` | O | X | X | X | O | X | X | X |
 | 본인 부문 서류 평가 CRUD | O | O | O | O | O | O | X | X |
@@ -153,21 +153,35 @@
 | 권한 관리 CUD `PERMISSION_MANAGE_WRITE` | O | X | X | O | X | X | X | X |
 
 - 스터디장·ADV 팀장 열의 출결 입력 권한은 기본 세트가 아니라 담당 그룹에서 계산되는 리더십 파생 권한이다(§3.1).
-- 코드는 이 표를 §3.3의 permission 52개 단위로 옮긴다. 열은 §3.2의 기본 세트 키 7개이며, 스터디장·ADV 팀장 열은 그룹리더 하나로 합치고 출결 입력 칸은 담당 그룹에서 계산한다. 백엔드는 `DefaultPermissions.java`, 프로토타입은 `src/entities/admin-account/model/permissions.ts`가 이 표를 담는다.
+- 코드는 이 표를 §3.3의 permission 52개 단위로 옮긴다. 열은 §3.2의 기본 세트 키 7개이며, 스터디장·ADV 팀장 열은 그룹리더 하나로 합치고 출결 입력 칸은 담당 그룹에서 계산한다. 원본은 백엔드 `DefaultPermissions.java`이고, 이 표와 프로토타입의 `src/entities/admin-account/model/permissions.ts`는 사본이다.
 - 기타 운영진 열은 이름으로 정한 자리가 없는 TEAM 팀 전부에 적용된다(현재 기획팀·대외협력팀·디자인팀·자료연구팀). 운영진 팀이 새로 생겨도 이 표와 코드를 고치지 않으며, 그 팀의 권한이 기타 운영진과 달라야 할 때만 기본 세트 키를 추가한다.
 - **권한 재설계 문서와 행 구성이 한 군데 다르다(`SYS-A-6`).** 재설계 문서의 43행에는 `콘텐츠 조회` 행이 있고(`CONTENT_READ`) `본인 계정 정보 조회` 행은 없다("내 정보 보기"는 permission 없이 `/me`). 이 표는 반대다. 확인 전까지 프로토타입은 `CONTENT_READ`를 `CONTENT_WRITE`와 같은 값으로 두고, `/me`는 로그인한 계정 모두에게 연다.
+
+#### 백엔드와 다른 항목 *(2026-12-27 확인)*
+
+백엔드 `dev`의 `Permission`, `DefaultPermissions`와 비교했다. 아래 항목을 뺀 나머지는 권한 이름과 기본값이 같다.
+
+| 이 저장소 | 백엔드 | 처리 |
+| --- | --- | --- |
+| `CLUB_MEMBER_{ALL,ACTIVE}_{READ,WRITE}` | `MEMBER_{ALL,ACTIVE}_{READ,WRITE}`. 기본값은 같음 | 실제 API를 연동할 때 이 저장소의 이름을 백엔드에 맞춘다 |
+| `PERMISSION_MANAGE_READ` | `ADMIN_PERMISSION_READ`. 기본값은 같음 | 실제 API를 연동할 때 이 저장소의 이름을 백엔드에 맞춘다 |
+| `PERMISSION_MANAGE_WRITE` | 없음 | 아직 화면에서 쓰지 않는다. 쓰는 기준을 백엔드와 정한다(§3.5.3) |
+| `CONTENT_READ` | 없음 | `SYS-A-6`에서 정한다 |
+| `ATTENDANCE_ROSTER_READ` | 없음. 명단 조회는 `ATTENDANCE_ROSTER_WRITE`나 출결 조회 권한 중 하나로 허용. 그래서 출결 조회 권한이 없는 서비스운영팀은 백엔드에서 명단을 조회할 수 없음 | 실제 API를 연동할 때 백엔드 방식에 맞춘다 |
+
+- `ATTENDANCE_ROSTER_WRITE`의 기본값은 백엔드에 맞춰 서비스운영팀장과 운영지원팀만 `O`로 고쳤다(2026-12-27 결정). 이전 값은 2026-11-05 매트릭스를 따른 것이었다.
 
 ---
 
 ### 3.5 계정 권한: 화면·API·백엔드 대조 *(2026-11-23 확인)*
 
-계정 관련 권한(운영진 계정, HOST 계정, 권한 관리)이 어느 화면에서 무엇을 막고, 어느 API를 쓰며, 백엔드가 같은 기준으로 검사하는지 한곳에 모은다. 권한의 기본 보유는 3.4절 매트릭스와 `src/entities/admin-account/model/permissions.ts`의 `base`가 기준이다. 백엔드는 `backend` 저장소 `dev` 브랜치(`AdminController`의 `@PreAuthorize`, `DefaultPermissions`)를 2026-11-23에 확인했다.
+계정 관련 권한(운영진 계정, HOST 계정, 권한 관리)이 어느 화면에서 무엇을 막고, 어느 API를 쓰며, 백엔드가 같은 기준으로 검사하는지 한곳에 모은다. 권한의 기본 보유는 백엔드 `DefaultPermissions`가 기준이며, 아래 표의 값은 3.4절 매트릭스와 `src/entities/admin-account/model/permissions.ts`의 `base`에서 옮겼다. 백엔드는 `backend` 저장소 `dev` 브랜치(`AdminController`의 `@PreAuthorize`, `DefaultPermissions`)를 2026-11-23에 확인했다.
 
 원칙
 
 - 권한은 등급(MASTER 등)이 아니라 아래 권한 이름으로 판단한다. 계정마다 권한을 바꿀 수 있어서다(3.1절)
 - 화면은 권한이 없으면 버튼을 흐리게 두고 이유를 보인다(`docs/04-code-style.md` R11-2). 최종 판정은 서버(지금은 임시 API)가 한다(R11-1)
-- 예외(권한과 상관없는 고정 규칙): 서비스운영팀장(MASTER) 계정의 비밀번호·아이디는 본인만 바꾼다. 본인 계정은 지울 수 없다
+- 예외(권한과 상관없는 고정 규칙): 서비스운영팀장(MASTER) 계정의 비밀번호·아이디는 본인만 바꾼다. 본인 계정도 삭제 권한(`ADMIN_ACCOUNT_CREATE_DELETE`)이 있으면 지울 수 있고, 마지막 MASTER는 지울 수 없다(400 `LAST_MASTER`). 임시 API는 개발용 시험 계정을 MASTER 수에 넣지 않는다
 
 #### 3.5.1 권한별 대조
 
@@ -178,10 +192,10 @@
 | `ADMIN_ACCOUNT_READ` | 운영진 계정 목록 조회 | O O O O X X X | 권한 관리 화면의 운영진 표. 없으면 내 계정 카드만 보임(`useAdminConsole.ts`) | `GET /api/v1/admin/accounts`, `GET /api/v1/admin/account-holders` | `GET /accounts`에 같은 권한. 기본값 같음. `account-holders`는 없음 |
 | `ADMIN_ACCOUNT_SELF_READ` | 본인 계정 정보 조회 | O O O O O O X | 내 계정 창의 이름·아이디·소속 영역은 이 권한이 있을 때만 보인다. 이름 아래 직함(서비스운영팀장, 기획팀 팀장, 그룹 리더)은 로그인 세션의 등급·팀으로 만들어 누구에게나 보임(`roleTitle.ts`) | `GET /api/v1/admin/accounts/me`(로그인한 계정이면 HOST 세션도 본인 정보를 받는다. `actorOf`만 확인) | `GET /accounts/me`는 권한 검사 없이 모든 계정이 조회(ADMIN-07). `GET /accounts/{id}`에서 본인 조회에 씀. 기본값 같음 |
 | `ADMIN_ACCOUNT_SELF_WRITE` | 본인 계정 정보 수정 / 비밀번호 변경 | O O O O O O O | 내 계정 창의 비밀번호 칸 | `PATCH /api/v1/admin/accounts/:id/password`(본인), `PATCH /api/v1/admin/accounts/:id`(본인) | 두 경로에 같은 권한(ADMIN-06·04). 기본값 같음 |
-| `ADMIN_ACCOUNT_WRITE` | 타 계정 정보 수정 / 비밀번호 변경 | O X X X X X X | 권한 관리 표의 비밀번호 재설정, HOST 계정 화면의 운영진 계정 재설정. 마지막 보유자와 본인에게서는 회수할 수 없음 | 같은 두 경로(다른 계정) | 같음. 기본값 같음 |
+| `ADMIN_ACCOUNT_WRITE` | 타 계정 정보 수정 / 비밀번호 변경 | O X X X X X X | 권한 관리 표의 비밀번호 재설정, HOST 계정 화면의 운영진 계정 재설정. 권한 저장에서 마지막 보유자와 본인에게서는 회수할 수 없음 | 같은 두 경로(다른 계정) | 같음. 기본값 같음 |
 | `ADMIN_ACCOUNT_CREATE_DELETE` | 운영진 계정 생성 / 삭제 | O X X X X X X | 권한 관리 "+ 계정" 버튼, 삭제 버튼 | `POST /api/v1/admin/accounts`, `DELETE /api/v1/admin/accounts/:id`, `GET /api/v1/admin/members/options` | `POST /accounts`(ADMIN-02), `DELETE /accounts/{id}`(ADMIN-05), `GET /members/options`(MEM-05)에 같은 권한 |
-| `ADMIN_PERMISSION_WRITE` | 운영진 계정 권한 부여(커스텀) | O X X X X X X | 권한 창의 저장. 마지막 보유자와 본인에게서는 회수할 수 없음 | `PUT /api/v1/admin/accounts/:id/permissions` | 권한 이름과 기본값은 있음. 권한 저장 API는 없음 |
-| `PERMISSION_MANAGE_READ` | 권한 관리 조회 | O O O O O X X | 아직 판단에 쓰지 않음(카탈로그에만 있음) | 없음 | 없음 |
+| `ADMIN_PERMISSION_WRITE` | 운영진 계정 권한 부여(커스텀) | O X X X X X X | 권한 창의 저장. 권한 저장에서 마지막 보유자와 본인에게서는 회수할 수 없음 | `PUT /api/v1/admin/accounts/:id/permissions` | 권한 이름과 기본값은 있음. 권한 저장 API는 없음 |
+| `PERMISSION_MANAGE_READ` | 권한 관리 조회 | O O O O O X X | 아직 판단에 쓰지 않음(카탈로그에만 있음) | 없음 | 이름은 `ADMIN_PERMISSION_READ`. 기본값 같음 |
 | `PERMISSION_MANAGE_WRITE` | 권한 관리 CUD | O X X O X X X | 아직 판단에 쓰지 않음(카탈로그에만 있음) | 없음 | 없음 |
 | `HOST_ACCOUNT_READ` | HOST 계정 발급 조회 | O O O X O X X | 그룹 계정 관리 화면 | `GET /api/v1/hosts` | 권한 이름과 기본값은 있음. HOST 계정 API는 없음 |
 | `HOST_ACCOUNT_WRITE` | HOST 계정 발급 CUD | O X X X O X X | 그룹 계정 관리 화면의 HOST 계정 비밀번호 재설정(`passwordResetBlock.ts`). 발급 버튼은 아직 막지 않음(SYS-GATE) | `POST /api/v1/hosts`, `PATCH /api/v1/admin/accounts/:id/password`(HOST 계정 대상) | 권한 이름과 기본값은 있음. 비밀번호 변경(ADMIN-06)은 이 권한을 받지 않음 |
@@ -207,7 +221,7 @@ API는 하나다: `PATCH /api/v1/admin/accounts/{id}/password`(ADMIN-06). 경로
 | 현재 비밀번호가 틀렸을 때 400 `INVALID_CURRENT_PASSWORD` | 백엔드 dev는 아직 401(`ErrorCode.INVALID_CURRENT_PASSWORD`, 2026-12-01 확인). 실제 API에 연결하면 화면이 토큰 갱신을 시도해 오류 안내 대신 로그아웃될 수 있음 | 명세(400)대로 두고 백엔드에 맞춤 요청. 2026-12-01 기준 backend 이슈 없음(BOAZ-website/backend#232의 ADMIN-06 항목은 HOST 재설정만 다룸) |
 | HOST 계정 API(`GET`·`POST /api/v1/hosts`) | 그룹 계정 관리 화면은 임시 API로만 동작 | 백엔드 HOST 계정 작업 때 |
 | 권한 관리 API(권한 카탈로그 `GET /api/v1/admin/permissions`, 계정별 권한 저장 `PUT /api/v1/admin/accounts/{id}/permissions`, 계정 보유자 목록 `GET /api/v1/admin/account-holders`) | 권한 창은 임시 API로만 동작 | SYS-PERM 실제 API 연동 때 |
-| `PERMISSION_MANAGE_READ`·`PERMISSION_MANAGE_WRITE` 권한 | 권한 표의 "권한 관리 조회·CUD" 행을 서버가 검사하지 않음 | 프론트도 아직 판단에 쓰지 않음. 쓰는 기준을 백엔드와 정함 |
+| `PERMISSION_MANAGE_WRITE` 권한 | 권한 표의 "권한 관리 CUD" 행을 서버가 검사하지 않음 | 프론트도 아직 판단에 쓰지 않음. 쓰는 기준을 백엔드와 정함 |
 | ADMIN-07(`/accounts/me`) 응답의 등급(`role`)·아이디(`username`) | 내 계정 창이 보여 주는 값이 응답에 없음 | 백엔드에 추가 요청 |
 | HOST의 본인 계정 조회 제한 | 권한 표는 HOST의 본인 계정 정보 조회를 X로 두지만 ADMIN-07은 권한 없이 누구나 조회 | 화면에서만 숨김. 백엔드와 맞출지 확인 |
 
@@ -249,7 +263,7 @@ API는 하나다: `PATCH /api/v1/admin/accounts/{id}/password`(ADMIN-06). 경로
 | 목록 조회 | `ADMIN_ACCOUNT_READ` 보유자만. 본인 정보는 `/me`로 별도 |
 | role·teamName 변경 | 해당 계정의 **오버라이드 전부 삭제** → 변경 전 경고 모달에 명시 |
 | 본인 role·teamName 변경 | **금지** (락아웃 방지) |
-| 락아웃 방지 | `ADMIN_ACCOUNT_WRITE`·`ADMIN_PERMISSION_WRITE` 각각에 대해, 유효 보유자가 1명이면 회수·삭제·비활성화·강등 **네 경로 전부 차단**. 자기 자신의 회수는 카운트와 무관하게 차단. `ADMIN_PERMISSION_WRITE`를 넣은 이유: 마지막 보유자가 자기 권한을 빼면 빼앗긴 권한을 다시 줄 사람이 없어진다(2026-10-25 추가, 백엔드와 같은 규칙으로 맞출지 확인 필요) |
+| 락아웃 방지 | `ADMIN_ACCOUNT_WRITE`·`ADMIN_PERMISSION_WRITE` 각각에 대해, 권한 저장(PUT)에서 유효 보유자가 1명이면 회수를 차단하고, 자기 자신의 회수는 카운트와 무관하게 차단. 이 차단은 권한 저장에만 해당하며 계정 삭제·팀 변경에는 적용하지 않는다(계정 삭제는 마지막 MASTER만 400 `LAST_MASTER`). `ADMIN_PERMISSION_WRITE`를 넣은 이유: 마지막 보유자가 자기 권한을 빼면 빼앗긴 권한을 다시 줄 사람이 없어진다(2026-10-25 추가, 백엔드와 같은 규칙으로 맞출지 확인 필요) |
 | 겸임자 표시 | 소속은 리더십 행 기준으로 ADV·스터디 둘 다 표시 |
 | 조합 검증 | `(SUPER, 그룹리더)` 같은 무의미 조합은 권한 0으로 닫힘 → 생성·수정 시 유효 조합 검증 |
 
@@ -349,7 +363,7 @@ API는 하나다: `PATCH /api/v1/admin/accounts/{id}/password`(ADMIN-06). 경로
 | SEM-03 | 기간 | 직접 입력 | 방학·학기 각각의 시작일·종료일. 방학 종료일은 학기 시작일보다 앞이어야 한다. 방학은 7주 이상, 학기는 10주 이상이어야 한다(2026-11-08 결정, 서버 400 `INVALID_DATE_RANGE`) |
 | SEM-04 | 1주차 시작일 | 직접 입력 + 확인 | BASE · ADV · 방학 스터디 · 학기 스터디별 1주차 시작일. BASE·ADV는 시작일 하나로 방학·학기를 이어 1~16주차, 스터디는 1~8주차 날짜를 7일씩 더해 자동으로 보여 준다(2026-11-08 결정). 방학·학기 사이 쉬는 주는 휴강 주차로 뺀다 |
 | SEM-05 | 휴강 주차 | 드롭다운(여러 주 체크) | 방학·학기 드롭다운에서 공통 주차(방학·학기 기간을 월~일 주로 나눠 이어 센 번호)를 체크한다. 휴강은 모든 활동(BASE·ADV·스터디)에 적용된다(백엔드 ATT-09). 새 반기는 2주까지(ATT-82·03), 확정된 반기는 한도 없이 주차마다 영향 건수를 확인한 뒤 바로 저장한다(2026-11-13) |
-| SEM-06 | 명단 | 자동 명단 + 수료 기수 추가 | 반기를 만들 때 서버가 이번 반기의 BASE·ADV 기수 활동 중 회원을 기수 단위로 명단에 넣는다(ATT-03). 스터디는 수료 기수 회원도 참여할 수 있어, BASE·ADV 기수가 아닌 동아리원(탈동 제외)을 기수·이름으로 걸러 체크해 수료 기수로 더한다(ATT-19, 줄 클릭, Shift 범위 선택, 보이는 사람 모두 고르기). 명단 표에는 기수·부문·이름·병행 여부(병행 부문, 없으면 `-`)·구분을 보이고, 고치는 동안 BASE·ADV 줄의 병행 부문을 바꿀 수 있다(ATT-21). 진행 반기 화면에서도 더하거나 빼고 저장할 수 있다(2026-11-20 변경) |
+| SEM-06 | 명단 | 자동 명단 + 수료 기수 추가 | 반기를 만들 때 서버가 이번 반기의 BASE·ADV 기수 활동 중 회원을 기수 단위로 명단에 넣는다(ATT-03). 스터디는 수료 기수 회원도 참여할 수 있어, BASE·ADV 기수가 아닌 동아리원(탈동 제외)을 기수·이름으로 걸러 체크해 수료 기수로 더한다(ATT-19, 줄 클릭, Shift 범위 선택, 보이는 사람 모두 고르기). 명단 표에는 기수·부문·이름·병행 여부(병행 부문, 없으면 `-`)·구분을 보이고, 고치는 동안 BASE·ADV 줄의 병행 부문을 바꿀 수 있다(ATT-21). 시작한 병행(병행 부문 출결 기록이 있거나 ADV 팀이 2곳 이상)은 바꾸거나 지우지 못하고 포기만 입력한다. 진행 반기 화면에서도 더하거나 빼고 저장할 수 있다(2026-11-20 변경) |
 | SEM-07 | 적용 · 활성화 | 버튼 | 적용: 명단에 한 명 이상 있어야 누를 수 있고, 진행 예정 반기로 등록한다. 활성화: 진행 예정 반기 화면에 있다. 확인 창을 거친 뒤 진행 반기가 있으면 ① 종료 점검(막는 항목이 있으면 이유를 알리고 멈춤) ② 진행 반기 종료 ③ 활성화를 차례로 한다. 종료 뒤 활성화만 실패하면 진행 반기가 없는 채로 남고, 다시 누르면 활성화만 한다. 저장하지 않은 일정·명단이 있으면 누를 수 없다. |
 
 **상태 규칙**

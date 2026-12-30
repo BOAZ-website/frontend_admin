@@ -1,5 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ExternalLink, FileText, X } from 'lucide-react';
+
+import { readPdf } from '@/shared/lib/file';
 
 import { FadeOverflowText } from './FadeOverflowText';
 import { MODAL_SURFACE } from './modalStyles';
@@ -12,20 +14,28 @@ interface PdfPreviewModalProps {
 
 /** PDF를 내려받지 않고 화면 안에서 바로 보여주는 미리보기 창. 브라우저 내장 PDF 뷰어를 iframe으로 쓴다. */
 export function PdfPreviewModal({ url, name, onClose }: PdfPreviewModalProps) {
-  const parsedUrl = (() => {
-    try {
-      if (url.startsWith('data:application/pdf;base64,')) return url;
-      const parsed = new URL(url, window.location.href);
-      return parsed.origin === window.location.origin &&
-        (parsed.protocol === 'blob:' ||
-          (parsed.protocol === window.location.protocol &&
-            parsed.pathname.toLowerCase().endsWith('.pdf')))
-        ? parsed.href
-        : null;
-    } catch {
-      return null;
-    }
-  })();
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
+
+  // 받은 주소는 바로 열지 않는다. PDF로 확인한 내용으로 만든 blob 주소만 미리보기와 새 탭에 쓴다.
+  useEffect(() => {
+    let isClosed = false;
+    let objectUrl: string | null = null;
+    readPdf(url, window.location.href)
+      .then((pdf) => {
+        if (isClosed) return;
+        objectUrl = URL.createObjectURL(pdf);
+        setPdfUrl(objectUrl);
+      })
+      .catch(() => {
+        if (!isClosed) setHasFailed(true);
+      });
+    return () => {
+      isClosed = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [url]);
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -51,9 +61,9 @@ export function PdfPreviewModal({ url, name, onClose }: PdfPreviewModalProps) {
           <h3 className="min-w-0 flex-1 text-sm font-bold text-slate-900">
             <FadeOverflowText text={name} />
           </h3>
-          {parsedUrl && (
+          {pdfUrl && (
             <a
-              href={parsedUrl}
+              href={pdfUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="flex shrink-0 items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-normal text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
@@ -71,15 +81,19 @@ export function PdfPreviewModal({ url, name, onClose }: PdfPreviewModalProps) {
             <X size={18} />
           </button>
         </div>
-        {parsedUrl ? (
+        {pdfUrl ? (
           <iframe
-            src={parsedUrl}
-            sandbox="allow-downloads"
+            src={pdfUrl}
             title={`${name} 미리보기`}
             className="min-h-0 w-full flex-1 bg-slate-100"
           />
         ) : (
-          <p className="p-6 text-sm text-rose-700">허용되지 않은 PDF 주소입니다.</p>
+          <p
+            role={hasFailed ? 'alert' : 'status'}
+            className={`p-6 text-sm ${hasFailed ? 'text-rose-700' : 'text-slate-500'}`}
+          >
+            {hasFailed ? 'PDF를 열 수 없습니다.' : 'PDF를 불러오는 중입니다.'}
+          </p>
         )}
       </div>
     </div>

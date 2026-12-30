@@ -2,8 +2,9 @@
  * 스터디 점수 현황 표 3개(전체, 멘멘 전체, 일반 전체). 점수는 API(ATT-72)가 계산하고 여기서는 표시만 한다.
  * 열과 묶는 순서는 이슈 #174와 팀 Notion "스터디 관련 문의 (2가지)"를 따른다.
  */
+import { downloadCsv } from '@/shared/lib/csv';
 import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Download } from 'lucide-react';
 
 import { fetchSeasonScores } from '@/entities/attendance/api/seasonScoreApi';
@@ -21,6 +22,16 @@ import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 import type { ColumnResize } from '@/shared/ui/table/useColumnResize';
 
+import {
+  buildStudyScoreCsv,
+  generalTable,
+  isRoundAttended,
+  mentoringTable,
+  overallTable,
+  roundedScore,
+  studyScoreTableCells,
+  type ScoreColumn,
+} from '../model/studyScoreTable';
 import { STUDY_SCORE_VIEW_TITLES, type StudyScoreView } from '../model/studyScoreView';
 
 interface StudyScoreSummaryProps {
@@ -43,12 +54,6 @@ const TOTAL_TH = TH.replace('text-[#4b4d52]', 'text-blue-600');
 const MERGED_TD = `${TD} bg-white align-middle font-bold text-slate-900`;
 const ROW = 'hover:bg-slate-50/70 transition-colors divide-x divide-slate-200';
 const EMPTY = <span className="text-slate-200">-</span>;
-
-interface ScoreColumn {
-  id: string;
-  label: string;
-  isTotal?: boolean;
-}
 
 /** 글자 칸 폭: 너비를 바꾸기 전에는 기본 폭(112px)에서 끊고, 바꾼 뒤에는 열 폭을 따른다. */
 const fitClass = (resize: ColumnResize, id: string) =>
@@ -96,11 +101,11 @@ function ScoreHeaderRow({
 }
 
 const formatScore = (value: number | null) =>
-  value === null ? EMPTY : String(Math.round(value * 100) / 100);
+  value === null ? EMPTY : String(roundedScore(value));
 
 function RoundCell({ status }: { status: AttendanceStatus | null }) {
   if (status === null) return <td className={TD}>{EMPTY}</td>;
-  const isAttended = !['absent', 'excusedAbsent', 'unexcusedAbsent', 'unmarked'].includes(status);
+  const isAttended = isRoundAttended(status);
   return (
     <td className={`${TD} ${isAttended ? '' : 'text-rose-600'}`}>{isAttended ? '출석' : '결석'}</td>
   );
@@ -140,34 +145,8 @@ function NameCell({
   );
 }
 
-const linesOf = (rows: readonly StudyScoreRowDto[], kind: StudyScoreGroupDto['study_kind']) =>
-  rows.flatMap((row) =>
-    row.studyGroups.filter((group) => group.study_kind === kind).map((group) => ({ row, group })),
-  );
-
 function MentoringTable({ rows, cohort }: { rows: StudyScoreRowDto[]; cohort: number }) {
-  const lines = linesOf(rows, 'MENMEN').sort(
-    (a, b) =>
-      TRACKS.indexOf(a.group.track) - TRACKS.indexOf(b.group.track) ||
-      a.group.name.localeCompare(b.group.name, 'ko'),
-  );
-  const roundCount = Math.max(7, ...lines.map((line) => line.group.plannedSessions));
-  const columns: ScoreColumn[] = [
-    { id: 'track', label: '부문' },
-    { id: 'team', label: '조' },
-    { id: 'name', label: '이름' },
-    ...Array.from({ length: roundCount }, (_, index) => ({
-      id: `round-${index + 1}`,
-      label: `${index + 1}회차`,
-    })),
-    { id: 'chinbaCount', label: '친바 참여 횟수' },
-    { id: 'chinbaScore', label: '친바 참여 점수' },
-    { id: 'menmenCount', label: '멘멘 참여 횟수' },
-    { id: 'study', label: '스터디 점수' },
-    { id: 'penalty', label: '미이수 감점' },
-    { id: 'leader', label: '팀장 가점' },
-    { id: 'total', label: '총 점수', isTotal: true },
-  ];
+  const { lines, roundCount, columns } = mentoringTable(rows);
   const resize = useScoreColumns(columns, 'mentoring');
   return (
     <table className="w-full text-sm border-collapse" style={resize.tableStyle}>
@@ -212,25 +191,7 @@ function MentoringTable({ rows, cohort }: { rows: StudyScoreRowDto[]; cohort: nu
 }
 
 function GeneralTable({ rows }: { rows: StudyScoreRowDto[] }) {
-  const lines = linesOf(rows, 'GENERAL').sort((a, b) =>
-    a.group.name.localeCompare(b.group.name, 'ko'),
-  );
-  const roundCount = Math.max(8, ...lines.map((line) => line.group.plannedSessions));
-  const columns: ScoreColumn[] = [
-    { id: 'study-name', label: '스터디명' },
-    { id: 'name', label: '이름' },
-    { id: 'term', label: '기수' },
-    ...Array.from({ length: roundCount }, (_, index) => ({
-      id: `round-${index + 1}`,
-      label: `${index + 1}회차`,
-    })),
-    { id: 'heldRounds', label: '진행 회차' },
-    { id: 'absences', label: '결석 횟수' },
-    { id: 'study', label: '스터디 점수' },
-    { id: 'penalty', label: '미이수 감점' },
-    { id: 'leader', label: '팀장 가점' },
-    { id: 'total', label: '총 점수', isTotal: true },
-  ];
+  const { lines, roundCount, columns } = generalTable(rows);
   const resize = useScoreColumns(columns, 'general');
   return (
     <table className="w-full text-sm border-collapse" style={resize.tableStyle}>
@@ -277,23 +238,7 @@ function OverallTable({
   period: StudyPeriod;
   cohort: number;
 }) {
-  const hasMentoring = period === '방학';
-  // 열은 스터디(groupId)마다 하나. 이름은 부문 안에서만 겹치지 않으므로, 겹치면 머리글에 부문을 붙인다.
-  const generalStudies = [
-    ...new Map(linesOf(rows, 'GENERAL').map(({ group }) => [group.groupId, group])).values(),
-  ].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-  const labelOf = (study: StudyScoreGroupDto) =>
-    generalStudies.filter((other) => other.name === study.name).length > 1
-      ? `${study.name} (${getTrackLabel(study.track, cohort)})`
-      : study.name;
-  const columns: ScoreColumn[] = [
-    { id: 'term', label: '기수' },
-    { id: 'name', label: '이름' },
-    ...(hasMentoring ? [{ id: 'menmen', label: '멘멘 스터디' }] : []),
-    ...generalStudies.map((study) => ({ id: `study-${study.groupId}`, label: labelOf(study) })),
-    { id: 'studyCount', label: '참여 스터디 수' },
-    { id: 'total', label: '최종 스터디 점수', isTotal: true },
-  ];
+  const { hasMentoring, generalStudies, columns } = overallTable(rows, period, cohort);
   const resize = useScoreColumns(columns, 'overall');
   return (
     <table className="w-full text-sm border-collapse" style={resize.tableStyle}>
@@ -413,43 +358,6 @@ async function loadRows(cohort: number, period: StudyPeriod, view: StudyScoreVie
   });
 }
 
-function downloadScoreTable(table: HTMLTableElement, filename: string) {
-  const rows = Array.from(table.rows, () => [] as string[]);
-  // Export merged cells as repeated values so each CSV row can be read on its own.
-  Array.from(table.rows).forEach((row, rowIndex) => {
-    let column = 0;
-    for (const cell of row.cells) {
-      while (rows[rowIndex][column] !== undefined) column += 1;
-      const value = cell.textContent?.trim() ?? '';
-      for (let offset = 0; offset < cell.rowSpan; offset += 1) {
-        rows[rowIndex + offset][column] = value;
-      }
-      column += 1;
-    }
-  });
-  const csv = rows
-    .map((row) =>
-      row
-        .map((value) => {
-          const safe =
-            /^[=+@-]/.test(value) && !/^[+-]?\d+(?:\.\d+)?$/.test(value) && value !== '-'
-              ? `'${value}`
-              : value;
-          return `"${safe.replace(/"/g, '""')}"`;
-        })
-        .join(','),
-    )
-    .join('\r\n');
-  const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
-
 export function StudyScoreSummary({
   view,
   semester,
@@ -484,7 +392,6 @@ export function StudyScoreSummary({
     };
   }, [cohort, key, period, refreshKey, view]);
 
-  const tableRef = useRef<HTMLDivElement>(null);
   const rows = (data ?? []).filter(
     (row) =>
       view === 'ALL' ||
@@ -507,11 +414,12 @@ export function StudyScoreSummary({
                 type="button"
                 aria-label="CSV 추출"
                 className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-slate-400 hover:bg-slate-100 hover:text-slate-800"
-                onClick={() => {
-                  const table = tableRef.current?.querySelector('table');
-                  if (table)
-                    downloadScoreTable(table, `BOAZ_${semester ?? cohort}_${period}_${title}.csv`);
-                }}
+                onClick={() =>
+                  downloadCsv(
+                    buildStudyScoreCsv(studyScoreTableCells(view, rows, period, cohort)),
+                    `BOAZ_${semester ?? cohort}_${period}_${title}.csv`,
+                  )
+                }
               >
                 <Download size={15} aria-hidden="true" />
               </button>
@@ -520,7 +428,7 @@ export function StudyScoreSummary({
         </div>
         {headerAction}
       </div>
-      <div ref={tableRef} className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col">
         {data && error && (
           <p role="alert" className="mb-2 text-sm text-rose-700">
             {error}

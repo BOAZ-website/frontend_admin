@@ -4,6 +4,7 @@
  */
 import type { MockRoute } from './router';
 import { adminAccountRoutes } from './routes/adminAccountRoutes';
+import { attendanceOverviewRoutes } from './routes/attendanceOverviewRoutes';
 import { auditLogRoutes } from './routes/auditLogRoutes';
 import { authRoutes } from './routes/authRoutes';
 import { commonRoutes } from './routes/commonRoutes';
@@ -22,7 +23,6 @@ import { seasonRoutes } from './routes/seasonRoutes';
 import { scoreRoutes } from './routes/scoreRoutes';
 import { scoreRuleRoutes } from './routes/scoreRuleRoutes';
 import { seasonScoreRoutes } from './routes/seasonScoreRoutes';
-import { scoreSheetRoutes } from './routes/scoreSheetRoutes';
 import { studyAttendanceRoutes } from './routes/studyAttendanceRoutes';
 import { studyScoreRoutes } from './routes/studyScoreRoutes';
 import { teamAttendanceRoutes } from './routes/teamAttendanceRoutes';
@@ -41,7 +41,7 @@ export const MOCK_ROUTES: readonly MockRoute[] = [
   ...scoreRoutes,
   ...seasonScoreRoutes,
   ...scoreRuleRoutes,
-  ...scoreSheetRoutes,
+  ...attendanceOverviewRoutes,
   ...studyScoreRoutes,
   ...hostRoutes,
   ...eventRoutes,

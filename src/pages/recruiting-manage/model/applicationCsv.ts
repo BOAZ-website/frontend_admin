@@ -4,7 +4,7 @@ import type {
   ExportAnswerValue,
 } from '@/entities/recruitment/model/applicationExportData';
 import { getTrackLabel, type Track } from '@/entities/track/model/track';
-import { escapeCsvCell } from '@/shared/lib/csv';
+import { buildCsv } from '@/shared/lib/csv';
 
 /** 백엔드 CsvService의 기본 열 순서. 직접 내보내기에도 같은 이름과 순서를 사용한다. */
 export const APPLICATION_CSV_HEADERS = [
@@ -86,9 +86,8 @@ export function buildApplicationCsv(track: Track, data: ApplicationExportData): 
       ...questions.map((question) => formatAnswer(byQuestion.get(question.question_id))),
     ];
   });
-  return (
-    '\uFEFF' + [headers, ...rows].map((row) => row.map(escapeCsvCell).join(',') + '\n').join('')
-  );
+  // 백엔드 CsvService와 같은 결과를 유지해야 하므로 그쪽 수식 방지 규칙을 쓴다.
+  return buildCsv([headers, ...rows], { skipLeadingControlGuard: true });
 }
 /** 한글 파일명과 기수·예시 표시. 파일 기록 시각은 한국 시각이다. */
 export function applicationCsvFilename(track: Track, term: number, now = new Date()): string {

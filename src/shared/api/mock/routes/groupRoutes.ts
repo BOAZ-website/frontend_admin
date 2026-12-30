@@ -37,7 +37,7 @@ type GroupType = 'ADV_TEAM' | 'STUDY';
 
 const PERIOD_OF: Record<PeriodType, '방학' | '학기'> = { VACATION: '방학', SEMESTER: '학기' };
 const GROUP_TYPE_OF: Record<'ADV' | 'STUDY', GroupType> = { ADV: 'ADV_TEAM', STUDY: 'STUDY' };
-/** 그룹 종류마다 읽기 권한. 그룹 쓰기 권한은 두 종류를 모두 읽는다(권한 정본 docs/spec/06-system.md). */
+/** 그룹 종류마다 읽기 권한. 그룹 쓰기 권한은 두 종류를 모두 읽는다(기본 권한의 원본은 백엔드 DefaultPermissions, 사본은 docs/spec/06-system.md). */
 const READ_PERMISSION_OF: Record<'ADV' | 'STUDY', string> = {
   ADV: 'ATTENDANCE_ADV_READ',
   STUDY: 'ATTENDANCE_STUDY_READ',

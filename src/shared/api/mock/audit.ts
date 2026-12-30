@@ -37,6 +37,8 @@ const SENSITIVE_KEYS: ReadonlySet<string> = new Set([
 /** 이 글자가 이름에 들어간 키는 목록에 없어도 가린다(initialPassword, access_token 등). */
 const SENSITIVE_KEY_PARTS: readonly string[] = ['password', 'token', 'secret'];
 const HIDDEN_VALUE = '(비공개)';
+/** 올린 파일의 내용(data URL). 키 이름과 상관없이 가린다(이미지·PDF·출결 사진). */
+const FILE_DATA_PATTERN = /^data:[^,]*;base64,/;
 
 const normalizeKey = (key: string) => key.toLowerCase().replace(/[_-]/g, '');
 
@@ -48,15 +50,21 @@ const isSensitiveKey = (key: string): boolean => {
 };
 
 /**
- * 값을 기록할 모양으로 바꾼다. 개인정보 키의 값은 가리고, 배열·객체는 안쪽까지 같은 규칙으로 가린다
+ * 값을 기록할 모양으로 바꾼다. 개인정보 키의 값과 파일 내용은 가리고, 배열·객체는 안쪽까지 같은 규칙으로 가린다
  * (예: 행사 참가자 명단 배열의 각 참가자 name·phone).
  */
 function maskDeep(value: unknown, key?: string): unknown {
   if (key !== undefined && isSensitiveKey(key)) return HIDDEN_VALUE;
+  if (typeof value === 'string' && FILE_DATA_PATTERN.test(value)) return HIDDEN_VALUE;
   if (Array.isArray(value)) return value.map((item) => maskDeep(item));
   if (value && typeof value === 'object') {
+    // 행사 추가 답변의 키는 행사마다 정하는 열 이름('연락처' 등)이라 이름으로 고를 수 없어 값을 모두 가린다.
+    const isAnswers = key === 'customAnswers';
     return Object.fromEntries(
-      Object.entries(value).map(([childKey, child]) => [childKey, maskDeep(child, childKey)]),
+      Object.entries(value).map(([childKey, child]) => [
+        childKey,
+        isAnswers ? HIDDEN_VALUE : maskDeep(child, childKey),
+      ]),
     );
   }
   return value;
@@ -503,6 +511,8 @@ export function recordWrite(request: MockRequest, route: MockRoute, run: () => u
   // 미리 계산처럼 저장하지 않는 요청은 경로의 audit.isSkipped가 정한다.
   if (!rule || rule.isSkipped?.(request)) return run();
   const { db } = request;
+  // 본인 계정을 지우는 요청은 처리 뒤에 행위자가 없으므로 먼저 읽어 둔다.
+  const actor = actorSnapshot(db);
   const beforeIds = rule.targets(request, undefined);
   const before = rule.before?.(request, beforeIds) ?? {};
   const rowBefore = rule.compareTable ? rowValues(request, rule.compareTable, beforeIds[0]) : {};
@@ -527,7 +537,7 @@ export function recordWrite(request: MockRequest, route: MockRoute, run: () => u
   };
   insertAuditLog(db, {
     occurredAt: now(),
-    ...actorSnapshot(db),
+    ...actor,
     action: rule.action,
     targetType: rule.targetType,
     targetIds,

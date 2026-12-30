@@ -56,8 +56,12 @@ export async function logout(): Promise<void> {
 
 /**
  * 임시 API는 username, 실제 서버는 HttpOnly Refresh Token 쿠키로 복구한다.
- * 쿠키는 브라우저의 모든 탭이 함께 쓰므로, 다른 탭에서 다른 계정으로 로그인했으면 그 계정 세션이 돌아온다.
- * 이때는 세션을 열지 않고 401로 거절해 이 탭에서 다시 로그인하게 한다.
+ * 쿠키는 브라우저의 모든 탭이 함께 쓰므로 정책은 브라우저 단위다. 새로고침한 탭은 마지막으로 로그인한 계정으로 열린다.
+ * 새로고침으로 시작한 복구는 저장한 아이디(localStorage)가 이미 그 계정이라 아래 비교를 통과한다.
+ * 이 비교가 막는 것은 이 탭이 처음 읽은 아이디와 쿠키 계정이 달라진 경우다.
+ *  - 복구 요청이 오가는 사이 다른 탭이 다른 계정으로 로그인했다.
+ *  - 복구 실패 화면에서 "다시 시도"를 누르기 전에 다른 탭이 다른 계정으로 로그인했다(처음 읽은 아이디로 비교한다).
+ * 이때는 세션을 열지 않고 401로 거절한다. 호출한 쪽은 로그인 화면에 안내를 띄워 다시 로그인하게 한다.
  */
 export async function restoreSession(username: string): Promise<AuthSession> {
   if (shouldUseMockApi()) return api.put('/api/v1/mock/admin-session', { username });

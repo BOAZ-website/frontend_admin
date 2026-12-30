@@ -180,7 +180,7 @@ function RosterUploadSlot({
       {rowErrors && rowErrors.length > 0 && (
         <div role="alert" className="mt-1.5 max-w-[360px] text-xs text-red-600">
           <p className="font-semibold">
-            {rowErrors.length}개 행은 가져오지 않았습니다. 고친 뒤 다시 올려 주세요.
+            {skippedRowsText(rowErrors)} 가져오지 않았습니다. 고친 뒤 다시 올려 주세요.
           </p>
           <ul className="mt-0.5 max-h-24 list-none space-y-0.5 overflow-y-auto">
             {rowErrors.map((error) => (
@@ -200,4 +200,12 @@ function RosterUploadSlot({
       )}
     </div>
   );
+}
+
+/** 가져오지 않은 범위. 파일을 중간까지만 읽었으면 그 뒤에 몇 명이 있는지 모르므로 개수 대신 시작 행을 적는다. */
+function skippedRowsText(rowErrors: readonly RosterRowError[]): string {
+  const rest = rowErrors.find((error) => error.skipsRest);
+  if (!rest) return `${rowErrors.length}개 행은`;
+  const others = rowErrors.length - 1;
+  return `${others > 0 ? `${others}개 행과 ` : ''}${rest.row}행부터 파일 끝까지`;
 }

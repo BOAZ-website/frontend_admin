@@ -11,6 +11,8 @@
  */
 import type { Database } from 'sql.js';
 
+import type { ActivePage } from '@/shared/config/activePage';
+
 import { execute } from './createDatabase';
 import { alignSeedDatesToToday } from './devSeedDates';
 
@@ -30,7 +32,34 @@ export interface DevScenario {
   date: string | null;
   /** 29기 공고 접수 시작이 업무상 오늘로부터 며칠 전후인지. 접수 기간은 30일이다. */
   recruitmentStartOffsetDays: number;
+  /** 이 시나리오를 고르면 열 화면. null이면 보던 화면에 머문다. */
+  page: ActivePage | null;
   steps: readonly DevScenarioStep[];
+  /** 임시 API로 만들 수 없는 상태를 DB에 직접 넣는다. steps보다 먼저 돈다. */
+  seed?: (db: Database) => void;
+}
+
+/**
+ * 정정 제출 예시(ATT-71): 승인된 분석 A조 방학 2회차를 결석 → 출석으로 다시 내 검토 대기로 둔다.
+ * 승인하면 기존 기록이 바뀌어 정정 사유를 받는다(ATT-46). HOST 제출은 로그인이 필요해 DB에 직접 넣는다.
+ */
+function seedStudyCorrection(db: Database): void {
+  const correction = `(SELECT sub.id FROM attendance_submission sub
+    JOIN activity_group g ON g.id = sub.group_id
+    JOIN activity_season s ON s.id = g.activity_season_id
+    JOIN season_period p ON p.id = g.season_period_id
+    WHERE s.status = 'ACTIVE' AND p.period_type = 'VACATION' AND g.name = '분석 A조'
+      AND sub.round_no = 2 AND sub.status = 'CONFIRMED')`;
+  execute(
+    db,
+    `UPDATE submission_item SET status = 'PRESENT'
+    WHERE status = 'ABSENT_STUDY' AND submission_id IN ${correction}`,
+  );
+  execute(
+    db,
+    `UPDATE attendance_submission SET status = 'PENDING', version = version + 1
+    WHERE id IN ${correction}`,
+  );
 }
 
 const SEASONS = '/api/v1/admin/attendance/seasons';
@@ -46,6 +75,7 @@ const RECRUITMENT_CLOSED = -31;
 export const DEV_SCENARIOS: readonly DevScenario[] = [
   {
     id: 'today',
+    page: null,
     label: '실제 오늘',
     description: '시드 그대로(26-2 진행, 27-1 진행 예정), 29기 모집 중',
     date: null,
@@ -53,7 +83,19 @@ export const DEV_SCENARIOS: readonly DevScenario[] = [
     steps: [],
   },
   {
+    id: 'study-correction',
+    page: 'att-study',
+    label: '정정 제출 승인 대기',
+    description:
+      '승인된 분석 A조 방학 2회차에 결석을 출석으로 고친 정정 제출이 올라옴. 승인할 때 정정 사유 입력',
+    date: null,
+    recruitmentStartOffsetDays: RECRUITING,
+    steps: [],
+    seed: seedStudyCorrection,
+  },
+  {
     id: '26-2-vacation-study-end',
+    page: 'att-study',
     label: '방학 스터디 종료일',
     description: '26-2 방학 스터디 마지막 날. 방학 회차가 모두 승인된 상태, 학기 스터디 시작 전',
     date: '2026-08-23',
@@ -62,6 +104,7 @@ export const DEV_SCENARIOS: readonly DevScenario[] = [
   },
   {
     id: '26-2-semester-study-start',
+    page: 'att-study',
     label: '학기 스터디 시작일',
     description: '26-2 학기 스터디 첫날. 학기 그룹 설정과 첫 회차 입력',
     date: '2026-09-07',
@@ -70,6 +113,7 @@ export const DEV_SCENARIOS: readonly DevScenario[] = [
   },
   {
     id: '26-2-void-week',
+    page: 'att-session',
     label: '휴동 주',
     description: '26-2 학기 휴동 주(공통 12주차). 쉬는 주 표시와 그 주 출결 화면',
     date: '2026-09-30',
@@ -78,6 +122,7 @@ export const DEV_SCENARIOS: readonly DevScenario[] = [
   },
   {
     id: '26-2-semester',
+    page: 'att-session',
     label: '반기 진행 중',
     description: '26-2 학기 중. 출결 입력(시드에 학기 출결과 승인 대기는 없음)',
     date: '2026-11-02',
@@ -86,6 +131,7 @@ export const DEV_SCENARIOS: readonly DevScenario[] = [
   },
   {
     id: '26-2-last-week',
+    page: 'system-semesters',
     label: '반기 마지막 주',
     description: '26-2 마지막 주차 진행 중. 아직 반기를 끝낼 수 없음',
     date: '2026-12-10',
@@ -94,6 +140,7 @@ export const DEV_SCENARIOS: readonly DevScenario[] = [
   },
   {
     id: '26-2-ended',
+    page: 'system-semesters',
     label: '반기 종료 직후',
     description: '26-2 마지막 주차가 끝남. 반기 종료와 27-1 확정 전',
     date: '2026-12-14',
@@ -102,6 +149,7 @@ export const DEV_SCENARIOS: readonly DevScenario[] = [
   },
   {
     id: '27-1-start',
+    page: 'system-semesters',
     label: '새 반기 시작',
     description:
       '26-2 종료, 27-1(28기 BASE, 27기 ADV) 방학 1주차이자 방학 스터디 시작일. 기수가 바뀐 명단, 그룹, 첫 출결',
@@ -114,6 +162,7 @@ export const DEV_SCENARIOS: readonly DevScenario[] = [
   },
   {
     id: 'recruitment-last-day',
+    page: 'recruiting-posts',
     label: '모집 마감일',
     description: '29기 서류 접수 마지막 날(23:59:59 마감). 아직 모집 중으로 보임',
     date: null,
@@ -122,6 +171,7 @@ export const DEV_SCENARIOS: readonly DevScenario[] = [
   },
   {
     id: 'recruitment-closed',
+    page: 'recruiting-posts',
     label: '모집 마감 다음 날',
     description: '29기 서류 접수가 어제 끝남. 공고 상태, 서류 평가',
     date: null,
@@ -154,6 +204,7 @@ export function applyDevScenario(
 ): void {
   alignSeedDatesToToday(db, today, scenario.recruitmentStartOffsetDays);
   if (scenario.date) hideFutureSeedRows(db, scenario.date);
+  scenario.seed?.(db);
   for (const step of scenario.steps) dispatch(db, step.method, step.path, step.body);
 }
 

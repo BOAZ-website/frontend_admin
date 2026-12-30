@@ -6,3 +6,5 @@ package-lock.json
 docs/
 .codex/
 .agents/
+# playbook 견본과 글자까지 같아야 해서 포맷하지 않음(engineering-playbook 결정 0048)
+AGENTS.md

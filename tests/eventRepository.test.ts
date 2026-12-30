@@ -23,6 +23,7 @@ async function freshDb(): Promise<Database> {
 function newEvent(overrides: Partial<AttendanceEvent> = {}): AttendanceEvent {
   return {
     id: 'evt_new',
+    semesterCohort: 27,
     title: '새 행사',
     status: 'UPCOMING',
     date: '2026-09-01',

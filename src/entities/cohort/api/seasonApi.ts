@@ -7,7 +7,7 @@ import { ApiError } from '@/shared/api/apiError';
 import { api, withQuery } from '@/shared/api/client';
 import type { Track } from '@/entities/track/model/track';
 
-import type { RosterEntryDto, SemesterActivity } from '../model/dto';
+import type { ParallelQuitDto, RosterEntryDto, SemesterActivity } from '../model/dto';
 import {
   type Season,
   type SeasonArchiveReadiness,
@@ -61,9 +61,19 @@ const toSeason = (item: SeasonListItem): Season => ({
   isEditable: item.is_editable,
 });
 
-const periodsOf = (vacation: SeasonInput['vacation'], term: SeasonInput['term']): PeriodInput[] => [
-  { period_type: 'VACATION', start_date: vacation.startDate, end_date: vacation.endDate },
-  { period_type: 'SEMESTER', start_date: term.startDate, end_date: term.endDate },
+const periodsOf = ({ vacation, term }: Pick<SeasonPatch, 'vacation' | 'term'>): PeriodInput[] => [
+  ...(vacation
+    ? [
+        {
+          period_type: 'VACATION' as const,
+          start_date: vacation.startDate,
+          end_date: vacation.endDate,
+        },
+      ]
+    : []),
+  ...(term
+    ? [{ period_type: 'SEMESTER' as const, start_date: term.startDate, end_date: term.endDate }]
+    : []),
 ];
 
 const startsOf = (starts: Partial<Record<SemesterActivity, string>>) =>
@@ -87,7 +97,7 @@ const toPreviewRequest = (input: SeasonInput): SeasonPreviewRequest => ({
   half: input.half,
   base_term: input.baseTerm,
   adv_term: input.advTerm,
-  periods: periodsOf(input.vacation, input.term),
+  periods: periodsOf(input),
   base_start_on: input.activityStarts.BASE,
   adv_start_on: input.activityStarts.ADV,
   vacation_study_start_on: input.activityStarts.STUDY_VACATION,
@@ -210,9 +220,9 @@ export async function createSeason(
   return { id: result.id, name: result.name };
 }
 
-/** 진행 예정 반기 수정(ATT-04). 보낸 칸만 바꾼다. 진행·종료 반기는 409 SEASON_NOT_DRAFT. */
-export async function updateSeason(seasonId: number, patch: SeasonPatch): Promise<void> {
-  const request: UpdateSeasonRequest = {
+/** 바꾼 칸만 담은 수정 요청. 방학과 학기 기간은 하나만 바꿔도 보낸다. */
+export function updateSeasonRequestOf(patch: SeasonPatch): UpdateSeasonRequest {
+  return {
     ...(patch.name !== undefined && { name: patch.name }),
     ...(patch.half !== undefined && { half: patch.half }),
     ...(patch.activityStarts && startsOf(patch.activityStarts)),
@@ -220,12 +230,16 @@ export async function updateSeason(seasonId: number, patch: SeasonPatch): Promis
       adv_leader_entry_from_week_no: patch.advLeaderEntryWeekNo,
     }),
     ...(patch.scoreRuleSetId !== undefined && { score_rule_set_id: patch.scoreRuleSetId }),
-    ...(patch.vacation && patch.term && { periods: periodsOf(patch.vacation, patch.term) }),
+    ...((patch.vacation || patch.term) && { periods: periodsOf(patch) }),
     ...(patch.baseWeekdays && {
       base_weekdays: patch.baseWeekdays.map((w) => ({ track: w.track, day_of_week: w.dayOfWeek })),
     }),
   };
-  await api.patch(`${BASE}/seasons/${seasonId}`, request);
+}
+
+/** 진행 예정 반기 수정(ATT-04). 보낸 칸만 바꾼다. 진행·종료 반기는 409 SEASON_NOT_DRAFT. */
+export async function updateSeason(seasonId: number, patch: SeasonPatch): Promise<void> {
+  await api.patch(`${BASE}/seasons/${seasonId}`, updateSeasonRequestOf(patch));
 }
 
 /** 진행 예정 반기 삭제(ATT-83). 출결 기록이 있으면 409 SEASON_NOT_DELETABLE. */
@@ -308,11 +322,21 @@ export const toRosterEntry = (item: Enrollment): RosterEntryDto => ({
   term: item.term,
   track: item.track,
   parallelTrack: item.parallel_track,
+  parallelQuit:
+    item.parallel_quit_on && item.parallel_quit_type && item.parallel_quit_reason
+      ? {
+          on: item.parallel_quit_on,
+          type: item.parallel_quit_type,
+          reason: item.parallel_quit_reason,
+        }
+      : null,
   kind: item.season_role === 'COMPLETED' ? 'EXTRA' : item.season_role,
   memberStatus: item.member_status,
   menmenJoined: item.menmen_joined,
   isParallelCompleted: item.is_parallel_completed,
   hasAttendance: item.has_attendance,
+  // 필드가 없으면 화면에서 잠그지 않고 서버의 409에 맡긴다.
+  hasParallelAttendance: item.has_parallel_attendance ?? false,
   note: item.note,
   groups: item.groups.map((group) => ({
     groupId: String(group.group_id),
@@ -361,12 +385,23 @@ export function enrollmentErrorMemberIds(error: unknown): number[] {
 export async function updateEnrollment(
   enrollmentId: number,
   version: number,
-  patch: { seasonRole?: SeasonRoleValue; parallelTrack?: Track | null; note?: string | null },
+  patch: {
+    seasonRole?: SeasonRoleValue;
+    parallelTrack?: Track | null;
+    /** null이면 포기 정보 세 값을 모두 지운다. */
+    parallelQuit?: ParallelQuitDto | null;
+    note?: string | null;
+  },
 ): Promise<void> {
   await api.patch(`${BASE}/enrollments/${enrollmentId}`, {
     version,
     ...(patch.seasonRole !== undefined && { season_role: patch.seasonRole }),
     ...(patch.parallelTrack !== undefined && { parallel_track: patch.parallelTrack }),
+    ...(patch.parallelQuit !== undefined && {
+      parallel_quit_on: patch.parallelQuit?.on ?? null,
+      parallel_quit_type: patch.parallelQuit?.type ?? null,
+      parallel_quit_reason: patch.parallelQuit?.reason ?? null,
+    }),
     ...(patch.note !== undefined && { note: patch.note }),
   });
 }

@@ -44,11 +44,14 @@ export function withCheckedRange(
 }
 
 /** 저장된 명단 줄에서 고친(아직 저장하지 않은) 값. 명단 수정(ATT-21)으로 보낼 수 있는 구분·병행·비고만 둔다. */
-export type RosterRowDraft = Partial<Pick<RosterEntryDto, 'kind' | 'parallelTrack' | 'note'>>;
+export type RosterRowDraft = Partial<
+  Pick<RosterEntryDto, 'kind' | 'parallelTrack' | 'parallelQuit' | 'note'>
+>;
 
 /**
  * 줄 초안에 patch를 합치고, 저장된 값과 같아진 칸은 뺀다. 남은 칸이 없으면 null(고친 것 없음).
  * 수료 기수로 바꾸면 병행 부문을 지운다(수료 기수는 병행을 정할 수 없다, ATT-21).
+ * 병행 부문을 지우면 포기 정보도 지운다(병행 부문 없이는 포기 정보를 둘 수 없다).
  */
 export function mergeRowDraft(
   saved: RosterEntryDto,
@@ -57,12 +60,37 @@ export function mergeRowDraft(
 ): RosterRowDraft | null {
   const merged: RosterRowDraft = { ...draft, ...patch };
   if (merged.kind === 'EXTRA') merged.parallelTrack = null;
+  if (merged.parallelTrack === null) merged.parallelQuit = null;
   const next: RosterRowDraft = {
     ...(merged.kind !== undefined && merged.kind !== saved.kind && { kind: merged.kind }),
     ...(merged.parallelTrack !== undefined &&
       merged.parallelTrack !== saved.parallelTrack && { parallelTrack: merged.parallelTrack }),
+    ...(merged.parallelQuit !== undefined &&
+      JSON.stringify(merged.parallelQuit) !== JSON.stringify(saved.parallelQuit) && {
+        parallelQuit: merged.parallelQuit,
+      }),
     ...(merged.note !== undefined &&
       (merged.note?.trim() || null) !== (saved.note ?? null) && { note: merged.note }),
   };
   return Object.keys(next).length > 0 ? next : null;
+}
+
+/**
+ * 병행 칸을 눌렀을 때 열 창. 출결이 시작된 병행은 바꾸거나 지우지 못하고 포기만 입력한다(ATT-21).
+ * 그 전이거나 방금 고른(아직 저장하지 않은) 병행은 바꿀 수 있다.
+ * 시작 판정은 BASE·ADV 모두 병행 부문 출결이 있거나 ADV 팀이 2곳 이상인지로 한다.
+ */
+export function parallelActionOf(
+  entry: Pick<
+    RosterEntryDto,
+    'parallelTrack' | 'parallelQuit' | 'hasParallelAttendance' | 'groups'
+  >,
+  savedParallelTrack: RosterEntryDto['parallelTrack'],
+): 'apply' | 'quit' {
+  if (!entry.parallelTrack) return 'apply';
+  if (entry.parallelQuit) return 'quit';
+  const hasStarted =
+    entry.hasParallelAttendance ||
+    entry.groups.filter((group) => group.groupType === 'ADV').length >= 2;
+  return savedParallelTrack === entry.parallelTrack && hasStarted ? 'quit' : 'apply';
 }

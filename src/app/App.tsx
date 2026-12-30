@@ -33,8 +33,8 @@ import { useAttendanceMeta } from '@/entities/attendance/model/useAttendanceMeta
 import { useCurrentTeams } from '@/entities/study-team/model/useCurrentTeams';
 import {
   changeAdminPassword,
-  fetchAdminAccount,
   fetchMyAccount,
+  fetchMyAccountDetail,
 } from '@/entities/admin-account/api/adminAccountApi';
 import type { AdminAccount, MyAccount } from '@/entities/admin-account/model/types';
 import { GROUP_LEADER_TEAM, SERVICE_OPERATIONS_TEAM } from '@/entities/admin-account/model/teams';
@@ -54,17 +54,25 @@ import { isActivePage, PAGE_LABELS } from '@/shared/config/pageLabels';
 import { IS_DEV_ACCOUNTS_ENABLED } from '@/shared/config/devAccounts';
 import { shouldUseMockApi } from '@/shared/api/client';
 import { confirmLeave, DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
-import { formatApiError, toLoadFailure } from '@/shared/lib/formatApiError';
+import { errorCodeLine, formatApiError, toLoadFailure } from '@/shared/lib/formatApiError';
 import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
 import {
-  LOGIN_MARKER_KEY,
+  LOGIN_RECORD_KEY,
   TAB_LOGGED_OUT_KEY,
-  USERNAME_KEY,
-  ownsSavedLogin,
+  type LoginRecord,
+  clearSavedLogin,
+  migrateLegacyLogin,
+  newLoginId,
+  removeLegacyLogin,
+  parseLoginRecord,
+  serializeLoginRecord,
   shouldRestoreSession,
+  restoreNoticeOf,
   shouldClearSessionOnRestoreError,
 } from './sessionRestore';
 import type { Track } from '@/entities/track/model/track';
+
+import { currentHash } from './legacyPage';
 
 const NO_TEAMS: StudyTeamInfo[] = [];
 const NO_SEMESTERS: SemesterDto[] = [];
@@ -100,34 +108,25 @@ const trackOfEvaluationPage = (page: ActivePage): TrackType | undefined =>
  */
 const pageOfHash = (): string => window.location.hash.replace(/^#/, '').split('/')[0];
 
-function getInitialActivePage(): ActivePage {
-  try {
-    const hash = pageOfHash();
-    // 권한 설정 화면은 권한 관리 화면의 권한 편집 창으로 합쳤다. 예전 주소는 같은 사람을 연 채 권한 관리로 옮긴다.
-    if (hash === 'system-permissions') {
-      window.history.replaceState(
-        null,
-        '',
-        window.location.hash.replace(/^#system-permissions/, '#system-accounts'),
-      );
-      return 'system-accounts';
+/** 주소가 가리키는 화면. 예전 이름이면 주소도 지금 이름으로 고친다. 없는 화면이면 null이다. */
+function pageFromHash(): ActivePage | null {
+  const hash = `#${currentHash(window.location.hash)}`;
+  if (window.location.hash && window.location.hash !== hash) {
+    try {
+      window.history.replaceState(null, '', hash);
+    } catch {
+      // 주소 표시줄을 못 바꿔도 화면 전환에는 영향이 없다.
     }
-    if (isActivePage(hash)) return hash;
-    const saved = readStorage('boaz_active_page');
-    // 아카이빙 화면은 프로젝트·기술블로그·활동사진 메뉴로 나눴다. 예전 주소나 마지막으로 연 화면이면 프로젝트로 연다.
-    if (hash === 'content-archive' || (!hash && saved === 'content-archive')) {
-      return 'content-archive-project';
-    }
-    // 부문 구분 없던 서류 평가 화면(evaluation-evals 등)은 부문별 메뉴로 나눴다. 예전 주소나 마지막으로 연 화면이면 첫 부문(분석)으로 연다.
-    const isOldEvaluationPage = (page: string | null) =>
-      page === 'evaluation-group' || page === 'evaluation-my' || page === 'evaluation-evals';
-    if (isOldEvaluationPage(hash) || isOldEvaluationPage(saved)) {
-      return 'evaluation-analysis';
-    }
-    if (saved && isActivePage(saved)) return saved;
-  } catch {
-    // ignore
   }
+  const [page] = hash.slice(1).split('/');
+  return isActivePage(page) ? page : null;
+}
+
+function getInitialActivePage(): ActivePage {
+  const page = pageFromHash();
+  if (page) return page;
+  const saved = currentHash(readStorage('boaz_active_page') ?? '');
+  if (isActivePage(saved)) return saved;
   return 'recruiting-posts';
 }
 
@@ -140,19 +139,22 @@ function userRoleOf(session: AuthSession): UserRole {
 }
 
 /**
- * 로그아웃 상태를 남긴다. 저장은 어느 것이든 실패할 수 있어 셋을 모두 시도하고,
+ * 로그아웃 상태를 남긴다. 저장은 어느 것이든 실패할 수 있어 탭 표식, 공용 기록 지우기(실패하면 로그아웃 값),
+ * 이전 버전 키 지우기(로그아웃 때만)를 각각 시도하고,
  * 새로고침 때 세션을 되살릴지는 shouldRestoreSession이 정한다(일부만 성공해도 되살리지 않는다).
- * restoringUsername을 주면(복구 포기) 공용 기록은 그 계정의 것일 때만 지운다. 이 탭의 표식은 항상 남긴다.
+ * restoring을 주면(복구 포기) 공용 기록은 그 로그인(아이디와 로그인 고유 값이 같음)의 것일 때만 지운다. 이 탭의 표식은 항상 남긴다.
  */
-function clearLoginState(restoringUsername?: string) {
+function clearLoginState(restoring?: LoginRecord | null) {
   writeStorage(TAB_LOGGED_OUT_KEY, 'true', 'session');
-  if (
-    restoringUsername !== undefined &&
-    !ownsSavedLogin(restoringUsername, readStorage(USERNAME_KEY))
-  )
-    return;
-  writeStorage(LOGIN_MARKER_KEY, 'false');
-  removeStorage(USERNAME_KEY);
+  clearSavedLogin(
+    {
+      read: () => readStorage(LOGIN_RECORD_KEY),
+      remove: () => removeStorage(LOGIN_RECORD_KEY),
+      write: (value) => writeStorage(LOGIN_RECORD_KEY, value),
+    },
+    restoring,
+  );
+  if (restoring === undefined) removeLegacyLogin({ remove: removeStorage });
 }
 
 export default function App() {
@@ -166,8 +168,8 @@ export default function App() {
 
   useEffect(() => {
     const handleHashChange = () => {
-      const hash = pageOfHash();
-      if (isActivePage(hash)) setActivePage(hash);
+      const page = pageFromHash();
+      if (page) setActivePage(page);
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
@@ -294,7 +296,7 @@ export default function App() {
     <p className="py-8 text-center text-xs text-slate-400">진행 중인 반기가 없습니다.</p>
   );
   // 개발 모드의 로그인 세션은 임시 API(DB의 admin)가 원본이다. 운영진 계정과 HOST 계정이 같은 표에 있다. 세션이 없으면 로그인 창만 보여 준다.
-  // 브라우저에는 아이디와 로그인 여부만 남긴다. 비밀번호는 저장하지 않는다.
+  // 브라우저에는 아이디와 로그인 고유 값만 남긴다(sessionRestore의 LoginRecord). 비밀번호는 저장하지 않는다.
   // 새로고침하면 임시 API는 저장한 아이디로, 실제 서버는 Refresh Token 쿠키로 세션을 되살린다.
   // 서버 주소가 없는 배포 빌드는 로그인할 수 없다.
   const [session, setSession] = useState<AuthSession | null>(null);
@@ -303,21 +305,25 @@ export default function App() {
   useEffect(() => {
     sessionRef.current = session;
   }, [session]);
-  const [returningUsername, setReturningUsername] = useState(() => {
-    const username = readStorage(USERNAME_KEY);
+  // 복구를 시작할 때 읽은 로그인 기록. 복구를 포기할 때 그 사이 다른 탭에서 다시 로그인한 기록을 지우지 않는 데 쓴다.
+  const [returningRecord, setReturningRecord] = useState(() => {
+    migrateLegacyLogin({ read: readStorage, remove: removeStorage, write: writeStorage });
+    const record = parseLoginRecord(readStorage(LOGIN_RECORD_KEY));
     return shouldRestoreSession({
-      loginMarker: readStorage(LOGIN_MARKER_KEY),
-      username,
+      record,
       tabLoggedOut: readStorage(TAB_LOGGED_OUT_KEY, 'session'),
     })
-      ? username
+      ? record
       : null;
   });
+  const returningUsername = returningRecord?.username ?? null;
   const [isRestoringSession, setIsRestoringSession] = useState(
     () => returningUsername !== null && (IS_DEV_ACCOUNTS_ENABLED || !shouldUseMockApi()),
   );
   const [restoreError, setRestoreError] = useState<unknown>(null);
   const [restoreAttempt, setRestoreAttempt] = useState(0);
+  /** 복구하지 못하고 로그인 화면으로 온 사유. 로그인에 성공하면 지운다. */
+  const [loginNotice, setLoginNotice] = useState<string | null>(null);
   useEffect(() => {
     if (!session) return;
     writeStorage('boaz_active_page', activePage);
@@ -338,12 +344,12 @@ export default function App() {
     let isCancelled = false;
     // 되살리기로 정한 때(shouldRestoreSession)는 저장한 아이디가 있다. 못 읽으면 되살리지 않고 로그인 창으로 둔다.
     // 다시 시도할 때 저장소를 다시 읽지 않는다. 그 사이 다른 탭에서 로그인한 계정으로 바뀌지 않게 처음 아이디로 복구한다.
-    const savedUsername = returningUsername;
-    if (!savedUsername) {
+    const savedRecord = returningRecord;
+    if (!savedRecord) {
       setIsRestoringSession(false);
       return;
     }
-    restoreSession(savedUsername)
+    restoreSession(savedRecord.username)
       .then((restored) => {
         if (!isCancelled) setSession(restored);
       })
@@ -352,8 +358,9 @@ export default function App() {
         // 실제 서버의 쿠키 만료·권한 회수, 임시 API의 계정 거절만 로그인 기록을 정리한다.
         // 네트워크·시간 초과·5xx는 쿠키나 저장한 로그인 상태를 지우지 않고 재시도한다.
         if (shouldClearSessionOnRestoreError(error)) {
-          clearLoginState(savedUsername);
-          setReturningUsername(null);
+          clearLoginState(savedRecord);
+          setReturningRecord(null);
+          setLoginNotice(restoreNoticeOf(error));
         } else {
           setRestoreError(error);
         }
@@ -381,7 +388,7 @@ export default function App() {
       // 임시 API 세션 정리에 실패해도 화면은 로그아웃한다.
     }
     setSession(null);
-    setReturningUsername(null);
+    setReturningRecord(null);
     try {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     } catch {
@@ -419,8 +426,8 @@ export default function App() {
   const [myAccount, setMyAccount] = useState<MyAccount | null | undefined>(undefined);
   /** 내 계정 상세(ADMIN-03). 부문·기수(프로필 그림)를 여기서 얻는다. 못 읽으면(HOST 계정 등) null이다. */
   const [myDetail, setMyDetail] = useState<AdminAccount | null>(null);
-  /** 내 계정 읽기 실패 여부. 실패하면 알림과 다시 시도 버튼을 보인다. */
-  const [myAccountError, setMyAccountError] = useState(false);
+  /** 내 계정을 읽지 못한 오류. 있으면 알림과 다시 시도 버튼을 보인다. */
+  const [myAccountError, setMyAccountError] = useState<unknown>(null);
   /** 다시 시도 버튼을 누를 때마다 늘려 읽기 effect를 다시 돌린다. */
   const [myAccountRetry, setMyAccountRetry] = useState(0);
   const myPermissions =
@@ -441,25 +448,31 @@ export default function App() {
     if (sessionAccountId === undefined) return;
     if (!showMyProfileModal && hasMyAccountRef.current) return;
     let isCancelled = false;
-    setMyAccountError(false);
+    setMyAccountError(null);
     fetchMyAccount()
       .then(async (me) => {
-        // 상세를 못 읽어도 권한·이름은 /me로 보인다. 부문 그림만 빠진다.
+        // 상세를 못 읽어도 권한·이름은 /me로 보인다. 부문 그림만 빠지고, 권한 없음(403)이 아니면 알린다.
         // HOST 계정은 본인 상세도 읽을 권한이 없어(ADMIN-03 403) 요청하지 않는다.
-        const detail =
-          me.team_name === GROUP_LEADER_TEAM
-            ? null
-            : await fetchAdminAccount(me.admin_id).catch(() => null);
+        let detail: AdminAccount | null = null;
+        let detailError: unknown = null;
+        if (me.team_name !== GROUP_LEADER_TEAM) {
+          try {
+            detail = await fetchMyAccountDetail(me.admin_id);
+          } catch (error) {
+            detailError = error;
+          }
+        }
         if (isCancelled) return;
         hasMyAccountRef.current = true;
         setMyAccount(me);
         setMyDetail(detail);
+        setMyAccountError(detailError);
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         // 권한을 못 읽으면 계정 정보는 숨기고, 비밀번호 변경 가능 여부는 서버 판정에 맡긴다.
         if (!isCancelled) {
           setMyAccount(null);
-          setMyAccountError(true);
+          setMyAccountError(error);
         }
       });
     return () => {
@@ -485,10 +498,13 @@ export default function App() {
 
   function handleLoginSuccess(next: AuthSession) {
     setSession(next);
+    setLoginNotice(null);
     // 탭 표식을 못 지우면 재로그인 뒤 새로고침에서 복원되지 않고 다시 로그인한다. 안전한 쪽이라 의도한 동작이다.
     removeStorage(TAB_LOGGED_OUT_KEY, 'session');
-    writeStorage(LOGIN_MARKER_KEY, 'true');
-    writeStorage(USERNAME_KEY, next.username);
+    writeStorage(
+      LOGIN_RECORD_KEY,
+      serializeLoginRecord({ username: next.username, loginId: newLoginId() }),
+    );
     if (
       returningUsername === next.username ||
       (returningUsername === null && isActivePage(pageOfHash()))
@@ -542,7 +558,7 @@ export default function App() {
   function closeMyProfile() {
     setShowMyProfileModal(false);
     // 상단바의 부문 캐릭터가 계속 쓰므로 계정 정보는 지우지 않는다.
-    setMyAccountError(false);
+    setMyAccountError(null);
     collapseMyPassword();
   }
 
@@ -628,8 +644,8 @@ export default function App() {
           secondaryAction={{
             label: '로그인 화면으로',
             onClick: () => {
-              clearLoginState(returningUsername ?? '');
-              setReturningUsername(null);
+              clearLoginState(returningRecord);
+              setReturningRecord(null);
               setRestoreError(null);
               setIsRestoringSession(false);
             },
@@ -654,7 +670,7 @@ export default function App() {
   }
 
   // 로그인 전·로그아웃 뒤에는 어떤 화면도 열지 않고 로그인 화면만 둔다.
-  if (!session) return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
+  if (!session) return <LoginScreen onLoginSuccess={handleLoginSuccess} notice={loginNotice} />;
   const currentRole = userRoleOf(session);
   const handlePageChange = (page: ActivePage) => {
     // 이미 열려 있는 행사 출결·서류 평가 메뉴를 다시 누르면 목록으로 돌아가게 알린다.
@@ -946,13 +962,16 @@ export default function App() {
         >
           {/* 위에 누구인지(사진·이름·아이디·소속 배지), 아래에 메뉴 줄(비밀번호 변경·로그아웃). */}
           {/* 보이는 제목이 없어 빈 머리글 줄(닫기 버튼 높이)만큼 위로 당긴다. 오른쪽은 닫기 버튼 자리를 비운다. */}
-          <div className={canReadSelf ? '-mt-14' : undefined}>
-            {myAccountError && (
+          <div className={canReadSelf && !myAccountError ? '-mt-14' : undefined}>
+            {Boolean(myAccountError) && (
               <div
                 role="alert"
                 className="mb-3 flex items-center justify-between gap-3 rounded-sm bg-red-50 px-3 py-2 text-xs text-red-700"
               >
-                <span>내 계정 정보를 불러오지 못했습니다.</span>
+                <span>
+                  내 계정 정보를 불러오지 못했습니다.
+                  <span className="block">{errorCodeLine(myAccountError)}</span>
+                </span>
                 <button
                   type="button"
                   onClick={() => setMyAccountRetry((count) => count + 1)}

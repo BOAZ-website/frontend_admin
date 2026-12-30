@@ -72,15 +72,31 @@ function expectApiError(work: () => unknown, status: number, code?: string) {
 }
 
 test('시험 계정은 담당 그룹 권한까지 모든 권한을 갖고, 일반 계정의 권한은 그대로다', async () => {
-  const { login, me, testAccountId } = await setup();
+  const { db, login, me, testAccountId } = await setup();
   login(testAccountId);
   assert.deepEqual([...me().effective_permissions].sort(), PERMISSIONS.map((p) => p.key).sort());
+  // 운영 기간이 끝난 스터디도 반기가 진행 중이면 담당 권한이 남으므로(ATT-70), 맡은 그룹을 비워 둔다.
+  execute(
+    db,
+    `UPDATE admin_group_leader SET revoked_at = datetime('now') WHERE revoked_at IS NULL
+       AND enrollment_id IN (SELECT e.id FROM member_enrollment e
+         JOIN admin a ON a.member_id = e.member_id WHERE a.id = ?)`,
+    [MASTER_ID],
+  );
   login(MASTER_ID);
   assert.ok(!me().effective_permissions.includes('ATTENDANCE_STUDY_ENTRY_OWN_GROUP_READ'));
 });
 
 test('시험 계정은 그룹을 맡지 않아도 진행 중인 반기의 스터디 그룹을 모두 보고 회차를 연다', async () => {
   const { db, call, login, testAccountId, leaderGroupIds } = await setup();
+  // 운영 기간이 끝난 스터디도 반기가 진행 중이면 담당 권한이 남으므로(ATT-70), 맡은 그룹을 비워 둔다.
+  execute(
+    db,
+    `UPDATE admin_group_leader SET revoked_at = datetime('now') WHERE revoked_at IS NULL
+       AND enrollment_id IN (SELECT e.id FROM member_enrollment e
+         JOIN admin a ON a.member_id = e.member_id WHERE a.id = ?)`,
+    [MASTER_ID],
+  );
   login(MASTER_ID);
   expectApiError(() => call('GET', LEADER_GROUPS), 403);
 
@@ -152,5 +168,21 @@ test('시험 계정이 있어도 "타 계정 정보 수정" 권한의 마지막 
     () => call('PUT', '/api/v1/admin/accounts/5/permissions', { permissions }),
     409,
     'LAST_ACCOUNT_MANAGER',
+  );
+});
+
+test('시험 계정이 있어도 마지막 MASTER는 지울 수 없고, 시험 계정은 지울 수 있다', async () => {
+  const { db, raw, login, testAccountId } = await setup();
+  const router = createRouter(MOCK_ROUTES);
+  const remove = (id: number) =>
+    router.dispatch(db, 'DELETE', `/api/v1/admin/accounts/${id}`, undefined);
+  login(testAccountId);
+  expectApiError(() => remove(MASTER_ID), 400, 'LAST_MASTER');
+  login(MASTER_ID);
+  remove(testAccountId);
+  assert.ok(
+    !raw<{ admin_id: number }[]>('/api/v1/admin/accounts').some(
+      (account) => account.admin_id === testAccountId,
+    ),
   );
 });

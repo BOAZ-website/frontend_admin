@@ -1,9 +1,9 @@
 -- 개발용 시드: 개발용 계정의 회원, 28기 회원, 명단 추가 후보 회원, 스터디 점수 예시 회원과 그 반기 등록.
 -- 확정 자동 등록(ATT-82)은 26-2 스터디 예시를 만든 뒤에 돌려야 해서 group-seed-dev.sql 끝에 둔다.
 
---1. 회원 정보 생성(test_user는 이름, boaz_dev_all은 id)
+-- 1. 개발용 시험 계정(boaz_dev_all)의 회원. 이름을 로그인 아이디와 같게 둔다.
 INSERT INTO member (id, name, term, track, club_role)
-VALUES (1073, 'test_user', '27','ENGINEERING', 'OPERATOR');
+VALUES (1073, 'boaz_dev_all', '27','ENGINEERING', 'OPERATOR');
 
 -- 28기 회원(가짜 이름). 분석 부문 회원은 화면에서 'AI'로 보인다.
 INSERT INTO member (id, name, term, track) VALUES

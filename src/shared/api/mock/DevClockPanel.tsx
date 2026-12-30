@@ -1,6 +1,13 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { FlaskConical, Move, X } from 'lucide-react';
 
+import { getDevDbState, subscribeDevDbState } from '@/shared/db/devDatabase';
 import { DEV_SCENARIOS, devScenarioOf, type DevScenario } from '@/shared/db/devScenarios';
 import { clearDevSnapshot, DEV_SCENARIO_KEY } from '@/shared/db/devSnapshot';
 import { todayKst } from '@/shared/lib/clock';
@@ -115,10 +122,20 @@ const STORAGE_BLOCKED =
  * 개발 모드(임시 API)에서 시점 시나리오를 오가는 패널. main.tsx의 임시 API 분기에서만 불러온다.
  * 시나리오를 바꾸면 그 시나리오의 날짜와 저장본으로 새로고침한다(시나리오마다 바꾼 데이터가 남음).
  * "처음 상태로"는 지금 시나리오의 저장본만 지워 시드와 시나리오 처리로 다시 만든다.
+ * 지금 시나리오와 업무상 오늘은 이 탭을 연 때의 값이다(다른 탭에서 바꿔도 그대로). 저장·읽기 실패는 접혀 있어도 보인다.
  * 앱의 어떤 층(팝업 창, 스크롤 막대 포함)보다 위에 그리고, 기본은 작은 버튼으로 접어 둔다.
  */
 export default function DevClockPanel() {
-  const current = devScenarioOf(readStorage(DEV_SCENARIO_KEY));
+  const { scenarioId, loadFailed, saveFailed } = useSyncExternalStore(
+    subscribeDevDbState,
+    getDevDbState,
+  );
+  const current = devScenarioOf(scenarioId);
+  const problem = loadFailed
+    ? '저장본을 읽지 못해 처음 상태로 열었습니다. 기존 저장본을 지키려고 이 탭에서 바꾼 내용은 저장하지 않습니다. 새로고침해 다시 읽거나, 저장본을 버리려면 아래에서 처음 상태로 되돌리세요.'
+    : saveFailed
+      ? '저장하지 못했습니다. 새로고침하면 저장하지 못한 변경이 사라집니다.'
+      : null;
   const [isOpen, setIsOpen] = useState(readStorage(PANEL_OPEN_KEY) === 'true');
   const { corner, place, handlers, position, placeClass, isClickFromDrag } = useCornerDrag();
   const openButtonRef = useRef<HTMLButtonElement>(null);
@@ -156,13 +173,15 @@ export default function DevClockPanel() {
       window.alert(STORAGE_BLOCKED);
       return;
     }
+    // 시나리오가 확인할 화면을 정해 두었으면 그 화면으로 연다.
+    if (scenario.page) window.location.hash = scenario.page;
     window.location.reload();
   }
 
   async function reset() {
     if (
       !window.confirm(
-        `"${current.label}" 시나리오에서 바꾼 데이터를 지우고 처음 상태로 되돌릴까요?\n다른 시나리오의 데이터는 그대로 둡니다.`,
+        `"${current.label}" 시나리오에서 바꾼 데이터를 지우고 처음 상태로 되돌릴까요?\n다른 시나리오의 데이터는 그대로 둡니다.${loadFailed ? '\n읽지 못한 저장본도 지워집니다.' : ''}`,
       )
     ) {
       return;
@@ -175,27 +194,36 @@ export default function DevClockPanel() {
       );
       return;
     }
+    // 그 사이 다른 탭에서 시나리오를 바꿨어도 초기화한 시나리오를 다시 연다.
+    writeStorage(DEV_SCENARIO_KEY, current.id);
     window.location.reload();
   }
 
   if (!isOpen) {
     return (
-      <button
-        type="button"
-        ref={openButtonRef}
-        data-dev-panel
-        {...handlers}
-        onClick={(event) => {
-          if (!isClickFromDrag(event)) toggle(true);
-        }}
-        title="누르면 열리고, 누른 채 끌면 화면 모서리로 옮겨집니다"
-        aria-label={`개발용 시나리오 열기, 지금 ${current.label}`}
-        style={{ ...position, zIndex: PANEL_Z }}
-        className={`fixed ${placeClass} flex touch-none items-center gap-1 rounded-sm border border-slate-300 bg-white px-2 py-1 text-xs text-slate-600 shadow-md hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-slate-400`}
-      >
-        <FlaskConical aria-hidden size={14} />
-        {current.label}
-      </button>
+      <>
+        <button
+          type="button"
+          ref={openButtonRef}
+          data-dev-panel
+          {...handlers}
+          onClick={(event) => {
+            if (!isClickFromDrag(event)) toggle(true);
+          }}
+          title="누르면 열리고, 누른 채 끌면 화면 모서리로 옮겨집니다"
+          aria-label={`개발용 시나리오 열기, 지금 ${current.label}${problem ? ', 저장 문제 있음' : ''}`}
+          style={{ ...position, zIndex: PANEL_Z }}
+          className={`fixed ${placeClass} flex touch-none items-center gap-1 rounded-sm border px-2 py-1 text-xs shadow-md ${problem ? 'border-red-200 bg-red-50 text-red-700' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'} focus-visible:outline-2 focus-visible:outline-slate-400`}
+        >
+          <FlaskConical aria-hidden size={14} />
+          {current.label}
+          {problem && <strong>· {loadFailed ? '저장 안 함' : '저장 실패'}</strong>}
+        </button>
+        {/* 접혀 있어도 화면 낭독기가 문제를 알린다. */}
+        <span role="alert" className="sr-only">
+          {problem}
+        </span>
+      </>
     );
   }
 
@@ -234,6 +262,20 @@ export default function DevClockPanel() {
         </button>
       </div>
       <p className="text-slate-500">업무상 오늘 {todayKst()}</p>
+      {current.date === null && (
+        <p className="text-slate-500">
+          실제 오늘 시나리오라 이 탭은 연 날짜로 고정됩니다. 날짜가 바뀐 뒤 새로고침하면 처음 상태로
+          다시 만듭니다.
+        </p>
+      )}
+      {problem && (
+        <p
+          role="alert"
+          className="rounded-sm border border-red-200 bg-red-50 px-2 py-1.5 text-red-700"
+        >
+          {problem}
+        </p>
+      )}
       {/* 앱 막대 층(z 10000)은 패널 아래라, 패널 목록의 막대는 패널 위 층에 따로 그린다. */}
       <FloatingScrollbars zIndex={PANEL_SCROLLBAR_Z} within="[data-dev-panel]" />
       {/* 시나리오가 많아도 패널이 화면을 넘지 않게 목록만 스크롤한다. */}
