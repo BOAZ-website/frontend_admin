@@ -36,27 +36,28 @@ interface Props {
 
 interface State {
   hasError: boolean;
+  /** 자동 새로고침을 멈춘 뒤 보일 안내. 멈추지 않았으면 null. */
+  stoppedText: string | null;
 }
 
 /**
  * 화면에서 처리하지 못한 오류를 브라우저 기본 알림창으로(오류 이름만, 메시지는 보이지 않음) 알리고, 화면 복원용 저장값을 지운 뒤 새로고침한다.
- * 짧은 시간에 오류가 되풀이되면(errorReload.ts의 상한) 저절로 새로고침하지 않고, 알림창의 확인을 누를 때 새로고침한다
- * (사용자가 누를 때마다 한 번이라 끝없이 새로고침되지 않는다).
+ * 짧은 시간에 오류가 되풀이되면(errorReload.ts의 상한) 저절로 새로고침하지 않고, 안내와 새로고침 버튼을 보인다.
  */
 class GlobalErrorBoundary extends Component<Props, State> {
-  public state: State = { hasError: false };
+  public state: State = { hasError: false, stoppedText: null };
 
-  public static getDerivedStateFromError(): State {
+  public static getDerivedStateFromError(): Partial<State> {
     return { hasError: true };
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('Uncaught React Error:', error, errorInfo);
     if (!recordErrorReload()) {
-      window.alert(boundaryAlertText(error, true));
-    } else {
-      window.alert(boundaryAlertText(error, false));
+      this.setState({ stoppedText: boundaryAlertText(error, true) });
+      return;
     }
+    window.alert(boundaryAlertText(error, false));
     void this.clearCachesAndReload();
   }
 
@@ -74,7 +75,22 @@ class GlobalErrorBoundary extends Component<Props, State> {
   }
 
   public render() {
-    return this.state.hasError ? null : this.props.children;
+    if (!this.state.hasError) return this.props.children;
+    if (this.state.stoppedText === null) return null;
+    return (
+      <div className="flex h-screen flex-col items-center justify-center gap-4 text-center">
+        <p role="alert" className="text-sm whitespace-pre-line text-slate-700">
+          {this.state.stoppedText}
+        </p>
+        <button
+          type="button"
+          onClick={() => void this.clearCachesAndReload()}
+          className="h-10 cursor-pointer rounded-sm bg-sky-700 px-4 text-sm font-bold text-white transition-colors hover:bg-sky-800 active:bg-sky-900"
+        >
+          새로고침
+        </button>
+      </div>
+    );
   }
 }
 
