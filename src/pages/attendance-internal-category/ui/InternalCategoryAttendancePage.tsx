@@ -993,7 +993,7 @@ export function InternalCategoryAttendancePage({
     PLANNED_SESSIONS_MAX[settingsDetail?.period_type ?? 'SEMESTER'],
     plannedMin,
   );
-  if (plannedDraft !== null && plannedDraft === String(settingsDetail?.planned_sessions))
+  if (plannedDraft && Number(plannedDraft) === settingsDetail?.planned_sessions)
     setPlannedDraft(null);
   const plannedValue = Number(plannedDraft);
   const plannedDraftError =
@@ -1210,6 +1210,11 @@ export function InternalCategoryAttendancePage({
     teamNameValue.trim() !== '' &&
     settingsSelection.leaderId !== null &&
     !isSavingSettings;
+  const clearSettingsDrafts = () => {
+    setTeamNameDraft(null);
+    setPlannedDraft(null);
+    setSelectionDraft(null);
+  };
   const saveSettingsSelection = async () => {
     if (!canSaveSettings || settingsSelection.leaderId === null) return;
     // 서버에는 앞뒤 공백을 뺀 이름이 저장되므로 초안도 맞춰 둔다.
@@ -1219,7 +1224,7 @@ export function InternalCategoryAttendancePage({
       if (!window.confirm('팀 설정 변경(이름·팀장·팀원)을 적용할까요?')) return;
       setIsSavingSettings(true);
       try {
-        await onSaveAdvSettings(
+        const saved = await onSaveAdvSettings(
           teamSettingsTeamId,
           {
             studyName: isTeamNameChanged ? teamNameValue.trim() : undefined,
@@ -1230,6 +1235,7 @@ export function InternalCategoryAttendancePage({
             .filter((member) => removedMembers.some((user) => user.id === member.userId))
             .map((member) => member.id),
         );
+        if (saved) clearSettingsDrafts();
       } finally {
         setIsSavingSettings(false);
       }
@@ -1263,13 +1269,14 @@ export function InternalCategoryAttendancePage({
     if (!window.confirm('스터디 설정 변경(이름·스터디장·스터디원·회차)을 적용할까요?')) return;
     setIsSavingSettings(true);
     try {
-      await groupSettings.saveSettings({
+      const saved = await groupSettings.saveSettings({
         name: isTeamNameChanged ? teamNameValue.trim() : null,
         plannedSessions: isPlannedChanged ? plannedValue : null,
         add: add.flatMap((id) => id ?? []),
         remove: remove.flatMap((id) => id ?? []),
         leader: leader ?? null,
       });
+      if (saved) clearSettingsDrafts();
     } finally {
       setIsSavingSettings(false);
     }
@@ -3059,9 +3066,7 @@ export function InternalCategoryAttendancePage({
   /** 팀 설정 변경 창을 연다. 팀 이름 칸은 화면 제목을 고친다(ADV는 study_name, 스터디는 team_name). */
   const openTeamSettings = (teamId: string) => {
     setTeamSettingsTeamId(teamId);
-    setTeamNameDraft(null);
-    setSelectionDraft(null);
-    setPlannedDraft(null);
+    clearSettingsDrafts();
   };
 
   /** 팀 카드의 휴지통 아이콘: 브라우저 확인 창으로 한 번 더 묻고 팀을 지운다. */
@@ -5631,11 +5636,7 @@ export function InternalCategoryAttendancePage({
               <button
                 type="button"
                 disabled={!hasSettingsChanges || isSavingSettings}
-                onClick={() => {
-                  setSelectionDraft(null);
-                  setTeamNameDraft(null);
-                  setPlannedDraft(null);
-                }}
+                onClick={clearSettingsDrafts}
                 className={`${PILL_BTN} text-slate-600 hover:bg-slate-100 hover:text-slate-900`}
               >
                 취소
