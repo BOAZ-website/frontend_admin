@@ -37,7 +37,10 @@ export function useDialogKeyboard(
       if (event.key !== 'Tab') return;
       const container = containerRef.current;
       if (!container) return;
-      const focusable = [...container.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      // 잠긴 fieldset 안의 요소는 disabled 속성이 없어 선택자로 걸러지지 않는다.
+      const focusable = [...container.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (el) => !el.matches(':disabled'),
+      );
       if (focusable.length === 0) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];

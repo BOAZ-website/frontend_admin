@@ -155,3 +155,51 @@ export function saveStepsOf<T extends FaqLike>(
   }
   return steps;
 }
+
+/** 요청 하나가 반영된 뒤의 목록. 등록이면 서버가 준 id를 createdId로 넘긴다. */
+export function applyStep<T extends FaqLike>(
+  items: readonly T[],
+  step: FaqSaveStep<T>,
+  createdId?: string,
+): T[] {
+  if (step.kind === 'delete') return items.filter((item) => item.id !== step.id);
+  if (step.kind === 'create') return [...items, { ...step.item, id: createdId ?? step.item.id }];
+  return items.map((item) => (item.id === step.id ? { ...item, ...step.changes } : item));
+}
+
+function isSameList(a: readonly FaqLike[], b: readonly FaqLike[]): boolean {
+  const byId = new Map(b.map((item) => [item.id, item]));
+  return (
+    a.length === b.length &&
+    a.every((item) => {
+      const other = byId.get(item.id);
+      return (
+        other !== undefined &&
+        other.category === item.category &&
+        other.question === item.question &&
+        other.answer === item.answer &&
+        other.orderNum === item.orderNum
+      );
+    })
+  );
+}
+
+/**
+ * 저장하기 전에 서버 목록(latest)이 이 편집의 기준(base)과 같은지 본다. 다른 관리자가 바꿨으면 null이다.
+ * 실패한 요청(unconfirmed)은 서버에 반영됐을 수도 있으므로, 반영된 목록과 같아도 기준으로 받는다.
+ * 그 요청이 등록이었으면 서버가 준 id를 createdId로 돌려준다.
+ */
+export function confirmBase<T extends FaqLike>(
+  base: readonly T[],
+  unconfirmed: FaqSaveStep<T> | null,
+  latest: readonly T[],
+): { base: readonly T[]; createdId?: string } | null {
+  if (isSameList(base, latest)) return { base };
+  if (!unconfirmed) return null;
+  const createdId =
+    unconfirmed.kind === 'create'
+      ? latest.find((item) => !base.some((known) => known.id === item.id))?.id
+      : undefined;
+  const applied = applyStep(base, unconfirmed, createdId);
+  return isSameList(applied, latest) ? { base: applied, createdId } : null;
+}

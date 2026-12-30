@@ -3,6 +3,7 @@
  *
  * 임시 API를 쓰는 개발 모드에서는 개발자가 저장한 기준 날짜(DEV_TODAY_KEY)로 날짜를 바꿀 수 있다.
  * 날짜만 저장값으로 바뀌고 시·분·초는 실제 한국 시각이다. 자정을 넘겨도 날짜는 저장값에 고정된다.
+ * 임시 DB를 연 탭은 그때의 날짜를 메모리에 고정한다(pinDevToday). 다른 탭이 저장값을 바꿔도 따라가지 않는다.
  * 입력 상한, 기록 시각, ID, 실제 만료 시각은 이 함수를 쓰지 않는다(실제 시각이어야 한다).
  */
 import { shouldUseMockApi } from '@/shared/api/client';
@@ -13,10 +14,18 @@ import { readStorage } from './storage';
 /** 개발 모드의 기준 날짜(YYYY-MM-DD). DevClockPanel도 이 상수로 읽고 쓴다. */
 export const DEV_TODAY_KEY = 'boaz_dev_today';
 
-/** 저장된 기준 날짜. 임시 API를 쓰는 개발 모드가 아니거나, 값이 없거나, 없는 날짜면 null. */
+let pinned: string | undefined;
+
+/** 이 탭의 업무상 오늘을 고정한다. null이면 지금의 실제 오늘. */
+export function pinDevToday(date: string | null): void {
+  pinned = undefined;
+  pinned = date ?? todayKst();
+}
+
+/** 고정했거나 저장된 기준 날짜. 임시 API를 쓰는 개발 모드가 아니거나, 값이 없거나, 없는 날짜면 null. */
 export function devTodayOverride(): string | null {
   if (!shouldUseMockApi()) return null;
-  const value = readStorage(DEV_TODAY_KEY);
+  const value = pinned ?? readStorage(DEV_TODAY_KEY);
   return value && isValidIsoDate(value) ? value : null;
 }
 

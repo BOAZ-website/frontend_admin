@@ -3,6 +3,7 @@
  * 경로는 백엔드 AdminController 기준이며, 권한 커스텀·카탈로그 응답 형태는 백엔드와 협의가 필요하다.
  */
 import type { ApiEnvelope } from '@/entities/cohort/model/seasonDto';
+import { isApiError } from '@/shared/api/apiError';
 import { api, shouldUseMockApi } from '@/shared/api/client';
 import { invalidApiResponse, responseData } from '@/shared/api/responseData';
 
@@ -48,6 +49,17 @@ export function fetchAdminAccounts(): Promise<AdminAccount[]> {
 /** 계정 하나(ADMIN-03). 본인 계정은 "본인 계정 조회" 권한으로 읽는다. HOST 계정은 본인이어도 403이다. */
 export function fetchAdminAccount(accountId: number): Promise<AdminAccount> {
   return api.get(accountPath(accountId));
+}
+
+/**
+ * 본인 계정 상세. 조회 권한이 없으면(403) null이고, 그 밖의 실패는 던진다.
+ * 상세가 없어도 화면을 보일 수 있는 곳에서 쓴다.
+ */
+export function fetchMyAccountDetail(accountId: number): Promise<AdminAccount | null> {
+  return fetchAdminAccount(accountId).catch((error: unknown) => {
+    if (isApiError(error, { status: 403 })) return null;
+    throw error;
+  });
 }
 
 /** 운영진 계정 만들기(ADMIN-02). HOST 계정이 있는 회원이면 그 계정을 운영진 계정으로 바꾼다. */

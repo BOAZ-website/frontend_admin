@@ -160,6 +160,7 @@ export function TermCompletionDialog({ onClose, onCompleted }: TermCompletionDia
 
   const complete = async () => {
     if (!canComplete) return;
+    if (!window.confirm(`${term}기 활동 회원 ${targets.length}명을 수료로 바꿀까요?`)) return;
     setIsSaving(true);
     try {
       const count = await completeTerm(Number(term));

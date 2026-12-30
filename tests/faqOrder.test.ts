@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { changesOf, dropIndexOf, moveToIndex } from '../src/pages/content-faq/model/faqOrder';
+import {
+  applyStep,
+  changesOf,
+  confirmBase,
+  dropIndexOf,
+  moveToIndex,
+  saveStepsOf,
+} from '../src/pages/content-faq/model/faqOrder';
 
 const items = ['a', 'b', 'c', 'd'].map((id, index) => ({ id, orderNum: index + 1 }));
 const order = (list: { id: string; orderNum: number }[]) =>
@@ -62,4 +69,36 @@ test('a real reorder or text edit counts as an update', () => {
   const saved = [faq('a', 1), faq('b', 2)];
   assert.equal(counts(changesOf(saved, [faq('b', 1), faq('a', 2)])), '+0 ~2 -0');
   assert.equal(counts(changesOf(saved, [faq('a', 1, 'new'), faq('b', 2)])), '+0 ~1 -0');
+});
+
+test('confirmBase는 다른 관리자가 추가·수정·삭제한 목록을 기준으로 받지 않는다', () => {
+  const base = [faq('1', 1), faq('2', 2)];
+  assert.deepEqual(confirmBase(base, null, [faq('2', 2), faq('1', 1)]), { base });
+  assert.equal(confirmBase(base, null, [...base, faq('9', 3)]), null);
+  assert.equal(confirmBase(base, null, [faq('1', 1, '고침'), faq('2', 2)]), null);
+  assert.equal(confirmBase(base, null, [faq('1', 1)]), null);
+});
+
+test('confirmBase는 실패한 줄 알았지만 반영된 요청을 기준에 넣는다', () => {
+  const base = [faq('1', 1)];
+  const create = { kind: 'create', item: faq('new_1', 2, '새 질문') } as const;
+  const applied = [faq('1', 1), faq('7', 2, '새 질문')];
+  assert.deepEqual(confirmBase(base, create, applied), { base: applied, createdId: '7' });
+  assert.deepEqual(confirmBase(base, create, base), { base });
+  // 같은 자리에 다른 관리자가 등록한 FAQ를 내 것으로 보지 않는다.
+  assert.equal(confirmBase(base, create, [faq('1', 1), faq('7', 2, '다른 질문')]), null);
+  assert.deepEqual(confirmBase(base, { kind: 'delete', id: '1' }, []), {
+    base: [],
+    createdId: undefined,
+  });
+});
+
+test('요청을 모두 반영하면 저장할 목록과 같아진다', () => {
+  const base = [faq('1', 1), faq('2', 2), faq('3', 3)];
+  const next = [faq('3', 1), faq('1', 2, '고침'), faq('new_1', 3)];
+  const result = saveStepsOf(base, next).reduce<ReturnType<typeof faq>[]>(
+    (items, step) => applyStep(items, step),
+    base,
+  );
+  assert.ok(confirmBase(next, null, result));
 });

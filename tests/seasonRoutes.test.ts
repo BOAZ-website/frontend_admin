@@ -20,6 +20,7 @@ import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import { devSeedSql, schemaSql as schema, seedSql as seed } from './dbSql';
+import { setStudyLeader } from './groupApi';
 
 // 시드의 26-2 반기(학기 2026-08-31 ~ 12-13)가 아직 진행 중이라는 전제로 쓴 시험이라 기준 시각을 고정한다(#228).
 // 고정하지 않으면 학기가 끝난 뒤 실행할 때 종료 가능 여부가 바뀌어 실패한다.
@@ -781,6 +782,37 @@ test('ATT-22: 출결 기록이 있는 회원은 명단에서 뺄 수 없다(409 
     409,
     'ENROLLMENT_IN_USE',
   );
+});
+
+test('ATT-22: 그룹장 이력이 있으면 물러난 뒤에도 명단에서 뺄 수 없다(409 ENROLLMENT_IN_USE)', async () => {
+  const { db, call, enrollmentsOf } = await setup();
+  const leaders = new Set(
+    queryAll<{ id: number }>(db, 'SELECT enrollment_id AS id FROM admin_group_leader').map(
+      (row) => row.id,
+    ),
+  );
+  // 출결 기록 검사도 같은 코드라, 출결 기록도 그룹장 이력도 없는 등록 둘을 고른다.
+  const [target, successor] = enrollmentsOf(27).filter(
+    (item) => !item.has_attendance && !leaders.has(item.enrollment_id),
+  );
+  const assertBlocked = () => {
+    assert.throws(
+      () =>
+        call('DELETE', `${BASE}/enrollments/${target.enrollment_id}`, { version: target.version }),
+      {
+        status: 409,
+        code: 'ENROLLMENT_IN_USE',
+        message: '그룹장 이력이 있어 명단에서 뺄 수 없습니다.',
+      },
+    );
+    const kept = enrollmentsOf(27).find((item) => item.enrollment_id === target.enrollment_id);
+    assert.equal(kept?.version, target.version);
+  };
+
+  setStudyLeader(db, 1, target.member_id);
+  assertBlocked();
+  setStudyLeader(db, 1, successor.member_id);
+  assertBlocked();
 });
 
 test('반기 쓰기는 반기 이름을 대상으로 감사 기록에 남는다', async () => {
