@@ -55,9 +55,9 @@ function buildEventScoreSheet(db: Database, semesterLabel: string | null): Event
   const state = loadEventState(db);
   const eventsOf = (format: AttendanceEvent['attendanceFormat']) =>
     state.events.filter(
-      // 행사 목록 화면과 같은 기준(대상 기수에 그 반기 기수가 있는 행사)으로 거른다.
+      // 소속 반기로 거른다. 대상 기수로 거르면 [26, 27] 행사가 26-1과 26-2에 모두 들어간다.
       (event) =>
-        event.targetTerms.includes(semester.cohort) &&
+        event.semesterCohort === semester.cohort &&
         (event.attendanceFormat ?? 'GENERAL') === format,
     );
   const attendeesOf = (event: AttendanceEvent) =>

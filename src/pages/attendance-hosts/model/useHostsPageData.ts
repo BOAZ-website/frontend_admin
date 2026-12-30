@@ -25,6 +25,8 @@ interface HostsPageSource {
   advTeams: TeamListItemDto[];
   /** 현재 반기 명단(ATT-18). 스터디 이름과 유형, 스터디장 이름을 여기서 읽는다. */
   roster: RosterEntryDto[];
+  /** 명단만 읽지 못했으면 그 오류. 명단이 필요 없는 ADV 쪽은 그대로 보인다. */
+  rosterError: unknown;
   users: UserProfile[];
 }
 
@@ -39,6 +41,8 @@ export interface HostsPageData {
   leaders: GroupLeaderAccount[];
   advTeams: StudyTeamInfo[];
   studyTeams: (RosterStudy & { leaderName: string })[];
+  /** 명단을 읽지 못해 스터디 이름·유형을 알 수 없으면 그 오류. 없으면 null. */
+  rosterError: unknown;
   users: UserProfile[];
   /** 계정이 없는 팀장에게 HOST 계정을 발급한다. */
   issueAccount: (request: HostIssueRequest) => Promise<void>;
@@ -51,6 +55,7 @@ const EMPTY_SOURCE: HostsPageSource = {
   leaders: [],
   advTeams: [],
   roster: [],
+  rosterError: null,
   users: [],
 };
 
@@ -74,16 +79,21 @@ export function useHostsPageData(onChanged?: () => void): HostsPageData {
       // 팀 목록 응답의 반기(현재 반기)로 그 반기 명단을 읽는다.
       fetchTeams('ADV').then(async ({ semester, teams }) => ({
         teams,
-        roster: await fetchEnrollments(await fetchSeasonIdOfTerm(semester.cohort)),
+        ...(await fetchSeasonIdOfTerm(semester.cohort)
+          .then(fetchEnrollments)
+          .then(
+            (roster) => ({ roster, rosterError: null }),
+            (rosterError: unknown) => ({ roster: [], rosterError }),
+          )),
       })),
       fetchUsers(),
       // 내 권한은 버튼을 미리 막는 데만 쓴다. 못 읽어도 화면은 열고 재설정 가능 여부는 서버가 판정한다.
       fetchMyAccount().catch(() => null),
     ])
-      .then(([leaders, { teams, roster }, users, me]) => {
+      .then(([leaders, { teams, roster, rosterError }, users, me]) => {
         if (!isCancelled) {
           setState({
-            source: { me, leaders, advTeams: teams, roster, users },
+            source: { me, leaders, advTeams: teams, roster, rosterError, users },
             status: 'ready',
             error: null,
           });
@@ -149,6 +159,7 @@ export function useHostsPageData(onChanged?: () => void): HostsPageData {
     me: source.me,
     leaders: source.leaders,
     users: source.users,
+    rosterError: source.rosterError,
     ...view,
     issueAccount,
     resetPassword,

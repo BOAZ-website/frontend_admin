@@ -4,6 +4,7 @@
  * 성공 응답은 { status, data }로 감싼다. 반기 id는 임시 DB의 activity_season.id다.
  * 출결 화면이 쓰는 옛 반기 API(/api/v1/semesters)는 commonRoutes.ts에 그대로 있다.
  */
+import { positiveIntOf } from '@/shared/lib/inputFormat';
 import type { Database } from 'sql.js';
 
 import { updateSemesterSchedule } from '@/entities/cohort/api/semesterRepository';
@@ -89,8 +90,8 @@ const invalid = (message: string) => new ApiError(400, 'INVALID_INPUT_VALUE', me
 const conflict = (code: string, message: string) => new ApiError(409, code, message);
 
 function idParam(value: string | undefined, name: string): number {
-  const id = Number(value);
-  if (!Number.isInteger(id) || id < 1) {
+  const id = positiveIntOf(value);
+  if (id === null) {
     throw new ApiError(400, 'INVALID_PARAMETER_TYPE', `${name} 값은 양의 정수여야 합니다.`);
   }
   return id;
@@ -1445,11 +1446,17 @@ export const seasonRoutes: MockRoute[] = [
         throw invalid('수료 기수는 병행 부문을 정할 수 없습니다.');
       if (parallel && parallel === memberTrack)
         throw invalid('병행 부문은 회원의 부문과 달라야 합니다.');
-      if (parallel && parallel !== current.parallel_track) {
-        assertParallelAllowed(db, enrollment.activity_season_id, [enrollment.member_id]);
-      }
       const quit = parallelQuitOf(db, enrollment.activity_season_id, input, current, parallel);
       const groups = groupKindsOf(db, enrollment.activity_season_id, enrollment.member_id);
+      // ATT-21: 시작된 병행(has_parallel_attendance 또는 ADV 팀 2곳 이상)은 바꾸거나 지우지 못한다.
+      if (
+        current.parallel_track &&
+        parallel !== current.parallel_track &&
+        (current.has_parallel_attendance ||
+          groups.filter((group) => group.group_type === 'ADV').length >= 2)
+      ) {
+        throw conflict('ENROLLMENT_IN_USE', '시작한 병행은 바꾸거나 지울 수 없습니다.');
+      }
       // ATT-21: 출결 기록이나 제출 항목이 있거나, ADV 팀 소속인데 ADV가 아닌 구분으로 바꾸면 409. 스터디 그룹 소속만으로는 막지 않는다.
       if (
         role !== enrollment.season_role &&
@@ -1469,6 +1476,9 @@ export const seasonRoutes: MockRoute[] = [
         throw conflict('ENROLLMENT_IN_USE', '멘멘 스터디에 속해 있어 멘멘 참여를 끌 수 없습니다.');
       }
       const note = 'note' in input ? noteOf(input.note) : current.note;
+      if (parallel && parallel !== current.parallel_track) {
+        assertParallelAllowed(db, enrollment.activity_season_id, [enrollment.member_id]);
+      }
       execute(
         db,
         `UPDATE member_enrollment SET season_role = ?, menmen_joined = ?,

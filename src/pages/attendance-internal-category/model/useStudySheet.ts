@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   fetchStudyRounds,
@@ -18,10 +18,24 @@ export function useStudySheet(groupId: number | null, groups: unknown) {
     revision: number;
     error: string;
   } | null>(null);
-  const reload = useCallback(() => setRevision((value) => value + 1), []);
+  // reload()를 기다리는 쪽. 다시 읽기가 성공하든 실패하든 끝나면 모두 깨운다.
+  const waitersRef = useRef<(() => void)[]>([]);
+  const reload = useCallback(
+    () =>
+      new Promise<void>((resolve) => {
+        waitersRef.current.push(resolve);
+        setRevision((value) => value + 1);
+      }),
+    [],
+  );
 
   useEffect(() => {
-    if (groupId === null) return;
+    // 읽던 중 스터디를 옮기면 이 요청은 버리고, 다음 요청이 끝날 때 깨운다.
+    const wake = () => waitersRef.current.splice(0).forEach((resolve) => resolve());
+    if (groupId === null) {
+      wake();
+      return;
+    }
     let cancelled = false;
     Promise.all([fetchStudySheet(groupId), fetchStudyRounds(groupId)])
       .then(([loaded, roundList]) => {
@@ -39,6 +53,9 @@ export function useStudySheet(groupId: number | null, groups: unknown) {
             error: error instanceof Error ? error.message : '스터디 출결표를 불러오지 못했습니다.',
           });
         }
+      })
+      .finally(() => {
+        if (!cancelled) wake();
       });
     return () => {
       cancelled = true;
@@ -48,5 +65,7 @@ export function useStudySheet(groupId: number | null, groups: unknown) {
   const sheet = groupId === null ? undefined : sheets.get(groupId);
   const error =
     failure?.groupId === groupId && failure.revision === revision ? failure.error : undefined;
-  return { sheet, error, isLoading: groupId !== null && !sheet && !error, reload };
+  // 마지막 읽기가 실패했으면 보이는 표가 옛 값일 수 있다. 다시 읽는 동안에도 성공할 때까지 유지한다.
+  const isReloadFailed = failure !== null && failure.groupId === groupId;
+  return { sheet, error, isReloadFailed, isLoading: groupId !== null && !sheet && !error, reload };
 }

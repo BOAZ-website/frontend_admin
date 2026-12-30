@@ -91,17 +91,32 @@ function changedAttendeeEvents(
   });
 }
 
-export function useEventPageData(): EventPageData {
+/** 등록된 모든 반기의 행사와 참가자를 읽는다. 화면이 반기를 바꿀 때 다시 읽지 않고 소속 반기로 거른다. */
+export function useEventPageData(
+  cohorts: readonly number[],
+  cohortLabels: Readonly<Record<number, string>>,
+): EventPageData {
   const [version, setVersion] = useState(0);
   const [status, setStatus] = useState<EventPageData['status']>('loading');
   const [error, setError] = useState<Error | null>(null);
   const [state, setState] = useState<EventState>(EMPTY);
   const stateRef = useRef<EventState>(EMPTY);
   const queueRef = useRef<Promise<unknown>>(Promise.resolve());
+  // cohortLabels에는 아직 등록되지 않은 다음 반기가 있을 수 있다(읽으면 404). 고를 수 있는 반기만 읽는다.
+  // 배열은 그릴 때마다 새로 올 수 있어, 반기가 실제로 바뀔 때만 다시 읽게 글자로 비교한다.
+  const semesterKey = cohorts.map((cohort) => cohortLabels[cohort]).join(',');
+  const labelsRef = useRef(cohortLabels);
+  useEffect(() => {
+    labelsRef.current = cohortLabels;
+  }, [cohortLabels]);
 
   useEffect(() => {
     let isCancelled = false;
-    Promise.all([fetchEvents(), fetchEventAttendees()])
+    const semesters = semesterKey.split(',').filter(Boolean);
+    Promise.all([
+      Promise.all(semesters.map(fetchEvents)).then((lists) => lists.flat()),
+      Promise.all(semesters.map(fetchEventAttendees)).then((lists) => lists.flat()),
+    ])
       .then(([events, attendees]) => {
         if (isCancelled) return;
         stateRef.current = { events, attendees };
@@ -116,7 +131,7 @@ export function useEventPageData(): EventPageData {
     return () => {
       isCancelled = true;
     };
-  }, [version]);
+  }, [version, semesterKey]);
 
   /** 저장 요청을 앞 요청 뒤에 이어 보낸다. 실패하면 사유를 알리고 서버 값으로 다시 읽는다. */
   const enqueue = useCallback((requests: (() => Promise<unknown>)[]) => {
@@ -153,7 +168,9 @@ export function useEventPageData(): EventPageData {
         const { removed, added, changed } = diffById(prev, next);
         return [
           ...removed.map((event) => () => deleteEvent(event.id)),
-          ...added.map((event) => () => createEvent(event)),
+          ...added.map(
+            (event) => () => createEvent(event, labelsRef.current[event.semesterCohort]),
+          ),
           ...changed.map((event) => () => updateEvent(event)),
         ];
       }),

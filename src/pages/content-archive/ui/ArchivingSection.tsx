@@ -64,7 +64,7 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
     setPage(1);
   }
 
-  // 종류를 바꾸면 화면을 다시 만들지 않고 조건만 되돌린다. 다시 만들면 카드가 한 번 비어 깜빡인다.
+  // 종류를 바꾸면 화면을 다시 만들지 않고 조건을 되돌리고 이전 종류의 목록을 비운다.
   if (type !== shownType) {
     setShownType(type);
     setTrack('ALL');
@@ -72,6 +72,7 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
     setKeyword('');
     setPage(1);
     setEditor(null);
+    setShown(null);
   }
 
   // 목록 API가 받는 조건만 보낸다: 프로젝트 track·term, 기술블로그 track, 활동사진 term.
@@ -88,7 +89,7 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
     { value: ALL_TERMS, label: '전체 기수' },
     ...(terms.data ?? []).map(({ value, label }) => ({ value: String(value), label })),
   ];
-  // 새 목록이 올 때까지 이전 목록을 둔다(시스템 화면 표와 같다).
+  // 같은 종류에서 필터·쪽을 바꾸거나 다시 읽을 때는 새 목록이 올 때까지 이전 목록을 둔다(시스템 화면 표와 같다).
   if (archives.data && archives.data !== shown) setShown(archives.data);
   // 읽기에 실패했으면 이전 목록을 두지 않고 실패 안내만 보인다.
   const result = archives.error ? null : (archives.data ?? shown);
@@ -183,6 +184,14 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
           isRetrying={archives.isLoading}
           title="자료를 불러오지 못했습니다."
         />
+      )}
+      {!result && !archives.error && (
+        <p
+          role="status"
+          className="appear-fade py-20 text-center text-sm text-slate-500 [animation-delay:400ms]"
+        >
+          자료를 불러오는 중입니다.
+        </p>
       )}
 
       {result?.posts.length === 0 ? (

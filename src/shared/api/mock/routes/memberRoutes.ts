@@ -2,9 +2,10 @@
  * 회원 임시 API. 경로·필드·응답 포장·오류 코드는 백엔드 명세 그대로다(MEM-01~08, 백엔드 dev 2026-12-20 기준).
  * 성공 응답은 { status, data }로 감싼다. member_id는 임시 DB의 member.id다.
  *
- * shortcut: 회원 조회·쓰기 권한(MEMBER_ACTIVE_READ·MEMBER_ALL_READ·MEMBER_*_WRITE, 403)은 검사하지 않는다. 임시 권한 이름이 아직
- * CLUB_MEMBER_*라, 권한 이름을 명세로 바꿀 때 함께 넣는다.
+ * shortcut: 회원 조회 권한(MEMBER_ACTIVE_READ·MEMBER_ALL_READ, 403)은 아직 검사하지 않는다. 임시 권한 이름이 CLUB_MEMBER_*라,
+ * 권한 이름을 명세로 바꿀 때 함께 넣는다.
  */
+import { positiveIntOf } from '@/shared/lib/inputFormat';
 import type { Database } from 'sql.js';
 
 import {
@@ -31,7 +32,7 @@ import { isValidIsoDate } from '@/shared/lib/date';
 import { isTrack, TRACKS, type Track } from '@/entities/track/model/track';
 
 import { ApiError, type MockRequest, type MockRoute } from '../router';
-import { requireAny } from './adminAccountRoutes';
+import { actorOf, requireAny } from './adminAccountRoutes';
 import { readBody, type Body } from '../validate';
 
 const STATUSES: readonly MemberStatusValue[] = [
@@ -48,10 +49,8 @@ const badType = (message: string) => new ApiError(400, 'INVALID_PARAMETER_TYPE',
 
 /** 경로의 회원 id. 백엔드의 Long 경로 변수처럼 양의 정수가 아니면 400이다. */
 function memberIdParam(params: MockRequest['params']): number {
-  const id = Number(params.memberId);
-  // Number()는 '1e2', '0x10'도 받으므로 숫자 글자만 통과시킨다.
-  if (!/^[1-9]\d*$/.test(params.memberId) || !Number.isSafeInteger(id))
-    throw badType('member_id 값은 양의 정수여야 합니다.');
+  const id = positiveIntOf(params.memberId);
+  if (id === null) throw badType('member_id 값은 양의 정수여야 합니다.');
   return id;
 }
 
@@ -71,8 +70,8 @@ function statusesOf(query: URLSearchParams): MemberStatusValue[] {
 function termOf(query: URLSearchParams): number | null {
   const raw = query.get('term');
   if (raw === null) return null;
-  const term = Number(raw);
-  if (!Number.isInteger(term) || term < 1) throw badType('term 값은 양의 정수여야 합니다.');
+  const term = positiveIntOf(raw);
+  if (term === null) throw badType('term 값은 양의 정수여야 합니다.');
   return term;
 }
 
@@ -167,6 +166,14 @@ function withdrawnPageOf(query: URLSearchParams): number {
   if (!Number.isInteger(page)) throw badType('page 값은 정수여야 합니다.');
   if (page < 1) throw new ApiError(400, 'INVALID_PAGINATION', '페이지 값이 올바르지 않습니다.');
   return page;
+}
+
+/** 회원 쓰기 권한. 걸리는 상태에 활동이 있는지에 따라 필요한 권한이 다르다. */
+function requireMemberWrite(db: Database, ...statuses: MemberStatusValue[]): void {
+  requireAny(
+    db,
+    statuses.includes('ACTIVE') ? 'CLUB_MEMBER_ACTIVE_WRITE' : 'CLUB_MEMBER_ALL_WRITE',
+  );
 }
 
 export const memberRoutes: MockRoute[] = [
@@ -284,12 +291,14 @@ export const memberRoutes: MockRoute[] = [
       },
     },
     handler: ({ db, body }) => {
+      actorOf(db);
       const input = readMemberBody(body, CREATE_KEYS);
       const name = requiredText(input, 'name');
       const term = requiredTerm(input);
       const track = requiredTrack(input);
       const status = requiredStatus(input);
       const profile = profileOf(input, EMPTY_PROFILE);
+      requireMemberWrite(db, status);
       execute(
         db,
         `INSERT INTO member (name, term, track, status, phone, email, birth_date, university, major)
@@ -317,6 +326,7 @@ export const memberRoutes: MockRoute[] = [
       compareTable: 'member',
     },
     handler: ({ db, params, body }) => {
+      actorOf(db);
       const input = readMemberBody(body, UPDATE_KEYS);
       const version = requiredVersion(input);
       if (Object.keys(input).length === 1) throw invalid('바꿀 값이 없습니다.');
@@ -328,6 +338,11 @@ export const memberRoutes: MockRoute[] = [
       profileOf(input, EMPTY_PROFILE);
       const member = findClubMember(db, memberIdParam(params));
       if (!member) throw new ApiError(404, 'MEMBER_NOT_FOUND', '해당 회원을 찾을 수 없습니다.');
+      requireMemberWrite(
+        db,
+        member.status,
+        'status' in input ? requiredStatus(input) : member.status,
+      );
       const currentVersion = versionOf(db, member.id);
       if (currentVersion !== version) {
         throw new ApiError(
@@ -377,13 +392,16 @@ export const memberRoutes: MockRoute[] = [
       action: 'MEMBER_COMPLETE',
       targetType: 'USER',
       targets: ({ db, body }) => {
-        const term = readBody(body).term;
+        // 처리 함수보다 먼저 불리므로 여기서는 형식 오류를 내지 않는다(로그인 확인 401이 먼저다).
+        const term = (body as { term?: unknown } | null | undefined)?.term;
         return typeof term === 'number' ? activeMemberIdsOf(db, term).map(String) : [];
       },
       detail: ({ body }) => ({ term: readBody(body).term }),
     },
     handler: ({ db, body }) => {
+      actorOf(db);
       const term = requiredTerm(readMemberBody(body, ['term']));
+      requireMemberWrite(db, 'ACTIVE');
       const targets = activeMemberIdsOf(db, term);
       if (targets.length === 0) {
         throw conflict('MEMBER_NO_ACTIVE_IN_TERM', '해당 기수에 활동 중인 회원이 없습니다.');
@@ -414,8 +432,10 @@ export const memberRoutes: MockRoute[] = [
       targets: ({ params }) => [params.memberId],
     },
     handler: ({ db, params }) => {
+      actorOf(db);
       const member = findClubMember(db, memberIdParam(params));
       if (!member) throw new ApiError(404, 'MEMBER_NOT_FOUND', '해당 회원을 찾을 수 없습니다.');
+      requireMemberWrite(db, member.status);
       const hasEnrollment =
         queryAll(
           db,

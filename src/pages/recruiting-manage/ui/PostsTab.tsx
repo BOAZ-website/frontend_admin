@@ -402,7 +402,11 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
             {steps.length > 0 && (
               // 카드 전체를 덮는 수정 버튼(z-10)보다 위에 둔다. 버튼 밑에 있으면 카드가 좁을 때 가로 스크롤을 할 수 없다.
               // 그래서 이 영역을 마우스로 눌러도 수정 창을 연다. 키보드는 위의 수정 버튼으로 연다.
+              // 좁은 화면에서 방향키로 넘길 수 있게 Tab으로 들어온다(표 스크롤 상자 ScrollTableBox와 같음).
               <div
+                role="region"
+                tabIndex={0}
+                aria-label={`${recruitment.term}기 모집 일정`}
                 onClick={canEdit ? openEditorUnlessSelecting : undefined}
                 className={`relative z-20 mt-5 overflow-x-auto border-t border-slate-100 pt-5 ${canEdit ? 'cursor-pointer' : ''}`}
               >

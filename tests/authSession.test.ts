@@ -10,6 +10,7 @@ import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
+import { ECHO_ROUTE } from './echoRoute';
 import { studyGroupApi } from './groupApi';
 
 // 2026-10-22 "시스템 및 계정 정리 계약"의 로그인·세션·역할 동기화·부문 순서·감사 로그 필터 시험.
@@ -57,7 +58,7 @@ const HOST_ADV = {
 async function setup() {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schema, seed);
-  const router = createRouter(MOCK_ROUTES, { aroundWrite: recordWrite });
+  const router = createRouter([...MOCK_ROUTES, ECHO_ROUTE], { aroundWrite: recordWrite });
   const call = <T>(method: Method, path: string, body?: unknown) =>
     router.dispatch(db, method, path, body) as T;
   const login = (username: string, password: string) =>
@@ -68,14 +69,8 @@ async function setup() {
       db,
       'SELECT actor_admin_id, actor_user_id, actor_role, action, detail FROM audit_log ORDER BY id DESC LIMIT 1',
     )[0];
-  /** 감사 기록을 남기는 평범한 쓰기 요청(동아리원 전공 수정). */
-  const write = (major: string) => {
-    const [{ version }] = queryAll<{ version: number }>(
-      db,
-      'SELECT version FROM member WHERE id = 71',
-    );
-    return call('PATCH', '/api/v1/admin/members/71', { version, major });
-  };
+  /** 감사 기록을 남기는 쓰기 요청. 권한을 보지 않는 시험용 경로라 어느 계정으로도 쓴다. */
+  const write = (major: string) => call('PATCH', '/api/v1/test/echo', { major });
   // 임시 API는 세션이 없으면 요청자가 없다(운영진 계정 API는 401). 시험은 1번 계정으로 로그인한 채 시작한다.
   call('PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   return { db, call, login, logCount, latestRow, write };

@@ -369,6 +369,7 @@ interface EnrollmentRow extends Record<string, unknown> {
   parallel_quit_reason: string | null;
   is_parallel_completed: number | null;
   has_attendance: number;
+  has_parallel_attendance: number;
   note: string | null;
   deleted_at: string | null;
   version: number;
@@ -414,6 +415,12 @@ export function enrollmentsOf(
             e.season_role, e.menmen_joined, e.parallel_track, e.note, e.deleted_at,
             e.parallel_quit_on, e.parallel_quit_type, e.parallel_quit_reason,
             e.version,
+            EXISTS (SELECT 1 FROM attendance_records r
+                      JOIN team_members tm ON tm.id = r.member_id
+                      JOIN teams t ON t.id = r.team_id
+                     WHERE t.semester_cohort = e.activity_season_id AND tm.user_id = e.member_id
+                       AND t.track = e.parallel_track
+                       AND r.status <> 'unmarked') AS has_parallel_attendance,
             CASE WHEN e.parallel_track IS NULL THEN NULL
                  WHEN u.status = 'COMPLETED'
                   AND EXISTS (${PARALLEL_DONE_SQL('BASE')})
@@ -462,6 +469,7 @@ export function enrollmentsOf(
     is_parallel_completed:
       row.is_parallel_completed === null ? null : row.is_parallel_completed === 1,
     has_attendance: row.has_attendance === 1,
+    has_parallel_attendance: row.has_parallel_attendance === 1,
     note: row.note,
     groups: groups
       .filter((group) => group.user_id === row.member_id)

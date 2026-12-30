@@ -824,7 +824,7 @@ export function EventAttendanceManagePage({
   });
 
   // 최신 활동일자순 (날짜 내림차순 -> 생성일 내림차순) 정렬. 일자를 넣지 않은 행사는 만든 날 기준이다.
-  const cohortEvents = events.filter((event) => event.targetTerms.includes(selectedCohort));
+  const cohortEvents = events.filter((event) => event.semesterCohort === selectedCohort);
   const sortedEvents = [...cohortEvents].sort((a, b) => {
     const diff = eventSortTime(b) - eventSortTime(a);
     if (diff !== 0) {
@@ -835,6 +835,7 @@ export function EventAttendanceManagePage({
 
   const fallbackEvent: AttendanceEvent = {
     id: 'evt_fallback',
+    semesterCohort: selectedCohort,
     title: '행사',
     status: 'IN_PROGRESS',
     date: '2026-08-20',
@@ -1958,6 +1959,7 @@ export function EventAttendanceManagePage({
     clearAllNewEventCsv();
     setEditingEvent({
       id: 'evt_' + Date.now(),
+      semesterCohort: selectedCohort,
       title: '',
       status: 'UPCOMING',
       date: '', // 일자·장소는 선택 입력이다
@@ -2984,7 +2986,7 @@ export function EventAttendanceManagePage({
             onChange={(cohort) => {
               setSelectedCohort(cohort);
               const firstEvent = events
-                .filter((event) => event.targetTerms.includes(cohort))
+                .filter((event) => event.semesterCohort === cohort)
                 .sort((a, b) => eventSortTime(b) - eventSortTime(a))[0];
               setSelectedEventId(firstEvent?.id ?? '');
               setSubTab('events');

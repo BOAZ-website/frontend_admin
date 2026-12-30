@@ -13,15 +13,18 @@ import { GroupLeaderTable } from './GroupLeaderTable';
 import { type AccountActions, OperatorRosterTable } from './OperatorRosterTable';
 import { PermissionMatrix } from './PermissionMatrix';
 
+const LOAD_FAILED = 'rounded-md border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500';
+
 interface AccountsTabProps {
-  catalog: PermissionCatalog;
+  /** 읽지 못했으면 null. */
+  catalog: PermissionCatalog | null;
   accounts: readonly AdminAccount[];
   actions: AccountActions;
   onResetPassword: (account: AdminAccount) => void;
   onPermissions: (account: AdminAccount) => void;
   onDelete: (account: AdminAccount) => void;
-  /** 그룹(ADV 팀·스터디)을 맡았거나 HOST 계정이 있는 사람, 이름순. 운영진도 들어간다. */
-  groupLeaders: readonly AccountHolder[];
+  /** 그룹(ADV 팀·스터디)을 맡았거나 HOST 계정이 있는 사람, 이름순. 운영진도 들어간다. 읽지 못했으면 null. */
+  groupLeaders: readonly AccountHolder[] | null;
   /** 그룹 리더 계정 표에서 이름을 누르면 그 사람의 권한 창을 연다. */
   onOpenHolder: (holder: AccountHolder) => void;
 }
@@ -145,8 +148,18 @@ export function AccountsTab({
           onDelete={onDelete}
         />
       )}
-      {peek === 'hosts' && <GroupLeaderTable holders={groupLeaders} onOpen={onOpenHolder} />}
-      {peek === 'matrix' && <PermissionMatrix catalog={catalog} />}
+      {peek === 'hosts' &&
+        (groupLeaders ? (
+          <GroupLeaderTable holders={groupLeaders} onOpen={onOpenHolder} />
+        ) : (
+          <p className={LOAD_FAILED}>그룹 리더 계정을 불러오지 못했습니다.</p>
+        ))}
+      {peek === 'matrix' &&
+        (catalog ? (
+          <PermissionMatrix catalog={catalog} />
+        ) : (
+          <p className={LOAD_FAILED}>권한 매트릭스를 불러오지 못했습니다.</p>
+        ))}
     </SplitView>
   );
 }

@@ -4,6 +4,7 @@ import test from 'node:test';
 
 import initSqlJs from 'sql.js';
 
+import type { AttendanceOverview } from '../src/entities/attendance/model/attendanceOverviewDto';
 import type { MemberListItem } from '../src/entities/club-member/model/memberDto';
 import type { UserProfile } from '../src/entities/user/model/types';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
@@ -11,6 +12,7 @@ import { createRouter } from '../src/shared/api/mock/router';
 import { setSession } from '../src/shared/api/mock/session';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
 import { devSeedSql, schemaSql, seedSql } from './dbSql';
+import { setStudyLeader } from './groupApi';
 
 const ATTENDANCE = '/api/v1/admin/attendance';
 
@@ -146,4 +148,17 @@ test('그룹, 스터디 출석부, 반기 점수의 member_id가 반기 등록�
       assert.equal(memberId, memberOf.get(enrollmentId), path),
     );
   });
+});
+
+test('출결 종합의 그룹장 가점은 현재 스터디 그룹장만 받는다', async () => {
+  const { db, get } = await setup();
+  const bonusOf = (memberId: number) =>
+    get<{ data: AttendanceOverview }>(`${ATTENDANCE}/seasons/27/overview`).data.rows.find(
+      (row) => row.member_id === memberId,
+    )?.score?.study_leader_bonus;
+  // 47은 스터디 37의 그룹장이고 71은 맡은 그룹이 없다.
+  assert.deepEqual([bonusOf(47), bonusOf(71)], [1, 0]);
+
+  setStudyLeader(db, 37, 71);
+  assert.deepEqual([bonusOf(47), bonusOf(71)], [0, 1]);
 });

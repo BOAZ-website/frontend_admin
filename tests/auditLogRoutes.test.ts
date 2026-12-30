@@ -5,14 +5,15 @@ import initSqlJs from 'sql.js';
 
 import type { AdminAccount } from '../src/entities/admin-account/model/types';
 import type { AuditActorOption, AuditLogPage } from '../src/entities/audit-log/model/dto';
+import { ECHO_ROUTE } from './echoRoute';
 import { studyGroupApi } from './groupApi';
 import { AUDIT_ACTIONS } from '../src/entities/audit-log/model/types';
 import { AUDIT_RULES, IGNORED_WRITES, recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { ApiError } from '../src/shared/api/apiError';
-import { createRouter, type MockRoute } from '../src/shared/api/mock/router';
+import { createRouter } from '../src/shared/api/mock/router';
 import { filesOfBody } from '../src/pages/system-audit/model/bodyFiles';
-import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
+import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
 
 async function setup() {
@@ -225,6 +226,7 @@ test('분류·수행자·기간·검색어로 거르고, 최신 기록부터 한
   const second = list('size=5&page=2');
   assert.notEqual(second.items[0].id, all.items[0].id);
 
+  expectApiError(() => list('page=1e2'), 400);
   expectApiError(() => list('category=NOPE'), 400);
   expectApiError(() => list('from=2026/10/01'), 400);
 });
@@ -238,11 +240,11 @@ test('수행자 선택지는 기록에 나온 계정이다', async () => {
 });
 
 test('HOST 계정이 한 기록도 수행자 선택지에 나오고 actorUserId로 찾는다', async () => {
-  const { db, call } = await setup();
+  const { call } = await setupEcho();
   // 시드의 HOST 계정(host_c, admin 101번, 계정 주인 45). 운영진 계정은 없다.
   const hostUserId = 45;
   call('POST', '/api/v1/auth/login', { username: 'host_c', password: 'boaz2026!c' });
-  patchMember(db, call, 71, { major: '통계학과' });
+  call('PATCH', '/api/v1/test/echo', { major: '통계학과' });
   call('PUT', '/api/v1/mock/admin-session', { accountId: 1 });
 
   const actors = call<AuditActorOption[]>('GET', '/api/v1/admin/audit-logs/actors');
@@ -486,28 +488,40 @@ test('배열 본문(행사 참가자 명단)은 명단을 복제하지 않고 �
   for (const attendee of attendees) assert.ok(!text.includes(String(attendee.name)));
 });
 
-/**
- * 아무 키나 받는 시험용 쓰기 경로. 명세 API는 모르는 키를 400으로 막아(MEM-03 등) 가리기 규칙을 볼 수 없어서,
- * 기록 남기기(recordWrite)만 실제 앱과 같게 거친다.
- */
-const ECHO_ROUTE: MockRoute = {
-  method: 'PATCH',
-  pattern: '/api/v1/test/echo',
-  summary: '시험용: 받은 본문을 그대로 기록',
-  audit: { action: 'MEMBER_UPDATE', targetType: 'USER', targets: () => ['71'] },
-  handler: () => ({ status: 200, data: null }),
-};
-
 async function setupEcho() {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schema, seed);
   const router = createRouter([...MOCK_ROUTES, ECHO_ROUTE], { aroundWrite: recordWrite });
-  const call = <T>(method: 'GET' | 'PATCH' | 'PUT', path: string, body?: unknown) =>
+  const call = <T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT', path: string, body?: unknown) =>
     router.dispatch(db, method, path, body) as T;
   call('PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   const latest = () => call<AuditLogPage>('GET', '/api/v1/admin/audit-logs?size=1').items[0];
-  return { call, latest };
+  return { db, call, latest };
 }
+
+test('행사 참가자 추가와 부분 저장 기록은 추가 답변의 열 이름만 남기고 값은 가린다', async () => {
+  const { call, latest } = await setup();
+  const path = '/api/v1/events/evt_ex_newcomer/attendees';
+  const customAnswers = { 연락처: '01012345678', 이메일: 'gildong@example.com' };
+  const hidden = { 연락처: '(비공개)', 이메일: '(비공개)' };
+
+  call('POST', path, {
+    id: 'att_audit',
+    isExternal: true,
+    name: '홍길동',
+    affiliation: '',
+    email: '',
+    phone: '',
+    status: 'unmarked',
+    checkedInAt: '-',
+    customAnswers,
+  });
+  assert.deepEqual(latest().requestBody?.customAnswers, hidden);
+
+  call('PATCH', `${path}/att_audit`, { customAnswers });
+  assert.deepEqual(latest().requestBody, { customAnswers: hidden });
+  assert.ok(!JSON.stringify(latest()).includes('01012345678'));
+});
 
 test('객체 본문 안의 배열·객체에 든 이름·연락처도 (비공개)로 가린다', async () => {
   const { call, latest } = await setupEcho();
@@ -720,4 +734,29 @@ test('상세 칸이 깨진 JSON·배열이거나 대상 id 배열에 문자열�
       (entry) => entry.requestBody === null || typeof entry.requestBody === 'object',
     ),
   );
+});
+
+test('본인 계정을 지운 기록에도 행위자 id와 역할이 남는다', async () => {
+  const { db, call, latest } = await setup();
+  const [before] = queryAll<{ member_id: number; role: string }>(
+    db,
+    'SELECT member_id, role FROM admin WHERE id = 2',
+  );
+  execute(
+    db,
+    `INSERT INTO admin_permission_override (admin_id, permission, effect, granted_by, created_at) VALUES
+       (2, 'ADMIN_ACCOUNT_CREATE_DELETE', 'GRANT', 1, '2026-10-17 10:00:00')`,
+  );
+  call('PUT', '/api/v1/mock/admin-session', { accountId: 2 });
+  call('DELETE', '/api/v1/admin/accounts/2');
+  call('PUT', '/api/v1/mock/admin-session', { accountId: 1 });
+  const entry = latest();
+  assert.equal(entry.actorId, 2);
+  assert.equal(entry.actorRole, before.role);
+  const [row] = queryAll<{ actor_user_id: number }>(
+    db,
+    'SELECT actor_user_id FROM audit_log WHERE id = ?',
+    [entry.id],
+  );
+  assert.equal(row.actor_user_id, before.member_id);
 });

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import initSqlJs from 'sql.js';
 
+import type { SeasonScores } from '../src/entities/attendance/model/seasonScoreDto';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { ApiError, createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
@@ -274,6 +275,25 @@ test('ATT-67/70/71/44–46 HOST 제출은 승인 전까지 공식 출결을 만�
     [approved.data.study_round.study_round_id],
   );
   assert.equal(recorded.length, pending.data.members.length);
+  const scoresOfGroup = () => {
+    dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
+    const { data } = dispatch(
+      db,
+      'GET',
+      `${base}/seasons/${group.activity_season_id}/scores`,
+      undefined,
+    ) as { data: SeasonScores };
+    return data.rows.flatMap((row) =>
+      row.study_groups
+        .filter((item) => item.group_id === group.id)
+        .map((item) => [
+          row.enrollment_id,
+          item.confirmed_round_count,
+          item.present_count,
+          row.total_score,
+        ]),
+    );
+  };
 
   // 정정 흐름(출결 담당 결정 2026-12-19): 결석을 출석으로 바꾸려면 HOST 정정 제출과 사유 있는 승인을 거친다.
   const target = pending.data.members[0].enrollment_id;
@@ -317,6 +337,9 @@ test('ATT-67/70/71/44–46 HOST 제출은 승인 전까지 공식 출결을 만�
   };
   assert.equal(confirmedView.data.can_submit, true);
   assert.equal(confirmedView.data.blocked_reason, null);
+  const scoresBeforeCorrection = scoresOfGroup();
+  assert.ok(scoresBeforeCorrection.some(([, confirmed]) => confirmed > 0));
+  dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: group.admin_id });
   const correction = dispatch(db, 'PUT', uri, {
     data: {
       version: 2,
@@ -335,6 +358,8 @@ test('ATT-67/70/71/44–46 HOST 제출은 승인 전까지 공식 출결을 만�
   );
   // 승인 전까지 공식 출결은 그대로다.
   assert.equal(recordOf().status, 'ABSENT_STUDY');
+  // 검토 대기 중에도 이미 인정된 회차는 점수에 남는다.
+  assert.deepEqual(scoresOfGroup(), scoresBeforeCorrection);
 
   dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
   const approve = (reason?: string) =>
@@ -1323,4 +1348,61 @@ test('ATT-50/71/46 정정 흐름: 거부된 진행일 변경은 남지 않고, �
   assert.equal(detail.data.held_on, movedDay);
   approve('사진으로 출석 확인');
   assert.equal(heldOn(), movedDay);
+});
+
+test('ATT-46/50 ATTENDANCE_STUDY_WRITE가 회수된 계정은 승인도 직접 정정도 403이고 기록이 그대로다', async () => {
+  const { db, dispatch, group, sheet, round, week, enrollmentId, write } = await studyWriteSetup();
+  const created = write([
+    { enrollment_id: enrollmentId, status: 'PRESENT', record_id: null, version: null },
+  ]).data.results[0].record;
+  assert.ok(created);
+  const pendingRound = sheet().data.rounds.find(
+    (r) => r.study_round_id === null && r.round_no !== round.round_no,
+  );
+  assert.ok(pendingRound);
+  execute(
+    db,
+    "INSERT INTO attendance_submission(group_id,week_id,round_no,status,submitted_at) VALUES (?,?,?,'PENDING',?)",
+    [group.id, week.id, pendingRound.round_no, `${week.start_date}T12:00:00+09:00`],
+  );
+  const submission = queryAll<{ id: number; version: number }>(
+    db,
+    'SELECT id, version FROM attendance_submission WHERE group_id=? AND round_no=?',
+    [group.id, pendingRound.round_no],
+  )[0];
+  execute(
+    db,
+    `INSERT INTO admin_permission_override(admin_id,permission,effect,granted_by,created_at)
+     VALUES (1,'ATTENDANCE_STUDY_WRITE','REVOKE',1,CURRENT_TIMESTAMP)
+     ON CONFLICT(admin_id,permission) DO UPDATE SET effect='REVOKE'`,
+  );
+  const snapshot = () => [
+    queryAll(db, 'SELECT * FROM attendance_record ORDER BY id'),
+    queryAll(db, 'SELECT * FROM attendance_submission ORDER BY id'),
+  ];
+  const before = snapshot();
+  const isDenied = (error: unknown) =>
+    error instanceof ApiError && error.status === 403 && error.code === 'ACCESS_DENIED';
+
+  assert.throws(
+    () =>
+      dispatch(db, 'PATCH', `/api/v1/admin/attendance/submissions/${submission.id}/approve`, {
+        version: submission.version,
+      }),
+    isDenied,
+  );
+  assert.throws(
+    () =>
+      write([
+        {
+          enrollment_id: enrollmentId,
+          status: 'ABSENT_STUDY',
+          record_id: created.record_id,
+          version: created.version,
+          reason: '권한 없이 보낸 정정',
+        },
+      ]),
+    isDenied,
+  );
+  assert.deepEqual(snapshot(), before);
 });

@@ -589,6 +589,7 @@ function StudyRoundPanel({
       )}
       {isPdfPreviewOpen && pdfUrl && (
         <PdfPreviewModal
+          key={pdfUrl}
           url={pdfUrl}
           name={pdfName ?? 'PDF 자료'}
           onClose={() => setIsPdfPreviewOpen(false)}
