@@ -54,6 +54,8 @@ import { fetchUserTerms } from '@/entities/user/api/usersApi';
 import { useClubMemberTermPage } from '@/entities/club-member/model/useClubMemberTermPage';
 import { isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
 import {
   formatPhone,
@@ -322,6 +324,9 @@ export function MemberManagementPage() {
   // 주소는 첫 렌더에서 읽어 둔다. 주소 맞추기 effect가 먼저 돌며 주소를 명단 주소로 바꾸기 때문이다.
   const [initialFocusId] = useState(focusIdOfHash);
   const [scrollTargetId, setScrollTargetId] = useState<number | null>(null);
+  /** 지정한 회원을 읽지 못한 오류. 다시 시도하면 focusAttempt를 올려 다시 읽는다. */
+  const [focusError, setFocusError] = useState<unknown>(null);
+  const [focusAttempt, setFocusAttempt] = useState(0);
   useEffect(() => {
     const targetId = initialFocusId;
     if (targetId === null) return undefined;
@@ -351,12 +356,15 @@ export function MemberManagementPage() {
       setFilter(EMPTY_FILTER);
       setScrollTargetId(target.id);
     };
-    // 없는 회원(404)이거나 읽지 못하면 지정 없이 처음 명단을 그대로 보여 준다(감사 로그의 지운 회원 등).
-    focus().catch(() => undefined);
+    // 없는 회원(404)이면 지정 없이 처음 명단을 그대로 보여 준다(감사 로그의 지운 회원 등).
+    focus().catch((error: unknown) => {
+      if (isCancelled || isApiError(error, { status: 404, code: 'MEMBER_NOT_FOUND' })) return;
+      setFocusError(error);
+    });
     return () => {
       isCancelled = true;
     };
-  }, [initialFocusId]);
+  }, [initialFocusId, focusAttempt]);
 
   useEffect(() => {
     if (freshBadgeIds.size === 0) return undefined;
@@ -403,6 +411,7 @@ export function MemberManagementPage() {
       setFilter(EMPTY_FILTER);
       setPageTerm(null);
       setWithdrawnPage(1);
+      setFocusError(null);
     }
   };
 
@@ -531,8 +540,11 @@ export function MemberManagementPage() {
       reload();
     } catch (error) {
       alertApiError(error);
-      // 다른 사람이 먼저 고쳤으면 수정 창을 닫고 최신 목록을 다시 읽는다.
-      if (isApiError(error, { code: 'OPTIMISTIC_LOCK_CONFLICT' })) {
+      // 다른 사람이 먼저 고쳤거나 지웠으면 수정 창을 닫고 최신 목록을 다시 읽는다.
+      if (
+        isApiError(error, { code: 'OPTIMISTIC_LOCK_CONFLICT' }) ||
+        isApiError(error, { status: 404, code: 'MEMBER_NOT_FOUND' })
+      ) {
         closeModal();
         reload();
       }
@@ -562,6 +574,10 @@ export function MemberManagementPage() {
       reload();
     } catch (error) {
       alertApiError(error);
+      if (isApiError(error, { status: 404, code: 'MEMBER_NOT_FOUND' })) {
+        closeModal();
+        reload();
+      }
     } finally {
       setWithdrawingId(null);
     }
@@ -702,6 +718,16 @@ export function MemberManagementPage() {
           )}
         </div>
       </div>
+      {focusError !== null && (
+        <LoadFailureNotice
+          failure={toLoadFailure(focusError)}
+          title="지정한 회원을 불러오지 못했습니다."
+          onRetry={() => {
+            setFocusError(null);
+            setFocusAttempt((value) => value + 1);
+          }}
+        />
+      )}
       {/* 2. 명단 목록(왼쪽)과 고른 명단의 표(오른쪽). 권한 관리 화면과 같은 분할 화면이다. */}
       <SplitView
         listLabel="동아리원 명단 목록"
@@ -953,7 +979,7 @@ export function MemberManagementPage() {
         </div>
 
         {/* 탈동 명단의 쪽 넘김. 한 쪽뿐이어도 자리를 남겨, 쪽 수가 바뀔 때 화면이 튀지 않게 한다. */}
-        {isWithdrawnSheet && tableStatus === 'ready' && (
+        {isWithdrawnSheet && withdrawnData !== null && (
           <Pagination
             page={withdrawnPage}
             totalPages={withdrawnPageCount}
