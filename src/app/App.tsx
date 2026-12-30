@@ -58,9 +58,12 @@ import { errorCodeLine, formatApiError, toLoadFailure } from '@/shared/lib/forma
 import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
 import {
   LOGIN_RECORD_KEY,
+  TAB_ACCOUNT_KEY,
   TAB_LOGGED_OUT_KEY,
   type LoginRecord,
+  accountChangedNotice,
   clearSavedLogin,
+  isTabAccountChanged,
   migrateLegacyLogin,
   newLoginId,
   removeLegacyLogin,
@@ -146,6 +149,7 @@ function userRoleOf(session: AuthSession): UserRole {
  */
 function clearLoginState(restoring?: LoginRecord | null) {
   writeStorage(TAB_LOGGED_OUT_KEY, 'true', 'session');
+  removeStorage(TAB_ACCOUNT_KEY, 'session');
   clearSavedLogin(
     {
       read: () => readStorage(LOGIN_RECORD_KEY),
@@ -353,7 +357,7 @@ export default function App() {
   const hostAdvTeam =
     session?.leaderTeamIds.find((id) => advTeams.some((team) => team.id === id)) ?? '';
 
-  /** 방금 로그인한 HOST의 담당 팀 id. 팀을 읽으면 한 번만 진입 화면을 정하고 비운다. */
+  /** 방금 로그인했거나 새로고침으로 계정이 바뀐 HOST의 담당 팀 id. 팀을 읽으면 한 번만 진입 화면을 정하고 비운다. */
   const hostLandingTeamRef = useRef<string | null>(null);
   useEffect(() => {
     const teamId = hostLandingTeamRef.current;
@@ -363,6 +367,29 @@ export default function App() {
       setActivePage((page) => (page === 'att-input-study' ? 'att-input-adv' : page));
     }
   }, [currentTeams]);
+
+  /** 이전 화면 주소를 지우고 그 계정의 역할에 맞는 첫 화면을 연다. */
+  function openFirstPage(next: AuthSession) {
+    if (window.location.hash) {
+      try {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      } catch {
+        // 주소를 바꾸지 못해도 로그인은 계속한다.
+      }
+    }
+    const role = userRoleOf(next);
+    if (role === 'HOST') {
+      // 담당 팀이 ADV인지는 팀을 읽은 뒤에 안다. 먼저 스터디 입력을 열고 위 effect가 ADV 입력으로 옮긴다.
+      hostLandingTeamRef.current = next.leaderTeamIds[0] ?? null;
+      setActivePage('att-input-study');
+    } else if (role === 'CONTENT_ADMIN') {
+      setActivePage('content-archive-project');
+    } else if (role === 'SUPER') {
+      setActivePage('recruiting');
+    } else {
+      setActivePage('att-study');
+    }
+  }
 
   useEffect(() => {
     if (!isRestoringSession) return;
@@ -377,8 +404,18 @@ export default function App() {
     restoreSession(savedRecord.username)
       .then((restored) => {
         if (isCancelled) return;
+        const isAccountChanged = isTabAccountChanged(
+          readStorage(TAB_ACCOUNT_KEY, 'session'),
+          restored.accountId,
+        );
+        // 알리기 전에 기록해 다음 새로고침에서 되풀이하지 않는다.
+        writeStorage(TAB_ACCOUNT_KEY, String(restored.accountId), 'session');
         setSession(restored);
         setLoginKey(newLoginId());
+        if (isAccountChanged) {
+          openFirstPage(restored);
+          window.alert(accountChangedNotice(restored));
+        }
       })
       .catch((error: unknown) => {
         if (isCancelled) return;
@@ -531,6 +568,7 @@ export default function App() {
     setLoginNotice(null);
     // 탭 표식을 못 지우면 재로그인 뒤 새로고침에서 복원되지 않고 다시 로그인한다. 안전한 쪽이라 의도한 동작이다.
     removeStorage(TAB_LOGGED_OUT_KEY, 'session');
+    writeStorage(TAB_ACCOUNT_KEY, String(next.accountId), 'session');
     writeStorage(
       LOGIN_RECORD_KEY,
       serializeLoginRecord({ username: next.username, loginId: newLoginId() }),
@@ -540,25 +578,7 @@ export default function App() {
       (returningUsername === null && isActivePage(pageOfHash()))
     )
       return;
-    if (window.location.hash) {
-      try {
-        window.history.replaceState(null, '', window.location.pathname + window.location.search);
-      } catch {
-        // 주소를 바꾸지 못해도 로그인은 계속한다.
-      }
-    }
-    const role = userRoleOf(next);
-    if (role === 'HOST') {
-      // 담당 팀이 ADV인지는 팀을 읽은 뒤에 안다. 먼저 스터디 입력을 열고 아래 effect가 ADV 입력으로 옮긴다.
-      hostLandingTeamRef.current = next.leaderTeamIds[0] ?? null;
-      setActivePage('att-input-study');
-    } else if (role === 'CONTENT_ADMIN') {
-      setActivePage('content-archive-project');
-    } else if (role === 'SUPER') {
-      setActivePage('recruiting');
-    } else {
-      setActivePage('att-study');
-    }
+    openFirstPage(next);
   }
 
   /** 비밀번호 변경 칸을 접고 입력을 비운다(내 계정 창의 "비밀번호 변경" 접기·취소). */
