@@ -5897,6 +5897,7 @@ export function InternalCategoryAttendancePage({
 
       {pdfPreview && (
         <PdfPreviewModal
+          key={pdfPreview.url}
           url={pdfPreview.url}
           name={pdfPreview.name}
           onClose={() => setPdfPreview(null)}

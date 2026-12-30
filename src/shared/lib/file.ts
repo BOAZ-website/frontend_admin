@@ -14,11 +14,32 @@ export function formatFileSize(bytes: number): string {
     : `${Math.round(bytes / BYTES_PER_KB)} KB`;
 }
 
+const PDF_HEADER = [37, 80, 68, 70, 45]; // %PDF-
+
+async function hasPdfHeader(blob: Blob): Promise<boolean> {
+  const header = new Uint8Array(await blob.slice(0, PDF_HEADER.length).arrayBuffer());
+  return PDF_HEADER.every((byte, index) => header[index] === byte);
+}
+
 /** 확장자와 MIME, 파일 헤더가 모두 PDF인 경우에만 미리보기를 허용한다. */
 export async function hasPdfSignature(file: File): Promise<boolean> {
   if (file.type !== 'application/pdf' || !file.name.toLowerCase().endsWith('.pdf')) return false;
-  const header = new Uint8Array(await file.slice(0, 5).arrayBuffer());
-  return header.length === 5 && [37, 80, 68, 70, 45].every((byte, index) => header[index] === byte);
+  return hasPdfHeader(file);
+}
+
+/**
+ * 같은 출처의 주소나 data: 주소에서 파일을 읽어, 내용이 PDF일 때만 형식을 application/pdf로 고정해 돌려준다.
+ * 원래 주소의 형식을 믿지 않으므로, 이 결과로 만든 blob 주소는 HTML이나 SVG 문서로 열리지 않는다.
+ */
+export async function readPdf(url: string, pageUrl: string): Promise<Blob> {
+  const target = new URL(url, pageUrl);
+  if (target.protocol !== 'data:' && target.origin !== new URL(pageUrl).origin) {
+    throw new Error('허용되지 않은 PDF 주소입니다.');
+  }
+  const response = await fetch(target, { mode: 'same-origin' });
+  const blob = await response.blob();
+  if (!response.ok || !(await hasPdfHeader(blob))) throw new Error('PDF 파일이 아닙니다.');
+  return new Blob([blob], { type: 'application/pdf' });
 }
 
 /** blob URL 대신 임시 로컬 DB에 보관할 수 있는 문자열로 파일을 읽는다. */
