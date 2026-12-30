@@ -5,7 +5,7 @@
 import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import { ApiError } from '@/shared/api/apiError';
 import { api, withQuery } from '@/shared/api/client';
-import type { ApiEnvelope } from '@/shared/api/responseData';
+import { responseData } from '@/shared/api/responseData';
 import type { Track } from '@/entities/track/model/track';
 
 import type { ParallelQuitDto, RosterEntryDto, SemesterActivity } from '../model/dto';
@@ -39,8 +39,6 @@ import type {
 } from '../model/seasonDto';
 
 const BASE = '/api/v1/admin/attendance';
-
-const dataOf = async <T>(request: Promise<ApiEnvelope<T>>): Promise<T> => (await request).data;
 
 const START_KEY_OF: Record<SemesterActivity, keyof SeasonDetail & `${string}_start_on`> = {
   BASE: 'base_start_on',
@@ -108,7 +106,7 @@ const toPreviewRequest = (input: SeasonInput): SeasonPreviewRequest => ({
 
 /** 반기 목록(ATT-01). 진행 예정 → 진행 → 종료, 최근 반기부터. */
 export async function fetchSeasons(): Promise<Season[]> {
-  return (await dataOf(api.get<ApiEnvelope<SeasonListItem[]>>(`${BASE}/seasons`))).map(toSeason);
+  return responseData<SeasonListItem[]>(await api.get(`${BASE}/seasons`)).map(toSeason);
 }
 
 /**
@@ -129,7 +127,7 @@ export async function fetchSeasonIdOfTerm(baseTerm: number): Promise<number> {
 
 /** 반기 상세(ATT-02). */
 export async function fetchSeason(seasonId: number): Promise<SeasonInfo> {
-  const detail = await dataOf(api.get<ApiEnvelope<SeasonDetail>>(`${BASE}/seasons/${seasonId}`));
+  const detail = responseData<SeasonDetail>(await api.get(`${BASE}/seasons/${seasonId}`));
   const rangeOf = (type: 'VACATION' | 'SEMESTER') => {
     const period = detail.periods.find((item) => item.period_type === type);
     return period ? { startDate: period.start_date, endDate: period.end_date } : null;
@@ -160,8 +158,8 @@ export async function fetchSeason(seasonId: number): Promise<SeasonInfo> {
 
 /** 반기 공통 주차(ATT-08). */
 export async function fetchSeasonWeeks(seasonId: number): Promise<SeasonWeek[]> {
-  const weeks = await dataOf(
-    api.get<ApiEnvelope<SeasonWeekResponse[]>>(`${BASE}/seasons/${seasonId}/weeks`),
+  const weeks = responseData<SeasonWeekResponse[]>(
+    await api.get(`${BASE}/seasons/${seasonId}/weeks`),
   );
   return weeks.map((week) => ({
     weekId: week.week_id,
@@ -185,8 +183,8 @@ export async function fetchSeasonWeeks(seasonId: number): Promise<SeasonWeek[]> 
 
 /** 새 반기 미리보기(ATT-82). 주차와 자동 명단을 계산만 한다. */
 export async function previewSeason(input: SeasonInput): Promise<SeasonPreviewResult> {
-  const preview = await dataOf(
-    api.post<ApiEnvelope<SeasonPreview>>(`${BASE}/seasons/preview`, toPreviewRequest(input)),
+  const preview = responseData<SeasonPreview>(
+    await api.post(`${BASE}/seasons/preview`, toPreviewRequest(input)),
   );
   return {
     isDuplicateName: preview.conflicts.duplicate_year_half,
@@ -211,11 +209,12 @@ export async function previewSeason(input: SeasonInput): Promise<SeasonPreviewRe
 export async function createSeason(
   input: SeasonInput & { scoreRuleSetId: number },
 ): Promise<{ id: number; name: string }> {
-  const result = await dataOf(
-    api.post<ApiEnvelope<CreateSeasonResult>>(`${BASE}/seasons`, {
+  const result = responseData<CreateSeasonResult>(
+    await api.post(`${BASE}/seasons`, {
       ...toPreviewRequest(input),
       score_rule_set_id: input.scoreRuleSetId,
     }),
+    'write',
   );
   return { id: result.id, name: result.name };
 }
@@ -254,8 +253,8 @@ export async function activateSeason(seasonId: number): Promise<void> {
 
 /** 반기 종료 사전 점검(ATT-10). 조회만 한다. */
 export async function fetchArchiveReadiness(seasonId: number): Promise<SeasonArchiveReadiness> {
-  const readiness = await dataOf(
-    api.get<ApiEnvelope<ArchiveReadiness>>(`${BASE}/seasons/${seasonId}/archive-readiness`),
+  const readiness = responseData<ArchiveReadiness>(
+    await api.get(`${BASE}/seasons/${seasonId}/archive-readiness`),
   );
   return {
     blockReason: readiness.season_block_reason,
@@ -289,13 +288,10 @@ export async function setWeekVoid(weekId: number, isVoid: boolean): Promise<void
 
 /** 휴강을 저장하지 않고 영향 건수만 본다(ATT-09 dry_run). */
 export async function previewWeekVoid(weekId: number, isVoid: boolean): Promise<WeekVoidImpact> {
-  const result = await dataOf(
-    api.patch<ApiEnvelope<WeekVoidResult>>(
-      withQuery(`${BASE}/weeks/${weekId}/void`, { dry_run: true }),
-      {
-        is_void: isVoid,
-      },
-    ),
+  const result = responseData<WeekVoidResult>(
+    await api.patch(withQuery(`${BASE}/weeks/${weekId}/void`, { dry_run: true }), {
+      is_void: isVoid,
+    }),
   );
   return {
     sessionCount: result.impact.session_count,
@@ -308,8 +304,8 @@ export async function previewWeekVoid(weekId: number, isVoid: boolean): Promise<
 
 /** 점수 규칙 버전 목록(ATT-12). */
 export async function fetchScoreRuleSets(): Promise<ScoreRuleSetOption[]> {
-  const { rule_sets: ruleSets } = await dataOf(
-    api.get<ApiEnvelope<{ rule_sets: ScoreRuleSetItem[] }>>(`${BASE}/score-rule-sets`),
+  const { rule_sets: ruleSets } = responseData<{ rule_sets: ScoreRuleSetItem[] }>(
+    await api.get(`${BASE}/score-rule-sets`),
   );
   return ruleSets.map(({ id, name }) => ({ id, name }));
 }
@@ -348,8 +344,8 @@ export const toRosterEntry = (item: Enrollment): RosterEntryDto => ({
 
 /** 반기 명단(ATT-18, 협의 중). */
 export async function fetchEnrollments(seasonId: number): Promise<RosterEntryDto[]> {
-  const list = await dataOf(
-    api.get<ApiEnvelope<EnrollmentList>>(`${BASE}/seasons/${seasonId}/enrollments`),
+  const list = responseData<EnrollmentList>(
+    await api.get(`${BASE}/seasons/${seasonId}/enrollments`),
   );
   return list.enrollments.map(toRosterEntry);
 }

@@ -371,10 +371,10 @@ const plannerLeadingStudyA = (
   studyGroupApi(db, call, 1).addMember(PLANNER_USER);
   studyGroupApi(db, call, 1).setLeader(PLANNER_USER);
   const permissionsOf = () =>
-    call<{ admin_id: number; effective_permissions: string[] }[]>(
+    call<{ data: { admin_id: number; effective_permissions: string[] }[] }>(
       'GET',
       '/api/v1/admin/accounts',
-    ).find((account) => account.admin_id === PLANNER_ID)?.effective_permissions ?? [];
+    ).data.find((account) => account.admin_id === PLANNER_ID)?.effective_permissions ?? [];
   const save = (keys: string[]) =>
     call('PUT', `/api/v1/admin/accounts/${PLANNER_ID}/permissions`, { permissions: keys });
   return { permissionsOf, save };
@@ -398,7 +398,7 @@ test('담당 그룹 권한 회수: 팀장 자리는 두고 출결 입력 권한�
 test('담당 그룹 권한 회수: 그룹을 맡지 않은 계정에 더해도 생기지 않는다', async () => {
   const { call, actAs } = await setup();
   actAs(MASTER_ID);
-  const planner = call<{ effective_permissions: string[] }>(
+  const { data: planner } = call<{ data: { effective_permissions: string[] } }>(
     'PUT',
     `/api/v1/admin/accounts/${PLANNER_ID}/permissions`,
     { permissions: ['ADMIN_ACCOUNT_SELF_WRITE', 'ATTENDANCE_ADV_ENTRY_OWN_GROUP_WRITE'] },

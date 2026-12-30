@@ -1,10 +1,8 @@
+/**
+ * 성공 응답 { status, data }는 API 함수가 responseData로 벗긴다(client는 벗기지 않는다).
+ * 백엔드에 경로가 없는 옛 임시 API(팀·행사·점수 규칙·반기 목록·감사 로그 등)는 봉투 없이 두고, 화면을 실제 경로로 옮길 때 함께 바꾼다.
+ */
 import { ApiError } from './apiError';
-
-/** 성공 응답. 실패는 { status, data: null, error_code, message }다. */
-export interface ApiEnvelope<T> {
-  status: number;
-  data: T;
-}
 
 export function invalidApiResponse(operation: 'read' | 'write' = 'read'): ApiError {
   if (operation === 'read') {
