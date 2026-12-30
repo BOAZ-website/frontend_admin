@@ -411,9 +411,6 @@ export function InputPage({
     minWidth: MEMBER_COLUMN_IDS.reduce((sum, id) => sum + DEFAULT_MEMBER_COL_WIDTHS[id], 0),
   };
 
-  const pastWeekSubmittedAt =
-    rec?.submittedAt || (weekNum === 1 ? '2026-08-04 21:15' : '2026-08-11 20:47');
-
   return (
     <div className="flex flex-col flex-1 h-full min-h-0 space-y-3 w-full">
       <InputPageHeader
@@ -505,15 +502,8 @@ export function InputPage({
               isFullScreen={isFullScreen}
               onToggleFullScreen={() => setIsFullScreen(!isFullScreen)}
             >
-              {isPastWeek ? (
-                <div className="flex items-center gap-2 select-none">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                    <span>제출 완료</span>
-                    <span className="text-xs font-normal tabular-nums text-slate-500">
-                      {formatSubmittedAt(pastWeekSubmittedAt)}
-                    </span>
-                  </div>
-                </div>
+              {isPastWeek && !isSubmitted ? (
+                <SubmissionLabel label="미제출" />
               ) : isSubmitted ? (
                 isEditing && !isSubmitting ? (
                   <CancelEditButton onClick={handleCancelEdit} />
