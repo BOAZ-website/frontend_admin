@@ -39,8 +39,13 @@ async function fetchDocument(server, port) {
   const deadline = Date.now() + START_TIMEOUT_MS;
   while (Date.now() < deadline) {
     if (server.exitCode !== null) throw new Error('백엔드가 시작하지 못했습니다.');
-    const response = await fetch(`http://127.0.0.1:${port}/api-docs`).catch(() => null);
-    if (response?.ok) return response.text();
+    try {
+      const signal = AbortSignal.timeout(deadline - Date.now());
+      const response = await fetch(`http://127.0.0.1:${port}/api-docs`, { signal });
+      if (response.ok) return await response.text();
+    } catch {
+      // 아직 뜨지 않았거나 응답이 멈췄다. 제한 시간까지 다시 시도한다.
+    }
     await sleep(500);
   }
   throw new Error('백엔드가 제한 시간 안에 시작하지 않았습니다.');
@@ -104,7 +109,12 @@ run('npx', [
   types,
 ]);
 const header = `/** 백엔드 ${commit} 기준. 직접 고치지 않고 \`npm run generate:types\`로 다시 만든다. */\n`;
-writeFileSync(OUTPUT, header + readFileSync(types, 'utf8'));
-run('npx', ['prettier', '--write', OUTPUT]);
+// 포맷까지 성공한 결과로만 기존 파일을 바꾼다.
+const formatted = execFileSync('npx', ['prettier', '--stdin-filepath', OUTPUT], {
+  input: header + readFileSync(types, 'utf8'),
+  encoding: 'utf8',
+  stdio: ['pipe', 'pipe', 'inherit'],
+});
+writeFileSync(OUTPUT, formatted);
 console.log(`백엔드 ${commit} 기준으로 ${OUTPUT}을 만들었습니다.`);
 server.kill();
