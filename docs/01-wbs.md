@@ -281,7 +281,7 @@ backend `dev`의 코드와 문서를 대조해 센 수다. 서버를 실행해 �
 | --- | --- | --- |
 | PROM-01 | 최종 합불 결과 확인 — 상단 지표(PASS · 승격 대기 · MEMBER) | FE |
 | PROM-02 | 승격 대상 선택 — 체크박스 · 전체 선택 | FE |
-| PROM-03 | 정회원 승격 실행 — `APPLICANT → MEMBER` 일괄 전환, PLT-CONFIRM 확인 모달(인원 · 명단 · 비가역 문구), 부분 실패 명단 표시. **취소 기능 없음** | FE + BE |
+| PROM-03 | 정회원 승격 실행 — `OUTSIDER → MEMBER` 일괄 전환, PLT-CONFIRM 확인 모달(인원 · 명단 · 비가역 문구), 부분 실패 명단 표시. **취소 기능 없음** | FE + BE |
 | PROM-04 | 승격 현황 확인 | FE |
 | PROM-05 | **실행 최소 기록**(확인 필요: 기록 여부와 범위 미정) — 공용 감사 테이블에 INSERT. `target_type=USER`, 대상은 **회원 ID(`member.id`) 목록**, `detail`에 `applicationIds`·`term`. 승격 트랜잭션 안에서 쓰고 실패 시 승격을 롤백 | BE |
 
