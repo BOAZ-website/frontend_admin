@@ -129,7 +129,7 @@ export interface RosterEntryDto {
   menmenJoined: boolean;
   /** 병행 수료 여부. 병행하지 않거나 아직 정하지 않았으면 null. */
   isParallelCompleted: boolean | null;
-  /** 이 반기에 출결 기록이 있는지. 있으면 명단에서 뺄 수 없다. */
+  /** 이 반기에 출결 기록이나 출결 제출 항목이 있는지. 있으면 명단에서 뺄 수 없다. */
   hasAttendance: boolean;
   /** 병행 부문 출결 기록이 있는지. 있으면 병행은 바꾸지 못하고 포기만 입력한다. */
   hasParallelAttendance: boolean;

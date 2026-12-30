@@ -288,7 +288,7 @@ export function RosterSection({
         ),
       meta: { align: 'left', isWrapped: true },
     },
-    // 출결 기록이 있는 사람은 명단에서 뺄 수 없다(ATT-22 409). 아무도 뺄 수 없으면 열을 감춘다.
+    // 출결 기록이나 제출이 있는 사람은 명단에서 뺄 수 없다(ATT-22 409). 아무도 뺄 수 없으면 열을 감춘다.
     // 편집할 때만 있는 열이라 맨 끝에 고정해, 표를 옆으로 넘겨도 늘 보이게 한다.
     ...(isReadOnly || rows.every((row) => row.entry.hasAttendance)
       ? []
