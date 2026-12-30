@@ -82,6 +82,12 @@ function formatSubmittedAt(value: string) {
 const CLOSED_WEEK_REASON =
   '마감된 출결은 수정할 수 없습니다. 수정이 필요하면 운영지원팀에 문의해 주세요.';
 
+interface PhotoDraft {
+  url: string | null;
+  name: string | null;
+  size: string | null;
+}
+
 export function InputPage({
   attendance,
   setAttendance,
@@ -202,17 +208,10 @@ export function InputPage({
     {},
   );
 
-  const [uploadedImage, setUploadedImage] = useState<{
-    file: File | null;
-    url: string | null;
-    name: string | null;
-    size: string | null;
-  }>({
-    file: null,
-    url: null,
-    name: null,
-    size: null,
-  });
+  /** 고른 사진의 초안(팀·주차별). 지운 사진은 url이 null이고, 건드리지 않았으면 항목이 없다. */
+  const [photoDrafts, setPhotoDrafts] = useState<Record<string, PhotoDraft>>({});
+  /** 제출 요청을 보내는 중. 응답이 올 때까지 입력과 제출을 막는다. */
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState<boolean>(false);
@@ -221,6 +220,7 @@ export function InputPage({
   const key = sessionKey(weekId, 'study', selectedTeam);
   // 제출 전 입력(출결·비고)은 화면 초안에만 두고, 제출(또는 수정 저장)할 때 DB에 반영한다. 그때까지 DB는 미정이다.
   const draftKey = key || weekId;
+  const submittingReason = isSubmitting ? '제출하는 중입니다' : null;
   const rec: SessionRecord = attendance?.[key]
     ? attendance[key]
     : {
@@ -235,7 +235,8 @@ export function InputPage({
   const isSubmitted = Boolean(rec?.submitted);
   // 열려있는 주차에서는 미제출 상태이거나, 사용자가 [수정] 버튼을 눌렀을 때만 수정 가능
   // 볼 수 있는 주차가 없으면(시작 주차가 그 기간 뒤) 기본 주차가 막힌 주차일 수 있어 입력을 잠근다.
-  const canEdit = isInputWeek && !isBlockedWeek(weekNum) && (!isSubmitted || isEditing);
+  const canEdit =
+    isInputWeek && !isBlockedWeek(weekNum) && (!isSubmitted || isEditing) && !isSubmitting;
   // 활동 사진은 출결과 같은 규칙이다: 제출 전이거나, 제출 후에는 수정 모드(연필 버튼)에서만 바꾼다.
   const canEditPhoto = canEdit && !isFutureWeek;
 
@@ -257,9 +258,11 @@ export function InputPage({
   const currentStudy = advTeams.find((s) => s.id === selectedTeam);
   const selectedTeamName = currentStudy?.teamName ?? '';
 
-  const currentPhotoUrl = uploadedImage?.url || rec?.photoUrl || null;
-  const currentPhotoName = uploadedImage?.name || rec?.photoName || rec?.photo || null;
-  const currentPhotoSize = uploadedImage?.size || rec?.photoSize || null;
+  const photo: PhotoDraft = photoDrafts[draftKey] ?? {
+    url: rec.photoUrl ?? null,
+    name: rec.photoName || rec.photo || null,
+    size: rec.photoSize ?? null,
+  };
 
   function getStatus(memberId: string): AttendanceStatus {
     // DB에 없는 값은 미정으로 보인다.
@@ -312,62 +315,23 @@ export function InputPage({
       window.alert('사진을 읽지 못했습니다. 다시 선택해 주세요.');
       return;
     }
-    if (uploadedImage.url?.startsWith('blob:')) URL.revokeObjectURL(uploadedImage.url);
     const sizeStr =
       file.size > 1024 * 1024
         ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
         : `${Math.round(file.size / 1024)} KB`;
 
-    setUploadedImage({
-      file,
-      url,
-      name: file.name,
-      size: sizeStr,
-    });
-    if (key) {
-      setAttendance((prev) => {
-        const curRec = prev?.[key];
-        if (!curRec) return prev;
-        return {
-          ...prev,
-          [key]: {
-            ...curRec,
-            photo: file.name,
-            photoUrl: url,
-            photoName: file.name,
-            photoSize: sizeStr,
-          },
-        };
-      });
-    }
+    setPhotoDrafts((prev) => ({ ...prev, [draftKey]: { url, name: file.name, size: sizeStr } }));
   }
 
   function handleRemovePhoto() {
     if (!canEditPhoto) {
       return;
     }
-    if (uploadedImage.url?.startsWith('blob:')) URL.revokeObjectURL(uploadedImage.url);
-    setUploadedImage({ file: null, url: null, name: null, size: null });
-    if (key) {
-      setAttendance((prev) => {
-        const curRec = prev?.[key];
-        if (!curRec) return prev;
-        return {
-          ...prev,
-          [key]: {
-            ...curRec,
-            photo: null,
-            photoUrl: null,
-            photoName: null,
-            photoSize: null,
-          },
-        };
-      });
-    }
+    setPhotoDrafts((prev) => ({ ...prev, [draftKey]: { url: null, name: null, size: null } }));
   }
 
-  function handleCancelEdit() {
-    // 저장하지 않은 출결·비고 초안을 버리고 제출된 값으로 돌아간다.
+  /** 고른 팀·주차의 출결·비고·사진 초안을 버린다. 제출된 값이 보인다. */
+  function clearDraft() {
     setExtStatuses((prev) => {
       const next = { ...prev };
       delete next[draftKey];
@@ -378,17 +342,25 @@ export function InputPage({
         Object.entries(prev).filter(([memoKey]) => !memoKey.startsWith(`${draftKey}-`)),
       ),
     );
-    setUploadedImage({ file: null, url: null, name: null, size: null });
+    setPhotoDrafts((prev) => {
+      const next = { ...prev };
+      delete next[draftKey];
+      return next;
+    });
+  }
+
+  function handleCancelEdit() {
+    clearDraft();
     setIsEditing(false);
   }
 
-  function submit() {
+  async function submit() {
     // 아직 오지 않은 주차는 미리 입력만 해 둘 수 있고 제출은 세션이 열린 뒤에 한다.
     if (!key || !canEdit || isFutureWeek) {
       return;
     }
 
-    if (!currentPhotoUrl) {
+    if (!photo.url) {
       const confirmNoPhoto = window.confirm(
         '출석 인증 사진이 없습니다. 운영지원팀이 출석을 확인하려면 사진이 필요합니다.\n사진 없이 제출할까요?',
       );
@@ -411,19 +383,27 @@ export function InputPage({
       statuses: currentStatuses,
       memos: currentMemos,
       submitted: true,
-      photo: currentPhotoName || `스터디_${selectedTeamName}_${weekNum}주차.jpg`,
-      photoUrl: currentPhotoUrl,
-      photoName: currentPhotoName || `스터디_${selectedTeamName}_${weekNum}주차.jpg`,
-      photoSize: currentPhotoSize || '2.1 MB',
+      photo: photo.name || `스터디_${selectedTeamName}_${weekNum}주차.jpg`,
+      photoUrl: photo.url,
+      photoName: photo.name || `스터디_${selectedTeamName}_${weekNum}주차.jpg`,
+      photoSize: photo.size || '2.1 MB',
       pdfUrl: null,
       pdfName: null,
       pdfSize: null,
       submittedAt: toLocalDateTimeValue(new Date()),
     };
-    // 화면에 먼저 반영하고 제출 API로 보낸다. 실패하면 사유를 알리고, 다시 읽은 값으로 돌아간다.
-    setAttendance((prev) => ({ ...prev, [key]: nextRecord }));
-    onSubmitWeek(selectedTeam, weekNum, nextRecord).catch(alertApiError);
-    setIsEditing(false);
+    setIsSubmitting(true);
+    try {
+      await onSubmitWeek(selectedTeam, weekNum, nextRecord);
+      setAttendance((prev) => ({ ...prev, [key]: nextRecord }));
+      clearDraft();
+      setIsEditing(false);
+    } catch (error) {
+      // 입력한 값은 그대로 둔다(R10-4).
+      alertApiError(error);
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   // 끌기 전에는 기본 너비 합을 최소 폭으로 두고(비고 열이 남는 폭을 채움), 끈 뒤에는 열 너비 합으로 고정한다.
@@ -535,7 +515,7 @@ export function InputPage({
                   </div>
                 </div>
               ) : isSubmitted ? (
-                isEditing ? (
+                isEditing && !isSubmitting ? (
                   <CancelEditButton onClick={handleCancelEdit} />
                 ) : (
                   <SubmissionLabel
@@ -546,8 +526,10 @@ export function InputPage({
               ) : (
                 // 아직 열리지 않은 주차는 쓸 수 없고, 마우스를 올리면 금지 표시와 이유가 뜬다.
                 <SubmitIconButton
-                  blockedReason={isFutureWeek ? '세션이 열린 뒤에 제출할 수 있습니다' : null}
-                  onClick={submit}
+                  blockedReason={
+                    isFutureWeek ? '세션이 열린 뒤에 제출할 수 있습니다' : submittingReason
+                  }
+                  onClick={() => void submit()}
                 />
               )}
             </PanelHeader>
@@ -555,7 +537,7 @@ export function InputPage({
             {/* contents: 패널의 줄 간격(space-y)이 사진 칸 아래에 붙지 않게 해 표 위치를 전과 같게 둔다. */}
             <div className="contents">
               <PhotoSlot
-                url={currentPhotoUrl}
+                url={photo.url}
                 alt={`${selectedTeamName} ${termPeriod} ${weekNum}주차 인증 사진`}
                 isEditMode={canEdit}
                 canChange={canEditPhoto}
@@ -623,10 +605,20 @@ export function InputPage({
                           minWidth={DEFAULT_MEMBER_COL_WIDTHS.memo}
                         >
                           {isSubmitted && !isEditing && isInputWeek && (
-                            <HeaderIconButton kind="edit" onClick={() => setIsEditing(true)} />
+                            <HeaderIconButton
+                              kind="edit"
+                              blockedReason={submittingReason}
+                              onClick={() => setIsEditing(true)}
+                            />
                           )}
                           {/* 수정 중에는 연필 자리에 저장(체크) 버튼을 둔다. */}
-                          {isEditing && <HeaderIconButton kind="save" onClick={submit} />}
+                          {isEditing && (
+                            <HeaderIconButton
+                              kind="save"
+                              blockedReason={submittingReason}
+                              onClick={() => void submit()}
+                            />
+                          )}
                           {/* 마감된 주차: 수정할 수 없으므로 연필을 흐리게 두고, 마우스를 올리면 금지 표시와 이유가 뜬다. */}
                           {isPastWeek && (
                             <HeaderIconButton kind="edit" blockedReason={CLOSED_WEEK_REASON} />
@@ -698,10 +690,10 @@ export function InputPage({
         )}
       </InputSplitLayout>
 
-      {lightboxOpen && currentPhotoUrl && (
+      {lightboxOpen && photo.url && (
         <PhotoLightbox
-          url={currentPhotoUrl}
-          caption={`${selectedTeamName} · ${weekNum}주차 출석 인증 사진 (${currentPhotoName})`}
+          url={photo.url}
+          caption={`${selectedTeamName} · ${weekNum}주차 출석 인증 사진 (${photo.name})`}
           onClose={() => setLightboxOpen(false)}
         />
       )}
