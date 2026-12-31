@@ -149,7 +149,6 @@ import {
 } from '@/entities/attendance/api/studyAttendanceApi';
 import { submitWeekAttendance } from '@/entities/attendance/api/submitWeekApi';
 import { fetchAttendanceScores } from '@/entities/attendance/api/attendanceApi';
-import type { MemberScoreDto } from '@/entities/attendance/model/dto';
 import { cohortLabelOf, cohortsOf, isPastCohort } from '@/entities/cohort/model/lib';
 import type { SemesterDto } from '@/entities/cohort/model/dto';
 import { CohortSelect } from '@/entities/cohort/ui/CohortSelect';
@@ -164,6 +163,12 @@ import {
   buildBaseAttendance,
   defaultBasePeriod,
 } from '../model/baseSheetView';
+import {
+  baseMemberScores,
+  memberScoreKey,
+  memberScoreOf,
+  type MemberScore,
+} from '../model/memberScores';
 import { useBaseSheet } from '../model/useBaseSheet';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { BLANK_CELL, downloadCsv } from '@/shared/lib/csv';
@@ -289,16 +294,7 @@ function confirmStatusEdit(
   );
 }
 
-/** 점수 API 결과를 찾는 키: 팀 · 팀원 · 멘멘 스터디 줄 구분(일반 팀은 빈 문자열). */
-function memberScoreKey(teamId: string, memberId: string, subType: string): string {
-  return `${teamId}|${memberId}|${subType}`;
-}
 export type AttendStatus = AttendanceStatus;
-
-/** 표가 점수 API 응답에서 쓰는 값. */
-type MemberScore = Pick<MemberScoreDto, 'isLeader' | 'attendedCount' | 'totalScore'> & {
-  hasAllStudyRounds?: boolean;
-};
 
 export interface TeamMeta {
   id: string;
@@ -1584,17 +1580,7 @@ export function InternalCategoryAttendancePage({
         );
       }
       const response = await fetchSeasonScores(await fetchSeasonIdOfTerm(viewCohort), termPeriod);
-      if (scoreGroup === 'BASE')
-        return new Map(
-          response.rows.map((row) => [
-            memberScoreKey('', String(row.enrollment_id), ''),
-            {
-              isLeader: false,
-              attendedCount: row.attendance.present_count,
-              totalScore: row.scores.find((score) => score.kind === 'SESSION')?.subtotal ?? 0,
-            },
-          ]),
-        );
+      if (scoreGroup === 'BASE') return baseMemberScores(response.rows);
       return new Map(
         response.rows.flatMap((row) =>
           row.study_groups.flatMap((group) => {
@@ -1632,13 +1618,9 @@ export function InternalCategoryAttendancePage({
     viewCohort,
     viewSemester?.semester,
   ]);
-  /** 회원 한 줄의 API 점수. 멘멘 스터디는 줄 구분(멘멘·친바)이 있고, 구분을 모르면 멘멘 줄을 쓴다. */
   const apiScoreOf = useCallback(
     (teamId: string, memberId: string, subType?: '멘멘' | '친바' | null) =>
-      // BASE 점수는 반기 등록 하나에 한 줄이라 트랙으로 나누지 않는다(ATT-72).
-      memberScores?.get(
-        memberScoreKey(scoreGroup === 'BASE' ? '' : teamId, memberId, subType ?? ''),
-      ) ?? (subType ? undefined : memberScores?.get(memberScoreKey(teamId, memberId, '멘멘'))),
+      memberScoreOf(memberScores, scoreGroup === 'BASE' ? '' : teamId, memberId, subType),
     [memberScores, scoreGroup],
   );
 
