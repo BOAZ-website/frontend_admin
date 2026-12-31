@@ -659,7 +659,7 @@ test('전체 기수 권한만 있으면(대표진) 비활동 회원은 쓰고, �
 });
 
 test('활동 회원 권한만 있으면 활동 회원은 쓰고, 비활동 회원은 403이다', async () => {
-  const guard = await setupGuard(7, ['CLUB_MEMBER_ACTIVE_WRITE']);
+  const guard = await setupGuard(7, ['MEMBER_ACTIVE_WRITE']);
   const { id, version } = guard.memberOf('COMPLETED');
   const before = guard.snapshot();
   for (const write of [

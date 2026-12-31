@@ -78,19 +78,19 @@
 
 | 묶음 | permission |
 | --- | --- |
-| 계정·시스템 | `ADMIN_ACCOUNT_READ` `ADMIN_ACCOUNT_SELF_READ` `ADMIN_ACCOUNT_SELF_WRITE` `ADMIN_ACCOUNT_WRITE` `ADMIN_ACCOUNT_CREATE_DELETE` `ADMIN_PERMISSION_WRITE` `AUDIT_LOG_READ` `PERMISSION_MANAGE_READ/WRITE` |
+| 계정·시스템 | `ADMIN_ACCOUNT_READ` `ADMIN_ACCOUNT_SELF_READ` `ADMIN_ACCOUNT_SELF_WRITE` `ADMIN_ACCOUNT_WRITE` `ADMIN_ACCOUNT_CREATE_DELETE` `ADMIN_PERMISSION_WRITE` `AUDIT_LOG_READ` `ADMIN_PERMISSION_READ` `PERMISSION_MANAGE_WRITE` |
 | 콘텐츠 | `CONTENT_READ` `CONTENT_WRITE` |
 | 리크루팅 | `RECRUITMENT_NOTICE_READ/WRITE` `APPLICANT_CSV_READ` `APPLICATION_DELETE_ALL` `PRE_NOTIFICATION_READ/DELETE` `MEMBER_PROMOTION_WRITE` |
 | 평가·합불 | `EVALUATION_OWN_TRACK_WRITE` `EVALUATION_ALL_TRACK_WRITE` `FINAL_DECISION_READ/WRITE` |
 | 출결 관리 | `ATTENDANCE_{BASE,ADV,STUDY,EVENT,SCORE}_{READ,WRITE}` |
 | 출결 입력탭 | `ATTENDANCE_{ADV,STUDY}_ENTRY_{READ,WRITE}` · `ATTENDANCE_{ADV,STUDY}_ENTRY_OWN_GROUP_{READ,WRITE}` |
 | 기타 | `HOST_ACCOUNT_READ/WRITE` `SCORE_RULE_READ/WRITE` `ATTENDANCE_ROSTER_READ/WRITE` `SEASON_CONFIG_WRITE` |
-| 동아리원 | `CLUB_MEMBER_ALL_READ/WRITE`(전체 기수 목록) `CLUB_MEMBER_ACTIVE_READ/WRITE`(활동 기수 목록) |
+| 동아리원 | `MEMBER_ALL_READ/WRITE`(전체 기수 목록) `MEMBER_ACTIVE_READ/WRITE`(활동 기수 목록) |
 
 - 이름 규칙 `<대상>_<동작>`, 동작은 `READ` / `WRITE` 둘뿐.
 - 서비스운영팀장(MASTER) 계정은 계정별 권한 수정 대상이 아니다(400 `PERMISSION_CUSTOM_NOT_ALLOWED`). 서비스운영팀장 계정은 화면과 API로 만들 수 없다(역할은 팀에서 정하고, `role`을 보내면 400 `INVALID_INPUT_VALUE`). 서비스운영팀장 계정의 팀·팀장 여부는 화면과 API로 바꿀 수 없고(403), 이관은 DB에서 직접 한다. 서비스운영팀장 계정 삭제는 MASTER가 둘 이상이면 하나를 지울 수 있고, 마지막 MASTER는 400 `LAST_MASTER`로 지울 수 없다. 임시 API는 개발용 시험 계정을 MASTER 수에 넣지 않는다. 역할·팀 조합이 정해진 조합이 아니면 400 `INVALID_ROLE_TEAM_COMBINATION`이다(2026-11-05 백엔드 협의). 운영진 팀·팀장·로그인 계정은 권한 관리 탭(계정 발급·이동 창)에서 정하고, 동아리원 정보 수정 창에서는 바꾸지 않는다. 팀마다 팀장은 0~1명이며 대표진·차기대표진은 팀장을 두지 않는다(400 `TEAM_HAS_NO_LEAD`).
 - `_OWN_GROUP_` 4개는 기본 세트에 없고 **담당 그룹에서 계산**된다. 계정별 권한 화면에서 체크로 켜고 끌 수 없다.
-- PoC 화면의 `ACCOUNT_MANAGE` · `CONTENT_MANAGE` 등 10개 묶음 이름은 **폐기**. 실제 키는 위 52개다. `ATTENDANCE_ROSTER_READ/WRITE`(반기 조회, 반기 명단 CUD)는 2026-11-05 권한 매트릭스 최신화로 더했다. `ADMIN_ACCOUNT_SELF_READ` · `CLUB_MEMBER_{ALL,ACTIVE}_{READ,WRITE}` · `PERMISSION_MANAGE_READ/WRITE`는 2026-11-06 권한 매트릭스 최신화로 더했고, 키 이름은 프론트엔드가 붙인 초안이라 백엔드 enum 이름과 맞춰야 한다. `SEASON_CONFIG_WRITE`(반기 설정 CUD)는 2026-12-20 백엔드 명세 ATT-03에 맞춰 더했다.
+- PoC 화면의 `ACCOUNT_MANAGE` · `CONTENT_MANAGE` 등 10개 묶음 이름은 **폐기**. 실제 키는 위 52개다. `ATTENDANCE_ROSTER_READ/WRITE`(반기 조회, 반기 명단 CUD)는 2026-11-05 권한 매트릭스 최신화로 더했다. `ADMIN_ACCOUNT_SELF_READ` · `MEMBER_{ALL,ACTIVE}_{READ,WRITE}` · `ADMIN_PERMISSION_READ` · `PERMISSION_MANAGE_WRITE`는 2026-11-06 권한 매트릭스 최신화로 더했다. `PERMISSION_MANAGE_WRITE`는 백엔드에 같은 권한이 없어 프론트엔드가 붙인 초안 이름이다. `SEASON_CONFIG_WRITE`(반기 설정 CUD)는 2026-12-20 백엔드 명세 ATT-03에 맞춰 더했다.
 
 ### 3.4 기능별 권한 매트릭스
 
@@ -145,11 +145,11 @@
 | 다른 부문 서류 평가 CRUD | X | X | O | X | X | X | X | X |
 | 최종 합불 CUD | X | O | O | X | X | X | X | X |
 | 최종 합불 조회 (R) | O | O | O | O | O | O | X | X |
-| 전체 기수 목록 조회 (R) `CLUB_MEMBER_ALL_READ` | O | O | O | O | O | X | X | X |
-| 전체 기수 목록 CUD `CLUB_MEMBER_ALL_WRITE` | O | O | O | O | O | X | X | X |
-| 활동 기수 목록 조회 (R) `CLUB_MEMBER_ACTIVE_READ` | O | O | O | O | O | O | X | X |
-| 활동 기수 목록 CUD `CLUB_MEMBER_ACTIVE_WRITE` | O | X | X | O | O | X | X | X |
-| 권한 관리 조회 (R) `PERMISSION_MANAGE_READ` | O | O | O | O | O | X | X | X |
+| 전체 기수 목록 조회 (R) `MEMBER_ALL_READ` | O | O | O | O | O | X | X | X |
+| 전체 기수 목록 CUD `MEMBER_ALL_WRITE` | O | O | O | O | O | X | X | X |
+| 활동 기수 목록 조회 (R) `MEMBER_ACTIVE_READ` | O | O | O | O | O | O | X | X |
+| 활동 기수 목록 CUD `MEMBER_ACTIVE_WRITE` | O | X | X | O | O | X | X | X |
+| 권한 관리 조회 (R) `ADMIN_PERMISSION_READ` | O | O | O | O | O | X | X | X |
 | 권한 관리 CUD `PERMISSION_MANAGE_WRITE` | O | X | X | O | X | X | X | X |
 
 - 스터디장·ADV 팀장 열의 출결 입력 권한은 기본 세트가 아니라 담당 그룹에서 계산되는 리더십 파생 권한이다(§3.1).
@@ -163,8 +163,6 @@
 
 | 이 저장소 | 백엔드 | 처리 |
 | --- | --- | --- |
-| `CLUB_MEMBER_{ALL,ACTIVE}_{READ,WRITE}` | `MEMBER_{ALL,ACTIVE}_{READ,WRITE}`. 기본값은 같음 | 실제 API를 연동할 때 이 저장소의 이름을 백엔드에 맞춘다 |
-| `PERMISSION_MANAGE_READ` | `ADMIN_PERMISSION_READ`. 기본값은 같음 | 실제 API를 연동할 때 이 저장소의 이름을 백엔드에 맞춘다 |
 | `PERMISSION_MANAGE_WRITE` | 없음 | 아직 화면에서 쓰지 않는다. 쓰는 기준을 백엔드와 정한다(§3.5.3) |
 | `CONTENT_READ` | 없음 | `SYS-A-6`에서 정한다 |
 | `ATTENDANCE_ROSTER_READ` | 없음. 명단 조회는 `ATTENDANCE_ROSTER_WRITE`나 출결 조회 권한 중 하나로 허용. 그래서 출결 조회 권한이 없는 서비스운영팀은 백엔드에서 명단을 조회할 수 없음 | 실제 API를 연동할 때 백엔드 방식에 맞춘다 |
@@ -195,7 +193,7 @@
 | `ADMIN_ACCOUNT_WRITE` | 타 계정 정보 수정 / 비밀번호 변경 | O X X X X X X | 권한 관리 표의 비밀번호 재설정, HOST 계정 화면의 운영진 계정 재설정. 권한 저장에서 마지막 보유자와 본인에게서는 회수할 수 없음 | 같은 두 경로(다른 계정) | 같음. 기본값 같음 |
 | `ADMIN_ACCOUNT_CREATE_DELETE` | 운영진 계정 생성 / 삭제 | O X X X X X X | 권한 관리 "+ 계정" 버튼, 삭제 버튼 | `POST /api/v1/admin/accounts`, `DELETE /api/v1/admin/accounts/:id`, `GET /api/v1/admin/members/options` | `POST /accounts`(ADMIN-02), `DELETE /accounts/{id}`(ADMIN-05), `GET /members/options`(MEM-05)에 같은 권한 |
 | `ADMIN_PERMISSION_WRITE` | 운영진 계정 권한 부여(커스텀) | O X X X X X X | 권한 창의 저장. 권한 저장에서 마지막 보유자와 본인에게서는 회수할 수 없음 | `PUT /api/v1/admin/accounts/:id/permissions` | 권한 이름과 기본값은 있음. 권한 저장 API는 없음 |
-| `PERMISSION_MANAGE_READ` | 권한 관리 조회 | O O O O O X X | 아직 판단에 쓰지 않음(카탈로그에만 있음) | 없음 | 이름은 `ADMIN_PERMISSION_READ`. 기본값 같음 |
+| `ADMIN_PERMISSION_READ` | 권한 관리 조회 | O O O O O X X | 아직 판단에 쓰지 않음(카탈로그에만 있음) | 없음 | 권한 이름과 기본값은 있음 |
 | `PERMISSION_MANAGE_WRITE` | 권한 관리 CUD | O X X O X X X | 아직 판단에 쓰지 않음(카탈로그에만 있음) | 없음 | 없음 |
 | `HOST_ACCOUNT_READ` | HOST 계정 발급 조회 | O O O X O X X | 그룹 계정 관리 화면 | `GET /api/v1/hosts` | 권한 이름과 기본값은 있음. HOST 계정 API는 없음 |
 | `HOST_ACCOUNT_WRITE` | HOST 계정 발급 CUD | O X X X O X X | 그룹 계정 관리 화면의 HOST 계정 비밀번호 재설정(`passwordResetBlock.ts`). 발급 버튼은 아직 막지 않음(SYS-GATE) | `POST /api/v1/hosts`, `PATCH /api/v1/admin/accounts/:id/password`(HOST 계정 대상) | 권한 이름과 기본값은 있음. 비밀번호 변경(ADMIN-06)은 이 권한을 받지 않음 |
