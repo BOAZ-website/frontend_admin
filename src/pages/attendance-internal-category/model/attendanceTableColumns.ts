@@ -27,6 +27,8 @@ interface TableColumnBase {
   minWidth?: number;
   /** 머리글 아래 칸에 적는 안내. 화면에만 보이고 CSV에는 넣지 않는다. */
   note?: readonly string[];
+  /** 주차 열은 아니지만 머리글에 이 주차의 날짜를 붙이는 열(주차 하나 표의 출결 열). */
+  headingWeekNum?: number;
 }
 
 /** 주차·회차 열. 머리글에 날짜가 붙는다. */
@@ -144,10 +146,13 @@ export type WeekRosterColumnKind = 'name' | 'term' | 'track' | 'status' | 'memo'
 export function weekRosterColumns({
   isAdv,
   statusButtonCount,
+  week,
 }: {
   isAdv: boolean;
   /** 출결 칸에 놓이는 상태 버튼 수. 글자만 보이면 0이다. */
   statusButtonCount: number;
+  /** 고른 주차. 있으면 출결 열의 머리글이 주차 이름과 진행일이 된다. */
+  week?: WeekItem;
 }): FixedTableColumn<WeekRosterColumnKind>[] {
   return [
     { kind: 'name', id: 'name', label: '이름', width: 100 },
@@ -156,7 +161,8 @@ export function weekRosterColumns({
     {
       kind: 'status',
       id: 'status',
-      label: '출결',
+      label: week?.label ?? '출결',
+      headingWeekNum: week?.weekNum,
       width: defaultStatusColWidth(isAdv, statusButtonCount),
       minWidth: minStatusColWidth(statusButtonCount),
     },

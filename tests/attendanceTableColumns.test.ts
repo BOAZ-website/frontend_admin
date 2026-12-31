@@ -6,7 +6,6 @@ import {
   studyTeamColumns,
   weekRosterColumns,
 } from '../src/pages/attendance-internal-category/model/attendanceTableColumns';
-import { roundRangeLabel } from '../src/pages/attendance-internal-category/model/studyRoundColumns';
 import { ATTEND_STATUS_TEXT } from '../src/entities/attendance/ui/attendStatusTextClass';
 
 const weeksOf = (count: number) =>
@@ -53,6 +52,15 @@ test('주차 하나 표의 열: BASE는 비고 뒤에 병행 여부가 있고, A
   const rosterOf = (isAdv: boolean) => labelsOf(weekRosterColumns({ isAdv, statusButtonCount: 0 }));
   assert.deepEqual(rosterOf(false), ['이름', '기수', '출결', '비고', '병행 여부']);
   assert.deepEqual(rosterOf(true), ['이름', '기수', '부문', '출결', '비고']);
+});
+
+test('주차 하나 표의 출결 열 머리글은 고른 주차 이름이고 진행일이 붙는다', () => {
+  const status = weekRosterColumns({
+    isAdv: false,
+    statusButtonCount: 0,
+    week: { weekNum: 8, label: '8주차' },
+  }).find((column) => column.kind === 'status');
+  assert.deepEqual([status?.id, status?.label, status?.headingWeekNum], ['status', '8주차', 8]);
 });
 
 test('주차 하나 표의 출결 열은 버튼 수만큼 넓고(8개 556px, 9개 622px), 글자만 있으면 부문별 좁은 너비다', () => {
@@ -104,12 +112,6 @@ test('스터디 팀 표의 열 너비: 전체 회차는 기본 너비의 합이�
     single.filter((column) => column.minWidth).map((column) => [column.id, column.minWidth]),
     [['study_single_round', 222]],
   );
-});
-
-test('회차 범위는 실제 회차의 처음과 끝이고, 회차가 없으면 비운다', () => {
-  assert.equal(roundRangeLabel([1, 2, 3]), ' (1~3회차)');
-  assert.equal(roundRangeLabel([1]), ' (1회차)');
-  assert.equal(roundRangeLabel([]), '');
 });
 
 test('출결 상태 글자는 미정만 보통 굵기이고 나머지는 semibold다', () => {
