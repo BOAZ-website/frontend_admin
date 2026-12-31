@@ -110,6 +110,7 @@ test('회차 범위는 실제 회차의 처음과 끝이고, 회차가 없으면
   assert.equal(roundRangeLabel([1, 2, 3]), ' (1~3회차)');
   assert.equal(roundRangeLabel([1]), ' (1회차)');
   assert.equal(roundRangeLabel([]), '');
+  assert.equal(roundRangeLabel([8, 22], '주차'), ' (8~22주차)');
 });
 
 test('출결 상태 글자는 미정만 보통 굵기이고 나머지는 semibold다', () => {

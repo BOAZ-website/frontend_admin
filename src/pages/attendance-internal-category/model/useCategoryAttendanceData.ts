@@ -1,6 +1,6 @@
 /**
  * BASE·ADV·스터디 출결 관리 화면 데이터. 화면을 열 때 API로 읽는다.
- *   · 이 구분의 팀(모든 반기) + 팀원 + 주차별 출결 기록
+ *   · 이 구분의 팀(모든 반기) + 팀원 + 주차별 출결 기록(BASE는 화면이 출석부를 따로 읽는다. useBaseSheet)
  *   · 병행 판정용 다른 구분의 팀과 팀원
  *   · 회원 목록, 반기별 주차(진행 상태·날짜)
  * 저장(출결 변경·팀원 관리·팀 생성·제출)은 API로 한 뒤 다시 읽는다. 출결 칸 변경은 화면에 먼저 반영하고 저장한다.
@@ -117,6 +117,13 @@ async function loadSemesterWeeks(
   semesters: readonly SemesterDto[],
   group: TeamGroup,
 ): Promise<Pick<Source, 'weekDates' | 'weeksByCohort' | 'semesterByCohort'>> {
+  // BASE의 주차와 날짜는 출석부(ATT-37)가 준다.
+  if (group === 'BASE')
+    return {
+      semesterByCohort: semestersByViewCohort(semesters, group),
+      weekDates: {},
+      weeksByCohort: {},
+    };
   const entries = await Promise.all(
     semesters.map(async (semester) => {
       const key = group === 'ADV' ? semester.advTerm : semester.cohort;
@@ -217,7 +224,9 @@ export function useCategoryAttendanceData(
     Promise.all([
       group === 'STUDY'
         ? loadStudyGroups(semesters)
-        : fetchTeams(group, { semester: 'all', include: 'sessions' }).then(({ teams }) => teams),
+        : group === 'ADV'
+          ? fetchTeams(group, { semester: 'all', include: 'sessions' }).then(({ teams }) => teams)
+          : [],
       fetchUsers(),
       loadSemesterWeeks(semesters, group),
     ])
@@ -260,9 +269,9 @@ export function useCategoryAttendanceData(
 
   const changeAttendance = useCallback(
     (change: AttendanceChange) => {
-      // 스터디 칸은 화면이 ATT-50으로 직접 저장한다. 여기로 오면 화면이 잘못 부른 것이다.
-      if (group === 'STUDY') {
-        console.error('스터디 출결은 이 함수로 저장하지 않습니다.');
+      // 스터디(ATT-50)와 BASE(ATT-38) 칸은 화면이 따로 저장한다. 여기로 오면 화면이 잘못 부른 것이다.
+      if (group !== 'ADV') {
+        console.error('스터디·BASE 출결은 이 함수로 저장하지 않습니다.');
         return;
       }
       const [memberId, subType = ''] = change.memberKey.split(':');
