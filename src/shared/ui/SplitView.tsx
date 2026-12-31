@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, ChevronRight, GripVertical, Maximize2, Minimize2 } from 'lucide-react';
 import { FadeOverflowText } from './FadeOverflowText';
 import { TrashIcon } from './TrashIcon';
@@ -42,8 +42,20 @@ export function ExpandButton({ isExpanded, onToggle, hidesOnNarrow = false }: Ex
     return () => window.removeEventListener('keydown', collapseOnEscape, true);
   }, [isExpanded, onToggle]);
 
+  // 축소하면 주차·회차 줄이 패널 밖에 새로 그려져, 거기 있던 포커스가 사라진다. 그때만 이 버튼으로 옮긴다.
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const wasExpandedRef = useRef(isExpanded);
+  useEffect(() => {
+    const hasCollapsed = wasExpandedRef.current && !isExpanded;
+    wasExpandedRef.current = isExpanded;
+    if (hasCollapsed && document.activeElement === document.body) {
+      buttonRef.current?.focus({ preventScroll: true });
+    }
+  }, [isExpanded]);
+
   return (
     <button
+      ref={buttonRef}
       type="button"
       onClick={onToggle}
       className={`cursor-pointer items-center rounded-sm p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800 ${hidesOnNarrow && !isExpanded ? 'hidden sm:flex' : 'flex'}`}
