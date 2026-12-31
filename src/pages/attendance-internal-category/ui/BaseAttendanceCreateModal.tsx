@@ -5,7 +5,14 @@ import { fetchUsers } from '@/entities/user/api/usersApi';
 import { EMPTY_MEMBER_SELECTION } from '@/entities/user/model/lib';
 import type { UserProfile } from '@/entities/user/model/types';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
-import { EDIT_FIELD_LABEL, FIELD_INPUT, PILL_BTN, PILL_OUTLINE } from '@/shared/ui/systemStyles';
+import { SelectDropdown } from '@/shared/ui/SelectDropdown';
+import {
+  EDIT_FIELD_LABEL,
+  EDIT_SELECT_BUTTON,
+  FIELD_INPUT,
+  PILL_BTN,
+  PILL_OUTLINE,
+} from '@/shared/ui/systemStyles';
 
 import { SelectedStudyMembers } from './SelectedStudyMembers';
 import { StudyMemberPicker } from './StudyMemberPicker';
@@ -68,6 +75,11 @@ export function BaseAttendanceCreateModal({
     };
   }, []);
 
+  // Dialog는 첫 input에 포커스를 두는데 부문은 버튼이라, 팀 이름 칸이 없으면 직접 옮긴다.
+  useEffect(() => {
+    if (!withTeamName) document.getElementById('adv-team-track')?.focus();
+  }, [withTeamName]);
+
   return (
     <Dialog
       title={`${cohortLabel} 반기 ${titleLabel}`}
@@ -105,37 +117,33 @@ export function BaseAttendanceCreateModal({
       <div className="grid gap-5 text-xs lg:grid-cols-2 lg:gap-6">
         <div className="space-y-4">
           {withTeamName && (
-            <label className={`block ${EDIT_FIELD_LABEL}`}>
-              팀 이름 <span className="text-slate-400">*</span>
+            <div>
+              <label htmlFor="adv-team-name" className={`block ${EDIT_FIELD_LABEL}`}>
+                팀 이름 <span className="text-slate-400">*</span>
+              </label>
               <input
+                id="adv-team-name"
                 value={teamName}
                 onChange={(event) => setTeamName(event.target.value)}
                 maxLength={50}
                 aria-required="true"
                 placeholder="팀 이름 입력"
-                className={`${FIELD_INPUT} mt-1.5`}
+                className={FIELD_INPUT}
               />
-            </label>
+            </div>
           )}
           <div>
-            <label htmlFor="adv-team-track" className={`mb-1.5 block ${EDIT_FIELD_LABEL}`}>
+            <label htmlFor="adv-team-track" className={`block ${EDIT_FIELD_LABEL}`}>
               부문 <span className="text-slate-400">*</span>
             </label>
-            <select
+            <SelectDropdown
               id="adv-team-track"
+              ariaLabel="부문"
               value={track ?? ''}
-              onChange={(event) => {
-                const next = tracks.find((item) => item === event.target.value);
-                if (next) setTrack(next);
-              }}
-              className={FIELD_INPUT}
-            >
-              {tracks.map((item) => (
-                <option key={item} value={item}>
-                  {getTrackLabel(item, cohort)}
-                </option>
-              ))}
-            </select>
+              options={tracks.map((item) => ({ value: item, label: getTrackLabel(item, cohort) }))}
+              onChange={(next) => setTrack(tracks.find((item) => item === next))}
+              buttonClassName={EDIT_SELECT_BUTTON}
+            />
           </div>
           {selection.members.length > 0 && (
             <div className="flex h-36 flex-col">
