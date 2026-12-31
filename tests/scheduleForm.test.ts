@@ -577,7 +577,7 @@ test('withStart sets BASE and ADV to the same date and leaves study starts alone
   });
 });
 
-test('휴강은 저장된 값과 달라진 주만 남긴다', () => {
+test('휴강 목록을 바꾸면 달라진 주만 남긴다', () => {
   assert.deepEqual(
     [...voidChangesOf(['2027-01-04', '2027-01-11'], ['2027-01-11', '2027-01-18'])],
     [

@@ -266,7 +266,7 @@ export function SeasonOverviewPanel(props: SeasonOverviewPanelProps) {
                 <button
                   type="button"
                   className={PILL_OUTLINE}
-                  disabled={view.pending !== null}
+                  disabled={view.pending !== null || !view.isEditable}
                   onClick={view.handleSaveSchedule}
                 >
                   {view.pending === 'schedule' ? '저장 중' : '저장'}

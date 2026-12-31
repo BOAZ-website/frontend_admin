@@ -73,10 +73,11 @@ export function SemesterNameTitle({
     close();
   };
 
-  /** 키보드로 편집을 마친다. 칸이 제목 버튼으로 바뀌면 포커스를 그 버튼으로 옮긴다. */
+  /** 키보드로 편집을 마친다. 칸이 제목 버튼으로 바뀌면 포커스를 그 버튼으로 옮기고, 칸이 남으면 이어서 고친다. */
   const finishByKey = (finish: () => void) => {
     flushSync(finish);
-    buttonRef.current?.focus();
+    if (buttonRef.current) buttonRef.current.focus();
+    else setIsEditing(true);
   };
 
   if (!isEditing && !isChanged) {

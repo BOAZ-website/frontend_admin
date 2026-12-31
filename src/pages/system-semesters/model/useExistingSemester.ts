@@ -239,7 +239,8 @@ export function useExistingSemester({
   useEffect(() => {
     if (!isDirty) return undefined;
     return registerLeaveGuard((proceed) => {
-      if (!isScheduleDirty) return window.confirm(discardMessage);
+      // 최신 일정을 읽지 못해 저장할 수 없으면 설정 수정도 버릴지 묻는다.
+      if (!isScheduleDirty || (!isEditable && busy === null)) return window.confirm(discardMessage);
       // 명단 수정도 있으면 설정을 저장한 뒤 명단 수정을 버릴지 한 번 더 묻는다.
       return confirmSaveSettings(
         isRosterDirty ? () => window.confirm(discardMessage) && proceed() : proceed,
@@ -334,6 +335,7 @@ export function useExistingSemester({
   const saveSchedule = (): Promise<boolean> => {
     if (savingRef.current) return savingRef.current;
     if (!isScheduleDirty) return Promise.resolve(true);
+    if (!isEditable) return Promise.resolve(false);
     const first = isSettingsDirty ? firstErrorField(fieldErrors, SCHEDULE_FIELDS) : undefined;
     if (first || (isSettingsDirty && hasBasicsError)) {
       setIsAttempted(true);
@@ -372,6 +374,11 @@ export function useExistingSemester({
         const unvoided = changed.filter((week) => week.isVoid);
         for (const week of [...unvoided, ...changed.filter((week) => !week.isVoid)])
           await setWeekVoid(week.weekId, !week.isVoid);
+      } catch (error) {
+        // 설정은 이미 저장됐으므로 휴강 초안만 남긴다. 남겨 두면 다시 저장할 때 그사이 다른 운영진이 바꾼 칸을 되돌린다.
+        setDraftForm(null);
+        setDraftBasics(null);
+        throw error;
       } finally {
         scheduleState.reload();
       }
@@ -457,6 +464,8 @@ export function useExistingSemester({
       proceed();
       return false;
     }
+    // 최신 일정을 읽지 못해 저장할 수 없으면 탭은 그냥 옮긴다. 초안은 남고, 화면을 나갈 때 버릴지 묻는다.
+    if (!isEditable) return true;
     if (
       !window.confirm(
         `${name} 반기에서 고친 내용을 저장하고 옮길까요?\n취소하면 이 화면에 머뭅니다.`,
@@ -500,7 +509,12 @@ export function useExistingSemester({
     handleChangeVoidDates: (dates) => {
       if (busy !== null || !isEditable) return;
       // 저장된 휴강과 같아지면 초안을 지워 저장 버튼을 다시 숨긴다.
-      const changes = voidChangesOf(savedVoidDates, dates);
+      // 화면에 보이던 휴강과 비교한다. 줄인 기간 밖으로 밀려나 보이지 않는 휴강은 내가 푼 것이 아니다.
+      const changes = new Map(draftVoidChanges);
+      for (const [date, isVoid] of voidChangesOf(voidDates, dates)) {
+        if (savedVoidDates.includes(date) === isVoid) changes.delete(date);
+        else changes.set(date, isVoid);
+      }
       setDraftVoidChanges(changes.size > 0 ? changes : null);
     },
     info: saved?.info ?? null,

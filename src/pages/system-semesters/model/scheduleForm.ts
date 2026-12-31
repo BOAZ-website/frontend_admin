@@ -305,15 +305,15 @@ export function scheduleFieldErrors(
   return errors;
 }
 
-/** 저장된 휴강 주(월요일 날짜)에서 고른 휴강 주로 바꿀 때 달라지는 주만. 값은 휴강으로 할지다. */
+/** 휴강 주(월요일 날짜) 목록을 바꿀 때 달라지는 주만. 값은 휴강으로 할지다. */
 export const voidChangesOf = (
-  saved: readonly string[],
-  picked: readonly string[],
+  before: readonly string[],
+  after: readonly string[],
 ): ReadonlyMap<string, boolean> =>
   new Map(
-    [...new Set([...saved, ...picked])]
-      .filter((date) => saved.includes(date) !== picked.includes(date))
-      .map((date) => [date, picked.includes(date)]),
+    [...new Set([...before, ...after])]
+      .filter((date) => before.includes(date) !== after.includes(date))
+      .map((date) => [date, after.includes(date)]),
   );
 
 /** draft에서 saved와 값이 다른 칸만 남긴다. shortcut: JSON 문자열로 비교한다(칸 값은 글자·숫자·배열·단순 객체). */
