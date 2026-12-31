@@ -565,7 +565,7 @@ export function InternalCategoryAttendancePage({
 
   // BASE 주차 출결 제출: 제출 여부는 DB의 출결 세션(submitted)에 저장되고, 제출한 주차는 수정 모드가 아니면 고를 수 없다.
   const [isSubmittingWeek, setIsSubmittingWeek] = useState(false);
-  // 제출한 주차를 다시 고칠 때 켜지는 수정 모드(비고 옆 수정 아이콘). 수정 완료 시 다시 제출한다.
+  // 제출한 주차를 다시 고칠 때 켜지는 수정 모드(명단 제목 줄의 수정 버튼). 수정 완료 시 다시 제출한다.
   const [editingWeekKey, setEditingWeekKey] = useState<string | null>(null);
   const { showToast, toastNode } = useToast();
 
@@ -3168,8 +3168,9 @@ export function InternalCategoryAttendancePage({
       </td>
     ),
   };
-  /** 비고 머리 칸의 이 주차 출결 전체 수정 버튼. */
+  /** 이 주차 출결 전체 수정 버튼. 표가 가로로 넘쳐도 늘 보이게 명단 제목 줄 오른쪽 끝에 둔다. */
   const weekEditButton =
+    selectedWeek !== 0 &&
     !isAllSelected &&
     !isArchivedView &&
     weekStatusOf(weeks, selectedWeek) !== 'UPCOMING' &&
@@ -3200,7 +3201,6 @@ export function InternalCategoryAttendancePage({
 
       return (
         <EditToggleButton
-          isInHeadCell
           isEditing={isEditingThisWeek}
           doneLabel="수정 종료"
           blockedReason={isSubmittingWeek ? '제출 중' : null}
@@ -3829,6 +3829,8 @@ export function InternalCategoryAttendancePage({
                           </button>
                         </Tooltip>
                       ))}
+
+                    {weekEditButton}
                   </div>
                 </div>
               </>
@@ -3863,7 +3865,6 @@ export function InternalCategoryAttendancePage({
                       resize={tableResize}
                       isTall={category === 'STUDY' || showsMatrixSummary}
                       weekDates={savedWeekDateMapping}
-                      memoAction={weekEditButton}
                     />
                     {category === 'STUDY' ? (
                       <tbody className="divide-y divide-slate-200 font-mono">
