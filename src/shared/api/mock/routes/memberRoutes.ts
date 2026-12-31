@@ -5,7 +5,7 @@
  * shortcut: 회원 조회 권한(MEMBER_ACTIVE_READ·MEMBER_ALL_READ, 403)은 아직 검사하지 않는다.
  * 임시 API의 조회 권한 검사를 맞출 때 함께 넣는다.
  */
-import { positiveIntOf } from '@/shared/lib/inputFormat';
+import { positiveIntOf, stripHyphens, validatePhone } from '@/shared/lib/inputFormat';
 import type { Database } from 'sql.js';
 
 import {
@@ -548,6 +548,16 @@ function optionalText(input: Body, key: keyof typeof TEXT_LIMITS, fallback: stri
   return value;
 }
 
+/** 전화번호. 화면과 같이 하이픈·공백·점을 지우고 형식을 검사해 숫자만 저장한다(R10-18). */
+function optionalPhone(input: Body, fallback: string): string {
+  const text = optionalText(input, 'phone', fallback);
+  if (!input.phone) return text;
+  const phone = stripHyphens(text);
+  const phoneError = validatePhone(phone);
+  if (phoneError) throw new ApiError(400, 'INVALID_PHONE_FORMAT', phoneError);
+  return phone;
+}
+
 function optionalBirthDate(input: Body, fallback: string | null): string | null {
   if (!('birth_date' in input)) return fallback;
   const value = input.birth_date;
@@ -560,7 +570,7 @@ function optionalBirthDate(input: Body, fallback: string | null): string | null 
 
 function profileOf(input: Body, base: Profile): Profile {
   return {
-    phone: optionalText(input, 'phone', base.phone),
+    phone: optionalPhone(input, base.phone),
     email: optionalText(input, 'email', base.email),
     birthDate: optionalBirthDate(input, base.birthDate),
     university: optionalText(input, 'university', base.university),

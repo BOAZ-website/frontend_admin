@@ -61,6 +61,7 @@ import { DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
 import {
   formatPhone,
   positiveIntOf,
+  stripHyphens,
   validateCohort,
   validateEmail,
   validatePhone,
@@ -482,7 +483,7 @@ export function MemberManagementPage() {
   const saveMember = async () => {
     // 삭제 요청이 도는 동안에는 지워지는 회원을 고치지 않는다(Enter 저장 포함).
     if (isSaving || withdrawingId !== null || !form) return;
-    // 이름·기수는 활동 중인 회원이면 칸이 보기만이라 검사하지 않는다. 전화번호는 하이픈 없는 숫자만 받는다.
+    // 이름·기수는 활동 중인 회원이면 칸이 보기만이라 검사하지 않는다. 전화번호는 하이픈·공백·점을 지우고 검사·전송한다.
     const found: FormErrors = {};
     if (!isIdentityLocked) {
       if (!form.name.trim()) found.name = '이름을 입력해 주세요.';
@@ -490,10 +491,11 @@ export function MemberManagementPage() {
       if (termError) found.term = termError;
     }
     const email = form.email.trim();
-    const phone = form.phone.trim();
+    const phone = stripHyphens(form.phone);
     // 이메일·연락처는 선택 칸이다(MEM-02·03 null 허용). 적었을 때만 형식을 본다.
     found.email = email ? (validateEmail(email) ?? undefined) : undefined;
-    found.phone = phone ? (validatePhone(phone) ?? undefined) : undefined;
+    // 구분자만 적은 값("---")은 빈 칸이 아니라 형식 오류다.
+    found.phone = form.phone.trim() ? (validatePhone(phone) ?? undefined) : undefined;
     found.birthDate = birthDateTextError.current ?? undefined;
     setFormErrors(found);
     const firstInvalid = MEMBER_FORM_FIELDS.find((field) => found[field]);
@@ -524,7 +526,7 @@ export function MemberManagementPage() {
       ...form,
       name: form.name.trim(),
       email: form.email.trim(),
-      phone: form.phone.trim(),
+      phone,
       university: form.university.trim(),
       major: form.major.trim(),
     };
@@ -1202,7 +1204,7 @@ export function MemberManagementPage() {
               >
                 <input
                   id="member-phone"
-                  inputMode="numeric"
+                  inputMode="tel"
                   placeholder="01012345678"
                   className={inputClassOf(formErrors.phone)}
                   value={form.phone}

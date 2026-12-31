@@ -29,7 +29,7 @@ export function validateEmail(value: string): string | null {
   return value.length <= EMAIL_MAX_LENGTH && EMAIL_PATTERN.test(value) ? null : EMAIL_ERROR;
 }
 
-/** 하이픈 없는 숫자만 받는다. 사람이 직접 넣은 하이픈은 오류이고, 파일에서 읽은 값은 `stripHyphens`로 먼저 지운다. */
+/** 하이픈 없는 숫자만 받는다. 직접 입력한 값과 파일에서 읽은 값은 `stripHyphens`로 구분자를 먼저 지우고 넘긴다. */
 export function validatePhone(value: string): string | null {
   return PHONE_PATTERN.test(value) ? null : PHONE_ERROR;
 }

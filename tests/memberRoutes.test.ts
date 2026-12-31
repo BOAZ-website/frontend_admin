@@ -201,6 +201,32 @@ test('등록 요청이 명세와 다르면 400 INVALID_INPUT_VALUE다', async ()
   invalid({ ...newMember, birth_date: '2001-02-30' });
 });
 
+test('전화번호는 등록·수정 모두 구분자를 지워 숫자만 저장하고, 형식이 틀리면 400 INVALID_PHONE_FORMAT이다', async () => {
+  const { db, create, patch, find } = await setupWrite();
+  const id = create({ ...newMember, phone: '010-0000-0000' });
+  assert.equal(find(id)?.phone, '01000000000');
+  let version = find(id)!.version;
+  // 구분자만 다른 같은 번호는 바뀐 값이 아니다.
+  for (const phone of ['01000000000', '010 0000 0000', '010.0000.0000']) {
+    assert.equal(patch(id, { version, phone }).version, version);
+  }
+  version = patch(id, { version, phone: '010.0000.0001' }).version;
+  assert.equal(find(id)?.phone, '01000000001');
+  for (const phone of ['010-0000', '010-0000-000a', '---']) {
+    expectApiError(() => create({ ...newMember, phone }), 400, 'INVALID_PHONE_FORMAT');
+    expectApiError(() => patch(id, { version, phone }), 400, 'INVALID_PHONE_FORMAT');
+  }
+  // 보내지 않으면 그대로 두고, null이면 지운다.
+  version = patch(id, { version, major: '통계학' }).version;
+  assert.equal(find(id)?.phone, '01000000001');
+  version = patch(id, { version, phone: null }).version;
+  assert.equal(find(id)?.phone, null);
+  // 규칙 이전에 저장된 값은 전화번호를 보내지 않은 수정에서 바꾸지 않는다.
+  db.run("UPDATE member SET phone = '02-000-0000' WHERE id = ?", [id]);
+  patch(id, { version, major: '수학' });
+  assert.equal(find(id)?.phone, '02-000-0000');
+});
+
 test('수정은 version을 확인하고, 바뀐 값이 있을 때만 version을 올린다', async () => {
   const { patch, find } = await setupWrite();
   const { version } = find(6)!;
