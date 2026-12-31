@@ -40,7 +40,7 @@ export interface DevScenario {
 }
 
 /**
- * 정정 제출 예시(ATT-71): 승인된 분석 부문 A조 방학 2회차를 결석 → 출석으로 다시 내 검토 대기로 둔다.
+ * 정정 제출 예시(ATT-71): 승인된 분석 부문 A조 방학 2회차를 결석 → 출석으로 다시 내 승인 대기로 둔다.
  * 승인하면 기존 기록이 바뀌어 정정 사유를 받는다(ATT-46). HOST 제출은 로그인이 필요해 DB에 직접 넣는다.
  */
 function seedStudyCorrection(db: Database): void {

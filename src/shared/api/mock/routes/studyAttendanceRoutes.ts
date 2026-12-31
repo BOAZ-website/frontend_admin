@@ -320,7 +320,7 @@ function roundsOf(db: Database, group: StudyGroup) {
     const required = cells.filter((cell) => cell.study_row !== 'CHINBA');
     const direct =
       required.length > 0 && required.every((cell) => cell.record?.source === 'DIRECT');
-    // 정정 제출이 검토 대기여도 승인으로 생긴 기록이 있으면 공식 인정된 회차다(ATT-71).
+    // 정정 제출이 승인 대기여도 승인으로 생긴 기록이 있으면 공식 인정된 회차다(ATT-71).
     const confirmed =
       submission?.status === 'CONFIRMED' ||
       direct ||
@@ -337,7 +337,7 @@ function roundsOf(db: Database, group: StudyGroup) {
           }
         : null,
       is_closed,
-      // 같은 회차에 검토 대기 제출이 있으면 승인부터 한다(ATT-48, ATT-50 SUBMISSION_PENDING).
+      // 같은 회차에 승인 대기 제출이 있으면 승인부터 한다(ATT-48, ATT-50 SUBMISSION_PENDING).
       // 멘멘은 대응 주차가 없거나 그 주차가 휴강이면 입력할 수 없다(ATT-48).
       can_direct_edit:
         group.season_status === 'ACTIVE' &&
@@ -986,7 +986,7 @@ studyAttendanceRoutes.push(
       if (before)
         execute(
           db,
-          // 승인된 제출을 다시 내면 같은 행을 검토 대기로 되돌린다(ATT-71 정정 제출).
+          // 승인된 제출을 다시 내면 같은 행을 승인 대기로 되돌린다(ATT-71 정정 제출).
           "UPDATE attendance_submission SET status='PENDING',week_id=?,submitted_by=?,submitted_at=?,version=version+1 WHERE id=?",
           [week.week_id, actor.id, now, before.submission_id],
         );

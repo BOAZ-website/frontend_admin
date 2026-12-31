@@ -401,7 +401,7 @@ export function StudyScoreSummary({
         {!data ? (
           <div
             role="status"
-            className="min-h-0 flex-1 rounded-md border border-slate-200 px-5 py-3 text-sm text-slate-500"
+            className="rounded-md border border-slate-200 px-5 py-3 text-sm text-slate-500"
           >
             {error ?? '불러오는 중입니다'}
           </div>

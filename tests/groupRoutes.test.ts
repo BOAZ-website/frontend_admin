@@ -296,7 +296,7 @@ test('ATT-26·29: 멘멘 스터디에는 수료 회원을, 일반 스터디에�
   }
 });
 
-test('ATT-30: 검토 대기 제출에 들어간 구성원은 해제를 막는다', async () => {
+test('ATT-30: 승인 대기 제출에 들어간 구성원은 해제를 막는다', async () => {
   const { db, createStudy, data, call } = await setup();
   const study = createStudy();
   const leader = study.members.find((m) => m.member_id === study.leader?.member_id) as Member;

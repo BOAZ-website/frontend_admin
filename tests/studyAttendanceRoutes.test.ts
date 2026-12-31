@@ -372,7 +372,7 @@ test('ATT-67/70/71/44–46 HOST 제출은 승인 전까지 공식 출결을 만�
   assert.equal(pendingView.data.suggested_held_on, nextDay);
   setPendingDate(week.start_date);
 
-  // 검토 대기 중에도 이미 인정된 회차는 점수에 남는다.
+  // 승인 대기 중에도 이미 인정된 회차는 점수에 남는다.
   assert.deepEqual(scoresOfGroup(), scoresBeforeCorrection);
 
   dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
@@ -776,7 +776,7 @@ test('ATT-50 지웠다 다시 만든 기록은 예전 record_id로 보내면 CON
   assert.deepEqual([halfNull.result, halfNull.error_code], ['INVALID', 'INVALID_INPUT_VALUE']);
 });
 
-test('ATT-50 요청 안 회원 중복은 400, 같은 회차에 검토 대기 제출이 있으면 409 SUBMISSION_PENDING이다', async () => {
+test('ATT-50 요청 안 회원 중복은 400, 같은 회차에 승인 대기 제출이 있으면 409 SUBMISSION_PENDING이다', async () => {
   const { db, group, sheet, round, week, enrollmentId, write } = await studyWriteSetup();
   const cell = { enrollment_id: enrollmentId, status: 'PRESENT', record_id: null, version: null };
   assert.throws(

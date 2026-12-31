@@ -76,7 +76,7 @@ test('바로가기 이름은 화면마다 겹치지 않고 가운뎃점을 쓰�
 test('시나리오 날짜에서 보이는 경우만 나온다', () => {
   const titlesOf = (id: string, today: string) =>
     devCasesOf(devScenarioOf(id), today).map(devCaseTitle);
-  const correction = '26-2, 스터디: 정정 제출 검토 대기';
+  const correction = '26-2, 스터디: 정정 제출 승인 대기';
   const running = '26-2, 스터디: 13회차 진행 중';
   const notSubmitted = '26-2, ADV: 팀장 제출 전';
   assert.ok(titlesOf('today', '2026-12-31').includes(running));
@@ -84,13 +84,13 @@ test('시나리오 날짜에서 보이는 경우만 나온다', () => {
   assert.ok(titlesOf('study-correction', '2026-12-31').includes(correction));
   assert.ok(!titlesOf('26-2-vacation-study-end', '2026-08-23').includes(running));
   assert.ok(titlesOf('today', '2026-12-31').includes(notSubmitted));
-  // 26-2가 끝난 뒤에는 진행 중, 검토 대기, 제출 여부 표시처럼 진행 반기에서만 보이는 경우가 없다.
+  // 26-2가 끝난 뒤에는 진행 중, 승인 대기, 제출 여부 표시처럼 진행 반기에서만 보이는 경우가 없다.
   const ended = titlesOf('27-1-start', '2027-01-04');
   for (const title of [
     notSubmitted,
     running,
     '26-2, 스터디: 모두 승인 전',
-    '26-2, 스터디: 지각 제출 검토 대기',
+    '26-2, 스터디: 지각 제출 승인 대기',
     '26-2, ADV: 팀장 제출 완료',
   ]) {
     assert.ok(titlesOf('today', '2026-12-31').includes(title), title);
@@ -129,7 +129,7 @@ test('그룹이 없는 스터디 바로가기는 총 점수 집계를 전체 보
 });
 
 test('스터디 바로가기는 반기, 기간, 그룹, 회차를 화면이 읽는 저장값으로 맞춘다', () => {
-  const item = DEV_CASES.find((row) => row.label === '스터디: 지각 제출 검토 대기');
+  const item = DEV_CASES.find((row) => row.label === '스터디: 지각 제출 승인 대기');
   assert.ok(item);
   assert.deepEqual(devCaseStorage(item), [
     ['boaz_STUDY_cohort', '27', 'local'],
