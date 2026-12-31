@@ -156,3 +156,32 @@ test('날짜가 있는 시나리오에는 그 날짜 뒤의 감사 로그와 끝
     mock.timers.reset();
   }
 });
+
+test('날짜가 있는 시나리오에는 그 날짜 뒤의 스터디 회차, 출결, 제출이 없고 그날까지의 기록은 남는다', async () => {
+  for (const scenario of DEV_SCENARIOS.filter((item) => item.date)) {
+    const date = scenario.date ?? '';
+    const seed = await devDb();
+    const db = await applied(scenario.id);
+    const roundsSql = 'SELECT id FROM study_round WHERE held_on <= ? ORDER BY id';
+    const submissionsSql =
+      "SELECT id FROM attendance_submission WHERE date(submitted_at, '+9 hours') <= ? ORDER BY id";
+    // 날짜 뒤의 것만 사라지므로, 남은 전체가 시드의 그날까지와 같다.
+    assert.deepEqual(
+      queryAll(db, 'SELECT id FROM study_round ORDER BY id'),
+      queryAll(seed, roundsSql, [date]),
+      scenario.id,
+    );
+    assert.deepEqual(
+      queryAll(db, 'SELECT id FROM attendance_submission ORDER BY id'),
+      queryAll(seed, submissionsSql, [date]),
+      scenario.id,
+    );
+    assert.deepEqual(
+      queryAll(db, 'SELECT id FROM submission_item WHERE held_on > ?', [date]),
+      [],
+      scenario.id,
+    );
+    assert.deepEqual(queryAll(db, 'PRAGMA foreign_key_check'), [], scenario.id);
+    mock.timers.reset();
+  }
+});
