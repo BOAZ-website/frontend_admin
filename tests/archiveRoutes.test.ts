@@ -156,7 +156,7 @@ test('rejects create input the backend rejects', async () => {
   expectApiError(
     post('projects', { data: { ...projectData, content_date: '2999-01-01' }, image: IMAGE }),
     400,
-    'FUTURE_DATE_NOT_ALLOWED',
+    'INVALID_INPUT_VALUE',
   );
   expectApiError(
     post('projects', { data: projectData, image: { ...IMAGE, name: 'a.gif' } }),
@@ -189,6 +189,14 @@ test('updates only the values sent, and can replace just the image', async () =>
     () => call('PATCH', `/api/v1/admin/archiving/projects/${PROJECT_ID}`, {}),
     400,
     'INVALID_INPUT_VALUE',
+  );
+  expectApiError(
+    () =>
+      call('PATCH', `/api/v1/admin/archiving/projects/${PROJECT_ID}`, {
+        data: { content_date: '2999-01-01' },
+      }),
+    400,
+    'FUTURE_DATE_NOT_ALLOWED',
   );
 });
 

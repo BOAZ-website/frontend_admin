@@ -242,14 +242,16 @@ test('올릴 때 연결한 회원만 저장되고, 이름이 같아도 연결 �
   assert.equal(queryAll<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM member')[0].n, usersBefore);
 });
 
-test('행사 참가자는 행사 DB만 읽는다(유저 DB와 조인하지 않는다)', async () => {
+test('회원 이름이 바뀌면 행사 명단에는 지금 이름을 보이고, 외부 참석자는 저장된 이름을 보인다', async () => {
   const db = await freshDb();
-  // 유저 DB의 회원 정보가 바뀌어도, 행사 DB에 저장된 참가자 정보로 읽는다.
+  const external = loadEventState(db).attendees.find((a) => a.isExternal)!;
   queryAll(db, "UPDATE member SET name = '바뀐 이름' WHERE id = 71");
-  const member = loadEventState(db).attendees.find((a) => a.id === 'att_ex_cf1');
+  const attendees = loadEventState(db).attendees;
+  const member = attendees.find((a) => a.id === 'att_ex_cf1');
   assert.equal(member?.userId, 71);
-  assert.equal(member?.name, '김서하');
+  assert.equal(member?.name, '바뀐 이름');
   assert.equal(member?.term, 27);
+  assert.equal(attendees.find((a) => a.id === external.id)?.name, external.name);
 });
 
 test('참가자를 앞에 추가하면 순서가 유지되고 상태·비고 수정이 저장된다', async () => {

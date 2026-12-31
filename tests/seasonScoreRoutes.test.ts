@@ -233,8 +233,6 @@ test('#299 스터디 점수 응답은 ATT-72대로 미이수 감점·팀장 가�
         kindGroups.reduce((sum, group) => sum + group.subtotal, 0),
       );
     }
-    // 팀장만 맡고 구성원이 아닌 그룹의 가점은 study_groups에 줄이 없어 STUDY 소계에만 있다.
-    if (row.study_status === 'LEADER_ONLY') continue;
     const study = row.scores.find((score) => score.kind === 'STUDY');
     assert.equal(
       study?.subtotal,

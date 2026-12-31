@@ -1,7 +1,7 @@
 /**
  * 임시 DB를 만드는 SQL 파일(db/)과 읽는 순서. 앱(database.ts, devDatabase.ts)과 테스트(tests/dbSql.ts)가 같은 목록을 쓴다.
  * 뒤 영역이 앞 영역의 표를 가리키고, 시드는 앞 파일이 넣은 행을 읽어 자동 번호와 트리거 결과를 정하므로 순서를 바꾸지 않는다.
- * 행사 DB(event-*.sql)는 유저 DB 테이블과 외래 키, 조인 없이 동작해 마지막에 둔다.
+ * 행사 DB(event-*.sql)는 유저 DB 테이블과 외래 키 없이 만들어 마지막에 둔다.
  */
 export const SCHEMA_FILES = [
   'season-schema.sql',
