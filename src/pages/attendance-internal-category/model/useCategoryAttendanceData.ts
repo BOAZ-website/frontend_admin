@@ -85,7 +85,6 @@ interface CategoryAttendanceData {
   reloadAfterSubmit: () => void;
   /** 읽기에 실패했을 때 이 화면의 데이터만 다시 읽는다(다른 화면 데이터는 건드리지 않음). */
   retry: () => void;
-  removeMember: (teamId: string, memberId: string) => Promise<void>;
   /** 팀 삭제. 성공하면 true, 실패하면 사유를 알리고 false. */
   removeTeam: (teamId: string) => Promise<boolean>;
   saveAdvSettings: (
@@ -333,14 +332,6 @@ export function useCategoryAttendanceData(
     changeAttendance,
     reloadAfterSubmit: reload,
     retry,
-    removeMember: async (teamId, memberId) => {
-      // 스터디 구성원은 스터디 설정 창에서 ATT-30으로 뺀다. 여기로 오면 화면이 잘못 부른 것이다.
-      if (group === 'STUDY') {
-        console.error('스터디 구성원은 이 함수로 빼지 않습니다.');
-        return;
-      }
-      await removeTeamMember(group, teamId, memberId).then(reload).catch(alertApiError);
-    },
     removeTeam: (teamId) =>
       (group === 'STUDY'
         ? deleteGroup(teamId, source.groupVersions[teamId])
