@@ -21,7 +21,7 @@ let databasePromise: Promise<Database> | null = null;
  * 앱 전체가 공유하는 임시 DB. 처음 호출될 때 만든다.
  * 스키마와 시드는 영역별 파일(db/<영역>-schema.sql, db/<영역>-seed.sql)로 나뉘어 있고 sqlFiles.ts의 순서로 읽는다.
  * 유저 DB와 행사 DB(event-schema.sql + event-seed.sql)를 따로 정의하고,
- * 임시 구현에서는 한 SQLite에 함께 올린다. 행사 DB 쪽은 유저 DB 테이블과 외래 키·조인 없이 동작한다.
+ * 임시 구현에서는 한 SQLite에 함께 올린다. 행사 DB 쪽은 유저 DB 테이블과 외래 키 없이 만들고, 조인은 참가자의 지금 회원 이름을 읽을 때만 한다.
  *
  * 개발 모드(IS_DEV_ACCOUNTS_ENABLED, src/shared/config/devAccounts.ts)에서는 devDatabase.ts가 연다.
  * - 브라우저에 저장본이 있으면 그 상태로 열어 새로고침해도 진행 상태가 남는다(devSnapshot.ts).
