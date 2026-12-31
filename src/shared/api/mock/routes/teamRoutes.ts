@@ -187,6 +187,11 @@ function teamListRoute(group: TeamApiGroup): MockRoute {
   };
 }
 
+/** 팀을 바꿨으면 version을 올린다. 그룹 API의 삭제(ATT-28)가 이 값으로 동시 수정을 막는다. */
+function bumpTeamVersion(db: Database, teamId: string): void {
+  execute(db, 'UPDATE teams SET version = version + 1 WHERE id = ?', [teamId]);
+}
+
 function teamRoutesFor(group: TeamApiGroup): MockRoute[] {
   const base = TEAM_PATHS[group];
   const label = GROUP_LABELS[group];
@@ -238,7 +243,8 @@ function teamRoutesFor(group: TeamApiGroup): MockRoute[] {
         execute(
           db,
           `UPDATE teams SET team_name = COALESCE(?, team_name), study_name = COALESCE(?, study_name),
-                            schedule = COALESCE(?, schedule), description = COALESCE(?, description)
+                            schedule = COALESCE(?, schedule), description = COALESCE(?, description),
+                            version = version + 1
             WHERE id = ?`,
           [
             teamName ?? null,
@@ -275,6 +281,7 @@ function teamRoutesFor(group: TeamApiGroup): MockRoute[] {
         if (addedMemberIds.length === 0) {
           throw new ApiError(409, 'ALREADY_MEMBER', '이미 팀에 소속된 회원입니다.');
         }
+        bumpTeamVersion(db, params.teamId);
         return { addedMemberIds, members: listMembers(db, params.teamId) };
       },
     },
@@ -292,6 +299,7 @@ function teamRoutesFor(group: TeamApiGroup): MockRoute[] {
         }
         execute(db, 'DELETE FROM team_members WHERE team_id = ? AND id = ?', [team.id, member.id]);
         if (isLeader) cleanupHostAccounts(db, [member.userId]);
+        bumpTeamVersion(db, team.id);
         return { members: listMembers(db, team.id) };
       },
     },

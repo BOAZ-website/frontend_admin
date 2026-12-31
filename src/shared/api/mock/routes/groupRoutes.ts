@@ -473,11 +473,12 @@ function createAdvTeamGroup(db: Database, seasonId: number, input: Body): string
       'DUPLICATE_GROUP_MEMBERSHIP',
       `${conflicted.display_name} 회원은 이미 같은 종류의 다른 그룹에 속해 있습니다.`,
     );
+  // shortcut: 임시 DB의 ADV 팀은 이름 칸이 둘이라 모두 본다. 한 칸으로 합치면 team_name만 본다.
   if (
     queryAll(
       db,
       `SELECT 1 FROM teams
-        WHERE group_type = 'ADV' AND semester_cohort = ? AND track = ? AND team_name = ?`,
+        WHERE group_type = 'ADV' AND semester_cohort = ? AND track = ? AND ? IN (team_name, study_name)`,
       [seasonId, track, name],
     ).length > 0
   )

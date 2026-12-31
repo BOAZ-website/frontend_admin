@@ -823,6 +823,7 @@ function freeAdvEnrollments({ db }: Awaited<ReturnType<typeof setup>>, n: number
     `SELECT e.id FROM member_enrollment e JOIN member u ON u.id = e.member_id
       WHERE e.activity_season_id = ? AND e.season_role = 'ADV' AND e.deleted_at IS NULL
         AND e.parallel_track IS NULL AND u.status = 'ACTIVE' AND u.deleted_at IS NULL
+        AND e.member_id NOT IN (SELECT member_id FROM admin)
         AND e.member_id NOT IN (SELECT tm.user_id FROM team_members tm JOIN teams t ON t.id = tm.team_id
                                  WHERE t.group_type = 'ADV' AND t.semester_cohort = ?)
       ORDER BY e.id LIMIT ?`,
@@ -892,6 +893,9 @@ test('ATT-26: ADV 팀 생성의 충돌을 거절한다', async () => {
     'DUPLICATE_GROUP_MEMBERSHIP',
   );
   expectApiError(() => createAdvTeam(context, [second]), 409, 'DUPLICATE_GROUP_NAME');
+  // 화면에 보이는 이름(study_name)만 같아도 막는다.
+  execute(context.db, "UPDATE teams SET team_name = '분석 9팀' WHERE study_name = '시험 프로젝트'");
+  expectApiError(() => createAdvTeam(context, [second]), 409, 'DUPLICATE_GROUP_NAME');
   assert.equal(createAdvTeam(context, [second], { track: 'ENGINEERING' }).name, '시험 프로젝트');
   execute(
     context.db,
@@ -940,7 +944,47 @@ test('ATT-28: ADV 팀 삭제의 거절과 성공', async () => {
   setStatus('present');
   expectApiError(() => call('DELETE', path, { version: 0 }), 409, 'GROUP_IN_USE');
   setStatus('unmarked');
+  execute(
+    db,
+    `INSERT INTO admin (member_id, username, password, role, team_name, created_at, updated_at)
+     VALUES (?, 'host_adv_test', 'test', 'HOST', '그룹리더', '2026-08-01', '2026-08-01')`,
+    [team.leader?.member_id ?? null],
+  );
   call('DELETE', path, { version: 0 });
+  assert.equal(queryAll(db, "SELECT 1 FROM admin WHERE username = 'host_adv_test'").length, 0);
   expectApiError(() => call('GET', path), 404, 'GROUP_NOT_FOUND');
   assert.equal(loadSessions(db, String(team.id)).length, 0);
+});
+
+test('ATT-28: 옛 팀 경로로 ADV 팀을 바꾼 뒤 예전 version으로 지우면 409다', async () => {
+  const context = await setup();
+  const { call } = context;
+  const team = createAdvTeam(context, freeAdvEnrollments(context, 2));
+  const teamPath = `/api/v1/adv-teams/${team.id}`;
+  const detail = () =>
+    call('GET', teamPath) as {
+      team: { version: number };
+      members: { id: string; userId: number }[];
+    };
+  const member = detail().members.find((item) => item.userId !== team.leader?.member_id);
+  const writes = [
+    () => call('PATCH', teamPath, { studyName: '바꾼 프로젝트' }),
+    () => call('DELETE', `${teamPath}/members/${member?.id}`),
+    () => call('POST', `${teamPath}/members`, { userId: member?.userId }),
+  ];
+  writes.forEach((write) => {
+    const { version } = detail().team;
+    write();
+    expectApiError(
+      () => call('DELETE', `${BASE}/groups/${team.id}`, { version }),
+      409,
+      'OPTIMISTIC_LOCK_CONFLICT',
+    );
+  });
+  // 화면은 저장한 뒤 목록을 다시 읽어 그 version으로 지운다.
+  const list = call('GET', '/api/v1/adv-teams?semester=all&include=sessions') as {
+    teams: { id: string; version: number }[];
+  };
+  const listed = list.teams.find((item) => item.id === String(team.id));
+  call('DELETE', `${BASE}/groups/${team.id}`, { version: listed?.version });
 });
