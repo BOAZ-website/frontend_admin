@@ -1677,7 +1677,7 @@ export function InternalCategoryAttendancePage({
   const isWeekSubmittedInDb = (teamId: string, weekNum: number) =>
     Boolean(attendance?.[sessionKey(`w${weekNum}`, 'study', teamId)]?.submitted);
 
-  // BASE 단일 팀 표: 지난(CLOSED) 주차가 아니면(진행 중·아직 오지 않은 주차 모두) 이 탭에서 버튼으로 상태·비고를 입력한다.
+  // BASE 단일 팀 표: 지난(CLOSED) 주차가 아니면(진행 중·아직 오지 않은 주차 모두) 이 탭에서 버튼으로 상태를 입력한다.
   // 지난 주차는 값만 보이고, 수정 버튼(weekEditButton)을 누르면 상태를 고친다.
   // weekNum이 없으면 지금 선택한 주차를 본다.
   // ADV: 3주차까지 진행 중인 주차만 이 탭에서 입력하고, 제출하면 수정 모드가 아닌 동안 잠긴다.
@@ -1968,7 +1968,7 @@ export function InternalCategoryAttendancePage({
     memberScores,
   ]);
 
-  /** 이 화면에서 바꾼 상태·비고를 공용 저장소(DB)에 저장한다. rawId는 멤버ID 또는 "멤버ID:멘멘"/"멤버ID:친바". */
+  /** 이 화면에서 바꾼 상태를 공용 저장소(DB)에 저장한다. rawId는 멤버ID 또는 "멤버ID:멘멘"/"멤버ID:친바". */
   function reportStudyChange(
     rawId: string,
     weekNum: number,
@@ -2037,12 +2037,10 @@ export function InternalCategoryAttendancePage({
       );
       return;
     }
-    // 비고는 유형(멘멘/친바)과 관계없이 팀원 ID 하나에 저장한다.
-    const isMemoOnly = change.memo !== undefined && change.status === undefined;
     onStudyAttendanceChange?.({
       teamId: team.id,
       weekNum,
-      memberKey: isMemoOnly ? memberId : rawId,
+      memberKey: rawId,
       ...change,
     });
   }
@@ -2281,11 +2279,6 @@ export function InternalCategoryAttendancePage({
       title: '출결 정정',
       description: `${row.name}${type} ${week.label}를 ${STUDY_STATUS_LABEL[to] ?? ATTEND_STATUS_LABEL[to]}으로 바꿉니다`,
     });
-  }
-
-  function handleMemoChange(attendeeId: string, memo: string, targetWeekNum?: number) {
-    const targetWeek = targetWeekNum || (selectedWeek === 0 ? latestWeekNum : selectedWeek);
-    reportStudyChange(attendeeId, targetWeek, { memo });
   }
 
   const { defaultModalCols, previewRows, defaultExportFilename } = useMemo(() => {
@@ -3059,35 +3052,20 @@ export function InternalCategoryAttendancePage({
           </div>
         </td>
       ),
-    memo: (att) =>
-      category !== 'ADV' && isBaseWeekSelectable(att.weekNum, att.teamId) ? (
-        <td className="relative px-3 py-2 text-center">
-          <div className="h-8 flex items-center justify-center">
-            <input
-              type="text"
-              value={att.memo || ''}
-              onChange={(e) =>
-                handleMemoChange(att.originalId || att.id, e.target.value, att.weekNum)
-              }
-              placeholder="—"
-              className="w-full h-8 text-center px-3 text-xs font-sans text-slate-700 placeholder:text-slate-500 placeholder:font-mono rounded-sm bg-white border border-slate-200 hover:border-slate-300 outline-none transition-all shadow-2xs"
-            />
-          </div>
-        </td>
-      ) : (
-        <td className={`relative px-3 py-4 text-center font-normal ${TEXT_BODY} text-sm font-sans`}>
-          <div className="h-5 flex items-center justify-center">
-            {att.memo ? (
-              // 줄어들 수 있어야(min-w-0) 긴 비고의 끝이 흐려진다.
-              <span className="min-w-0">
-                <FadeOverflowText text={att.memo} />
-              </span>
-            ) : (
-              <span className="text-slate-500 font-mono">-</span>
-            )}
-          </div>
-        </td>
-      ),
+    memo: (att) => (
+      <td className={`relative px-3 py-4 text-center font-normal ${TEXT_BODY} text-sm font-sans`}>
+        <div className="h-5 flex items-center justify-center">
+          {att.memo ? (
+            // 줄어들 수 있어야(min-w-0) 긴 비고의 끝이 흐려진다.
+            <span className="min-w-0">
+              <FadeOverflowText text={att.memo} />
+            </span>
+          ) : (
+            <span className="text-slate-500 font-mono">-</span>
+          )}
+        </div>
+      </td>
+    ),
     concurrent: (att) => concurrentCell(concurrentMemberIds.has(att.originalId ?? att.id)),
   };
   /** 이 주차 출결 전체 수정 버튼. 표가 가로로 넘쳐도 늘 보이게 명단 제목 줄 오른쪽 끝에 둔다. */
