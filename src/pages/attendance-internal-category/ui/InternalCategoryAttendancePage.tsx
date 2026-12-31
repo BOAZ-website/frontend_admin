@@ -1821,7 +1821,7 @@ export function InternalCategoryAttendancePage({
     );
     if (category === 'STUDY' || hasResized) return sum;
     if (isMatrixMode) return Math.max(sum, 850);
-    // 제출해 잠긴 주차도 고칠 때와 같은 폭을 잡아, 수정을 눌러도 표 폭이 그대로다.
+    // 직접 고르는 주차는 제출해 잠겨도 고칠 때 폭을 잡는다. ADV의 지난 주차와 4주차부터는 수정을 누르면 넓어진다.
     const isWeekEditable =
       category === 'SESSION'
         ? weekStatusOf(weeks, selectedWeek) !== 'CLOSED'

@@ -33,7 +33,6 @@ export function EditToggleButton({
         type="button"
         onClick={onClick}
         disabled={isBlocked}
-        aria-pressed={isEditing}
         aria-label={isBlocked ? `${label} (${blockedReason})` : label}
         className={`inline-flex size-8 items-center justify-center rounded-sm transition-colors ${
           isBlocked
