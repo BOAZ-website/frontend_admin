@@ -189,6 +189,35 @@ test('ATT-29: 구성원을 더하면 version이 오르고, 이미 구성원이�
   );
 });
 
+test('ATT-29: 승인 대기 제출이 있는 그룹에는 구성원을 더할 수 없고, 승인된 뒤에는 더할 수 있다', async () => {
+  const { db, createStudy, data, call, freeEnrollments } = await setup();
+  const study = createStudy();
+  const used = new Set(study.members.map((m) => m.enrollment_id));
+  const extra = freeEnrollments(10).find((id) => !used.has(id)) as number;
+  const add = `${BASE}/groups/${study.id}/memberships`;
+  const setSubmission = (status: string) => {
+    execute(db, 'DELETE FROM attendance_submission WHERE group_id = ?', [study.id]);
+    execute(
+      db,
+      `INSERT INTO attendance_submission (group_id, week_id, round_no, status, submitted_by, submitted_at)
+       SELECT ?, id, 1, ?, 1, '2026-07-10T00:00:00Z' FROM season_week WHERE activity_season_id = ? LIMIT 1`,
+      [study.id, status, SEASON],
+    );
+  };
+  setSubmission('PENDING');
+  // version이 다르면 승인 대기 제출보다 먼저 거부한다.
+  for (const [version, code] of [
+    [1, 'OPTIMISTIC_LOCK_CONFLICT'],
+    [0, 'GROUP_HAS_PENDING_SUBMISSIONS'],
+  ] as const)
+    expectApiError(() => call('POST', add, { enrollment_id: extra, version }), 409, code);
+  setSubmission('CONFIRMED');
+  assert.equal(
+    data<{ member_count: number }>('POST', add, { enrollment_id: extra, version: 0 }).member_count,
+    study.members.length + 1,
+  );
+});
+
 /** 어느 반기 명단에도 없던 회원을 그 활동 상태로 이번 반기 명단에 넣고(ATT-19) 등록 id를 돌려준다. */
 function enrollWithStatus({ db, call }: Awaited<ReturnType<typeof setup>>, status: string): number {
   const [{ id: memberId }] = queryAll<{ id: number }>(

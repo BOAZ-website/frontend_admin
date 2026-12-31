@@ -10,6 +10,16 @@ import { createDatabase, execute, queryAll } from '../src/shared/db/createDataba
 import { devSeedSql, schemaSql, seedSql } from './dbSql';
 import { setStudyLeader } from './groupApi';
 
+const codeOf = (call: () => unknown) => {
+  try {
+    call();
+  } catch (error) {
+    if (error instanceof ApiError) return `${error.status} ${error.code}`;
+    throw error;
+  }
+  return 'ok';
+};
+
 test('ATT-48/49/50 읽기와 직접 입력은 동일한 회차·출석부를 사용한다', async () => {
   const db = createDatabase(await initSqlJs(), schemaSql, seedSql);
   const dispatch = createRouter(MOCK_ROUTES).dispatch;
@@ -376,19 +386,48 @@ test('ATT-67/70/71/44–46 HOST 제출은 승인 전까지 공식 출결을 만�
   assert.deepEqual(scoresOfGroup(), scoresBeforeCorrection);
 
   dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
-  const approve = (reason?: string) =>
+  const approve = (reason?: string, overwrite = true) =>
     dispatch(db, 'PATCH', `${base}/submissions/${submissionId}/approve`, {
       version: 3,
-      overwrite: true,
+      overwrite,
       reason,
-    }) as { data: { status: string } };
+    }) as {
+      data: { status: string; applied_record_count: number; overwritten_record_count: number };
+    };
   for (const reason of [undefined, '짧음'])
     assert.throws(
       () => approve(reason),
       (error) => error instanceof ApiError && error.code === 'INVALID_INPUT_VALUE',
     );
   assert.equal(recordOf().status, 'ABSENT_STUDY');
-  assert.equal(approve('사진으로 출석 확인함').data.status, 'CONFIRMED');
+  // 상태가 다른 직접 입력 기록이 있으면 overwrite 없이 409다(ATT-46).
+  assert.equal(
+    codeOf(() => approve('사진으로 출석 확인함', false)),
+    '409 SESSION_HAS_DIRECT_RECORDS',
+  );
+  // 상태가 같은 직접 입력 기록만 있으면 overwrite 없이 승인되고, 그 기록은 그대로 남는다.
+  const kept = pending.data.members[1].enrollment_id;
+  const sourceOf = (enrollmentId: number, source?: string) => {
+    if (source)
+      execute(db, 'UPDATE attendance_record SET source=? WHERE session_id=? AND enrollment_id=?', [
+        source,
+        recordOf().session_id,
+        enrollmentId,
+      ]);
+    return queryAll<{ status: string; source: string; version: number }>(
+      db,
+      'SELECT status,source,version FROM attendance_record WHERE session_id=? AND enrollment_id=?',
+      [recordOf().session_id, enrollmentId],
+    )[0];
+  };
+  sourceOf(target, 'SUBMISSION');
+  const keptBefore = sourceOf(kept, 'DIRECT');
+  const approval = approve('사진으로 출석 확인함', false).data;
+  assert.deepEqual(
+    [approval.status, approval.applied_record_count, approval.overwritten_record_count],
+    ['CONFIRMED', pending.data.members.length - 1, 0],
+  );
+  assert.deepEqual(sourceOf(kept), keptBefore);
   assert.equal(recordOf().status, 'PRESENT');
   // 사유는 상태가 바뀐 기록의 이력에만 남는다.
   const reasons = queryAll<{ enrollment_id: number; reason: string | null }>(
@@ -401,6 +440,25 @@ test('ATT-67/70/71/44–46 HOST 제출은 승인 전까지 공식 출결을 만�
     reasons.map((row) => row.reason).sort(),
     [...pending.data.members.slice(1).map(() => null), '사진으로 출석 확인함'].sort(),
   );
+
+  // 같은 제출을 승인 전으로 되돌려, 상태가 다른 직접 입력 기록을 덮어쓰는 승인을 확인한다(ATT-46).
+  execute(db, "UPDATE attendance_submission SET status='PENDING',version=3 WHERE id=?", [
+    submissionId,
+  ]);
+  execute(db, "UPDATE attendance_record SET status='ABSENT_STUDY' WHERE id=?", [recordOf().id]);
+  sourceOf(target, 'DIRECT');
+  const overwriteApproval = approve('사진으로 출석 확인함').data;
+  assert.deepEqual(
+    [
+      overwriteApproval.status,
+      overwriteApproval.applied_record_count,
+      overwriteApproval.overwritten_record_count,
+    ],
+    ['CONFIRMED', pending.data.members.length - 1, 1],
+  );
+  const { status, source } = sourceOf(target);
+  assert.deepEqual([status, source], ['PRESENT', 'SUBMISSION']);
+  assert.deepEqual(sourceOf(kept), keptBefore);
 });
 
 test('직접 입력한 스터디 출석은 예전 팀별 점수 API(study-scores)에도 반영된다', async () => {
@@ -1196,15 +1254,6 @@ test('ATT-71 제출 오류는 명세의 에러 코드로 구분하고, 숫자가
   }));
   const data = { version: null, held_on: week.start_date, items };
   const photo = { type: 'image/png', size: 1, dataUrl: 'data:image/png;base64,AA==' };
-  const codeOf = (call: () => unknown) => {
-    try {
-      call();
-    } catch (error) {
-      if (error instanceof ApiError) return `${error.status} ${error.code}`;
-      throw error;
-    }
-    return 'ok';
-  };
   const submit = (body: unknown) => codeOf(() => dispatch(db, 'PUT', uri, body));
   assert.equal(submit({ photo }), '400 MISSING_PARAMETER');
   assert.equal(
@@ -1309,17 +1358,24 @@ test('ATT-50/71/46 정정 흐름: 거부된 진행일 변경은 남지 않고, �
       'SELECT held_on FROM study_round WHERE group_id=? AND round_no=?',
       [group.id, round.round_no],
     )[0].held_on;
-  const codeOf = (call: () => unknown) => {
-    try {
-      call();
-    } catch (error) {
-      if (error instanceof ApiError) return `${error.status} ${error.code}`;
-      throw error;
-    }
-    return 'ok';
-  };
   submit(firstDay, 'ABSENT_STUDY', photo);
-  approve();
+  // 제출 주차가 끝난 뒤 낸 제출은 바뀌는 기록이 없어도 사유가 있어야 승인된다(ATT-46).
+  assert.equal(
+    codeOf(() => approve()),
+    '400 INVALID_INPUT_VALUE',
+  );
+  assert.equal(saved().status, 'PENDING');
+  approve('보강 일정 사전 연락 확인');
+  assert.deepEqual(
+    queryAll<{ reason: string | null }>(
+      db,
+      `SELECT DISTINCT h.reason FROM attendance_record_history h
+       JOIN attendance_session s ON s.id=h.session_id JOIN study_round sr ON sr.id=s.study_round_id
+       WHERE sr.group_id=? AND sr.round_no=?`,
+      [group.id, round.round_no],
+    ),
+    [{ reason: '보강 일정 사전 연락 확인' }],
+  );
   assert.equal(heldOn(), firstDay);
 
   // 진행일 변경과 결석→출석을 함께 보내면 요청 전체가 거부되고 진행일도 그대로다.

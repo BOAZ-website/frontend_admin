@@ -57,7 +57,7 @@ export async function approveStudySubmission(
   submissionId: number,
   version: number,
   overwrite: boolean,
-  /** 승인으로 기존 기록의 상태가 바뀔 때만 보내는 정정 사유(ATT-46). */
+  /** 늦게 낸 제출이거나 승인으로 기존 기록의 상태가 바뀔 때 보내는 사유(ATT-46). */
   reason?: string,
 ): Promise<void> {
   await api.patch(`${basePath}/${submissionId}/approve`, { version, overwrite, reason });

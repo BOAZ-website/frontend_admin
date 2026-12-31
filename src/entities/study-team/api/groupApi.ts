@@ -53,7 +53,7 @@ export async function deleteGroup(groupId: string, version: number): Promise<voi
   await api.delete(groupPath(groupId), { version });
 }
 
-/** ATT-29 구성원 추가. */
+/** ATT-29 구성원 추가. 그룹에 승인 대기 제출이 있으면 409 GROUP_HAS_PENDING_SUBMISSIONS. */
 export async function addGroupMember(
   groupId: string,
   enrollmentId: number,
