@@ -7,8 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { changeAdminPassword, fetchMyAccount } from '@/entities/admin-account/api/adminAccountApi';
 import type { MyAccount } from '@/entities/admin-account/model/types';
 import { fetchGroupLeaderAccounts, issueHostAccount } from '@/entities/host-account/api/hostApi';
-import type { HostIssueRequest } from '@/entities/host-account/model/dto';
-import type { GroupLeaderAccount } from '@/entities/host-account/model/types';
+import type { GroupLeaderAccount, HostIssueInput } from '@/entities/host-account/model/types';
 import { fetchEnrollments, fetchSeasonIdOfTerm } from '@/entities/cohort/api/seasonApi';
 import type { RosterEntryDto } from '@/entities/cohort/model/dto';
 import { fetchTeams } from '@/entities/study-team/api/teamApi';
@@ -17,12 +16,15 @@ import type { TeamListItemDto } from '@/entities/study-team/model/dto';
 import type { RosterStudy, StudyTeamInfo } from '@/entities/study-team/model/types';
 import { fetchUsers } from '@/entities/user/api/usersApi';
 import type { UserProfile } from '@/entities/user/model/types';
+import { ApiError } from '@/shared/api/apiError';
 
 interface HostsPageSource {
   /** 로그인한 계정. 비밀번호 재설정 버튼을 권한으로 막는 데 쓴다. 읽지 못하면 null(서버가 판정). */
   me: MyAccount | null;
   leaders: GroupLeaderAccount[];
   advTeams: TeamListItemDto[];
+  /** 현재 반기의 BASE 기수. 명단을 다시 읽을 때 쓴다. */
+  baseTerm: number | null;
   /** 현재 반기 명단(ATT-18). 스터디 이름과 유형, 스터디장 이름을 여기서 읽는다. */
   roster: RosterEntryDto[];
   /** 명단만 읽지 못했으면 그 오류. 명단이 필요 없는 ADV 쪽은 그대로 보인다. */
@@ -45,7 +47,7 @@ export interface HostsPageData {
   rosterError: unknown;
   users: UserProfile[];
   /** 계정이 없는 팀장에게 HOST 계정을 발급한다. */
-  issueAccount: (request: HostIssueRequest) => Promise<void>;
+  issueAccount: (input: HostIssueInput) => Promise<void>;
   /** 계정 비밀번호를 운영지원팀이 정한 값으로 초기화한다. */
   resetPassword: (accountId: number, password: string) => Promise<void>;
 }
@@ -54,10 +56,14 @@ const EMPTY_SOURCE: HostsPageSource = {
   me: null,
   leaders: [],
   advTeams: [],
+  baseTerm: null,
   roster: [],
   rosterError: null,
   users: [],
 };
+
+const fetchRoster = (baseTerm: number): Promise<RosterEntryDto[]> =>
+  fetchSeasonIdOfTerm(baseTerm).then(fetchEnrollments);
 
 /** @param onChanged 발급·초기화가 끝난 뒤 다른 화면 데이터도 다시 읽게 할 때 쓴다. */
 export function useHostsPageData(onChanged?: () => void): HostsPageData {
@@ -79,21 +85,20 @@ export function useHostsPageData(onChanged?: () => void): HostsPageData {
       // 팀 목록 응답의 반기(현재 반기)로 그 반기 명단을 읽는다.
       fetchTeams('ADV').then(async ({ semester, teams }) => ({
         teams,
-        ...(await fetchSeasonIdOfTerm(semester.cohort)
-          .then(fetchEnrollments)
-          .then(
-            (roster) => ({ roster, rosterError: null }),
-            (rosterError: unknown) => ({ roster: [], rosterError }),
-          )),
+        baseTerm: semester.cohort,
+        ...(await fetchRoster(semester.cohort).then(
+          (roster) => ({ roster, rosterError: null }),
+          (rosterError: unknown) => ({ roster: [], rosterError }),
+        )),
       })),
       fetchUsers(),
       // 내 권한은 버튼을 미리 막는 데만 쓴다. 못 읽어도 화면은 열고 재설정 가능 여부는 서버가 판정한다.
       fetchMyAccount().catch(() => null),
     ])
-      .then(([leaders, { teams, roster, rosterError }, users, me]) => {
+      .then(([leaders, { teams, baseTerm, roster, rosterError }, users, me]) => {
         if (!isCancelled) {
           setState({
-            source: { me, leaders, advTeams: teams, roster, rosterError, users },
+            source: { me, leaders, advTeams: teams, baseTerm, roster, rosterError, users },
             status: 'ready',
             error: null,
           });
@@ -137,11 +142,27 @@ export function useHostsPageData(onChanged?: () => void): HostsPageData {
   );
 
   const issueAccount = useCallback(
-    async (request: HostIssueRequest) => {
-      await issueHostAccount(request);
+    async ({ teamId, username, password }: HostIssueInput) => {
+      const leader = source.leaders.find((row) => row.teamId === teamId);
+      // 명단을 읽지 못했어도 ADV 팀장에게는 발급할 수 있으므로, 이때만 명단을 다시 읽는다.
+      const roster =
+        source.rosterError && source.baseTerm !== null
+          ? await fetchRoster(source.baseTerm)
+          : source.roster;
+      const enrollmentId = roster.find(
+        ({ userId }) => userId === leader?.leaderUserId,
+      )?.enrollmentId;
+      if (enrollmentId === undefined) {
+        throw new ApiError(
+          404,
+          'HTTP_ERROR',
+          '반기 명단에서 팀장을 찾을 수 없습니다. 반기 관리에서 명단을 확인해 주세요.',
+        );
+      }
+      await issueHostAccount(teamId, { enrollment_id: enrollmentId, username, password });
       reload();
     },
-    [reload],
+    [reload, source],
   );
 
   const resetPassword = useCallback(
