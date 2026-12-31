@@ -96,6 +96,18 @@ test('표: 팀장의 기수 순으로 준다', async () => {
   );
 });
 
+test('표: 팀장이 반기 명단에 없으면 그 팀은 나오지 않는다', async () => {
+  const { db, rowOf } = await setup();
+  assert.ok(rowOf('adv_t2'));
+  execute(
+    db,
+    `UPDATE member_enrollment SET deleted_at = '2026-12-31 00:00:00'
+      WHERE member_id = 81 AND activity_season_id = 27`,
+  );
+
+  assert.equal(rowOf('adv_t2'), undefined);
+});
+
 test('표: group_type이 없거나 잘못된 값이면 400이다', async () => {
   const { call } = await setup();
 
@@ -197,6 +209,18 @@ test('발급: 없는 그룹은 404, 진행 중이 아닌 반기의 그룹은 409
   expectApiError(() => issue('adv_t2', 'host_a2'), 409, 'SEASON_NOT_ACTIVE');
   execute(db, "UPDATE activity_season SET status = 'ARCHIVED' WHERE id = 27");
   expectApiError(() => issue('adv_t2', 'host_a2'), 409, 'SEASON_ARCHIVED');
+});
+
+test('발급: 기간이 끝나 표에 없는 스터디의 팀장에게도 계정이 생긴다', async () => {
+  const { db, rowOf, issue } = await setup();
+  setStudyLeader(db, 5, 81);
+  assert.equal(rowOf('5')?.member_id, 81);
+  execute(db, "UPDATE season_period SET end_date = '2000-01-01'");
+  assert.equal(rowOf('5'), undefined);
+
+  const { status, data } = issue('5', 'host_ended');
+  assert.equal(status, 201);
+  assert.equal(data.member_id, 81);
 });
 
 test('발급: 탈퇴·제명한 팀장은 409다', async () => {

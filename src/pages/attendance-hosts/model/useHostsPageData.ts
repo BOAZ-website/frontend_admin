@@ -16,7 +16,8 @@ import type { TeamListItemDto } from '@/entities/study-team/model/dto';
 import type { RosterStudy, StudyTeamInfo } from '@/entities/study-team/model/types';
 import { fetchUsers } from '@/entities/user/api/usersApi';
 import type { UserProfile } from '@/entities/user/model/types';
-import { ApiError } from '@/shared/api/apiError';
+
+import { leaderEnrollmentIdOf } from './leaderEnrollment';
 
 interface HostsPageSource {
   /** 로그인한 계정. 비밀번호 재설정 버튼을 권한으로 막는 데 쓴다. 읽지 못하면 null(서버가 판정). */
@@ -149,16 +150,7 @@ export function useHostsPageData(onChanged?: () => void): HostsPageData {
         source.rosterError && source.baseTerm !== null
           ? await fetchRoster(source.baseTerm)
           : source.roster;
-      const enrollmentId = roster.find(
-        ({ userId }) => userId === leader?.leaderUserId,
-      )?.enrollmentId;
-      if (enrollmentId === undefined) {
-        throw new ApiError(
-          404,
-          'HTTP_ERROR',
-          '반기 명단에서 팀장을 찾을 수 없습니다. 반기 관리에서 명단을 확인해 주세요.',
-        );
-      }
+      const enrollmentId = leaderEnrollmentIdOf(roster, leader?.leaderUserId);
       await issueHostAccount(teamId, { enrollment_id: enrollmentId, username, password });
       reload();
     },

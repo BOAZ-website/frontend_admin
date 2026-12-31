@@ -70,7 +70,7 @@ async function fetchLeaderGroups(): Promise<(LeaderStudyGroup | LeaderAdvGroup)[
   return responseData(await api.get(groupsPath));
 }
 
-/** 담당 그룹 id(ATT-67). ADV 팀이 먼저다. 맡은 그룹이 없는 계정은 조회 권한도 없어(403) 빈 목록이다. */
+/** 담당 그룹 id(ATT-67). ADV 팀이 먼저다. 맡은 그룹이 없거나 담당 그룹 권한이 회수된 계정은 403이라 빈 목록이다. */
 export async function fetchLeaderGroupIds(): Promise<string[]> {
   try {
     return (await fetchLeaderGroups()).map((group) => String(group.group_id));

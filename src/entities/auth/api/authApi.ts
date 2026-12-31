@@ -40,6 +40,7 @@ async function authenticate(path: string, request?: LoginRequest): Promise<AuthS
     const me = await fetchMyAccount();
     const session = serverSession(access_token, me);
     // 내 계정 응답에는 맡은 그룹이 없다. 진입 화면과 기본 팀에 쓰는 HOST만 따로 읽는다.
+    // 403이 아닌 조회 실패(5xx·시간 초과)는 일부러 로그인·세션 복구 실패로 둔다.
     return session.role === 'HOST'
       ? { ...session, leaderTeamIds: await fetchLeaderGroupIds() }
       : session;

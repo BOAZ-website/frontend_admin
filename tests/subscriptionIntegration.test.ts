@@ -33,6 +33,12 @@ async function modules(mock = false) {
     account: (await server.ssrLoadModule(
       '/src/entities/admin-account/api/adminAccountApi.ts',
     )) as typeof import('../src/entities/admin-account/api/adminAccountApi'),
+    hosts: (await server.ssrLoadModule(
+      '/src/entities/host-account/api/hostApi.ts',
+    )) as typeof import('../src/entities/host-account/api/hostApi'),
+    leaderEnrollment: (await server.ssrLoadModule(
+      '/src/pages/attendance-hosts/model/leaderEnrollment.ts',
+    )) as typeof import('../src/pages/attendance-hosts/model/leaderEnrollment'),
     csv: (await server.ssrLoadModule(
       '/src/pages/recruiting-manage/model/subscriptionCsv.ts',
     )) as typeof import('../src/pages/recruiting-manage/model/subscriptionCsv'),
@@ -356,6 +362,70 @@ test('HOST로 로그인하면 담당 그룹을 읽어 세션에 싣고, 조회 �
   assert.deepEqual(session.leaderTeamIds, ['adv_t1', '5']);
   assert.deepEqual((await loginWith(fail(403))).leaderTeamIds, []);
   await assert.rejects(loginWith(fail(500)), { status: 500 });
+});
+
+test('그룹 계정 표는 두 종류를 따로 읽어 ADV 다음 스터디, 팀 이름순으로 화면 모양을 만든다', async () => {
+  const { hosts } = await modules();
+  const row = (group_id: number | string, group_name: string, group_type: string) => ({
+    group_id,
+    group_name,
+    group_type,
+    member_id: 7,
+    admin_id: null,
+    username: null,
+    role: null,
+  });
+  const calls = capture(({ url }) =>
+    envelope(
+      url.includes('group_type=ADV_TEAM')
+        ? [row('adv_t2', '나팀', 'ADV_TEAM'), row('adv_t1', '가팀', 'ADV_TEAM')]
+        : [
+            row(9, '나조', 'STUDY'),
+            { ...row(5, '가조', 'STUDY'), admin_id: 3, username: 'host_a', role: 'HOST' },
+          ],
+    ),
+  );
+
+  const empty = { leaderUserId: 7, account: null };
+  assert.deepEqual(await hosts.fetchGroupLeaderAccounts(), [
+    { teamId: 'adv_t1', groupType: 'ADV', ...empty },
+    { teamId: 'adv_t2', groupType: 'ADV', ...empty },
+    {
+      teamId: '5',
+      groupType: 'STUDY',
+      leaderUserId: 7,
+      account: { id: 3, username: 'host_a', role: 'HOST' },
+    },
+    { teamId: '9', groupType: 'STUDY', ...empty },
+  ]);
+  assert.ok(calls.every(({ path }) => path === '/api/v1/admin/host-accounts/groups'));
+  assert.equal(calls.length, 2);
+});
+
+test('HOST 계정 발급은 명단에서 찾은 팀장 등록 id를 보내고, 명단에 팀장이 없으면 404 오류를 낸다', async () => {
+  const { hosts, leaderEnrollment } = await modules();
+  const { leaderEnrollmentIdOf } = leaderEnrollment;
+  const roster = [
+    { userId: 6, enrollmentId: 60 },
+    { userId: 7, enrollmentId: 70 },
+  ] as Parameters<typeof leaderEnrollmentIdOf>[0];
+  const calls = capture(() => envelope({ admin_id: 3 }));
+  const request = {
+    enrollment_id: leaderEnrollmentIdOf(roster, 7),
+    username: 'host_a',
+    password: 'pw',
+  };
+
+  await hosts.issueHostAccount('5', request);
+  assert.equal(calls[0].method, 'POST');
+  assert.equal(calls[0].path, '/api/v1/admin/attendance/groups/5/leader/account');
+  assert.deepEqual(JSON.parse(String(calls[0].body)), { ...request, enrollment_id: 70 });
+  for (const missing of [8, undefined]) {
+    assert.throws(() => leaderEnrollmentIdOf(roster, missing), {
+      status: 404,
+      code: 'HTTP_ERROR',
+    });
+  }
 });
 
 test('로그인 응답의 data가 null이거나 access_token이 없으면 INVALID_RESPONSE로 거절한다', async () => {
