@@ -215,7 +215,7 @@ test('발급: 기간이 끝나 표에 없는 스터디의 팀장에게도 계정
   const { db, rowOf, issue } = await setup();
   setStudyLeader(db, 5, 81);
   assert.equal(rowOf('5')?.member_id, 81);
-  execute(db, "UPDATE season_period SET end_date = '2000-01-01'");
+  execute(db, "UPDATE season_period SET start_date = '2000-01-01', end_date = '2000-01-02'");
   assert.equal(rowOf('5'), undefined);
 
   const { status, data } = issue('5', 'host_ended');
