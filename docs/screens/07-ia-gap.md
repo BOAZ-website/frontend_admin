@@ -56,7 +56,7 @@
 | ③ 3.3 ③ 지원서 전체 삭제 | — | 누락 | `스펙 갱신` | **`EVL-DEL` 신설** → [`spec/04`](../spec/04-evaluation.md) §4.4 |
 | ③ 3.2 최종 평가 변경 (`role=SUPER` 전용) | `evaluation-evals` (전 계정 노출) | 확장 | `스펙 갱신` | **판정 기준이 `FINAL_DECISION_WRITE`로 변경** → [`spec/04`](../spec/04-evaluation.md) §4.1 |
 | ② 2.1 출석 현황 | `att-dashboard` (메뉴 없음) | 이동 | `스펙 갱신` | **대시보드 폐기, `ATT-VIEW`·`ATT-SUM`이 대신** → [`spec/05`](../spec/05-attendance.md) §2 |
-| ② 2.2 출석 입력 (HOST 전용) | `att-input-adv` · `att-input-study` | **분할(라벨만)** | `스펙 갱신` | **리더 입력은 `ATT-LDR` 하나로 통합** → [`spec/05`](../spec/05-attendance.md) §4.7 |
+| ② 2.2 출석 입력 (HOST 전용) | `att-input-adv` · `att-input-study` | **분할** | `스펙 갱신` | **리더 입력은 `ATT-LDR` 하나로 통합** → [`spec/05`](../spec/05-attendance.md) §4.7 |
 | ② 2.3 점수 집계 | `att-scores` + `att-rules` | 분할 | `스펙 갱신` | — |
 | ② 2.4 HOST 지정 | `att-hosts` | 이동 | `스펙 갱신` | **`ATT-GROUP`에 흡수** → [`spec/05`](../spec/05-attendance.md) §4.10 |
 | ② 2.5 활동·주차·팀 편성 | — | 누락 | `스펙 갱신` | **`ATT-ROSTER`·`ATT-GROUP`·`SET-RULE` 3화면으로 분해** → [`spec/05`](../spec/05-attendance.md) §4.1 |
@@ -66,7 +66,7 @@
 | — | `system-permissions` · `system-audit` | **추가** | `스펙 갱신` | — |
 | — | `att-internal` (렌더되지 않음) | 추가 | `PoC 범위` | 삭제 대상 |
 
-**② 2.2가 "분할(라벨만)"인 이유**: 메뉴가 두 개로 나뉘어 있으나 구분값이 전달되지 않아 **같은 화면이 열린다.** → [`06-screen-inventory.md`](06-screen-inventory.md) §3
+**② 2.2가 "분할"인 이유**: 의도는 입력 화면 하나인데, 구현은 메뉴 두 개가 서로 다른 화면을 연다. ADV는 주차별 입력(`InputPage.tsx`), 스터디는 회차별 입력(`StudyInputPage.tsx`) → [`06-screen-inventory.md`](06-screen-inventory.md) §3
 
 **② 2.4가 "이동"인 이유**: 의도는 HOST 계정 관리를 ⑥ 회원·권한 관리에 두는 것이었으나 구현은 출결 하위(설정)에 있다. **출결 v2.0이 구현 쪽 배치를 채택했고**, 독립 화면 대신 `ATT-GROUP`에 흡수했다 → [`spec/05`](../spec/05-attendance.md) §4.10
 
