@@ -187,6 +187,113 @@ test('ATT-29: 구성원을 더하면 version이 오르고, 이미 구성원이�
   );
 });
 
+/** 어느 반기 명단에도 없던 회원을 그 활동 상태로 이번 반기 명단에 넣고(ATT-19) 등록 id를 돌려준다. */
+function enrollWithStatus({ db, call }: Awaited<ReturnType<typeof setup>>, status: string): number {
+  const [{ id: memberId }] = queryAll<{ id: number }>(
+    db,
+    `SELECT id FROM member WHERE status = 'COMPLETED' AND deleted_at IS NULL
+        AND id NOT IN (SELECT member_id FROM member_enrollment) LIMIT 1`,
+  );
+  call('POST', `${BASE}/seasons/${SEASON}/enrollments`, {
+    enrollments: [{ member_id: memberId, season_role: 'COMPLETED' }],
+  });
+  execute(db, 'UPDATE member SET status = ? WHERE id = ?', [status, memberId]);
+  return queryAll<{ id: number }>(
+    db,
+    'SELECT id FROM member_enrollment WHERE member_id = ? AND activity_season_id = ?',
+    [memberId, SEASON],
+  )[0].id;
+}
+
+test('ATT-26: 수료 회원을 일반 스터디의 구성원과 그룹장으로 넣어 만들 수 있다', async () => {
+  const context = await setup();
+  const alumni = enrollWithStatus(context, 'COMPLETED');
+  const [active] = context.freeEnrollments(1);
+
+  const asMember = context.createStudy({
+    leader_enrollment_id: active,
+    member_enrollment_ids: [active, alumni],
+  });
+  const asLeader = context.createStudy({
+    name: '수료 회원이 여는 스터디',
+    season_period_id: SEMESTER,
+    planned_sessions: 10,
+    leader_enrollment_id: alumni,
+    member_enrollment_ids: [active, alumni],
+  });
+
+  assert.ok(asMember.members.some((m) => m.enrollment_id === alumni));
+  assert.equal(
+    asLeader.members.find((m) => m.enrollment_id === alumni)?.member_id,
+    asLeader.leader?.member_id,
+  );
+});
+
+test('ATT-29·31: 만들어진 일반 스터디에 수료 회원을 더하고 그룹장으로 바꿀 수 있다', async () => {
+  const context = await setup();
+  const alumni = enrollWithStatus(context, 'COMPLETED');
+  const study = context.createStudy();
+
+  const added = context.data<{ members: Member[]; version: number }>(
+    'POST',
+    `${BASE}/groups/${study.id}/memberships`,
+    { enrollment_id: alumni, version: study.version },
+  );
+  const changed = context.data<{ leader: { enrollment_id: number } }>(
+    'PUT',
+    `${BASE}/groups/${study.id}/leader`,
+    { enrollment_id: alumni, version: added.version },
+  );
+
+  assert.ok(added.members.some((m) => m.enrollment_id === alumni));
+  assert.equal(changed.leader.enrollment_id, alumni);
+});
+
+test('ATT-26·29: 멘멘 스터디에는 수료 회원을, 일반 스터디에는 탈퇴 회원을 넣을 수 없다', async () => {
+  const context = await setup();
+  const { call, createStudy, freeEnrollments } = context;
+  const alumni = enrollWithStatus(context, 'COMPLETED');
+  const withdrawn = enrollWithStatus(context, 'WITHDRAWN');
+  const [first, second] = freeEnrollments(2);
+  const menmen = { study_kind: 'MENMEN', track: 'ANALYSIS', name: '시험 멘멘' };
+
+  expectApiError(
+    () =>
+      createStudy({
+        ...menmen,
+        leader_enrollment_id: first,
+        member_enrollment_ids: [first, alumni],
+      }),
+    400,
+    'USER_NOT_FOUND',
+  );
+  expectApiError(
+    () => createStudy({ leader_enrollment_id: first, member_enrollment_ids: [first, withdrawn] }),
+    400,
+    'USER_NOT_FOUND',
+  );
+  const menmenStudy = createStudy({
+    ...menmen,
+    leader_enrollment_id: first,
+    member_enrollment_ids: [first, second],
+  });
+  const generalStudy = createStudy();
+  for (const [study, enrollmentId] of [
+    [menmenStudy, alumni],
+    [generalStudy, withdrawn],
+  ] as const) {
+    expectApiError(
+      () =>
+        call('POST', `${BASE}/groups/${study.id}/memberships`, {
+          enrollment_id: enrollmentId,
+          version: study.version,
+        }),
+      400,
+      'USER_NOT_FOUND',
+    );
+  }
+});
+
 test('ATT-30: 검토 대기 제출에 들어간 구성원은 해제를 막는다', async () => {
   const { db, createStudy, data, call } = await setup();
   const study = createStudy();
