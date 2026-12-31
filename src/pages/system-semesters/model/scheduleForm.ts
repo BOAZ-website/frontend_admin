@@ -297,8 +297,32 @@ export function scheduleFieldErrors(
       errors[value] = '방학이나 학기 주 안의 날짜를 고르세요';
     }
   }
+  // ADV는 칸이 따로 없다(START_INPUTS). 서버에 BASE와 다르게 저장된 ADV 날짜만 틀렸으면 BASE/ADV 칸에 보인다.
+  if (errors.ADV) {
+    errors.BASE ??= 'ADV 시작일이 BASE와 다르게 저장돼 있습니다. 날짜를 다시 고르세요';
+    delete errors.ADV;
+  }
   return errors;
 }
+
+/** 저장된 휴강 주(월요일 날짜)에서 고른 휴강 주로 바꿀 때 달라지는 주만. 값은 휴강으로 할지다. */
+export const voidChangesOf = (
+  saved: readonly string[],
+  picked: readonly string[],
+): ReadonlyMap<string, boolean> =>
+  new Map(
+    [...new Set([...saved, ...picked])]
+      .filter((date) => saved.includes(date) !== picked.includes(date))
+      .map((date) => [date, picked.includes(date)]),
+  );
+
+/** draft에서 saved와 값이 다른 칸만 남긴다. shortcut: JSON 문자열로 비교한다(칸 값은 글자·숫자·배열·단순 객체). */
+export const changedFieldsOf = <T extends object>(saved: T, draft: T): Partial<T> =>
+  Object.fromEntries(
+    Object.entries(draft).filter(
+      ([key, value]) => JSON.stringify(value) !== JSON.stringify(saved[key as keyof T]),
+    ),
+  ) as Partial<T>;
 
 /** 화면 위에서 아래 순서로 본 칸 이름. 첫 오류 칸을 찾을 때 쓴다. */
 export const SCHEDULE_FIELDS: readonly ScheduleField[] = [

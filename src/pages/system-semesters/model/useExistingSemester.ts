@@ -15,7 +15,13 @@ import type {
   RosterKind,
   SemesterHalf,
 } from '@/entities/cohort/model/dto';
-import type { BaseWeekday, Season, SeasonInfo, SeasonWeek } from '@/entities/cohort/model/season';
+import type {
+  BaseWeekday,
+  Season,
+  SeasonInfo,
+  SeasonPatch,
+  SeasonWeek,
+} from '@/entities/cohort/model/season';
 import type { MemberSummary } from '@/entities/club-member/model/types';
 import { useSeasonRoster } from '@/entities/cohort/model/useSeasonRoster';
 import { useSeasonSchedule } from '@/entities/cohort/model/useSeasonSchedule';
@@ -26,6 +32,7 @@ import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 
 import { mergeRowDraft, type RosterRowDraft } from './roster';
 import {
+  changedFieldsOf,
   commonWeeksOfForm,
   type DateTextErrorHandler,
   type DateTextErrors,
@@ -44,6 +51,7 @@ import {
   semesterHalfError,
   shownFieldErrors,
   type ScheduleForm,
+  voidChangesOf,
 } from './scheduleForm';
 
 /** 진행 예정 반기에서 기간·시작일 말고 더 고치는 값(ATT-04). */
@@ -65,6 +73,7 @@ export interface ExistingSemesterState {
   /** 보여 줄 일정(초안이 있으면 초안). 읽는 중이면 null. */
   form: ScheduleForm | null;
   scheduleError: Error | null;
+  isScheduleLoading: boolean;
   reloadSchedule: () => void;
   /** 일정 칸 아래에 보일 오류. 손대지 않은 칸은 저장을 누르기 전까지 숨긴다. */
   scheduleErrors: ScheduleFieldErrors;
@@ -86,7 +95,7 @@ export interface ExistingSemesterState {
   info: SeasonInfo | null;
   /** 저장된 공통 주차(ATT-08). 읽는 중이면 null. */
   weeks: SeasonWeek[] | null;
-  /** 일정·명단을 고칠 수 있는 반기다(진행 예정·진행). 종료 반기는 저장 버튼을 그리지 않는다. */
+  /** 일정을 고칠 수 있다(진행 예정·진행 반기). 종료 반기이거나 최신 일정을 읽지 못했으면 false다. */
   isEditable: boolean;
   /** 설정(기간, 요일, 시작일, 이름, 운영)이나 휴강을 고쳤다. */
   isScheduleDirty: boolean;
@@ -183,17 +192,21 @@ export function useExistingSemester({
 }: UseExistingSemesterOptions): ExistingSemesterState {
   const { name } = season;
   const isLocked = season.status !== 'DRAFT';
-  // 권한이 없으면 그 부분은 종료 반기처럼 보기만 한다(버튼을 숨긴다). 실제 검사는 서버가 한다.
-  const isEditable = season.status !== 'ARCHIVED' && canConfig;
   const isRosterWritable = season.status !== 'ARCHIVED' && canWriteRoster;
   const scheduleState = useSeasonSchedule(season.id);
+  // 권한이 없으면 그 부분은 종료 반기처럼 보기만 한다(버튼을 숨긴다). 실제 검사는 서버가 한다.
+  // 다시 읽지 못해 이전 일정을 보이는 동안에도 보기만 한다. 낡은 값을 고쳐 저장하면 최신 값을 되돌릴 수 있다.
+  const isEditable = season.status !== 'ARCHIVED' && canConfig && scheduleState.error === null;
   const rosterState = useSeasonRoster(season.id);
   const saved = scheduleState.data;
   const [draftForm, setDraftForm] = useState<ScheduleForm | null>(null);
   const [dateTextErrors, setDateTextErrors] = useState<DateTextErrors>({});
   const [draftBasics, setDraftBasics] = useState<SeasonBasics | null>(null);
-  // 고르는 중인 휴강 주(월요일 날짜). 기간을 바꿔도 같은 달력 주를 가리키도록 번호 대신 날짜로 둔다(ATT-04와 같다).
-  const [draftVoidDates, setDraftVoidDates] = useState<readonly string[] | null>(null);
+  // 내가 바꾼 휴강 주(월요일 날짜 → 휴강 여부). 기간을 바꿔도 같은 달력 주를 가리키도록 번호 대신 날짜로 둔다(ATT-04와 같다).
+  // 고른 목록 전체가 아니라 바꾼 주만 두어, 다른 운영진이 그사이 바꾼 휴강을 저장할 때 되돌리지 않는다.
+  const [draftVoidChanges, setDraftVoidChanges] = useState<ReadonlyMap<string, boolean> | null>(
+    null,
+  );
   const [rowDrafts, setRowDrafts] = useState<ReadonlyMap<number, RosterRowDraft>>(new Map());
   const [draftExcludedIds, setDraftExcludedIds] = useState<ReadonlySet<number>>(new Set());
   const [pending, setPending] = useState<Pending | null>(null);
@@ -206,16 +219,18 @@ export function useExistingSemester({
   const [saveToast, setSaveToast] = useState<ToastMessage | null>(null);
   // 진행 중인 설정 저장. 저장 요청은 여러 개라(ATT-04, ATT-09 주마다) 끝날 때까지 같은 저장을 다시 보내지 않는다.
   const savingRef = useRef<Promise<boolean> | null>(null);
+  // 저장이 끝나면 옮길 곳. 저장하는 동안 여러 번 누르면 마지막에 누른 곳만 남는다.
+  const nextMoveRef = useRef<(() => void) | null>(null);
   if (isRefreshing && !scheduleState.isLoading) {
     setIsRefreshing(false);
     setDraftForm(null);
     setDraftBasics(null);
-    setDraftVoidDates(null);
+    setDraftVoidChanges(null);
   }
   const busy = pending ?? (isRefreshing ? 'schedule' : null);
 
   const isSettingsDirty = draftForm !== null || draftBasics !== null;
-  const isScheduleDirty = isSettingsDirty || draftVoidDates !== null;
+  const isScheduleDirty = isSettingsDirty || draftVoidChanges !== null;
   const isDirty = isScheduleDirty || rowDrafts.size > 0 || draftExcludedIds.size > 0;
   const isRosterDirty = rowDrafts.size > 0 || draftExcludedIds.size > 0;
   const discardMessage = `${name} 반기의 저장하지 않은 변경을 버리고 나갈까요?`;
@@ -231,6 +246,13 @@ export function useExistingSemester({
       );
     });
   });
+  // 새로고침·탭 닫기는 브라우저가 묻는다.
+  useEffect(() => {
+    if (!isDirty) return undefined;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [isDirty]);
 
   // 저장 중에도 입력칸을 글자로 바꾸지 않는다(깜빡임). 대신 저장 중 고친 값은 받지 않는다(handleChange*).
   const isScheduleReadOnly = !isEditable;
@@ -241,7 +263,9 @@ export function useExistingSemester({
   const form = periodForm && {
     ...periodForm,
     voidWeekNos: commonWeeksOfForm(periodForm)
-      .filter((week) => (draftVoidDates ?? savedVoidDates).includes(week.startDate))
+      .filter(
+        ({ startDate }) => draftVoidChanges?.get(startDate) ?? savedVoidDates.includes(startDate),
+      )
       .map((week) => week.weekNo),
   };
   const voidDates = form
@@ -317,30 +341,33 @@ export function useExistingSemester({
       return Promise.resolve(false);
     }
     const saving = run('schedule', async () => {
-      if (isSettingsDirty)
-        await scheduleState.save({
-          ...(draftForm && {
-            vacation: draftForm.vacation,
-            term: draftForm.term,
-            activityStarts: draftForm.starts,
-          }),
-          ...(draftBasics && {
-            name: draftBasics.name,
-            half: draftBasics.half,
-            advLeaderEntryWeekNo: draftBasics.advLeaderEntryWeekNo,
-            baseWeekdays: draftBasics.baseWeekdays,
-            ...(draftBasics.scoreRuleSetId !== null && {
-              scoreRuleSetId: draftBasics.scoreRuleSetId,
-            }),
-          }),
-        });
-      if (!draftVoidDates) return;
+      // 바꾼 칸만 보낸다. 보내지 않은 칸은 서버가 그대로 둔다(ATT-04).
+      const savedForm = saved && formFromSchedule(saved.schedule);
+      const changed = draftForm && savedForm ? changedFieldsOf(savedForm, draftForm) : {};
+      const basics = draftBasics && savedBasics ? changedFieldsOf(savedBasics, draftBasics) : {};
+      const patch: SeasonPatch = {
+        // 방학과 학기는 서로 이어지는 기간이라 하나만 바꿔도 함께 보낸다.
+        ...((changed.vacation || changed.term) && {
+          vacation: draftForm?.vacation,
+          term: draftForm?.term,
+        }),
+        ...(changed.starts && {
+          activityStarts: savedForm
+            ? changedFieldsOf(savedForm.starts, changed.starts)
+            : changed.starts,
+        }),
+        ...basics,
+        scoreRuleSetId: basics.scoreRuleSetId ?? undefined,
+      };
+      if (Object.values(patch).some((value) => value !== undefined))
+        await scheduleState.save(patch);
+      if (!draftVoidChanges) return;
       // 기간을 함께 바꿨으면 주차 id가 바뀌므로 저장한 뒤 주차를 다시 읽어 날짜로 맞춘다(ATT-08).
       // 휴강 API는 주 하나씩 받고(ATT-09) 지정할 때마다 반기 한도를 검사하므로, 푸는 주를 먼저 보내 한도를 비운다.
       // 중간에 실패해도 다시 저장하면 아직 다른 주만 보낸다.
       try {
         const changed = (await fetchSeasonWeeks(season.id)).filter(
-          (week) => week.isVoid !== draftVoidDates.includes(week.startDate),
+          (week) => (draftVoidChanges.get(week.startDate) ?? week.isVoid) !== week.isVoid,
         );
         const unvoided = changed.filter((week) => week.isVoid);
         for (const week of [...unvoided, ...changed.filter((week) => !week.isVoid)])
@@ -406,13 +433,22 @@ export function useExistingSemester({
       return isSaved;
     });
   };
+  /** 저장이 성공하면 마지막에 누른 곳으로 한 번만 옮긴다. 실패하면 머문다. */
+  const moveAfter = (saving: Promise<boolean>, proceed: () => void) => {
+    const isWaiting = nextMoveRef.current !== null;
+    nextMoveRef.current = proceed;
+    if (isWaiting) return;
+    void saving.then((isSaved) => {
+      const move = nextMoveRef.current;
+      nextMoveRef.current = null;
+      if (isSaved) move?.();
+    });
+  };
   const confirmSaveSettings = (proceed: () => void): boolean => {
     if (!isScheduleDirty) return true;
     // 저장하는 중에 다른 탭·메뉴를 누르면 다시 묻거나 보내지 않고, 그 저장이 성공한 뒤 옮긴다(실패하면 머문다).
     if (savingRef.current) {
-      void savingRef.current.then((isSaved) => {
-        if (isSaved) proceed();
-      });
+      moveAfter(savingRef.current, proceed);
       return false;
     }
     // 저장을 마치고 새 값을 읽는 중이면 이미 저장됐으므로 묻지 않고 옮긴다. 바로 true를 돌려주면 proceed에 든
@@ -427,15 +463,14 @@ export function useExistingSemester({
       )
     )
       return false;
-    void saveSchedule().then((isSaved) => {
-      if (isSaved) proceed();
-    });
+    moveAfter(saveSchedule(), proceed);
     return false;
   };
 
   return {
     form,
     scheduleError: scheduleState.error,
+    isScheduleLoading: scheduleState.isLoading,
     reloadSchedule: scheduleState.reload,
     scheduleErrors: shownFieldErrors(fieldErrors, touched, isAttempted),
     isScheduleReadOnly,
@@ -465,10 +500,8 @@ export function useExistingSemester({
     handleChangeVoidDates: (dates) => {
       if (busy !== null || !isEditable) return;
       // 저장된 휴강과 같아지면 초안을 지워 저장 버튼을 다시 숨긴다.
-      const isSaved =
-        dates.length === savedVoidDates.length &&
-        dates.every((date) => savedVoidDates.includes(date));
-      setDraftVoidDates(isSaved ? null : dates);
+      const changes = voidChangesOf(savedVoidDates, dates);
+      setDraftVoidChanges(changes.size > 0 ? changes : null);
     },
     info: saved?.info ?? null,
     weeks: saved?.weeks ?? null,
@@ -520,7 +553,7 @@ export function useExistingSemester({
     isDirty,
     pending: busy,
     handleChangeSchedule: (next) => {
-      if (busy === null) setDraftForm(next);
+      if (busy === null && isEditable) setDraftForm(next);
     },
     handleDateTextError: (key, error) =>
       setDateTextErrors((current) => ({ ...current, [key]: error ?? undefined })),
@@ -532,7 +565,7 @@ export function useExistingSemester({
       if (busy !== null) return;
       setDraftForm(null);
       setDraftBasics(null);
-      setDraftVoidDates(null);
+      setDraftVoidChanges(null);
       setTouched(new Set());
       setIsAttempted(false);
     },
