@@ -17,6 +17,7 @@ import { alertApiError } from '@/shared/lib/alertApiError';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { BODY_CELL, HEAD_ROW, NAME_CELL, ROW_CLASS } from '@/shared/ui/table/tableStyles';
+import { INDEX_WIDTH } from '@/shared/ui/table/columnWidths';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 import { getTrackLabel, TRACKS, trackLabelOf } from '@/entities/track/model/track';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
@@ -38,15 +39,16 @@ import {
 } from './InputPageParts';
 
 /** 팀원 표의 열 id. */
-type MemberColumnId = 'name' | 'year' | 'track' | 'status';
+type MemberColumnId = 'index' | 'name' | 'year' | 'track' | 'status';
 /** 팀원 표를 처음 그릴 때의 열 너비(px). 출결은 버튼이 깨지지 않는 최소 폭이고 남는 폭을 채운다. */
 const DEFAULT_MEMBER_COL_WIDTHS: Record<MemberColumnId, number> = {
+  index: INDEX_WIDTH,
   name: 110,
   year: 75,
   track: 85,
   status: 150,
 };
-const MEMBER_COLUMN_IDS: readonly MemberColumnId[] = ['name', 'year', 'track', 'status'];
+const MEMBER_COLUMN_IDS: readonly MemberColumnId[] = ['index', 'name', 'year', 'track', 'status'];
 
 // ─── Page: ADV Term 출결 입력 (HOST 팀장 전용 페이지) ───────────────────────────
 // 스터디 출결 입력은 StudyInputPage가 맡는다.
@@ -561,6 +563,12 @@ export function InputPage({
                     <thead className="bg-slate-100 select-none">
                       <tr className={HEAD_ROW}>
                         <MemberTh
+                          id="index"
+                          label="#"
+                          resize={memberResize}
+                          width={memberColWidth('index')}
+                        />
+                        <MemberTh
                           id="name"
                           label="이름"
                           resize={memberResize}
@@ -609,7 +617,7 @@ export function InputPage({
                         </MemberTh>
                       </tr>
                     </thead>
-                    {members.map((m) => {
+                    {members.map((m, index) => {
                       const s = getStatus(m.id);
                       return (
                         <tbody
@@ -617,6 +625,7 @@ export function InputPage({
                           className="border-b border-slate-200 last:border-b-0 font-mono [&>tr+tr]:border-t [&>tr+tr]:border-slate-200"
                         >
                           <tr className={ROW_CLASS}>
+                            <td className={BODY_CELL}>{index + 1}</td>
                             <td className={NAME_CELL}>
                               <FadeOverflowText text={m.name} />
                             </td>

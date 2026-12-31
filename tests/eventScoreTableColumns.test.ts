@@ -14,10 +14,11 @@ const member = { key: '1', name: '홍길동', term: 27, track: null, trackLabel:
 /** 머리글 이름과 본문 값을 열 순서대로 짝짓는다. */
 const read = <Row>(columns: ScoreTableColumn<Row>[], row: Row) =>
   columns.map((column) => {
-    const cell = column.cell(row);
+    const cell = column.cell(row, 0);
     const value = 'text' in cell ? cell.text : cell.kind === 'score' ? cell.value : cell.status;
     return [column.label, value];
   });
+const INDEX = ['#', '1'];
 const MEMBER = [
   ['기수', '27기'],
   ['부문', '분석'],
@@ -34,6 +35,7 @@ test('최종 집계와 컨퍼런스는 머리글 순서대로 값을 낸다', ()
     total: 1,
   };
   assert.deepEqual(read(TOTAL_COLUMNS, total), [
+    INDEX,
     ...MEMBER,
     ['일반 행사', -1],
     ['신입 행사', '제명 대상'],
@@ -51,6 +53,7 @@ test('최종 집계와 컨퍼런스는 머리글 순서대로 값을 낸다', ()
     memo: '메모',
   };
   assert.deepEqual(read(CONFERENCE_COLUMNS, conference), [
+    INDEX,
     ['행사', 'BASE'],
     ...MEMBER,
     ['1차', 'present'],
@@ -78,6 +81,7 @@ test('일반 행사는 이름이 같은 행사도 열 id와 값이 갈린다', (
     attendedCount: 0,
   };
   assert.deepEqual(read(columns, row), [
+    INDEX,
     ['활동', 'ADV'],
     ...MEMBER,
     ['MT', 'present'],
@@ -96,7 +100,7 @@ test('일반 행사는 이름이 같은 행사도 열 id와 값이 갈린다', (
 test('신입 행사는 행사마다 출결·감점 두 열을 행사 id로 만든다', () => {
   const columns = newcomerColumns([{ id: '7', title: 'OT' }]);
   assert.deepEqual(
-    columns.slice(3, 5).map((c) => c.id),
+    columns.slice(4, 6).map((c) => c.id),
     ['event:7:status', 'event:7:points'],
   );
   const row = {
@@ -105,6 +109,7 @@ test('신입 행사는 행사마다 출결·감점 두 열을 행사 id로 만�
     deduction: null,
   };
   assert.deepEqual(read(columns, row), [
+    INDEX,
     ...MEMBER,
     ['출결', 'absent'],
     ['감점', null],

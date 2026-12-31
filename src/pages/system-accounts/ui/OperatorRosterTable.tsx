@@ -69,12 +69,13 @@ interface OperatorRosterTableProps {
 
 /** 열 너비는 비율로 나눈다. 합계 100%. 관리 열은 오른쪽 끝이다. */
 const COLUMNS: readonly { label: string; width: string }[] = [
-  { label: '팀', width: 'w-[14%]' },
+  { label: '#', width: 'w-[5%]' },
+  { label: '팀', width: 'w-[12%]' },
   { label: '구분', width: 'w-[12%]' },
   { label: '이름', width: 'w-[15%]' },
   { label: '기수', width: 'w-[8%]' },
   { label: '부문', width: 'w-[12%]' },
-  { label: '아이디', width: 'w-[23%]' },
+  { label: '아이디', width: 'w-[20%]' },
   { label: '관리', width: 'w-[16%]' },
 ];
 
@@ -113,11 +114,14 @@ export function OperatorRosterTable({
 }: OperatorRosterTableProps) {
   const resize = useColumnResize({
     columnIds: COLUMNS.map((column) => column.label),
-    storageKey: 'boaz_table_columns:operator-roster',
+    storageKey: 'boaz_table_columns:operator-roster:v2',
   });
   if (teamGroups.length === 0) {
     return <EmptyState variant="first" title="등록된 운영진 계정이 없습니다." />;
   }
+
+  // 번호는 팀이 바뀌어도 이어진다.
+  const orderedIds = teamGroups.flatMap(({ members }) => members.map((m) => m.admin_id));
 
   return (
     <div className={TABLE_BOX}>
@@ -144,6 +148,7 @@ export function OperatorRosterTable({
                   resize={resize}
                   columnId={column.label}
                   label={column.label}
+                  isFixedWidth={column.label === '#'}
                   className={`${TH_CLASS} ${column.label === '팀' ? DIVIDER_RIGHT : ''}`}
                 />
               ))}
@@ -165,6 +170,9 @@ export function OperatorRosterTable({
                           isGroupEnd ? '[&>td]:border-b [&>td]:border-b-slate-300' : ''
                         }`}
                       >
+                        <td className={`${TD_CLASS} tabular-nums`}>
+                          {orderedIds.indexOf(account.admin_id) + 1}
+                        </td>
                         {/* 팀 칸: 팀 이름이 소속 인원 수만큼 세로로 이어진다. */}
                         {index === 0 && (
                           <th

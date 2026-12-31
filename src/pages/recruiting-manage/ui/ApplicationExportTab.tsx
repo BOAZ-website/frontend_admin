@@ -120,6 +120,9 @@ export function ApplicationExportTab({
                 >
                   <thead>
                     <tr>
+                      <th scope="col" className="w-8 pb-2 text-center font-semibold">
+                        #
+                      </th>
                       <th scope="col" className="pb-2 font-semibold">
                         성명
                       </th>
@@ -129,8 +132,9 @@ export function ApplicationExportTab({
                     </tr>
                   </thead>
                   <tbody>
-                    {applicants.map((applicant) => (
+                    {applicants.map((applicant, index) => (
                       <tr key={applicant.id}>
+                        <td className="py-1 text-center tabular-nums">{index + 1}</td>
                         <td className="py-1">{applicant.name}</td>
                         <td className="py-1 text-right">{applicant.user_id}</td>
                       </tr>

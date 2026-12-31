@@ -73,13 +73,14 @@ export async function fetchClubMemberRows(
 /** 탈동 목록 한 쪽(MEM-06). 탈동, 미수료, 제명인 회원을 기수 → 부문 → 이름 순으로 7명씩 준다. */
 export async function fetchWithdrawnMembers(
   page: number,
-): Promise<{ members: ClubMember[]; currentPage: number; totalPages: number }> {
+): Promise<{ members: ClubMember[]; currentPage: number; size: number; totalPages: number }> {
   const data = responseData<WithdrawnMemberPage>(
     await api.get(withQuery('/api/v1/admin/members/withdrawn', { page })),
   );
   return {
     members: data.members.map(toClubMember),
     currentPage: data.current_page,
+    size: data.size,
     totalPages: data.total_pages,
   };
 }
