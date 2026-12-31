@@ -4011,7 +4011,6 @@ export function InternalCategoryAttendancePage({
           cohort={currentCohort}
           cohortLabel={cohortLabelOf(cohortLabels, currentCohort)}
           tracks={tracks}
-          withTeamName
           onClose={() => setShowCreateAdvModal(false)}
           onCreate={handleCreateAdvTeam}
         />

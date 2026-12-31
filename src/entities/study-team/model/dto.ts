@@ -85,23 +85,6 @@ export interface TeamDetailResponse {
   sessions: SessionDto[];
 }
 
-export interface BaseTrackCreateResponse extends TeamDetailResponse {
-  /** 이번 요청으로 그 기수·트랙의 팀을 새로 만들었는지(이미 있었다면 트랙원만 추가). */
-  isNewTeam: boolean;
-}
-
-/** 주차 번호(1~16) → YYYY-MM-DD. 팀이 진행하는 반기의 주차 날짜로 저장된다. */
-type WeekDates = Record<number, string>;
-
-export interface CreateBaseTrackRequest {
-  track: string;
-  /** 활동 반기(예: '27-1'). 생략하면 현재 반기. 아직 시작하지 않은 반기면 409. */
-  semester?: string;
-  memberIds: number[];
-  weekNums?: number[];
-  weekDates?: WeekDates;
-}
-
 export interface UpdateTeamRequest {
   teamName?: string;
   /** ADV 프로젝트 이름. 스터디·BASE는 teamName을 바꾸면 함께 바뀐다. */
