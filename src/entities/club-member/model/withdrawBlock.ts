@@ -2,7 +2,7 @@ import type { ClubMember } from './types';
 
 /** 탈동 처리를 막는 사유 하나. code는 임시 API의 409 오류 코드다. */
 export interface WithdrawBlock {
-  code: 'MEMBER_IS_OPERATOR' | 'MEMBER_HAS_HOST_ACCOUNT' | 'MEMBER_IS_TEAM_LEADER';
+  code: 'MEMBER_HAS_ACTIVE_ADMIN' | 'MEMBER_IS_GROUP_LEADER';
   /** 왜 안 되는지와 먼저 할 일. */
   message: string;
 }
@@ -17,7 +17,7 @@ export function withdrawBlocksOf(
   const blocks: WithdrawBlock[] = [];
   if (member.operatorTeam) {
     blocks.push({
-      code: 'MEMBER_IS_OPERATOR',
+      code: 'MEMBER_HAS_ACTIVE_ADMIN',
       message: `운영진(${member.operatorTeam})입니다. 권한 관리에서 운영진 계정을 먼저 해지해 주세요.`,
     });
   }
@@ -27,12 +27,12 @@ export function withdrawBlocksOf(
     const account = member.hostUsernames ? `(HOST 계정 ${member.hostUsernames})` : '';
     const revoke = member.hostUsernames ? ' 팀장을 바꾸면 HOST 계정도 회수됩니다.' : '';
     blocks.push({
-      code: 'MEMBER_IS_TEAM_LEADER',
+      code: 'MEMBER_IS_GROUP_LEADER',
       message: `현재 반기 ${member.leaderTeams}의 팀장${account}입니다. 출결 화면에서 팀장을 먼저 바꿔 주세요.${revoke}`,
     });
   } else if (member.hostUsernames) {
     blocks.push({
-      code: 'MEMBER_HAS_HOST_ACCOUNT',
+      code: 'MEMBER_HAS_ACTIVE_ADMIN',
       message: `HOST 계정(${member.hostUsernames})이 있습니다. 출결 화면에서 이 회원이 맡은 팀의 팀장을 바꾸거나 팀을 지우면 계정이 정리됩니다.`,
     });
   }

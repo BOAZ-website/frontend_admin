@@ -21,7 +21,7 @@ test('운영진과 현재 반기 팀장 사유를 모두 모으고, 안내문에
   });
   assert.deepEqual(
     blocks.map((block) => block.code),
-    ['MEMBER_IS_OPERATOR', 'MEMBER_IS_TEAM_LEADER'],
+    ['MEMBER_HAS_ACTIVE_ADMIN', 'MEMBER_IS_GROUP_LEADER'],
   );
   const message = withdrawBlockMessageOf('홍길동', blocks) ?? '';
   assert.ok(message.startsWith('홍길동님은 아래 이유로 탈동 처리할 수 없습니다.'));
@@ -49,7 +49,7 @@ test('현재 반기 팀장이 아닌데 HOST 계정만 있으면(다음 반기 �
   const blocks = withdrawBlocksOf({ ...NONE, hostUsernames: 'host_z' });
   assert.deepEqual(
     blocks.map((block) => block.code),
-    ['MEMBER_HAS_HOST_ACCOUNT'],
+    ['MEMBER_HAS_ACTIVE_ADMIN'],
   );
   assert.ok(blocks[0].message.includes('팀장을 바꾸거나 팀을 지우면 계정이 정리됩니다'));
 });
