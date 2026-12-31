@@ -283,6 +283,13 @@ const RELOADABLE_APPROVAL_CONFLICTS = new Set([
 
 const SUBMITTED_STATUS_LABEL = { PRESENT: '출석', ABSENT_STUDY: '결석' } as const;
 
+/** 번호 칸. 화면에 보이는 순서대로 1부터 매긴다. */
+const indexCell = (index: number) => (
+  <td className={`relative px-1 py-4 text-center font-normal ${TEXT_BODY} text-sm`}>
+    <div className="h-5 flex items-center justify-center">{index + 1}</div>
+  </td>
+);
+
 /** 정정 사유 칸(스터디, BASE). 긴 사유는 줄을 바꿔 모두 보인다. */
 const reasonCell = (reason: string | undefined) => (
   <td
@@ -2887,11 +2894,7 @@ export function InternalCategoryAttendancePage({
   // 본문 칸. 열 종류마다 하나씩 두어, 열을 더하고 칸을 빠뜨리면 타입 검사에서 걸린다.
   type MatrixRow = (typeof filteredMatrixRows)[number];
   const matrixCells: Record<MatrixColumnKind, (row: MatrixRow, index: number) => ReactNode> = {
-    index: (_row, index) => (
-      <td className={`relative px-1 py-4 text-center font-normal ${TEXT_BODY} text-sm`}>
-        <div className="h-5 flex items-center justify-center">{index + 1}</div>
-      </td>
-    ),
+    index: (_row, index) => indexCell(index),
     term: (row) => (
       <td className={NARROW_BODY_CELL}>
         <div className="h-5 flex items-center justify-center">{row.term}기</div>
@@ -3101,7 +3104,11 @@ export function InternalCategoryAttendancePage({
     );
   };
 
-  const rosterCells: Record<WeekRosterColumnKind, (att: InternalAttendee) => ReactNode> = {
+  const rosterCells: Record<
+    WeekRosterColumnKind,
+    (att: InternalAttendee, index: number) => ReactNode
+  > = {
+    index: (_att, index) => indexCell(index),
     name: (att) => (
       <td className={NAME_CELL}>
         <FadeOverflowText text={att.name} />
@@ -3918,10 +3925,12 @@ export function InternalCategoryAttendancePage({
                       </tbody>
                     ) : (
                       <tbody className="divide-y divide-slate-200 font-mono">
-                        {filteredAttendees.map((att) => (
+                        {filteredAttendees.map((att, index) => (
                           <tr key={att.id} className={ROW_CLASS}>
                             {rosterTableColumns.map((column) => (
-                              <Fragment key={column.id}>{rosterCells[column.kind](att)}</Fragment>
+                              <Fragment key={column.id}>
+                                {rosterCells[column.kind](att, index)}
+                              </Fragment>
                             ))}
                           </tr>
                         ))}

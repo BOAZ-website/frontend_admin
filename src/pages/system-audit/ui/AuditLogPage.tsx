@@ -25,6 +25,7 @@ const X_MARK = 'font-mono text-sm font-bold text-red-600';
  * 긴 글(권한명·행동)은 남은 너비를 나눠 쓴다(width 없음).
  */
 const COLUMNS: readonly { id: string; label: string; width: string }[] = [
+  { id: 'index', label: '#', width: 'w-[42px]' },
   { id: 'occurredAt', label: '일시', width: 'w-48' },
   { id: 'actor', label: '이름', width: 'w-24' },
   { id: 'role', label: '구분', width: 'w-24' },
@@ -59,7 +60,7 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
   const total = result?.total ?? 0;
   const resize = useColumnResize({
     columnIds: COLUMNS.map((column) => column.id),
-    storageKey: 'boaz_table_columns:audit-log',
+    storageKey: 'boaz_table_columns:audit-log:v2',
   });
 
   return (
@@ -167,6 +168,7 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
                       resize={resize}
                       columnId={column.id}
                       label={column.label}
+                      isFixedWidth={column.id === 'index'}
                       className={`${TH_CLASS} ${column.width}`}
                     />
                   ))}
@@ -197,7 +199,7 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
                     </td>
                   </tr>
                 ) : (
-                  items.map((entry) => {
+                  items.map((entry, index) => {
                     const isOpen = view.openEntry?.id === entry.id;
                     return (
                       <tr
@@ -206,6 +208,9 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
                           isOpen ? 'bg-slate-50' : 'hover:bg-slate-50/70'
                         }`}
                       >
+                        <td className={`${TD_CLASS} tabular-nums`}>
+                          {(result.page - 1) * result.size + index + 1}
+                        </td>
                         <FadeTd className={`${TD_CLASS} tabular-nums`}>{entry.occurredAt}</FadeTd>
                         <FadeTd className={TD_CLASS} title={entry.actorName ?? undefined}>
                           {entry.actorName && entry.actorUserId ? (

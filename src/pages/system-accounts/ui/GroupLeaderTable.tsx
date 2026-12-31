@@ -17,6 +17,7 @@ const EMPTY = '-';
  * ADV·스터디 열은 권한 창의 인적 사항 표(ADV 권한·스터디 권한)와 같은 값이다.
  */
 const COLUMNS: readonly { key: string; label: string; share: number }[] = [
+  { key: 'index', label: '#', share: 5 },
   { key: 'name', label: '이름', share: 12 },
   { key: 'term', label: '기수', share: 8 },
   { key: 'track', label: '부문', share: 11 },
@@ -37,14 +38,14 @@ interface GroupLeaderTableProps {
 }
 
 /**
- * 그룹을 맡은 사람 표: 이름 · 기수 · 부문 · 아이디(HOST 로그인) · 운영진(팀) · ADV(맡은 ADV 팀) · 스터디(맡은 스터디).
+ * 그룹을 맡은 사람 표: # · 이름 · 기수 · 부문 · 아이디(HOST 로그인) · 운영진(팀) · ADV(맡은 ADV 팀) · 스터디(맡은 스터디).
  * 운영진이면서 그룹을 맡은 사람도 함께 나온다. 운영진 표와 같은 회색 머리 칸·칸 구분선을 쓴다.
  * HOST 계정의 비밀번호 재설정·삭제·발급은 출결의 그룹 계정 관리에서 한다.
  */
 export function GroupLeaderTable({ holders, onOpen }: GroupLeaderTableProps) {
   const resize = useColumnResize({
     columnIds: COLUMNS.map((column) => column.key),
-    storageKey: 'boaz_table_columns:group-leaders',
+    storageKey: 'boaz_table_columns:group-leaders:v2',
   });
   return (
     <div className={TABLE_BOX}>
@@ -72,6 +73,7 @@ export function GroupLeaderTable({ holders, onOpen }: GroupLeaderTableProps) {
                   resize={resize}
                   columnId={column.key}
                   label={column.label}
+                  isFixedWidth={column.key === 'index'}
                   className={TH_CLASS}
                 />
               ))}
@@ -86,7 +88,9 @@ export function GroupLeaderTable({ holders, onOpen }: GroupLeaderTableProps) {
               </tr>
             </tbody>
           ) : (
-            holders.map((holder) => <HolderRows key={holder.key} holder={holder} onOpen={onOpen} />)
+            holders.map((holder, index) => (
+              <HolderRows key={holder.key} number={index + 1} holder={holder} onOpen={onOpen} />
+            ))
           )}
         </table>
       </ScrollTableBox>
@@ -99,12 +103,14 @@ const CELL_BORDER = 'border-l border-slate-200';
 
 /**
  * 한 사람의 줄 묶음. ADV·스터디를 여러 개 맡았으면 그 칸만 한 줄에 하나씩 나누고,
- * 이름·기수·부문·아이디·운영진 칸은 세로로 합친다(rowSpan). 마우스를 올리면 묶음 전체가 함께 칠해진다.
+ * 번호·이름·기수·부문·아이디·운영진 칸은 세로로 합친다(rowSpan). 마우스를 올리면 묶음 전체가 함께 칠해진다.
  */
 function HolderRows({
+  number,
   holder,
   onOpen,
 }: {
+  number: number;
   holder: AccountHolder;
   onOpen: (holder: AccountHolder) => void;
 }) {
@@ -122,7 +128,10 @@ function HolderRows({
         >
           {rowIndex === 0 && (
             <>
-              <FadeTd rowSpan={rowCount} className={`${TD_CLASS} font-semibold`}>
+              <td rowSpan={rowCount} className={`${TD_CLASS} tabular-nums`}>
+                {number}
+              </td>
+              <FadeTd rowSpan={rowCount} className={`${TD_CLASS} ${CELL_BORDER} font-semibold`}>
                 <button
                   type="button"
                   onClick={() => onOpen(holder)}

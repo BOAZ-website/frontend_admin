@@ -35,6 +35,7 @@ import { STUDY_SCORE_VIEW_TITLES, type StudyScoreView } from '../model/studyScor
 import { ATTEND_STATUS_TEXT } from '@/entities/attendance/ui/attendStatusTextClass';
 import { CountValue } from '@/entities/attendance/ui/CountValue';
 import {
+  BODY_CELL,
   COUNT_BG,
   ROW_CLASS,
   HEAD_CELL,
@@ -146,6 +147,12 @@ function ScoreTable<Line extends MemberLine>({
   const resize = useScoreColumns(columns, table, lines);
   const cellOf = (column: ScoreColumn<Line>, line: Line, index: number) => {
     switch (column.kind) {
+      case 'index':
+        return (
+          <td key={column.id} className={BODY_CELL}>
+            {index + 1}
+          </td>
+        );
       case 'merged': {
         const span = spanAt(lines, index, column.mergeKeyOf);
         return (

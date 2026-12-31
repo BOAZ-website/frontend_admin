@@ -111,7 +111,7 @@ export function EvaluatorResultsTab({
   // 수정 열은 내 판정이 저장돼 있을 때(또는 고치는 중)만 둔다. 미정이면 열을 빼고 그 폭을 다른 열이 나눠 쓴다.
   const showEditColumn = isEditing || rows.some((row) => row.isMe && hasSavedDecision(row));
   const resize = useColumnResize({
-    columnIds: [...COLUMNS.map((column) => column.label), ...(showEditColumn ? ['edit'] : [])],
+    columnIds: ['#', ...COLUMNS.map((column) => column.label), ...(showEditColumn ? ['edit'] : [])],
     storageKey: 'boaz_table_columns:evaluator-results',
   });
   // 판정 수는 PASS·HOLD·FAIL을 저장한 평가자 수다. 미평가(null)와 미정은 세지 않고, 총점은 null 점수를 뺀 합이다.
@@ -214,11 +214,12 @@ export function EvaluatorResultsTab({
             <div className="overflow-hidden rounded-md border border-slate-200 bg-white">
               <ScrollTableBox>
                 <table
-                  className="w-full min-w-[760px] table-fixed text-xs"
+                  className="w-full min-w-[802px] table-fixed text-xs"
                   style={resize.tableStyle}
                   aria-label="운영진별 평가 기록"
                 >
                   <colgroup>
+                    <col style={{ width: resize.widthOf('#') ?? '42px' }} />
                     {COLUMNS.map((column) => (
                       <col
                         key={column.label}
@@ -231,6 +232,14 @@ export function EvaluatorResultsTab({
                   </colgroup>
                   <thead>
                     <tr>
+                      <ResizableTh
+                        scope="col"
+                        resize={resize}
+                        columnId="#"
+                        label="#"
+                        isFixedWidth
+                        className="px-4 py-3 text-left"
+                      />
                       {COLUMNS.map((column) => (
                         <ResizableTh
                           key={column.label}
@@ -256,11 +265,12 @@ export function EvaluatorResultsTab({
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((row) => {
+                    {rows.map((row, rowIndex) => {
                       const isRowEditing = row.isMe && isEditing;
                       const { draft } = editing;
                       return (
                         <tr key={row.admin_id}>
+                          <td className="px-4">{rowIndex + 1}</td>
                           <td className="px-4 break-keep wrap-break-word">{row.displayName}</td>
                           <td className="px-4 whitespace-nowrap">
                             {isRowEditing ? (

@@ -104,7 +104,7 @@ export function MyEvaluationList({
   const list = useLoaded('applicants', fetchApplicants);
   const resize = useColumnResize({
     // 마지막 열은 열기(>) 표시 칸이다.
-    columnIds: [...COLUMNS.map((column) => column.label), 'open'],
+    columnIds: ['#', ...COLUMNS.map((column) => column.label), 'open'],
     storageKey: 'boaz_table_columns:my-evaluations',
   });
   // 행마다 고른 최종 평가. 저장하는 동안과 다시 읽기 전까지 보여 주고, 없으면 서버 값을 보여 준다.
@@ -222,6 +222,7 @@ export function MyEvaluationList({
               style={resize.tableStyle}
             >
               <colgroup>
+                <col style={{ width: resize.widthOf('#') ?? '42px' }} />
                 {COLUMNS.map((column) => (
                   <col
                     key={column.label}
@@ -232,6 +233,14 @@ export function MyEvaluationList({
               </colgroup>
               <thead>
                 <tr>
+                  <ResizableTh
+                    scope="col"
+                    resize={resize}
+                    columnId="#"
+                    label="#"
+                    isFixedWidth
+                    className="px-4 py-3 text-left"
+                  />
                   {COLUMNS.map((column) => (
                     <ResizableTh
                       key={column.label}
@@ -256,7 +265,7 @@ export function MyEvaluationList({
                 </tr>
               </thead>
               <tbody>
-                {rows.map((applicant) => {
+                {rows.map((applicant, rowIndex) => {
                   return (
                     <tr
                       key={applicant.id}
@@ -267,6 +276,7 @@ export function MyEvaluationList({
                       onFocus={centerRowOnKeyboardFocus}
                       className="cursor-pointer"
                     >
+                      <td className="px-4">{rowIndex + 1}</td>
                       <td className="px-4 font-semibold">
                         <FadeOverflowText text={displayValue(applicant.name)} />
                       </td>

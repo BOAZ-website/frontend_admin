@@ -138,7 +138,7 @@ export function matrixColumns({
   ];
 }
 
-export type WeekRosterColumnKind = 'name' | 'term' | 'track' | 'status' | 'reason';
+export type WeekRosterColumnKind = 'index' | 'name' | 'term' | 'track' | 'status' | 'reason';
 
 /** BASE·ADV 팀 표(주차 하나). */
 export function weekRosterColumns({
@@ -153,6 +153,7 @@ export function weekRosterColumns({
   week?: WeekItem;
 }): FixedTableColumn<WeekRosterColumnKind>[] {
   return [
+    { kind: 'index', id: 'index', label: '#', width: INDEX_WIDTH },
     { kind: 'name', id: 'name', label: '이름', width: 100 },
     { kind: 'term', id: 'term', label: '기수', width: 70 },
     ...(isAdv ? [{ kind: 'track' as const, id: 'track', label: '부문', width: 80 }] : []),
@@ -165,7 +166,7 @@ export function weekRosterColumns({
       minWidth: minStatusColWidth(statusButtonCount),
     },
     // ADV는 아직 정정 사유를 받지 않는다.
-    ...(isAdv ? [] : [{ kind: 'reason' as const, id: 'reason', label: '정정 사유', width: 180 }]),
+    ...(isAdv ? [] : [{ kind: 'reason' as const, id: 'reason', label: '정정 사유', width: 160 }]),
   ];
 }
 

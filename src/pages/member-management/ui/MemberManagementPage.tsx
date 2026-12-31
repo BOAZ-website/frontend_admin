@@ -684,15 +684,16 @@ export function MemberManagementPage({ permissions }: MemberManagementPageProps)
   const shownRows = isRowsShown ? visibleMembers : heldRows;
   /** 이전 행 없이 읽는 중이면 표 안에 읽는 중 안내 한 줄을 둔다(처음 읽을 때는 위 안내만 쓴다). */
   const isLoadingRowShown = tableStatus === 'loading' && !isSheetSwitching;
-  // 상세 열 앞의 빈 칸까지 센다.
+  // 번호 열과 상세 열 앞의 빈 칸까지 센다.
   const columnCount =
-    1 +
+    2 +
     BASE_COLUMN_COUNT +
     Number(hasTrackColumn) +
     Number(hasOperatorColumn) +
     Number(hasStatusColumn);
   // 명단마다 빠지는 열이 있어, 지금 보이는 열만 남긴다. width는 끌기 전 기본 너비다.
   const tableColumns = [
+    { id: 'index', label: '#', width: 'w-[42px]' },
     { id: 'name', label: '이름', width: 'w-[120px]' },
     { id: 'term', label: '기수', width: 'w-[80px]' },
     ...(hasTrackColumn ? [{ id: 'track', label: '부문', width: 'w-[100px]' }] : []),
@@ -706,10 +707,13 @@ export function MemberManagementPage({ permissions }: MemberManagementPageProps)
     { id: 'major', label: '전공', width: 'w-[130px]' },
     { id: 'actions', label: '상세', width: 'w-[58px] min-w-[58px]' },
   ];
+  // 탈동 명단은 쪽이 바뀌어도 번호가 이어진다. 다음 쪽을 읽는 동안 남은 행은 그 행을 받은 쪽의 번호를 쓴다.
+  const numberOffset =
+    isWithdrawnSheet && withdrawnData ? (withdrawnData.page - 1) * withdrawnData.size : 0;
   const resize = useColumnResize({
     columnIds: tableColumns.map((column) => column.id),
     // 상세 열을 58px로 고정하면서 이름을 바꿔, 고정 전에 끌어 저장한 관리 열 너비(88px 등)를 읽지 않게 한다.
-    storageKey: 'boaz_table_columns:club-members:v2',
+    storageKey: 'boaz_table_columns:club-members:v3',
   });
   /** 다 읽었을 때의 패널 제목. 기수 페이지가 있는 명단은 읽어 온 기수를 앞에 붙인다(예: '25기 수료기수 목록'). */
   const settledTitle =
@@ -924,7 +928,7 @@ export function MemberManagementPage({ permissions }: MemberManagementPageProps)
             {/* 가로 끝에서 튕기면(트랙패드 바운스) 붙여 둔 상세 열까지 밀렸다 돌아오므로 가로 튕김을 끈다. */}
             <ScrollTableBox className="overscroll-x-none">
               <table
-                className={`w-full min-w-[1270px] border-collapse text-sm ${NO_FILL_AFTER_CLASS}`}
+                className={`w-full min-w-[1312px] border-collapse text-sm ${NO_FILL_AFTER_CLASS}`}
                 // 상세 앞 빈 칸(aria-hidden)은 열로 세지 않게, 화면 읽기 프로그램에 실제 열 수와 상세 열 번호를 알린다.
                 aria-colcount={tableColumns.length}
                 style={resize.tableStyle}
@@ -940,7 +944,7 @@ export function MemberManagementPage({ permissions }: MemberManagementPageProps)
                           resize={resize}
                           columnId={column.id}
                           label={column.label}
-                          isFixedWidth={column.id === 'actions'}
+                          isFixedWidth={column.id === 'actions' || column.id === 'index'}
                           aria-colindex={column.id === 'actions' ? tableColumns.length : undefined}
                           className={
                             column.id === 'actions'
@@ -993,7 +997,7 @@ export function MemberManagementPage({ permissions }: MemberManagementPageProps)
                       </td>
                     </tr>
                   ) : (
-                    shownRows.map((member) => (
+                    shownRows.map((member, index) => (
                       <tr
                         key={member.id}
                         id={`member-row-${member.id}`}
@@ -1001,6 +1005,7 @@ export function MemberManagementPage({ permissions }: MemberManagementPageProps)
                           freshBadgeIds.has(member.id) ? 'bg-slate-100' : 'hover:bg-slate-50/70'
                         }`}
                       >
+                        <td className={`${TD_CLASS} tabular-nums`}>{numberOffset + index + 1}</td>
                         <FadeTd className={`${TD_CLASS} font-semibold text-slate-900`}>
                           <FadeOverflowText text={displayNameOf(member.name, member.nameSuffix)} />
                         </FadeTd>
