@@ -5,6 +5,7 @@ import { Settings, X } from 'lucide-react';
 import { createScoreRule, updateScoreRule } from '@/entities/score-rule/api/scoreRuleApi';
 import { formatDateRange } from '@/entities/score-rule/model/lib';
 import type { ScoreRule } from '@/entities/score-rule/model/types';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { todayKst } from '@/shared/lib/clock';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
@@ -210,8 +211,10 @@ export function RulesPage({ rules, error, isLoading, onRulesChanged }: RulesPage
   return (
     <div className="space-y-6">
       {/* ─── 1. Top Header ─── */}
-      <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-2 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">출결 점수 규칙</h1>
+      <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 pb-2">
+        <h1 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+          <FadeOverflowText text="출결 점수 규칙" />
+        </h1>
         <CreateButton
           label="규칙"
           aria-label="새 규칙"

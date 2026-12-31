@@ -1,3 +1,4 @@
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { readStorage, writeStorage } from '@/shared/lib/storage';
 import { downloadCsv } from '@/shared/lib/csv';
 import { Fragment, useMemo, useState } from 'react';
@@ -159,8 +160,10 @@ export function ScoresPage({
     <div className="space-y-4">
       {/* 0. 상단 페이지 제목 영역 */}
       <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 pb-2">
-        <div className="flex flex-wrap items-center gap-3.5">
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">출결 점수 집계</h2>
+        <div className="flex min-w-0 items-center gap-3.5">
+          <h2 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+            <FadeOverflowText text="출결 점수 집계" />
+          </h2>
           <SegmentedToggle
             label="기간"
             items={SCORE_PERIOD_ITEMS}

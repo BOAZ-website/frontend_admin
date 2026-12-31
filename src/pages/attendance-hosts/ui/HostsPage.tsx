@@ -321,14 +321,14 @@ export function HostsPage({
   return (
     <div className="space-y-6">
       {/* 1. 상단 타이틀 영역 */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200/80 shrink-0">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-            그룹 계정 관리
+      <div className="flex items-center justify-between gap-4 pb-2 border-b border-slate-200/80 shrink-0">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <FadeOverflowText text="그룹 계정 관리" />
           </h1>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3">
           <Tooltip label={ROSTER_BLOCK_REASON} align="end" isBlocked isDisabled={!isStudyBlocked}>
             {/* 막힌 버튼은 포커스를 못 받으므로, 막혔을 때만 감싼 칸이 포커스를 받아 이유를 읽게 한다. */}
             <span
