@@ -85,24 +85,27 @@ export function baseSheetAttendees(
 
 export function buildBaseAttendance(sheet: BaseSheet, teamId: string): AttendanceState {
   return Object.fromEntries(
-    sheet.weeks.map((week) => [
-      sessionKey(`w${week.week_no}`, 'study', teamId),
-      {
-        statuses: Object.fromEntries(
-          sheet.rows.map((row) => {
-            const record = row.cells.find((cell) => cell.week_id === week.week_id)?.record;
-            return [
-              String(row.enrollment_id),
-              record ? SCREEN_STATUS_OF[record.status] : 'unmarked',
-            ];
-          }),
-        ),
-        memos: {},
-        photo: null,
-        submitted: false,
-        submittedAt: null,
-      },
-    ]),
+    sheet.weeks.map((week) => {
+      const cells = sheet.rows.map((row) => ({
+        key: String(row.enrollment_id),
+        cell: row.cells.find((item) => item.week_id === week.week_id),
+      }));
+      return [
+        sessionKey(`w${week.week_no}`, 'study', teamId),
+        {
+          statuses: Object.fromEntries(
+            cells.map(({ key, cell }) => [
+              key,
+              cell?.record ? SCREEN_STATUS_OF[cell.record.status] : 'unmarked',
+            ]),
+          ),
+          memos: Object.fromEntries(cells.map(({ key, cell }) => [key, cell?.reason ?? ''])),
+          photo: null,
+          submitted: false,
+          submittedAt: null,
+        },
+      ];
+    }),
   );
 }
 

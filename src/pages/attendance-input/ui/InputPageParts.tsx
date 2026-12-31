@@ -351,7 +351,7 @@ interface MemberThProps {
   /** 끌기 전 너비(px). 없으면 남는 폭을 채운다. */
   width: number | undefined;
   minWidth?: number;
-  /** 넓은 칸(비고·누적 출석)처럼 좌우 여백을 조금 더 둔다. */
+  /** 남는 폭을 채우는 칸(출결·누적 출석)처럼 좌우 여백을 조금 더 둔다. */
   isWide?: boolean;
   /** 글자 대신 보일 두 줄 머리글. label은 열 너비 조절 손잡이의 이름으로 계속 쓴다. */
   heading?: ReactNode;

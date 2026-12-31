@@ -283,6 +283,15 @@ const RELOADABLE_APPROVAL_CONFLICTS = new Set([
 
 const SUBMITTED_STATUS_LABEL = { PRESENT: '출석', ABSENT_STUDY: '결석' } as const;
 
+/** 정정 사유 칸(스터디, BASE). 긴 사유는 줄을 바꿔 모두 보인다. */
+const reasonCell = (reason: string | undefined) => (
+  <td
+    className={`px-3 py-4 text-sm font-sans font-normal ${TEXT_BODY} whitespace-pre-wrap break-words`}
+  >
+    {reason || <span className="block text-center text-slate-200">-</span>}
+  </td>
+);
+
 function confirmStatusEdit(
   target: string,
   from: AttendStatus,
@@ -324,7 +333,8 @@ export interface InternalAttendee {
   track: string;
   status: AttendStatus;
   checkedInAt: string;
-  memo?: string;
+  /** 이 주차 칸의 최근 정정 사유(BASE). */
+  reason?: string;
   weekNum?: number;
   /** 활동 기수. 없으면 기본(현재) 기수의 목 데이터로 본다. */
   cohort?: number;
@@ -1626,7 +1636,7 @@ export function InternalCategoryAttendancePage({
     [memberScores, scoreGroup],
   );
 
-  // 주차별 상태·비고는 화면에서 만들지 않고 DB의 출결 기록(주차별 세션)에서 그대로 읽는다.
+  // 주차별 상태·사유는 화면에서 만들지 않고 DB의 출결 기록(주차별 세션)에서 그대로 읽는다.
   // 그래서 ADV 출결 입력 탭이나 이 화면에서 바꾼 값이 그대로 보인다.
   const resolveStudyCell = useCallback(
     (
@@ -1664,7 +1674,7 @@ export function InternalCategoryAttendancePage({
       weekNum: selectedWeek,
       status: (cell?.status ?? 'unmarked') as AttendStatus,
       checkedInAt: '-',
-      memo: cell?.memo,
+      reason: cell?.memo,
     };
   });
 
@@ -1682,10 +1692,9 @@ export function InternalCategoryAttendancePage({
       if (attendeeSearch.trim()) {
         const q = attendeeSearch.toLowerCase();
         const matchName = (a.name || '').toLowerCase().includes(q);
-        const matchMemo = (a.memo || '').toLowerCase().includes(q);
         const matchTrack = trackNameOf(a.track, a.term).toLowerCase().includes(q);
         const matchTeam = (a.teamName || '').toLowerCase().includes(q);
-        if (!matchName && !matchMemo && !matchTrack && !matchTeam) {
+        if (!matchName && !matchTrack && !matchTeam) {
           return false;
         }
       }
@@ -1850,10 +1859,9 @@ export function InternalCategoryAttendancePage({
   } = useFillColumnResize({
     layoutKey: tableLayoutKey,
     defaults: Object.fromEntries(tableColumns.map(({ id, width }) => [id, width])),
-    // 남는 폭은 비고 열이, 없으면 마지막 열이 받는다.
-    fillKey:
-      (tableColumns.find((column) => column.kind === 'memo') ?? tableColumns.at(-1))?.id ?? '',
-    fillsFromStart: category === 'STUDY' || isMatrixMode,
+    // 남는 폭은 마지막 열이 받는다.
+    fillKey: tableColumns.at(-1)?.id ?? '',
+    fillsFromStart: category !== 'ADV' || isMatrixMode,
     minWidths: minColWidths,
     // 탭마다 화면이 따로 떠 있어 key를 나눈다. 한 탭 안의 표는 layoutKey로 갈린다.
     storageKey: `boaz_table_columns:attendance-${category.toLowerCase()}`,
@@ -1928,11 +1936,7 @@ export function InternalCategoryAttendancePage({
           unexcusedAbsenceCount++;
         } else if (status === 'late' || status === 'earlyLeave' || status === 'unexcusedLate') {
           lateEarlyLeaveCount++;
-        } else if (
-          status === 'remote' ||
-          (memo?.includes('비대면') ?? false) ||
-          (memo?.includes('온라인') ?? false)
-        ) {
+        } else if (status === 'remote') {
           remoteCount++;
         }
       });
@@ -2964,7 +2968,7 @@ export function InternalCategoryAttendancePage({
         <div className="h-8 flex items-center justify-center w-full">
           <div className="relative w-[66px] h-[30px] flex items-center justify-center">
             <span
-              title={`${row.name} - ${week.label}${hasDate ? ` (${rawDate})` : ''}: ${statusLabel}${cell?.memo ? `\n비고: ${cell.memo}` : ''}`}
+              title={`${row.name} - ${week.label}${hasDate ? ` (${rawDate})` : ''}: ${statusLabel}`}
               className={`text-sm whitespace-nowrap select-none ${ATTEND_STATUS_TEXT[st] || ATTEND_STATUS_TEXT.unmarked}`}
             >
               {statusLabel}
@@ -3006,15 +3010,7 @@ export function InternalCategoryAttendancePage({
       ),
     name: (row) => studyMergedCell(row, NAME_CELL, <FadeOverflowText text={row.name} />),
     type: (row) => <td className={`${BODY_CELL} font-sans`}>{row.studyTypeLabel}</td>,
-    reason: (row) => (
-      <td
-        className={`px-3 py-4 text-sm font-sans font-normal ${TEXT_BODY} whitespace-pre-wrap break-words`}
-      >
-        {row.weekData[selectedWeek]?.memo || (
-          <span className="block text-center text-slate-200">-</span>
-        )}
-      </td>
-    ),
+    reason: (row) => reasonCell(row.weekData[selectedWeek]?.memo),
     attended: (row) => (
       <td className={`${BODY_CELL} font-sans`}>
         <div className="h-5 flex items-center justify-center font-mono">
@@ -3180,20 +3176,7 @@ export function InternalCategoryAttendancePage({
           </div>
         </td>
       ),
-    memo: (att) => (
-      <td className={`relative px-3 py-4 text-center font-normal ${TEXT_BODY} text-sm font-sans`}>
-        <div className="h-5 flex items-center justify-center">
-          {att.memo ? (
-            // 줄어들 수 있어야(min-w-0) 긴 비고의 끝이 흐려진다.
-            <span className="min-w-0">
-              <FadeOverflowText text={att.memo} />
-            </span>
-          ) : (
-            <span className="text-slate-500 font-mono">-</span>
-          )}
-        </div>
-      </td>
-    ),
+    reason: (att) => reasonCell(att.reason),
   };
   /** 이 주차 출결 전체 수정 버튼. 표가 가로로 넘쳐도 늘 보이게 표 위 오른쪽 끝에 둔다. */
   const weekEditButton =

@@ -33,7 +33,7 @@ export function fetchAttendanceMeta(
 
 // ───────────────────────────── 팀 주차 출결 ─────────────────────────────
 
-/** 출결·비고 저장(제출 전 임시 저장, 운영진 수정). 보낸 팀원 줄만 바뀐다. */
+/** 출결 저장(제출 전 임시 저장, 운영진 수정). 보낸 팀원 줄만 바뀐다. */
 export function saveWeekAttendance(
   group: TeamApiGroup,
   teamId: string,

@@ -330,13 +330,11 @@ test('출결 입력은 DB에 반영되고, 조회는 같은 DB에서 바뀐 값�
       weekNum: 3,
       memberKey: 'adv_1_1',
       status: 'late',
-      memo: '교통 정체',
     }),
   );
 
   const after = loadTeamState(db);
   assert.equal(after.attendance['w3|study|adv_t1'].statuses.adv_1_1, 'late');
-  assert.equal(after.attendance['w3|study|adv_t1'].memos?.adv_1_1, '교통 정체');
   assert.equal(
     after.attendance['w3|study|adv_t2'].statuses.adv_2_1,
     before.attendance['w3|study|adv_t2'].statuses.adv_2_1,

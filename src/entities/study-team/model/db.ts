@@ -35,7 +35,6 @@ export interface AttendanceChange {
   weekNum: number;
   memberKey: string;
   status?: AttendanceStatus;
-  memo?: string;
 }
 
 export function memberKeysOf(memberId: string, isMentoring: boolean): string[] {
@@ -104,10 +103,6 @@ export function applyAttendanceChange(
       statuses: change.status
         ? { ...record.statuses, [change.memberKey]: change.status }
         : record.statuses,
-      memos:
-        change.memo !== undefined
-          ? { ...(record.memos ?? {}), [change.memberKey]: change.memo }
-          : record.memos,
     },
   };
 }

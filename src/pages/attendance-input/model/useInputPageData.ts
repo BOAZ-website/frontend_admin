@@ -35,7 +35,7 @@ function fileOf(
   return url ? { dataUrl: url, name: name ?? '첨부 파일', ...(size ? { size } : {}) } : null;
 }
 
-/** 화면의 주차 기록(출결 키 → 상태·비고)을 제출 API의 팀원별 줄로 바꾼다. */
+/** 화면의 주차 기록(출결 키 → 상태)을 제출 API의 팀원별 줄로 바꾼다. */
 function toRecords(record: SessionRecord): AttendanceRecordInput[] {
   return Object.entries(record.statuses).map(([memberKey, status]) => {
     const [memberId, subType = ''] = memberKey.split(':');
@@ -43,7 +43,6 @@ function toRecords(record: SessionRecord): AttendanceRecordInput[] {
       memberId,
       subType: subType as '' | '멘멘' | '친바',
       status,
-      memo: record.memos?.[memberKey] ?? null,
     };
   });
 }

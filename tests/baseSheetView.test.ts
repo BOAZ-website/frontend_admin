@@ -197,3 +197,22 @@ test('저장할 것이 없을 때 고칠 수 없는 칸과 이미 같은 상태�
   assert.equal(canEditBaseCell(closed, RECORDED, 1), false);
   assert.equal(canEditBaseCell({ ...sheet, rows: [] }, RECORDED, 1), false);
 });
+
+test('정정한 칸의 사유를 화면 줄로 잇고, 응답에 사유가 없으면 빈 값이다', async () => {
+  const { read, save } = await setup();
+  save(baseCellRequest(read(), RECORDED, 1, 'late', '지각으로 정정'));
+  const sheet = read();
+  const reasonIn = (source: BaseSheet, enrollmentId: number) =>
+    buildBaseAttendance(source, TEAM.id)[`w1|study|${TEAM.id}`].memos?.[enrollmentId];
+  assert.equal(reasonIn(sheet, RECORDED), '지각으로 정정');
+  assert.equal(reasonIn(sheet, UNRECORDED), '');
+
+  const withoutReason = {
+    ...sheet,
+    rows: sheet.rows.map((row) => ({
+      ...row,
+      cells: row.cells.map(({ week_id, record }) => ({ week_id, record })),
+    })),
+  };
+  assert.equal(reasonIn(withoutReason, RECORDED), '');
+});

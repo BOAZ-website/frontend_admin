@@ -6,7 +6,7 @@ import type {
 
 import type { InternalAttendee } from '../ui/InternalCategoryAttendancePage';
 
-/** 제출 대상 화면에 보이는 한 사람의 값(주차별 상태·비고)만 골라 서버 요청 형태로 만든다. */
+/** 제출 대상 화면에 보이는 한 사람의 값(주차별 상태)만 골라 서버 요청 형태로 만든다. */
 export function buildWeekSubmission(
   group: SubmissionGroup,
   cohort: number,
@@ -22,7 +22,6 @@ export function buildWeekSubmission(
       term: attendee.term,
       track: attendee.track,
       status: attendee.status,
-      ...(attendee.memo ? { memo: attendee.memo } : {}),
     }));
   return { group, cohort, teamId, weekNum, records };
 }
