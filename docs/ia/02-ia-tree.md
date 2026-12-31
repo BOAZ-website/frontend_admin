@@ -10,7 +10,7 @@
 > | §1 ③ 3.3 결과 처리 | [`02-open-items.md`](../02-open-items.md) §2.1 | 세 단계를 한 화면에 묶는 대신 **분리 구조를 유지**하고, 순서 강제는 `DEL-01`의 선행 조건 검사로 대체한다 |
 > | §1 ③ 최종 평가 노출 조건 | [`spec/04-evaluation.md`](../spec/04-evaluation.md) §4.1 | `role=SUPER`가 아니라 **`FINAL_DECISION_WRITE` 보유자** 기준이다 |
 > | §1 ④ 4.3 사전 알림 | [`spec/03-recruiting.md`](../spec/03-recruiting.md) §4.5 | 전체 삭제만 제공하며 개별 삭제는 이번 범위에서 제외한다. 직접 등록·발송 상태 토글·문구 영역을 제거하고 행별 이메일 복사·전체 CSV를 제공한다 |
-> | §1 ⑥ 6.1 평가자 계정 일괄 생성 | [`spec/06-system.md`](../spec/06-system.md) §4.4 | **폐기.** 외부 평가자를 쓰지 않으므로 운영진이 `(TEAM, *)` 폴백으로 본인 부문 평가 권한을 기본 보유한다 |
+> | §1 ⑥ 6.1 평가자 계정 일괄 생성 | [`spec/06-system.md`](../spec/06-system.md) §4.4 | **폐기.** 외부 평가자를 쓰지 않으므로 운영진이 팀 기본 세트로 본인 부문 평가 권한을 기본 보유한다 |
 > | §2 권한 매트릭스 | [`spec/06-system.md`](../spec/06-system.md) §3 | `Admin.Role` 2종이 **4종(`MASTER`·`SUPER`·`TEAM`·`HOST`)** 이 되고, `TeamName`에 `그룹리더`가 추가됐다. 판정 단위는 메뉴 단위 ○●◐가 아니라 **Permission 41개**다. 이 문서가 한때 대체를 넘긴 [`spec/01-attendance-system.md`](../spec/01-attendance-system.md) §2도 그 뒤 `spec/06`으로 다시 대체됐다 |
 > | §3 라우트 맵의 출결 경로 5개 | [`spec/05-attendance.md`](../spec/05-attendance.md) §2 | 화면 구성이 바뀌어 경로도 다시 짜야 한다 |
 > | §6 IA 확정 전 결정 5항목 | 각 기능명세서 | **5항목 전부 결정됐다.** #1 HOST 계정 모델은 `(HOST, 그룹리더)`로, #2 출석 단위는 개인 단위로, #3 상태 enum은 4종 제안이 아니라 **9종**으로, #4 카페 링크 검증은 **사진 인증 확정으로 논의 자체가 종결**, #5 대상자 특정은 명단 SOT로 풀렸다 |
