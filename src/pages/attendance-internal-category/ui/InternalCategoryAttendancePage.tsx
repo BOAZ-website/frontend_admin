@@ -19,7 +19,6 @@ import {
   Check,
   ChevronRight,
   Download,
-  Edit3,
   Folder,
   Maximize2,
   Minimize2,
@@ -183,6 +182,7 @@ import { ScoreValue } from '@/entities/attendance/ui/ScoreValue';
 import { StudyMemberPicker } from './StudyMemberPicker';
 import { useGroupSettings } from '../model/useGroupSettings';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+import { EditToggleButton } from '@/entities/attendance/ui/EditToggleButton';
 import { ATTEND_STATUS_STYLES } from '@/entities/attendance/ui/attendStatusButtonClass';
 
 import {
@@ -1727,7 +1727,14 @@ export function InternalCategoryAttendancePage({
     const id = teamId ?? selectedTeam.id;
     return !isWeekSubmittedInDb(id, week) || editingWeekKey === submissionKey(viewCohort, id, week);
   };
-  const isBaseStatusColumnWide = isBaseWeekSelectable();
+  const editStatusOptions = category === 'ADV' ? ADV_STATUS_OPTIONS : BASE_STATUS_OPTIONS;
+  /** 주차 하나 표의 출결 칸에 놓이는 상태 버튼 수. 글자만 보이면 0이다. */
+  const statusButtonCount =
+    isTableEditMode && category !== 'STUDY' && !isMatrixMode
+      ? editStatusOptions.length
+      : isBaseWeekSelectable()
+        ? BASE_STATUS_OPTIONS.length
+        : 0;
 
   // 열 너비는 표 모양(열 구성)마다 따로 기억한다. 한 표에서 끈 너비가 열 구성이 다른 표로 옮겨 가지 않는다.
   const tableLayoutKey = [
@@ -1737,7 +1744,7 @@ export function InternalCategoryAttendancePage({
     selectedWeek === 0,
     displayedMatrixWeeks.length,
     isMentoringStudy,
-    isBaseStatusColumnWide,
+    statusButtonCount,
   ].join('|');
   // 이름 열 너비는 고른 팀이 아니라 탭 전체의 이름으로 정한다. 팀을 옮겨도 비율이 그대로다.
   const nameWidth = useMemo(
@@ -1768,7 +1775,7 @@ export function InternalCategoryAttendancePage({
   );
   const rosterTableColumns = weekRosterColumns({
     isAdv: category === 'ADV',
-    hasStatusButtons: isBaseStatusColumnWide,
+    statusButtonCount,
     hasManage: showsManageColumn,
     isEditing: isTableEditMode,
   });
@@ -1820,7 +1827,12 @@ export function InternalCategoryAttendancePage({
         ? weekStatusOf(weeks, selectedWeek) !== 'CLOSED'
         : isWeekDirectEditable(selectedWeek);
     return Math.max(
-      sum - colWidths.status + defaultStatusColWidth(category === 'ADV', isWeekEditable),
+      sum -
+        colWidths.status +
+        defaultStatusColWidth(
+          category === 'ADV',
+          statusButtonCount || (isWeekEditable ? BASE_STATUS_OPTIONS.length : 0),
+        ),
       690,
     );
   })();
@@ -2738,46 +2750,18 @@ export function InternalCategoryAttendancePage({
   };
 
   /** 표 수정 버튼(연필). 스터디는 개별 회차에서, BASE와 ADV는 전체 주차에서 보인다. */
-  const tableEditButton =
-    !isAllSelected &&
+  const tableEditButton = !isAllSelected &&
     !isArchivedView &&
     (category === 'STUDY'
       ? selectedWeek !== 0 && canWriteStudy
-      : selectedWeek === 0 && (category === 'SESSION' || category === 'ADV')) &&
-    (category === 'STUDY' ? (
-      // 스터디 회차 패널은 저장 버튼과 같은 알약 모양(PILL_OUTLINE)에 글자만 둔다.
-      <button
-        type="button"
+      : selectedWeek === 0 && (category === 'SESSION' || category === 'ADV')) && (
+      // 칸을 고를 때마다 바로 저장하므로, 끝내는 이름은 저장을 뜻하지 않게 둔다.
+      <EditToggleButton
+        isEditing={isTableEditMode}
+        doneLabel="수정 종료"
         onClick={() => setIsTableEditMode((prev) => !prev)}
-        aria-pressed={isTableEditMode}
-        className={PILL_OUTLINE}
-      >
-        {/* 칸을 고를 때마다 바로 저장하므로, 수정 중 이름은 저장을 뜻하지 않게 둔다. */}
-        {isTableEditMode ? '수정 종료' : '출결 수정'}
-      </button>
-    ) : (
-      <Tooltip label={isTableEditMode ? '적용' : '전체 수정'}>
-        <button
-          type="button"
-          onClick={() => setIsTableEditMode((prev) => !prev)}
-          // 아이콘만 있는 버튼: 평소에는 연필(전체 수정), 수정 중에는 체크(적용).
-          // 마우스를 올리면 하는 일이 바로 글자로 뜬다. 두 상태의 크기는 같다.
-          aria-pressed={isTableEditMode}
-          aria-label={isTableEditMode ? '적용' : '전체 수정'}
-          className={`inline-flex size-8 cursor-pointer items-center justify-center rounded-sm transition-colors ${
-            isTableEditMode
-              ? 'bg-slate-100 text-slate-800 hover:bg-slate-200/70'
-              : 'text-slate-400 hover:bg-slate-100 hover:text-slate-800'
-          }`}
-        >
-          {isTableEditMode ? (
-            <Check size={15} strokeWidth={2} aria-hidden="true" />
-          ) : (
-            <Edit3 size={14} aria-hidden="true" />
-          )}
-        </button>
-      </Tooltip>
-    ));
+      />
+    );
   /** 검토 대기 제출은 사진과 표의 제출 값을 보고 이 화면에서 바로 승인한다(ATT-46). */
   const reviewableSubmission =
     pendingStudySubmission?.is_reviewable && canWriteStudy && !isArchivedView
@@ -2830,8 +2814,6 @@ export function InternalCategoryAttendancePage({
         : usesOneToEightWeeks
           ? '방학 전체 (1~8주차)'
           : '학기 전체 (9~16주차)';
-
-  const editStatusOptions = category === 'ADV' ? ADV_STATUS_OPTIONS : BASE_STATUS_OPTIONS;
 
   // 본문 칸. 열 종류마다 하나씩 두어, 열을 더하고 칸을 빠뜨리면 타입 검사에서 걸린다.
   type MatrixRow = (typeof filteredMatrixRows)[number];
@@ -3105,30 +3087,27 @@ export function InternalCategoryAttendancePage({
           </div>
         </td>
       ) : isTableEditMode ? (
-        <td className="relative px-2 py-1.5 text-center whitespace-nowrap bg-slate-100/50">
-          <div className="flex items-center justify-center w-full">
-            {/* 행사 출결의 기수 드롭다운과 같은 모양의 선택 드롭다운 */}
-            <div className="w-[76px]">
-              <SelectDropdown
-                ariaLabel={`${att.name} 출결`}
-                value={att.status || 'unmarked'}
-                options={editStatusOptions}
-                onChange={(next) => {
-                  const weekLabel =
-                    weekList.find((week) => week.weekNum === att.weekNum)?.label ?? '';
-                  if (
-                    confirmStatusEdit(
-                      `${att.name} ${weekLabel}`.trim(),
-                      att.status || 'unmarked',
-                      next,
-                    )
-                  ) {
-                    handleStatusChange(att.originalId || att.id, next, att.weekNum);
-                  }
-                }}
-                buttonClassName="h-[30px] w-full text-left"
-              />
-            </div>
+        <td className="relative px-2 py-1.5 text-center">
+          <div className="flex items-center justify-center w-full px-1">
+            <StatusSegment
+              ariaLabel={`${att.name} 출결`}
+              value={att.status || 'unmarked'}
+              options={editStatusOptions}
+              styles={ATTEND_STATUS_STYLES}
+              onChange={(next) => {
+                const weekLabel =
+                  weekList.find((week) => week.weekNum === att.weekNum)?.label ?? '';
+                if (
+                  confirmStatusEdit(
+                    `${att.name} ${weekLabel}`.trim(),
+                    att.status || 'unmarked',
+                    next,
+                  )
+                ) {
+                  handleStatusChange(att.originalId || att.id, next, att.weekNum);
+                }
+              }}
+            />
           </div>
         </td>
       ) : (
@@ -3220,26 +3199,13 @@ export function InternalCategoryAttendancePage({
       };
 
       return (
-        <button
-          type="button"
-          disabled={isSubmittingWeek}
+        <EditToggleButton
+          isInHeadCell
+          isEditing={isEditingThisWeek}
+          doneLabel="수정 종료"
+          blockedReason={isSubmittingWeek ? '제출 중' : null}
           onClick={isEditingThisWeek ? completeEdit : startEdit}
-          className="absolute right-2 top-1/2 z-10 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm border border-slate-200 bg-slate-100 text-slate-500 transition-[background-color,color,transform] duration-150 hover:bg-slate-200 hover:text-slate-800 active:scale-95 disabled:cursor-wait disabled:opacity-60"
-          title={
-            isEditingThisWeek
-              ? usesSubmissionEdit
-                ? '수정 완료 (변경 내용을 다시 제출)'
-                : '수정 완료'
-              : '이 주차 출결 전체 수정'
-          }
-          aria-label={isEditingThisWeek ? '수정 완료' : '출결 전체 수정'}
-        >
-          {isEditingThisWeek ? (
-            <Check size={15} strokeWidth={2} aria-hidden="true" />
-          ) : (
-            <Edit3 size={14} aria-hidden="true" />
-          )}
-        </button>
+        />
       );
     })();
 

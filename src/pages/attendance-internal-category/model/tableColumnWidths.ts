@@ -25,18 +25,18 @@ export const STUDY_SCORE_COL_WIDTHS = {
   overallTotal: 112,
 } as const;
 
-/** 상태 버튼 묶음이 들어가는 열의 너비. */
-const STATUS_BUTTONS_WIDTH = 556;
-/** 상태 글자만 있는 열의 최소 너비. 수정 모드의 드롭다운(76px)이 들어가는 폭이다. */
+/** 상태 버튼 묶음(StatusSegment)이 들어가는 열의 너비: 버튼(64px)과 사이 간격에 칸 여백을 더한 값. */
+const statusButtonsWidth = (count: number) => count * 66 + 28;
+/** 상태 글자만 있는 열의 최소 너비. */
 const STATUS_TEXT_MIN_WIDTH = 92;
 
-/** 팀 표(주차 하나) 출결 열의 기본 너비. */
-export function defaultStatusColWidth(isAdv: boolean, hasButtons: boolean): number {
-  if (hasButtons) return STATUS_BUTTONS_WIDTH;
+/** 팀 표(주차 하나) 출결 열의 기본 너비. buttonCount는 칸에 놓이는 상태 버튼 수(글자만이면 0)다. */
+export function defaultStatusColWidth(isAdv: boolean, buttonCount: number): number {
+  if (buttonCount > 0) return statusButtonsWidth(buttonCount);
   return isAdv ? 110 : STATUS_TEXT_MIN_WIDTH;
 }
 
-/** 팀 표 출결 열의 최소 너비. 제목보다 넓은 버튼·드롭다운이 깨지지 않게 더 좁아지지 않는다. */
-export function minStatusColWidth(hasButtons: boolean): number {
-  return hasButtons ? STATUS_BUTTONS_WIDTH : STATUS_TEXT_MIN_WIDTH;
+/** 팀 표 출결 열의 최소 너비. 제목보다 넓은 버튼이 깨지지 않게 더 좁아지지 않는다. */
+export function minStatusColWidth(buttonCount: number): number {
+  return buttonCount > 0 ? statusButtonsWidth(buttonCount) : STATUS_TEXT_MIN_WIDTH;
 }

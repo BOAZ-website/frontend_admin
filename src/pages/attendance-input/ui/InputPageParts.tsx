@@ -1,11 +1,17 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, ChevronLeft, ChevronRight, Maximize2, Minimize2, Pencil, Send } from 'lucide-react';
+import { useEffect, type ReactNode } from 'react';
+import { ChevronRight, Maximize2, Minimize2, Send } from 'lucide-react';
 
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { ATTEND_STATUS_TEXT } from '@/entities/attendance/ui/attendStatusTextClass';
+import {
+  PERIOD_TAB_WIDTH,
+  periodTabClass,
+  type PeriodTabUnit,
+} from '@/entities/attendance/ui/periodTabClass';
+import { useScrollFade } from '@/shared/lib/useScrollFade';
 import { useSplitRatio } from '@/shared/lib/useSplitRatio';
+import { ArrowScrollRow } from '@/shared/ui/ArrowScrollRow';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
-import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
 import { SPLIT_PANEL_ENTER, SplitDivider } from '@/shared/ui/SplitView';
 import { ColumnResizeHandle } from '@/shared/ui/table/ColumnResizeHandle';
 import type { ColumnResize } from '@/shared/ui/table/useColumnResize';
@@ -18,11 +24,6 @@ import { ATTEND_STATUS_STYLES } from '@/entities/attendance/ui/attendStatusButto
 type Period = '방학' | '학기';
 
 const PERIODS: readonly Period[] = ['방학', '학기'];
-
-/** 표 머리 오른쪽에 수정·저장 아이콘 버튼을 놓는 자리. 버튼은 이 안에서 공용 말풍선(Tooltip)으로 감싼다. */
-const EDIT_ICON_SLOT_CLASS = 'absolute right-2 top-1/2 z-10 -translate-y-1/2';
-const EDIT_ICON_BUTTON_CLASS =
-  'inline-flex size-8 items-center justify-center rounded-sm border border-slate-200 bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-800 cursor-pointer';
 
 interface InputPageHeaderProps {
   title: string;
@@ -69,100 +70,37 @@ interface NumberTabBarProps {
   }[];
   activeId: number;
   onSelect: (id: number) => void;
-  /** 화살표 버튼 이름에 쓰는 단위. 예: '주차', '회차'. */
-  unit: string;
+  /** 화살표 버튼 이름과 탭 모양에 쓰는 단위. */
+  unit: PeriodTabUnit;
   /** 바뀌면 맨 앞으로 스크롤한다(방학/학기 전환, 다른 스터디 선택). */
   resetKey: string;
 }
 
-/** 가로로 넘기는 번호 버튼 줄. 넘칠 때만 양쪽 화살표를 보인다. */
+/** 가로로 넘기는 번호 버튼 줄. */
 export function NumberTabBar({ items, activeId, onSelect, unit, resetKey }: NumberTabBarProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
-
-  const checkScroll = () => {
-    if (scrollRef.current) {
-      const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current;
-      setCanScrollLeft(scrollLeft > 4);
-      setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 4);
-    }
-  };
-
-  useEffect(() => {
-    checkScroll();
-    window.addEventListener('resize', checkScroll);
-    return () => window.removeEventListener('resize', checkScroll);
-  }, []);
+  const scroll = useScrollFade<HTMLDivElement>(4, items.length);
+  const { ref: scrollRef } = scroll;
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ left: 0, behavior: 'smooth' });
-    checkScroll();
-  }, [resetKey]);
-
-  const handleScroll = (direction: 'left' | 'right') => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollBy({ left: direction === 'left' ? -240 : 240, behavior: 'smooth' });
-      setTimeout(checkScroll, 300);
-    }
-  };
+  }, [scrollRef, resetKey]);
 
   return (
-    <div className="relative flex items-center shrink-0 w-full pt-0.5 pb-2.5">
-      {canScrollLeft && (
-        <div className="absolute left-0 z-20 flex items-center h-full pr-4 bg-gradient-to-r from-slate-50 via-slate-50/90 to-transparent pointer-events-none">
-          <button
-            type="button"
-            onClick={() => handleScroll('left')}
-            className="pointer-events-auto w-6 h-6 rounded-full bg-white border border-slate-200 shadow-md flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors cursor-pointer"
-            title={`이전 ${unit} 보기`}
-          >
-            <ChevronLeft size={13} />
-          </button>
-        </div>
-      )}
-
-      <div
-        ref={scrollRef}
-        onScroll={checkScroll}
-        className="flex items-center gap-1.5 overflow-x-auto py-1 px-1 w-full flex-nowrap"
-      >
-        {items.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            disabled={item.isBlocked}
-            onClick={() => onSelect(item.id)}
-            title={item.title}
-            aria-pressed={item.id === activeId}
-            className={`w-[58px] h-[34px] rounded-sm text-xs font-bold transition-colors flex items-center justify-center shrink-0 select-none relative ${
-              item.isBlocked
-                ? 'cursor-not-allowed border border-slate-200/60 bg-slate-100/60 text-slate-300'
-                : item.id === activeId
-                  ? BRAND_SELECTED + ' cursor-pointer'
-                  : item.isFuture
-                    ? 'text-slate-500 hover:text-slate-700 bg-slate-50/70 border border-slate-200/70 cursor-pointer'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 bg-white border border-slate-200/90 shadow-2xs cursor-pointer'
-            }`}
-          >
-            <span>{item.label}</span>
-          </button>
-        ))}
-      </div>
-
-      {canScrollRight && (
-        <div className="absolute right-0 z-20 flex items-center h-full pl-4 bg-gradient-to-l from-slate-50 via-slate-50/90 to-transparent pointer-events-none">
-          <button
-            type="button"
-            onClick={() => handleScroll('right')}
-            className="pointer-events-auto w-6 h-6 rounded-full bg-white border border-slate-200 shadow-md flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors cursor-pointer"
-            title={`다음 ${unit} 보기`}
-          >
-            <ChevronRight size={13} />
-          </button>
-        </div>
-      )}
-    </div>
+    <ArrowScrollRow scroll={scroll} unit={unit}>
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          disabled={item.isBlocked}
+          onClick={() => onSelect(item.id)}
+          title={item.title}
+          aria-pressed={item.id === activeId}
+          className={`${PERIOD_TAB_WIDTH} ${periodTabClass({ unit, isActive: item.id === activeId, isUpcoming: item.isFuture, isBlocked: item.isBlocked })}`}
+        >
+          <span>{item.label}</span>
+        </button>
+      ))}
+    </ArrowScrollRow>
   );
 }
 
@@ -385,53 +323,6 @@ export function SubmitIconButton({ blockedReason, onClick }: SubmitIconButtonPro
         <Send size={14} aria-hidden="true" />
       </button>
     </Tooltip>
-  );
-}
-
-interface HeaderIconButtonProps {
-  /** edit: 연필(수정 시작), save: 체크(수정 사항 저장). */
-  kind: 'edit' | 'save';
-  /** 있으면 버튼을 흐리게 막고, 마우스를 올리면 금지 표시와 이 이유가 뜬다. */
-  blockedReason?: string | null;
-  onClick?: () => void;
-}
-
-/** 표 머리 오른쪽의 수정(연필)·저장(체크) 버튼. */
-export function HeaderIconButton({ kind, blockedReason = null, onClick }: HeaderIconButtonProps) {
-  const label = kind === 'edit' ? '출결 수정' : '수정 사항 저장';
-  const icon =
-    kind === 'edit' ? (
-      <Pencil size={14} aria-hidden="true" />
-    ) : (
-      <Check size={15} strokeWidth={2} aria-hidden="true" />
-    );
-  return (
-    <span className={EDIT_ICON_SLOT_CLASS}>
-      {blockedReason !== null ? (
-        <Tooltip label={blockedReason} align="end" isBlocked>
-          <button
-            type="button"
-            disabled
-            aria-label={`${label} (${blockedReason})`}
-            // 쓸 수 없는 버튼은 마우스 동작을 감싼 칸(말풍선)에 넘긴다.
-            className="pointer-events-none inline-flex size-8 items-center justify-center rounded-sm border border-slate-200 bg-slate-50 text-slate-300"
-          >
-            {icon}
-          </button>
-        </Tooltip>
-      ) : (
-        <Tooltip label={label} align="end">
-          <button
-            type="button"
-            onClick={onClick}
-            className={EDIT_ICON_BUTTON_CLASS}
-            aria-label={label}
-          >
-            {icon}
-          </button>
-        </Tooltip>
-      )}
-    </span>
   );
 }
 

@@ -14,12 +14,12 @@ import {
   ChevronRight,
   Maximize2,
   MoreHorizontal,
+  Pencil,
   Plus,
   Minimize2,
   Info,
   Lock,
   Download,
-  Edit3,
   GripVertical,
   Settings,
   X,
@@ -52,7 +52,7 @@ import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { FieldError } from '@/shared/ui/field/FieldError';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { CreateButton } from '@/shared/ui/CreateButton';
-import { MENU_DANGER, PILL_OUTLINE } from '@/shared/ui/systemStyles';
+import { MENU_DANGER } from '@/shared/ui/systemStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { FadeScrollRow } from '@/shared/ui/FadeScrollRow';
@@ -130,6 +130,7 @@ import { AutoWidthInput } from './AutoWidthInput';
 import { ComboInput, type ComboInputOption } from './ComboInput';
 import { InlineEditableCell } from './InlineEditableCell';
 import { ATTEND_STATUS_TEXT } from '@/entities/attendance/ui/attendStatusTextClass';
+import { EditToggleButton } from '@/entities/attendance/ui/EditToggleButton';
 import { EventScoreTables, type EventScoreView } from './EventScoreTables';
 import { NewEventRosterSection } from './NewEventRosterSection';
 import { withoutKeys } from '@/shared/lib/object';
@@ -2182,24 +2183,19 @@ export function EventAttendanceManagePage({
 
   const eventActions = (
     <div className="flex shrink-0 items-center gap-2">
-      {/* 참가자 추가는 '편집'을 누른 동안 표 맨 아래 줄에서 한다. 편집이 없는 기타 방식만 버튼을 따로 둔다. */}
+      {/* 참가자 추가는 수정 중에 표 맨 아래 줄에서 한다. 수정 버튼이 없는 기타 방식만 버튼을 따로 둔다. */}
       {usesFreeformColumns(eventFormat) && (
         <CreateButton label="참가자" aria-label="참가자 추가" onClick={openQuickAdd} />
       )}
 
-      {/* 수정 모드 전환 버튼. 평소 '편집', 수정 중 '적용'(두 글자라 상태가 바뀌어도 너비가 같다). */}
+      {/* 수정 모드 전환 버튼. 고친 이름·추가 컬럼·비고는 모아 두었다가 끝낼 때 저장한다(출결 버튼은 바로 저장). */}
       {/* 기타 방식은 칸을 눌러 바로 입력하므로 일괄 수정이 없다. */}
       {!usesFreeformColumns(eventFormat) && (
-        <button
-          type="button"
-          onClick={() => {
-            toggleTableEditMode();
-          }}
-          aria-pressed={isTableEditMode}
-          className={PILL_OUTLINE}
-        >
-          {isTableEditMode ? '적용' : '편집'}
-        </button>
+        <EditToggleButton
+          isEditing={isTableEditMode}
+          doneLabel="저장"
+          onClick={toggleTableEditMode}
+        />
       )}
     </div>
   );
@@ -2774,7 +2770,7 @@ export function EventAttendanceManagePage({
                                   onClick={() => setEditingRowId(att.id)}
                                   className="w-7 h-7 rounded-sm text-slate-400 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
                                 >
-                                  <Edit3 size={13} />
+                                  <Pencil size={13} />
                                 </button>
                               </Tooltip>
                             )
