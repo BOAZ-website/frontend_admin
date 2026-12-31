@@ -71,8 +71,6 @@ interface PostDraft {
   steps: Record<ExtraStep, StepDates>;
 }
 
-/** 'YYYY-MM-DD…' → 'YYYY.MM.DD' (공식 사이트 날짜 표기) */
-const dotDate = (value: string) => value.slice(0, 10).replaceAll('-', '.');
 const STEP_PHASE_LABEL: Record<StepPhase, string> = { DONE: '끝남', NOW: '진행 중', NEXT: '예정' };
 
 /**
@@ -395,7 +393,7 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
             {/* 접수 기간은 아래 일정의 서류 모집 단계로 보인다. 일정이 비어 있을 때만 여기 적는다. */}
             {steps.length === 0 && (
               <p className="mt-2 text-sm tabular-nums text-slate-500">
-                접수 {dotDate(recruitment.start_date)} – {dotDate(recruitment.end_date)}
+                접수 {recruitment.start_date.slice(0, 10)} – {recruitment.end_date.slice(0, 10)}
               </p>
             )}
 

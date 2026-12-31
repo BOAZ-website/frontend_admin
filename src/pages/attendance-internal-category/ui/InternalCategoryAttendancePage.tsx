@@ -2791,12 +2791,12 @@ export function InternalCategoryAttendancePage({
       </button>
     ));
   const csvExportButton = (
-    <Tooltip label="CSV 추출">
+    <Tooltip label="CSV 다운로드">
       <button
         type="button"
         onClick={category === 'SESSION' ? handleExportCsv : handleOpenSettingsModal}
         className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800"
-        aria-label="CSV 추출"
+        aria-label="CSV 다운로드"
       >
         <Download size={14} aria-hidden="true" />
       </button>

@@ -4,12 +4,18 @@ import test from 'node:test';
 import initSqlJs from 'sql.js';
 
 import { regularRuleNotes } from '../src/entities/score-rule/model/attendanceScore';
-import { getRuleForDate } from '../src/entities/score-rule/model/lib';
+import { formatDateRange, getRuleForDate } from '../src/entities/score-rule/model/lib';
 import type { ScoreRule } from '../src/entities/score-rule/model/types';
 import { createRouter } from '../src/shared/api/mock/router';
 import { scoreRuleRoutes } from '../src/shared/api/mock/routes/scoreRuleRoutes';
 import { createDatabase } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
+
+test('규칙 적용 기간은 YYYY-MM-DD로 적고, 끝이 없으면 진행 중으로 적는다', () => {
+  assert.equal(formatDateRange('2026-07-01', '2026-12-31'), '2026-07-01 ~ 2026-12-31');
+  assert.equal(formatDateRange('2026-07-01', null), '2026-07-01 ~ 진행 중');
+  assert.equal(formatDateRange(undefined, null), '미지정 ~ 진행 중');
+});
 
 test('날짜에 해당하는 최신 규칙을 적용하고 초안은 제외한다', () => {
   const draft = { version: 2, status: 'DRAFT', startDate: '2026-01-01' } as ScoreRule;

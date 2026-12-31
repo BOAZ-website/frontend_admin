@@ -67,7 +67,7 @@ export function NotificationsTab({ onToast }: NotificationsTabProps) {
       item.email.toLowerCase().includes(keyword),
   );
 
-  const csvLabel = `전체 명단 CSV 저장 (${subscriptions.length}명)`;
+  const csvLabel = `전체 명단 CSV 다운로드 (${subscriptions.length}명)`;
 
   const handleDownload = () => {
     if (subscriptions.length === 0 || isDeleting) return;

@@ -46,7 +46,7 @@ import { buildScoreCsv } from '../model/scoreCsv';
 import { scoreRecords, type DisplayStatus, type MemberFullRecord } from '../model/scoreRecords';
 import { SCORE_COLUMN_CLASS } from './scoreColumnClass';
 
-/** CSV 저장을 아직 할 수 없는 이유. 저장 버튼에 마우스를 올리면 보인다. */
+/** CSV 다운로드를 아직 할 수 없는 이유. 버튼에 마우스를 올리면 보인다. */
 const CSV_BLOCKED_REASON = '활동 점수가 아직 연결되지 않아 저장할 수 없습니다';
 
 const SCORE_PERIOD_ITEMS = [
@@ -177,12 +177,12 @@ export function ScoresPage({
               type="button"
               onClick={handleDownloadCsv}
               disabled
-              aria-label={`CSV 저장 (${CSV_BLOCKED_REASON})`}
+              aria-label={`CSV 다운로드 (${CSV_BLOCKED_REASON})`}
               // 쓸 수 없는 버튼은 마우스 동작을 감싼 칸(말풍선)에 넘긴다.
               className="pointer-events-none inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-500"
             >
               <Download size={14} aria-hidden="true" />
-              CSV 저장
+              CSV 다운로드
             </button>
           </Tooltip>
           {activeSemester && (
