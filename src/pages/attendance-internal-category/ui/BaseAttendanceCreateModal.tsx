@@ -112,7 +112,7 @@ export function BaseAttendanceCreateModal({
         </>
       }
     >
-      <div className="grid gap-5 text-xs lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] lg:gap-6">
+      <div className="grid gap-5 text-xs lg:grid-cols-2 lg:gap-6">
         <div className="space-y-4">
           {withTeamName && (
             <label className={`block ${EDIT_FIELD_LABEL}`}>
