@@ -48,7 +48,7 @@ export function semesterRecordCounts(db: Database, cohort: number): SemesterReco
   return {
     teams: countOf('SELECT COUNT(*) AS n FROM all_groups WHERE semester_cohort = ?'),
     attendance: countOf(
-      `SELECT (SELECT COUNT(*) FROM attendance_records r JOIN teams t ON t.id = r.team_id
+      `SELECT (SELECT COUNT(*) FROM adv_attendance_records r JOIN teams t ON t.id = r.team_id
                 WHERE t.semester_cohort = ?1 AND r.status <> 'unmarked')
             + (SELECT COUNT(*) FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
                 WHERE s.activity_season_id = ?1) AS n`,
@@ -59,7 +59,7 @@ export function semesterRecordCounts(db: Database, cohort: number): SemesterReco
 
 /**
  * 공통 주차 하나를 휴강으로 바꾸면 계산에서 빠지는 출결 세션·기록 수(백엔드 ATT-09 impact).
- * 출결 주차 날짜(cohort_week_dates)가 그 주 안에 있는 세션을 센다. 기록은 입력된 것(unmarked 제외)만 센다.
+ * BASE는 그 공통 주차의 출석부를, ADV는 출결 주차 날짜(cohort_week_dates)가 그 주 안에 있는 세션을 센다. 기록은 입력된 것(unmarked 제외)만 센다.
  * shortcut: 승인 대기 제출과 스터디 회차를 따로 나눈 건수는 세지 않는다. 백엔드 연동 때 서버 값으로 바뀐다.
  */
 export function voidImpactOf(
@@ -67,18 +67,27 @@ export function voidImpactOf(
   cohort: number,
   week: CommonWeek,
 ): { sessionCount: number; recordCount: number } {
-  const row = queryAll<{ sessions: number; records: number }>(
+  const adv = queryAll<{ sessions: number; records: number }>(
     db,
     `SELECT COUNT(DISTINCT s.team_id || '|' || s.week_id) AS sessions,
             COUNT(r.member_id) AS records
-       FROM attendance_sessions s
+       FROM adv_attendance_sessions s
        JOIN teams t ON t.id = s.team_id
        JOIN weeks w ON w.id = s.week_id
        JOIN cohort_week_dates d ON d.cohort = t.semester_cohort AND d.week_num = w.week_num
-       LEFT JOIN attendance_records r
+       LEFT JOIN adv_attendance_records r
          ON r.team_id = s.team_id AND r.week_id = s.week_id AND r.status <> 'unmarked'
       WHERE t.semester_cohort = ? AND d.date BETWEEN ? AND ?`,
     [cohort, week.startDate, week.endDate],
+  )[0];
+  const base = queryAll<{ sessions: number; records: number }>(
+    db,
+    `SELECT COUNT(DISTINCT s.id) AS sessions, COUNT(r.id) AS records
+       FROM attendance_session s
+       JOIN season_week w ON w.id = s.week_id
+       LEFT JOIN attendance_record r ON r.session_id = s.id
+      WHERE s.activity_type = 'BASE' AND s.activity_season_id = ? AND w.week_no = ?`,
+    [cohort, week.weekNo],
   )[0];
   // 스터디는 진행일이 그 주 안에 있는 회차를 센다.
   const study = queryAll<{ sessions: number; records: number }>(
@@ -92,7 +101,7 @@ export function voidImpactOf(
     [cohort, week.startDate, week.endDate],
   )[0];
   return {
-    sessionCount: row.sessions + study.sessions,
-    recordCount: row.records + study.records,
+    sessionCount: adv.sessions + base.sessions + study.sessions,
+    recordCount: adv.records + base.records + study.records,
   };
 }

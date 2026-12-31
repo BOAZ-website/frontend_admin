@@ -54,6 +54,8 @@ interface WeekItem {
 const SESSION_SCORE_LABEL = '세션 출석 점수';
 /** 지각과 조퇴 배점이 달라 '지각 -1, 조퇴 -2'처럼 둘 다 적을 때 지각조퇴 열의 기본 너비. */
 const LATE_SPLIT_WIDTH = 88;
+/** 병행 여부 열. 전체 주차 표와 BASE 개별 주차 표가 이름과 너비를 함께 쓴다. */
+const CONCURRENT_COLUMN = { kind: 'concurrent', label: '병행 여부', width: 82 } as const;
 
 export type MatrixColumnKind =
   | 'index'
@@ -123,7 +125,7 @@ export function matrixColumns({
       : []),
     ...(isSummary
       ? [
-          { kind: 'concurrent' as const, id: 'matrix_concurrent', label: '병행 여부', width: 82 },
+          { ...CONCURRENT_COLUMN, id: 'matrix_concurrent' },
           {
             kind: 'total' as const,
             id: 'matrix_total',
@@ -136,21 +138,16 @@ export function matrixColumns({
   ];
 }
 
-export type WeekRosterColumnKind = 'name' | 'term' | 'track' | 'status' | 'memo' | 'manage';
+export type WeekRosterColumnKind = 'name' | 'term' | 'track' | 'status' | 'memo' | 'concurrent';
 
 /** BASE·ADV 팀 표(주차 하나). */
 export function weekRosterColumns({
   isAdv,
   statusButtonCount,
-  hasManage,
-  isEditing,
 }: {
   isAdv: boolean;
   /** 출결 칸에 놓이는 상태 버튼 수. 글자만 보이면 0이다. */
   statusButtonCount: number;
-  /** 관리(삭제) 열. 수정 모드가 아니어도 자리를 잡아 둔다(수정을 눌러도 열이 다시 배치되지 않게). */
-  hasManage: boolean;
-  isEditing: boolean;
 }): FixedTableColumn<WeekRosterColumnKind>[] {
   return [
     { kind: 'name', id: 'name', label: '이름', width: 100 },
@@ -164,9 +161,7 @@ export function weekRosterColumns({
       minWidth: minStatusColWidth(statusButtonCount),
     },
     { kind: 'memo', id: 'memo', label: '비고', width: 240 },
-    ...(hasManage
-      ? [{ kind: 'manage' as const, id: 'manage', label: isEditing ? '관리' : '', width: 40 }]
-      : []),
+    ...(isAdv ? [] : [{ ...CONCURRENT_COLUMN, id: 'concurrent' }]),
   ];
 }
 

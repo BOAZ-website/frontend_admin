@@ -2,8 +2,8 @@
  * 회원 임시 API. 경로·필드·응답 포장·오류 코드는 백엔드 명세 그대로다(MEM-01~08, 백엔드 dev 2026-12-20 기준).
  * 성공 응답은 { status, data }로 감싼다. member_id는 임시 DB의 member.id다.
  *
- * shortcut: 회원 조회 권한(MEMBER_ACTIVE_READ·MEMBER_ALL_READ, 403)은 아직 검사하지 않는다. 임시 권한 이름이 CLUB_MEMBER_*라,
- * 권한 이름을 명세로 바꿀 때 함께 넣는다.
+ * shortcut: 회원 조회 권한(MEMBER_ACTIVE_READ·MEMBER_ALL_READ, 403)은 아직 검사하지 않는다.
+ * 임시 API의 조회 권한 검사를 맞출 때 함께 넣는다.
  */
 import { positiveIntOf } from '@/shared/lib/inputFormat';
 import type { Database } from 'sql.js';
@@ -170,10 +170,7 @@ function withdrawnPageOf(query: URLSearchParams): number {
 
 /** 회원 쓰기 권한. 걸리는 상태에 활동이 있는지에 따라 필요한 권한이 다르다. */
 function requireMemberWrite(db: Database, ...statuses: MemberStatusValue[]): void {
-  requireAny(
-    db,
-    statuses.includes('ACTIVE') ? 'CLUB_MEMBER_ACTIVE_WRITE' : 'CLUB_MEMBER_ALL_WRITE',
-  );
+  requireAny(db, statuses.includes('ACTIVE') ? 'MEMBER_ACTIVE_WRITE' : 'MEMBER_ALL_WRITE');
 }
 
 export const memberRoutes: MockRoute[] = [
