@@ -707,7 +707,7 @@ export function MemberManagementPage({ permissions }: MemberManagementPageProps)
     { id: 'major', label: '전공', width: 'w-[130px]' },
     { id: 'actions', label: '상세', width: 'w-[58px] min-w-[58px]' },
   ];
-  // 탈동 명단은 쪽이 바뀌어도 번호가 이어진다. 읽는 중에 남은 행은 그 행을 받은 쪽의 번호를 쓴다.
+  // 탈동 명단은 쪽이 바뀌어도 번호가 이어진다. 다음 쪽을 읽는 동안 남은 행은 그 행을 받은 쪽의 번호를 쓴다.
   const numberOffset =
     isWithdrawnSheet && withdrawnData ? (withdrawnData.page - 1) * withdrawnData.size : 0;
   const resize = useColumnResize({

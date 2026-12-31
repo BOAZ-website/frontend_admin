@@ -174,7 +174,10 @@ function ScoreSection<Row extends { key: string }>({
           <p className="px-5 py-6 text-sm text-slate-500">{emptyText}</p>
         ) : (
           <ScrollTableBox className="overscroll-x-none">
-            <table className="w-full border-collapse whitespace-nowrap text-sm" style={tableStyle}>
+            <table
+              className="w-max min-w-full border-collapse whitespace-nowrap text-sm"
+              style={tableStyle}
+            >
               <colgroup>
                 {columns.map((column) => (
                   <col key={column.id} style={{ width: widthOf(column.id) }} />
