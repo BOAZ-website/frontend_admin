@@ -18,6 +18,7 @@ import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { Pagination } from '@/shared/ui/Pagination';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
+import { FadeScrollRow } from '@/shared/ui/FadeScrollRow';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
@@ -224,8 +225,8 @@ export function ReviewsSection() {
         <CreateButton label="후기 등록" onClick={handleAddNew} />
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex justify-end">
+        <FadeScrollRow label="목록 필터" className="flex items-center gap-2">
           <FilterDropdown<string>
             ariaLabel="트랙 필터"
             title="전체 트랙"
@@ -239,7 +240,7 @@ export function ReviewsSection() {
             value={searchQuery}
             onChange={filterBy(setSearchQuery)}
           />
-        </div>
+        </FadeScrollRow>
       </div>
 
       {error && (

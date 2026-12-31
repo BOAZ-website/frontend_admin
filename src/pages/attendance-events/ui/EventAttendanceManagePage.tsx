@@ -2189,56 +2189,58 @@ export function EventAttendanceManagePage({
       )}
 
       {/* 필터 줄: 필터와 검색칸을 표 바로 위 오른쪽에 모은다. */}
-      <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-        {/* 기수 드롭다운 (API 연동 드롭다운). 외부 참석자 시트는 기수를 받지 않는다. */}
-        {!isExternalSheet && (
-          <FilterDropdown
-            ariaLabel="기수 필터"
-            title="기수"
-            value={activeTermFilter}
-            options={termFilterOptions}
-            onChange={(next) => {
-              setTermFilter(next);
-              setFocusedIndex(0);
-            }}
-          />
-        )}
+      <div className="flex justify-end pt-1">
+        <FadeScrollRow label="목록 필터" className="flex items-center gap-2">
+          {/* 기수 드롭다운 (API 연동 드롭다운). 외부 참석자 시트는 기수를 받지 않는다. */}
+          {!isExternalSheet && (
+            <FilterDropdown
+              ariaLabel="기수 필터"
+              title="기수"
+              value={activeTermFilter}
+              options={termFilterOptions}
+              onChange={(next) => {
+                setTermFilter(next);
+                setFocusedIndex(0);
+              }}
+            />
+          )}
 
-        {/* 출결 상태 필터 드롭다운 (기수 바로 옆 배치). 컬럼 설정에서 출결 열을 지웠으면 없다. */}
-        {hasStatusColumns && (
-          <FilterDropdown
-            ariaLabel="출결 필터"
-            title="출결"
-            value={activeStatusFilter}
-            options={attendStatusFilterOptions}
-            onChange={(next) => {
-              setAttendStatusFilter(next);
-              setFocusedIndex(0);
-            }}
-          />
-        )}
+          {/* 출결 상태 필터 드롭다운 (기수 바로 옆 배치). 컬럼 설정에서 출결 열을 지웠으면 없다. */}
+          {hasStatusColumns && (
+            <FilterDropdown
+              ariaLabel="출결 필터"
+              title="출결"
+              value={activeStatusFilter}
+              options={attendStatusFilterOptions}
+              onChange={(next) => {
+                setAttendStatusFilter(next);
+                setFocusedIndex(0);
+              }}
+            />
+          )}
 
-        {/* 부문 필터 드롭다운. 외부 참석자 시트에는 부문이 없다. */}
-        {!isExternalSheet && (
-          <FilterDropdown
-            ariaLabel="부문 필터"
-            title="부문"
-            value={activeCategoryFilter}
-            options={categoryFilterOptions}
-            onChange={(next) => {
-              setAttendeeCategoryFilter(next);
+          {/* 부문 필터 드롭다운. 외부 참석자 시트에는 부문이 없다. */}
+          {!isExternalSheet && (
+            <FilterDropdown
+              ariaLabel="부문 필터"
+              title="부문"
+              value={activeCategoryFilter}
+              options={categoryFilterOptions}
+              onChange={(next) => {
+                setAttendeeCategoryFilter(next);
+                setFocusedIndex(0);
+              }}
+            />
+          )}
+          <SearchInput
+            ariaLabel="참가자 검색"
+            value={attendeeSearch}
+            onChange={(value) => {
+              setAttendeeSearch(value);
               setFocusedIndex(0);
             }}
           />
-        )}
-        <SearchInput
-          ariaLabel="참가자 검색"
-          value={attendeeSearch}
-          onChange={(value) => {
-            setAttendeeSearch(value);
-            setFocusedIndex(0);
-          }}
-        />
+        </FadeScrollRow>
       </div>
 
       {/* Table Container */}

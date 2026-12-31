@@ -332,6 +332,7 @@ const columns: DataTableColumn<RosterRow>[] = [
 | 주 버튼 | 높이 `h-9`, `rounded-sm`, `slate-900` 바탕, `text-xs` semibold 흰 글자, 마우스를 올리면 한 단계 밝은 바탕 | `src/app/main.tsx:21` | 화면마다 다름(`bg-slate-900`·`bg-blue-600` 등 5종) |
 | 탭 | 밑줄 탭: `text-sm`(14px) semibold, 탭 사이 `gap-8`, 아래 테두리 `slate-200`, 선택된 탭 아래 `slate-500` 막대(기본 탭은 `h-0.5`, 기본 글자 14px에서 1.75px). 지원자 상세의 탭 줄은 탭 사이 12px, 막대 2px, 막대 끝이 각짐. Tab으로 오면 글자 둘레에 위아래 6px, 양옆 10px를 띄운 `slate-400` 1px 선·모서리 6px 상자를 그림(관리자 콘솔 `UnderlineTabs`도 같음) | `src/pages/recruiting-evaluation/ui/SegmentedTabs.tsx:32`, `:43`, `:47`, `review-design.css:972`–`:974`, `:1480`–`:1484`, `:1512`–`:1515` | 알약 모양 탭(회색 상자 안의 흰 버튼) |
 | 회차·주차 탭 줄 | 넘치면 가려진 쪽에 테두리·바탕·그림자 없는 화살표(마우스를 올리거나 Tab으로 오면 `slate-200` 60% 바탕, `rounded-sm`)를 보이고 그쪽 끝을 2.5rem 흐리게 지움. 화살표는 탭을 가리지 않게 줄 왼쪽 바깥과 오른쪽 빈자리에 둠. 공용 조각 `ArrowScrollRow.tsx`를 쓰고 화면마다 화살표를 따로 만들지 않음 | `src/shared/ui/ArrowScrollRow.tsx`, `src/shared/lib/useScrollFade.ts` | 스터디 출결 관리만 이 모양, 나머지 출결 화면은 둥근 흰 버튼과 회색 그라데이션 |
+| 필터 줄 | 표·목록 위의 필터·정렬·검색 줄은 폭이 모자라도 줄을 바꾸지 않고 항상 한 줄. 넘치면 가로로 넘기고 가려진 쪽 끝을 2.5rem 흐리게 지움. 넓은 화면에서는 오른쪽에 붙이고, 왼쪽의 "총 N명"은 고정하고 필터 묶음만 넘김. 전체 지원 현황의 숫자 요약 상자도 같은 방식(칸 최소 폭 9rem, 흐림은 상자 테두리가 아니라 안쪽 숫자에만 걸림). 공용 조각 `FadeScrollRow.tsx`를 쓰고, 줄 안에서 `absolute`로 펼치는 것(감사 로그의 날짜 달력)은 잘리므로 이 조각 밖에 둠 | `src/shared/ui/FadeScrollRow.tsx`(관리자 콘솔) | 좁으면 여러 줄로 내려감 |
 | 회차·주차 탭 버튼 | 높이 `h-11`, 너비 `w-[58px]`("전체"는 `w-[74px]`), `rounded-sm`, `text-xs` bold. 고른 탭은 `slate-700` 바탕 흰 글자. 모양은 `periodTabClass` 한 곳에 두고 화면마다 다시 적지 않음 | `src/entities/attendance/ui/periodTabClass.ts`(관리자 콘솔) | 출결 관리 `h-11`, 출결 입력 34px |
 | 출결 수정 버튼 | 테두리 없는 아이콘 버튼 `size-8`: 평소 연필(`Pencil`, `slate-400`), 수정 중 체크(`slate-800`, `slate-100` 바탕). 말풍선과 `aria-label`은 시작 "출결 수정", 끝은 칸을 고를 때마다 저장하면 "수정 종료", 모아 두었다가 이 버튼으로 저장하면 "저장". 출결 관리는 표가 가로로 넘쳐도 보이게 표 머리글이 아니라 표 위 줄(BASE·ADV는 표 바로 위 오른쪽 끝)에 둠. 화면마다 따로 만들지 않음 | `src/entities/attendance/ui/EditToggleButton.tsx`(관리자 콘솔) | 연필 버튼 3종과 알약 글자 버튼 2종 |
 | 출결 고르기 | 주차·회차 하나를 고칠 때는 버튼 묶음(`StatusSegment.tsx`)을 쓰고, 열 너비는 버튼 수에 맞춰 넓힘. 여러 주차가 한 표에 있는 BASE·ADV 전체 주차 표는 보기 전용이라 고르는 조각을 두지 않음. ADV·스터디 출결 입력 화면은 아직 별도 구현 `StatusButtons`(`InputPageParts.tsx`)를 씀 | `src/shared/ui/StatusSegment.tsx`(관리자 콘솔) | BASE·ADV 주차 하나의 수정은 드롭다운 |
@@ -531,6 +532,7 @@ npx tsx --test tests/*.test.ts
 
 ## 변경 기록
 
+- 2026-12-31: 표·목록 위 필터 줄과 전체 지원 현황 숫자 요약을 항상 한 줄로 두고 넘치면 가로로 넘기기로 함(#563). 6-5절 표에 "필터 줄"을 더하고, `FilterDropdown` 목록은 잘리지 않게 화면 맨 위층에 띄움.
 - 2026-12-31: 번호(`#`) 열 규칙을 출결 화면에서 관리자 페이지의 모든 목록 표로 넓히고 예외 E8을 더함(#560).
 - 2026-12-31: 출결 화면의 목록 표 맨 앞에 번호(`#`) 열을 두기로 하고 6-6절에 적음(#560).
 - 2026-12-31: BASE와 ADV 전체 주차 표를 보기 전용으로 바꿔 6-5절 출결 고르기에서 드롭다운을 뺌. BASE 주차 하나의 팀 표에 병행 여부 열(82)을 더했다가(#520) 다시 뺌. 병행 여부는 전체 주차 표에만 있음.

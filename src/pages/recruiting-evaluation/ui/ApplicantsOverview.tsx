@@ -5,6 +5,7 @@ import { dateTimeTextOf } from '@/shared/lib/date';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
+import { FadeScrollRow } from '@/shared/ui/FadeScrollRow';
 import { FilterDropdown, type FilterDropdownOption } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
@@ -114,8 +115,7 @@ export function ApplicantsOverview({
   }
 
   return (
-    // 요약 칸 배치는 화면 폭이 아니라 이 영역의 폭(@container)을 따른다. 사이드바를 펴면 영역이 좁아지기 때문이다.
-    <div className="@container space-y-4">
+    <div className="space-y-4">
       {isFirstLoad && (
         <p role="status" className="rounded-md border border-slate-200 bg-white p-6 text-sm">
           지원자 목록을 불러오는 중입니다.
@@ -133,35 +133,38 @@ export function ApplicantsOverview({
 
       <section
         aria-label="지원 현황 요약"
-        className="mb-12 grid grid-cols-2 gap-y-4 rounded-md border border-slate-200 bg-white px-8 py-7 @lg:grid-cols-3 @4xl:grid-flow-col @4xl:grid-cols-none @4xl:auto-cols-[minmax(0,1fr)] @4xl:items-center @4xl:px-0"
+        className="mb-12 rounded-md border border-slate-200 bg-white py-7"
       >
-        <dl className="contents">
-          {stats.map(([label, count, image], index) => (
-            <div
-              key={label}
-              className={`px-2 text-center ${index > 0 ? '@4xl:border-l @4xl:border-slate-200' : ''}`}
-            >
-              <dt className="flex items-center justify-center gap-1.5 text-sm leading-5 text-slate-500">
-                {image && (
-                  <img
-                    src={image}
-                    alt=""
-                    width={20}
-                    height={20}
-                    className="size-5 object-contain"
-                  />
-                )}
-                {label}
-              </dt>
-              <dd className="mt-2 text-3xl leading-9 font-semibold text-slate-900">{`${count}명`}</dd>
-            </div>
-          ))}
-        </dl>
+        {/* 칸은 폭을 똑같이 나누고, 9rem보다 좁아질 때는 줄을 바꾸지 않고 가로로 넘긴다. */}
+        <FadeScrollRow label="지원 현황 숫자">
+          <dl className="grid auto-cols-[minmax(9rem,1fr)] grid-flow-col items-center">
+            {stats.map(([label, count, image], index) => (
+              <div
+                key={label}
+                className={`px-2 text-center ${index > 0 ? 'border-l border-slate-200' : ''}`}
+              >
+                <dt className="flex items-center justify-center gap-1.5 text-sm leading-5 text-slate-500">
+                  {image && (
+                    <img
+                      src={image}
+                      alt=""
+                      width={20}
+                      height={20}
+                      className="size-5 object-contain"
+                    />
+                  )}
+                  {label}
+                </dt>
+                <dd className="mt-2 text-3xl leading-9 font-semibold text-slate-900">{`${count}명`}</dd>
+              </div>
+            ))}
+          </dl>
+        </FadeScrollRow>
       </section>
 
       <section aria-label="지원자 목록">
-        <div className="review-list-toolbar flex flex-wrap items-center justify-end gap-3 pb-3">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="review-list-toolbar flex items-center justify-end gap-3 pb-3">
+          <FadeScrollRow label="목록 필터" className="flex items-center gap-2 text-xs">
             <FilterDropdown
               ariaLabel="제출 상태 필터"
               title="전체"
@@ -183,15 +186,13 @@ export function ApplicantsOverview({
               options={SORT_OPTIONS}
               onChange={(sort) => updateQuery({ sort })}
             />
-            <div className="review-search-group">
-              <SearchInput
-                ariaLabel="지원자 검색"
-                placeholder="이름, 이메일, 학교, 전공"
-                value={query.search}
-                onChange={(search) => updateQuery({ search })}
-              />
-            </div>
-          </div>
+            <SearchInput
+              ariaLabel="지원자 검색"
+              placeholder="이름, 이메일, 학교, 전공"
+              value={query.search}
+              onChange={(search) => updateQuery({ search })}
+            />
+          </FadeScrollRow>
         </div>
 
         <div className="rounded-md border border-slate-200 bg-white">

@@ -4,6 +4,7 @@ import { EmptyState } from '@/shared/ui/empty/EmptyState';
 
 import { Pagination } from '@/shared/ui/Pagination';
 import { SearchInput } from '@/shared/ui/SearchInput';
+import { FadeScrollRow } from '@/shared/ui/FadeScrollRow';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { todayKst } from '@/shared/lib/clock';
 import { DatePickerField } from '@/shared/ui/DatePickerField';
@@ -859,8 +860,8 @@ export function MemberManagementPage({ permissions }: MemberManagementPageProps)
         {/* 검색·필터. 탈동 명단에는 두지 않는다. 활동기수·수료기수 목록은 부문, 부문 명단은 활동 상태로
             받은 기수 페이지 안에서 거른다. 기수는 표 아래 기수 번호로 고르므로 기수 필터가 없다. */}
         {!isWithdrawnSheet && (
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div className="flex justify-end">
+            <FadeScrollRow label="목록 필터" className="flex items-center gap-2">
               {/* 기수 필터. 한 번에 한 기수씩 서버에서 읽으므로 '전체'가 없고, 첫 선택지가 가장 최근 기수다.
                   그 명단에 사람이 아예 없으면(기수가 없으면) 뺀다. */}
               {isPagedSheet && pageTerms.length > 0 && (
@@ -895,7 +896,7 @@ export function MemberManagementPage({ permissions }: MemberManagementPageProps)
                 value={filter.query}
                 onChange={(query) => setFilter((current) => ({ ...current, query }))}
               />
-            </div>
+            </FadeScrollRow>
           </div>
         )}
 
@@ -921,7 +922,7 @@ export function MemberManagementPage({ permissions }: MemberManagementPageProps)
         ) : (
           <div
             aria-busy={isTermSwitching || isSheetSwitching}
-            // 패널(SplitView)에 남은 높이까지만 줄어든다(shrink!). 좁은 패널에서 필터 줄이 두 줄이 되어도 패널과 표가 함께 스크롤되지 않는다.
+            // 패널(SplitView)에 남은 높이까지만 줄어든다(shrink!). 창 높이가 낮아도 패널과 표가 함께 스크롤되지 않는다.
             className="flex min-h-56 shrink! flex-col overflow-hidden rounded-md border border-slate-200 bg-white"
           >
             {/* 머리 줄은 위에 고정한다. */}
