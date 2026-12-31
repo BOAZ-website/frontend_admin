@@ -235,6 +235,8 @@ const INTERNAL_TABLE_RESERVED_PX = 390;
 const EXPANDED_SAVED_PX = 170;
 /** 확장 때 패널 안에 다시 넣는 주차 줄 높이(약). */
 const WEEK_BAR_PX = 60;
+/** 개별 주차 표 위의 명단 줄 높이(간격 포함). 전체 주차에는 이 줄이 없다. */
+const ROSTER_LINE_PX = 53;
 
 /** 표에 보이는 부문 이름. 그 사람 기수로 고른다(28기부터 분석은 AI). */
 const trackNameOf = (
@@ -3894,7 +3896,8 @@ export function InternalCategoryAttendancePage({
                     fillAvailableTableHeight
                       ? undefined
                       : INTERNAL_TABLE_RESERVED_PX -
-                        (isExpanded ? EXPANDED_SAVED_PX - WEEK_BAR_PX : 0)
+                        (isExpanded ? EXPANDED_SAVED_PX - WEEK_BAR_PX : 0) -
+                        (selectedWeek === 0 ? ROSTER_LINE_PX : 0)
                   }
                 >
                   <table
