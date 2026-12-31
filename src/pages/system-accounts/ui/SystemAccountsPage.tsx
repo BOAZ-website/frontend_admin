@@ -1,6 +1,7 @@
 import { compareTeamNames } from '@/entities/admin-account/model/teams';
 import { ADMIN_TEAM_NAMES } from '@/entities/admin-account/model/types';
 import { AccountDeliveryDialog } from '@/features/account-delivery/ui/AccountDeliveryDialog';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { PAGE_LABELS } from '@/shared/config/pageLabels';
 import { formatApiError, toLoadFailure } from '@/shared/lib/formatApiError';
 import { CreateButton } from '@/shared/ui/CreateButton';
@@ -32,8 +33,8 @@ export function SystemAccountsPage({ onSelfDeleted }: SystemAccountsPageProps) {
     return (
       <div className="space-y-6">
         <div className="flex min-h-[48px] items-center border-b border-slate-200/80 pb-2">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            {PAGE_LABELS['system-accounts']}
+          <h1 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+            <FadeOverflowText text={PAGE_LABELS['system-accounts']} />
           </h1>
         </div>
         <p className="rounded-md border border-slate-200 bg-white px-4 py-3 text-xs whitespace-pre-line text-slate-500">
@@ -66,8 +67,10 @@ export function SystemAccountsPage({ onSelfDeleted }: SystemAccountsPageProps) {
   return (
     <div className="space-y-6">
       {/* 1. 상단 제목 영역 */}
-      <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-2 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{pageTitle}</h1>
+      <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 pb-2">
+        <h1 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+          <FadeOverflowText text={pageTitle} />
+        </h1>
 
         {page.canIssueAccounts && (
           <CreateButton

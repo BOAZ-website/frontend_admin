@@ -496,8 +496,10 @@ export function FaqSection() {
     <div className="space-y-5">
       {/* 화면 제목: 커리큘럼과 같은 모양(제목 줄과 아래 선, 오른쪽 알약 버튼). */}
       <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 pb-2">
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900">FAQ</h2>
-        <div className="flex items-center gap-2">
+        <h2 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+          <FadeOverflowText text="FAQ" />
+        </h2>
+        <div className="flex shrink-0 items-center gap-2">
           {isEditing ? (
             <>
               <button
