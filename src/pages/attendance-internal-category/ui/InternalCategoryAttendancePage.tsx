@@ -1827,6 +1827,7 @@ export function InternalCategoryAttendancePage({
   const rosterTableColumns = weekRosterColumns({
     isAdv: category === 'ADV',
     statusButtonCount,
+    week: currentTermWeeks.find((week) => week.weekNum === selectedWeek),
   });
   /** 지금 보이는 표의 열. */
   const tableColumns: readonly TableColumn<string>[] =

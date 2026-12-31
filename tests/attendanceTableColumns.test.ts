@@ -55,6 +55,15 @@ test('주차 하나 표의 열: BASE는 비고 뒤에 병행 여부가 있고, A
   assert.deepEqual(rosterOf(true), ['이름', '기수', '부문', '출결', '비고']);
 });
 
+test('주차 하나 표의 출결 열 머리글은 고른 주차 이름이고 진행일이 붙는다', () => {
+  const status = weekRosterColumns({
+    isAdv: false,
+    statusButtonCount: 0,
+    week: { weekNum: 8, label: '8주차' },
+  }).find((column) => column.kind === 'status');
+  assert.deepEqual([status?.id, status?.label, status?.headingWeekNum], ['status', '8주차', 8]);
+});
+
 test('주차 하나 표의 출결 열은 버튼 수만큼 넓고(8개 556px, 9개 622px), 글자만 있으면 부문별 좁은 너비다', () => {
   const statusOf = (isAdv: boolean, statusButtonCount: number) => {
     const status = weekRosterColumns({
