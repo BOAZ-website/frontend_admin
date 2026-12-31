@@ -124,7 +124,8 @@ export const DEV_SCENARIOS: readonly DevScenario[] = [
     id: '26-2-semester',
     page: 'att-session',
     label: '반기 진행 중',
-    description: '26-2 학기 중. 출결 입력(시드에 학기 출결과 승인 대기는 없음)',
+    description:
+      '26-2 학기 중. 출결 입력, 13회차 스터디 진행 중(학기 스터디 예시는 이 날짜 뒤 기록도 보임)',
     date: '2026-11-02',
     recruitmentStartOffsetDays: RECRUITMENT_NOT_YET,
     steps: [],
