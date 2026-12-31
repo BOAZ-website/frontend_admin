@@ -87,7 +87,7 @@
 | 대상 | 종류 | 위치 |
 | --- | --- | --- |
 | 정규 출결 관리 | 화면 | `att-internal` — 메뉴·렌더 분기 모두 없음. 잔여 컴포넌트 `attendance-internal-legacy/…InternalAttendanceManagePage.tsx` |
-| 새 회차 생성 | 모달 | BASE·ADV·스터디 출결 화면 |
+| 새 회차 생성 | 모달 | ADV·스터디 출결 화면 |
 
 ## 5. 표시만 되고 동작이 연결되지 않은 요소
 
