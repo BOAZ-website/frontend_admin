@@ -119,7 +119,6 @@ import {
   PILL_OUTLINE,
 } from '@/shared/ui/systemStyles';
 import { StepperInput } from '@/shared/ui/field/StepperInput';
-import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { useToast } from '@/shared/ui/useToast';
@@ -787,9 +786,7 @@ export function InternalCategoryAttendancePage({
   const studyRoundLabel = roundColumns.find((column) => column.weekNum === selectedWeek)?.label;
   const setSelectedWeek = (week: number) => {
     rememberWeekInHistory(termPeriod, week);
-    if (week !== 0) {
-      setIsTableEditMode(false);
-    }
+    setIsTableEditMode(false);
     if (termPeriod === 'VACATION') {
       setSelectedWeekVacation(week);
     } else {
@@ -1726,11 +1723,10 @@ export function InternalCategoryAttendancePage({
     const id = teamId ?? selectedTeam.id;
     return !isWeekSubmittedInDb(id, week) || editingWeekKey === submissionKey(viewCohort, id, week);
   };
-  const editStatusOptions = category === 'ADV' ? ADV_STATUS_OPTIONS : BASE_STATUS_OPTIONS;
   /** 주차 하나 표의 출결 칸에 놓이는 상태 버튼 수. 글자만 보이면 0이다. */
   const statusButtonCount =
-    isTableEditMode && category !== 'STUDY' && !isMatrixMode
-      ? editStatusOptions.length
+    isTableEditMode && category === 'ADV' && !isMatrixMode
+      ? ADV_STATUS_OPTIONS.length
       : isBaseWeekSelectable()
         ? BASE_STATUS_OPTIONS.length
         : 0;
@@ -2753,12 +2749,12 @@ export function InternalCategoryAttendancePage({
     );
   };
 
-  /** 표 수정 버튼(연필). 스터디는 개별 회차에서, BASE와 ADV는 전체 주차에서 보인다. */
-  const tableEditButton = !isAllSelected &&
+  /** 스터디 개별 회차의 표 수정 버튼(연필). BASE와 ADV는 개별 주차의 weekEditButton으로만 고친다. */
+  const studyEditButton = category === 'STUDY' &&
+    !isAllSelected &&
     !isArchivedView &&
-    (category === 'STUDY'
-      ? selectedWeek !== 0 && canWriteStudy
-      : selectedWeek === 0 && (category === 'SESSION' || category === 'ADV')) && (
+    selectedWeek !== 0 &&
+    canWriteStudy && (
       // 칸을 고를 때마다 바로 저장하므로, 끝내는 이름은 저장을 뜻하지 않게 둔다.
       <EditToggleButton
         isEditing={isTableEditMode}
@@ -2901,35 +2897,16 @@ export function InternalCategoryAttendancePage({
     const hasDate = Boolean(rawDate && rawDate !== '-');
 
     return (
-      <td
-        className={`${STATUS_CELL} transition-colors ${isTableEditMode ? 'bg-slate-100/50' : ''}`}
-      >
+      <td className={STATUS_CELL}>
         <div className="h-8 flex items-center justify-center w-full">
-          {isTableEditMode ? (
-            // 행사 출결의 기수 드롭다운과 같은 모양의 선택 드롭다운
-            <div className="w-[76px]">
-              <SelectDropdown
-                ariaLabel={`${row.name} ${week.label} 출결`}
-                value={st}
-                options={editStatusOptions}
-                onChange={(next) => {
-                  if (confirmStatusEdit(`${row.name} ${week.label}`, st, next)) {
-                    handleStatusChange(row.id, next, week.weekNum);
-                  }
-                }}
-                buttonClassName="h-[30px] w-full text-left"
-              />
-            </div>
-          ) : (
-            <div className="relative w-[66px] h-[30px] flex items-center justify-center">
-              <span
-                title={`${row.name} - ${week.label}${hasDate ? ` (${rawDate})` : ''}: ${statusLabel}${cell?.memo ? `\n비고: ${cell.memo}` : ''}`}
-                className={`text-sm whitespace-nowrap select-none ${ATTEND_STATUS_TEXT[st] || ATTEND_STATUS_TEXT.unmarked}`}
-              >
-                {statusLabel}
-              </span>
-            </div>
-          )}
+          <div className="relative w-[66px] h-[30px] flex items-center justify-center">
+            <span
+              title={`${row.name} - ${week.label}${hasDate ? ` (${rawDate})` : ''}: ${statusLabel}${cell?.memo ? `\n비고: ${cell.memo}` : ''}`}
+              className={`text-sm whitespace-nowrap select-none ${ATTEND_STATUS_TEXT[st] || ATTEND_STATUS_TEXT.unmarked}`}
+            >
+              {statusLabel}
+            </span>
+          </div>
         </div>
       </td>
     );
@@ -3096,7 +3073,7 @@ export function InternalCategoryAttendancePage({
             <StatusSegment
               ariaLabel={`${att.name} 출결`}
               value={att.status || 'unmarked'}
-              options={editStatusOptions}
+              options={ADV_STATUS_OPTIONS}
               styles={ATTEND_STATUS_STYLES}
               onChange={(next) => {
                 const weekLabel =
@@ -3634,9 +3611,9 @@ export function InternalCategoryAttendancePage({
                 </button>
               </div>
             </div>
-            {category === 'STUDY' && (studyApproveButton || tableEditButton) && (
+            {category === 'STUDY' && (studyApproveButton || studyEditButton) && (
               <div className="flex items-center justify-end gap-2">
-                {tableEditButton}
+                {studyEditButton}
                 {studyApproveButton}
               </div>
             )}
@@ -3807,8 +3784,6 @@ export function InternalCategoryAttendancePage({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {tableEditButton}
-
                     {/* 주차 제출 버튼: BASE는 진행 중인 주차, ADV는 3주차까지(지난 주차는 제출 완료 표시)의 팀별 화면 */}
                     {!isAllSelected &&
                       showsSubmitControl(selectedWeek) &&
