@@ -788,8 +788,13 @@ export const groupRoutes: MockRoute[] = [
       assertSeasonWritable(db, group.semester_cohort);
       const input = readBody(body);
       assertVersion(group, input);
-      const memberId = memberIdOfEnrollment(db, enrollmentIdOf(input), group.semester_cohort);
       const groupId = studyGroupIdOf(group);
+      if (groupId !== undefined && hasPendingSubmission(db, groupId))
+        throw conflict(
+          'GROUP_HAS_PENDING_SUBMISSIONS',
+          '승인 대기 중인 제출이 있어 구성원을 추가할 수 없습니다. 먼저 검토해 주세요.',
+        );
+      const memberId = memberIdOfEnrollment(db, enrollmentIdOf(input), group.semester_cohort);
       // 반기 명단에 있어도 탈퇴한 회원이면 400 USER_NOT_FOUND다. 수료 회원은 ADV 팀과 멘멘에서만 막는다.
       const isGeneralStudy = groupId !== undefined && group.kind === 'GENERAL';
       const addedUsers = () => resolveUsers(db, [memberId], group.semester_cohort, isGeneralStudy);

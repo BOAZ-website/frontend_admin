@@ -27,6 +27,10 @@ function rejectUnknownFields(body: Record<string, unknown>, allowed: readonly st
   if (unknown) throw invalid(`'${unknown}'는 요청에 없는 필드입니다.`);
 }
 
+/** 제출 주차가 끝난 다음 날부터 낸 제출인지(한국 시간, ATT-44). */
+const isLateSubmission = (submittedAt: string, weekEnd: string): boolean =>
+  new Date(new Date(submittedAt).getTime() + 9 * 3600000).toISOString().slice(0, 10) > weekEnd;
+
 type StudyRow = 'GENERAL' | 'MENMEN' | 'CHINBA';
 type StudyStatus = (typeof allowedStatuses)[number];
 interface StudyGroup extends Record<string, unknown> {
@@ -832,11 +836,7 @@ studyAttendanceRoutes.push(
           ...current.submission,
           submitted_at: submission?.submitted_at ?? null,
           is_late:
-            week && submission
-              ? new Date(new Date(submission.submitted_at).getTime() + 9 * 3600000)
-                  .toISOString()
-                  .slice(0, 10) > week.end_date
-              : null,
+            week && submission ? isLateSubmission(submission.submitted_at, week.end_date) : null,
         },
         members: membersOf(db, group).map((member) => ({
           ...member,
@@ -1146,10 +1146,7 @@ studyAttendanceRoutes.push(
         submitted_at: saved.submitted_at,
         reviewed_by: submissionActor(saved.reviewed_by_snapshot),
         reviewed_at: saved.reviewed_at,
-        is_late:
-          new Date(new Date(saved.submitted_at).getTime() + 9 * 3600000)
-            .toISOString()
-            .slice(0, 10) > week.end_date,
+        is_late: isLateSubmission(saved.submitted_at, week.end_date),
         direct_conflict_count: details.filter((item) => item.has_direct_conflict).length,
         items: details,
         evidences: evidenceOf(db, saved.id),
@@ -1204,22 +1201,24 @@ studyAttendanceRoutes.push(
         (group.study_kind === 'MENMEN' && saved.round_no < group.planned_sessions && !evidence.pdf)
       )
         throw new ApiError(400, 'SUBMISSION_EVIDENCE_REQUIRED', '제출 증빙이 필요합니다.');
-      const direct = round.cells.filter(
-        (c) =>
-          c.record?.source === 'DIRECT' &&
-          items.some((i) => i.study_row === c.study_row && i.enrollment_id === c.enrollment_id),
-      );
-      if (direct.length && data.overwrite !== true)
-        throw new ApiError(409, 'SESSION_HAS_DIRECT_RECORDS', '직접 입력 기록을 확인해 주세요.');
-      // 승인으로 기존 공식 기록의 상태가 바뀌면 사유가 필수다(ATT-46, 출결 담당 결정 2026-12-19).
-      const isChanged = (item: (typeof items)[number]) => {
-        const record = round.cells.find(
+      const recordAt = (item: (typeof items)[number]) =>
+        round.cells.find(
           (c) => c.study_row === item.study_row && c.enrollment_id === item.enrollment_id,
         )?.record;
+      const isChanged = (item: (typeof items)[number]) => {
+        const record = recordAt(item);
         return !!record && record.status !== item.status;
       };
-      if (items.some(isChanged) && !isValidReason(data.reason))
-        throw invalid('정정 사유를 5자 이상 200자 이하로 입력해 주세요.');
+      // ATT-46
+      const directItems = items.filter((item) => recordAt(item)?.source === 'DIRECT');
+      const overwritten = directItems.filter(isChanged);
+      const applied = items.filter((item) => !directItems.includes(item) || isChanged(item));
+      if (overwritten.length && data.overwrite !== true)
+        throw new ApiError(409, 'SESSION_HAS_DIRECT_RECORDS', '직접 입력 기록을 확인해 주세요.');
+      // ATT-46
+      const isLate = isLateSubmission(saved.submitted_at, week.end_date);
+      if ((isLate || items.some(isChanged)) && !isValidReason(data.reason))
+        throw invalid('사유를 5자 이상 200자 이하로 입력해 주세요.');
       const reason = isValidReason(data.reason) ? data.reason.trim() : null;
       execute(
         db,
@@ -1242,7 +1241,7 @@ studyAttendanceRoutes.push(
           'SELECT id FROM attendance_session WHERE study_round_id=? AND study_row=?',
           [roundId, studyRow],
         )[0].id;
-        for (const item of items.filter((i) => i.study_row === studyRow)) {
+        for (const item of applied.filter((i) => i.study_row === studyRow)) {
           const old = recordOf(db, sessionId, item.enrollment_id);
           execute(
             db,
@@ -1261,7 +1260,7 @@ studyAttendanceRoutes.push(
               old ? 'UPDATE' : 'CREATE',
               old ? JSON.stringify(old) : null,
               JSON.stringify(current),
-              isChanged(item) ? reason : null,
+              isChanged(item) || (isLate && !old) ? reason : null,
               actor.id,
             ],
           );
@@ -1282,8 +1281,8 @@ studyAttendanceRoutes.push(
         reviewed_at: reviewedAt,
         study_round: { study_round_id: roundId, round_no: saved.round_no, held_on: heldOn },
         sessions,
-        applied_record_count: items.length,
-        overwritten_record_count: direct.length,
+        applied_record_count: applied.length,
+        overwritten_record_count: overwritten.length,
       });
     },
   },
