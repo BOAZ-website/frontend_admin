@@ -1936,11 +1936,7 @@ export function InternalCategoryAttendancePage({
           unexcusedAbsenceCount++;
         } else if (status === 'late' || status === 'earlyLeave' || status === 'unexcusedLate') {
           lateEarlyLeaveCount++;
-        } else if (
-          status === 'remote' ||
-          (memo?.includes('비대면') ?? false) ||
-          (memo?.includes('온라인') ?? false)
-        ) {
+        } else if (status === 'remote') {
           remoteCount++;
         }
       });
