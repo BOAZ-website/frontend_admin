@@ -764,10 +764,12 @@ export function MemberManagementPage({ permissions }: MemberManagementPageProps)
         </p>
       )}
       {/* 1. 상단 제목 영역 */}
-      <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-2 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">동아리원 명단</h1>
+      <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 pb-2">
+        <h1 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+          <FadeOverflowText text="동아리원 명단" />
+        </h1>
         {/* 추가는 활동기수 목록에서, 기수 수료 처리는 수료기수 목록에서 한다. */}
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {sheet === 'active' && (
             <MemberCreateButton
               label="동아리원 추가"
