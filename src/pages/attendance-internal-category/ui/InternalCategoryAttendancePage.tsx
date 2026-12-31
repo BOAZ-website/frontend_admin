@@ -162,7 +162,6 @@ import {
   baseSheetWeeks,
   buildBaseAttendance,
   defaultBasePeriod,
-  selectableBaseWeek,
 } from '../model/baseSheetView';
 import {
   baseMemberScores,
@@ -238,6 +237,8 @@ const EXPANDED_SAVED_PX = 170;
 const WEEK_BAR_PX = 60;
 /** 개별 주차 표 위의 버튼 줄 높이(간격 포함). 제출·수정 버튼이 없으면 이 줄도 없다. */
 const WEEK_ACTIONS_PX = 53;
+/** 이 줄 수까지는 표 상자를 줄이지 않는다(머리 줄을 더해도 낮은 화면의 최소 높이 14rem 안팎). */
+const SHORT_TABLE_ROWS = 5;
 
 /** 표에 보이는 부문 이름. 그 사람 기수로 고른다(28기부터 분석은 AI). */
 const trackNameOf = (
@@ -794,13 +795,12 @@ export function InternalCategoryAttendancePage({
   const isAdvTotalView = category === 'ADV' && selectedTeamId === 'ALL';
   const selectedWeek =
     isAdvTotalView ||
-    (category === 'STUDY' &&
-      !isLoadingStudySheet &&
+    (((category === 'STUDY' && !isLoadingStudySheet) ||
+      (category === 'SESSION' && shownBaseSheet !== undefined)) &&
       !roundColumns.some((column) => column.weekNum === storedWeek))
       ? 0
-      : category === 'SESSION' && shownBaseSheet !== undefined
-        ? selectableBaseWeek(roundColumns, storedWeek)
-        : storedWeek;
+      : storedWeek;
+  const isVoidWeek = roundColumns.some((week) => week.weekNum === selectedWeek && week.isVoid);
   // 병행 여부와 세션 출석 점수는 총점수 집계에서만 보인다. ADV 팀의 전체 주차는 주차별 출석 상태와 횟수 열까지만 보인다(BASE는 집계 카드가 없어 전체 주차에 둔다).
   const showsMatrixSummary = selectedWeek === 0 && (category !== 'ADV' || isAdvTotalView);
   const evidenceSubmissionId = studySheet?.rounds.find((round) => round.round_no === selectedWeek)
@@ -3236,15 +3236,18 @@ export function InternalCategoryAttendancePage({
     !isAllSelected &&
     (showsSubmitControl(selectedWeek) || Boolean(weekEditButton));
 
-  // 보여줄 출결 기록이 하나도 없으면 표 없이 안내 글자만 보여 준다.
-  const fillAvailableTableHeight = (category === 'STUDY' && selectedWeek === 0) || isAdvTotalView;
-
-  const isTableEmpty =
+  const tableRowCount =
     category === 'STUDY'
-      ? displayedStudyTeamRows.length === 0
+      ? displayedStudyTeamRows.length
       : isMatrixMode
-        ? filteredMatrixRows.length === 0
-        : filteredAttendees.length === 0;
+        ? filteredMatrixRows.length
+        : filteredAttendees.length;
+  // 보여줄 출결 기록이 하나도 없으면 표 없이 안내 글자만 보여 준다.
+  const isTableEmpty = tableRowCount === 0;
+  /** 표를 패널의 남는 높이 안에서 넘기는지. 상자는 내용보다 커지지 않는다. */
+  const fitsTableToPanel = (category === 'STUDY' && selectedWeek === 0) || isAdvTotalView;
+  // 짧은 표는 줄이지 않고 내용 높이로 둔다. 긴 표만 줄어들며, 낮은 화면에서도 14rem은 지킨다.
+  const shrinksTable = fitsTableToPanel && tableRowCount > SHORT_TABLE_ROWS;
 
   // 확장하면 머리 줄·버튼 줄을 숨기고 표 패널이 화면 위쪽까지 차지한다.
   const isExpanded = isFullScreen && isPeekOpen;
@@ -3277,12 +3280,11 @@ export function InternalCategoryAttendancePage({
         weekNum: week.weekNum,
         label: week.label,
         upcoming: isUpcomingAdvWeek(week.weekNum),
-        note: week.isPendingReview ? '검토 대기' : undefined,
+        isPending: week.isPendingReview,
         isVoid: week.isVoid,
       }))}
       selectedWeek={selectedWeek}
       onSelect={handleSelectWeek}
-      onVoidSelect={() => showToast('휴강 주차')}
     />
   );
   // 회차 목록을 처음 읽는 동안은 '전체 회차' 하나만 있는 줄이 보였다 바뀌지 않게 자리만 잡아 둔다.
@@ -3598,7 +3600,7 @@ export function InternalCategoryAttendancePage({
             // 확장·축소 때 key가 바뀌어 다시 그려지며, 확장은 가운데에서 커지고 분할은 오른쪽에서 들어온다.
             key={peekKey}
             onAnimationEnd={markPeekEntered}
-            className={`rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-4 ${peekEnterClass} min-w-0 flex-1 h-full overflow-y-auto overscroll-x-none ${fillAvailableTableHeight ? 'flex flex-col [&>*]:shrink-0' : ''}`}
+            className={`rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-4 ${peekEnterClass} min-w-0 flex-1 h-full overflow-y-auto overscroll-x-none ${fitsTableToPanel ? 'flex flex-col [&>*]:shrink-0' : ''}`}
           >
             {/* Peek Detail Header */}
             <div className="flex items-center justify-between gap-4 pb-3 border-b border-slate-100">
@@ -3858,20 +3860,23 @@ export function InternalCategoryAttendancePage({
                   출결 정보를 불러오는 중입니다.
                 </p>
               )
-            ) : isTableEmpty ? (
+            ) : isTableEmpty || isVoidWeek ? (
               <div className="flex min-h-[50vh] flex-col justify-center">
-                <EmptyState variant="first" title="등록된 출결 기록이 없습니다." />
+                <EmptyState
+                  variant="first"
+                  title={isVoidWeek ? '휴강 주차' : '등록된 출결 기록이 없습니다.'}
+                />
               </div>
             ) : (
               <div
                 aria-busy={isStudySheetStale || isBaseSheetStale}
                 inert={isStudySheetStale || isBaseSheetStale}
-                className={`rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs transition-opacity ${fillAvailableTableHeight ? 'min-h-56 flex-1' : ''} ${isStudySheetStale || isBaseSheetStale ? 'pointer-events-none opacity-50' : ''}`}
+                className={`rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs transition-opacity ${shrinksTable ? 'flex min-h-56 shrink! flex-col' : ''} ${isStudySheetStale || isBaseSheetStale ? 'pointer-events-none opacity-50' : ''}`}
               >
                 <ScrollTableBox
-                  className={`select-none relative ${fillAvailableTableHeight ? 'h-full' : ''}`}
+                  className={`select-none relative ${shrinksTable ? 'min-h-0' : ''}`}
                   reservedPx={
-                    fillAvailableTableHeight
+                    fitsTableToPanel
                       ? undefined
                       : INTERNAL_TABLE_RESERVED_PX -
                         (isExpanded ? EXPANDED_SAVED_PX - WEEK_BAR_PX : 0) -

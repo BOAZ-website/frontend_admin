@@ -331,14 +331,9 @@ function ScoreTable({
 
   return (
     <section className="space-y-2">
-      <div
-        className="rounded-md border border-slate-200/90 bg-white shadow-xs overflow-hidden"
-        style={{
-          height: `max(224px, calc(100dvh - ${SCORE_TABLE_RESERVED_PX}px))`,
-        }}
-      >
-        {/* 표를 화면 높이에 맞춰 가로 막대가 늘 화면 안에 보이게 하고, 머리 줄은 위에 고정한다. */}
-        <ScrollTableBox className="h-full">
+      <div className="rounded-md border border-slate-200/90 bg-white shadow-xs overflow-hidden">
+        {/* 줄이 적으면 표 높이에서 끝나고, 많으면 화면 높이 안에서 넘겨 가로 막대가 늘 보이며 머리 줄이 고정된다. */}
+        <ScrollTableBox reservedPx={SCORE_TABLE_RESERVED_PX}>
           {failure ? (
             <div className="px-3 py-3">
               <InlineLoadFailure

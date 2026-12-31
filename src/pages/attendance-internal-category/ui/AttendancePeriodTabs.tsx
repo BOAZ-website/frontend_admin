@@ -5,6 +5,7 @@ import {
 } from '@/entities/attendance/ui/periodTabClass';
 import { useScrollFade } from '@/shared/lib/useScrollFade';
 import { ArrowScrollRow } from '@/shared/ui/ArrowScrollRow';
+import { Tooltip } from '@/shared/ui/Tooltip';
 
 interface AttendancePeriodTabsProps {
   unit: PeriodTabUnit;
@@ -13,14 +14,11 @@ interface AttendancePeriodTabsProps {
     weekNum: number;
     label: string;
     upcoming: boolean;
-    /** 버튼 아래 줄에 적는 짧은 상태. 예: 검토 대기. */
-    note?: string;
+    isPending?: boolean;
     isVoid?: boolean;
   }[];
   selectedWeek: number;
   onSelect: (weekNum: number) => void;
-  /** 휴강 탭을 눌렀을 때. 주차는 바뀌지 않는다. */
-  onVoidSelect?: () => void;
 }
 
 export function AttendancePeriodTabs({
@@ -28,7 +26,6 @@ export function AttendancePeriodTabs({
   entries,
   selectedWeek,
   onSelect,
-  onVoidSelect,
 }: AttendancePeriodTabsProps) {
   const isRound = unit === '회차';
   const scroll = useScrollFade<HTMLDivElement>(4, entries.length);
@@ -46,26 +43,28 @@ export function AttendancePeriodTabs({
       >
         <span>{`전체 ${unit}`}</span>
       </button>
-      {entries.map(({ id, weekNum, label, upcoming, note, isVoid }) => {
-        const isActive = !isVoid && selectedWeek === weekNum;
-        return (
+      {entries.map(({ id, weekNum, label, upcoming, isPending, isVoid }) => {
+        const isActive = selectedWeek === weekNum;
+        const status = isVoid ? '휴강 주차' : isPending ? '검토 대기' : undefined;
+        const tab = (
           <button
             key={id}
             type="button"
-            onClick={() => (isVoid ? onVoidSelect?.() : onSelect(weekNum))}
+            onClick={() => onSelect(weekNum)}
             aria-pressed={isActive}
-            aria-disabled={isVoid || undefined}
-            className={`${PERIOD_TAB_WIDTH} ${periodTabClass({ unit, isActive, isUpcoming: upcoming, isVoid })}`}
+            // 색만으로 구분하지 않게 접근 이름에도 상태를 넣는다.
+            aria-label={status && `${label}, ${status}`}
+            className={`${PERIOD_TAB_WIDTH} ${periodTabClass({ unit, isActive, isUpcoming: upcoming, isVoid, isPending })}`}
           >
             <span>{label}</span>
-            {note && (
-              <span
-                className={`mt-0.5 text-[10px] font-semibold ${isActive ? 'text-white/80' : 'text-amber-700'}`}
-              >
-                {note}
-              </span>
-            )}
           </button>
+        );
+        return status ? (
+          <Tooltip key={id} label={status} className="shrink-0">
+            {tab}
+          </Tooltip>
+        ) : (
+          tab
         );
       })}
     </ArrowScrollRow>

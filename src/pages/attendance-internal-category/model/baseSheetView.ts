@@ -44,19 +44,6 @@ export function defaultBasePeriod(weeks: readonly WeekInfo[]): 'VACATION' | 'SEM
   return current ? (current.period === '방학' ? 'VACATION' : 'SEMESTER') : null;
 }
 
-/**
- * 저장해 둔 주차를 고를 수 있는 주차로 바꾼다. 휴강 주차면 휴강이 아닌 가장 가까운 주차(거리가 같으면 앞 주차)다.
- * 목록에 없는 주차이거나 고를 주차가 없으면 전체 주차(0)다.
- */
-export function selectableBaseWeek(weeks: readonly WeekInfo[], weekNum: number): number {
-  if (!weeks.some((week) => week.weekNum === weekNum)) return 0;
-  const [nearest] = weeks
-    .filter((week) => !week.isVoid)
-    .map((week) => week.weekNum)
-    .sort((a, b) => Math.abs(a - weekNum) - Math.abs(b - weekNum) || a - b);
-  return nearest ?? 0;
-}
-
 /** 주차 번호 → 진행일. 날짜가 없는 주차(휴강 등)는 넣지 않는다. */
 export function baseSheetDates(sheet: BaseSheet): Record<number, string> {
   return Object.fromEntries(
