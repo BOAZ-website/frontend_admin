@@ -12,7 +12,7 @@ import {
   SERVICE_OPERATIONS_TEAM,
 } from './teams';
 
-/** 기본 권한 세트 키. 명시 키 6개 + TEAM 폴백 1개. 스터디장·ADV 팀장은 그룹리더 하나로 합친다. */
+/** 기본 권한 세트 키 7개. 스터디장·ADV 팀장은 그룹리더 하나로 합친다. */
 export type BaseSetKey =
   | 'master'
   | 'president'
@@ -35,7 +35,11 @@ export const BASE_SET_COLUMNS: readonly BaseSetColumn[] = [
   { key: 'nextPresident', label: '차기대표진', keyLabel: 'SUPER · 차기대표진' },
   { key: 'serviceTeam', label: '서비스운영팀', keyLabel: 'TEAM · 서비스운영팀' },
   { key: 'opsTeam', label: '운영지원팀', keyLabel: 'TEAM · 운영지원팀' },
-  { key: 'otherTeam', label: '기타 운영진', keyLabel: 'TEAM · 그 외 모든 팀' },
+  {
+    key: 'otherTeam',
+    label: '기타 운영진',
+    keyLabel: 'TEAM · 기획팀, 대외협력팀, 디자인팀, 자료연구팀',
+  },
   { key: 'groupLeader', label: '그룹리더', keyLabel: 'HOST · 스터디장·ADV 팀장' },
 ];
 
@@ -245,14 +249,16 @@ export const isInBaseSet = (permission: PermissionDef, key: BaseSetKey | null): 
   return permission.base[index] === 'O';
 };
 
-/** 기본 권한 세트 규칙 한 줄. teamName이 '*'이면 그 역할의 폴백이다. 백엔드 DefaultPermissions의 키와 같다. */
+/** 기본 권한 세트 규칙 한 줄. 백엔드 DefaultPermissions의 키와 같다. */
 export interface BaseSetRule {
   role: string;
   teamName: string;
   key: BaseSetKey;
 }
 
-/** 명시 키 6개 + TEAM 폴백 1개. 폴백은 TEAM에만 있어, 정해지지 않은 MASTER·SUPER·HOST 조합은 권한이 0이다. */
+/** 기타 운영진 열을 받는 팀. 이 밖의 팀은 따로 정하기 전까지 기본 권한이 없다. */
+const OTHER_STAFF_TEAMS = ['기획팀', '대외협력팀', '디자인팀', '자료연구팀'] as const;
+
 export const BASE_SET_RULES: readonly BaseSetRule[] = [
   { role: 'MASTER', teamName: SERVICE_OPERATIONS_TEAM, key: 'master' },
   { role: 'SUPER', teamName: PRESIDENT_TEAM, key: 'president' },
@@ -260,39 +266,12 @@ export const BASE_SET_RULES: readonly BaseSetRule[] = [
   { role: 'TEAM', teamName: SERVICE_OPERATIONS_TEAM, key: 'serviceTeam' },
   { role: 'TEAM', teamName: OPERATIONS_SUPPORT_TEAM, key: 'opsTeam' },
   { role: 'HOST', teamName: '그룹리더', key: 'groupLeader' },
-  { role: 'TEAM', teamName: '*', key: 'otherTeam' },
+  ...OTHER_STAFF_TEAMS.map((teamName) => ({ role: 'TEAM', teamName, key: 'otherTeam' as const })),
 ];
 
-/**
- * (role, teamName)의 기본 권한 세트 키. 조회 순서는 명시 키 → 역할 폴백 → 없음(null, 권한 0)이다.
- * 규칙을 인자로 받아, 화면은 API로 받은 규칙으로 같은 계산을 한다.
- */
-const resolveBaseSetKey = (
-  rules: readonly BaseSetRule[],
-  role: string,
-  teamName: string,
-): BaseSetKey | null =>
-  rules.find((rule) => rule.role === role && rule.teamName === teamName)?.key ??
-  rules.find((rule) => rule.role === role && rule.teamName === '*')?.key ??
-  null;
-
+/** (role, teamName)의 기본 권한 세트 키. 표에 없는 조합은 null(권한 0)이다. */
 export const baseSetKeyOf = (role: string, teamName: string): BaseSetKey | null =>
-  resolveBaseSetKey(BASE_SET_RULES, role, teamName);
-
-/**
- * 계정 발급·수정 때 받아 줄 조합인지. 명시 키가 있거나, 역할 폴백이 있으면서 다른 역할 전용 자리(예: TEAM·대표진)가 아니어야 한다.
- * 폴백이 이런 조합을 조용히 받아 주므로 따로 막는다(백엔드 설계 §3.2 trade-off).
- */
-export const isValidCombination = (
-  rules: readonly BaseSetRule[],
-  role: string,
-  teamName: string,
-): boolean => {
-  if (rules.some((rule) => rule.role === role && rule.teamName === teamName)) return true;
-  const hasFallback = rules.some((rule) => rule.role === role && rule.teamName === '*');
-  const isOtherRoleSeat = rules.some((rule) => rule.role !== role && rule.teamName === teamName);
-  return hasFallback && !isOtherRoleSeat;
-};
+  BASE_SET_RULES.find((rule) => rule.role === role && rule.teamName === teamName)?.key ?? null;
 
 /** 계정별 예외. 권한 이름 → true(기본 세트에 더함) / false(기본 세트에서 뺌). 기본값과 같으면 저장하지 않는다. */
 export type PermissionOverrides = Readonly<Record<string, boolean>>;
