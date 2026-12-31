@@ -23,7 +23,12 @@ import type { StudyPeriod } from '@/entities/study-team/model/dto';
 import { queryAll } from '@/shared/db/createDatabase';
 import { todayKst } from '@/shared/lib/clock';
 
-import { countedBaseWeeks, isAfterParallelQuit, loadBaseSessions } from '../baseRecords';
+import {
+  type BaseSession,
+  countedBaseWeeks,
+  isAfterParallelQuit,
+  loadBaseSessions,
+} from '../baseRecords';
 import {
   listMembers,
   listTeams,
@@ -61,10 +66,24 @@ function teamScores(
         )
       : undefined;
   const isBase = team.group === 'BASE';
+  // shortcut: 화면의 방학·학기 탭이 옛 주차 번호로 칸을 나눠 총점도 그 번호로 가른다. BASE 화면을 옮기면(#372) period_type만 본다.
+  const legacyWeekNums = new Map(
+    queryAll<{ session_id: number; week_num: number }>(
+      db,
+      `SELECT b.session_id, w.week_num FROM base_team_sessions b JOIN weeks w ON w.id = b.week_id
+        WHERE b.team_id = ?`,
+      [team.id],
+    ).map((row) => [row.session_id, row.week_num]),
+  );
+  const isInPeriod = (session: BaseSession): boolean => {
+    if (period === undefined || periodWeekNums === undefined) return true;
+    const legacyWeekNum = legacyWeekNums.get(session.id);
+    return legacyWeekNum === undefined
+      ? session.period_type === PERIOD_TYPE_OF[period]
+      : periodWeekNums.has(legacyWeekNum);
+  };
   const baseSessions = (isBase ? loadBaseSessions(db, seasonId) : []).filter(
-    (session) =>
-      (weekNum === undefined || session.week_no === weekNum) &&
-      (period === undefined || session.period_type === PERIOD_TYPE_OF[period]),
+    (session) => (weekNum === undefined || session.week_no === weekNum) && isInPeriod(session),
   );
   const sessions = (isBase ? [] : loadSessions(db, team.id)).filter(
     (session) =>

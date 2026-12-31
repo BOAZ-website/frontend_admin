@@ -368,14 +368,70 @@ test('공통 17주차 이후 기록과 옛 트랙원이 아닌 회원의 기록�
   );
 });
 
-test('병행 부문의 공통 17주차 이후 연속 결석도 병행 점수에 들어간다', async () => {
+test('병행 부문의 공통 17주차 이후 연속 결석은 마감된 주차만 병행 점수에 들어간다', async () => {
   const { call, save } = await setup();
   const parallelOf = () =>
     sessionSectionOf(call, PARALLEL)?.details.find((item) => item.rule_key === 'PARALLEL_ABSENCE');
-  for (const weekId of [117, 118, 119]) save(weekId, [newCell(PARALLEL, 'EXCUSED_ABSENCE')]);
+  // 21주차는 아직 마감되지 않았다.
+  for (const weekId of [118, 119, 120, 121]) save(weekId, [newCell(PARALLEL, 'EXCUSED_ABSENCE')]);
   assert.equal(parallelOf(), undefined);
-  save(120, [newCell(PARALLEL, 'EXCUSED_ABSENCE')]);
+  save(117, [newCell(PARALLEL, 'EXCUSED_ABSENCE')]);
   assert.equal(parallelOf()?.subtotal, -20);
+});
+
+test('기록이 없는 등록 회원의 대상 주차 수와 출석률', async () => {
+  const { call } = await setup();
+  const attendance = scoreRowOf(call, UNRECORDED)?.attendance;
+  assert.deepEqual([attendance?.target_week_count, attendance?.attendance_rate], [8, 0]);
+});
+
+/** 26-1 출결 관리 점수에서 옛 8주차(공통 10주차)에 지각한 회원의 줄. */
+const managedRowOf = (call: Awaited<ReturnType<typeof setup>>['call'], query: string) =>
+  (
+    call('GET', `/api/v1/attendance/scores?group=BASE&semester=26-1&${query}`) as {
+      teams: {
+        members: {
+          memberId: string;
+          totalScore: number;
+          weeks: { weekNum: number; status: string; points: number }[];
+        }[];
+      }[];
+    }
+  ).teams
+    .flatMap((team) => team.members)
+    .find((member) => member.memberId === 'base_26_analysis_6');
+
+test('출결 관리의 방학·학기 총점은 그 탭에 보이는 칸의 감점 합이다', async () => {
+  const { call } = await setup();
+  const { sessions } = call('GET', '/api/v1/base-tracks/base_26_analysis') as {
+    sessions: (OldSession & { weekNum: number })[];
+  };
+  // 이 회원의 감점은 지각(-1)뿐이다.
+  const visibleScore = (isVisible: (weekNum: number) => boolean) =>
+    0 -
+    sessions
+      .filter((session) => isVisible(session.weekNum))
+      .flatMap((session) => session.records)
+      .filter((record) => record.memberId === 'base_26_analysis_6' && record.status === 'late')
+      .length;
+  const totalOf = (period: string) =>
+    managedRowOf(call, `period=${encodeURIComponent(period)}`)?.totalScore;
+  assert.deepEqual([totalOf('방학'), totalOf('학기')], [-2, 0]);
+  assert.equal(
+    totalOf('방학'),
+    visibleScore((weekNum) => weekNum <= 8),
+  );
+  assert.equal(
+    totalOf('학기'),
+    visibleScore((weekNum) => weekNum > 8),
+  );
+});
+
+test('weekNum을 준 BASE 점수 조회는 그 공통 주차 하나만 준다', async () => {
+  const { call } = await setup();
+  assert.deepEqual(managedRowOf(call, 'weekNum=10')?.weeks, [
+    { weekNum: 10, status: 'late', points: -1 },
+  ]);
 });
 
 test('기록이 있는 회원을 옛 경로로 트랙에 넣어도 기록이 남고, 트랙을 지우면 출석부도 지운다', async () => {
