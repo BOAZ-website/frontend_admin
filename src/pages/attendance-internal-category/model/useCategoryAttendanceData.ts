@@ -48,6 +48,7 @@ import { ApiError, isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { formatApiError } from '@/shared/lib/formatApiError';
 
+import { semestersByViewCohort } from './semestersByViewCohort';
 import type {
   CreateTeamResult,
   InternalCategory,
@@ -123,12 +124,12 @@ async function loadSemesterWeeks(
     semesters.map(async (semester) => {
       const key = group === 'ADV' ? semester.advTerm : semester.cohort;
       if (key === null) return null;
-      return { key, semester, weeks: await fetchSemesterWeeks(semester.semester) };
+      return { key, weeks: await fetchSemesterWeeks(semester.semester) };
     }),
   );
   const loaded = entries.filter((entry) => entry !== null);
   return {
-    semesterByCohort: Object.fromEntries(loaded.map(({ key, semester }) => [key, semester])),
+    semesterByCohort: semestersByViewCohort(semesters, group),
     weekDates: Object.fromEntries(
       loaded.map(({ key, weeks }) => [
         key,
@@ -384,12 +385,14 @@ export function useCategoryAttendanceData(
     },
     createAdv: async ({ cohort, track, teamName, leaderId, members }) => {
       try {
-        const season = (await fetchSeasons()).find((item) => item.advTerm === cohort);
-        if (!season)
+        // ADV 기수는 반기끼리 겹칠 수 있어, 기수로 다시 찾지 않고 화면이 보는 반기에 만든다.
+        const semester: SemesterDto | undefined = source.semesterByCohort[cohort];
+        if (!semester)
           return {
             error: `${cohort}기가 ADV인 반기를 찾을 수 없습니다. 반기 관리에서 이 기수의 반기를 확인해 주세요.`,
           };
-        const roster = await fetchEnrollments(season.id);
+        const seasonId = await fetchSeasonIdOfTerm(semester.cohort);
+        const roster = await fetchEnrollments(seasonId);
         const enrollmentIds = new Map(roster.map((entry) => [entry.userId, entry.enrollmentId]));
         const missing = members.filter((user) => !enrollmentIds.has(user.id));
         if (missing.length > 0)
@@ -400,7 +403,7 @@ export function useCategoryAttendanceData(
         if (!teamName || leaderEnrollmentId === undefined)
           return { error: '팀 이름과 팀장을 정해 주세요.' };
         // shortcut: 모달에서 받은 주차별 날짜는 저장하지 않는다. 날짜를 저장할 API가 정해지면 함께 보낸다.
-        const created = await createGroup(season.id, {
+        const created = await createGroup(seasonId, {
           group_type: 'ADV_TEAM',
           track,
           name: teamName,
