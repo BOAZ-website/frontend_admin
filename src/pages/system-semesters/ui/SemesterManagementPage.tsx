@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import type { Season } from '@/entities/cohort/model/season';
 import { useSeasons } from '@/entities/cohort/model/useSeasons';
@@ -48,6 +48,13 @@ const GROUPS: readonly { status: Season['status']; label: string; empty: string 
   { status: 'ARCHIVED', label: '종료', empty: '종료된 반기가 없습니다.' },
 ];
 
+/** 다른 화면의 링크가 주소 '#system-semesters/<반기 id>'로 고른 반기. 없으면 null. */
+function seasonIdOfHash(): number | null {
+  const [page, key] = window.location.hash.replace(/^#/, '').split('/');
+  const id = Number(key);
+  return page === 'system-semesters' && Number.isInteger(id) && id > 0 ? id : null;
+}
+
 interface SemesterManagementPageProps {
   /** 반기 상태·일정·명단을 바꾼 뒤 부른다. 출결 공유 데이터를 다시 읽는 데 쓴다. */
   onSemesterChanged: () => void;
@@ -68,12 +75,17 @@ export function SemesterManagementPage({ onSemesterChanged }: SemesterManagement
   // undefined는 아직 아무것도 고르지 않은 처음 상태다. 이때는 진행 반기를 열어 둔다.
   // 새로고침하면 마지막으로 연 반기를 다시 연다(viewMemory).
   const [chosen, setChosen] = useState<Selection | undefined>(() => {
-    const id = loadSelectedSeasonId();
+    const id = seasonIdOfHash() ?? loadSelectedSeasonId();
     return id === null ? undefined : { kind: 'semester', id };
   });
+  // 주소로 연 반기도 기억하도록 고른 반기가 정해질 때마다 저장한다.
+  useEffect(() => {
+    saveSelectedSeasonId(chosen?.kind === 'semester' ? chosen.id : null);
+  }, [chosen]);
   const setSelection = (next: Selection | undefined) => {
     setChosen(next);
-    saveSelectedSeasonId(next?.kind === 'semester' ? next.id : null);
+    // 주소에 처음 연 반기 id가 남아 있으면 새로고침할 때 그 반기로 되돌아가므로 지운다.
+    if (seasonIdOfHash() !== null) window.history.replaceState(null, '', '#system-semesters');
   };
   // 저장하지 않은 입력이 있는 패널에서 다른 반기로 옮길 때도 확인한다(R12-14).
   const handleSelect = (next: Selection) => {

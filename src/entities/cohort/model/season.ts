@@ -129,4 +129,6 @@ export interface SeasonArchiveReadiness {
 export interface ScoreRuleSetOption {
   id: number;
   name: string;
+  /** 이 버전을 쓰는 반기. */
+  usedBySeasons: Pick<Season, 'id' | 'name' | 'status'>[];
 }

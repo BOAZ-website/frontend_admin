@@ -20,6 +20,8 @@ interface SplitViewProps {
   /** 오른쪽 상세 패널을 열었는지. */
   isOpen: boolean;
   panelTitle: string;
+  /** 제목 바로 오른쪽에 붙이는 태그. 예: '진행 중'. */
+  titleTag?: ReactNode;
   /**
    * 있으면 제목 글자 대신 빈 자리를 두고 이 함수로 넘긴다. 패널 내용이 그 자리에 제목을 그려 넣는다(createPortal).
    * 제목에서 바로 이름을 고칠 때 쓴다(예: 진행 예정 반기). panelTitle은 패널 이름(aria-label)으로 계속 쓴다.
@@ -41,6 +43,7 @@ export function SplitView({
   list,
   isOpen,
   panelTitle,
+  titleTag,
   titleSlotRef,
   children,
   hasTitleDivider = true,
@@ -105,6 +108,7 @@ export function SplitView({
                   <FadeOverflowText text={panelTitle} />
                 )}
               </h3>
+              {titleTag && <div className="shrink-0">{titleTag}</div>}
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <button
@@ -170,7 +174,7 @@ interface SplitListItemProps {
   onSelect: () => void;
   /** 있으면 오른쪽 화살표 자리에 휴지통 버튼을 둔다. */
   onDelete?: () => void;
-  /** 있으면 오른쪽 화살표 자리에 이 버튼을 둔다(예: 점수 규칙의 설정). onDelete와 함께 쓰지 않는다. */
+  /** 있으면 오른쪽 화살표 자리에 이 버튼을 둔다(예: 점수 규칙의 ⋯ 메뉴). onDelete와 함께 쓰지 않는다. */
   action?: ReactNode;
 }
 

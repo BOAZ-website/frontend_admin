@@ -16,10 +16,3 @@ export function getRuleForDate(rules: ScoreRule[], date: string): ScoreRule | un
 export function getActiveRule(rules: ScoreRule[]): ScoreRule | undefined {
   return rules.find((rule) => rule.status === 'ACTIVE');
 }
-
-/**
- * 날짜 범위를 보기 좋게 포맷팅합니다 (예: 2026-07-01 ~ 2026-12-31 또는 2026-07-01 ~ 진행 중)
- */
-export function formatDateRange(startDate?: string, endDate?: string | null): string {
-  return `${startDate || '미지정'} ~ ${endDate || '진행 중'}`;
-}

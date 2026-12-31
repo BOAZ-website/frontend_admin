@@ -224,7 +224,8 @@ export const scoreRuleRoutes: MockRoute[] = [
   {
     method: 'POST',
     pattern: '/api/v1/score-rules',
-    summary: '출결 점수 규칙 생성 및 적용. 이전 규칙은 새 시작일 전날 종료',
+    summary:
+      '출결 점수 규칙 생성 및 적용. 이전 규칙은 새 시작일 전날(같은 날 만들었으면 그날) 종료',
     handler: ({ db, body }) => {
       const input = readBody(body);
       const term = optionalNumber(input, 'term');
@@ -241,7 +242,7 @@ export const scoreRuleRoutes: MockRoute[] = [
         db,
         "SELECT id, start_date FROM score_rules WHERE status = 'ACTIVE' LIMIT 1",
       )[0];
-      if (previous && previous.start_date >= startDate) {
+      if (previous && previous.start_date > startDate) {
         throw new ApiError(
           400,
           'INVALID_INPUT_VALUE',
@@ -249,8 +250,10 @@ export const scoreRuleRoutes: MockRoute[] = [
         );
       }
       if (previous) {
+        const previousEnd = dayBefore(startDate);
         execute(db, "UPDATE score_rules SET status = 'INACTIVE', end_date = ? WHERE id = ?", [
-          dayBefore(startDate),
+          // 같은 날 다시 만들면 전날이 이전 규칙의 시작일보다 앞서 DB 제약에 걸린다.
+          previousEnd < previous.start_date ? previous.start_date : previousEnd,
           previous.id,
         ]);
       }

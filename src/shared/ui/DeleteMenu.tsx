@@ -2,13 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 
-import { HOVER_CARD_OPEN_DELAY_MS } from '@/shared/lib/hoverCard';
+import { HOVER_CARD_OPEN_DELAY_MS, HOVER_MENU_CLOSE_DELAY_MS } from '@/shared/lib/hoverCard';
 
 import { Tooltip } from './Tooltip';
 import { TrashIcon } from './TrashIcon';
-
-/** 단추와 메뉴 사이 빈틈을 지나는 동안 닫지 않고 기다리는 시간. */
-const HOVER_CLOSE_DELAY_MS = 150;
 
 interface DeleteMenuProps {
   /** 무엇의 메뉴인지. 화면 낭독기가 '{label} 더보기'로 읽는다. */
@@ -103,7 +100,7 @@ export function DeleteMenu({
       // 말풍선 상자가 inline이라 flex로 두어야 단추 아래에 글줄 여백이 생기지 않는다.
       className="relative flex"
       onPointerEnter={hoverTo('hover', HOVER_CARD_OPEN_DELAY_MS)}
-      onPointerLeave={hoverTo(null, HOVER_CLOSE_DELAY_MS)}
+      onPointerLeave={hoverTo(null, HOVER_MENU_CLOSE_DELAY_MS)}
       // Tab으로 메뉴를 지나쳐 포커스가 다른 곳으로 가면 닫는다. 옮겨 간 곳을 모르는 경우(창 전환 등)는 그대로 둔다.
       onBlur={(event) => {
         const next = event.relatedTarget;
