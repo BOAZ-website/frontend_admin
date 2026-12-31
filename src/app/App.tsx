@@ -23,7 +23,6 @@ import { LoginScreen } from '@/widgets/login-modal/ui/LoginScreen';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { isApiError, type ApiError } from '@/shared/api/apiError';
 import { PASSWORD_HINT, validatePassword } from '@/shared/lib/inputFormat';
-import { FieldError } from '@/shared/ui/field/FieldError';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { ClearFieldButton } from '@/shared/ui/field/ClearFieldButton';
 import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityButton';
@@ -88,8 +87,10 @@ const MY_ACCOUNT_MENU_ROW =
 /** 내 계정 창의 비밀번호 입력칸. 테두리는 세 칸을 묶은 상자가 그린다. */
 const MY_PW_INPUT =
   'h-10 w-full bg-transparent py-0 pr-20 pl-3 text-sm text-slate-900 outline-none placeholder:text-slate-500';
+/** 내 계정 창의 비밀번호 칸. 오류가 여럿이면 이 순서로 첫 오류 하나만 문구로 보인다. */
+const MY_PW_FIELD_IDS = ['my-current-pw', 'my-new-pw', 'my-confirm-pw'];
 /** 새 비밀번호와 확인이 다를 때의 오류. 새 비밀번호를 고치면 이 오류만 지운다(다른 오류는 확인 칸을 고칠 때 지운다). */
-const MY_PW_MISMATCH_ERROR = '새 비밀번호와 비밀번호 확인이 일치하지 않습니다.';
+const MY_PW_MISMATCH_ERROR = '새 비밀번호가 일치하지 않습니다. 다시 입력해주세요.';
 /** 내 계정 창의 소속 배지(팀, 부문). */
 const MY_ACCOUNT_BADGE =
   'shrink-0 rounded-full border border-slate-200 px-2 text-xs leading-5 font-normal text-slate-500';
@@ -574,7 +575,9 @@ export default function App() {
   const myTrackButtonClass = trackButtonClassOf(myDetail?.track);
   /** 상단바·내 계정 창의 이름. /me의 표시 이름(동명이인 구분값 포함)이고, 읽기 전이나 /me를 못 읽으면 로그인 이름이다. */
   const displayName = myAccount?.display_name ?? session?.name ?? '';
-  const hasMyPwFieldError = Object.values(myPwFieldErrors).some(Boolean);
+  /** 묶음 아래에 문구를 보일 칸(첫 입력 오류). 없으면 서버가 거절한 오류나 규칙 안내를 보인다. */
+  const myPwErrorFieldId = MY_PW_FIELD_IDS.find((id) => myPwFieldErrors[id]);
+  const myPwMessage = (myPwErrorFieldId && myPwFieldErrors[myPwErrorFieldId]) || myPwError;
   /** 이름 옆 소속(서비스운영팀, 기획팀, 그룹 리더 등). 등급 코드 대신 보인다. */
   const myTitle = session ? roleTitleOf(session) : null;
   // 로그인하면 한 번 읽어 상단바 이름 앞 부문 캐릭터에 쓰고, 내 계정 창을 열 때마다 다시 읽는다.
@@ -758,7 +761,7 @@ export default function App() {
       found['my-confirm-pw'] = MY_PW_MISMATCH_ERROR;
     }
     setMyPwFieldErrors(found);
-    const firstInvalidId = ['my-current-pw', 'my-new-pw', 'my-confirm-pw'].find((id) => found[id]);
+    const firstInvalidId = MY_PW_FIELD_IDS.find((id) => found[id]);
     if (firstInvalidId) {
       document.getElementById(firstInvalidId)?.focus();
       return;
@@ -1242,7 +1245,7 @@ export default function App() {
                 >
                   {/* 세 칸을 테두리 하나로 묶고 가로선으로 나눈다. 칸 이름은 안내 글자(placeholder)로 보이고, 화면 읽기용 라벨은 숨긴다. */}
                   <div
-                    className={`divide-y divide-slate-200 overflow-hidden rounded-sm border bg-white transition-colors ${hasMyPwFieldError || (myPwError && myPwInvalidIds.length > 0) ? 'border-red-600' : 'border-slate-500 focus-within:border-slate-700'}`}
+                    className={`divide-y divide-slate-200 overflow-hidden rounded-sm border bg-white transition-colors ${myPwErrorFieldId || (myPwError && myPwInvalidIds.length > 0) ? 'border-red-600' : 'border-slate-500 focus-within:border-slate-700'}`}
                   >
                     {[
                       {
@@ -1309,9 +1312,10 @@ export default function App() {
                             placeholder={field.label}
                             aria-describedby={
                               [
-                                field.hint && 'my-new-pw-hint',
-                                myPwFieldErrors[field.id] && `${field.id}-error`,
-                                myPwError && myPwInvalidIds.includes(field.id) && 'my-pw-error',
+                                field.hint && !myPwMessage && 'my-new-pw-hint',
+                                (field.id === myPwErrorFieldId ||
+                                  (myPwError && myPwInvalidIds.includes(field.id))) &&
+                                  'my-pw-error',
                               ]
                                 .filter(Boolean)
                                 .join(' ') || undefined
@@ -1344,25 +1348,17 @@ export default function App() {
                             )}
                           </div>
                         </div>
-                        {myPwFieldErrors[field.id] && (
-                          <div className="px-3 pb-1.5">
-                            <FieldError
-                              id={`${field.id}-error`}
-                              error={myPwFieldErrors[field.id]}
-                            />
-                          </div>
-                        )}
                       </div>
                     ))}
                   </div>
-                  {/* 칸별 입력 오류는 각 칸 아래(위 상자 안)에 보인다. 여기는 평소 비밀번호 규칙 안내이고,
-                      서버가 비밀번호·입력값을 거절한 오류(#93 예외)가 나면 같은 자리에 그 문구를 보인다. */}
-                  {/* 두 문구를 한 격자 칸에 겹쳐 둔다. 오류 영역(role="alert")이 늘 있어야 화면 낭독기가 바뀐 내용을 읽고,
-                      새 비밀번호 칸의 aria-describedby도 사라지지 않는 안내를 가리킨다. 칸 높이는 더 긴 쪽을 따라 아래 버튼을 덮지 않는다. */}
+                  {/* 평소에는 비밀번호 규칙 안내이고, 입력 오류나 서버가 비밀번호·입력값을 거절한 오류(#93 예외)가 나면
+                      같은 자리에 그 문구 하나만 보인다. */}
+                  {/* 두 문구를 한 격자 칸에 겹쳐 둔다. 오류 영역(role="alert")이 늘 있어야 화면 낭독기가 바뀐 내용을 읽는다.
+                      칸 높이는 더 긴 쪽을 따라 아래 버튼을 덮지 않는다. */}
                   <div className="grid">
                     <p
                       id="my-new-pw-hint"
-                      className={`[grid-area:1/1] text-xs leading-4 break-keep text-slate-500 ${myPwError ? 'invisible' : ''}`}
+                      className={`[grid-area:1/1] text-xs leading-4 break-keep text-slate-500 ${myPwMessage ? 'invisible' : ''}`}
                     >
                       {PASSWORD_HINT}
                     </p>
@@ -1371,7 +1367,7 @@ export default function App() {
                         id="my-pw-error"
                         className="text-xs leading-4 whitespace-pre-line text-red-600"
                       >
-                        {myPwError}
+                        {myPwMessage}
                       </p>
                     </div>
                   </div>

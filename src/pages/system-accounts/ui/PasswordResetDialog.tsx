@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 
 import { PASSWORD_HINT, validatePassword } from '@/shared/lib/inputFormat';
 import { useDialogKeyboard } from '@/shared/lib/useDialogKeyboard';
-import { FIELD_HINT, FieldError } from '@/shared/ui/field/FieldError';
+import { FieldError } from '@/shared/ui/field/FieldError';
 
 interface PasswordResetDialogProps {
   onClose: () => void;
@@ -82,13 +82,10 @@ export function PasswordResetDialog({ onClose, onSubmit }: PasswordResetDialogPr
                 setError(undefined);
               }}
               aria-invalid={Boolean(error)}
-              aria-describedby="password-reset-hint password-reset-error"
+              aria-describedby="password-reset-error"
               className={`w-full rounded-sm border bg-slate-50 px-3.5 py-2.5 text-xs text-slate-800 outline-none transition-all focus:bg-white ${error ? 'border-red-600!' : 'border-slate-200'}`}
             />
-            <p id="password-reset-hint" className={FIELD_HINT}>
-              {PASSWORD_HINT}
-            </p>
-            <FieldError id="password-reset-error" error={error} />
+            <FieldError id="password-reset-error" hint={PASSWORD_HINT} error={error} />
           </div>
           <button
             type="submit"
