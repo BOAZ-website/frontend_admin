@@ -110,17 +110,12 @@ export function NumberTabBar({ items, activeId, onSelect, unit, resetKey }: Numb
   );
 }
 
-/** 왼쪽 목록의 처음 너비(%). */
-const DEFAULT_LIST_RATIO = 24;
-
 interface InputSplitLayoutProps {
   isFullScreen: boolean;
   /** 왼쪽 팀(스터디) 목록. */
   list: ReactNode;
   /** 오른쪽을 흰 상자로 그린다. 고를 팀이 없어 빈 안내만 둘 때는 끈다. */
   isPanelBoxed: boolean;
-  /** 왼쪽 목록의 처음 너비(%). 끌어서 바꾸기 전까지 쓴다. */
-  initialListRatio?: number;
   children: ReactNode;
 }
 
@@ -129,10 +124,9 @@ export function InputSplitLayout({
   isFullScreen,
   list,
   isPanelBoxed,
-  initialListRatio = DEFAULT_LIST_RATIO,
   children,
 }: InputSplitLayoutProps) {
-  const { containerRef, listStyle, divider } = useSplitRatio(initialListRatio);
+  const { containerRef, listStyle, divider } = useSplitRatio();
   const panelRef = useRef<HTMLDivElement>(null);
   // 확장·축소 때 들어오는 움직임을 다시 튼다. key로 다시 그리면 입력 중이던 값과 포커스가 사라진다.
   useLayoutEffect(() => {

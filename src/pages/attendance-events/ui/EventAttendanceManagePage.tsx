@@ -422,9 +422,6 @@ const EVENT_KIND_LABELS: Record<EventAttendanceFormat, { section: string; score:
   GENERAL: { section: '일반 행사', score: '일반 행사 점수' },
 };
 
-/** 점수 집계를 열었을 때 왼쪽 행사 목록의 처음 비율(%). 표가 넓어 목록은 제목이 보일 만큼만 둔다. */
-const SCORE_LIST_RATIO = 18;
-
 /** 행사 출결 화면. 행사·참가자는 EventAttendanceContainer가 API로 읽어 넘겨 주고, 바꾸면 API로 저장한다. */
 export function EventAttendanceManagePage({
   cohorts,
@@ -486,7 +483,7 @@ export function EventAttendanceManagePage({
   };
   // 집계 패널을 전체 화면으로 키우면 왼쪽 목록과 폭 조절 막대를 숨긴다.
   const [isScoreFullScreen, setIsScoreFullScreen] = useState(false);
-  const { containerRef, listStyle, divider } = useSplitRatio(SCORE_LIST_RATIO);
+  const { containerRef, listStyle, divider } = useSplitRatio();
 
   const [selectedEventId, setSelectedEventId] = useState<string>(() => {
     const saved = readStorage('boaz_event_selected_id');

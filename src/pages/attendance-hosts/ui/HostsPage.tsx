@@ -360,7 +360,6 @@ export function HostsPage({
       {dataStatus === 'ready' && (
         <SplitView
           listLabel="그룹 유형 목록"
-          initialListRatio={15}
           list={
             <section className="space-y-2" aria-labelledby="host-category-heading">
               <h2 id="host-category-heading" className={LIST_SECTION_TITLE}>
