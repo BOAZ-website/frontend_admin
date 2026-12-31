@@ -1,6 +1,6 @@
 /**
  * ADV, BASE 팀 API. 두 구분은 같은 팀 구조를 쓰므로 조회·수정·팀원 관리는 한 번에 정의하고,
- * 생성만 구분별 규칙(ADV 팀 번호, BASE 트랙)에 맞춰 따로 둔다. 스터디는 그룹 API(groupRoutes.ts, ATT-24~32)를 쓴다.
+ * 생성은 BASE 트랙에만 있다. ADV 팀의 생성·삭제와 스터디는 그룹 API(groupRoutes.ts, ATT-24~32)를 쓴다.
  *
  *   /api/v1/adv-teams    ADV 팀
  *   /api/v1/base-tracks  BASE 트랙(반기마다 분석·시각화·엔지니어링)
@@ -10,11 +10,7 @@
  */
 import type { Database } from 'sql.js';
 
-import {
-  baseTeamId,
-  createAdvTeamRecords,
-  createBaseAttendanceRecords,
-} from '@/entities/study-team/model/db';
+import { baseTeamId, createBaseAttendanceRecords } from '@/entities/study-team/model/db';
 import type { TeamApiGroup } from '@/entities/study-team/model/dto';
 import { loadTeamState } from '@/entities/study-team/api/teamRepository';
 import { execute, queryAll } from '@/shared/db/createDatabase';
@@ -41,7 +37,6 @@ import {
   assertUniqueTeamName,
   resolveUsers,
   saveTeamWithAttendance,
-  teamInfosOf,
 } from '../teamWrites';
 import {
   oneOf,
@@ -85,13 +80,7 @@ function weekNumsOf(body: Readonly<Record<string, unknown>>): number[] | undefin
   return [...new Set(value as number[])].sort((a, b) => a - b);
 }
 
-function assertLeaderInMembers(leaderId: number | undefined, memberIds: readonly number[]): void {
-  if (leaderId && !memberIds.includes(leaderId)) {
-    throw new ApiError(400, 'LEADER_NOT_MEMBER', '팀장은 팀원 중에서 골라야 합니다.');
-  }
-}
-
-// ───────────────────────────── 구분별 생성 ─────────────────────────────
+// ───────────────────────────── BASE 트랙 생성 ─────────────────────────────
 
 /**
  * 미래 반기에는 팀·출결을 미리 만들지 않는다. 다음 반기는 '새 반기 시작'으로 현재 반기가 된 뒤에
@@ -105,58 +94,6 @@ function assertNotFutureSemester(db: Database, cohort: number): void {
       '아직 시작하지 않은 반기에는 만들 수 없습니다. 새 반기를 시작한 뒤 만들어 주세요.',
     );
   }
-}
-
-function createAdvTeam({ db, body }: MockRequest) {
-  const input = readBody(body);
-  const track = requiredString(input, 'track');
-  // ADV 팀의 기수는 회원 기수다. 생략하면 현재 반기의 ADV 기수로 만든다.
-  // 미래 반기는 여기서 만들지 않는다(새 반기 시작 때만 생긴다).
-  const term = optionalNumber(input, 'term');
-  const cohort = term ?? currentSemester(db).advTerm;
-  const semesterCohort = queryAll<{ cohort: number }>(
-    db,
-    'SELECT cohort FROM cohorts WHERE adv_term = ? AND deleted_at IS NULL',
-    [cohort ?? 0],
-  )[0]?.cohort;
-  if (!cohort || !semesterCohort) {
-    throw new ApiError(
-      409,
-      'ADV_SEMESTER_NOT_FOUND',
-      '이 기수가 ADV를 진행할 반기가 등록되어 있지 않습니다.',
-    );
-  }
-  assertNotFutureSemester(db, semesterCohort);
-  const memberIds = positiveIntArray(input, 'memberIds', { required: true });
-  const leaderId = optionalNumber(input, 'leaderId');
-  const teamName = optionalString(input, 'teamName')?.trim() || undefined;
-  assertTrack(db, track);
-  assertLeaderInMembers(leaderId, memberIds);
-  if (memberIds.length === 0)
-    throw new ApiError(400, 'INVALID_INPUT_VALUE', '팀원을 한 명 이상 선택해 주세요.');
-  if (teamName) assertUniqueTeamName(db, semesterCohort, track, teamName);
-
-  const members = resolveUsers(db, memberIds, semesterCohort);
-  const records = createAdvTeamRecords(
-    {
-      cohort,
-      track,
-      members,
-      weekNums: weekNumsOf(input),
-      leaderName: members.find((user) => user.id === leaderId)?.name ?? null,
-      teamName,
-    },
-    teamInfosOf(db, 'ADV'),
-  );
-  saveTeamWithAttendance(db, {
-    group: 'ADV',
-    team: { ...records.team, ...(leaderId ? { leaderId } : {}) },
-    members: records.members,
-    attendance: records.attendance,
-    semesterCohort,
-    weekDates: weekDatesOf(input),
-  });
-  return teamDetail(db, records.team.id, 'ADV');
 }
 
 function createBaseTrack({ db, body }: MockRequest) {
@@ -195,21 +132,12 @@ function createBaseTrack({ db, body }: MockRequest) {
   return { ...teamDetail(db, baseTeamId(cohort, track), 'BASE'), isNewTeam: result.isNewTeam };
 }
 
-const CREATE_HANDLERS: Record<TeamApiGroup, MockRoute> = {
-  ADV: {
-    method: 'POST',
-    pattern: TEAM_PATHS.ADV,
-    summary:
-      'ADV 팀 생성(term 생략 시 다음 반기의 ADV 기수, 부문별 다음 번호 팀, 팀장·팀원 + 주차별 출결)',
-    handler: createAdvTeam,
-  },
-  BASE: {
-    method: 'POST',
-    pattern: TEAM_PATHS.BASE,
-    summary:
-      'BASE 트랙 출결 생성(반기 생략 시 다음 반기, 트랙이 없으면 만들고 회원을 트랙원으로 추가)',
-    handler: createBaseTrack,
-  },
+const createBaseTrackRoute: MockRoute = {
+  method: 'POST',
+  pattern: TEAM_PATHS.BASE,
+  summary:
+    'BASE 트랙 출결 생성(반기 생략 시 다음 반기, 트랙이 없으면 만들고 회원을 트랙원으로 추가)',
+  handler: createBaseTrack,
 };
 
 // ───────────────────────────── 공통 조회·수정 ─────────────────────────────
@@ -259,13 +187,17 @@ function teamListRoute(group: TeamApiGroup): MockRoute {
   };
 }
 
+/** 팀을 바꿨으면 version을 올린다. 그룹 API의 삭제(ATT-28)가 이 값으로 동시 수정을 막는다. */
+function bumpTeamVersion(db: Database, teamId: string): void {
+  execute(db, 'UPDATE teams SET version = version + 1 WHERE id = ?', [teamId]);
+}
+
 function teamRoutesFor(group: TeamApiGroup): MockRoute[] {
   const base = TEAM_PATHS[group];
   const label = GROUP_LABELS[group];
 
   return [
     teamListRoute(group),
-    CREATE_HANDLERS[group],
     {
       method: 'GET',
       pattern: `${base}/:teamId`,
@@ -311,7 +243,8 @@ function teamRoutesFor(group: TeamApiGroup): MockRoute[] {
         execute(
           db,
           `UPDATE teams SET team_name = COALESCE(?, team_name), study_name = COALESCE(?, study_name),
-                            schedule = COALESCE(?, schedule), description = COALESCE(?, description)
+                            schedule = COALESCE(?, schedule), description = COALESCE(?, description),
+                            version = version + 1
             WHERE id = ?`,
           [
             teamName ?? null,
@@ -348,20 +281,8 @@ function teamRoutesFor(group: TeamApiGroup): MockRoute[] {
         if (addedMemberIds.length === 0) {
           throw new ApiError(409, 'ALREADY_MEMBER', '이미 팀에 소속된 회원입니다.');
         }
+        bumpTeamVersion(db, params.teamId);
         return { addedMemberIds, members: listMembers(db, params.teamId) };
-      },
-    },
-    {
-      method: 'DELETE',
-      pattern: `${base}/:teamId`,
-      summary: `${label} 삭제. 팀원·주차별 출결·사진·수정 요청이 함께 지워진다. 팀장의 HOST 계정은 맡은 그룹이 더 없으면 삭제한다`,
-      handler: ({ db, params }) => {
-        const team = findTeam(db, params.teamId, group);
-        // 외래 키(ON DELETE CASCADE)가 팀원·출결·맡은 그룹 행을 함께 지운다.
-        execute(db, 'DELETE FROM teams WHERE id = ?', [team.id]);
-        // 팀을 지운 뒤에 판단해야 이 팀이 "맡은 그룹"으로 세어지지 않는다(설계 3.3).
-        const deletedHostIds = cleanupHostAccounts(db, [team.leaderId ?? null]);
-        return { deleted: team.id, deletedHostIds };
       },
     },
     {
@@ -378,10 +299,14 @@ function teamRoutesFor(group: TeamApiGroup): MockRoute[] {
         }
         execute(db, 'DELETE FROM team_members WHERE team_id = ? AND id = ?', [team.id, member.id]);
         if (isLeader) cleanupHostAccounts(db, [member.userId]);
+        bumpTeamVersion(db, team.id);
         return { members: listMembers(db, team.id) };
       },
     },
   ];
 }
 
-export const teamRoutes: MockRoute[] = [...(['ADV', 'BASE'] as const).flatMap(teamRoutesFor)];
+export const teamRoutes: MockRoute[] = [
+  createBaseTrackRoute,
+  ...(['ADV', 'BASE'] as const).flatMap(teamRoutesFor),
+];

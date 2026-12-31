@@ -1,5 +1,5 @@
 /**
- * 팀 API 호출(ADV, BASE). 스터디는 목록 조회만 여기에 있고 나머지는 groupApi.ts를 쓴다. 화면은 경로를 직접 쓰지 않고 이 함수들을 부른다.
+ * 팀 API 호출(ADV, BASE). ADV 팀의 생성·삭제와 스터디는 groupApi.ts를 쓴다. 화면은 경로를 직접 쓰지 않고 이 함수들을 부른다.
  * 요청은 shared/api/client가 서버(VITE_API_BASE_URL) 또는 임시 API로 보낸다.
  */
 import { api, withQuery } from '@/shared/api/client';
@@ -7,7 +7,6 @@ import { api, withQuery } from '@/shared/api/client';
 import {
   type AddTeamMembersResponse,
   type BaseTrackCreateResponse,
-  type CreateAdvTeamRequest,
   type CreateBaseTrackRequest,
   type RemoveTeamMemberResponse,
   TEAM_API_PATHS,
@@ -39,11 +38,6 @@ export function fetchTeamDetail(
   return api.get(withQuery(teamPath(group, teamId), { weekNum }));
 }
 
-/** ADV 팀 생성(기수 생략 시 다음 기수, 부문별 다음 번호 팀). */
-export function createAdvTeam(request: CreateAdvTeamRequest): Promise<TeamDetailResponse> {
-  return api.post(TEAM_API_PATHS.ADV, request);
-}
-
 /** BASE 트랙 출결 생성(트랙이 없으면 만들고 회원을 트랙원으로 추가). */
 export function createBaseTrack(request: CreateBaseTrackRequest): Promise<BaseTrackCreateResponse> {
   return api.post(TEAM_API_PATHS.BASE, request);
@@ -65,17 +59,6 @@ export function addTeamMembers(
   userIds: readonly number[],
 ): Promise<AddTeamMembersResponse> {
   return api.post(`${teamPath(group, teamId)}/members`, { userIds });
-}
-
-/**
- * 팀 삭제. 팀원·출결 기록이 함께 지워진다. 이 팀만 맡던 HOST 계정은 삭제되고(deletedHostIds),
- * 다른 팀도 맡는 계정은 이 팀만 빠진다(detachedHostIds).
- */
-export function deleteTeam(
-  group: TeamApiGroup,
-  teamId: string,
-): Promise<{ deleted: string; deletedHostIds: string[]; detachedHostIds: string[] }> {
-  return api.delete(teamPath(group, teamId));
 }
 
 /** 팀원 삭제. 그 팀원의 출결 기록도 함께 지워진다. */

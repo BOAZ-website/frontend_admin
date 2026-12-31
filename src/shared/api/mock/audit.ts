@@ -198,20 +198,12 @@ const firstTarget = (_request: MockRequest, targetIds: readonly string[]) => tar
 /** 바꾼 항목의 이름만 남긴다(값은 남기지 않는다. 비밀번호·연락처 같은 값이 기록에 들어가지 않게 한다). */
 const changedFields = (request: MockRequest): Detail => ({ fields: Object.keys(bodyOf(request)) });
 
-// 스터디 쓰기는 그룹 라우트가 자기 audit으로 남긴다.
+// 스터디 쓰기와 ADV 팀 생성·삭제는 그룹 라우트가 자기 audit으로 남긴다.
 const GROUP_RULES = (['ADV', 'BASE'] as const satisfies readonly TeamApiGroup[]).flatMap(
   (group): AuditRule[] => {
     const base = TEAM_API_PATHS[group];
     const team = { targetType: 'TEAM' as const, targets: param('teamId') };
     return [
-      {
-        method: 'POST',
-        pattern: base,
-        action: 'TEAM_CREATE',
-        targetType: 'TEAM',
-        targets: resultId,
-        detail: () => ({ group }),
-      },
       {
         method: 'PATCH',
         pattern: `${base}/:teamId`,
@@ -219,13 +211,6 @@ const GROUP_RULES = (['ADV', 'BASE'] as const satisfies readonly TeamApiGroup[])
         ...team,
         detail: (r) => ({ group, ...changedFields(r) }),
         compareTable: 'teams',
-      },
-      {
-        method: 'DELETE',
-        pattern: `${base}/:teamId`,
-        action: 'TEAM_DELETE',
-        ...team,
-        detail: () => ({ group }),
       },
       {
         method: 'POST',
@@ -411,6 +396,14 @@ export const AUDIT_RULES: readonly AuditRule[] = [
     detail: changedFields,
   },
   // 스터디·팀(그룹별 경로), 주차 출결 입력
+  {
+    method: 'POST',
+    pattern: TEAM_API_PATHS.BASE,
+    action: 'TEAM_CREATE',
+    targetType: 'TEAM',
+    targets: resultId,
+    detail: () => ({ group: 'BASE' }),
+  },
   ...GROUP_RULES,
 ];
 

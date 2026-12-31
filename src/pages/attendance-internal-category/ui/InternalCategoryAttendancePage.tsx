@@ -498,7 +498,7 @@ interface InternalCategoryAttendancePageProps {
     add: readonly number[],
     remove: readonly string[],
   ) => Promise<boolean>;
-  /** 출결 그룹 관리 권한(ATTENDANCE_GROUP_WRITE). 없으면 스터디 생성·설정·삭제 버튼을 숨긴다. */
+  /** 출결 그룹 관리 권한(ATTENDANCE_GROUP_WRITE). 없으면 스터디 생성·설정·삭제 버튼과 ADV 팀 개설·삭제 버튼을 숨긴다. */
   canWriteGroups?: boolean;
   canWriteStudy?: boolean;
   /** 스터디 설정 창에서 그룹 API로 바꾼 뒤 출결 표를 다시 읽는다. */
@@ -1015,7 +1015,6 @@ export function InternalCategoryAttendancePage({
     cohort: number,
     track: Track,
     picked: UserProfile[],
-    dates: Record<number, string>,
     leaderId: number | null,
     teamName: string | null,
   ) => {
@@ -1024,7 +1023,6 @@ export function InternalCategoryAttendancePage({
       cohort,
       track,
       members: picked,
-      weekDates: dates,
       weekNums: weekList.map((week) => week.weekNum),
       leaderName,
       leaderId,
@@ -1055,13 +1053,11 @@ export function InternalCategoryAttendancePage({
     cohort: number,
     track: Track,
     picked: UserProfile[],
-    dates: Record<number, string>,
   ) => {
     const result = await onCreateBaseAttendance?.({
       cohort,
       track,
       members: picked,
-      weekDates: dates,
       weekNums: weekList.map((week) => week.weekNum),
     });
     if (!result) return;
@@ -2651,7 +2647,7 @@ export function InternalCategoryAttendancePage({
                 팀 설정 변경
               </button>
             </Popover.Close>
-            {onDeleteTeam && (
+            {onDeleteTeam && canWriteGroups && (
               <Popover.Close asChild>
                 <button
                   type="button"
@@ -3188,7 +3184,7 @@ export function InternalCategoryAttendancePage({
   const markPeekEntered = (event: React.AnimationEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) setEnteredPeekKey(peekKey);
   };
-  const createButton = isArchivedView ? null : category === 'ADV' ? (
+  const createButton = isArchivedView ? null : category === 'ADV' && canWriteGroups ? (
     <CreateButton
       label="ADV"
       aria-label="ADV 팀 개설"
@@ -3896,13 +3892,12 @@ export function InternalCategoryAttendancePage({
           cohort={currentCohort}
           cohortLabel={cohortLabelOf(cohortLabels, currentCohort)}
           tracks={tracks}
-          weekNums={weekList.map((week) => week.weekNum)}
           onClose={() => setShowCreateAttendanceModal(false)}
           onCreate={handleCreateBaseAttendance}
         />
       )}
 
-      {/* ─── Modal: ADV 팀 개설 (부문 → 팀원 선택 + 주차별 날짜) ─── */}
+      {/* ─── Modal: ADV 팀 개설 (부문 → 팀원 선택) ─── */}
       {showCreateAdvModal && category === 'ADV' && (
         <BaseAttendanceCreateModal
           titleLabel="ADV 팀 개설"
@@ -3910,7 +3905,6 @@ export function InternalCategoryAttendancePage({
           cohort={currentCohort}
           cohortLabel={cohortLabelOf(cohortLabels, currentCohort)}
           tracks={tracks}
-          weekNums={weekList.map((week) => week.weekNum)}
           withTeamName
           onClose={() => setShowCreateAdvModal(false)}
           onCreate={handleCreateAdvTeam}
@@ -4185,7 +4179,7 @@ export function InternalCategoryAttendancePage({
             <>
               {/* 창 전체 아래 줄: 삭제는 왼쪽 끝, 취소와 저장은 오른쪽(아카이빙 편집 창과 같은 모양). */}
               <div className="mr-auto flex min-w-0 items-center gap-2">
-                {onDeleteTeam && teamSettingsTeamId !== null && (
+                {onDeleteTeam && canWriteGroups && teamSettingsTeamId !== null && (
                   <button
                     type="button"
                     disabled={isSavingSettings}

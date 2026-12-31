@@ -410,6 +410,8 @@ function calculate(
         const isClosed = week ? week.end_date < today : session.weekStatus === 'CLOSED';
         if (!isClosed) return [];
         if (session.submitted) return [null];
+        // 팀을 만들기 전에 끝난 주차는 결석이 아니라 미정이다.
+        if (week && week.end_date < own.createdAt) return [];
         missing++;
         return ['unexcusedAbsent' as const];
       });
