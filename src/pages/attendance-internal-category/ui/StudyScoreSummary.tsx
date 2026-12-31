@@ -298,7 +298,7 @@ async function loadScores(
       name: displayNameOf(row.name, row.name_suffix),
       term: row.term,
       track: row.track,
-      studyStatus: row.study_status === 'NOT_ASSIGNED' ? 'NOT_ASSIGNED' : 'ASSIGNED',
+      studyStatus: row.study_status,
       studyGroups,
       studyKindSubtotals: {
         MENMEN:
