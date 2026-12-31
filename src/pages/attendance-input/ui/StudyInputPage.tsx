@@ -7,6 +7,7 @@ import type {
   StudyEntryRow,
   StudyEntryStatus,
 } from '@/entities/attendance/api/studyLeaderApi';
+import { EditToggleButton } from '@/entities/attendance/ui/EditToggleButton';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { WeekHeading } from '@/entities/attendance/ui/WeekHeading';
 import { isApiError } from '@/shared/api/apiError';
@@ -34,7 +35,6 @@ import { useStudyInputData, type StudyInputState } from '../model/useStudyInputD
 import { PdfSlot, PhotoLightbox, PhotoSlot } from './EvidenceSlots';
 import {
   CancelEditButton,
-  HeaderIconButton,
   HostListHeader,
   InputPageHeader,
   InputSplitLayout,
@@ -541,21 +541,22 @@ function StudyRoundPanel({
                     width={resize.widthOf('count')}
                     minWidth={DEFAULT_COL_WIDTHS.count}
                   >
-                    {status !== null && !isEditing && isWritable && (
-                      <HeaderIconButton kind="edit" onClick={() => setIsEditing(true)} />
-                    )}
-                    {/* 수정 중에는 연필 자리에 저장(체크) 버튼을 둔다. */}
-                    {isEditing && (
-                      <HeaderIconButton
-                        kind="save"
-                        blockedReason={submitBlock}
-                        onClick={() => void submit()}
+                    {/* 연필로 수정을 시작하고, 수정 중에는 같은 자리의 체크로 저장한다. */}
+                    {(isEditing || (status !== null && isWritable)) && (
+                      <EditToggleButton
+                        isInHeadCell
+                        isEditing={isEditing}
+                        doneLabel="저장"
+                        blockedReason={isEditing ? submitBlock : null}
+                        onClick={() => (isEditing ? void submit() : setIsEditing(true))}
                       />
                     )}
                     {/* 승인됐거나 기간이 지나 고칠 수 없으면 연필을 흐리게 두고 이유를 보인다. */}
                     {status !== null && canWrite && !isWritable && (
-                      <HeaderIconButton
-                        kind="edit"
+                      <EditToggleButton
+                        isInHeadCell
+                        isEditing={false}
+                        doneLabel="저장"
                         blockedReason={blockedText ?? '수정할 수 없는 회차입니다.'}
                       />
                     )}

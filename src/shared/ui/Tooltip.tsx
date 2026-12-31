@@ -4,7 +4,7 @@ import { Ban, X } from 'lucide-react';
 import { HOVER_CARD_OPEN_DELAY_MS, isPointIn, trackPointerOutside } from '@/shared/lib/hoverCard';
 
 interface TooltipProps {
-  /** 말풍선에 보일 글자. 예: 'CSV 추출'. */
+  /** 말풍선에 보일 글자. 예: 'CSV 다운로드'. */
   label: string;
   /**
    * 말풍선 가로 위치. 'center'는 버튼 가운데, 'end'는 버튼 오른쪽 끝에 맞춘다.

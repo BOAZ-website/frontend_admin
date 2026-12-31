@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-
 import { NoteHeading } from '@/entities/attendance/ui/NoteHeading';
 import { WeekHeading } from '@/entities/attendance/ui/WeekHeading';
 import { ColumnResizeHandle } from '@/shared/ui/table/ColumnResizeHandle';
@@ -29,8 +27,6 @@ interface AttendanceTableHeadProps {
   isTall: boolean;
   /** 주차·회차 번호 → 날짜. */
   weekDates: Readonly<Record<number, string>>;
-  /** 비고 머리 칸 오른쪽의 수정 버튼. */
-  memoAction?: ReactNode;
 }
 
 /** 출결 관리 표의 머리 줄. 열 목록을 그대로 그리고 열마다 너비 손잡이를 단다. */
@@ -39,7 +35,6 @@ export function AttendanceTableHead({
   resize,
   isTall,
   weekDates,
-  memoAction,
 }: AttendanceTableHeadProps) {
   return (
     <thead className="bg-slate-100 select-none">
@@ -83,7 +78,6 @@ export function AttendanceTableHead({
                 title
               )}
               <ColumnResizeHandle {...resize.handleProps(column.id, column.label)} />
-              {column.kind === 'memo' && memoAction}
             </th>
           );
         })}

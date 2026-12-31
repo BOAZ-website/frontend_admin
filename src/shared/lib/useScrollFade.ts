@@ -5,18 +5,20 @@ import type { RefObject } from 'react';
 const FADE = '2.5rem';
 
 /** 가려진 쪽(왼쪽, 오른쪽)에 따라 가로 스크롤 줄의 끝을 흐리게 하는 mask-image. 가려진 쪽이 없으면 없음. */
-export function scrollFadeMask(isLeftCut: boolean, isRightCut: boolean): string | undefined {
+function scrollFadeMask(isLeftCut: boolean, isRightCut: boolean): string | undefined {
   if (!isLeftCut && !isRightCut) return undefined;
   const left = isLeftCut ? `transparent, black ${FADE}` : 'black, black';
   const right = isRightCut ? `black calc(100% - ${FADE}), transparent` : 'black, black';
   return `linear-gradient(to right, ${left}, ${right})`;
 }
 
-interface ScrollFade<T extends HTMLElement> {
+export interface ScrollFade<T extends HTMLElement> {
   /** 가로로 넘기는 상자(overflow-x-auto)에 붙인다. */
   ref: RefObject<T | null>;
   /** 어느 쪽이든 가려진 내용이 있는지. */
   isCut: boolean;
+  isLeftCut: boolean;
+  isRightCut: boolean;
   /** 그 상자의 style.maskImage에 준다. */
   maskImage: string | undefined;
 }
@@ -49,5 +51,11 @@ export function useScrollFade<T extends HTMLElement>(pad = 1, contentKey?: unkno
     };
   }, [pad, contentKey]);
 
-  return { ref, isCut: cut.left || cut.right, maskImage: scrollFadeMask(cut.left, cut.right) };
+  return {
+    ref,
+    isCut: cut.left || cut.right,
+    isLeftCut: cut.left,
+    isRightCut: cut.right,
+    maskImage: scrollFadeMask(cut.left, cut.right),
+  };
 }

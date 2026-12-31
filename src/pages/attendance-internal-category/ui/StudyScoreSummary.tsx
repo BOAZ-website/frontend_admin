@@ -366,10 +366,10 @@ export function StudyScoreSummary({
             <FadeOverflowText text={title} />
           </h3>
           {rows.length > 0 && (
-            <Tooltip label="CSV 추출">
+            <Tooltip label="CSV 다운로드">
               <button
                 type="button"
-                aria-label="CSV 추출"
+                aria-label="CSV 다운로드"
                 className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-slate-400 hover:bg-slate-100 hover:text-slate-800"
                 onClick={() =>
                   downloadCsv(

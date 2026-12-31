@@ -330,6 +330,12 @@ const columns: DataTableColumn<RosterRow>[] = [
 | --- | --- | --- | --- |
 | 주 버튼 | 높이 `h-9`, `rounded-sm`, `slate-900` 바탕, `text-xs` semibold 흰 글자, 마우스를 올리면 한 단계 밝은 바탕 | `src/app/main.tsx:21` | 화면마다 다름(`bg-slate-900`·`bg-blue-600` 등 5종) |
 | 탭 | 밑줄 탭: `text-sm`(14px) semibold, 탭 사이 `gap-8`, 아래 테두리 `slate-200`, 선택된 탭 아래 `slate-500` 막대(기본 탭은 `h-0.5`, 기본 글자 14px에서 1.75px). 지원자 상세의 탭 줄은 탭 사이 12px, 막대 2px, 막대 끝이 각짐. Tab으로 오면 글자 둘레에 위아래 6px, 양옆 10px를 띄운 `slate-400` 1px 선·모서리 6px 상자를 그림(관리자 콘솔 `UnderlineTabs`도 같음) | `src/pages/recruiting-evaluation/ui/SegmentedTabs.tsx:32`, `:43`, `:47`, `review-design.css:972`–`:974`, `:1480`–`:1484`, `:1512`–`:1515` | 알약 모양 탭(회색 상자 안의 흰 버튼) |
+| 회차·주차 탭 줄 | 넘치면 가려진 쪽에 테두리·바탕·그림자 없는 화살표(마우스를 올리거나 Tab으로 오면 `slate-200` 60% 바탕, `rounded-sm`)를 보이고 그쪽 끝을 2.5rem 흐리게 지움. 화살표는 탭을 가리지 않게 줄 왼쪽 바깥과 오른쪽 빈자리에 둠. 공용 조각 `ArrowScrollRow.tsx`를 쓰고 화면마다 화살표를 따로 만들지 않음 | `src/shared/ui/ArrowScrollRow.tsx`, `src/shared/lib/useScrollFade.ts` | 스터디 출결 관리만 이 모양, 나머지 출결 화면은 둥근 흰 버튼과 회색 그라데이션 |
+| 회차·주차 탭 버튼 | 높이 `h-11`, 너비 `w-[58px]`("전체"는 `w-[74px]`), `rounded-sm`, `text-xs` bold. 고른 탭은 `slate-700` 바탕 흰 글자. 모양은 `periodTabClass` 한 곳에 두고 화면마다 다시 적지 않음 | `src/entities/attendance/ui/periodTabClass.ts`(관리자 콘솔) | 출결 관리 `h-11`, 출결 입력 34px |
+| 출결 수정 버튼 | 테두리 없는 아이콘 버튼 `size-8`: 평소 연필(`Pencil`, `slate-400`), 수정 중 체크(`slate-800`, `slate-100` 바탕). 말풍선과 `aria-label`은 시작 "출결 수정", 끝은 칸을 고를 때마다 저장하면 "수정 종료", 모아 두었다가 이 버튼으로 저장하면 "저장". 출결 관리는 표가 가로로 넘쳐도 보이게 표 머리글이 아니라 표 위 줄(BASE·ADV는 명단 제목 줄 오른쪽 끝)에 둠. 화면마다 따로 만들지 않음 | `src/entities/attendance/ui/EditToggleButton.tsx`(관리자 콘솔) | 연필 버튼 3종과 알약 글자 버튼 2종 |
+| 출결 고르기 | 주차·회차 하나를 고칠 때는 버튼 묶음(`StatusSegment.tsx`)을 쓰고, 열 너비는 버튼 수에 맞춰 넓힘. 여러 주차가 한 표에 있는 BASE·ADV 전체 주차 표만 드롭다운을 씀. ADV·스터디 출결 입력 화면은 아직 별도 구현 `StatusButtons`(`InputPageParts.tsx`)를 씀 | `src/shared/ui/StatusSegment.tsx`(관리자 콘솔) | BASE·ADV 주차 하나의 수정은 드롭다운 |
+| CSV 버튼 이름 | 글자·말풍선·`aria-label` 모두 "CSV 다운로드". 무엇의 CSV인지 구분해야 하면 앞에 붙임(예: "전체 명단 CSV 다운로드") | 관리자 콘솔 규칙 | "CSV 추출", "CSV 저장"이 섞임 |
+| 날짜 표기 | `YYYY-MM-DD`(예: `2026-07-06`), 시각이 붙으면 `2026-07-06 14:30`. 점 표기와 두 자리 연도는 쓰지 않음. 연도를 뺀 짧은 표기(`07-06`, `7/6` 등)는 아직 정하지 않음. 예외: 감사 로그는 서버가 준 일시를 초까지 그대로 보임 | 관리자 콘솔 규칙(R13-6) | 점 표기(`2026.07.06`)와 두 자리 연도가 섞임 |
 | 글자 버튼 | 테두리·바탕 없음, 글자 버튼 색(6-3절) semibold | `review-design.css:1349`–`:1354` | 테두리 버튼 |
 | 글자 입력칸(`input` 글자형, `textarea`, `select`) | 서류 평가 탭은 6-3절 서류 평가 탭 입력칸 값, `rounded-sm`, 글자 13px 대신 `text-xs`(12px, E1). 그 밖의 화면은 흰 바탕과 `slate-200` 테두리. 오류가 난 입력칸은 테두리 `red-600`와 입력칸 아래 문구, `aria-invalid`로 알림 | `review-design.css:50`–`:56`, `:726` | 안내 글자 `slate-400`, 테두리 `slate-200` |
 | 가져오기 오류 행 목록 | 명단 CSV에서 가져오지 않은 행을 파일 칸 바로 아래에 보여 줌. 첫 줄은 "N개 행은 가져오지 않았습니다…" `text-xs` semibold, 그 아래에 "N행: 이유"를 한 줄씩 `text-xs`로 적고, 글자색은 칸 아래 오류 문구와 같은 `red-600`. 목록은 `role="alert"`라 화면 낭독기가 바로 읽고, 96px(`max-h-24`) 높이를 넘으면 목록만 스크롤됨. 행 번호는 올린 파일의 줄 번호(머리글·빈 줄 포함). 새 파일을 고르거나 파일을 지우면 사라짐(#201) | `src/pages/attendance-events/ui/NewEventRosterSection.tsx`, `FieldError.tsx`의 `FIELD_ERROR` 색과 같음 | 없음(새 조각) |
@@ -523,6 +529,8 @@ npx tsx --test tests/*.test.ts
 
 ## 변경 기록
 
+- 2026-12-31: 6-5절 표에 회차·주차 탭 버튼 높이(`h-11`), 출결 수정 버튼(연필 아이콘 한 벌), 출결 고르기(주차·회차 하나는 버튼 묶음), CSV 버튼 이름("CSV 다운로드"), 날짜 표기(`YYYY-MM-DD`)를 더하고 화면을 맞춤.
+- 2026-12-31: 출결 관리와 출결 입력의 회차·주차 탭 줄 화살표를 테두리 없는 모양 하나로 맞추고 `ArrowScrollRow.tsx`로 모음. 6-5절 표에 줄을 더함.
 - 2026-12-26: engineering-playbook 결정 0039(관리자 컴포넌트 코드는 이 저장소에 두고 design-system `admin/`에는 명세·토큰만 둠)에 맞춤(#411). 1절의 "패키지로 뺄 때" 문구, 2절 이전 조건, 5절과 5-1절 근거, 3단계와 D5-3의 명세·코드 불일치 처리, 부록 B ADOPT-07 행을 고침.
 - 2026-12-21: 쓰는 곳이 없는 `FormDialog.tsx`를 지움(#248).
 - 2026-12-18: shared 경계 lint를 추가하고(`shared/ui`의 `shared/api`·`config`·`db` import 금지), 읽기 실패 안내가 `failure`를 받게 바꿈. `studyRoundColumns`·`PasswordResetDialog`를 화면으로 옮기고 2-1절 이전 후보 조건 표를 추가함(#261).

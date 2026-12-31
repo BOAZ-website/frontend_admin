@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 
 import { sessionKey } from '@/entities/attendance/model/lib';
+import { EditToggleButton } from '@/entities/attendance/ui/EditToggleButton';
 import { defaultWeekNum, weekStatusOf, type WeekInfo } from '@/entities/attendance/model/week';
 import type {
   AttendanceState,
@@ -29,7 +30,6 @@ import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 import { PhotoLightbox, PhotoSlot } from './EvidenceSlots';
 import {
   CancelEditButton,
-  HeaderIconButton,
   HostListHeader,
   InputPageHeader,
   InputSplitLayout,
@@ -619,24 +619,24 @@ export function InputPage({
                           width={memberResize.widthOf('memo')}
                           minWidth={DEFAULT_MEMBER_COL_WIDTHS.memo}
                         >
-                          {isSubmitted && !isEditing && isInputWeek && (
-                            <HeaderIconButton
-                              kind="edit"
+                          {/* 연필로 수정을 시작하고, 수정 중에는 같은 자리의 체크로 저장한다. */}
+                          {(isEditing || (isSubmitted && isInputWeek)) && (
+                            <EditToggleButton
+                              isInHeadCell
+                              isEditing={isEditing}
+                              doneLabel="저장"
                               blockedReason={submittingReason}
-                              onClick={() => setIsEditing(true)}
-                            />
-                          )}
-                          {/* 수정 중에는 연필 자리에 저장(체크) 버튼을 둔다. */}
-                          {isEditing && (
-                            <HeaderIconButton
-                              kind="save"
-                              blockedReason={submittingReason}
-                              onClick={() => void submit()}
+                              onClick={() => (isEditing ? void submit() : setIsEditing(true))}
                             />
                           )}
                           {/* 마감된 주차: 수정할 수 없으므로 연필을 흐리게 두고, 마우스를 올리면 금지 표시와 이유가 뜬다. */}
                           {isPastWeek && (
-                            <HeaderIconButton kind="edit" blockedReason={CLOSED_WEEK_REASON} />
+                            <EditToggleButton
+                              isInHeadCell
+                              isEditing={false}
+                              doneLabel="저장"
+                              blockedReason={CLOSED_WEEK_REASON}
+                            />
                           )}
                         </MemberTh>
                       </tr>

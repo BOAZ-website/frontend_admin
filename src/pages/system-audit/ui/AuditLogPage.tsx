@@ -1,6 +1,5 @@
 import { AUDIT_ACTIONS, AUDIT_CATEGORIES } from '@/entities/audit-log/model/types';
 import { PAGE_LABELS } from '@/shared/config/pageLabels';
-import { twoDigitYearOf } from '@/shared/lib/date';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { Pagination } from '@/shared/ui/Pagination';
@@ -26,7 +25,7 @@ const X_MARK = 'font-mono text-sm font-bold text-red-600';
  * 긴 글(권한명·행동)은 남은 너비를 나눠 쓴다(width 없음).
  */
 const COLUMNS: readonly { id: string; label: string; width: string }[] = [
-  { id: 'occurredAt', label: '일시', width: 'w-44' },
+  { id: 'occurredAt', label: '일시', width: 'w-48' },
   { id: 'actor', label: '이름', width: 'w-24' },
   { id: 'role', label: '구분', width: 'w-24' },
   { id: 'hasPermission', label: '권한 유지', width: 'w-24' },
@@ -207,9 +206,7 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
                           isOpen ? 'bg-slate-50' : 'hover:bg-slate-50/70'
                         }`}
                       >
-                        <FadeTd className={`${TD_CLASS} tabular-nums`}>
-                          {twoDigitYearOf(entry.occurredAt)}
-                        </FadeTd>
+                        <FadeTd className={`${TD_CLASS} tabular-nums`}>{entry.occurredAt}</FadeTd>
                         <FadeTd className={TD_CLASS} title={entry.actorName ?? undefined}>
                           {entry.actorName && entry.actorUserId ? (
                             <button

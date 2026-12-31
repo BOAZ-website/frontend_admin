@@ -14,12 +14,12 @@ import {
   ChevronRight,
   Maximize2,
   MoreHorizontal,
+  Pencil,
   Plus,
   Minimize2,
   Info,
   Lock,
   Download,
-  Edit3,
   GripVertical,
   Settings,
   X,
@@ -52,7 +52,7 @@ import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { FieldError } from '@/shared/ui/field/FieldError';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { CreateButton } from '@/shared/ui/CreateButton';
-import { MENU_DANGER, PILL_OUTLINE } from '@/shared/ui/systemStyles';
+import { MENU_DANGER } from '@/shared/ui/systemStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { FadeScrollRow } from '@/shared/ui/FadeScrollRow';
@@ -130,6 +130,7 @@ import { AutoWidthInput } from './AutoWidthInput';
 import { ComboInput, type ComboInputOption } from './ComboInput';
 import { InlineEditableCell } from './InlineEditableCell';
 import { ATTEND_STATUS_TEXT } from '@/entities/attendance/ui/attendStatusTextClass';
+import { EditToggleButton } from '@/entities/attendance/ui/EditToggleButton';
 import { EventScoreTables, type EventScoreView } from './EventScoreTables';
 import { NewEventRosterSection } from './NewEventRosterSection';
 import { withoutKeys } from '@/shared/lib/object';
@@ -245,11 +246,6 @@ function eventSortTime(event: AttendanceEvent): number {
   return new Date(event.date || event.createdAt || 0).getTime();
 }
 
-/** 화면에 보이는 일자 형식(2026-10-03 → 2026.10.03). */
-function formatEventDate(date: string): string {
-  return date.replaceAll('-', '.');
-}
-
 /**
  * 행사 목록에 작게 보이는 일자·장소. 입력한 것만 보이고, 둘 다 있으면 얇은 세로선으로 나눈다.
  * 둘 다 없으면 '-'를 보여, 모든 카드의 높이와 제목 위치를 같게 한다.
@@ -257,7 +253,7 @@ function formatEventDate(date: string): string {
 function EventMeta({ event }: { event: AttendanceEvent }) {
   // 일자와 장소를 한 줄에 둔다. 일자는 줄이지 않고, 남는 폭에 장소를 두어 넘치면 끝을 흐리게 지운다.
   // 일자도 다 들어가지 않을 만큼 좁으면(@container 100px 미만) 장소를 빼고 일자만 흐리게 지운다.
-  const parts = [event.date ? formatEventDate(event.date) : '', event.location].filter(Boolean);
+  const parts = [event.date || '', event.location].filter(Boolean);
   if (parts.length === 0) {
     return <p className="flex min-h-4 items-center text-xs text-slate-500">-</p>;
   }
@@ -2182,24 +2178,19 @@ export function EventAttendanceManagePage({
 
   const eventActions = (
     <div className="flex shrink-0 items-center gap-2">
-      {/* 참가자 추가는 '편집'을 누른 동안 표 맨 아래 줄에서 한다. 편집이 없는 기타 방식만 버튼을 따로 둔다. */}
+      {/* 참가자 추가는 수정 중에 표 맨 아래 줄에서 한다. 수정 버튼이 없는 기타 방식만 버튼을 따로 둔다. */}
       {usesFreeformColumns(eventFormat) && (
         <CreateButton label="참가자" aria-label="참가자 추가" onClick={openQuickAdd} />
       )}
 
-      {/* 수정 모드 전환 버튼. 평소 '편집', 수정 중 '적용'(두 글자라 상태가 바뀌어도 너비가 같다). */}
+      {/* 수정 모드 전환 버튼. 고친 이름·추가 컬럼·비고는 모아 두었다가 끝낼 때 저장한다(출결 버튼은 바로 저장). */}
       {/* 기타 방식은 칸을 눌러 바로 입력하므로 일괄 수정이 없다. */}
       {!usesFreeformColumns(eventFormat) && (
-        <button
-          type="button"
-          onClick={() => {
-            toggleTableEditMode();
-          }}
-          aria-pressed={isTableEditMode}
-          className={PILL_OUTLINE}
-        >
-          {isTableEditMode ? '적용' : '편집'}
-        </button>
+        <EditToggleButton
+          isEditing={isTableEditMode}
+          doneLabel="저장"
+          onClick={toggleTableEditMode}
+        />
       )}
     </div>
   );
@@ -2774,7 +2765,7 @@ export function EventAttendanceManagePage({
                                   onClick={() => setEditingRowId(att.id)}
                                   className="w-7 h-7 rounded-sm text-slate-400 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
                                 >
-                                  <Edit3 size={13} />
+                                  <Pencil size={13} />
                                 </button>
                               </Tooltip>
                             )
@@ -2915,7 +2906,7 @@ export function EventAttendanceManagePage({
                             </p>
                             {evt.date && (
                               <span className="text-sm font-normal tabular-nums text-slate-500 shrink-0">
-                                {formatEventDate(evt.date)}
+                                {evt.date}
                               </span>
                             )}
                           </div>
@@ -2933,12 +2924,12 @@ export function EventAttendanceManagePage({
         <div className="flex items-center gap-3">
           {subTab === 'live' && (
             <>
-              {/* CSV 저장 버튼: 아이콘만 있는 버튼(출결 관리의 CSV 추출 버튼과 같은 아이콘·모양) */}
-              <Tooltip label="CSV 저장">
+              {/* CSV 다운로드 버튼: 아이콘만 있는 버튼(출결 관리의 CSV 다운로드 버튼과 같은 아이콘·모양) */}
+              <Tooltip label="CSV 다운로드">
                 <button
                   type="button"
                   onClick={handleExportCsv}
-                  aria-label="CSV 저장"
+                  aria-label="CSV 다운로드"
                   className="inline-flex size-9 cursor-pointer items-center justify-center rounded-sm text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800"
                 >
                   <Download size={16} aria-hidden="true" />

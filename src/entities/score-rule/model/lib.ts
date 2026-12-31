@@ -18,10 +18,8 @@ export function getActiveRule(rules: ScoreRule[]): ScoreRule | undefined {
 }
 
 /**
- * 날짜 범위를 보기 좋게 포맷팅합니다 (예: 2026.07.01 ~ 2026.12.31 또는 2026.07.01 ~ 진행 중)
+ * 날짜 범위를 보기 좋게 포맷팅합니다 (예: 2026-07-01 ~ 2026-12-31 또는 2026-07-01 ~ 진행 중)
  */
 export function formatDateRange(startDate?: string, endDate?: string | null): string {
-  const start = startDate ? startDate.replace(/-/g, '.') : '미지정';
-  const end = endDate ? endDate.replace(/-/g, '.') : '진행 중';
-  return `${start} ~ ${end}`;
+  return `${startDate || '미지정'} ~ ${endDate || '진행 중'}`;
 }

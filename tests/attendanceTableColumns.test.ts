@@ -49,19 +49,20 @@ test('지각과 조퇴 배점이 다르면 안내가 들어가게 지각조퇴 �
   assert.equal(lateWidth('지각 -1, 조퇴 -2'), 88);
 });
 
-test('주차 하나 표의 출결 열은 버튼이 있으면 556px, 글자만 있으면 부문별 좁은 너비다', () => {
-  const statusOf = (isAdv: boolean, hasStatusButtons: boolean) => {
+test('주차 하나 표의 출결 열은 버튼 수만큼 넓고(8개 556px, 9개 622px), 글자만 있으면 부문별 좁은 너비다', () => {
+  const statusOf = (isAdv: boolean, statusButtonCount: number) => {
     const status = weekRosterColumns({
       isAdv,
-      hasStatusButtons,
+      statusButtonCount,
       hasManage: !isAdv,
       isEditing: false,
     }).find((column) => column.kind === 'status');
     return [status?.width, status?.minWidth];
   };
-  assert.deepEqual(statusOf(false, true), [556, 556]);
-  assert.deepEqual(statusOf(false, false), [92, 92]);
-  assert.deepEqual(statusOf(true, false), [110, 92]);
+  assert.deepEqual(statusOf(false, 8), [556, 556]);
+  assert.deepEqual(statusOf(true, 9), [622, 622]);
+  assert.deepEqual(statusOf(false, 0), [92, 92]);
+  assert.deepEqual(statusOf(true, 0), [110, 92]);
 });
 
 test('스터디 팀 표의 같은 종류 열은 ADV 표와 기본 너비가 같다', () => {

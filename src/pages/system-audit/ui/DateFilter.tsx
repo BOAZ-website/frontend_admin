@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 
-import { isoDateOf, twoDigitYearOf } from '@/shared/lib/date';
+import { isoDateOf } from '@/shared/lib/date';
 import { BRAND_SELECTED } from '@/shared/ui/modalStyles';
 
 import { calendarGridOf, dateOfIso } from '../model/calendar';
@@ -67,7 +67,7 @@ export function DateFilter({ value, onChange, ariaLabel }: DateFilterProps) {
           value ? 'tabular-nums text-slate-800' : 'text-slate-500'
         }`}
       >
-        {value ? twoDigitYearOf(value) : '날짜'}
+        {value || '날짜'}
       </button>
       <Calendar
         size={14}
