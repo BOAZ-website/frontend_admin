@@ -38,7 +38,7 @@ export const BASE_SET_COLUMNS: readonly BaseSetColumn[] = [
   {
     key: 'otherTeam',
     label: '기타 운영진',
-    keyLabel: 'TEAM · 기획팀, 대외협력팀, 디자인팀, 자료연구팀',
+    keyLabel: '기획팀, 대외협력팀, 디자인팀, 자료연구팀',
   },
   { key: 'groupLeader', label: '그룹리더', keyLabel: 'HOST · 스터디장·ADV 팀장' },
 ];
