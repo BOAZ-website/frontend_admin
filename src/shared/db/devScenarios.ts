@@ -124,8 +124,7 @@ export const DEV_SCENARIOS: readonly DevScenario[] = [
     id: '26-2-semester',
     page: 'att-session',
     label: '반기 진행 중',
-    description:
-      '26-2 학기 중. 출결 입력, 13회차 스터디 진행 중(학기 스터디 예시는 이 날짜 뒤 기록도 보임)',
+    description: '26-2 학기 중. 출결 입력, 13회차 스터디 진행 중',
     date: '2026-11-02',
     recruitmentStartOffsetDays: RECRUITMENT_NOT_YET,
     steps: [],
@@ -211,9 +210,21 @@ export function applyDevScenario(
 
 /**
  * 시드의 고정 날짜 기록 가운데 시나리오 날짜보다 뒤의 것을 그 날짜에 맞춘다(개발용 DB만).
- * 그 뒤에 남긴 감사 로그는 지우고, 그 뒤에 열리는 행사는 예정으로 둔다.
+ * 그 뒤에 남긴 감사 로그와 스터디 회차, 출결, 제출은 지우고, 그 뒤에 열리는 행사는 예정으로 둔다.
  */
 function hideFutureSeedRows(db: Database, date: string): void {
   execute(db, 'DELETE FROM audit_log WHERE occurred_at > ?', [`${date} 23:59:59`]);
   execute(db, "UPDATE events SET status = 'UPCOMING' WHERE event_date > ?", [date]);
+  // 외래 키 순서대로 출결, 세션, 회차를 지우고, 제출은 항목과 증빙을 먼저 지운다.
+  const rounds = 'SELECT id FROM study_round WHERE held_on > ?';
+  const sessions = `SELECT id FROM attendance_session WHERE study_round_id IN (${rounds})`;
+  execute(db, `DELETE FROM attendance_record WHERE session_id IN (${sessions})`, [date]);
+  execute(db, `DELETE FROM attendance_session WHERE study_round_id IN (${rounds})`, [date]);
+  execute(db, 'DELETE FROM study_round WHERE held_on > ?', [date]);
+  // submitted_at은 UTC라 한국 날짜로 바꿔 견준다.
+  const late = "date(submitted_at, '+9 hours') > ?";
+  const submissions = `SELECT id FROM attendance_submission WHERE ${late}`;
+  execute(db, `DELETE FROM submission_item WHERE submission_id IN (${submissions})`, [date]);
+  execute(db, `DELETE FROM submission_evidence WHERE submission_id IN (${submissions})`, [date]);
+  execute(db, `DELETE FROM attendance_submission WHERE ${late}`, [date]);
 }
