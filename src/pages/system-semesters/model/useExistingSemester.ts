@@ -93,6 +93,7 @@ export interface ExistingSemesterState {
   /** 저장된 명단. 읽는 중이면 null. */
   savedMembers: RosterEntryDto[] | null;
   rosterError: Error | null;
+  isRosterLoading: boolean;
   reloadRoster: () => void;
   excludedIds: ReadonlySet<number>;
   isRosterReadOnly: boolean;
@@ -475,6 +476,7 @@ export function useExistingSemester({
     isScheduleDirty,
     savedMembers,
     rosterError: rosterState.error,
+    isRosterLoading: rosterState.isLoading,
     reloadRoster: rosterState.reload,
     excludedIds: draftExcludedIds,
     // 진행 예정 반기도 진행 반기처럼 편집을 눌러야 명단을 고친다(취소·저장은 명단 탭 줄 오른쪽).

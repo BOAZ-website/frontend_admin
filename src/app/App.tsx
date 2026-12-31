@@ -167,7 +167,12 @@ export default function App() {
   // 점수 계산은 점수 API가 적용 중인 규칙으로 하므로, 출결 화면에 규칙을 내려주지 않는다.
   // 로그인할 때마다 새로 정하는 값(로그인 전·로그아웃 뒤에는 null). 아래 세 조회는 이 값이 바뀔 때 다시 읽는다.
   const [loginKey, setLoginKey] = useState<string | null>(null);
-  const { rules: scoreRules, reload: reloadScoreRules } = useScoreRules(loginKey);
+  const {
+    rules: scoreRules,
+    error: scoreRulesError,
+    isLoading: isScoreRulesLoading,
+    reload: reloadScoreRules,
+  } = useScoreRules(loginKey);
 
   const [activePage, setActivePage] = useState<ActivePage>(getInitialActivePage);
   // 사이드바 메뉴를 누른 횟수. 바뀌면 행사 출결·서류 평가 화면이 상세를 닫고 목록으로 돌아간다.
@@ -1027,7 +1032,12 @@ export default function App() {
             ))}
           {activePage === 'att-hosts' && <HostsPage onDataChanged={refreshTeamState} />}
           {activePage === 'att-rules' && (
-            <RulesPage rules={scoreRules} onRulesChanged={reloadScoreRules} />
+            <RulesPage
+              rules={scoreRules}
+              error={scoreRulesError}
+              isLoading={isScoreRulesLoading}
+              onRulesChanged={reloadScoreRules}
+            />
           )}
 
           {/* 5. System Section */}
