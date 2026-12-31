@@ -79,7 +79,7 @@ WITH seed (team_id, user_id, sort_order) AS (VALUES
 INSERT INTO team_members (id, team_id, user_id, sort_order)
 SELECT team_id || '_' || user_id, team_id, user_id, sort_order FROM seed;
 
--- 병행 부문. 완료(25-2 14번, 26-1 1084번), 결석 초과(26-1 1094번, 26-2 87번), 포기(26-1 1087번, 26-2 86번), 불가항력(26-2 97번).
+-- 병행 부문. 완료(25-2 14번, 26-1 1084번), 결석 초과(26-1 1094번), 진행 중(26-2 87번), 포기(26-1 1087번, 26-2 86번), 불가항력(26-2 97번).
 WITH seed (season_id, member_id, track, quit_on, quit_type, quit_reason) AS (VALUES
   (25, 14, 'ENGINEERING', NULL, NULL, NULL),
   (26, 1084, 'ANALYSIS', NULL, NULL, NULL),

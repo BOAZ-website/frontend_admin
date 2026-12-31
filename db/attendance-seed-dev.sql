@@ -63,8 +63,8 @@ INSERT INTO attendance_seed VALUES
   -- 26-2: 상태 종류를 한꺼번에 본다. 1, 2주차는 종료, 3주차는 진행 중이다.
   ('base_27_analysis', 48, 'lll'), ('base_27_analysis', 49, 'EX-'), ('base_27_analysis', 56, 'UP-'), ('base_27_analysis', 86, 'PPP'),
   ('base_27_analysis', 87, 'PPP'), ('base_27_vis', 50, 'lUP'), ('base_27_vis', 89, 'PPP'), ('base_27_vis', 91, 'AE-'), ('base_27_eng', 97, 'PLP'),
-  -- 병행 부문: 87번 연속 결석 4회, 86번 포기, 97번 불가항력
-  ('base_27_vis', 87, 'AUAA'), ('base_27_eng', 86, 'PA-'), ('base_27_analysis', 97, 'AA-'),
+  -- 병행 부문: 87번 연속 결석 3회(감점 전), 86번 포기, 97번 불가항력
+  ('base_27_vis', 87, 'AUA'), ('base_27_eng', 86, 'PA-'), ('base_27_analysis', 97, 'AA-'),
   ('dev27_adv_analysis_4', 25, 'PPP'), ('dev27_adv_analysis_4', 28, 'LR-'), ('dev27_adv_analysis_4', 32, 'El-'), ('dev27_adv_analysis_4', 33, 'AU-'), ('dev27_adv_analysis_4', 36, 'XP-'),
   -- 시각화 4팀은 끝난 2주차를 제출하지 않았고, 엔지 4팀은 진행 중인 3주차까지 냈다.
   ('dev27_adv_vis_4', 29, 'P--'), ('dev27_adv_vis_4', 30, 'P--'), ('dev27_adv_vis_4', 31, 'L--'), ('dev27_adv_vis_4', 35, 'P--'),

@@ -37,10 +37,15 @@ export interface DevCase {
   scenarioId?: string;
 }
 
-const SEASON_NAMES: Record<DevCase['seasonId'], string> = { 25: '25-2', 26: '26-1', 27: '26-2' };
+/** 반기 표기와 그 반기에 ADV를 진행하는 기수. 시드의 activity_season과 같다. */
+const SEASONS: Record<DevCase['seasonId'], { name: string; advTerm: number }> = {
+  25: { name: '25-2', advTerm: 24 },
+  26: { name: '26-1', advTerm: 25 },
+  27: { name: '26-2', advTerm: 26 },
+};
 
 /** 화면에 보일 이름. 어느 반기를 봐야 하는지 앞에 적는다. */
-export const devCaseTitle = (item: DevCase) => `${SEASON_NAMES[item.seasonId]}, ${item.label}`;
+export const devCaseTitle = (item: DevCase) => `${SEASONS[item.seasonId].name}, ${item.label}`;
 
 const study = (
   seasonId: DevCase['seasonId'],
@@ -75,7 +80,7 @@ export const DEV_CASES: readonly DevCase[] = [
     '40',
     '13회차 진행 중',
     '학기, 머신러닝 실전, 7회차까지 승인, 8회차 검토 대기',
-    { from: '2026-11-02' },
+    { from: '2026-11-02', needsActiveSeason: true },
   ),
   study(27, 'SEMESTER', '41', '모두 승인 전', '학기, 통계 다시 보기, 1~3회차 검토 대기', {
     from: '2026-09-21',
@@ -104,6 +109,7 @@ export const DEV_CASES: readonly DevCase[] = [
   study(27, 'SEMESTER', '42', '지각 제출 검토 대기', '학기, 클라우드 실습, 5회차', {
     week: 5,
     from: '2026-10-22',
+    needsActiveSeason: true,
   }),
   study(27, 'SEMESTER', '5', '기록이 없는 스터디', '학기, LLM Agent & RAG 스터디'),
   study(27, 'VACATION', '23', '방학 멘멘 모두 승인', '방학, 분석 부문 B조, 7회차'),
@@ -128,15 +134,6 @@ export const DEV_CASES: readonly DevCase[] = [
     memberIds: [48],
     label: 'BASE: 무단지각 3회 누적',
     where: '분석, 전체 주차, 도현진',
-  },
-  {
-    page: 'att-session',
-    seasonId: 27,
-    period: 'VACATION',
-    targetId: 'base_27_vis',
-    memberIds: [87],
-    label: 'BASE: 병행 결석 초과 감점',
-    where: '시각화, 전체 주차, 조민규',
   },
   {
     page: 'att-session',
@@ -191,6 +188,7 @@ export const DEV_CASES: readonly DevCase[] = [
     week: 3,
     label: 'ADV: 팀장 제출 완료',
     where: '엔지 4팀, 3주차',
+    needsActiveSeason: true,
   },
   {
     page: 'att-adv',
@@ -208,14 +206,14 @@ export const DEV_CASES: readonly DevCase[] = [
     targetId: 'evt_ex_newcomer',
     memberIds: [74],
     label: '행사: 신입 행사 결석(제명 대상)',
-    where: '26-2의 OT를 누르기, 강태양',
+    where: '26-2 반기를 고르고 OT를 누르기, 강태양',
   },
   {
     page: 'att-events',
     seasonId: 27,
     targetId: 'evt_ex_conference',
     label: '행사: 컨퍼런스 외부 참석자',
-    where: '26-2의 BOAZ 24회 컨퍼런스를 누르고 외부 참석자 고르기',
+    where: '26-2 반기를 고르고 BOAZ 24회 컨퍼런스를 누른 뒤 외부 참석자 고르기',
     from: '2026-10-03',
   },
   {
@@ -224,16 +222,16 @@ export const DEV_CASES: readonly DevCase[] = [
     targetId: 'evt_ex_general',
     memberIds: [47],
     label: '행사: ADV 이수 불가',
-    where: '26-2의 일반 행사 점수 집계를 누르기, 남소희',
+    where: '26-2 반기를 고르고 일반 행사 점수 집계를 누르기, 남소희',
   },
   {
     page: 'att-scores',
     seasonId: 27,
     period: 'SEMESTER',
     term: 'BASE',
-    memberIds: [86, 87],
+    memberIds: [86],
     label: '점수: 병행 감점',
-    where: '학기 탭, BASE, 안서연과 조민규',
+    where: '학기 탭, BASE, 안서연',
   },
   {
     page: 'att-scores',
@@ -400,10 +398,16 @@ export function devCaseStorage(item: DevCase): [key: string, value: string, area
     ];
   const category = CATEGORY[item.page];
   const period = item.period ?? 'VACATION';
-  return [
-    [`boaz_${category}_cohort`, String(item.seasonId), 'local'],
+  // ADV 화면은 반기를 ADV 기수로 고른다. BASE와 스터디 화면은 반기 id(BASE 기수)다.
+  const cohort = category === 'ADV' ? SEASONS[item.seasonId].advTerm : item.seasonId;
+  const storage: [key: string, value: string, area: StorageArea][] = [
+    [`boaz_${category}_cohort`, String(cohort), 'local'],
     [`boaz_${category}_period`, period, 'session'],
     [`boaz_${category}_selected_team`, item.targetId ?? 'ALL', 'local'],
     [`boaz_${category}_week_${period.toLowerCase()}`, String(item.week ?? 0), 'local'],
   ];
+  // 스터디 총 점수 집계는 마지막에 고른 보기(멘멘, 일반)를 기억하므로 전체로 되돌린다.
+  return category === 'STUDY' && !item.targetId
+    ? [...storage, ['boaz_study_score_view', 'ALL', 'session']]
+    : storage;
 }
