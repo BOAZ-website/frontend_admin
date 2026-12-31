@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
@@ -137,6 +137,19 @@ export function FilterDropdown<T extends string>({
       window.removeEventListener('resize', scheduleMeasure);
     };
   }, [isOpen, align]);
+
+  // 너비 조절 손잡이처럼 포커스를 옮기지 않는 곳을 눌러도 닫는다. 열어 둔 채 패널 너비가 바뀌면 목록이 버튼에서 떨어진다.
+  useEffect(() => {
+    if (!isOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (!rootRef.current?.contains(target) && !listRef.current?.contains(target)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, [isOpen]);
 
   return (
     <div

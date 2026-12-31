@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { isoDateOf } from '@/shared/lib/date';
@@ -44,6 +44,21 @@ export function DateFilter({ value, onChange, ariaLabel }: DateFilterProps) {
         row && calendar && calendar.getBoundingClientRect().left < row.getBoundingClientRect().left,
       ),
     );
+  }, [isOpen]);
+
+  // 연 채로 줄 너비가 바뀌면 맞춘 쪽이 틀어지므로, 바깥(너비 조절 손잡이 등)을 누르거나 창 크기를 바꾸면 닫는다.
+  useEffect(() => {
+    if (!isOpen) return;
+    const close = () => setIsOpen(false);
+    const handlePointerDown = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) close();
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('resize', close);
+    };
   }, [isOpen]);
 
   const handleOpen = () => {
