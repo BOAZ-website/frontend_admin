@@ -6,7 +6,9 @@
  *   · BASE의 휴강 주차와 병행 부문의 포기일부터의 주차는 뺀다(seasonScoreRoutes.ts의 calculate와 같은 조건)
  *   · 병행 가점, 감점은 넣지 않는다. 출결 관리 탭의 총점은 출결로 생긴 점수만이다(ATT-72)
  *   · period(방학·학기)를 주면 그 기간의 주차만 계산한다
+ *   · BASE의 weekNum은 공통 주차 번호다(ADV와 스터디는 옛 주차 번호)
  * 점수 규칙은 DB(score_rules)에서 반기 시작일에 적용되던 버전을 쓴다.
+ * shortcut: BASE 줄은 옛 트랙원만 준다. BASE 화면을 /admin/attendance/base로 옮기면(#372) BASE를 이 API에서 뺀다.
  */
 import type { Database } from 'sql.js';
 
@@ -17,14 +19,17 @@ import {
 } from '@/entities/score-rule/model/attendanceScore';
 import { getActiveRule } from '@/entities/score-rule/model/lib';
 import type { ScoreRule } from '@/entities/score-rule/model/types';
+import type { StudyPeriod } from '@/entities/study-team/model/dto';
 import { queryAll } from '@/shared/db/createDatabase';
+import { todayKst } from '@/shared/lib/clock';
 
-import { isAfterParallelQuit } from '../parallelScore';
+import { countedBaseWeeks, isAfterParallelQuit, loadBaseSessions } from '../baseRecords';
 import {
   listMembers,
   listTeams,
   loadSessions,
   MENTORING_SUB_TYPES,
+  PERIOD_TYPE_OF,
   resolveSemester,
   semesterWeeks,
   STUDY_PERIODS,
@@ -43,6 +48,7 @@ function teamScores(
   team: TeamDto,
   rule: ScoreRule,
   weekNum: number | undefined,
+  period: StudyPeriod | undefined,
   periodWeekNums: ReadonlySet<number> | undefined,
   isFinal: boolean,
   seasonId: number,
@@ -54,7 +60,13 @@ function teamScores(
           groupScores(db, team, rule, isFinal).map(({ member, group }) => [member.userId, group]),
         )
       : undefined;
-  const sessions = loadSessions(db, team.id).filter(
+  const isBase = team.group === 'BASE';
+  const baseSessions = (isBase ? loadBaseSessions(db, seasonId) : []).filter(
+    (session) =>
+      (weekNum === undefined || session.week_no === weekNum) &&
+      (period === undefined || session.period_type === PERIOD_TYPE_OF[period]),
+  );
+  const sessions = (isBase ? [] : loadSessions(db, team.id)).filter(
     (session) =>
       session.weekStatus !== 'UPCOMING' &&
       (weekNum === undefined || session.weekNum === weekNum) &&
@@ -62,9 +74,9 @@ function teamScores(
   );
   const subTypes: readonly SubType[] = team.kind === 'MENTORING' ? MENTORING_SUB_TYPES : [''];
   const weekOf = new Map(
-    queryAll<{ week_no: number; is_void: number; end_date: string }>(
+    queryAll<{ week_no: number; end_date: string }>(
       db,
-      'SELECT week_no, is_void, end_date FROM season_week WHERE activity_season_id = ?',
+      'SELECT week_no, end_date FROM season_week WHERE activity_season_id = ?',
       [seasonId],
     ).map((week) => [week.week_no, week]),
   );
@@ -73,21 +85,28 @@ function teamScores(
   const rows = listMembers(db, team.id).flatMap((member) =>
     subTypes.map((subType) => {
       const enrollment = enrollments.get(member.userId);
-      const weeks = sessions.flatMap((session) => {
+      const quitOn = team.track === enrollment?.parallel_track ? enrollment.parallel_quit_on : null;
+      const baseWeeks = countedBaseWeeks(
+        baseSessions,
+        team.track,
+        member.userId,
+        quitOn,
+        todayKst(),
+      ).map(({ weekNo, status }) => ({
+        weekNum: weekNo,
+        status: status ?? 'unmarked',
+        points: regularWeekPoints(rule, status ?? 'unmarked'),
+      }));
+      const groupWeeks = sessions.flatMap((session) => {
         const week = weekOf.get(session.weekNum);
-        if (
-          (team.group === 'BASE' && week?.is_void) ||
-          (team.group !== 'STUDY' &&
-            team.track === enrollment?.parallel_track &&
-            isAfterParallelQuit(week?.end_date, enrollment.parallel_quit_on))
-        )
-          return [];
+        if (team.group === 'ADV' && isAfterParallelQuit(week?.end_date, quitOn)) return [];
         const status =
           session.records.find(
             (record) => record.memberId === member.id && record.subType === subType,
           )?.status ?? 'unmarked';
         return [{ weekNum: session.weekNum, status, points: regularWeekPoints(rule, status) }];
       });
+      const weeks = isBase ? baseWeeks : groupWeeks;
       const study = studyScores?.get(member.userId);
       const isChinba = subType === '친바';
       // 이 API의 points는 판정 점수 하나로 준다(이수 점수 + 미이수 감점).
@@ -170,6 +189,7 @@ export const scoreRoutes: MockRoute[] = [
               team,
               rule,
               weekNum,
+              period,
               periodWeekNums,
               semester.status === 'ENDED',
               semester.cohort,
