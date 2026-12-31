@@ -2357,7 +2357,12 @@ export function InternalCategoryAttendancePage({
       }));
 
     if (category === 'STUDY') {
-      const teamNameClean = (selectedTeam?.name || '개별스터디').replace(/[^\w가-힣]/g, '_');
+      // 멘멘 조 이름은 부문마다 겹쳐 파일 이름에는 부문을 앞에 붙인다.
+      const trackPrefix = isMentoringStudy ? `${trackNameOf(selectedTeam.track, viewCohort)}_` : '';
+      const teamNameClean = `${trackPrefix}${selectedTeam?.name || '개별스터디'}`.replace(
+        /[^\w가-힣]/g,
+        '_',
+      );
       const isLeaderRow = (row: AttendanceExportRow) =>
         apiScoreOf(row.teamId ?? '', (row.id ?? '').split(':')[0], row.studyTypeLabel ?? undefined)
           ?.isLeader ?? false;

@@ -54,9 +54,10 @@ CREATE TABLE activity_group (
   version INTEGER NOT NULL DEFAULT 0 CHECK (version >= 0),
   deleted_at TEXT,
   live_name TEXT GENERATED ALWAYS AS (CASE WHEN deleted_at IS NULL THEN name END) STORED,
+  track_key TEXT GENERATED ALWAYS AS (coalesce(track, '')) STORED,
   FOREIGN KEY (season_period_id, activity_season_id) REFERENCES season_period(id, activity_season_id),
   UNIQUE (id, activity_season_id),
-  UNIQUE (activity_season_id, group_type, period_key, live_name),
+  UNIQUE (activity_season_id, group_type, period_key, track_key, live_name),
   CHECK (
     (group_type = 'ADV_TEAM' AND season_period_id IS NULL AND study_kind IS NULL AND track IS NOT NULL) OR
     (group_type = 'STUDY' AND season_period_id IS NOT NULL AND study_kind IS NOT NULL

@@ -58,6 +58,20 @@ test('모든 시나리오는 시드에 오류 없이 적용된다', async () => 
   }
 });
 
+test('정정 제출 시나리오는 26-2 분석 부문 A조 2회차 하나를 검토 대기로 둔다', async () => {
+  const pendingRounds = (db: Awaited<ReturnType<typeof devDb>>) =>
+    queryAll<{ group_id: number; round_no: number }>(
+      db,
+      "SELECT group_id, round_no FROM attendance_submission WHERE status = 'PENDING' ORDER BY id",
+    );
+  const before = pendingRounds(await applied('today'));
+  mock.timers.reset();
+  const added = pendingRounds(await applied('study-correction')).filter(
+    (row) => !before.some((b) => b.group_id === row.group_id && b.round_no === row.round_no),
+  );
+  assert.deepEqual(added, [{ group_id: 1, round_no: 2 }]);
+});
+
 test('새 반기 시작은 26-2를 끝내고 27-1을 진행 중으로 둔다', async () => {
   const db = await applied('27-1-start');
   const status = seasonStatus(db);

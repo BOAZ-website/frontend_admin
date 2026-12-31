@@ -55,15 +55,15 @@ test('스터디 시드는 옛 표 없이 ERD 표에만 있고, 구성원과 그�
     ),
     [],
   );
-  const generatedGroups = queryAll<{ name: string }>(
+  const generatedGroups = queryAll<{ name: string; track: string }>(
     db,
-    `SELECT name FROM activity_group
-     WHERE activity_season_id = 27 AND study_kind = 'MENMEN' ORDER BY name`,
+    `SELECT name, track FROM activity_group
+     WHERE activity_season_id = 27 AND study_kind = 'MENMEN' ORDER BY track, name`,
   );
   assert.deepEqual(
-    generatedGroups.map(({ name }) => name),
-    ['분석', '시각화', '엔지니어링'].flatMap((track) =>
-      ['A', 'B', 'C', 'D'].map((letter) => `${track} ${letter}조`),
+    generatedGroups,
+    ['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'].flatMap((track) =>
+      ['A', 'B', 'C', 'D'].map((letter) => ({ name: `${letter}조`, track })),
     ),
   );
   const submissions = queryAll<{

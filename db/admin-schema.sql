@@ -58,9 +58,7 @@ CREATE VIEW all_groups AS
          period, kind, description, NULL AS planned_sessions, version, created_at
     FROM teams
   UNION ALL
-  SELECT 1000000 + g.id, CAST(g.id AS TEXT), 'STUDY', g.activity_season_id, g.activity_season_id, COALESCE(g.track, ''), g.name,
-         -- 멘멘 조 이름의 부문('분석 A조')은 명단과 그룹 계정 화면에서 빼고 'A조'만 보인다.
-         CASE WHEN g.study_kind = 'MENMEN' AND g.name GLOB '* [A-Z]조' THEN substr(g.name, -2) ELSE g.name END,
+  SELECT 1000000 + g.id, CAST(g.id AS TEXT), 'STUDY', g.activity_season_id, g.activity_season_id, COALESCE(g.track, ''), g.name, g.name,
          e.member_id, '미정', CASE p.period_type WHEN 'VACATION' THEN '방학' ELSE '학기' END,
          CASE g.study_kind WHEN 'MENMEN' THEN 'MENTORING' ELSE 'GENERAL' END, '', g.planned_sessions, g.version, p.start_date
     FROM activity_group g

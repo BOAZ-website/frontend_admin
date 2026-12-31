@@ -367,6 +367,7 @@ function assertStudyNameAvailable(
   db: Database,
   seasonId: number,
   periodId: number | null,
+  track: string | null,
   name: string,
   groupId = 0,
 ): void {
@@ -374,8 +375,9 @@ function assertStudyNameAvailable(
     queryAll(
       db,
       `SELECT 1 FROM activity_group WHERE activity_season_id = ?
-       AND season_period_id = ? AND group_type = 'STUDY' AND live_name = ? AND id <> ?`,
-      [seasonId, periodId, name, groupId],
+       AND season_period_id = ? AND group_type = 'STUDY' AND track_key = COALESCE(?, '')
+       AND live_name = ? AND id <> ?`,
+      [seasonId, periodId, track, name, groupId],
     ).length
   )
     throw conflict('DUPLICATE_GROUP_NAME', '같은 기간에 이미 같은 이름의 그룹이 있습니다.');
@@ -500,7 +502,7 @@ export const groupRoutes: MockRoute[] = [
       if (memberIds.length < 2)
         throw invalid('스터디 구성원은 그룹장을 포함해 2명 이상이어야 합니다.');
       const periodId = periodIdOf(db, seasonId, PERIOD_OF[periodType]);
-      assertStudyNameAvailable(db, seasonId, periodId, name);
+      assertStudyNameAvailable(db, seasonId, periodId, kind === 'MENMEN' ? track : null, name);
       if (kind === 'MENMEN') {
         const already = queryAll<{ user_id: number }>(
           db,
@@ -555,18 +557,19 @@ export const groupRoutes: MockRoute[] = [
       const name = input.name === undefined ? group.team_name : nameOf(input);
       const groupId = studyGroupIdOf(group);
       if (groupId !== undefined) {
-        assertStudyNameAvailable(
-          db,
-          group.semester_cohort,
-          periodIdOf(db, group.semester_cohort, group.period),
-          name,
-          groupId,
-        );
         if (input.track !== undefined) {
           if (group.kind !== 'MENTORING' || typeof input.track !== 'string')
             throw invalid('멘멘 스터디의 부문을 골라 주세요.');
           assertTrack(db, input.track);
         }
+        assertStudyNameAvailable(
+          db,
+          group.semester_cohort,
+          periodIdOf(db, group.semester_cohort, group.period),
+          typeof input.track === 'string' ? input.track : group.track,
+          name,
+          groupId,
+        );
         execute(db, 'UPDATE activity_group SET name = ?, track = COALESCE(?, track) WHERE id = ?', [
           name,
           typeof input.track === 'string' ? input.track : null,
