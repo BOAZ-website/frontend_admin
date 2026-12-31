@@ -17,7 +17,6 @@ const NARROW_HEAD_CELL = `text-center px-1 py-4 ${TEXT_BODY} font-semibold bg-sl
 /** 좌우 여백이 HEAD_CELL과 다른 열. */
 const HEAD_CELL_OF: Readonly<Record<string, string>> = {
   index: `relative ${NARROW_HEAD_CELL}`,
-  memo: `relative text-center px-3 py-4 ${TEXT_BODY} font-semibold bg-slate-100`,
 };
 
 interface AttendanceTableHeadProps {

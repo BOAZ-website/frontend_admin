@@ -138,7 +138,7 @@ export function matrixColumns({
   ];
 }
 
-export type WeekRosterColumnKind = 'name' | 'term' | 'track' | 'status' | 'memo';
+export type WeekRosterColumnKind = 'name' | 'term' | 'track' | 'status';
 
 /** BASE·ADV 팀 표(주차 하나). */
 export function weekRosterColumns({
@@ -164,8 +164,6 @@ export function weekRosterColumns({
       width: defaultStatusColWidth(isAdv, statusButtonCount),
       minWidth: minStatusColWidth(statusButtonCount),
     },
-    // BASE는 비고를 저장하지 않는다. 기록을 고칠 때만 사유를 받는다.
-    ...(isAdv ? [{ kind: 'memo' as const, id: 'memo', label: '비고', width: 240 }] : []),
   ];
 }
 

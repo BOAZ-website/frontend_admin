@@ -30,7 +30,7 @@ type ContainerProps = Pick<
 
 /**
  * 스터디·ADV 출결 입력 탭. 탭을 열면 팀·팀원·출결을 API로 읽어 표를 그리고,
- * 제출(출결·비고·사진·PDF)과 팀원 삭제를 API로 처리한다.
+ * 제출(출결·사진·PDF)과 팀원 삭제를 API로 처리한다.
  */
 export function InputPageContainer({
   canWriteStudyEntry = false,

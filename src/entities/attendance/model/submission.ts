@@ -8,7 +8,6 @@ export interface WeekAttendanceRecord {
   term: number;
   track: string;
   status: AttendanceStatus;
-  memo?: string;
 }
 
 /** 주차 출결 제출 요청. 활동 기수·팀·주차와 그 주차의 모든 팀원 상태값을 담는다. */

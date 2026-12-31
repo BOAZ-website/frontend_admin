@@ -17,7 +17,6 @@ export async function submitWeekAttendance(
     records: request.records.map((record) => ({
       memberId: record.memberId,
       status: record.status,
-      memo: record.memo ?? null,
     })),
   });
   return { submittedAt };

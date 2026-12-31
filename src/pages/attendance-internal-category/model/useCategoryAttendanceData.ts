@@ -281,9 +281,7 @@ export function useCategoryAttendanceData(
       const status: AttendanceStatus = change.status ?? current ?? 'unmarked';
       setAttendance((prev) => applyAttendanceChange(prev, change));
       saveWeekAttendance(group, change.teamId, change.weekNum, {
-        records: [
-          { memberId, subType: subType as '' | '멘멘' | '친바', status, memo: change.memo },
-        ],
+        records: [{ memberId, subType: subType as '' | '멘멘' | '친바', status }],
       })
         .then(() => onChanged?.())
         .catch((error: unknown) => {

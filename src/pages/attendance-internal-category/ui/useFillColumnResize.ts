@@ -34,7 +34,7 @@ interface FillColumnResizeOptions {
   layoutKey: string;
   /** 열 id → 기본 너비(px). */
   defaults: ColWidths;
-  /** 남는 폭을 받는 열(비고 열, 없으면 마지막 열). */
+  /** 남는 폭을 받는 열(마지막 열). */
   fillKey: string;
   /** false면 끌기 전에는 남는 폭을 모든 열이 나눠 갖는다. */
   fillsFromStart?: boolean;
