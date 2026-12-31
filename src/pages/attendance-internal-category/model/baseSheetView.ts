@@ -106,6 +106,13 @@ export function buildBaseAttendance(sheet: BaseSheet, teamId: string): Attendanc
   );
 }
 
+/** 지금 출석부에서 고칠 수 있는 칸인지. 다시 읽은 뒤 주차가 막히거나 명단에서 빠지면 false다. */
+export function canEditBaseCell(sheet: BaseSheet, enrollmentId: number, weekNo: number): boolean {
+  const week = sheet.weeks.find((item) => item.week_no === weekNo);
+  const row = sheet.rows.find((item) => item.enrollment_id === enrollmentId);
+  return !!week?.can_edit && !!row?.cells.some((item) => item.week_id === week.week_id);
+}
+
 /** 고른 상태를 저장 요청(ATT-38)으로 바꾼다. 바뀌는 것이 없거나 고칠 수 없는 칸이면 null이다. */
 export function baseCellRequest(
   sheet: BaseSheet,

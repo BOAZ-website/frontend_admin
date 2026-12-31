@@ -15,6 +15,7 @@ import {
   baseSheetDates,
   baseSheetWeeks,
   buildBaseAttendance,
+  canEditBaseCell,
   defaultBasePeriod,
   selectableBaseWeek,
 } from '../src/pages/attendance-internal-category/model/baseSheetView';
@@ -182,4 +183,17 @@ test('바뀌는 것이 없거나 고칠 수 없는 칸은 요청을 만들지 �
   assert.equal(baseCellRequest(sheet, UNRECORDED, 12, 'present'), null);
   const archived = (await setup(26)).read();
   assert.equal(baseCellRequest(archived, archived.rows[0].enrollment_id, 2, 'late'), null);
+});
+
+test('저장할 것이 없을 때 고칠 수 없는 칸과 이미 같은 상태인 칸을 가른다', async () => {
+  const sheet = (await setup()).read();
+  assert.equal(baseCellRequest(sheet, RECORDED, 1, 'present'), null);
+  assert.equal(canEditBaseCell(sheet, RECORDED, 1), true);
+  const closed = {
+    ...sheet,
+    weeks: sheet.weeks.map((week) => (week.week_no === 1 ? { ...week, can_edit: false } : week)),
+  };
+  assert.equal(baseCellRequest(closed, RECORDED, 1, 'late', '증빙 확인'), null);
+  assert.equal(canEditBaseCell(closed, RECORDED, 1), false);
+  assert.equal(canEditBaseCell({ ...sheet, rows: [] }, RECORDED, 1), false);
 });

@@ -156,6 +156,7 @@ import { buildStudyAttendance, buildStudyView } from '../model/studyView';
 import { buildBaseTrackTeams } from '../model/baseAttendanceCreate';
 import {
   baseCellRequest,
+  canEditBaseCell,
   baseSheetAttendees,
   baseSheetDates,
   baseSheetWeeks,
@@ -571,7 +572,7 @@ export function InternalCategoryAttendancePage({
   const [isSubmittingWeek, setIsSubmittingWeek] = useState(false);
   // 제출한 주차를 다시 고칠 때 켜지는 수정 모드(명단 제목 줄의 수정 버튼). 수정 완료 시 다시 제출한다.
   const [editingWeekKey, setEditingWeekKey] = useState<string | null>(null);
-  const { showToast, toastNode } = useToast();
+  const { showToast, showErrorToast, toastNode } = useToast();
 
   // BASE는 고른 트랙의 출석부(ATT-37)가 주차, 명단, 기록, 수정 가능 여부를 모두 준다.
   const [selectedTeamId, setSelectedTeamId] = useState<string>(() => {
@@ -2073,10 +2074,14 @@ export function InternalCategoryAttendancePage({
     if (!isDbCategory || isArchivedView) return;
     const [memberId] = rawId.split(':');
     if (category === 'SESSION') {
-      if (isBaseLocked || !baseSheet || !change.status) return;
+      // 다시 읽기에 실패한 뒤에도 사유 창에서 다시 저장할 수 있게 둔다. 옛 version이면 서버가 거절한다.
+      if (isSavingBaseCell || isLoadingBaseSheet || !baseSheet || !change.status) return;
       const request = baseCellRequest(baseSheet, Number(memberId), weekNum, change.status, reason);
-      // 저장할 것이 없으면 사유 창도 닫는다(열려 있지 않으면 아무 일 없음).
+      // 저장할 것이 없으면 사유 창도 닫는다(열려 있지 않으면 아무 일 없음). 이미 같은 상태면 알릴 것이 없다.
       if (!request) {
+        if (!canEditBaseCell(baseSheet, Number(memberId), weekNum)) {
+          showErrorToast('이 주차는 수정할 수 없습니다.');
+        }
         setPendingStudyChange(null);
         return;
       }
