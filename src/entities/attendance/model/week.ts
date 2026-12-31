@@ -18,6 +18,8 @@ export interface WeekInfo {
   period: '방학' | '학기';
   label: string;
   status: WeekStatus;
+  /** 휴강 주차. BASE 출석부에서만 채운다. */
+  isVoid?: boolean;
 }
 
 /** 주차 번호의 상태. 목록에 없는 주차는 아직 열리지 않은 것으로 본다. */

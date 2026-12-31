@@ -16,6 +16,7 @@ import {
   baseSheetWeeks,
   buildBaseAttendance,
   defaultBasePeriod,
+  selectableBaseWeek,
 } from '../src/pages/attendance-internal-category/model/baseSheetView';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
@@ -95,6 +96,28 @@ test('처음 여는 기간은 진행 중인 주차의 기간이고, 없으면 �
   );
   assert.equal(defaultBasePeriod(between), 'VACATION');
   assert.equal(defaultBasePeriod([]), null);
+});
+
+test('휴강 주차는 고를 수 없고 가장 가까운 다른 주차나 전체 주차가 된다', async () => {
+  const weeks = baseSheetWeeks((await setup()).read());
+  assert.deepEqual(
+    weeks.filter((week) => week.isVoid).map((week) => week.weekNum),
+    [12],
+  );
+  assert.equal(selectableBaseWeek(weeks, 13), 13);
+  assert.equal(selectableBaseWeek(weeks, 12), 11);
+  const voidFrom = (first: number) =>
+    weeks.map((week) => ({ ...week, isVoid: week.weekNum >= first && week.weekNum <= 12 }));
+  assert.equal(selectableBaseWeek(voidFrom(11), 12), 13);
+  assert.equal(selectableBaseWeek(weeks, 0), 0);
+  assert.equal(selectableBaseWeek(weeks, 99), 0);
+  assert.equal(
+    selectableBaseWeek(
+      weeks.map((week) => ({ ...week, isVoid: true })),
+      12,
+    ),
+    0,
+  );
 });
 
 test('명단은 서버 순서를 지키고 기록이 없는 칸은 미정이다', async () => {

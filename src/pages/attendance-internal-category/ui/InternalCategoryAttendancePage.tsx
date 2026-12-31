@@ -162,6 +162,7 @@ import {
   baseSheetWeeks,
   buildBaseAttendance,
   defaultBasePeriod,
+  selectableBaseWeek,
 } from '../model/baseSheetView';
 import {
   baseMemberScores,
@@ -776,12 +777,11 @@ export function InternalCategoryAttendancePage({
     isAdvTotalView ||
     (category === 'STUDY' &&
       !isLoadingStudySheet &&
-      !roundColumns.some((column) => column.weekNum === storedWeek)) ||
-    (category === 'SESSION' &&
-      shownBaseSheet !== undefined &&
       !roundColumns.some((column) => column.weekNum === storedWeek))
       ? 0
-      : storedWeek;
+      : category === 'SESSION' && shownBaseSheet !== undefined
+        ? selectableBaseWeek(roundColumns, storedWeek)
+        : storedWeek;
   // 병행 여부와 세션 출석 점수는 총점수 집계에서만 보인다. ADV 팀의 전체 주차는 주차별 출석 상태와 횟수 열까지만 보인다(BASE는 집계 카드가 없어 전체 주차에 둔다).
   const showsMatrixSummary = selectedWeek === 0 && (category !== 'ADV' || isAdvTotalView);
   const evidenceSubmissionId = studySheet?.rounds.find((round) => round.round_no === selectedWeek)
@@ -3297,9 +3297,11 @@ export function InternalCategoryAttendancePage({
         label: week.label,
         upcoming: isUpcomingAdvWeek(week.weekNum),
         note: week.isPendingReview ? '검토 대기' : undefined,
+        isVoid: week.isVoid,
       }))}
       selectedWeek={selectedWeek}
       onSelect={handleSelectWeek}
+      onVoidSelect={() => showToast('휴강 주차')}
     />
   );
   // 회차 목록을 처음 읽는 동안은 '전체 회차' 하나만 있는 줄이 보였다 바뀌지 않게 자리만 잡아 둔다.
