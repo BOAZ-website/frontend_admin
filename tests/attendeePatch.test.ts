@@ -3,7 +3,6 @@ import test from 'node:test';
 
 import { applyAttendeePatch, attendeePatchOf } from '../src/entities/event/model/attendeePatch';
 import type { AttendeeRecord } from '../src/entities/event/model/types';
-import { withoutKeys } from '../src/shared/lib/object';
 
 function attendee(overrides: Partial<AttendeeRecord> = {}): AttendeeRecord {
   return {
@@ -38,19 +37,13 @@ test('바뀐 칸만 부분 저장 본문에 담는다', () => {
     }),
     { customAnswers: { '뒤풀이 비용': 'O' } },
   );
-  // 기타 출결을 미정으로 되돌리면 null
-  const picked = attendee({ customStatus: '참석' });
-  const cleared = withoutKeys(picked, 'customStatus');
-  assert.deepEqual(attendeePatchOf(picked, cleared), { customStatus: null });
   assert.deepEqual(attendeePatchOf(before, before), {});
 });
 
 test('부분 저장 본문을 적용하면 보낸 칸만 바뀐다', () => {
-  const base = attendee({ customStatus: '참석', memo: '메모' });
+  const base = attendee({ memo: '메모' });
   const next = applyAttendeePatch(base, { status: 'late', customAnswers: { '뒤풀이 비용': 'X' } });
   assert.equal(next.status, 'late');
   assert.equal(next.memo, '메모');
   assert.deepEqual(next.customAnswers, { 기수: '28기', '뒤풀이 비용': 'X' });
-  assert.equal(next.customStatus, '참석');
-  assert.equal(applyAttendeePatch(base, { customStatus: null }).customStatus, undefined);
 });

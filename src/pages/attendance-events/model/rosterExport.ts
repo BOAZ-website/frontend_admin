@@ -3,7 +3,7 @@ import { BLANK_CELL, buildCsv, type CsvCell } from '@/shared/lib/csv';
 import { formatPhone } from '@/shared/lib/inputFormat';
 
 import { isBaseColumnHidden } from './baseColumns';
-import { statusCodeOf, statusLabelOf, usesFreeformColumns } from './eventFormat';
+import { statusCodeOf, statusLabelOf } from './eventFormat';
 import { isTrackLabel, trackFieldText } from './eventTrack';
 import { isPhoneLabel } from './phoneColumn';
 
@@ -36,23 +36,16 @@ export function buildEventRosterCsv(
   const isConference = format === 'CONFERENCE';
   // 일반 행사형에서 여러 행사를 함께 관리하면 행사마다 출결 코드 열을 하나씩 적는다(기록 없음은 빈칸).
   const sessions = evt.sessionLabels ?? [];
-  const isFreeform = usesFreeformColumns(format);
-  // 기타 방식에서 백엔드가 출결 값을 보냈으면 출결 열 하나에 고른 값의 이름을 적는다.
-  const customOptions = isFreeform ? (evt.statusOptions ?? []) : [];
   // 컬럼 설정에서 지운 출결·비고 열은 내보내지 않는다.
   const isStatusHidden = isBaseColumnHidden(evt, 'STATUS');
   const isMemoColumnHidden = isBaseColumnHidden(evt, 'MEMO');
   const statusHeaders = isStatusHidden
     ? []
-    : isFreeform
-      ? customOptions.length > 0
-        ? ['출결']
-        : []
-      : isConference
-        ? ['1차 출석 확인', '2차 출석 확인']
-        : sessions.length > 0
-          ? sessions
-          : ['출석 코드', '출석 상태'];
+    : isConference
+      ? ['1차 출석 확인', '2차 출석 확인']
+      : sessions.length > 0
+        ? sessions
+        : ['출석 코드', '출석 상태'];
   // 미정·해당 없는 상태의 코드 `-`는 시스템 값이라 수식 방지 대상이 아니다.
   const codeOf = (status: AttendStatus): CsvCell => {
     const code = statusCodeOf(format, status);
@@ -61,18 +54,14 @@ export function buildEventRosterCsv(
   const statusValues = (a: AttendeeRecord): CsvCell[] =>
     isStatusHidden
       ? []
-      : isFreeform
-        ? customOptions.length > 0
-          ? [customOptions.find((option) => option.code === a.customStatus)?.label ?? '미정']
-          : []
-        : isConference
-          ? [codeOf(a.status), a.secondStatus ? codeOf(a.secondStatus) : BLANK_CELL]
-          : sessions.length > 0
-            ? sessions.map((session) => {
-                const status = a.sessionStatuses?.[session];
-                return status ? codeOf(status) : '';
-              })
-            : [codeOf(a.status), statusLabelOf(format, a.status)];
+      : isConference
+        ? [codeOf(a.status), a.secondStatus ? codeOf(a.secondStatus) : BLANK_CELL]
+        : sessions.length > 0
+          ? sessions.map((session) => {
+              const status = a.sessionStatuses?.[session];
+              return status ? codeOf(status) : '';
+            })
+          : [codeOf(a.status), statusLabelOf(format, a.status)];
   const headers = [
     '번호',
     '이름',

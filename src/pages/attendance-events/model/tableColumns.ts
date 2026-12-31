@@ -10,12 +10,7 @@ import { statusColumnsOf, type StatusColumn } from './statusColumns';
 
 type TableColumnSource = Pick<
   AttendanceEvent,
-  | 'attendanceFormat'
-  | 'customFields'
-  | 'hiddenColumns'
-  | 'sessionLabels'
-  | 'statusColumnIndex'
-  | 'statusOptions'
+  'attendanceFormat' | 'customFields' | 'hiddenColumns' | 'sessionLabels' | 'statusColumnIndex'
 >;
 
 export type TableColumn =

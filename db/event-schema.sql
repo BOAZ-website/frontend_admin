@@ -19,10 +19,9 @@ CREATE TABLE events (
   checkin_method           TEXT NOT NULL CHECK (checkin_method IN ('QR_CODE', 'CODE', 'MANUAL', 'OPEN_LINK')),
   checkin_code             TEXT NOT NULL DEFAULT '',
   status_column_index      INTEGER,                            -- 표에서 출결 컬럼 앞에 오는 추가 컬럼 수. NULL이면 추가 컬럼 뒤(맨 끝)
-  attendance_format        TEXT NOT NULL DEFAULT 'GENERAL'     -- 출결 방식: 신입 특칙형 / 컨퍼런스 1/2차형 / 일반 행사형 / 기타
-                           CHECK (attendance_format IN ('NEWCOMER', 'CONFERENCE', 'GENERAL', 'OTHER')),
+  attendance_format        TEXT NOT NULL DEFAULT 'GENERAL'     -- 출결 방식: 신입 특칙형 / 컨퍼런스 1/2차형 / 일반 행사형
+                           CHECK (attendance_format IN ('NEWCOMER', 'CONFERENCE', 'GENERAL')),
   session_labels           TEXT NOT NULL DEFAULT '[]',         -- 일반 행사형에서 한 표에 함께 관리하는 행사 이름(JSON 배열)
-  status_options           TEXT NOT NULL DEFAULT '[]',         -- 기타 방식의 출결 값 [{code, label}] (JSON 배열). 다른 방식은 비어 있다
   hidden_columns           TEXT NOT NULL DEFAULT '[]',         -- 컬럼 설정에서 지운 기본 열 'STATUS'(출결) · 'SECOND_STATUS'(2차 출결) · 'MEMO'(비고) (JSON 배열)
   target_terms             TEXT NOT NULL DEFAULT '[]',         -- 대상 기수(JSON 배열)
   target_tracks            TEXT NOT NULL DEFAULT '[]',         -- 대상 부문 코드(JSON 배열)
@@ -64,7 +63,6 @@ CREATE TABLE event_attendees (
   second_status  TEXT    CHECK (second_status IN ('present', 'late', 'earlyLeave', 'absent', 'excusedAbsent',
                                                   'unexcusedLate', 'unexcusedAbsent', 'unmarked')),
   session_statuses TEXT  NOT NULL DEFAULT '{}',  -- 행사 이름(events.session_labels) → 출결(JSON 객체)
-  custom_status  TEXT,                          -- 기타 방식 행사의 출결(events.status_options의 code)
   checked_in_at  TEXT    NOT NULL DEFAULT '-',
   memo           TEXT,
   custom_answers TEXT    NOT NULL DEFAULT '{}',

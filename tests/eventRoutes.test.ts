@@ -41,58 +41,14 @@ function eventBody(overrides: Partial<AttendanceEvent>): AttendanceEvent {
   };
 }
 
-const OPTIONS = [
-  { code: 'Y', label: '참석' },
-  { code: 'N', label: '불참' },
-];
-
-test('기타 행사는 백엔드가 보낸 출결 값과 참가자가 고른 값이 저장된다', async () => {
+test('기타 유형은 400으로 거절된다', async () => {
   const { db, router } = await setup();
-  const created = router.dispatch(
-    db,
-    'POST',
-    '/api/v1/events',
-    eventBody({ attendanceFormat: 'OTHER', statusOptions: OPTIONS }),
-  ) as AttendanceEvent;
-  assert.deepEqual(created.statusOptions, OPTIONS);
-
-  const saved = router.dispatch(db, 'PUT', '/api/v1/events/evt_api/attendees', [
-    {
-      id: 'att_api',
-      eventId: 'evt_api',
-      isExternal: true,
-      name: '외부인',
-      affiliation: '',
-      email: '',
-      phone: '',
-      status: 'unmarked',
-      checkedInAt: '-',
-      customStatus: 'Y',
-    },
-  ]) as AttendeeRecord[];
-  assert.equal(saved[0].customStatus, 'Y');
-});
-
-test('기타가 아닌 방식은 출결 값이 프론트에 고정되어 있어 보내도 저장하지 않는다', async () => {
-  const { db, router } = await setup();
-  const created = router.dispatch(
-    db,
-    'POST',
-    '/api/v1/events',
-    eventBody({ attendanceFormat: 'GENERAL', statusOptions: OPTIONS }),
-  ) as AttendanceEvent;
-  assert.equal(created.statusOptions, undefined);
-});
-
-test('기타 행사의 출결 값이 {code, label} 배열이 아니면 400', async () => {
-  const { db, router } = await setup();
+  const isBadRequest = (error: unknown) => (error as { status?: number }).status === 400;
+  const body = { ...eventBody({}), attendanceFormat: 'OTHER' };
+  assert.throws(() => router.dispatch(db, 'POST', '/api/v1/events', body), isBadRequest);
   assert.throws(
-    () =>
-      router.dispatch(db, 'POST', '/api/v1/events', {
-        ...eventBody({ attendanceFormat: 'OTHER' }),
-        statusOptions: ['참석', '불참'],
-      }),
-    (error: unknown) => (error as { status?: number }).status === 400,
+    () => router.dispatch(db, 'PUT', '/api/v1/events/evt_ex_general', body),
+    isBadRequest,
   );
 });
 
