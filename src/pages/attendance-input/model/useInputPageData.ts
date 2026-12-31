@@ -19,6 +19,8 @@ export interface InputPageData {
   error: Error | null;
   /** 읽기에 실패했을 때 이 화면의 데이터만 다시 읽는다(다른 화면 데이터는 건드리지 않음). */
   retry: () => void;
+  /** 화면을 닫지 않고 다시 읽는다. 제출 뒤 읽기에 실패했을 때 쓰며, 성공하면 error가 지워진다. */
+  reload: () => void;
   teams: StudyTeamInfo[];
   membersMap: Record<string, Member[]>;
   /** 화면이 보는 출결. 사진 첨부 같은 초안도 여기에 먼저 담긴다. */
@@ -47,7 +49,7 @@ function toRecords(record: SessionRecord): AttendanceRecordInput[] {
   });
 }
 
-export function useInputPageData(onChanged?: () => void): InputPageData {
+export function useInputPageData(): InputPageData {
   const group = 'ADV';
   const [version, setVersion] = useState(0);
   const [state, setState] = useState<{
@@ -74,7 +76,8 @@ export function useInputPageData(onChanged?: () => void): InputPageData {
         if (!isCancelled) {
           setState((prev) => ({
             ...prev,
-            status: 'error',
+            // 제출 뒤 다시 읽기가 실패해도 화면을 내리지 않는다. 내리면 다른 주차의 초안이 사라진다.
+            status: prev.status === 'ready' ? 'ready' : 'error',
             error: error instanceof Error ? error : new Error(String(error)),
           }));
         }
@@ -84,10 +87,7 @@ export function useInputPageData(onChanged?: () => void): InputPageData {
     };
   }, [group, version]);
 
-  const reload = useCallback(() => {
-    setVersion((value) => value + 1);
-    onChanged?.();
-  }, [onChanged]);
+  const reload = useCallback(() => setVersion((value) => value + 1), []);
 
   const retry = useCallback(() => {
     setState((prev) => ({ ...prev, status: 'loading', error: null }));
@@ -117,6 +117,7 @@ export function useInputPageData(onChanged?: () => void): InputPageData {
     status: state.status,
     error: state.error,
     retry,
+    reload,
     ...view,
     attendance,
     setAttendance,

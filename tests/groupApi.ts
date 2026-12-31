@@ -1,6 +1,5 @@
 import type { Database } from 'sql.js';
 
-import { findAdminLogin, toAdminSession } from '../src/entities/auth/api/authRepository';
 import { execute, queryAll } from '../src/shared/db/createDatabase';
 
 type Call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) => unknown;
@@ -63,14 +62,19 @@ export function setStudyLeader(db: Database, groupId: number, memberId: number):
   );
 }
 
-/** 계정이 맡은 현재 반기 그룹 id(ADV는 teams.id, 스터디는 activity_group.id의 글자). 로그인 응답과 같은 값이다. */
-export function ledGroupsOf(db: Database, adminId: number): string[] {
-  const username = queryAll<{ username: string }>(db, 'SELECT username FROM admin WHERE id = ?', [
-    adminId,
-  ])[0]?.username;
-  const row = username === undefined ? undefined : findAdminLogin(db, username);
-  return row ? [...toAdminSession(db, row).leaderTeamIds].sort() : [];
+/** 계정 주인이 팀장인 현재 반기 그룹 id(ADV는 teams.id, 스터디는 activity_group.id의 글자). ADV 먼저, 팀 이름, id 순. */
+export function orderedLedGroupsOf(db: Database, adminId: number): string[] {
+  return queryAll<{ id: string }>(
+    db,
+    `SELECT t.id FROM admin a JOIN all_groups t ON t.leader_id = a.member_id
+      JOIN activity_season s ON s.id = t.semester_cohort AND s.status = 'ACTIVE'
+      WHERE a.id = ? AND t.group_type IN ('ADV', 'STUDY') ORDER BY t.group_type, t.team_name, t.id`,
+    [adminId],
+  ).map((row) => row.id);
 }
+
+export const ledGroupsOf = (db: Database, adminId: number): string[] =>
+  orderedLedGroupsOf(db, adminId).sort();
 
 /** HOST 계정 발급(ATT-81) 요청 본문. 대상은 그룹의 현재 팀장이다. */
 export function issueHostBody(db: Database, groupId: string, username: string, password: string) {

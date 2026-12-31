@@ -23,8 +23,6 @@ type ContainerProps = Pick<
 > & {
   /** 현재 반기 기수. 스터디 탭의 부문 이름에 쓴다. */
   currentCohort?: number | null;
-  /** 제출·삭제한 뒤 아직 API로 옮기지 않은 다른 화면 데이터도 다시 읽게 한다. */
-  onDataChanged?: () => void;
   canWriteStudyEntry?: boolean;
 };
 
@@ -32,13 +30,9 @@ type ContainerProps = Pick<
  * 스터디·ADV 출결 입력 탭. 탭을 열면 팀·팀원·출결을 API로 읽어 표를 그리고,
  * 제출(출결·사진·PDF)과 팀원 삭제를 API로 처리한다.
  */
-export function InputPageContainer({
-  canWriteStudyEntry = false,
-  onDataChanged,
-  ...pageProps
-}: ContainerProps) {
+export function InputPageContainer({ canWriteStudyEntry = false, ...pageProps }: ContainerProps) {
   if (pageProps.pageTitle?.includes('ADV')) {
-    return <AdvInputPageContainer {...pageProps} onDataChanged={onDataChanged} />;
+    return <AdvInputPageContainer {...pageProps} />;
   }
   return (
     <StudyInputPage
@@ -47,16 +41,12 @@ export function InputPageContainer({
       isHost={pageProps.currentRole === 'HOST'}
       currentPeriod={pageProps.currentPeriod ?? null}
       currentCohort={pageProps.currentCohort ?? null}
-      onDataChanged={onDataChanged}
     />
   );
 }
 
-function AdvInputPageContainer({
-  onDataChanged,
-  ...pageProps
-}: Omit<ContainerProps, 'canWriteStudyEntry'>) {
-  const data = useInputPageData(onDataChanged);
+function AdvInputPageContainer(pageProps: Omit<ContainerProps, 'canWriteStudyEntry'>) {
+  const data = useInputPageData();
 
   if (data.status !== 'ready') {
     return (
@@ -85,6 +75,8 @@ function AdvInputPageContainer({
       advTeams={data.teams}
       membersMap={data.membersMap}
       onSubmitWeek={data.submitWeek}
+      loadFailure={toLoadFailure(data.error)}
+      onReload={data.reload}
     />
   );
 }

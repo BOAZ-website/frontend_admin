@@ -198,12 +198,10 @@ async function loadStudyGroups(semesters: readonly SemesterDto[]): Promise<TeamL
 
 /**
  * @param semesters 반기 목록(반기 API). 주차 날짜와 생성 요청의 반기 표기를 찾는 데 쓴다.
- * @param onChanged 저장한 뒤 아직 API로 옮기지 않은 다른 화면 데이터도 다시 읽게 할 때 쓴다.
  */
 export function useCategoryAttendanceData(
   category: InternalCategory,
   semesters: readonly SemesterDto[],
-  onChanged?: () => void,
 ): CategoryAttendanceData {
   const group = GROUP_OF[category];
   const [version, setVersion] = useState(0);
@@ -252,10 +250,7 @@ export function useCategoryAttendanceData(
     };
   }, [group, semesters, version]);
 
-  const reload = useCallback(() => {
-    setVersion((value) => value + 1);
-    onChanged?.();
-  }, [onChanged]);
+  const reload = useCallback(() => setVersion((value) => value + 1), []);
 
   const retry = useCallback(() => {
     setState((prev) => ({ ...prev, status: 'loading', error: null }));
@@ -282,14 +277,12 @@ export function useCategoryAttendanceData(
       setAttendance((prev) => applyAttendanceChange(prev, change));
       saveWeekAttendance(group, change.teamId, change.weekNum, {
         records: [{ memberId, subType: subType as '' | '멘멘' | '친바', status }],
-      })
-        .then(() => onChanged?.())
-        .catch((error: unknown) => {
-          alertApiError(error);
-          reload();
-        });
+      }).catch((error: unknown) => {
+        alertApiError(error);
+        reload();
+      });
     },
-    [attendance, group, onChanged, reload],
+    [attendance, group, reload],
   );
 
   return {

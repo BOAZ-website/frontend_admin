@@ -26,20 +26,14 @@ type ContainerProps = Pick<
 > & {
   /** 반기 목록(반기 API). 주차 날짜와 생성 요청의 반기 표기를 찾는 데 쓴다. */
   semesters: readonly SemesterDto[];
-  /** 저장한 뒤 아직 API로 옮기지 않은 다른 화면 데이터도 다시 읽게 한다. */
-  onDataChanged?: () => void;
 };
 
 /**
  * BASE·ADV·스터디 출결 관리 탭. 탭을 열면 팀·팀원·출결을 API로 읽어 표를 그리고,
  * 출결 변경·팀원 관리·팀 생성·제출도 API로 처리한다.
  */
-export function InternalCategoryAttendanceContainer({
-  semesters,
-  onDataChanged,
-  ...pageProps
-}: ContainerProps) {
-  const data = useCategoryAttendanceData(pageProps.category, semesters, onDataChanged);
+export function InternalCategoryAttendanceContainer({ semesters, ...pageProps }: ContainerProps) {
+  const data = useCategoryAttendanceData(pageProps.category, semesters);
 
   if (data.status !== 'ready') {
     return (
