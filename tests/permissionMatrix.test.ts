@@ -4,7 +4,6 @@ import test from 'node:test';
 import {
   BASE_SET_COLUMNS,
   BASE_SET_RULES,
-  isValidCombination,
   PERMISSIONS,
   baseSetKeyOf,
   isEffectivelyAllowed,
@@ -33,35 +32,24 @@ test('권한은 52개이고, 모두 기본 세트 7개 열에 O·X가 적혀 있
   assert.equal(new Set(PERMISSIONS.map((p) => p.key)).size, PERMISSIONS.length);
 });
 
-test('명시 키 → TEAM 폴백 → 없음 순서로 기본 세트를 정한다', () => {
+test('역할·팀 조합마다 정해진 기본 세트를 갖는다', () => {
   assert.equal(baseSetKeyOf('MASTER', '서비스운영팀'), 'master');
   assert.equal(baseSetKeyOf('SUPER', '대표진'), 'president');
   assert.equal(baseSetKeyOf('SUPER', '차기대표진'), 'nextPresident');
   assert.equal(baseSetKeyOf('TEAM', '서비스운영팀'), 'serviceTeam');
   assert.equal(baseSetKeyOf('TEAM', '운영지원팀'), 'opsTeam');
-  assert.equal(baseSetKeyOf('TEAM', '기획팀'), 'otherTeam');
+  for (const team of ['기획팀', '대외협력팀', '디자인팀', '자료연구팀']) {
+    assert.equal(baseSetKeyOf('TEAM', team), 'otherTeam', team);
+  }
   assert.equal(baseSetKeyOf('HOST', '그룹리더'), 'groupLeader');
 });
 
-test('새로 생긴 팀은 따로 정하지 않아도 기타 운영진 권한을 받는다', () => {
-  assert.equal(baseSetKeyOf('TEAM', '홍보팀'), 'otherTeam');
-});
-
-test('폴백이 없는 역할의 정해지지 않은 조합은 기본 권한이 없다', () => {
+test('표에 없는 조합은 기본 권한이 없고, 새 팀에 기타 운영진 권한을 대신 주지 않는다', () => {
+  assert.equal(baseSetKeyOf('TEAM', '홍보팀'), null);
+  assert.equal(baseSetKeyOf('TEAM', '대표진'), null);
   assert.equal(baseSetKeyOf('SUPER', '기획팀'), null);
   assert.equal(baseSetKeyOf('MASTER', '운영지원팀'), null);
-  assert.deepEqual(baseSetOf(null), []);
-});
-
-test('다른 역할 전용 자리이거나 기본 세트가 없는 조합은 발급·수정에서 받지 않는다', () => {
-  assert.equal(isValidCombination(BASE_SET_RULES, 'TEAM', '홍보팀'), true);
-  assert.equal(isValidCombination(BASE_SET_RULES, 'TEAM', '서비스운영팀'), true);
-  assert.equal(isValidCombination(BASE_SET_RULES, 'SUPER', '차기대표진'), true);
-  // TEAM 폴백은 대표진도 받아 주지만, 대표진은 SUPER 전용 자리라 막는다.
-  assert.equal(baseSetKeyOf('TEAM', '대표진'), 'otherTeam');
-  assert.equal(isValidCombination(BASE_SET_RULES, 'TEAM', '대표진'), false);
-  assert.equal(isValidCombination(BASE_SET_RULES, 'SUPER', '기획팀'), false);
-  assert.equal(isValidCombination(BASE_SET_RULES, 'MASTER', '운영지원팀'), false);
+  assert.deepEqual(baseSetOf(baseSetKeyOf('TEAM', '홍보팀')), []);
 });
 
 test('기타 운영진과 그룹리더의 기본 세트는 백엔드 설계와 같다', () => {
