@@ -31,6 +31,8 @@ test(
     for (const marker of [
       'boaz_dev_today',
       'boaz_dev_scenario',
+      'boaz_dev_cases_open',
+      '클라우드 실습',
       "'boaz_dev'",
       '개발 기준 날짜',
       '__mock-ping',
