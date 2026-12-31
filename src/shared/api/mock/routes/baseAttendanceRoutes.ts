@@ -157,6 +157,23 @@ function recordsOf(db: Database, sessionId: number): Map<number, StoredRecord> {
   return new Map(rows.map((row) => [row.enrollment_id, row]));
 }
 
+const cellKey = (sessionId: number, enrollmentId: number) => `${sessionId}:${enrollmentId}`;
+
+/** 그 반기·부문 출석부에서 칸마다 가장 최근 변경 이력의 사유. 지운 칸도 마지막 사유를 준다. */
+function lastReasonsOf(db: Database, seasonId: number, track: Track): Map<string, string | null> {
+  const rows = queryAll<{ session_id: number; enrollment_id: number; reason: string | null }>(
+    db,
+    `SELECT session_id, enrollment_id, reason FROM attendance_record_history
+      WHERE id IN (
+        SELECT MAX(h.id)
+          FROM attendance_record_history h JOIN attendance_session s ON s.id = h.session_id
+         WHERE s.activity_type = 'BASE' AND s.activity_season_id = ? AND s.track = ?
+         GROUP BY h.session_id, h.enrollment_id)`,
+    [seasonId, track],
+  );
+  return new Map(rows.map((row) => [cellKey(row.session_id, row.enrollment_id), row.reason]));
+}
+
 const toRecord = (record: StoredRecord | undefined): BaseRecord | null =>
   record
     ? {
@@ -199,6 +216,7 @@ function baseSheetOf(db: Database, query: URLSearchParams): BaseSheet {
     base: { week_no: firstBaseWeekNo(season, allWeeks) },
   };
   const roster = rosterOf(db, season.id, track);
+  const reasons = lastReasonsOf(db, season.id, track);
   const today = todayKst();
   const weeks = allWeeks
     .filter((week) => weekId === null || week.id === weekId)
@@ -243,9 +261,10 @@ function baseSheetOf(db: Database, query: URLSearchParams): BaseSheet {
       name_suffix: row.name_suffix,
       term: row.term,
       is_parallel: row.is_parallel === 1,
-      cells: weeks.map(({ week, records }) => ({
+      cells: weeks.map(({ week, session, records }) => ({
         week_id: week.id,
         record: toRecord(records.get(row.enrollment_id)),
+        reason: (session && reasons.get(cellKey(session.id, row.enrollment_id))) ?? null,
       })),
     })),
   };

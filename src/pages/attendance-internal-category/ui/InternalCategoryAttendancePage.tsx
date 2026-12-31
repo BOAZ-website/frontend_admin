@@ -324,6 +324,8 @@ export interface InternalAttendee {
   track: string;
   status: AttendStatus;
   checkedInAt: string;
+  /** 이 주차 칸의 최근 정정 사유(BASE). */
+  reason?: string;
   weekNum?: number;
   /** 활동 기수. 없으면 기본(현재) 기수의 목 데이터로 본다. */
   cohort?: number;
@@ -1663,6 +1665,7 @@ export function InternalCategoryAttendancePage({
       weekNum: selectedWeek,
       status: (cell?.status ?? 'unmarked') as AttendStatus,
       checkedInAt: '-',
+      reason: cell?.memo,
     };
   });
 
@@ -1849,7 +1852,7 @@ export function InternalCategoryAttendancePage({
     defaults: Object.fromEntries(tableColumns.map(({ id, width }) => [id, width])),
     // 남는 폭은 마지막 열이 받는다.
     fillKey: tableColumns.at(-1)?.id ?? '',
-    fillsFromStart: category === 'STUDY' || isMatrixMode,
+    fillsFromStart: category !== 'ADV' || isMatrixMode,
     minWidths: minColWidths,
     // 탭마다 화면이 따로 떠 있어 key를 나눈다. 한 탭 안의 표는 layoutKey로 갈린다.
     storageKey: `boaz_table_columns:attendance-${category.toLowerCase()}`,
@@ -3176,6 +3179,15 @@ export function InternalCategoryAttendancePage({
           </div>
         </td>
       ),
+    reason: (att) => (
+      <td className={`relative px-3 py-4 text-sm font-sans font-normal ${TEXT_BODY}`}>
+        {att.reason ? (
+          <FadeOverflowText text={att.reason} />
+        ) : (
+          <span className="block text-center text-slate-200">-</span>
+        )}
+      </td>
+    ),
   };
   /** 이 주차 출결 전체 수정 버튼. 표가 가로로 넘쳐도 늘 보이게 표 위 오른쪽 끝에 둔다. */
   const weekEditButton =

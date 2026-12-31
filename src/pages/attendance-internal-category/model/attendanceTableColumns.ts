@@ -138,7 +138,7 @@ export function matrixColumns({
   ];
 }
 
-export type WeekRosterColumnKind = 'name' | 'term' | 'track' | 'status';
+export type WeekRosterColumnKind = 'name' | 'term' | 'track' | 'status' | 'reason';
 
 /** BASE·ADV 팀 표(주차 하나). */
 export function weekRosterColumns({
@@ -164,6 +164,8 @@ export function weekRosterColumns({
       width: defaultStatusColWidth(isAdv, statusButtonCount),
       minWidth: minStatusColWidth(statusButtonCount),
     },
+    // ADV는 아직 정정 사유를 받지 않는다.
+    ...(isAdv ? [] : [{ kind: 'reason' as const, id: 'reason', label: '정정 사유', width: 240 }]),
   ];
 }
 
