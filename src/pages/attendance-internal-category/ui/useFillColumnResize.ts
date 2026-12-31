@@ -34,7 +34,7 @@ interface FillColumnResizeOptions {
   layoutKey: string;
   /** 열 id → 기본 너비(px). */
   defaults: ColWidths;
-  /** 남는 폭을 받는 열(마지막 내용 열). */
+  /** 남는 폭을 받는 열(비고 열, 없으면 마지막 열). */
   fillKey: string;
   /** false면 끌기 전에는 남는 폭을 모든 열이 나눠 갖는다. */
   fillsFromStart?: boolean;
@@ -45,7 +45,7 @@ interface FillColumnResizeOptions {
 }
 
 /**
- * 출결 관리 표의 열 너비. 열마다 정한 너비를 그대로 쓰고, 상자에 남는 폭은 마지막 열 하나가 받는다.
+ * 출결 관리 표의 열 너비. 열마다 정한 너비를 그대로 쓰고, 상자에 남는 폭은 fillKey 열 하나가 받는다.
  * 쓰는 법: 머리 칸마다 data-column-id와 widthOf(id) 너비, 손잡이(handleProps)를 주고
  * 표에는 `w-full table-fixed`와 tableStyleOf(열 너비의 합)를 준다.
  */
