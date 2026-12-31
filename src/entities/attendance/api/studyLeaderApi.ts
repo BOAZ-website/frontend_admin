@@ -70,12 +70,13 @@ async function fetchLeaderGroups(): Promise<(LeaderStudyGroup | LeaderAdvGroup)[
   return responseData(await api.get(groupsPath));
 }
 
-/** 담당 그룹 id(ATT-67). ADV 팀이 먼저다. 맡은 그룹이 없거나 담당 그룹 권한이 회수된 계정은 403이라 빈 목록이다. */
-export async function fetchLeaderGroupIds(): Promise<string[]> {
+/** 담당 그룹(ATT-67) 중 ADV 팀 id. 없거나, 맡은 그룹이 없거나 권한이 회수돼 403이면 null. */
+export async function fetchLeaderAdvTeamId(): Promise<string | null> {
   try {
-    return (await fetchLeaderGroups()).map((group) => String(group.group_id));
+    const advTeam = (await fetchLeaderGroups()).find((group) => group.group_type === 'ADV_TEAM');
+    return advTeam ? String(advTeam.group_id) : null;
   } catch (error) {
-    if (isApiError(error, { status: 403 })) return [];
+    if (isApiError(error, { status: 403 })) return null;
     throw error;
   }
 }

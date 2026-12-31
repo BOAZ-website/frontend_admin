@@ -6,7 +6,7 @@ import { ApiError, isApiError } from '@/shared/api/apiError';
 import { ADMIN_REFRESH_PATH, api, setAccessToken, shouldUseMockApi } from '@/shared/api/client';
 import { invalidApiResponse, responseData } from '@/shared/api/responseData';
 import { fetchMyAccount } from '@/entities/admin-account/api/adminAccountApi';
-import { fetchLeaderGroupIds } from '@/entities/attendance/api/studyLeaderApi';
+import { fetchLeaderAdvTeamId } from '@/entities/attendance/api/studyLeaderApi';
 import { serverSession } from '../model/serverSession';
 
 import type { AuthSession, LoginRequest } from '../model/types';
@@ -14,7 +14,7 @@ import type { AuthSession, LoginRequest } from '../model/types';
 /**
  * 아이디·비밀번호로 로그인한다. 운영진 계정이 맞으면 운영진 세션, HOST 계정이 맞으면 HOST 세션이다.
  * 틀리면 401(INVALID_CREDENTIALS)로 거절된다. 정리된(삭제된) HOST 계정도 같은 401이다.
- * 담당 그룹(leaderTeamIds)은 비어 있다. 화면을 열기 전에 withLeaderGroups로 채운다.
+ * 담당 ADV 팀(advTeamId)은 비어 있다. 화면을 열기 전에 withLeaderGroups로 채운다.
  */
 export async function login(request: LoginRequest): Promise<AuthSession> {
   setAccessToken(null);
@@ -53,7 +53,7 @@ async function authenticate(path: string, request?: LoginRequest): Promise<AuthS
 export async function withLeaderGroups(session: AuthSession): Promise<AuthSession> {
   if (session.role !== 'HOST') return session;
   try {
-    return { ...session, leaderTeamIds: await fetchLeaderGroupIds() };
+    return { ...session, advTeamId: await fetchLeaderAdvTeamId() };
   } catch (error) {
     if (isApiError(error, { status: 401 })) setAccessToken(null);
     throw error;

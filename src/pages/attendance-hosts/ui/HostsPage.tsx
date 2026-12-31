@@ -107,12 +107,7 @@ const studyKindLabel = (kind: StudyTeamInfo['studyKind']): string =>
  * 계정은 사람(회원)에 묶여 있어 계정이 있는 팀장은 지정되는 순간 권한이 생긴다. 그래서 권한 추가 단계가 없고,
  * 계정 삭제도 없다(팀장 변경·팀 삭제·반기 전환 때 서버가 정리한다). 백엔드 HOST 계정·그룹 리더 설계문서 2026-11-06판 9.1·9.2.
  */
-export function HostsPage({
-  onDataChanged,
-}: {
-  /** 계정을 발급하거나 비밀번호를 바꾼 뒤 다른 화면(팀 데이터)도 다시 읽게 한다. */
-  onDataChanged?: () => void;
-}) {
+export function HostsPage() {
   const {
     status: dataStatus,
     error: dataError,
@@ -125,7 +120,7 @@ export function HostsPage({
     rosterError,
     issueAccount,
     resetPassword,
-  } = useHostsPageData(onDataChanged);
+  } = useHostsPageData();
   const [activeCategory, setActiveCategory] = useState<HostCategory>('ADV');
   /** 계정 발급·비밀번호 재설정 요청이 끝날 때까지 버튼을 막는다(R7-8). */
   const [isSaving, setIsSaving] = useState(false);

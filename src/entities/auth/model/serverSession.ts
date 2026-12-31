@@ -29,7 +29,7 @@ export function serverSession(token: string, me: MyAccount): AuthSession {
       role,
       teamName: role === 'HOST' ? null : me.team_name,
       accountId: me.admin_id,
-      leaderTeamIds: [],
+      advTeamId: null,
     };
   } catch {
     // 토큰·클레임 원문·계정 정보 대신 실패 단계만 남긴다.

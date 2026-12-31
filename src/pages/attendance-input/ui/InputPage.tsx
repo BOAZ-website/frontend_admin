@@ -13,6 +13,8 @@ import { studyDisplayName } from '@/entities/study-team/model/db';
 import type { Member, StudyTeamInfo } from '@/entities/study-team/model/types';
 import type { UserRole } from '@/entities/user/model/types';
 import { uploadFile } from '@/shared/lib/file';
+import type { LoadFailure } from '@/shared/lib/formatApiError';
+import { InlineLoadFailure } from '@/shared/ui/status/InlineLoadFailure';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
@@ -99,6 +101,8 @@ export function InputPage({
   membersMap,
   currentRole,
   onSubmitWeek,
+  loadFailure,
+  onReload,
   pageTitle,
   weeks,
   currentWeekNum = null,
@@ -112,6 +116,9 @@ export function InputPage({
   membersMap: Record<string, Member[]>;
   /** 주차 출결(출결·사진)을 제출 API로 보낸다. 실패하면 오류를 던진다. */
   onSubmitWeek: (teamId: string, weekNum: number, record: SessionRecord) => Promise<void>;
+  /** 제출 뒤 다시 읽기에 실패한 요약. 있으면 화면의 값이 옛 값일 수 있어 제출을 막는다. */
+  loadFailure: LoadFailure | null;
+  onReload: () => void;
   currentRole: UserRole;
   pageTitle?: string;
   /** 주차와 활성 상태(DB의 weeks). 진행 예정 주차는 입력할 수 없고, 진행 중 주차만 입력할 수 있다. */
@@ -238,6 +245,10 @@ export function InputPage({
   // 제출 전 입력은 화면 초안에만 두고, 제출(또는 수정 저장)할 때 DB에 반영한다. 그때까지 DB는 미정이다.
   const draftKey = key || weekId;
   const submittingReason = isSubmitting ? '제출하는 중입니다' : null;
+  // 제출은 팀원 전체 줄을 보내므로, 옛 값으로 다른 사람의 수정을 덮어쓰지 않게 막는다.
+  const submitBlockedReason = loadFailure
+    ? '최신 출결을 불러온 뒤 제출할 수 있습니다'
+    : submittingReason;
   const rec: SessionRecord = attendance?.[key]
     ? attendance[key]
     : {
@@ -354,7 +365,7 @@ export function InputPage({
 
   async function submit() {
     // 아직 오지 않은 주차는 세션이 열린 뒤에 제출한다.
-    if (!key || !canEdit || isFutureWeek) {
+    if (!key || !canEdit || isFutureWeek || loadFailure) {
       return;
     }
 
@@ -431,6 +442,13 @@ export function InputPage({
 
   return (
     <div className="flex flex-col flex-1 h-full min-h-0 space-y-3 w-full">
+      {loadFailure && (
+        <InlineLoadFailure
+          failure={loadFailure}
+          title="제출은 완료됐지만 최신 출결을 불러오지 못했습니다."
+          onRetry={onReload}
+        />
+      )}
       {!isExpanded && (
         <InputPageHeader
           title={pageTitle || 'ADV Term 출결 입력'}
@@ -517,7 +535,7 @@ export function InputPage({
                 // 아직 열리지 않은 주차는 쓸 수 없고, 마우스를 올리면 금지 표시와 이유가 뜬다.
                 <SubmitIconButton
                   blockedReason={
-                    isFutureWeek ? '세션이 열린 뒤에 제출할 수 있습니다' : submittingReason
+                    isFutureWeek ? '세션이 열린 뒤에 제출할 수 있습니다' : submitBlockedReason
                   }
                   onClick={() => void submit()}
                 />
@@ -601,7 +619,7 @@ export function InputPage({
                               isInHeadCell
                               isEditing={isEditing}
                               doneLabel="저장"
-                              blockedReason={submittingReason}
+                              blockedReason={isEditing ? submitBlockedReason : submittingReason}
                               onClick={() => (isEditing ? void submit() : setIsEditing(true))}
                             />
                           )}

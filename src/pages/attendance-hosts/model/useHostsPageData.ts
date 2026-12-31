@@ -66,8 +66,7 @@ const EMPTY_SOURCE: HostsPageSource = {
 const fetchRoster = (baseTerm: number): Promise<RosterEntryDto[]> =>
   fetchSeasonIdOfTerm(baseTerm).then(fetchEnrollments);
 
-/** @param onChanged 발급·초기화가 끝난 뒤 다른 화면 데이터도 다시 읽게 할 때 쓴다. */
-export function useHostsPageData(onChanged?: () => void): HostsPageData {
+export function useHostsPageData(): HostsPageData {
   const [version, setVersion] = useState(0);
   const [state, setState] = useState<{
     source: HostsPageSource;
@@ -119,10 +118,7 @@ export function useHostsPageData(onChanged?: () => void): HostsPageData {
     };
   }, [version]);
 
-  const reload = useCallback(() => {
-    setVersion((value) => value + 1);
-    onChanged?.();
-  }, [onChanged]);
+  const reload = useCallback(() => setVersion((value) => value + 1), []);
 
   const retry = useCallback(() => {
     setState((prev) => ({ ...prev, status: 'loading', error: null }));

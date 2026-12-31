@@ -29,7 +29,6 @@ import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityBu
 
 import { Sidebar } from '@/widgets/sidebar/ui/Sidebar';
 import { useAttendanceMeta } from '@/entities/attendance/model/useAttendanceMeta';
-import { useCurrentTeams } from '@/entities/study-team/model/useCurrentTeams';
 import {
   changeAdminPassword,
   fetchMyAccount,
@@ -46,7 +45,6 @@ import type { AuthSession } from '@/entities/auth/model/types';
 import type { SemesterDto } from '@/entities/cohort/model/dto';
 import type { WeekInfo } from '@/entities/attendance/model/week';
 import { useScoreRules } from '@/entities/score-rule/model/useScoreRules';
-import type { StudyTeamInfo } from '@/entities/study-team/model/types';
 import type { UserRole } from '@/entities/user/model/types';
 import type { ActivePage } from '@/shared/config/activePage';
 import { isActivePage, PAGE_LABELS } from '@/shared/config/pageLabels';
@@ -77,7 +75,6 @@ import type { Track } from '@/entities/track/model/track';
 
 import { currentHash } from './legacyPage';
 
-const NO_TEAMS: StudyTeamInfo[] = [];
 const NO_SEMESTERS: SemesterDto[] = [];
 const NO_TRACKS: Track[] = [];
 
@@ -178,7 +175,7 @@ function clearLoginState(restoring?: LoginRecord | null) {
 export default function App() {
   // 점수 규칙의 원본은 DB다. 목록을 API에서 읽고, 규칙 화면에서 바꾸면 다시 읽는다.
   // 점수 계산은 점수 API가 적용 중인 규칙으로 하므로, 출결 화면에 규칙을 내려주지 않는다.
-  // 로그인할 때마다 새로 정하는 값(로그인 전·로그아웃 뒤에는 null). 아래 세 조회는 이 값이 바뀔 때 다시 읽는다.
+  // 로그인할 때마다 새로 정하는 값(로그인 전·로그아웃 뒤에는 null). 아래 두 조회는 이 값이 바뀔 때 다시 읽는다.
   const [loginKey, setLoginKey] = useState<string | null>(null);
   const {
     rules: scoreRules,
@@ -236,14 +233,6 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
-  // 각 출결 탭은 열릴 때 자기 데이터를 API로 읽는다. App은 로그인한 HOST의 담당 팀을 찾는 데 쓰는
-  // 현재 반기의 스터디·ADV 팀만 API로 읽고, 다른 탭에서 저장하면 다시 읽는다.
-  const {
-    teams: currentTeams,
-    error: teamDbError,
-    isInitialLoading: isTeamsInitialLoading,
-    reload: refreshTeamState,
-  } = useCurrentTeams(loginKey);
   // 반기(현재·다음 반기, 반기 표기, ADV 기수)와 주차 진행 상태는 화면이 계산하지 않고 반기 API에서 받는다.
   const {
     meta: attendanceMeta,
@@ -283,13 +272,7 @@ export default function App() {
       ),
     [labeledSemesters],
   );
-  const advTeams = currentTeams ?? NO_TEAMS;
   const tracks = attendanceMeta?.tracks ?? NO_TRACKS;
-  // 반기 관리 화면에서 반기를 시작하거나 일정을 바꾸면, 출결 화면이 함께 쓰는 반기·HOST 계정·팀을 다시 읽는다.
-  function handleSemesterChanged(): void {
-    reloadAttendanceMeta();
-    refreshTeamState();
-  }
   // 현재 반기의 주차와 진행 상태(semester_weeks). 화면이 쓰는 주차 모양(WeekInfo)으로만 바꾼다.
   const weeks = useMemo<WeekInfo[]>(
     () =>
@@ -314,20 +297,9 @@ export default function App() {
       반기 정보를 불러오는 중입니다.
     </p>
   ) : null;
-  /** 팀 조회(담당 팀 찾기)에도 의존하는 출결 입력 화면 자리. 반기 안내가 없을 때만 팀 안내를 낸다. */
+  // 스터디 입력은 반기 정보를 기본 기간·부문 이름에만 쓰므로 읽는 동안만 기다리고, 실패해도 연다.
   const inputDependencyNotice =
-    semesterNotice ??
-    (teamDbError ? (
-      <LoadFailureNotice
-        failure={toLoadFailure(teamDbError)}
-        onRetry={refreshTeamState}
-        title="팀 정보를 불러오지 못했습니다."
-      />
-    ) : !currentTeams ? (
-      <p role="status" className="py-8 text-center text-xs text-slate-400">
-        팀 정보를 불러오는 중입니다.
-      </p>
-    ) : null);
+    activePage === 'att-input-study' && attendanceMetaError ? null : semesterNotice;
   /** 반기 정보는 읽었지만 이 화면이 쓰는 진행 반기가 없을 때 안내. */
   const noSemesterNotice = (
     <p className="py-8 text-center text-xs text-slate-400">진행 중인 반기가 없습니다.</p>
@@ -378,29 +350,12 @@ export default function App() {
       // 주소 표시줄을 못 바꿔도 화면 전환에는 영향이 없다.
     }
   }, [session, activePage]);
-  /** 로그인한 계정이 맡은 그룹(세션의 leaderTeamIds) 중 ADV 팀. ADV 출결 입력 탭이 이 팀을 연다. */
-  const hostAdvTeam =
-    session?.leaderTeamIds.find((id) => advTeams.some((team) => team.id === id)) ?? '';
-
-  /** 방금 로그인했거나 새로고침으로 계정이 바뀐 HOST의 담당 팀 id. 팀을 읽으면 한 번만 진입 화면을 정하고 비운다. */
-  const hostLandingTeamRef = useRef<string | null>(null);
-  useEffect(() => {
-    const teamId = hostLandingTeamRef.current;
-    if (teamId === null || currentTeams === null) return;
-    hostLandingTeamRef.current = null;
-    if (currentTeams.some((team) => team.id === teamId)) {
-      setActivePage((page) => (page === 'att-input-study' ? 'att-input-adv' : page));
-    }
-  }, [currentTeams]);
-
   /** 이전 화면 주소를 지우고 그 계정의 역할에 맞는 첫 화면을 연다. */
   function openFirstPage(next: AuthSession) {
     clearPageHash();
     const role = userRoleOf(next);
     if (role === 'HOST') {
-      // 담당 팀이 ADV인지는 팀을 읽은 뒤에 안다. 먼저 스터디 입력을 열고 위 effect가 ADV 입력으로 옮긴다.
-      hostLandingTeamRef.current = next.leaderTeamIds[0] ?? null;
-      setActivePage('att-input-study');
+      setActivePage(next.advTeamId === null ? 'att-input-study' : 'att-input-adv');
     } else if (role === 'CONTENT_ADMIN') {
       setActivePage('content-archive-project');
     } else if (role === 'SUPER') {
@@ -532,7 +487,6 @@ export default function App() {
     setAccessToken(null);
     setSession(null);
     setLoginKey(null);
-    hostLandingTeamRef.current = null;
     closeMyProfile();
     setMyAccount(undefined);
     setMyDetail(null);
@@ -840,7 +794,7 @@ export default function App() {
     );
   }
 
-  if (isRestoringSession || isTeamsInitialLoading) {
+  if (isRestoringSession) {
     return (
       // 금방 끝나는 로딩에서 글자가 잠깐 비쳤다 사라지며 깜빡이지 않게, 0.4초 뒤에 서서히 보인다.
       <div className="flex h-screen items-center justify-center text-sm text-slate-500">
@@ -1032,7 +986,6 @@ export default function App() {
                   cohortLabels={advCohortLabels}
                   tracks={tracks}
                   canWriteGroups={canWriteGroups}
-                  onDataChanged={refreshTeamState}
                 />
               ))}
           </Activity>
@@ -1051,7 +1004,6 @@ export default function App() {
                   tracks={tracks}
                   canWriteGroups={canWriteGroups}
                   canWriteStudy={myPermissions?.includes('ATTENDANCE_STUDY_WRITE') ?? false}
-                  onDataChanged={refreshTeamState}
                 />
               ))}
           </Activity>
@@ -1082,17 +1034,16 @@ export default function App() {
                 canWriteStudyEntry={
                   myPermissions?.includes('ATTENDANCE_STUDY_ENTRY_OWN_GROUP_WRITE') ?? false
                 }
-                currentHostTeam={hostAdvTeam}
+                currentHostTeam={session?.advTeamId ?? ''}
                 currentRole={currentRole}
                 weeks={weeks}
                 currentWeekNum={currentSemester?.currentWeekNum ?? null}
                 currentPeriod={currentSemester?.currentPeriod ?? null}
                 advLeaderEntryFromWeek={currentSemester?.advLeaderEntryFromWeek ?? null}
                 currentCohort={currentCohort}
-                onDataChanged={refreshTeamState}
               />
             ))}
-          {activePage === 'att-hosts' && <HostsPage onDataChanged={refreshTeamState} />}
+          {activePage === 'att-hosts' && <HostsPage />}
           {activePage === 'att-rules' && (
             <RulesPage
               rules={scoreRules}
@@ -1130,7 +1081,7 @@ export default function App() {
             <SystemAccountsPage onSelfDeleted={() => void signOut()} />
           )}
           {activePage === 'system-semesters' && (
-            <SemesterManagementPage onSemesterChanged={handleSemesterChanged} />
+            <SemesterManagementPage onSemesterChanged={reloadAttendanceMeta} />
           )}
         </main>
       </div>

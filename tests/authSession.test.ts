@@ -10,10 +10,10 @@ import { ApiError } from '../src/shared/api/apiError';
 import { recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
-import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
+import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
 import { ECHO_ROUTE } from './echoRoute';
-import { issueHostBody, studyGroupApi } from './groupApi';
+import { issueHostBody, ledGroupsOf, orderedLedGroupsOf, studyGroupApi } from './groupApi';
 
 // 2026-10-22 "시스템 및 계정 정리 계약"의 로그인·세션·역할 동기화·부문 순서·감사 로그 필터 시험.
 
@@ -27,7 +27,13 @@ interface AuthSession {
   role: 'MASTER' | 'SUPER' | 'TEAM' | 'HOST';
   teamName: string | null;
   accountId: number;
-  leaderTeamIds: string[];
+  advTeamId: string | null;
+}
+
+const LEADER_GROUPS = '/api/v1/admin/attendance/leader/groups';
+
+interface LeaderGroups {
+  data: { group_id: number | string; group_type: 'ADV_TEAM' | 'STUDY' }[];
 }
 
 interface AuditFilters {
@@ -102,7 +108,7 @@ test('로그인: 운영진 아이디·비밀번호가 맞으면 운영진 세션
     role: 'TEAM',
     teamName: '기획팀',
     accountId: PLANNER.id,
-    leaderTeamIds: [],
+    advTeamId: null,
   });
 
   const master = login('boaz_master', 'Boaz!2026');
@@ -134,8 +140,8 @@ test('로그인: 비밀번호가 틀리거나 없는 아이디면 401 INVALID_CR
   expectApiError(() => login(PLANNER.username, HOST_C.password), 401, 'INVALID_CREDENTIALS');
 });
 
-test('로그인: HOST 계정이 맞으면 HOST 세션과 맡은 그룹(현재 반기 팀장인 팀)을 준다', async () => {
-  const { login } = await setup();
+test('로그인: HOST 계정이 맞으면 HOST 세션과 담당 ADV 팀(현재 반기 팀장인 팀)을 준다', async () => {
+  const { call, login } = await setup();
   const session = login(HOST_ADV.username, HOST_ADV.password);
 
   assert.equal(session.kind, 'HOST');
@@ -143,36 +149,55 @@ test('로그인: HOST 계정이 맞으면 HOST 세션과 맡은 그룹(현재 �
   assert.equal(session.username, HOST_ADV.username);
   assert.equal(session.accountId, HOST_ADV.id);
   assert.equal(session.teamName, null);
-  // ADV 팀이 먼저, 그다음 스터디다.
-  assert.deepEqual(session.leaderTeamIds, ['adv_t1', '5']);
+  // 담당 그룹 목록(ATT-67)은 ADV 팀이 먼저, 그다음 스터디다.
+  assert.deepEqual(
+    call<LeaderGroups>('GET', LEADER_GROUPS).data.map((group) => group.group_id),
+    ['adv_t1', 5],
+  );
+  assert.equal(session.advTeamId, 'adv_t1');
+  // 스터디장은 ADV 팀이 없다.
+  assert.equal(login(HOST_C.username, HOST_C.password).advTeamId, null);
 });
 
-test('담당 그룹 목록(ATT-67)은 새로고침 복구 세션의 맡은 그룹과 순서까지 같다', async () => {
+test('담당 그룹 목록(ATT-67)은 맡은 그룹과 순서까지 같고, 세션의 ADV 팀은 그 첫 ADV 팀이다', async () => {
   const { db, call } = await setup();
-  const hosts = queryAll<{ username: string }>(
+  // ADV를 둘 맡긴다. id는 뒤지만 팀 이름이 앞인 팀이 먼저여야 한다.
+  execute(db, "UPDATE teams SET leader_id = ?, team_name = '!' WHERE id = 'adv_t2'", [
+    HOST_ADV.userId,
+  ]);
+  const hosts = queryAll<{ id: number; username: string }>(
     db,
-    "SELECT username FROM admin WHERE role = 'HOST'",
+    "SELECT id, username FROM admin WHERE role = 'HOST'",
   );
   assert.ok(hosts.length > 0);
-  for (const { username } of hosts) {
+  for (const { id, username } of hosts) {
     const session = call<AuthSession>('PUT', '/api/v1/mock/admin-session', { username });
-    const { data } = call<{ data: { group_id: number | string }[] }>(
-      'GET',
-      '/api/v1/admin/attendance/leader/groups',
-    );
+    const { data } = call<LeaderGroups>('GET', LEADER_GROUPS);
     assert.deepEqual(
       data.map((group) => String(group.group_id)),
-      session.leaderTeamIds,
+      orderedLedGroupsOf(db, id),
     );
+    const firstAdv = data.find((group) => group.group_type === 'ADV_TEAM');
+    assert.equal(session.advTeamId, firstAdv ? String(firstAdv.group_id) : null);
+    if (id === HOST_ADV.id) assert.equal(session.advTeamId, 'adv_t2');
   }
 });
 
-test('로그인: 운영진이 팀장이면 운영진 세션에도 맡은 그룹이 실린다(HOST 계정을 따로 두지 않는다)', async () => {
-  const { login } = await setup();
+test('로그인: 운영진이 ADV 팀장이면 운영진 세션에도 ADV 팀이 실린다(HOST 계정을 따로 두지 않는다)', async () => {
+  const { db, login } = await setup();
   const master = login('boaz_master', 'Boaz!2026');
 
   assert.equal(master.kind, 'ADMIN');
-  assert.deepEqual(master.leaderTeamIds, ['1']);
+  // 운영진이 맡은 스터디 id는 ADV 팀 자리에 들어가지 않는다.
+  assert.deepEqual(ledGroupsOf(db, master.accountId), ['1']);
+  assert.equal(master.advTeamId, null);
+
+  execute(
+    db,
+    "UPDATE teams SET leader_id = (SELECT member_id FROM admin WHERE id = ?) WHERE id = 'adv_t2'",
+    [master.accountId],
+  );
+  assert.equal(login('boaz_master', 'Boaz!2026').advTeamId, 'adv_t2');
 });
 
 test('로그인: 계정 만들기 때 정한 아이디·초기 비밀번호로 로그인된다', async () => {

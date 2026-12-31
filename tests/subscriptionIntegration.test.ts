@@ -378,17 +378,17 @@ test('HOST 담당 그룹 조회가 500이나 연결 실패여도 토큰이 남�
     groups = leaderGroups;
     const ready = await auth.withLeaderGroups(session);
     assert.equal(ready.kind, 'HOST');
-    assert.deepEqual(ready.leaderTeamIds, ['adv_t1', '5']);
+    assert.equal(ready.advTeamId, 'adv_t1');
     assert.equal(calls.at(-1)?.authorization, `Bearer ${hostToken}`);
     assert.equal(calls.filter(({ path }) => path.endsWith('/login')).length, 1);
   }
 });
 
-test('HOST 담당 그룹 조회가 403이면 빈 목록이고, 401이면 거절하고 토큰을 지운다', async () => {
+test('HOST 담당 그룹 조회가 403이면 ADV 팀이 없고, 401이면 거절하고 토큰을 지운다', async () => {
   const { auth, account } = await modules();
   captureHost(fail(403));
   const session = await auth.login(hostLogin);
-  assert.deepEqual((await auth.withLeaderGroups(session)).leaderTeamIds, []);
+  assert.equal((await auth.withLeaderGroups(session)).advTeamId, null);
 
   const calls = captureHost(fail(401));
   await assert.rejects(auth.withLeaderGroups(session), { status: 401 });
@@ -396,12 +396,32 @@ test('HOST 담당 그룹 조회가 403이면 빈 목록이고, 401이면 거절�
   assert.equal(calls.at(-1)?.authorization, null);
 });
 
+test('HOST의 ADV 팀은 목록 순서와 상관없이 group_type으로 정하고, 앞 계정의 팀은 남지 않는다', async () => {
+  const { auth } = await modules();
+  const adv = { group_id: 3, group_type: 'ADV_TEAM' };
+  const study = { group_id: 5, group_type: 'STUDY' };
+  let groups: object[] = [];
+  captureHost(() => envelope(groups));
+  // 같은 세션을 이어서 채워 앞 계정(HOST)의 값이 바뀌는지 본다.
+  let session = await auth.login(hostLogin);
+  for (const [list, advTeamId] of [
+    [[adv], '3'],
+    [[study], null],
+    [[study, adv], '3'],
+    [[], null],
+  ] as const) {
+    groups = [...list];
+    session = await auth.withLeaderGroups(session);
+    assert.equal(session.advTeamId, advTeamId);
+  }
+});
+
 test('HOST 세션 복구도 담당 그룹을 채우고, 조회가 500이면 거절해 다시 복구할 수 있다', async () => {
   const { auth } = await modules();
   captureHost(fail(500));
   await assert.rejects(auth.restoreSession('host'), { status: 500 });
   captureHost(leaderGroups);
-  assert.deepEqual((await auth.restoreSession('host')).leaderTeamIds, ['adv_t1', '5']);
+  assert.equal((await auth.restoreSession('host')).advTeamId, 'adv_t1');
 });
 
 test('운영진은 담당 그룹을 조회하지 않는다', async () => {

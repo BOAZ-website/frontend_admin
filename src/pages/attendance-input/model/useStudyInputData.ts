@@ -39,10 +39,7 @@ export interface StudyInputState {
   submit: (input: SubmitInput, photo: File | null, pdf: File | null) => Promise<void>;
 }
 
-export function useStudyInputData(
-  currentPeriod: Period | null,
-  onChanged?: () => void,
-): StudyInputState {
+export function useStudyInputData(currentPeriod: Period | null): StudyInputState {
   const groupsState = useLoaded('study-leader', fetchLeaderStudyGroups);
   const [chosenPeriod, setChosenPeriod] = useState<Period | null>(null);
   const [selection, setSelection] = useState<{ groupId: number; roundNo: number } | null>(null);
@@ -85,7 +82,6 @@ export function useStudyInputData(
     if (!group || roundNo === null) return;
     await submitLeaderStudyRound(group.group_id, roundNo, input, photo, pdf);
     roundState.reload();
-    onChanged?.();
   }
 
   return {

@@ -36,15 +36,15 @@ export const isLoginUsernameTaken = (db: Database, username: string): boolean =>
 /** 비밀번호가 맞는지. */
 export const isPasswordMatched = (stored: string, given: string): boolean => stored === given;
 
-/** 계정 주인이 지금 팀장인 현재 반기 팀(맡은 그룹). 팀 종류, 팀 이름 순이다. */
-const leaderTeamIdsOf = (db: Database, adminId: number): string[] =>
-  queryAll<{ group_id: string }>(
+/** 계정 주인이 팀장인 현재 반기 ADV 팀. 여럿이면 ATT-67 목록처럼 팀 이름, id 순의 첫 팀이다. */
+const advTeamIdOf = (db: Database, adminId: number): string | null =>
+  queryAll<{ id: string }>(
     db,
-    `SELECT t.id AS group_id FROM admin a JOIN all_groups t ON t.leader_id = a.member_id
+    `SELECT t.id FROM admin a JOIN teams t ON t.leader_id = a.member_id
       JOIN activity_season s ON s.id = t.semester_cohort AND s.status = 'ACTIVE'
-      WHERE a.id = ? AND t.group_type IN ('ADV', 'STUDY') ORDER BY t.group_type, t.team_name, t.id`,
+      WHERE a.id = ? AND t.group_type = 'ADV' ORDER BY t.team_name, t.id LIMIT 1`,
     [adminId],
-  ).map((row) => row.group_id);
+  )[0]?.id ?? null;
 
 export const toAdminSession = (db: Database, row: AdminLoginRow): AuthSession => {
   const isHost = row.role === 'HOST';
@@ -55,6 +55,6 @@ export const toAdminSession = (db: Database, row: AdminLoginRow): AuthSession =>
     role: row.role,
     teamName: isHost ? null : row.team_name,
     accountId: row.id,
-    leaderTeamIds: leaderTeamIdsOf(db, row.id),
+    advTeamId: advTeamIdOf(db, row.id),
   };
 };

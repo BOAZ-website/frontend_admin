@@ -11,7 +11,7 @@ import type {
 import { EditToggleButton } from '@/entities/attendance/ui/EditToggleButton';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { WeekHeading } from '@/entities/attendance/ui/WeekHeading';
-import { getTrackLabel, groupByTrack } from '@/entities/track/model/track';
+import { getCurrentTrackLabel, getTrackLabel, groupByTrack } from '@/entities/track/model/track';
 import { isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { formatFileSize } from '@/shared/lib/file';
@@ -105,7 +105,6 @@ interface StudyInputPageProps {
   currentPeriod: '방학' | '학기' | null;
   /** 현재 반기 기수. 부문 이름(28기부터 분석은 AI)을 정한다. */
   currentCohort: number | null;
-  onDataChanged?: () => void;
 }
 
 /** 스터디 출결 입력 탭. ADV 출결 입력과 같은 모양으로 담당 스터디의 회차별 출결을 제출한다. */
@@ -115,9 +114,8 @@ export function StudyInputPage({
   isHost,
   currentPeriod,
   currentCohort,
-  onDataChanged,
 }: StudyInputPageProps) {
-  const data = useStudyInputData(currentPeriod, onDataChanged);
+  const data = useStudyInputData(currentPeriod);
   const [isFullScreen, setIsFullScreen] = useState(false);
   /** 패널 머리에서 제출 상태와 버튼이 들어갈 자리. 회차 패널이 그려 넣는다. */
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
@@ -151,6 +149,13 @@ export function StudyInputPage({
   }
 
   const round = roundState.data;
+  // HOST가 다른 기간에는 맡은 스터디가 있으면 지금 고른 기간에만 없다고 알린다.
+  const hasOtherPeriodGroup = isHost && groupsState.data.length > 0;
+  const emptyTitle = !isHost
+    ? '등록된 스터디가 없습니다.'
+    : hasOtherPeriodGroup
+      ? `${data.period}에 담당 스터디가 없습니다.`
+      : '담당 스터디가 없습니다.';
   // 확장하면 제목 줄을 숨기고 회차 줄은 패널 안에 둔다(출결 관리와 같음). 스터디가 없으면 축소 버튼도 없어 분할로 둔다.
   const isExpanded = isFullScreen && group !== null;
   const roundBar = (
@@ -181,17 +186,20 @@ export function StudyInputPage({
             data={{ ...data, selectGroup }}
             isHost={isHost}
             currentCohort={currentCohort}
+            emptyTitle={emptyTitle}
           />
         }
       >
         {group === null ? (
           <EmptyState
             variant="first"
-            title="등록된 스터디가 없습니다."
+            title={emptyTitle}
             description={
-              isHost
-                ? '배정된 담당 팀이 없습니다. 운영지원팀에 문의하세요.'
-                : '스터디 출결 관리에서 스터디를 생성하면 출결 입력을 시작할 수 있습니다.'
+              !isHost
+                ? '스터디 출결 관리에서 스터디를 생성하면 출결 입력을 시작할 수 있습니다.'
+                : hasOtherPeriodGroup
+                  ? undefined
+                  : '담당 스터디가 있다면 운영지원팀에 문의하세요.'
             }
           />
         ) : (
@@ -235,10 +243,11 @@ interface StudyGroupListProps {
   data: StudyInputState;
   isHost: boolean;
   currentCohort: number | null;
+  emptyTitle: string;
 }
 
 /** 왼쪽 목록: 멘멘 스터디(방학만, 부문별), 일반 스터디. 스터디가 없는 묶음은 그리지 않는다. */
-function StudyGroupList({ data, isHost, currentCohort }: StudyGroupListProps) {
+function StudyGroupList({ data, isHost, currentCohort, emptyTitle }: StudyGroupListProps) {
   const { visibleGroups, group: selected, period } = data;
   const isMenmen = (item: LeaderStudyGroup) => period === '방학' && item.study_kind === 'MENMEN';
   const menmenTrackGroups = groupByTrack(visibleGroups.filter(isMenmen)).filter(
@@ -258,7 +267,7 @@ function StudyGroupList({ data, isHost, currentCohort }: StudyGroupListProps) {
     <>
       {isHost && <HostListHeader />}
       {visibleGroups.length === 0 ? (
-        <EmptyState variant="group" title="등록된 스터디가 없습니다." />
+        <EmptyState variant="group" title={emptyTitle} />
       ) : (
         <div className="space-y-5">
           {menmenTrackGroups.length > 0 && (
@@ -268,7 +277,9 @@ function StudyGroupList({ data, isHost, currentCohort }: StudyGroupListProps) {
                 {menmenTrackGroups.map(({ track, items }) => (
                   <div key={track} className="space-y-2">
                     <h4 className="px-1 text-xs font-bold text-slate-500 select-none">
-                      {getTrackLabel(track, currentCohort)}
+                      {currentCohort === null
+                        ? getCurrentTrackLabel(track)
+                        : getTrackLabel(track, currentCohort)}
                     </h4>
                     <div className="space-y-2.5">{items.map(renderCard)}</div>
                   </div>

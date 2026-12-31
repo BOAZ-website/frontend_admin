@@ -28,7 +28,7 @@ test('인증된 계정과 일치하는 표시용 역할 네 종류를 읽는다'
     assert.equal(session.teamName, role === 'HOST' ? null : me.team_name);
     assert.equal(session.accountId, 42);
     // 실제 HOST 그룹 연결은 별도 후속 작업이며 여기서 추정하지 않는다.
-    assert.deepEqual(session.leaderTeamIds, []);
+    assert.equal(session.advTeamId, null);
   }
 });
 
