@@ -674,7 +674,7 @@ function readDraft(): ScoreRuleDraft | null {
 
 | ID | 규칙 | 검사 |
 | --- | --- | --- |
-| R12-22 | **반드시** 표의 줄·칸 클래스와 글자 회색은 `shared/ui/table/tableStyles.ts`의 상수(`HEAD_ROW`, `HEAD_CELL`, `BODY_CELL`, `NUMBER_CELL`, `TEXT_BODY`, `TEXT_MUTED` 등)를, 공통 열의 기본 너비는 `columnWidths.ts`·`nameColumn.ts`의 상수를 씀. **금지**: 같은 값을 화면에 클래스 문자열이나 숫자로 다시 적는 것 | 리뷰 |
+| R12-22 | **반드시** 표의 줄·칸 클래스와 글자 회색은 `shared/ui/table/tableStyles.ts`의 상수(`HEAD_ROW`, `HEAD_CELL`, `BODY_CELL`, `NUMBER_CELL`, `TEXT_BODY`, `TEXT_MUTED` 등)를, 공통 열의 기본 너비는 `columnWidths.ts`·`nameColumn.ts`의 상수를 씀. 한 사람이 두 줄인 표(멘멘·친바, 본래 부문·병행 부문)의 줄은 `pairRowClass(줄 번호, 줄 수)`를 써서 어느 줄에 마우스를 올려도 두 줄이 함께 칠해지게 하고, 합친 칸에 흰 바탕을 따로 주지 않음(열 바탕 `TOTAL_BG`는 예외). **금지**: 같은 값을 화면에 클래스 문자열이나 숫자로 다시 적는 것 | 리뷰 |
 | R12-23 | **반드시** 출결 상태 글자·버튼 색과 점수·횟수 글자, 주차·안내 머리글은 `entities/attendance/ui/`의 정의(`ATTEND_STATUS_TEXT`, `ATTEND_STATUS_STYLES`, `ScoreValue`, `CountValue`, `WeekHeading`, `NoteHeading`)를 씀. 점수 문자열은 `entities/attendance/model/scoreText.ts`의 `scoreText`로 만듦. **금지**: 화면에 상태별 색 표나 점수 부호 처리를 따로 두는 것 | 리뷰 |
 | R12-24 | **반드시** 표의 열은 `model/`의 열 목록 하나에 적고 머리글·너비·본문 순서·CSV 열이 그 목록에서 나오게 함. **금지**: `model/`에 Tailwind 클래스를 두는 것. 열 모양은 `ui/`에 둠(예: `attendance-scores/ui/scoreColumnClass.ts`) | 리뷰 |
 | R12-25 | **반드시** 표의 행·열 순서는 서버가 준 순서를 따름. **금지**: 화면에서 다시 정렬하는 것 | 리뷰 |
