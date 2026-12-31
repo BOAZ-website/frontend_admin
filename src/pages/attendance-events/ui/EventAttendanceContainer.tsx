@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { PageLoadingState } from '@/shared/ui/status/PageLoadingState';
 
@@ -23,7 +24,9 @@ export function EventAttendanceContainer(props: ContainerProps) {
         header={
           // 다 읽은 뒤 '행사 전체 목록' 제목 줄과 같은 높이(제목 + 행사 추가 버튼 40px + 아래 여백 + 테두리).
           <div className="flex min-h-[48px] items-center pb-2 border-b border-slate-200/80">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">행사 전체 목록</h1>
+            <h1 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+              <FadeOverflowText text="행사 전체 목록" />
+            </h1>
           </div>
         }
         failure={data.status === 'error' ? toLoadFailure(data.error) : null}

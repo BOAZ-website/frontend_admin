@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { PageLoadingState } from '@/shared/ui/status/PageLoadingState';
 
@@ -45,9 +46,9 @@ export function InternalCategoryAttendanceContainer({
       <PageLoadingState
         className="flex flex-col flex-1 h-full min-h-0 space-y-3 w-full"
         header={
-          <div className="flex min-h-7.5 items-center justify-between border-b border-slate-200/80 pb-3 flex-wrap gap-3 shrink-0">
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-              {CATEGORY_TITLES[pageProps.category]}
+          <div className="flex min-h-7.5 items-center justify-between border-b border-slate-200/80 pb-3 gap-3 shrink-0">
+            <h2 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+              <FadeOverflowText text={CATEGORY_TITLES[pageProps.category]} />
             </h2>
           </div>
         }

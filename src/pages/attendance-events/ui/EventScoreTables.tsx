@@ -256,7 +256,9 @@ export function EventScoreTables({
   // 제목 줄은 읽는 중이거나 실패해도 그린다. 전체 화면에서는 여기 있는 축소 버튼으로만 돌아갈 수 있다.
   const header = (
     <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 pb-4">
-      <h2 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h2>
+      <h2 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+        <FadeOverflowText text={title} />
+      </h2>
       {headerAction}
     </div>
   );
