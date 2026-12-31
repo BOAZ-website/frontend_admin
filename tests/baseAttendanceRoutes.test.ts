@@ -8,6 +8,7 @@ import type {
   SaveBaseRecordsRequest,
   SaveBaseRecordsResponse,
 } from '../src/entities/attendance/api/baseAttendanceApi';
+import type { AttendanceOverview } from '../src/entities/attendance/model/attendanceOverviewDto';
 import type { SeasonScores } from '../src/entities/attendance/model/seasonScoreDto';
 import { recordWrite } from '../src/shared/api/mock/audit';
 import { semesterRecordCounts } from '../src/shared/api/mock/semesterOps';
@@ -314,19 +315,17 @@ test('옛 경로로 저장한 상태는 새 출석부의 상태로 바뀌고, �
   assert.equal(sheet('week_id=103&track=ENGINEERING').weeks[0].session.held_on, '2026-07-22');
 });
 
-test('새 경로로 저장한 옛 트랙원의 공통 3주차 기록은 옛 화면 조회와 점수에 보인다', async () => {
+/** 26-2 점수 집계(ATT-72)에서 그 등록의 줄. */
+const scoreRowOf = (call: Awaited<ReturnType<typeof setup>>['call'], id: number, unit = 'SEASON') =>
+  (
+    call('GET', `/api/v1/admin/attendance/seasons/27/scores?unit=${unit}`) as { data: SeasonScores }
+  ).data.rows.find((row) => row.enrollment_id === id);
+const sessionSectionOf = (...args: Parameters<typeof scoreRowOf>) =>
+  scoreRowOf(...args)?.scores.find((part) => part.kind === 'SESSION');
+
+test('새 경로로 저장한 옛 트랙원의 공통 3주차 기록은 옛 화면 조회에 보인다', async () => {
   const { call, save } = await setup();
-  const scoreOf = () =>
-    (
-      call('GET', '/api/v1/admin/attendance/seasons/27/scores?unit=SEASON') as {
-        data: SeasonScores;
-      }
-    ).data.rows
-      .find((row) => row.enrollment_id === RECORDED)
-      ?.scores.find((part) => part.kind === 'SESSION')?.subtotal;
-  assert.equal(scoreOf(), 0);
   save(103, [newCell(RECORDED, 'LATE')]);
-  assert.equal(scoreOf(), -1);
   const team = call('GET', '/api/v1/base-tracks/base_27_eng') as {
     sessions: (OldSession & { weekNum: number })[];
   };
@@ -336,6 +335,117 @@ test('새 경로로 저장한 옛 트랙원의 공통 3주차 기록은 옛 화�
       ?.records.find((record) => record.memberId === 'base_27_eng_74')?.status,
     'late',
   );
+});
+
+test('공통 17주차 이후 기록과 옛 트랙원이 아닌 회원의 기록도 점수와 출결 종합에 들어간다', async () => {
+  const { call, save } = await setup();
+  save(118, [newCell(RECORDED, 'LATE'), newCell(UNRECORDED, 'EXCUSED_ABSENCE')]);
+  // 22주차는 미래 주차다.
+  save(122, [newCell(RECORDED, 'LATE')]);
+  const { rows } = (
+    call('GET', '/api/v1/admin/attendance/seasons/27/overview?activity_type=BASE') as {
+      data: AttendanceOverview;
+    }
+  ).data;
+  for (const [id, score, status] of [
+    [RECORDED, -2, 'LATE'],
+    [UNRECORDED, -3, 'EXCUSED_ABSENCE'],
+  ] as const) {
+    assert.equal(sessionSectionOf(call, id)?.subtotal, score);
+    assert.equal(sessionSectionOf(call, id, 'SEMESTER')?.subtotal, score);
+    assert.equal(sessionSectionOf(call, id, 'VACATION')?.subtotal, 0);
+    const row = rows.find((item) => item.enrollment_id === id);
+    assert.equal(row?.cells.find((cell) => cell.column_key === 'BASE:118')?.status, status);
+  }
+
+  const { teams } = call('GET', '/api/v1/attendance/scores?group=BASE&semester=26-2') as {
+    teams: { members: { memberId: string; totalScore: number }[] }[];
+  };
+  assert.equal(
+    teams.flatMap((team) => team.members).find((item) => item.memberId === 'base_27_eng_74')
+      ?.totalScore,
+    -2,
+  );
+});
+
+test('병행 부문의 공통 17주차 이후 연속 결석은 마감된 주차만 병행 점수에 들어간다', async () => {
+  const { call, save } = await setup();
+  const parallelOf = () =>
+    sessionSectionOf(call, PARALLEL)?.details.find((item) => item.rule_key === 'PARALLEL_ABSENCE');
+  // 21주차는 아직 마감되지 않았다.
+  for (const weekId of [118, 119, 120, 121]) save(weekId, [newCell(PARALLEL, 'EXCUSED_ABSENCE')]);
+  assert.equal(parallelOf(), undefined);
+  save(117, [newCell(PARALLEL, 'EXCUSED_ABSENCE')]);
+  assert.equal(parallelOf()?.subtotal, -20);
+});
+
+test('기록이 없는 등록 회원의 대상 주차 수와 출석률', async () => {
+  const { call } = await setup();
+  const attendance = scoreRowOf(call, UNRECORDED)?.attendance;
+  assert.deepEqual([attendance?.target_week_count, attendance?.attendance_rate], [8, 0]);
+});
+
+test('옛 트랙원이 아닌 회원도 병행 부문 기록이 있으면 병행을 해제할 수 없다', async () => {
+  const { db, call, save } = await setup();
+  const setParallel = (parallel_track: string | null) => {
+    const [{ version }] = queryAll<{ version: number }>(
+      db,
+      'SELECT version FROM member_enrollment WHERE id = 10',
+    );
+    return call('PATCH', '/api/v1/admin/attendance/enrollments/10', { version, parallel_track });
+  };
+  setParallel('ENGINEERING');
+  save(101, [newCell(10, 'LATE')]);
+  rejects(() => setParallel(null), 409, 'ENROLLMENT_IN_USE');
+});
+
+/** 26-1 출결 관리 점수에서 옛 8주차(공통 10주차)에 지각한 회원의 줄. */
+const managedRowOf = (call: Awaited<ReturnType<typeof setup>>['call'], query: string) =>
+  (
+    call('GET', `/api/v1/attendance/scores?group=BASE&semester=26-1&${query}`) as {
+      teams: {
+        members: {
+          memberId: string;
+          totalScore: number;
+          weeks: { weekNum: number; status: string; points: number }[];
+        }[];
+      }[];
+    }
+  ).teams
+    .flatMap((team) => team.members)
+    .find((member) => member.memberId === 'base_26_analysis_6');
+
+test('출결 관리의 방학·학기 총점은 그 탭에 보이는 칸의 감점 합이다', async () => {
+  const { call } = await setup();
+  const { sessions } = call('GET', '/api/v1/base-tracks/base_26_analysis') as {
+    sessions: (OldSession & { weekNum: number })[];
+  };
+  // 이 회원의 감점은 지각(-1)뿐이다.
+  const visibleScore = (isVisible: (weekNum: number) => boolean) =>
+    0 -
+    sessions
+      .filter((session) => isVisible(session.weekNum))
+      .flatMap((session) => session.records)
+      .filter((record) => record.memberId === 'base_26_analysis_6' && record.status === 'late')
+      .length;
+  const totalOf = (period: string) =>
+    managedRowOf(call, `period=${encodeURIComponent(period)}`)?.totalScore;
+  assert.deepEqual([totalOf('방학'), totalOf('학기')], [-2, 0]);
+  assert.equal(
+    totalOf('방학'),
+    visibleScore((weekNum) => weekNum <= 8),
+  );
+  assert.equal(
+    totalOf('학기'),
+    visibleScore((weekNum) => weekNum > 8),
+  );
+});
+
+test('weekNum을 준 BASE 점수 조회는 그 공통 주차 하나만 준다', async () => {
+  const { call } = await setup();
+  assert.deepEqual(managedRowOf(call, 'weekNum=10')?.weeks, [
+    { weekNum: 10, status: 'late', points: -1 },
+  ]);
 });
 
 test('기록이 있는 회원을 옛 경로로 트랙에 넣어도 기록이 남고, 트랙을 지우면 출석부도 지운다', async () => {
@@ -452,9 +562,9 @@ test('휴강 미리보기는 새 경로로 저장한 BASE 기록도 센다', asy
   );
 });
 
-// ─── ERD 표로 옮기기 전 값(시드, 2026-12-01 기준) ───
+// ─── 시드의 점수(2026-12-01 기준) ───
 
-test('BASE 기록을 ERD 표로 옮긴 뒤에도 주차별 상태와 점수가 옮기기 전과 같다', async () => {
+test('시드의 BASE 기록이 공통 주차 순서로 빠짐없이 점수에 들어간다', async () => {
   const { db, call } = await setup();
   const scoresOf = (semester: string) => {
     const { teams } = call('GET', `/api/v1/attendance/scores?group=BASE&semester=${semester}`) as {
@@ -466,110 +576,104 @@ test('BASE 기록을 ERD 표로 옮긴 뒤에도 주차별 상태와 점수가 �
       teams.flatMap((team) =>
         team.members.map((member) => [
           member.memberId,
-          `${member.weeks.map((week) => week.status).join(' ')} = ${member.totalScore}`,
+          `${member.weeks.flatMap((week) => (week.status === 'unmarked' ? [] : week.status)).join(' ')} = ${member.totalScore}`,
         ]),
       ),
     );
   };
   assert.deepEqual(scoresOf('25-2'), {
     base_25_analysis_6:
-      'present present present present present present present present present present present present present present = 0',
+      'present present present present present present present present present present present present present present present present = 0',
     base_25_analysis_7:
-      'present present late present present present present present present present present present present present = -1',
+      'present present late present present present present present present present present present present present present present = -1',
     base_25_analysis_14:
-      'present present present present present excusedAbsent present present present present present present present present = 0',
+      'present present present present present excusedAbsent present present present present present present present present present present = 0',
     base_25_vis_8:
-      'present present present present present present present present present present present present present present = 0',
+      'present present present present present present present present present present present present present present present present = 0',
     base_25_vis_9:
-      'present present present present earlyLeave present present present present absent present present present present = -4',
+      'present present present present earlyLeave present present present present absent present present present present present present = -4',
     base_25_vis_13:
-      'present present present present present present present present present present present present present present = 0',
+      'present present present present present present present present present present present present present present present present = 0',
     base_25_eng_10:
-      'present present present present present present present present present present present present present present = 0',
+      'present present present present present present present present present present present present present present present present = 0',
     base_25_eng_11:
-      'present present present present present present present present present present present late present present = -1',
+      'present present present present present present present present present present present late present present present present = -1',
     base_25_eng_12:
-      'present excusedAbsent present present present present present present present present present present present present = 0',
+      'present excusedAbsent present present present present present present present present present present present present present present = 0',
     base_25_eng_14:
-      'present present present present absent present present present present present present present present present = -3',
+      'present present present present absent present present present present present present present present present present present = -3',
   });
   assert.deepEqual(scoresOf('26-1'), {
     base_26_analysis_15:
-      'present present excusedAbsent present present present present present present present present late present present present = -1',
+      'present present excusedAbsent present present present present excusedAbsent present present present present late present present present = -1',
     base_26_analysis_16:
-      'excusedAbsent present present present present excusedAbsent present present present present present present present present present = 0',
-    base_26_analysis_6:
-      'present late present present present present present unmarked unmarked unmarked unmarked unmarked unmarked unmarked unmarked = -1',
-    base_26_analysis_7:
-      'present present present late present present present unmarked unmarked unmarked unmarked unmarked unmarked unmarked unmarked = -1',
+      'excusedAbsent present present present present excusedAbsent present present present present present present present present present present = 0',
+    base_26_analysis_6: 'present late present present present present present late = -2',
+    base_26_analysis_7: 'present present present late present present present present = -1',
     base_26_analysis_1076:
-      'present present present present present present present present present present present present present present present = 0',
+      'present present present present present present present present present present present present present present present present = 0',
     base_26_analysis_1077:
-      'present late present absent present present present present earlyLeave present present absent present present present = -8',
+      'present late present absent present present present present present earlyLeave present present absent present present present = -8',
     base_26_analysis_1078:
-      'unexcusedAbsent present absent present unexcusedAbsent present absent present unexcusedAbsent present present absent present present unexcusedAbsent = -25',
+      'unexcusedAbsent present absent present unexcusedAbsent present absent present present unexcusedAbsent present present absent present present unexcusedAbsent = -25',
     base_26_analysis_1095:
-      'unexcusedLate present unexcusedLate present present unexcusedAbsent unexcusedLate absent present present unexcusedAbsent present present present present = -15',
+      'unexcusedLate present unexcusedLate present present unexcusedAbsent unexcusedLate present absent present present unexcusedAbsent present present present present = -15',
     base_26_analysis_1084:
-      'present present present present late present present present present present present present present present present = -1',
+      'present present present present late present present present present present present present present present present present = -1',
     base_26_analysis_1094:
-      'present absent present absent present unexcusedAbsent present absent present absent present present absent present present = -19',
+      'present absent present absent present unexcusedAbsent present present absent present absent present present absent present present = -19',
     base_26_vis_17:
-      'excusedAbsent present present present present excusedAbsent present present absent present present present late present present = -4',
-    base_26_vis_8:
-      'present present late present present present present unmarked unmarked unmarked unmarked unmarked unmarked unmarked unmarked = -1',
-    base_26_vis_9:
-      'late present present present present late late unmarked unmarked unmarked unmarked unmarked unmarked unmarked unmarked = -3',
+      'excusedAbsent present present present present excusedAbsent present present present absent present present present late present present = -4',
+    base_26_vis_8: 'present present late present present present present present = -1',
+    base_26_vis_9: 'late present present present present late late present = -3',
     base_26_vis_1083:
-      'present present present present present present present present present present present present present present present = 0',
+      'present present present present present present present present present present present present present present present present = 0',
     base_26_vis_1084:
-      'present present present present present present present present present present present present present present present = 0',
+      'present present present present present present present present present present present present present present present present = 0',
     base_26_vis_1087:
-      'present earlyLeave present present late present present present present excusedAbsent present present present present present = -2',
+      'present earlyLeave present present late present present present present present excusedAbsent present present present present present = -2',
     base_26_eng_18:
-      'present present late present present present present present present unexcusedAbsent present present present absent present = -8',
-    base_26_eng_10:
-      'present present present late present present present unmarked unmarked unmarked unmarked unmarked unmarked unmarked unmarked = -1',
-    base_26_eng_11:
-      'present present present late late present present unmarked unmarked unmarked unmarked unmarked unmarked unmarked unmarked = -2',
+      'present present late present present present present present present present unexcusedAbsent present present present absent present = -8',
+    base_26_eng_10: 'present present present late present present present present = -1',
+    base_26_eng_11: 'present present present late late present present present = -2',
     base_26_eng_1090:
-      'present present present excusedAbsent present present present present present present present present present present present = 0',
+      'present present present excusedAbsent present present present present present present present present present present present present = 0',
     base_26_eng_1093:
-      'absent present present present absent present present late present present unexcusedAbsent present present present present = -11',
+      'absent present present present absent present present present late present present unexcusedAbsent present present present present = -11',
     base_26_eng_1094:
-      'present present present present present present late present present present present present present present present = -1',
-    base_26_eng_1087: 'present present absent present present unmarked = -3',
+      'present present present present present present late present present present present present present present present present = -1',
+    base_26_eng_1087: 'present present absent present present = -3',
   });
   assert.deepEqual(scoresOf('26-2'), {
-    base_27_analysis_71: 'present present unmarked = 0',
-    base_27_analysis_72: 'present present unmarked = 0',
-    base_27_analysis_81: 'present present unmarked = 0',
-    base_27_analysis_83: 'late present unmarked = -1',
-    base_27_analysis_46: 'late present unmarked = -1',
-    base_27_analysis_73: 'present present unmarked = 0',
-    base_27_analysis_78: 'present absent unmarked = -3',
+    base_27_analysis_71: 'present present = 0',
+    base_27_analysis_72: 'present present = 0',
+    base_27_analysis_81: 'present present = 0',
+    base_27_analysis_83: 'late present = -1',
+    base_27_analysis_46: 'late present = -1',
+    base_27_analysis_73: 'present present = 0',
+    base_27_analysis_78: 'present absent = -3',
     base_27_analysis_48: 'unexcusedLate unexcusedLate unexcusedLate = -4',
-    base_27_analysis_49: 'earlyLeave excusedAbsent unmarked = -1',
-    base_27_analysis_56: 'unexcusedAbsent present unmarked = -4',
+    base_27_analysis_49: 'earlyLeave excusedAbsent = -1',
+    base_27_analysis_56: 'unexcusedAbsent present = -4',
     base_27_analysis_86: 'present present present = 0',
     base_27_analysis_87: 'present present present = 0',
     base_27_analysis_97: 'absent absent = -6',
-    base_27_vis_78: 'present present unmarked = 0',
-    base_27_vis_79: 'present present unmarked = 0',
-    base_27_vis_80: 'present present unmarked = 0',
-    base_27_vis_45: 'late present unmarked = -1',
-    base_27_vis_82: 'present present unmarked = 0',
+    base_27_vis_78: 'present present = 0',
+    base_27_vis_79: 'present present = 0',
+    base_27_vis_80: 'present present = 0',
+    base_27_vis_45: 'late present = -1',
+    base_27_vis_82: 'present present = 0',
     base_27_vis_50: 'unexcusedLate unexcusedAbsent present = -5',
     base_27_vis_89: 'present present present = 0',
-    base_27_vis_91: 'absent earlyLeave unmarked = -4',
+    base_27_vis_91: 'absent earlyLeave = -4',
     base_27_vis_87: 'absent unexcusedAbsent absent = -10',
-    base_27_eng_74: 'present present unmarked = 0',
-    base_27_eng_75: 'late present unmarked = -1',
-    base_27_eng_76: 'present present unmarked = 0',
-    base_27_eng_77: 'present present unmarked = 0',
-    base_27_eng_47: 'present excusedAbsent unmarked = 0',
-    base_27_eng_71: 'present late unmarked = -1',
-    base_27_eng_72: 'present present unmarked = 0',
+    base_27_eng_74: 'present present = 0',
+    base_27_eng_75: 'late present = -1',
+    base_27_eng_76: 'present present = 0',
+    base_27_eng_77: 'present present = 0',
+    base_27_eng_47: 'present excusedAbsent = 0',
+    base_27_eng_71: 'present late = -1',
+    base_27_eng_72: 'present present = 0',
     base_27_eng_97: 'present late present = -1',
     base_27_eng_86: 'present absent = -3',
   });

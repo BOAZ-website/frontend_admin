@@ -86,7 +86,7 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
       { key: 'ADMIN_PERMISSION_WRITE', label: '운영진 계정 권한 부여(커스텀)', base: 'OXXXXXX' },
       { key: 'AUDIT_LOG_READ', label: '보안 감사 로그 조회', base: 'OXXOXXX' },
       // 2026-11-06 권한 매트릭스: 권한 관리 화면(운영진 계정 표·권한 매트릭스)의 조회와 운영진 팀 이동 등 변경
-      { key: 'PERMISSION_MANAGE_READ', label: '권한 관리 조회', base: 'OOOOOXX' },
+      { key: 'ADMIN_PERMISSION_READ', label: '권한 관리 조회', base: 'OOOOOXX' },
       { key: 'PERMISSION_MANAGE_WRITE', label: '권한 관리 CUD', base: 'OXXOXXX' },
     ],
   },
@@ -204,10 +204,10 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
     // 2026-11-06 권한 매트릭스: 동아리원 관리 화면의 전체 기수 목록과 활동 기수 목록
     title: '동아리원',
     permissions: [
-      { key: 'CLUB_MEMBER_ALL_WRITE', label: '전체 기수 목록 CUD', base: 'OOOOOXX' },
-      { key: 'CLUB_MEMBER_ALL_READ', label: '전체 기수 목록 조회', base: 'OOOOOXX' },
-      { key: 'CLUB_MEMBER_ACTIVE_WRITE', label: '활동 기수 목록 CUD', base: 'OXXOOXX' },
-      { key: 'CLUB_MEMBER_ACTIVE_READ', label: '활동 기수 목록 조회', base: 'OOOOOOX' },
+      { key: 'MEMBER_ALL_WRITE', label: '전체 기수 목록 CUD', base: 'OOOOOXX' },
+      { key: 'MEMBER_ALL_READ', label: '전체 기수 목록 조회', base: 'OOOOOXX' },
+      { key: 'MEMBER_ACTIVE_WRITE', label: '활동 기수 목록 CUD', base: 'OXXOOXX' },
+      { key: 'MEMBER_ACTIVE_READ', label: '활동 기수 목록 조회', base: 'OOOOOOX' },
     ],
   },
   {

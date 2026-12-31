@@ -12,7 +12,7 @@ import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { queryAll } from '@/shared/db/createDatabase';
 import { todayKst } from '@/shared/lib/clock';
 
-import { isAfterParallelQuit } from '../parallelScore';
+import { isAfterParallelQuit, loadBaseSessions, recordedBaseTracks } from '../baseRecords';
 import { listMembers, listTeams, loadSessions } from '../queries';
 import { ApiError, type MockRoute } from '../router';
 import { hasPermission, requireAny } from './adminAccountRoutes';
@@ -112,15 +112,20 @@ export function readAttendanceOverview(
     })),
   );
 
-  const teams = listTeams(db, { semesterCohort: season.id })
-    .filter((team) => team.group !== 'STUDY')
-    .map((team) => ({
-      ...team,
-      members: listMembers(db, team.id),
-      sessions: loadSessions(db, team.id),
-    }));
-  type Team = (typeof teams)[number];
-  const stateOf = (team: Team | undefined, memberId: number, week: Week): OverviewCellState => {
+  const baseSessions = loadBaseSessions(db, season.id);
+  const baseStateOf = (track: string, memberId: number, week: Week): OverviewCellState => {
+    const status = baseSessions
+      .find((session) => session.track === track && session.week_no === week.week_no)
+      ?.statuses.get(memberId);
+    return status ? { ...BLANK, status: STATUS[status], source: 'DIRECT' } : BLANK;
+  };
+  const advTeams = listTeams(db, { semesterCohort: season.id, group: 'ADV' }).map((team) => ({
+    ...team,
+    members: listMembers(db, team.id),
+    sessions: loadSessions(db, team.id),
+  }));
+  type Team = (typeof advTeams)[number];
+  const advStateOf = (team: Team | undefined, memberId: number, week: Week): OverviewCellState => {
     const teamMember = team?.members.find((member) => member.userId === memberId);
     const session = team?.sessions.find((item) => item.weekNum === week.week_no);
     const record = session?.records.find(
@@ -129,11 +134,7 @@ export function readAttendanceOverview(
     if (record) return { ...BLANK, status: STATUS[record.status], source: 'DIRECT' };
     // ATT-72와 같게, 마감이 지나도록 제출하지 않은 ADV 주차는 무단결석으로 본다.
     const isMissing =
-      team?.group === 'ADV' &&
-      session !== undefined &&
-      !session.submitted &&
-      !week.is_void &&
-      week.end_date < today;
+      session !== undefined && !session.submitted && !week.is_void && week.end_date < today;
     return isMissing
       ? { ...BLANK, status: 'UNEXCUSED_ABSENCE', is_missing_submission: true }
       : BLANK;
@@ -165,19 +166,21 @@ export function readAttendanceOverview(
         a.name.localeCompare(b.name, 'ko'),
     )
     .map(({ member_status, parallel_quit_on, ...row }): OverviewRow => {
-      const own = teams.filter(
-        (team) =>
-          team.group === row.season_role &&
-          team.members.some((member) => member.userId === row.member_id),
-      );
       // shortcut: 병행 부문 출결은 BASE 칸만 준다. ADV 병행 출결을 따로 기록하게 되면 더한다.
-      const parallelTeam =
-        row.season_role === 'BASE' && row.parallel_track
-          ? own.find((team) => team.track === row.parallel_track)
-          : undefined;
-      // 본래 부문 팀을 먼저 고른다. 병행을 해제한 뒤 남은 옛 병행 부문 팀을 본래 팀으로 읽지 않는다.
-      const team =
-        own.find((item) => item.track === row.track) ?? own.find((item) => item !== parallelTeam);
+      const parallelTrack = row.season_role === 'BASE' ? row.parallel_track : null;
+      // 본래 부문의 기록을 먼저 고른다. 부문을 옮긴 회원만 옮기기 전 부문의 기록을 보인다.
+      const recordedTracks = recordedBaseTracks(baseSessions, row.member_id);
+      const ownTrack = recordedTracks.has(row.track)
+        ? row.track
+        : ([...recordedTracks].find((track) => track !== parallelTrack) ?? row.track);
+      const ownAdvTeams = advTeams.filter((team) =>
+        team.members.some((member) => member.userId === row.member_id),
+      );
+      const advTeam = ownAdvTeams.find((team) => team.track === row.track) ?? ownAdvTeams[0];
+      const stateOf = (week: Week) =>
+        row.season_role === 'ADV'
+          ? advStateOf(advTeam, row.member_id, week)
+          : baseStateOf(ownTrack, row.member_id, week);
       const cells = weeks.flatMap((week) =>
         types.map((type) => {
           const isApplicable = type === row.season_role;
@@ -185,15 +188,15 @@ export function readAttendanceOverview(
             column_key: `${type}:${week.id}`,
             is_applicable: isApplicable,
             activity_week_no: isApplicable ? week.activity_week_no : null,
-            ...(isApplicable ? stateOf(team, row.member_id, week) : BLANK),
+            ...(isApplicable ? stateOf(week) : BLANK),
             parallel:
-              isApplicable && parallelTeam && row.parallel_track
+              isApplicable && parallelTrack
                 ? {
-                    track: row.parallel_track,
+                    track: parallelTrack,
                     // shortcut: 포기일부터의 병행 칸은 비운다. 포기 표시 방법이 명세에서 정해지면 맞춘다(ATT-72 협의 항목).
                     ...(isAfterParallelQuit(week.end_date, parallel_quit_on)
                       ? BLANK
-                      : stateOf(parallelTeam, row.member_id, week)),
+                      : baseStateOf(parallelTrack, row.member_id, week)),
                   }
                 : null,
           };
