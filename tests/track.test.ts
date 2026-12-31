@@ -7,6 +7,7 @@ import {
   getTrackEditLabel,
   getTrackFullLabel,
   getTrackLabel,
+  groupByTrack,
   toTrackCode,
   trackLabelOf,
 } from '../src/entities/track/model/track';
@@ -54,4 +55,18 @@ test('labels a member track by the member term', () => {
 
 test('shows a value that is not a track code as it is, whatever the term', () => {
   assert.equal(trackLabelOf('분석', 28), '분석');
+});
+
+test('groups items in track order, keeps empty tracks and drops items without a track', () => {
+  const items = [
+    { name: 'A조', track: 'ENGINEERING' },
+    { name: 'B조', track: 'ANALYSIS' },
+    { name: 'A조', track: 'ANALYSIS' },
+    { name: 'SQL', track: null },
+  ];
+  assert.deepEqual(groupByTrack(items), [
+    { track: 'ANALYSIS', items: [items[1], items[2]] },
+    { track: 'VISUALIZATION', items: [] },
+    { track: 'ENGINEERING', items: [items[0]] },
+  ]);
 });

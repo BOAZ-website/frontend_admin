@@ -61,6 +61,12 @@ export const getTrackFilterLabel = (track: Track): string =>
 export const isTrack = (value: string): value is Track =>
   (TRACKS as readonly string[]).includes(value);
 
+/** 부문 순서(분석, 시각화, 엔지니어링)대로 묶는다. 항목이 없는 부문도 빈 묶음으로 준다. */
+export const groupByTrack = <T extends { track?: string | null }>(
+  items: readonly T[],
+): { track: Track; items: T[] }[] =>
+  TRACKS.map((track) => ({ track, items: items.filter((item) => item.track === track) }));
+
 /**
  * 문자열로 온 부문 값을 세 부문 코드로 좁힌다. 세 부문이 아니면(ALL·빈 값·모르는 값) null.
  */

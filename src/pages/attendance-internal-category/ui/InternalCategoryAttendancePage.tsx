@@ -58,7 +58,13 @@ import {
   type CreateStudyGroupInput,
 } from '@/entities/study-team/model/groupDto';
 import { useSeasonRoster } from '@/entities/cohort/model/useSeasonRoster';
-import { getTrackLabel, TRACKS, trackLabelOf, type Track } from '@/entities/track/model/track';
+import {
+  getTrackLabel,
+  groupByTrack,
+  TRACKS,
+  trackLabelOf,
+  type Track,
+} from '@/entities/track/model/track';
 
 import {
   matrixCsvColumns,
@@ -861,10 +867,9 @@ export function InternalCategoryAttendancePage({
       ),
     },
   ];
-  const mentoringStudyTrackGroups = TRACKS.map((track) => ({
-    label: shortTrackName(track, viewCohort),
-    teams: availableTeams.filter((team) => team.studyKind === 'MENTORING' && team.track === track),
-  }));
+  const mentoringStudyTrackGroups = groupByTrack(
+    availableTeams.filter((team) => team.studyKind === 'MENTORING'),
+  );
 
   // Controls in Peek
   const [attendeeSearch] = useState('');
@@ -3469,15 +3474,15 @@ export function InternalCategoryAttendancePage({
                         <div className="space-y-4 pl-2">
                           {renderStudyScoreCard('MENTORING')}
                           {mentoringStudyTrackGroups.map((trackGroup) => (
-                            <div key={trackGroup.label} className="space-y-2">
+                            <div key={trackGroup.track} className="space-y-2">
                               <h4 className="px-1 text-xs font-bold text-slate-500 select-none">
-                                {trackGroup.label}
+                                {shortTrackName(trackGroup.track, viewCohort)}
                               </h4>
-                              {trackGroup.teams.length === 0 ? (
+                              {trackGroup.items.length === 0 ? (
                                 <EmptyState variant="group" title="등록된 스터디가 없습니다." />
                               ) : (
                                 <div className="space-y-2.5">
-                                  {trackGroup.teams.map(renderStudyTeamCard)}
+                                  {trackGroup.items.map(renderStudyTeamCard)}
                                 </div>
                               )}
                             </div>

@@ -20,7 +20,7 @@ type ContainerProps = Pick<
   | 'currentPeriod'
   | 'advLeaderEntryFromWeek'
 > & {
-  /** 앱이 함께 넘기는 기수. 지금은 두 탭 모두 쓰지 않는다. */
+  /** 현재 반기 기수. 스터디 탭의 부문 이름에 쓴다. */
   currentCohort?: number | null;
   /** 제출·삭제한 뒤 아직 API로 옮기지 않은 다른 화면 데이터도 다시 읽게 한다. */
   onDataChanged?: () => void;
@@ -45,6 +45,7 @@ export function InputPageContainer({
       canWrite={canWriteStudyEntry}
       isHost={pageProps.currentRole === 'HOST'}
       currentPeriod={pageProps.currentPeriod ?? null}
+      currentCohort={pageProps.currentCohort ?? null}
       onDataChanged={onDataChanged}
     />
   );

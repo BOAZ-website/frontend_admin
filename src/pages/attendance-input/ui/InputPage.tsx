@@ -436,38 +436,46 @@ export function InputPage({
     minWidth: MEMBER_COLUMN_IDS.reduce((sum, id) => sum + DEFAULT_MEMBER_COL_WIDTHS[id], 0),
   };
 
+  // 확장하면 제목 줄을 숨기고 주차 줄은 패널 안에 둔다(출결 관리와 같음). 팀이 없으면 축소 버튼도 없어 분할로 둔다.
+  const isExpanded = isFullScreen && advTeams.length > 0;
+  const weekBar = (
+    <NumberTabBar
+      unit="주차"
+      resetKey={termPeriod}
+      activeId={weekNum}
+      onSelect={handleSelectWeek}
+      items={visibleWeeks.map((w) => {
+        const isBlocked = isBlockedWeek(w.weekNum);
+        const isFuture = w.status === 'UPCOMING';
+        return {
+          id: w.weekNum,
+          label: w.label,
+          isBlocked,
+          isFuture,
+          title: isBlocked
+            ? `${w.weekNum}주차는 ADV 출결 관리 탭에서 입력합니다`
+            : isFuture
+              ? `${w.weekNum}주차 (진행 예정)`
+              : `${w.weekNum}주차`,
+        };
+      })}
+    />
+  );
+
   return (
     <div className="flex flex-col flex-1 h-full min-h-0 space-y-3 w-full">
-      <InputPageHeader
-        title={pageTitle || 'ADV Term 출결 입력'}
-        period={termPeriod}
-        onPeriodChange={handlePeriodChange}
-      />
+      {!isExpanded && (
+        <InputPageHeader
+          title={pageTitle || 'ADV Term 출결 입력'}
+          period={termPeriod}
+          onPeriodChange={handlePeriodChange}
+        />
+      )}
 
-      <NumberTabBar
-        unit="주차"
-        resetKey={termPeriod}
-        activeId={weekNum}
-        onSelect={handleSelectWeek}
-        items={visibleWeeks.map((w) => {
-          const isBlocked = isBlockedWeek(w.weekNum);
-          const isFuture = w.status === 'UPCOMING';
-          return {
-            id: w.weekNum,
-            label: w.label,
-            isBlocked,
-            isFuture,
-            title: isBlocked
-              ? `${w.weekNum}주차는 ADV 출결 관리 탭에서 입력합니다`
-              : isFuture
-                ? `${w.weekNum}주차 (진행 예정)`
-                : `${w.weekNum}주차`,
-          };
-        })}
-      />
+      {!isExpanded && weekBar}
 
       <InputSplitLayout
-        isFullScreen={isFullScreen}
+        isFullScreen={isExpanded}
         isPanelBoxed={advTeams.length > 0}
         list={
           <>
@@ -524,7 +532,7 @@ export function InputPage({
             <PanelHeader
               title={currentStudy ? studyDisplayName(currentStudy) : selectedTeamName}
               isHost={isHost}
-              isFullScreen={isFullScreen}
+              isFullScreen={isExpanded}
               onToggleFullScreen={() => setIsFullScreen(!isFullScreen)}
             >
               {isPastWeek && !isSubmitted ? (
@@ -548,6 +556,7 @@ export function InputPage({
                 />
               )}
             </PanelHeader>
+            {isExpanded && weekBar}
 
             {/* contents: 패널의 줄 간격(space-y)이 사진 칸 아래에 붙지 않게 해 표 위치를 전과 같게 둔다. */}
             <div className="contents">

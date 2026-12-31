@@ -1,3 +1,4 @@
+import type { Track } from '@/entities/track/model/track';
 import { api } from '@/shared/api/client';
 import { responseData } from '@/shared/api/responseData';
 
@@ -12,6 +13,8 @@ export interface LeaderStudyGroup {
   name: string;
   group_type: 'STUDY';
   study_kind: StudyKind;
+  /** 멘멘 스터디의 부문. 일반 스터디는 null. */
+  track: Track | null;
   planned_sessions: number;
   period_type: Scope;
   season: { season_id: number; name: string };
