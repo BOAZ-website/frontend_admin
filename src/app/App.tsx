@@ -1015,7 +1015,6 @@ export default function App() {
                   currentCohort={currentCohort}
                   cohortLabels={cohortLabels}
                   tracks={tracks}
-                  onDataChanged={refreshTeamState}
                 />
               ))}
           </Activity>

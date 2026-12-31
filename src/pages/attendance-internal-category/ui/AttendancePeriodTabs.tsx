@@ -15,9 +15,12 @@ interface AttendancePeriodTabsProps {
     upcoming: boolean;
     /** 버튼 아래 줄에 적는 짧은 상태. 예: 검토 대기. */
     note?: string;
+    isVoid?: boolean;
   }[];
   selectedWeek: number;
   onSelect: (weekNum: number) => void;
+  /** 휴강 탭을 눌렀을 때. 주차는 바뀌지 않는다. */
+  onVoidSelect?: () => void;
 }
 
 export function AttendancePeriodTabs({
@@ -25,6 +28,7 @@ export function AttendancePeriodTabs({
   entries,
   selectedWeek,
   onSelect,
+  onVoidSelect,
 }: AttendancePeriodTabsProps) {
   const isRound = unit === '회차';
   const scroll = useScrollFade<HTMLDivElement>(4, entries.length);
@@ -42,15 +46,16 @@ export function AttendancePeriodTabs({
       >
         <span>{`전체 ${unit}`}</span>
       </button>
-      {entries.map(({ id, weekNum, label, upcoming, note }) => {
-        const isActive = selectedWeek === weekNum;
+      {entries.map(({ id, weekNum, label, upcoming, note, isVoid }) => {
+        const isActive = !isVoid && selectedWeek === weekNum;
         return (
           <button
             key={id}
             type="button"
-            onClick={() => onSelect(weekNum)}
+            onClick={() => (isVoid ? onVoidSelect?.() : onSelect(weekNum))}
             aria-pressed={isActive}
-            className={`${PERIOD_TAB_WIDTH} ${periodTabClass({ unit, isActive, isUpcoming: upcoming })}`}
+            aria-disabled={isVoid || undefined}
+            className={`${PERIOD_TAB_WIDTH} ${periodTabClass({ unit, isActive, isUpcoming: upcoming, isVoid })}`}
           >
             <span>{label}</span>
             {note && (

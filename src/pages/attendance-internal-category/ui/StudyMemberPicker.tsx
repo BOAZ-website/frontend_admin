@@ -2,12 +2,7 @@ import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 
-import {
-  addMembers,
-  filterUsers,
-  toggleMember,
-  type MemberSelection,
-} from '@/entities/user/model/lib';
+import { filterUsers, toggleMember, type MemberSelection } from '@/entities/user/model/lib';
 import type { UserProfile } from '@/entities/user/model/types';
 import {
   type Track,
@@ -29,8 +24,6 @@ interface StudyMemberPickerProps {
   hasLoadError: boolean;
   /** 표 위 제목. 없으면 '스터디원 *'. */
   label?: string;
-  selectTermMembers?: boolean;
-  showSelectAll?: boolean;
   /** 저장된 팀원을 필터 결과의 맨 위에 둔다. */
   savedMemberIds?: ReadonlySet<number>;
   /** 후보 표 높이 클래스. 기본 h-96. */
@@ -55,8 +48,6 @@ export function StudyMemberPicker({
   hasLoadError,
   label,
   savedMemberIds,
-  selectTermMembers = false,
-  showSelectAll = false,
   tableHeightClass = 'h-96',
 }: StudyMemberPickerProps) {
   const status = hasLoadError ? 'error' : rosterCandidates === null ? 'loading' : 'ready';
@@ -82,9 +73,6 @@ export function StudyMemberPicker({
     [candidates, term, track, keyword, savedMemberIds],
   );
   const memberIds = useMemo(() => new Set(value.members.map((m) => m.id)), [value.members]);
-
-  const allVisibleSelected =
-    filtered.length > 0 && filtered.every((user) => memberIds.has(user.id));
 
   return (
     <div>
@@ -123,22 +111,7 @@ export function StudyMemberPicker({
                 label: `${option}기`,
               })),
             ]}
-            onChange={(next) => {
-              const nextTerm = next === ALL ? null : Number(next);
-              setTerm(nextTerm);
-              if (selectTermMembers && nextTerm !== null) {
-                onChange(
-                  addMembers(
-                    value,
-                    filterUsers(candidates, {
-                      terms: [nextTerm],
-                      tracks: track === null ? [] : [track],
-                      keyword: '',
-                    }),
-                  ),
-                );
-              }
-            }}
+            onChange={(next) => setTerm(next === ALL ? null : Number(next))}
             isFieldText
             buttonClassName={FILTER_BUTTON}
           />
@@ -168,24 +141,7 @@ export function StudyMemberPicker({
             role="row"
             className={`${ROW_GRID} sticky top-0 z-[1] border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600`}
           >
-            <span role="columnheader" aria-label="선택">
-              {showSelectAll && (
-                <input
-                  type="checkbox"
-                  aria-label="표에 보이는 회원 전체 선택"
-                  checked={allVisibleSelected}
-                  disabled={filtered.length === 0}
-                  onChange={() =>
-                    onChange(
-                      allVisibleSelected
-                        ? filtered.reduce((selection, user) => toggleMember(selection, user), value)
-                        : addMembers(value, filtered),
-                    )
-                  }
-                  className="size-4 accent-slate-500"
-                />
-              )}
-            </span>
+            <span role="columnheader" aria-label="선택" />
             <span role="columnheader">기수</span>
             <span role="columnheader">이름</span>
             <span role="columnheader">부문</span>

@@ -19,28 +19,23 @@ import { StudyMemberPicker } from './StudyMemberPicker';
 
 interface BaseAttendanceCreateModalProps {
   onClose: () => void;
-  /** 창 제목에서 기수 뒤에 붙는 이름. 예: '출결 생성', 'ADV 팀 개설'. */
+  /** 창 제목에서 기수 뒤에 붙는 이름. 예: 'ADV 팀 개설'. */
   titleLabel: string;
   /** 아래쪽 확인 버튼 이름. */
   submitLabel: string;
-  /** 출결을 만들 기수(반기 API의 다음 반기 기수, ADV는 다음 반기의 ADV 기수). */
+  /** 팀을 만들 ADV 기수. */
   cohort: number;
   /** 화면에 보일 반기 표기(예: '27-1'). */
   cohortLabel: string;
   /** 고를 수 있는 부문(반기 API 응답). */
   tracks: readonly Track[];
-  /** ADV는 팀 이름과 팀장을 입력한다. */
-  withTeamName?: boolean;
-  /**
-   * 고른 기수·트랙과 그 트랙에서 선택한 회원들로 출결을 만든다. leaderId와
-   * teamName은 ADV에서만 사용한다.
-   */
+  /** 고른 기수·트랙과 선택한 회원들로 팀을 만든다. */
   onCreate: (
     cohort: number,
     track: Track,
     users: UserProfile[],
     leaderId: number | null,
-    teamName: string | null,
+    teamName: string,
   ) => void;
 }
 
@@ -51,7 +46,6 @@ export function BaseAttendanceCreateModal({
   cohort,
   cohortLabel,
   tracks,
-  withTeamName = false,
   onCreate,
 }: BaseAttendanceCreateModalProps) {
   const [track, setTrack] = useState<Track | undefined>(tracks[0]);
@@ -75,11 +69,6 @@ export function BaseAttendanceCreateModal({
     };
   }, []);
 
-  // Dialog는 첫 input에 포커스를 두는데 부문은 버튼이라, 팀 이름 칸이 없으면 직접 옮긴다.
-  useEffect(() => {
-    if (!withTeamName) document.getElementById('adv-team-track')?.focus();
-  }, [withTeamName]);
-
   return (
     <Dialog
       title={`${cohortLabel} 반기 ${titleLabel}`}
@@ -95,17 +84,12 @@ export function BaseAttendanceCreateModal({
             disabled={
               !track ||
               selection.members.length === 0 ||
-              (withTeamName && (!teamName.trim() || selection.leaderId === null))
+              !teamName.trim() ||
+              selection.leaderId === null
             }
             onClick={() =>
               track &&
-              onCreate(
-                cohort,
-                track,
-                [...selection.members],
-                withTeamName ? selection.leaderId : null,
-                withTeamName ? teamName.trim() : null,
-              )
+              onCreate(cohort, track, [...selection.members], selection.leaderId, teamName.trim())
             }
             className={PILL_OUTLINE}
           >
@@ -116,22 +100,20 @@ export function BaseAttendanceCreateModal({
     >
       <div className="grid gap-5 text-xs lg:grid-cols-2 lg:gap-6">
         <div className="space-y-4">
-          {withTeamName && (
-            <div>
-              <label htmlFor="adv-team-name" className={`block ${EDIT_FIELD_LABEL}`}>
-                팀 이름 <span className="text-slate-400">*</span>
-              </label>
-              <input
-                id="adv-team-name"
-                value={teamName}
-                onChange={(event) => setTeamName(event.target.value)}
-                maxLength={50}
-                aria-required="true"
-                placeholder="팀 이름 입력"
-                className={FIELD_INPUT}
-              />
-            </div>
-          )}
+          <div>
+            <label htmlFor="adv-team-name" className={`block ${EDIT_FIELD_LABEL}`}>
+              팀 이름 <span className="text-slate-400">*</span>
+            </label>
+            <input
+              id="adv-team-name"
+              value={teamName}
+              onChange={(event) => setTeamName(event.target.value)}
+              maxLength={50}
+              aria-required="true"
+              placeholder="팀 이름 입력"
+              className={FIELD_INPUT}
+            />
+          </div>
           <div>
             <label htmlFor="adv-team-track" className={`block ${EDIT_FIELD_LABEL}`}>
               부문 <span className="text-slate-400">*</span>
@@ -147,24 +129,17 @@ export function BaseAttendanceCreateModal({
           </div>
           {selection.members.length > 0 && (
             <div className="flex h-36 flex-col">
-              <SelectedStudyMembers
-                value={selection}
-                onChange={setSelection}
-                leaderLabel="팀장"
-                showLeader={withTeamName}
-              />
+              <SelectedStudyMembers value={selection} onChange={setSelection} leaderLabel="팀장" />
             </div>
           )}
         </div>
         <div className="min-w-0 lg:border-l lg:border-slate-200 lg:pl-6">
           <StudyMemberPicker
-            label={withTeamName ? '팀원' : '출결 대상'}
+            label="팀원"
             value={selection}
             onChange={setSelection}
             trackOptions={tracks}
             candidates={users}
-            selectTermMembers={!withTeamName}
-            showSelectAll={!withTeamName}
             hasLoadError={hasLoadError}
           />
         </div>
