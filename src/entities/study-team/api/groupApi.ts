@@ -3,6 +3,7 @@ import { api } from '@/shared/api/client';
 import { responseData } from '@/shared/api/responseData';
 
 import type {
+  CreateAdvTeamGroupRequest,
   CreateStudyGroupRequest,
   GroupDetailDto,
   GroupLeaderResult,
@@ -30,10 +31,10 @@ export async function fetchGroupDetail(groupId: string): Promise<GroupDetailDto>
   return responseData(await api.get(groupPath(groupId)));
 }
 
-/** ATT-26 스터디 생성. */
-export async function createStudyGroup(
+/** ATT-26 그룹 생성(스터디, ADV 팀). */
+export async function createGroup(
   seasonId: number,
-  request: CreateStudyGroupRequest,
+  request: CreateStudyGroupRequest | CreateAdvTeamGroupRequest,
 ): Promise<GroupDetailDto> {
   return responseData(await api.post(`${BASE}/seasons/${seasonId}/groups`, request), 'write');
 }

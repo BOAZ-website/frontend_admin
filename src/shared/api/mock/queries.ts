@@ -294,11 +294,12 @@ interface TeamRow extends Record<string, unknown> {
   semester_cohort: number | null;
   semester_label: string | null;
   planned_sessions: number | null;
+  version: number;
 }
 
 const TEAM_SELECT = `SELECT t.id, t.group_type, t.cohort, t.track, t.team_name, t.study_name, t.kind, t.period,
                             t.leader_id, u.name AS leader_name, t.schedule, t.description, t.created_at,
-                            t.semester_cohort, c.semester_label, t.planned_sessions
+                            t.semester_cohort, c.semester_label, t.planned_sessions, t.version
                        FROM all_groups t
                        LEFT JOIN cohorts c ON c.cohort = t.semester_cohort
                        LEFT JOIN member u ON u.id = t.leader_id
@@ -320,6 +321,7 @@ const toTeamDto = (row: TeamRow): TeamDto => ({
   description: row.description,
   createdAt: row.created_at,
   ...(row.group_type === 'STUDY' && { plannedSessions: row.planned_sessions }),
+  version: row.version,
 });
 
 export interface TeamFilter {

@@ -1,5 +1,5 @@
 /**
- * 팀 API(/api/v1/adv-teams, base-tracks)의 요청·응답 형태. 스터디 쓰기는 그룹 API(groupDto.ts)를 쓴다.
+ * 팀 API(/api/v1/adv-teams, base-tracks)의 요청·응답 형태. 스터디 쓰기와 ADV 팀 생성·삭제는 그룹 API(groupDto.ts)를 쓴다.
  * 백엔드와 맞출 계약의 초안이며, 화면 상태 타입(StudyTeamInfo 등)과는 별개다.
  */
 import type { SessionDto, SessionSummaryDto } from '@/entities/attendance/model/dto';
@@ -36,6 +36,8 @@ export interface TeamDto {
   description: string;
   createdAt: string;
   plannedSessions?: number | null;
+  /** 동시 수정 검사 값. 그룹 API(ATT-28)로 지울 때 보낸다. */
+  version: number;
 }
 
 export interface MemberDto {
@@ -90,19 +92,6 @@ export interface BaseTrackCreateResponse extends TeamDetailResponse {
 
 /** 주차 번호(1~16) → YYYY-MM-DD. 팀이 진행하는 반기의 주차 날짜로 저장된다. */
 type WeekDates = Record<number, string>;
-
-export interface CreateAdvTeamRequest {
-  track: string;
-  /** 팀 이름. 생략하면 그 기수·부문의 다음 번호(예: '분석 3팀'). */
-  teamName?: string;
-  /** ADV 팀원의 회원 기수. 생략하면 현재 반기의 ADV 기수. 아직 시작하지 않은 반기의 기수면 409. */
-  term?: number;
-  memberIds: number[];
-  leaderId?: number;
-  /** 출결을 만들 주차 번호. 생략하면 1~8주차. */
-  weekNums?: number[];
-  weekDates?: WeekDates;
-}
 
 export interface CreateBaseTrackRequest {
   track: string;
