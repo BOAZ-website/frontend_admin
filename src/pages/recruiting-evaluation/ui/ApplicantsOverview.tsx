@@ -71,7 +71,7 @@ export function ApplicantsOverview({
 }: ApplicantsOverviewProps) {
   const list = useLoaded('applicants', fetchApplicants);
   const resize = useColumnResize({
-    columnIds: COLUMNS,
+    columnIds: ['#', ...COLUMNS],
     storageKey: 'boaz_table_columns:applicants-overview',
   });
   const [query, setQuery] = useState<ApplicantListQuery>(DEFAULT_APPLICANT_QUERY);
@@ -197,10 +197,11 @@ export function ApplicantsOverview({
         <div className="rounded-md border border-slate-200 bg-white">
           <div className="review-table-scroll">
             <table
-              className="review-list-table w-full min-w-[880px] table-fixed text-xs"
+              className="review-list-table w-full min-w-[922px] table-fixed text-xs"
               style={resize.tableStyle}
             >
               <colgroup>
+                <col style={{ width: resize.widthOf('#') ?? '42px' }} />
                 {COLUMNS.map((label) => (
                   <col
                     key={label}
@@ -213,6 +214,14 @@ export function ApplicantsOverview({
               </colgroup>
               <thead>
                 <tr>
+                  <ResizableTh
+                    scope="col"
+                    resize={resize}
+                    columnId="#"
+                    label="#"
+                    isFixedWidth
+                    className="px-4 py-3 text-left"
+                  />
                   {COLUMNS.map((label) => (
                     <ResizableTh
                       key={label}
@@ -226,7 +235,7 @@ export function ApplicantsOverview({
                 </tr>
               </thead>
               <tbody>
-                {rows.map((applicant) => (
+                {rows.map((applicant, rowIndex) => (
                   <tr
                     key={applicant.id}
                     tabIndex={0}
@@ -236,6 +245,7 @@ export function ApplicantsOverview({
                     onFocus={centerRowOnKeyboardFocus}
                     className="cursor-pointer"
                   >
+                    <td className="px-4">{rowIndex + 1}</td>
                     <td className="px-4 font-semibold">
                       <FadeOverflowText text={displayValue(applicant.name)} />
                     </td>
