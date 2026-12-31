@@ -136,21 +136,16 @@ export function matrixColumns({
   ];
 }
 
-export type WeekRosterColumnKind = 'name' | 'term' | 'track' | 'status' | 'memo' | 'manage';
+export type WeekRosterColumnKind = 'name' | 'term' | 'track' | 'status' | 'memo';
 
 /** BASE·ADV 팀 표(주차 하나). */
 export function weekRosterColumns({
   isAdv,
   statusButtonCount,
-  hasManage,
-  isEditing,
 }: {
   isAdv: boolean;
   /** 출결 칸에 놓이는 상태 버튼 수. 글자만 보이면 0이다. */
   statusButtonCount: number;
-  /** 관리(삭제) 열. 수정 모드가 아니어도 자리를 잡아 둔다(수정을 눌러도 열이 다시 배치되지 않게). */
-  hasManage: boolean;
-  isEditing: boolean;
 }): FixedTableColumn<WeekRosterColumnKind>[] {
   return [
     { kind: 'name', id: 'name', label: '이름', width: 100 },
@@ -164,9 +159,6 @@ export function weekRosterColumns({
       minWidth: minStatusColWidth(statusButtonCount),
     },
     { kind: 'memo', id: 'memo', label: '비고', width: 240 },
-    ...(hasManage
-      ? [{ kind: 'manage' as const, id: 'manage', label: isEditing ? '관리' : '', width: 40 }]
-      : []),
   ];
 }
 

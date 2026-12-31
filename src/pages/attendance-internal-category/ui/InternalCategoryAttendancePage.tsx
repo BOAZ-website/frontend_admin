@@ -32,7 +32,6 @@ import {
 import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { InlineLoadFailure } from '@/shared/ui/status/InlineLoadFailure';
-import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { sessionKey } from '@/entities/attendance/model/lib';
 import type { AttendanceState } from '@/entities/attendance/model/types';
@@ -491,8 +490,6 @@ interface InternalCategoryAttendancePageProps {
   onCreateBaseAttendance?: (input: CreateBaseAttendanceInput) => Promise<CreateTeamResult>;
   /** BASE·ADV 주차 제출이 서버에서 성공하면 그 팀·주차를 DB에 제출 완료로 저장한다. */
   onSubmitWeek?: (teamId: string, weekNum: number, submittedAt: string) => void;
-  /** 스터디 명단에서 팀원을 빼면 DB의 팀 소속과 그 팀원의 출결 기록도 함께 지운다. */
-  onRemoveStudyMember?: (teamId: string, memberId: string) => void;
   /** 팀 삭제(팀 카드의 휴지통 아이콘). 성공하면 true. */
   onDeleteTeam?: (teamId: string) => Promise<boolean>;
   onSaveAdvSettings?: (
@@ -529,7 +526,6 @@ export function InternalCategoryAttendancePage({
   tracks,
   onCreateStudy,
   onStudyAttendanceChange,
-  onRemoveStudyMember,
   onDeleteTeam,
   onSaveAdvSettings,
   canWriteGroups = true,
@@ -866,8 +862,6 @@ export function InternalCategoryAttendancePage({
   const [attendeeSearch] = useState('');
   const [attendStatusFilter] = useState<'ALL' | AttendStatus>('ALL');
   const [isTableEditMode, setIsTableEditMode] = useState(false);
-  // 단일 팀 표의 관리(삭제) 열. 수정 모드가 아니어도 자리를 잡아 둔다(ADV는 삭제가 없다).
-  const showsManageColumn = category !== 'ADV' && !isArchivedView;
   /** 사유를 받는 중인 스터디 상태 변경. */
   const [pendingStudyChange, setPendingStudyChange] = useState<{
     rowId: string;
@@ -1771,8 +1765,6 @@ export function InternalCategoryAttendancePage({
   const rosterTableColumns = weekRosterColumns({
     isAdv: category === 'ADV',
     statusButtonCount,
-    hasManage: showsManageColumn,
-    isEditing: isTableEditMode,
   });
   /** 지금 보이는 표의 열. */
   const tableColumns: readonly TableColumn<string>[] =
@@ -1793,8 +1785,9 @@ export function InternalCategoryAttendancePage({
   } = useFillColumnResize({
     layoutKey: tableLayoutKey,
     defaults: Object.fromEntries(tableColumns.map(({ id, width }) => [id, width])),
-    // 남는 폭은 마지막 내용 열이 받는다(관리 열은 빼고).
-    fillKey: tableColumns.filter((column) => column.kind !== 'manage').at(-1)?.id ?? '',
+    // 남는 폭은 비고 열이, 없으면 마지막 열이 받는다.
+    fillKey:
+      (tableColumns.find((column) => column.kind === 'memo') ?? tableColumns.at(-1))?.id ?? '',
     fillsFromStart: category === 'STUDY' || isMatrixMode,
     minWidths: minColWidths,
     // 탭마다 화면이 따로 떠 있어 key를 나눈다. 한 탭 안의 표는 layoutKey로 갈린다.
@@ -2325,15 +2318,6 @@ export function InternalCategoryAttendancePage({
   function handleMemoChange(attendeeId: string, memo: string, targetWeekNum?: number) {
     const targetWeek = targetWeekNum || (selectedWeek === 0 ? latestWeekNum : selectedWeek);
     reportStudyChange(attendeeId, targetWeek, { memo });
-  }
-
-  function handleDeleteAttendee(memberId: string) {
-    const name = attendees.find((a) => a.id === memberId)?.name ?? '이 부원';
-    if (!window.confirm(`${name}님을 이 스터디 명단에서 제외할까요?`)) {
-      return;
-    }
-    const teamId = attendees.find((a) => a.id === memberId)?.teamId;
-    if (teamId) onRemoveStudyMember?.(teamId, memberId);
   }
 
   const { defaultModalCols, previewRows, defaultExportFilename } = useMemo(() => {
@@ -3135,19 +3119,6 @@ export function InternalCategoryAttendancePage({
           </div>
         </td>
       ),
-    manage: (att) => (
-      <td className="px-2 py-1.5 text-center">
-        {isTableEditMode && (
-          <button
-            onClick={() => handleDeleteAttendee(att.id)}
-            className="p-1 text-slate-400 hover:text-slate-800 rounded hover:bg-slate-100 transition-colors cursor-pointer"
-            title="명단에서 삭제"
-          >
-            <TrashIcon size={12} />
-          </button>
-        )}
-      </td>
-    ),
   };
   /** 이 주차 출결 전체 수정 버튼. 표가 가로로 넘쳐도 늘 보이게 명단 제목 줄 오른쪽 끝에 둔다. */
   const weekEditButton =

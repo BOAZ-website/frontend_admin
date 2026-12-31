@@ -54,8 +54,6 @@ test('주차 하나 표의 출결 열은 버튼 수만큼 넓고(8개 556px, 9�
     const status = weekRosterColumns({
       isAdv,
       statusButtonCount,
-      hasManage: !isAdv,
-      isEditing: false,
     }).find((column) => column.kind === 'status');
     return [status?.width, status?.minWidth];
   };

@@ -71,7 +71,6 @@ export function InternalCategoryAttendanceContainer({
       semesterByCohort={data.semesterByCohort}
       onStudyAttendanceChange={data.changeAttendance}
       onSubmitWeek={data.reloadAfterSubmit}
-      onRemoveStudyMember={data.removeMember}
       onDeleteTeam={data.removeTeam}
       onSaveAdvSettings={data.saveAdvSettings}
       onCreateStudy={data.createStudyTeam}
