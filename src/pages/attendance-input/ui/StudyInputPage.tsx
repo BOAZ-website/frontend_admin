@@ -30,6 +30,7 @@ import {
   ROW_CLASS,
   TEXT_BODY,
 } from '@/shared/ui/table/tableStyles';
+import { INDEX_WIDTH } from '@/shared/ui/table/columnWidths';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 import { useToast } from '@/shared/ui/useToast';
 
@@ -68,9 +69,10 @@ const BLOCKED_LABEL: Record<string, string> = {
   PERIOD_ENDED: '스터디 진행 기간이 끝났습니다.',
 };
 
-type MemberColumnId = 'name' | 'year' | 'type' | 'status' | 'count';
+type MemberColumnId = 'index' | 'name' | 'year' | 'type' | 'status' | 'count';
 /** 팀원 표를 처음 그릴 때의 열 너비(px). 누적 출석은 최소 폭이고 남는 폭을 채운다. */
 const DEFAULT_COL_WIDTHS: Record<MemberColumnId, number> = {
+  index: INDEX_WIDTH,
   name: 110,
   year: 75,
   type: 64,
@@ -421,8 +423,8 @@ function StudyRoundPanel({
   }
 
   const columnIds: MemberColumnId[] = isMenmen
-    ? ['name', 'year', 'type', 'status', 'count']
-    : ['name', 'year', 'status', 'count'];
+    ? ['index', 'name', 'year', 'type', 'status', 'count']
+    : ['index', 'name', 'year', 'status', 'count'];
   const resize = useColumnResize({
     columnIds,
     storageKey: 'boaz_table_columns:attendance-input-study-members',
@@ -539,6 +541,7 @@ function StudyRoundPanel({
             <table className="w-full text-sm table-fixed border-collapse" style={tableStyle}>
               <thead className="bg-slate-100 select-none">
                 <tr className={HEAD_ROW}>
+                  <MemberTh id="index" label="#" resize={resize} width={colWidth('index')} />
                   <MemberTh id="name" label="이름" resize={resize} width={colWidth('name')} />
                   <MemberTh id="year" label="기수" resize={resize} width={colWidth('year')} />
                   {isMenmen && (
@@ -591,7 +594,7 @@ function StudyRoundPanel({
                   </MemberTh>
                 </tr>
               </thead>
-              {round.members.map((member) => {
+              {round.members.map((member, index) => {
                 const name = displayNameOf(member.name, member.name_suffix);
                 const rowSpan = member.study_rows.length;
                 return (
@@ -607,6 +610,9 @@ function StudyRoundPanel({
                         <tr key={key} className={ROW_CLASS}>
                           {isFirstRow && (
                             <>
+                              <td rowSpan={rowSpan} className={BODY_CELL}>
+                                {index + 1}
+                              </td>
                               <td rowSpan={rowSpan} className={NAME_CELL}>
                                 <FadeOverflowText text={name} />
                               </td>

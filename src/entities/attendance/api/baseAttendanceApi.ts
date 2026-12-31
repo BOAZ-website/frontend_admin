@@ -57,7 +57,12 @@ export interface BaseSheetRow {
   term: number;
   is_parallel: boolean;
   /** 주차별 칸 */
-  cells: { week_id: number; record: BaseRecord | null }[];
+  cells: {
+    week_id: number;
+    record: BaseRecord | null;
+    /** 가장 최근 정정 사유. 백엔드 응답에 추가를 요청할 값이고, 없으면 화면에 `-`로 보인다. */
+    reason?: string | null;
+  }[];
 }
 
 /** ATT-37 응답. */

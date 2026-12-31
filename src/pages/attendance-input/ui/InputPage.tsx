@@ -16,13 +16,8 @@ import { uploadFile } from '@/shared/lib/file';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
-import {
-  BODY_CELL,
-  HEAD_ROW,
-  NAME_CELL,
-  ROW_CLASS,
-  TEXT_BODY,
-} from '@/shared/ui/table/tableStyles';
+import { BODY_CELL, HEAD_ROW, NAME_CELL, ROW_CLASS } from '@/shared/ui/table/tableStyles';
+import { INDEX_WIDTH } from '@/shared/ui/table/columnWidths';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 import { getTrackLabel, TRACKS, trackLabelOf } from '@/entities/track/model/track';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
@@ -44,16 +39,16 @@ import {
 } from './InputPageParts';
 
 /** 팀원 표의 열 id. */
-type MemberColumnId = 'name' | 'year' | 'track' | 'status' | 'memo';
-/** 팀원 표를 처음 그릴 때의 열 너비(px). 출결 버튼·비고 입력칸이 깨지지 않는 폭이다. 비고는 최소 폭이다. */
+type MemberColumnId = 'index' | 'name' | 'year' | 'track' | 'status';
+/** 팀원 표를 처음 그릴 때의 열 너비(px). 출결은 버튼이 깨지지 않는 최소 폭이고 남는 폭을 채운다. */
 const DEFAULT_MEMBER_COL_WIDTHS: Record<MemberColumnId, number> = {
+  index: INDEX_WIDTH,
   name: 110,
   year: 75,
   track: 85,
   status: 150,
-  memo: 280,
 };
-const MEMBER_COLUMN_IDS: readonly MemberColumnId[] = ['name', 'year', 'track', 'status', 'memo'];
+const MEMBER_COLUMN_IDS: readonly MemberColumnId[] = ['index', 'name', 'year', 'track', 'status'];
 
 // ─── Page: ADV Term 출결 입력 (HOST 팀장 전용 페이지) ───────────────────────────
 // 스터디 출결 입력은 StudyInputPage가 맡는다.
@@ -115,7 +110,7 @@ export function InputPage({
   currentHostTeam: string;
   advTeams?: StudyTeamInfo[];
   membersMap: Record<string, Member[]>;
-  /** 주차 출결(출결·비고·사진)을 제출 API로 보낸다. 실패하면 오류를 던진다. */
+  /** 주차 출결(출결·사진)을 제출 API로 보낸다. 실패하면 오류를 던진다. */
   onSubmitWeek: (teamId: string, weekNum: number, record: SessionRecord) => Promise<void>;
   currentRole: UserRole;
   pageTitle?: string;
@@ -186,7 +181,7 @@ export function InputPage({
   const isPastWeek = weekStatus === 'CLOSED';
   const isFutureWeek = weekStatus === 'UPCOMING';
   const isOpenWeek = weekStatus === 'OPEN';
-  // 아직 오지 않은(진행 예정) 주차도 미리 입력할 수 있다. 제출은 세션이 열린 뒤에 한다.
+  // 아직 오지 않은(진행 예정) 주차는 버튼만 보이고, 고르기와 제출은 세션이 열린 뒤에 한다.
   const isInputWeek = isOpenWeek || isFutureWeek;
   const [isEditing, setIsEditing] = useState(false);
 
@@ -200,7 +195,7 @@ export function InputPage({
   // 미래 주차(진행 예정)로 옮기기 전에 브라우저 확인 창으로 한 번 묻는다.
   const confirmFutureWeek = (targetWeek: number) =>
     window.confirm(
-      `${targetWeek}주차는 아직 진행 전입니다. 미리 입력할 수 있고, 제출은 세션이 열린 뒤에 할 수 있습니다.\n이동할까요?`,
+      `${targetWeek}주차는 아직 진행 전입니다. 출결 입력과 제출은 세션이 열린 뒤에 할 수 있습니다.\n이동할까요?`,
     );
 
   const handleSelectWeek = (targetWeek: number) => {
@@ -211,7 +206,6 @@ export function InputPage({
     setWeekNum(targetWeek);
   };
 
-  const [memos, setMemos] = useState<Record<string, string>>({});
   const [extStatuses, setExtStatuses] = useState<Record<string, Record<string, AttendanceStatus>>>(
     {},
   );
@@ -222,9 +216,7 @@ export function InputPage({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // 초안은 팀·주차마다 따로 남으므로, 이 화면을 떠날 때만 묻는다(R12-14).
-  const hasDraft = [extStatuses, memos, photoDrafts].some(
-    (drafts) => Object.keys(drafts).length > 0,
-  );
+  const hasDraft = [extStatuses, photoDrafts].some((drafts) => Object.keys(drafts).length > 0);
   useEffect(() => {
     if (!hasDraft) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -243,14 +235,13 @@ export function InputPage({
 
   const weekId = `w${weekNum}`;
   const key = sessionKey(weekId, 'study', selectedTeam);
-  // 제출 전 입력(출결·비고)은 화면 초안에만 두고, 제출(또는 수정 저장)할 때 DB에 반영한다. 그때까지 DB는 미정이다.
+  // 제출 전 입력은 화면 초안에만 두고, 제출(또는 수정 저장)할 때 DB에 반영한다. 그때까지 DB는 미정이다.
   const draftKey = key || weekId;
   const submittingReason = isSubmitting ? '제출하는 중입니다' : null;
   const rec: SessionRecord = attendance?.[key]
     ? attendance[key]
     : {
         statuses: {},
-        memos: {},
         photo: null,
         photoUrl: null,
         submitted: false,
@@ -316,19 +307,6 @@ export function InputPage({
     }));
   }
 
-  function getMemo(memberId: string): string {
-    const memoKey = `${draftKey}-${memberId}`;
-    return memos[memoKey] ?? rec?.memos?.[memberId] ?? '';
-  }
-
-  function setMemo(memberId: string, val: string) {
-    if (!canEdit) {
-      return;
-    }
-    const memoKey = `${draftKey}-${memberId}`;
-    setMemos((prev) => ({ ...prev, [memoKey]: val }));
-  }
-
   async function handlePhotoSelect(file: File) {
     if (!canEditPhoto) {
       return;
@@ -355,18 +333,13 @@ export function InputPage({
     setPhotoDrafts((prev) => ({ ...prev, [draftKey]: { url: null, name: null, size: null } }));
   }
 
-  /** 고른 팀·주차의 출결·비고·사진 초안을 버린다. 제출된 값이 보인다. */
+  /** 고른 팀·주차의 출결·사진 초안을 버린다. 제출된 값이 보인다. */
   function clearDraft() {
     setExtStatuses((prev) => {
       const next = { ...prev };
       delete next[draftKey];
       return next;
     });
-    setMemos((prev) =>
-      Object.fromEntries(
-        Object.entries(prev).filter(([memoKey]) => !memoKey.startsWith(`${draftKey}-`)),
-      ),
-    );
     setPhotoDrafts((prev) => {
       const next = { ...prev };
       delete next[draftKey];
@@ -380,7 +353,7 @@ export function InputPage({
   }
 
   async function submit() {
-    // 아직 오지 않은 주차는 미리 입력만 해 둘 수 있고 제출은 세션이 열린 뒤에 한다.
+    // 아직 오지 않은 주차는 세션이 열린 뒤에 제출한다.
     if (!key || !canEdit || isFutureWeek) {
       return;
     }
@@ -395,18 +368,12 @@ export function InputPage({
     }
 
     const currentStatuses: Record<string, AttendanceStatus> = {};
-    const currentMemos: Record<string, string> = {};
     members.forEach((m) => {
       currentStatuses[m.id] = getStatus(m.id);
-      const memo = getMemo(m.id);
-      if (memo) {
-        currentMemos[m.id] = memo;
-      }
     });
 
     const nextRecord: SessionRecord = {
       statuses: currentStatuses,
-      memos: currentMemos,
       submitted: true,
       photo: photo.name || `스터디_${selectedTeamName}_${weekNum}주차.jpg`,
       photoUrl: photo.url,
@@ -431,7 +398,7 @@ export function InputPage({
     }
   }
 
-  // 끌기 전에는 기본 너비 합을 최소 폭으로 두고(비고 열이 남는 폭을 채움), 끈 뒤에는 열 너비 합으로 고정한다.
+  // 끌기 전에는 기본 너비 합을 최소 폭으로 두고(출결 열이 남는 폭을 채움), 끈 뒤에는 열 너비 합으로 고정한다.
   const memberTableStyle = memberResize.tableStyle ?? {
     minWidth: MEMBER_COLUMN_IDS.reduce((sum, id) => sum + DEFAULT_MEMBER_COL_WIDTHS[id], 0),
   };
@@ -596,6 +563,12 @@ export function InputPage({
                     <thead className="bg-slate-100 select-none">
                       <tr className={HEAD_ROW}>
                         <MemberTh
+                          id="index"
+                          label="#"
+                          resize={memberResize}
+                          width={memberColWidth('index')}
+                        />
+                        <MemberTh
                           id="name"
                           label="이름"
                           resize={memberResize}
@@ -613,20 +586,14 @@ export function InputPage({
                           resize={memberResize}
                           width={memberColWidth('track')}
                         />
+                        {/* 끌기 전에는 출결이 남는 폭을 채운다(너비를 정하지 않음). */}
                         <MemberTh
                           id="status"
                           label="출결"
-                          resize={memberResize}
-                          width={memberColWidth('status')}
-                        />
-                        {/* 끌기 전에는 비고가 남는 폭을 채운다(너비를 정하지 않음). */}
-                        <MemberTh
-                          id="memo"
-                          label="비고"
                           isWide
                           resize={memberResize}
-                          width={memberResize.widthOf('memo')}
-                          minWidth={DEFAULT_MEMBER_COL_WIDTHS.memo}
+                          width={memberResize.widthOf('status')}
+                          minWidth={DEFAULT_MEMBER_COL_WIDTHS.status}
                         >
                           {/* 연필로 수정을 시작하고, 수정 중에는 같은 자리의 체크로 저장한다. */}
                           {(isEditing || (isSubmitted && isInputWeek)) && (
@@ -650,15 +617,15 @@ export function InputPage({
                         </MemberTh>
                       </tr>
                     </thead>
-                    {members.map((m) => {
+                    {members.map((m, index) => {
                       const s = getStatus(m.id);
-                      const currentMemo = getMemo(m.id);
                       return (
                         <tbody
                           key={m.id}
                           className="border-b border-slate-200 last:border-b-0 font-mono [&>tr+tr]:border-t [&>tr+tr]:border-slate-200"
                         >
                           <tr className={ROW_CLASS}>
+                            <td className={BODY_CELL}>{index + 1}</td>
                             <td className={NAME_CELL}>
                               <FadeOverflowText text={m.name} />
                             </td>
@@ -678,30 +645,6 @@ export function InputPage({
                                 />
                               ) : (
                                 <StatusText status={s} />
-                              )}
-                            </td>
-                            <td className="relative border-l border-slate-200 px-3 py-2 text-center">
-                              {canEdit ? (
-                                <div className="h-8 flex items-center justify-center">
-                                  <input
-                                    type="text"
-                                    value={currentMemo}
-                                    onChange={(e) => setMemo(m.id, e.target.value)}
-                                    placeholder="—"
-                                    aria-label={`${m.name} 비고`}
-                                    className="w-full h-8 text-center px-3 text-xs font-sans text-slate-700 placeholder:text-slate-500 placeholder:font-mono rounded-sm bg-white border border-slate-200 hover:border-slate-300 outline-none transition-all shadow-2xs"
-                                  />
-                                </div>
-                              ) : (
-                                <div
-                                  className={`h-8 leading-8 text-center font-sans text-sm font-normal ${TEXT_BODY} px-2`}
-                                >
-                                  {currentMemo ? (
-                                    <FadeOverflowText text={currentMemo} />
-                                  ) : (
-                                    <span className="text-slate-500 font-mono">—</span>
-                                  )}
-                                </div>
                               )}
                             </td>
                           </tr>

@@ -28,9 +28,11 @@ import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { PageLoadingBody } from '@/shared/ui/status/PageLoadingState';
 import { ResizableTh } from '@/shared/ui/table/ResizableTh';
+import { INDEX_WIDTH } from '@/shared/ui/table/columnWidths';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 import { trackLabelOf } from '@/entities/track/model/track';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+import { BODY_CELL } from '@/shared/ui/table/tableStyles';
 
 export type HostCategory = 'ADV' | 'STUDY';
 
@@ -311,6 +313,7 @@ export function HostsPage({
 
   const resize = useColumnResize({
     columnIds: [
+      'index',
       'team',
       ...(activeCategory === 'STUDY' ? ['studyKind'] : []),
       ...['name', 'generation', 'track', 'username', 'passwordReset'],
@@ -381,7 +384,7 @@ export function HostsPage({
           isOpen
           panelTitle={activeCategory === 'ADV' ? 'ADV 그룹 계정 관리' : '스터디 그룹계정 관리'}
         >
-          {/* 표: 팀 이름, (스터디 유형), 이름, 기수, 부문, 아이디, 비밀번호 재설정 */}
+          {/* 표: 번호, 팀 이름, (스터디 유형), 이름, 기수, 부문, 아이디, 비밀번호 재설정 */}
           {isStudyBlocked ? (
             <LoadFailureNotice
               failure={toLoadFailure(rosterError)}
@@ -394,17 +397,24 @@ export function HostsPage({
             <div className="w-full rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
               <ScrollTableBox reservedPx={HOST_TABLE_RESERVED_PX} className="select-none relative">
                 <table
-                  className={`w-full table-fixed border-collapse text-sm [&_tr]:after:hidden! ${resize.tableStyle ? '' : activeCategory === 'STUDY' ? 'min-w-[838px]' : 'min-w-[754px]'}`}
+                  className={`w-full table-fixed border-collapse text-sm [&_tr]:after:hidden! ${resize.tableStyle ? '' : activeCategory === 'STUDY' ? 'min-w-[880px]' : 'min-w-[796px]'}`}
                   style={resize.tableStyle}
                 >
                   <thead className="bg-slate-100 select-none">
                     <tr className="border-b border-slate-200 divide-x divide-slate-200 text-[#4b4d52] font-semibold text-sm whitespace-nowrap">
                       <ResizableTh
                         resize={resize}
+                        columnId="index"
+                        label="#"
+                        style={{ width: INDEX_WIDTH }}
+                        className="text-center px-2 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100"
+                      />
+                      {/* 끌기 전에는 팀 이름이 남는 폭을 채운다(너비를 정하지 않음). */}
+                      <ResizableTh
+                        resize={resize}
                         columnId="team"
                         label="팀 이름"
-                        style={{ width: activeCategory === 'ADV' ? '31%' : '22.6%' }}
-                        className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100 w-[210px]"
+                        className="text-center px-4 py-4 text-sm text-[#4b4d52] font-semibold bg-slate-100"
                       />
                       {activeCategory === 'STUDY' && (
                         <ResizableTh
@@ -453,11 +463,12 @@ export function HostsPage({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 font-sans">
-                    {visibleRows.map((row) => (
+                    {visibleRows.map((row, index) => (
                       <tr
                         key={row.teamId}
                         className="transition-colors divide-x divide-slate-200 h-12 hover:bg-slate-50/70"
                       >
+                        <td className={BODY_CELL}>{index + 1}</td>
                         <td className="px-4 py-4 text-center text-[#4b4d52] font-normal text-sm whitespace-nowrap">
                           <FadeOverflowText text={row.teamTitle} />
                         </td>

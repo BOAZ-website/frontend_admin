@@ -80,7 +80,7 @@ export function MemberRegistrationList({
 }: MemberRegistrationListProps) {
   const list = useLoaded('applicants', fetchApplicants);
   const resize = useColumnResize({
-    columnIds: COLUMNS.map((column) => column.label),
+    columnIds: ['#', ...COLUMNS.map((column) => column.label)],
     storageKey: 'boaz_table_columns:member-registration',
   });
   const [track, setTrack] = useState<'ALL' | TrackType>('ALL');
@@ -200,10 +200,11 @@ export function MemberRegistrationList({
             <ScrollTableBox>
               {/* review-register-table은 열 너비를 !important로 정해 끈 너비를 덮으므로, 끈 뒤에는 이 클래스를 뺀다. */}
               <table
-                className={`review-list-table ${resize.tableStyle ? '' : 'review-register-table'} w-full min-w-[900px] table-fixed text-xs`}
+                className={`review-list-table ${resize.tableStyle ? '' : 'review-register-table'} w-full min-w-[942px] table-fixed text-xs`}
                 style={resize.tableStyle}
               >
                 <colgroup>
+                  <col style={{ width: resize.widthOf('#') ?? '42px' }} />
                   {COLUMNS.map((column) => (
                     <col
                       key={column.label}
@@ -213,6 +214,14 @@ export function MemberRegistrationList({
                 </colgroup>
                 <thead>
                   <tr>
+                    <ResizableTh
+                      scope="col"
+                      resize={resize}
+                      columnId="#"
+                      label="#"
+                      isFixedWidth
+                      className="px-4 py-3 text-left"
+                    />
                     {COLUMNS.map((column) => (
                       <ResizableTh
                         key={column.label}
@@ -226,7 +235,7 @@ export function MemberRegistrationList({
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((row) => {
+                  {rows.map((row, rowIndex) => {
                     return (
                       <tr
                         key={row.id}
@@ -236,6 +245,7 @@ export function MemberRegistrationList({
                         onFocus={centerRowOnKeyboardFocus}
                         className="cursor-pointer"
                       >
+                        <td className="px-4">{rowIndex + 1}</td>
                         {COLUMNS.map((column, index) => (
                           <td
                             key={column.label}

@@ -182,6 +182,31 @@ test('ATT-38 정정과 삭제의 사유 검사', async () => {
   );
 });
 
+test('ATT-37 칸의 사유는 가장 최근 정정 사유이고, 첫 입력은 null이다', async () => {
+  const { save, sheet } = await setup();
+  const reasonOf = (enrollmentId: number, query = 'week_id=109') =>
+    sheet(`${query}&track=ENGINEERING`)
+      .rows.find((row) => row.enrollment_id === enrollmentId)
+      ?.cells.find((cell) => cell.week_id === 109)?.reason;
+  assert.equal(reasonOf(UNRECORDED), null);
+
+  const created = save(109, [newCell(UNRECORDED), newCell(RECORDED)]).results[0].record;
+  assert.ok(created);
+  assert.equal(reasonOf(UNRECORDED), null);
+
+  const edit = (status: Cell['status'], version: number, reason: string) =>
+    save(109, [
+      { enrollment_id: UNRECORDED, status, record_id: created.record_id, version, reason },
+    ]);
+  edit('LATE', 0, '지각으로 정정');
+  assert.equal(reasonOf(UNRECORDED), '지각으로 정정');
+  edit('EARLY_LEAVE', 1, '조퇴로 다시 정정');
+  assert.equal(reasonOf(UNRECORDED, 'season_id=27'), '조퇴로 다시 정정');
+  assert.equal(reasonOf(RECORDED), null);
+  edit(null, 2, '잘못 입력한 기록');
+  assert.equal(reasonOf(UNRECORDED), '잘못 입력한 기록');
+});
+
 test('ATT-38 버전 충돌', async () => {
   const { save, recordOf } = await setup();
   const latest = recordOf(101, RECORDED);

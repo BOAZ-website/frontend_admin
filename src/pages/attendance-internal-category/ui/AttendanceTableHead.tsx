@@ -17,7 +17,6 @@ const NARROW_HEAD_CELL = `text-center px-1 py-4 ${TEXT_BODY} font-semibold bg-sl
 /** 좌우 여백이 HEAD_CELL과 다른 열. */
 const HEAD_CELL_OF: Readonly<Record<string, string>> = {
   index: `relative ${NARROW_HEAD_CELL}`,
-  memo: `relative text-center px-3 py-4 ${TEXT_BODY} font-semibold bg-slate-100`,
 };
 
 interface AttendanceTableHeadProps {
@@ -42,6 +41,7 @@ export function AttendanceTableHead({
         {columns.map((column) => {
           const title = <div className="h-5 flex items-center justify-center">{column.label}</div>;
           const isWeek = isWeekColumn(column);
+          const headingWeekNum = isWeek ? column.weekNum : column.headingWeekNum;
           return (
             <th
               key={isWeek ? `week-${column.weekNum}` : column.id}
@@ -55,10 +55,10 @@ export function AttendanceTableHead({
                     : (HEAD_CELL_OF[column.kind] ?? HEAD_CELL)
               }
             >
-              {isWeek ? (
+              {headingWeekNum !== undefined ? (
                 <WeekHeading
                   label={column.label}
-                  date={weekDates[column.weekNum]?.trim()}
+                  date={weekDates[headingWeekNum]?.trim()}
                   isSpacious={isTall}
                 />
               ) : column.note ? (

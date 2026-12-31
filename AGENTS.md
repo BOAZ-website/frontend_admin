@@ -124,7 +124,7 @@ react-router를 쓰지 않습니다. `src/app/App.tsx`가 `ActivePage` 문자열
 
 현재 화면, 사이드바 펼침, 로그인 세션(역할 포함), 내 계정 창 상태가 `App.tsx`의 `useState`에 있고 props로 내려갑니다. 출결·팀·점수 규칙 같은 화면 데이터는 각 화면이 `model/`의 Hook으로 API에서 읽습니다. 상태 관리 라이브러리는 없습니다. 여러 페이지가 공유하는 상태를 추가할 때도 이 패턴을 따르는 것이 일관성 측면에서 유리합니다.
 
-localStorage 키는 `boaz_` 접두사를 씁니다. 출결 점수는 화면에서 계산하지 않습니다. BASE·ADV 출결 관리(`InternalCategoryAttendancePage`)는 `/api/v1/attendance/scores`가, 스터디 점수와 점수 집계 화면은 `/api/v1/admin/attendance/seasons/:seasonId/scores`가 DB의 점수 규칙으로 계산합니다(`src/entities/score-rule/model/`). BASE 병행 점수도 시스템이 계산하며 ADV 병행 점수는 범위 밖입니다. 점수 집계 화면은 병행 회원의 점수를 본래 부문 줄과 병행 부문 줄로 나눠 보입니다(`parallelDeductions.ts`). 학기 탭의 병행 가점·감점은 `unit=SEASON` 응답에서 가져와 병행 점수 열에 보이고 총점에만 더합니다(세션 출석 점수에는 넣지 않음, `scoreRecords.ts`).
+localStorage 키는 `boaz_` 접두사를 씁니다. 출결 점수는 화면에서 계산하지 않습니다. ADV 출결 관리(`InternalCategoryAttendancePage`)는 `/api/v1/attendance/scores`가, BASE 출결 관리, 스터디 점수, 점수 집계 화면은 `/api/v1/admin/attendance/seasons/:seasonId/scores`가 DB의 점수 규칙으로 계산합니다(`src/entities/score-rule/model/`). BASE 병행 점수도 시스템이 계산하며 ADV 병행 점수는 범위 밖입니다. 점수 집계 화면은 병행 회원의 점수를 본래 부문 줄과 병행 부문 줄로 나눠 보입니다(`parallelDeductions.ts`). 학기 탭의 병행 가점·감점은 `unit=SEASON` 응답에서 가져와 병행 점수 열에 보이고 총점에만 더합니다(세션 출석 점수에는 넣지 않음, `scoreRecords.ts`).
 
 ### 역할(Role) 처리
 
@@ -155,7 +155,7 @@ Tailwind CSS v4를 `@tailwindcss/vite` 플러그인으로 사용합니다. `post
 
 관리자 콘솔의 색·모서리·포커스 표시 등 디자인 값은 서류 평가 앱(`frontend_recruiting_admin`) 배포본에 맞춥니다. 표의 글자·행 높이도 서류 평가 표와 같게 맞추고, 표 상자 모양, 칸 좌우 여백·열 너비, 칸 안 버튼·입력칸 크기는 화면마다 지금 값을 둡니다(`docs/05-design-system.md` 예외 E4). 출결 화면의 상태·점수 글자 색은 `src/entities/attendance/ui/`의 한 벌을 씁니다(`docs/04-code-style.md` R12-23). 모서리는 종류마다 하나로 맞춥니다: 입력칸·버튼·드롭다운은 `rounded-sm`, 표·카드·목록 상자는 `rounded-md`, 팝업 창과 사이드바 메뉴 항목은 `rounded-lg`이고, 서류 평가 탭 전용 조각은 서류 평가 앱 `review-design.css`의 px 값을 그대로 씁니다. 예외와 실제 크기는 `docs/04-code-style.md` 12-1절, 디자인 기준 값은 `docs/05-design-system.md` 6절을 따릅니다.
 
-`theme.css`에 `:root` CSS 변수(shadcn 계열 토큰과 `--sidebar-*`)가 정의되어 있고 `.dark` 블록도 있지만, 다크 모드 토글은 구현되어 있지 않습니다. 서류 평가 앱과 같게 화면은 Tailwind 클래스(`slate-*` 등, `docs/05-design-system.md` 6-3절)를 직접 쓰고, `theme.css` 역할 변수는 서류 평가 앱과 같은 값으로 그대로 둡니다. `--primary`가 `--destructive`와 같은 빨강이라 `bg-primary` 같은 역할 클래스는 새로 쓰지 않습니다(`docs/04-code-style.md` R12-6). `.dark` 블록은 ADOPT-05-06에 따라 지울 대상입니다. 폰트는 Pretendard(`index.html`에서 CDN으로 로드, `fonts.css`는 기본 글꼴·자간 지정)입니다. design-system에서 받는 것은 `core/` 글꼴뿐이고 `home/` 토큰은 쓰지 않으며, 관리자 디자인 값은 `docs/05-design-system.md` 6절이 정합니다(engineering-playbook 결정 0017). 서류 평가 앱과 다르게 두는 것은 그 절의 예외 표(E1~E7)뿐입니다.
+`theme.css`에 `:root` CSS 변수(shadcn 계열 토큰과 `--sidebar-*`)가 정의되어 있고 `.dark` 블록도 있지만, 다크 모드 토글은 구현되어 있지 않습니다. 서류 평가 앱과 같게 화면은 Tailwind 클래스(`slate-*` 등, `docs/05-design-system.md` 6-3절)를 직접 쓰고, `theme.css` 역할 변수는 서류 평가 앱과 같은 값으로 그대로 둡니다. `--primary`가 `--destructive`와 같은 빨강이라 `bg-primary` 같은 역할 클래스는 새로 쓰지 않습니다(`docs/04-code-style.md` R12-6). `.dark` 블록은 ADOPT-05-06에 따라 지울 대상입니다. 폰트는 Pretendard(`index.html`에서 CDN으로 로드, `fonts.css`는 기본 글꼴·자간 지정)입니다. design-system에서 받는 것은 `core/` 글꼴뿐이고 `home/` 토큰은 쓰지 않으며, 관리자 디자인 값은 `docs/05-design-system.md` 6절이 정합니다(engineering-playbook 결정 0017). 서류 평가 앱과 다르게 두는 것은 그 절의 예외 표(E1~E8)뿐입니다.
 
 ## 참고 문서
 

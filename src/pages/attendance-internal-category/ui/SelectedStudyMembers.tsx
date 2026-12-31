@@ -12,7 +12,6 @@ interface SelectedStudyMembersProps {
   canClearAll?: boolean;
   canClearLeader?: boolean;
   leaderLabel?: string;
-  showLeader?: boolean;
 }
 
 const FOCUS_RING =
@@ -25,7 +24,6 @@ export function SelectedStudyMembers({
   canClearAll = true,
   canClearLeader = true,
   leaderLabel = '스터디장',
-  showLeader = true,
 }: SelectedStudyMembersProps) {
   const listRef = useRef<HTMLUListElement>(null);
   const prevCountRef = useRef(value.members.length);
@@ -50,8 +48,7 @@ export function SelectedStudyMembers({
     <div className="flex flex-col lg:min-h-0 lg:grow lg:basis-0">
       <div className="mb-1.5 flex items-center justify-between">
         <span className="text-sm font-semibold text-slate-500">
-          {showLeader ? `${leaderLabel} 지정` : '선택한 회원'}{' '}
-          <span className="font-normal">({value.members.length}명)</span>
+          {`${leaderLabel} 지정`} <span className="font-normal">({value.members.length}명)</span>
         </span>
         {canClearAll && (
           <button
@@ -77,7 +74,7 @@ export function SelectedStudyMembers({
                 key={member.id}
                 className="flex min-w-0 items-center gap-1.5 border-b border-slate-100 py-1.5"
               >
-                {!showLeader ? null : isLeader && !canClearLeader ? (
+                {isLeader && !canClearLeader ? (
                   <span className="shrink-0 p-0.5 text-amber-400" aria-hidden="true">
                     <Star size={13} className="fill-amber-400" />
                   </span>
@@ -104,9 +101,7 @@ export function SelectedStudyMembers({
                   <FadeOverflowText text={member.name} />
                 </span>
                 <span className="shrink-0 text-slate-500">{member.term}기</span>
-                {showLeader && isLeader && (
-                  <span className="shrink-0 text-slate-400">{leaderLabel}</span>
-                )}
+                {isLeader && <span className="shrink-0 text-slate-400">{leaderLabel}</span>}
                 <button
                   type="button"
                   onClick={() => onChange(toggleMember(value, member))}

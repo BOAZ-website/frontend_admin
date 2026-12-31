@@ -6,7 +6,7 @@ import type {
   NewcomerEventScoreRow,
 } from '@/entities/event/model/eventScoreDto';
 import type { AttendStatus } from '@/entities/event/model/types';
-import { TERM_WIDTH, TRACK_WIDTH } from '@/shared/ui/table/columnWidths';
+import { INDEX_WIDTH, TERM_WIDTH, TRACK_WIDTH } from '@/shared/ui/table/columnWidths';
 import { NAME_WIDTH } from '@/shared/ui/table/nameColumn';
 
 /** 본문 칸 내용. 모양은 화면이 kind로 정한다. */
@@ -31,7 +31,8 @@ export interface ScoreTableColumn<Row> {
   width?: number;
   /** 합계 열(바탕색). */
   isTotal?: boolean;
-  cell: (row: Row) => ScoreTableCell;
+  /** index: 화면에 보이는 줄 순서(0부터). */
+  cell: (row: Row, index: number) => ScoreTableCell;
 }
 
 type Column<Row> = ScoreTableColumn<Row>;
@@ -46,6 +47,13 @@ const score = (value: number | null): ScoreTableCell => ({ kind: 'score', value 
 const count = (value: number): ScoreTableCell => ({ kind: 'number', text: String(value) });
 const cutText = (text: string): ScoreTableCell => ({ kind: 'text', text, isCut: true });
 
+/** 번호 열. 화면에 보이는 순서대로 1부터 매긴다. */
+const INDEX_COLUMN: Column<unknown> = column(
+  '#',
+  (_row, index) => ({ kind: 'text', text: String(index + 1) }),
+  { width: INDEX_WIDTH },
+);
+
 function memberColumns<
   Row extends { term: number | null; trackLabel: string; name: string },
 >(): Column<Row>[] {
@@ -59,6 +67,7 @@ function memberColumns<
 }
 
 export const TOTAL_COLUMNS: Column<EventTotalScoreRow>[] = [
+  INDEX_COLUMN,
   ...memberColumns<EventTotalScoreRow>(),
   column('일반 행사', (row) => score(row.general)),
   column('신입 행사', (row) =>
@@ -69,6 +78,7 @@ export const TOTAL_COLUMNS: Column<EventTotalScoreRow>[] = [
 ];
 
 export const CONFERENCE_COLUMNS: Column<ConferenceEventScoreRow>[] = [
+  INDEX_COLUMN,
   column('행사', (row) => cutText(row.eventTitle)),
   ...memberColumns<ConferenceEventScoreRow>(),
   column('1차', (row) => ({ kind: 'status', status: row.first, labels: 'conference' })),
@@ -81,6 +91,7 @@ export const CONFERENCE_COLUMNS: Column<ConferenceEventScoreRow>[] = [
 
 export function generalColumns(sessionLabels: readonly string[]): Column<GeneralEventScoreRow>[] {
   return [
+    INDEX_COLUMN,
     column('활동', (row) => cutText(row.activity)),
     ...memberColumns<GeneralEventScoreRow>(),
     // API가 이름만 준다. 같은 이름의 행사는 몇 번째인지로 가른다.
@@ -111,6 +122,7 @@ export function newcomerColumns(
   events: readonly { id: string; title: string }[],
 ): Column<NewcomerEventScoreRow>[] {
   return [
+    INDEX_COLUMN,
     ...memberColumns<NewcomerEventScoreRow>(),
     ...events.flatMap((event, index): Column<NewcomerEventScoreRow>[] => {
       const group = { id: `event:${event.id}`, label: event.title };

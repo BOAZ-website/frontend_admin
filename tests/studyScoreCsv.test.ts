@@ -6,6 +6,7 @@ import {
   buildStudyScoreCsv,
   generalTable,
   mentoringTable,
+  overallTable,
   STUDY_TEAM_SCORE_NOTE,
   studyScoreTableCells,
 } from '../src/pages/attendance-internal-category/model/studyScoreTable';
@@ -175,4 +176,17 @@ test('총점 머리글의 포함 항목 안내', () => {
   // 스터디 팀 표의 점수 열도 집계 표와 같은 안내를 쓴다.
   assert.equal(noteOf(mentoringTable(rows, ['1'], 28).columns), STUDY_TEAM_SCORE_NOTE.MENTORING);
   assert.equal(noteOf(generalTable(rows, ['1']).columns), STUDY_TEAM_SCORE_NOTE.GENERAL);
+});
+
+test('번호 열은 화면 표 맨 앞에만 있고 CSV에는 없다', () => {
+  const tables = {
+    MENTORING: mentoringTable(rows, ['1'], 28),
+    GENERAL: generalTable(rows, ['1']),
+    ALL: overallTable(rows, ['1'], '방학', 28),
+  };
+  for (const view of ['MENTORING', 'GENERAL', 'ALL'] as const) {
+    const labels = tables[view].columns.map((column) => column.label);
+    assert.equal(labels[0], '#');
+    assert.deepEqual(studyScoreTableCells(view, rows, ['1'], '방학', 28)[0], labels.slice(1));
+  }
 });

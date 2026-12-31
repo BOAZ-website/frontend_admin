@@ -7,6 +7,7 @@ import type { StudyScoreGroupDto, StudyScoreRowDto } from '@/entities/attendance
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { getTrackLabel, TRACKS } from '@/entities/track/model/track';
 import type { StudyPeriod } from '@/entities/study-team/model/dto';
+import { INDEX_WIDTH } from '@/shared/ui/table/columnWidths';
 
 import type { StudyScoreView } from './studyScoreView';
 import { STUDY_SCORE_COL_WIDTHS as WIDTH } from './tableColumnWidths';
@@ -50,6 +51,7 @@ type ScoreCell = string | number | null;
 
 /**
  * 표의 한 열. 머리글, 본문 칸, CSV가 모두 이 목록에서 나온다. `kind`는 본문 칸의 모양이다.
+ * 번호 열(`index`)은 화면에만 보이고 CSV에는 넣지 않는다.
  * `mergeKeyOf`가 있으면 같은 값이 이어지는 줄을 한 칸으로 합친다.
  */
 export type ScoreColumn<Line> = {
@@ -60,6 +62,7 @@ export type ScoreColumn<Line> = {
   /** 머리글 아래에 적는 포함 항목. 화면에만 보이고 CSV에는 넣지 않는다. */
   note?: readonly string[];
 } & (
+  | { kind: 'index' }
   | { kind: 'text' | 'name' | 'round'; valueOf: (line: Line) => string | null }
   | { kind: 'merged'; valueOf: (line: Line) => string; mergeKeyOf: (line: Line) => string }
   | { kind: 'count' | 'absence' | 'score' | 'total'; valueOf: (line: Line) => number | null }
@@ -122,6 +125,12 @@ const roundColumns = (lines: readonly StudyLine[], minCount: number): ScoreColum
     }),
   );
 
+const INDEX_COLUMN: ScoreColumn<MemberLine> = {
+  kind: 'index',
+  id: 'index',
+  label: '#',
+  width: INDEX_WIDTH,
+};
 const NAME_COLUMN: ScoreColumn<MemberLine> = {
   kind: 'name',
   id: 'name',
@@ -181,6 +190,7 @@ export function mentoringTable(
     (a, b) => TRACKS.indexOf(a.group.track) - TRACKS.indexOf(b.group.track),
   );
   const columns: ScoreColumn<StudyLine>[] = [
+    INDEX_COLUMN,
     {
       kind: 'merged',
       id: 'track',
@@ -229,6 +239,7 @@ export function mentoringTable(
 export function generalTable(rows: readonly StudyScoreRowDto[], groupIds: readonly string[]) {
   const lines = linesOf(rows, 'GENERAL', groupIds);
   const columns: ScoreColumn<StudyLine>[] = [
+    INDEX_COLUMN,
     {
       kind: 'merged',
       id: 'study-name',
@@ -288,6 +299,7 @@ export function overallTable(
         : null,
   };
   const columns: ScoreColumn<MemberLine>[] = [
+    INDEX_COLUMN,
     TERM_COLUMN,
     NAME_COLUMN,
     ...(period === '방학' ? [menmenColumn] : []),
@@ -325,13 +337,16 @@ const cellsOf = <Line>({
 }: {
   lines: readonly Line[];
   columns: readonly ScoreColumn<Line>[];
-}): ScoreCell[][] => [
-  columns.map((column) => column.label),
-  ...lines.map((line) => columns.map((column) => column.valueOf(line))),
-];
+}): ScoreCell[][] => {
+  const csvColumns = columns.filter((column) => column.kind !== 'index');
+  return [
+    csvColumns.map((column) => column.label),
+    ...lines.map((line) => csvColumns.map((column) => column.valueOf(line))),
+  ];
+};
 
 /**
- * 화면에 보이는 표와 같은 머리글·줄 순서의 값. 합친 칸(부문·조·스터디명)은 줄마다 같은 값을 반복한다.
+ * 번호 열을 뺀, 화면에 보이는 표와 같은 머리글·줄 순서의 값. 합친 칸(부문·조·스터디명)은 줄마다 같은 값을 반복한다.
  * `rows`는 화면에서 이미 `view`로 거른 목록이다.
  */
 export function studyScoreTableCells(

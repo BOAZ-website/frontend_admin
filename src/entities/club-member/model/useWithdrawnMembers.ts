@@ -8,6 +8,8 @@ export interface WithdrawnMembersPage {
   members: ClubMember[];
   /** 받은 쪽 번호(1부터). */
   page: number;
+  /** 한 쪽에 담는 사람 수. */
+  size: number;
   /** 전체 쪽 수. 사람이 없으면 0이다. */
   totalPages: number;
 }
@@ -38,6 +40,7 @@ export function useWithdrawnMembers(page: number, isEnabled: boolean): Withdrawn
             data: {
               members: result.members,
               page: result.currentPage,
+              size: result.size,
               totalPages: result.totalPages,
             },
             error: null,

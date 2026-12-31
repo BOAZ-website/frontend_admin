@@ -113,10 +113,8 @@ test('출결 변경은 새 객체를 돌려주고 원본은 바꾸지 않는다'
     weekNum: 2,
     memberKey: members[0].id,
     status: 'present',
-    memo: '정상',
   });
   assert.equal(getStudyCell(next, 's3', 2, members[0].id)?.status, 'present');
-  assert.equal(getStudyCell(next, 's3', 2, members[0].id)?.memo, '정상');
   assert.equal(getStudyCell(attendance, 's3', 2, members[0].id)?.status, 'unmarked');
 });
 

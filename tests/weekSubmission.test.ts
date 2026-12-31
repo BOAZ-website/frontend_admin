@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { submitWeekAttendance } from '../src/entities/attendance/api/submitWeekApi';
 import {
   buildWeekSubmission,
   countUnmarked,
   submissionKey,
 } from '../src/pages/attendance-internal-category/model/weekSubmission';
+import { api } from '../src/shared/api/client';
 
 const attendee = (over: Record<string, unknown>) =>
   ({
@@ -26,7 +28,7 @@ const attendee = (over: Record<string, unknown>) =>
 test('제출 요청은 그 팀·주차 사람들의 상태값만 담는다', () => {
   const submission = buildWeekSubmission('BASE', 27, 3, 'base_analysis', [
     attendee({}),
-    attendee({ id: 'b_w3', originalId: 'b', name: '나', status: 'late', memo: '10분 지각' }),
+    attendee({ id: 'b_w3', originalId: 'b', name: '나', status: 'late' }),
     attendee({ id: 'c_w3', originalId: 'c', name: '다', teamId: 'base_vis' }), // 다른 팀
     attendee({ id: 'd_w2', originalId: 'd', name: '라', weekNum: 2 }), // 다른 주차
   ]);
@@ -41,8 +43,6 @@ test('제출 요청은 그 팀·주차 사람들의 상태값만 담는다', () 
       ['b', 'late'],
     ],
   );
-  assert.equal(submission.records[1].memo, '10분 지각');
-  assert.equal('memo' in submission.records[0], false);
 });
 
 test('미정 상태의 인원 수를 센다', () => {
@@ -66,4 +66,13 @@ test('ADV 제출 요청은 group=ADV로 만들어진다', () => {
   assert.equal(submission.group, 'ADV');
   assert.equal(submission.teamId, 'adv_t1');
   assert.equal(submission.records.length, 1);
+});
+
+test('제출할 때 memo를 보내지 않아 저장된 값을 지우지 않는다', async (t) => {
+  const post = t.mock.method(api, 'post', async () => ({ submittedAt: '2026-12-31 10:00' }));
+
+  await submitWeekAttendance(buildWeekSubmission('ADV', 26, 3, 'base_analysis', [attendee({})]));
+
+  const [, body] = post.mock.calls[0].arguments as unknown as [string, unknown];
+  assert.deepEqual(body, { records: [{ memberId: 'a', status: 'present' }] });
 });

@@ -27,6 +27,8 @@ interface TableColumnBase {
   minWidth?: number;
   /** 머리글 아래 칸에 적는 안내. 화면에만 보이고 CSV에는 넣지 않는다. */
   note?: readonly string[];
+  /** 주차 열은 아니지만 머리글에 이 주차의 날짜를 붙이는 열(주차 하나 표의 출결 열). */
+  headingWeekNum?: number;
 }
 
 /** 주차·회차 열. 머리글에 날짜가 붙는다. */
@@ -54,8 +56,6 @@ interface WeekItem {
 const SESSION_SCORE_LABEL = '세션 출석 점수';
 /** 지각과 조퇴 배점이 달라 '지각 -1, 조퇴 -2'처럼 둘 다 적을 때 지각조퇴 열의 기본 너비. */
 const LATE_SPLIT_WIDTH = 88;
-/** 병행 여부 열. 전체 주차 표와 BASE 개별 주차 표가 이름과 너비를 함께 쓴다. */
-const CONCURRENT_COLUMN = { kind: 'concurrent', label: '병행 여부', width: 82 } as const;
 
 export type MatrixColumnKind =
   | 'index'
@@ -125,7 +125,7 @@ export function matrixColumns({
       : []),
     ...(isSummary
       ? [
-          { ...CONCURRENT_COLUMN, id: 'matrix_concurrent' },
+          { kind: 'concurrent' as const, id: 'matrix_concurrent', label: '병행 여부', width: 82 },
           {
             kind: 'total' as const,
             id: 'matrix_total',
@@ -138,30 +138,35 @@ export function matrixColumns({
   ];
 }
 
-export type WeekRosterColumnKind = 'name' | 'term' | 'track' | 'status' | 'memo' | 'concurrent';
+export type WeekRosterColumnKind = 'index' | 'name' | 'term' | 'track' | 'status' | 'reason';
 
 /** BASE·ADV 팀 표(주차 하나). */
 export function weekRosterColumns({
   isAdv,
   statusButtonCount,
+  week,
 }: {
   isAdv: boolean;
   /** 출결 칸에 놓이는 상태 버튼 수. 글자만 보이면 0이다. */
   statusButtonCount: number;
+  /** 고른 주차. 있으면 출결 열의 머리글이 주차 이름과 진행일이 된다. */
+  week?: WeekItem;
 }): FixedTableColumn<WeekRosterColumnKind>[] {
   return [
+    { kind: 'index', id: 'index', label: '#', width: INDEX_WIDTH },
     { kind: 'name', id: 'name', label: '이름', width: 100 },
     { kind: 'term', id: 'term', label: '기수', width: 70 },
     ...(isAdv ? [{ kind: 'track' as const, id: 'track', label: '부문', width: 80 }] : []),
     {
       kind: 'status',
       id: 'status',
-      label: '출결',
+      label: week?.label ?? '출결',
+      headingWeekNum: week?.weekNum,
       width: defaultStatusColWidth(isAdv, statusButtonCount),
       minWidth: minStatusColWidth(statusButtonCount),
     },
-    { kind: 'memo', id: 'memo', label: '비고', width: 240 },
-    ...(isAdv ? [] : [{ ...CONCURRENT_COLUMN, id: 'concurrent' }]),
+    // ADV는 아직 정정 사유를 받지 않는다.
+    ...(isAdv ? [] : [{ kind: 'reason' as const, id: 'reason', label: '정정 사유', width: 160 }]),
   ];
 }
 

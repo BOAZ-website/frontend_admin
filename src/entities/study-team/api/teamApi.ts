@@ -6,8 +6,6 @@ import { api, withQuery } from '@/shared/api/client';
 
 import {
   type AddTeamMembersResponse,
-  type BaseTrackCreateResponse,
-  type CreateBaseTrackRequest,
   type RemoveTeamMemberResponse,
   TEAM_API_PATHS,
   type TeamApiGroup,
@@ -36,11 +34,6 @@ export function fetchTeamDetail(
   weekNum?: number,
 ): Promise<TeamDetailResponse> {
   return api.get(withQuery(teamPath(group, teamId), { weekNum }));
-}
-
-/** BASE 트랙 출결 생성(트랙이 없으면 만들고 회원을 트랙원으로 추가). */
-export function createBaseTrack(request: CreateBaseTrackRequest): Promise<BaseTrackCreateResponse> {
-  return api.post(TEAM_API_PATHS.BASE, request);
 }
 
 /** 팀명·스터디명·팀장·일정·설명 수정. 보낸 값만 바뀐다. */

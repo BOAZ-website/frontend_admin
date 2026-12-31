@@ -75,8 +75,6 @@ export interface AttendanceRecordInput {
   memberId: string;
   subType?: SubType;
   status: AttendanceStatus;
-  /** 보내지 않으면 기존 비고를 유지하고, 빈 문자열이나 null이면 지운다. */
-  memo?: string | null;
 }
 
 /** 첨부 파일. 백엔드 연동 시 multipart로 바꾼다. */
