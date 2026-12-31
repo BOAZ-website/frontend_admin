@@ -64,9 +64,9 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-2 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          {PAGE_LABELS['system-audit']}
+      <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 pb-2">
+        <h1 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+          <FadeOverflowText text={PAGE_LABELS['system-audit']} />
         </h1>
       </div>
 

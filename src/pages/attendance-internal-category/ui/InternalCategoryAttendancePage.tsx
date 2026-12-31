@@ -236,8 +236,8 @@ const INTERNAL_TABLE_RESERVED_PX = 390;
 const EXPANDED_SAVED_PX = 170;
 /** 확장 때 패널 안에 다시 넣는 주차 줄 높이(약). */
 const WEEK_BAR_PX = 60;
-/** 개별 주차 표 위의 명단 줄 높이(간격 포함). 전체 주차에는 이 줄이 없다. */
-const ROSTER_LINE_PX = 53;
+/** 개별 주차 표 위의 버튼 줄 높이(간격 포함). 제출·수정 버튼이 없으면 이 줄도 없다. */
+const WEEK_ACTIONS_PX = 53;
 
 /** 표에 보이는 부문 이름. 그 사람 기수로 고른다(28기부터 분석은 AI). */
 const trackNameOf = (
@@ -570,7 +570,7 @@ export function InternalCategoryAttendancePage({
 
   // ADV 주차 출결 제출: 제출 여부는 DB의 출결 세션(submitted)에 저장되고, 제출한 주차는 수정 모드가 아니면 고를 수 없다.
   const [isSubmittingWeek, setIsSubmittingWeek] = useState(false);
-  // 제출한 주차를 다시 고칠 때 켜지는 수정 모드(명단 제목 줄의 수정 버튼). 수정 완료 시 다시 제출한다.
+  // 제출한 주차를 다시 고칠 때 켜지는 수정 모드(표 위의 수정 버튼). 수정 완료 시 다시 제출한다.
   const [editingWeekKey, setEditingWeekKey] = useState<string | null>(null);
   const { showToast, showErrorToast, toastNode } = useToast();
 
@@ -1727,7 +1727,7 @@ export function InternalCategoryAttendancePage({
   );
 
   // 진행된(종료·진행 중) 주차만 직접 출결 선택 가능.
-  // BASE의 지난(CLOSED) 주차는 값만 보이고, 명단 제목 줄의 수정 버튼을 눌러야 고칠 수 있다.
+  // BASE의 지난(CLOSED) 주차는 값만 보이고, 표 위의 수정 버튼을 눌러야 고칠 수 있다.
   const isWeekDirectEditable = useCallback(
     (weekNum: number) => {
       // ADV: 진행 중인 주차가 3주차까지일 때만 이 화면에서 직접 고른다. 지난 주차는 결과만 보이고,
@@ -2880,20 +2880,6 @@ export function InternalCategoryAttendancePage({
     </Tooltip>
   );
 
-  /** 스터디 팀 하나의 전체 회차 화면. */
-  /** 병행 여부 칸. 전체 주차 표와 BASE 개별 주차 표가 함께 쓴다. */
-  const concurrentCell = (isConcurrent: boolean) => (
-    <td className={`${BODY_CELL} font-sans ${COUNT_BG.concurrent}`}>
-      <div className="flex h-5 items-center justify-center">
-        <span
-          className={`text-sm font-semibold ${isConcurrent ? 'text-indigo-700' : 'text-slate-500'}`}
-        >
-          {isConcurrent ? '병행' : '비병행'}
-        </span>
-      </div>
-    </td>
-  );
-
   // 본문 칸. 열 종류마다 하나씩 두어, 열을 더하고 칸을 빠뜨리면 타입 검사에서 걸린다.
   type MatrixRow = (typeof filteredMatrixRows)[number];
   const matrixCells: Record<MatrixColumnKind, (row: MatrixRow, index: number) => ReactNode> = {
@@ -2947,7 +2933,17 @@ export function InternalCategoryAttendancePage({
         </div>
       </td>
     ),
-    concurrent: (row) => concurrentCell(row.isConcurrent),
+    concurrent: (row) => (
+      <td className={`${BODY_CELL} font-sans ${COUNT_BG.concurrent}`}>
+        <div className="flex h-5 items-center justify-center">
+          <span
+            className={`text-sm font-semibold ${row.isConcurrent ? 'text-indigo-700' : 'text-slate-500'}`}
+          >
+            {row.isConcurrent ? '병행' : '비병행'}
+          </span>
+        </div>
+      </td>
+    ),
     total: (row) => (
       <td className={`${NUMBER_CELL} ${TOTAL_BG}`}>
         <div className="h-5 flex items-center justify-center">
@@ -3198,9 +3194,8 @@ export function InternalCategoryAttendancePage({
         </div>
       </td>
     ),
-    concurrent: (att) => concurrentCell(concurrentMemberIds.has(att.originalId ?? att.id)),
   };
-  /** 이 주차 출결 전체 수정 버튼. 표가 가로로 넘쳐도 늘 보이게 명단 제목 줄 오른쪽 끝에 둔다. */
+  /** 이 주차 출결 전체 수정 버튼. 표가 가로로 넘쳐도 늘 보이게 표 위 오른쪽 끝에 둔다. */
   const weekEditButton =
     selectedWeek !== 0 &&
     !isAllSelected &&
@@ -3245,6 +3240,11 @@ export function InternalCategoryAttendancePage({
         />
       );
     })();
+  /** 표 위에 제출·수정 버튼 줄이 있는지. 스터디는 이 줄을 쓰지 않는다. */
+  const hasWeekActions =
+    category !== 'STUDY' &&
+    !isAllSelected &&
+    (showsSubmitControl(selectedWeek) || Boolean(weekEditButton));
 
   // 보여줄 출결 기록이 하나도 없으면 표 없이 안내 글자만 보여 준다.
   const fillAvailableTableHeight = (category === 'STUDY' && selectedWeek === 0) || isAdvTotalView;
@@ -3830,51 +3830,34 @@ export function InternalCategoryAttendancePage({
               );
             })()}
 
-            {/* 전체 주차·전체 회차 표는 제목 아래에 표를 바로 표시한다. */}
-            {!isTableEmpty && category !== 'STUDY' && selectedWeek !== 0 && (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1.5 pb-1 px-0.5">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h4 className="text-xs font-bold text-slate-900 tracking-tight whitespace-nowrap">
-                      {`${scorePeriod} ${selectedWeek}주차 출결 명단`}
-                      {savedWeekDateMapping[selectedWeek] && (
-                        <span className="ml-2 font-normal tabular-nums text-slate-500">
-                          {savedWeekDateMapping[selectedWeek]}
-                        </span>
-                      )}
-                    </h4>
-                  </div>
+            {/* 제출·수정 버튼이 없으면 제목 아래에 표를 바로 표시한다. */}
+            {!isTableEmpty && hasWeekActions && (
+              <div className="flex items-center justify-end gap-2 pt-1.5 pb-1 px-0.5">
+                {/* 주차 제출 버튼: ADV 3주차까지(지난 주차는 제출 완료 표시)의 팀별 화면 */}
+                {showsSubmitControl(selectedWeek) &&
+                  (isWeekSubmittedInDb(selectedTeam.id, selectedWeek) ? (
+                    <span className="text-xs font-normal text-slate-500 select-none">
+                      {editingWeekKey === submissionKey(viewCohort, selectedTeam.id, selectedWeek)
+                        ? '수정 중'
+                        : '제출 완료'}
+                    </span>
+                  ) : (
+                    // 제출: 종이비행기 아이콘 버튼(다른 아이콘 버튼처럼 배경 없음, 아이콘은 조금 더 진하게).
+                    <Tooltip label={isSubmittingWeek ? '제출 중' : '제출'} align="end">
+                      <button
+                        type="button"
+                        disabled={isSubmittingWeek}
+                        onClick={handleSubmitWeek}
+                        aria-label={isSubmittingWeek ? '제출 중' : '제출'}
+                        className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-wait disabled:opacity-60"
+                      >
+                        <Send size={14} aria-hidden="true" />
+                      </button>
+                    </Tooltip>
+                  ))}
 
-                  <div className="flex items-center gap-2">
-                    {/* 주차 제출 버튼: ADV 3주차까지(지난 주차는 제출 완료 표시)의 팀별 화면 */}
-                    {!isAllSelected &&
-                      showsSubmitControl(selectedWeek) &&
-                      (isWeekSubmittedInDb(selectedTeam.id, selectedWeek) ? (
-                        <span className="text-xs font-normal text-slate-500 select-none">
-                          {editingWeekKey ===
-                          submissionKey(viewCohort, selectedTeam.id, selectedWeek)
-                            ? '수정 중'
-                            : '제출 완료'}
-                        </span>
-                      ) : (
-                        // 제출: 종이비행기 아이콘 버튼(다른 아이콘 버튼처럼 배경 없음, 아이콘은 조금 더 진하게).
-                        <Tooltip label={isSubmittingWeek ? '제출 중' : '제출'} align="end">
-                          <button
-                            type="button"
-                            disabled={isSubmittingWeek}
-                            onClick={handleSubmitWeek}
-                            aria-label={isSubmittingWeek ? '제출 중' : '제출'}
-                            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-wait disabled:opacity-60"
-                          >
-                            <Send size={14} aria-hidden="true" />
-                          </button>
-                        </Tooltip>
-                      ))}
-
-                    {weekEditButton}
-                  </div>
-                </div>
-              </>
+                {weekEditButton}
+              </div>
             )}
 
             {/* Table Container: 상단 모서리 깨짐 없는 깔끔한 솔리드 라운드 박스 */}
@@ -3902,7 +3885,7 @@ export function InternalCategoryAttendancePage({
                       ? undefined
                       : INTERNAL_TABLE_RESERVED_PX -
                         (isExpanded ? EXPANDED_SAVED_PX - WEEK_BAR_PX : 0) -
-                        (selectedWeek === 0 ? ROSTER_LINE_PX : 0)
+                        (category === 'STUDY' || hasWeekActions ? 0 : WEEK_ACTIONS_PX)
                   }
                 >
                   <table

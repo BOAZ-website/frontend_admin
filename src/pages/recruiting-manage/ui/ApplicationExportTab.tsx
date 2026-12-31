@@ -5,6 +5,7 @@ import { applicationCsvSource } from '@/entities/recruitment/api/applicationCsvS
 import { CSV_DOWNLOAD_UNAVAILABLE } from '@/entities/recruitment/model/applicationCsvPolicy';
 import { TRACKS, getTrackLabel, type Track } from '@/entities/track/model/track';
 import { TRACK_IMAGE } from '@/entities/user/model/trackImage';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { downloadCsv } from '@/shared/lib/csv';
 import { useLoaded } from '@/shared/lib/useLoaded';
@@ -67,11 +68,13 @@ export function ApplicationExportTab({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-bold tracking-tight text-slate-900">지원서 내보내기</h2>
-        {term !== null && <span className="text-sm text-slate-600">제{term}기</span>}
+      <div className="flex items-center gap-2">
+        <h2 className="min-w-0 text-lg font-bold tracking-tight text-slate-900">
+          <FadeOverflowText text="지원서 내보내기" />
+        </h2>
+        {term !== null && <span className="shrink-0 text-sm text-slate-600">제{term}기</span>}
         {enabled && (
-          <span className="rounded-sm border border-slate-200 px-2 py-0.5 text-xs text-slate-600">
+          <span className="shrink-0 rounded-sm border border-slate-200 px-2 py-0.5 text-xs text-slate-600">
             예시 데이터
           </span>
         )}

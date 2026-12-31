@@ -12,6 +12,7 @@ import type {
   CurriculumTrack,
 } from '@/entities/curriculum/model/types';
 import { getCurrentTrackLabel } from '@/entities/track/model/track';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { isApiError, isResultUnknownError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
@@ -305,8 +306,10 @@ export function CurriculumSection() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 pb-2">
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900">커리큘럼</h2>
-        <div className="flex items-center gap-2">
+        <h2 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+          <FadeOverflowText text="커리큘럼" />
+        </h2>
+        <div className="flex shrink-0 items-center gap-2">
           {isEditing ? (
             <>
               {/* 지금 탭의 부문 커리큘럼만 지운다. 되돌릴 수 없어 구분선으로 취소·저장과 떨어뜨린다. */}
