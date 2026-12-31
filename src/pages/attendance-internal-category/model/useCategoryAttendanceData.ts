@@ -20,7 +20,6 @@ import { fetchSemesterWeeks } from '@/entities/cohort/api/semesterApi';
 import type { SemesterDto } from '@/entities/cohort/model/dto';
 import {
   addTeamMembers,
-  createBaseTrack,
   fetchTeamDetail,
   fetchTeams,
   removeTeamMember,
@@ -31,7 +30,6 @@ import {
   applyAttendanceChange,
   type AttendanceChange,
   type CreateAdvTeamInput,
-  type CreateBaseAttendanceInput,
 } from '@/entities/study-team/model/db';
 import {
   createGroup,
@@ -97,7 +95,6 @@ interface CategoryAttendanceData {
   /** 스터디 생성(ATT-26). */
   createStudyTeam: (input: CreateStudyGroupInput) => Promise<CreateTeamResult>;
   createAdv: (input: CreateAdvTeamInput) => Promise<CreateTeamResult>;
-  createBase: (input: CreateBaseAttendanceInput) => Promise<CreateTeamResult>;
 }
 
 const EMPTY: Source = {
@@ -261,11 +258,6 @@ export function useCategoryAttendanceData(
     return { teams: own.teams, members: own.members };
   }, [source]);
 
-  const semesterLabelOf = useCallback(
-    (cohort: number) => semesters.find((semester) => semester.cohort === cohort)?.semester,
-    [semesters],
-  );
-
   const changeAttendance = useCallback(
     (change: AttendanceChange) => {
       // 스터디 칸은 화면이 ATT-50으로 직접 저장한다. 여기로 오면 화면이 잘못 부른 것이다.
@@ -290,19 +282,6 @@ export function useCategoryAttendanceData(
         });
     },
     [attendance, group, onChanged, reload],
-  );
-
-  const runCreate = useCallback(
-    async (create: () => Promise<{ team: { id: string } }>): Promise<CreateTeamResult> => {
-      try {
-        const created = await create();
-        reload();
-        return { teamId: created.team.id };
-      } catch (error) {
-        return { error };
-      }
-    },
-    [reload],
   );
 
   return {
@@ -415,14 +394,5 @@ export function useCategoryAttendanceData(
         return { error };
       }
     },
-    createBase: (input) =>
-      runCreate(() =>
-        createBaseTrack({
-          semester: semesterLabelOf(input.cohort),
-          track: input.track,
-          memberIds: input.members.map((user) => user.id),
-          weekNums: input.weekNums ? [...input.weekNums] : undefined,
-        }),
-      ),
   };
 }

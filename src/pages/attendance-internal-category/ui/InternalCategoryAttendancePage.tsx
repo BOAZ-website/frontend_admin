@@ -48,7 +48,6 @@ import {
   studyDisplayName,
   type AttendanceChange,
   type CreateAdvTeamInput,
-  type CreateBaseAttendanceInput,
 } from '@/entities/study-team/model/db';
 import type { Member, StudyTeamInfo } from '@/entities/study-team/model/types';
 import {
@@ -486,8 +485,6 @@ interface InternalCategoryAttendancePageProps {
   semesterByCohort?: Readonly<Record<number, SemesterDto>>;
   /** ADV 팀 개설: 그 기수·부문의 다음 번호 팀과 팀원, 주차별 미정 출결을 만든다. */
   onCreateAdvTeam?: (input: CreateAdvTeamInput) => Promise<CreateTeamResult>;
-  /** BASE 출결 생성: 그 기수·트랙 팀과 트랙원, 주차별 미정 출결을 만든다. */
-  onCreateBaseAttendance?: (input: CreateBaseAttendanceInput) => Promise<CreateTeamResult>;
   /** BASE·ADV 주차 제출이 서버에서 성공하면 그 팀·주차를 DB에 제출 완료로 저장한다. */
   onSubmitWeek?: (teamId: string, weekNum: number, submittedAt: string) => void;
   /** 팀 삭제(팀 카드의 휴지통 아이콘). 성공하면 true. */
@@ -535,7 +532,6 @@ export function InternalCategoryAttendancePage({
   weeksByCohort,
   semesterByCohort,
   onCreateAdvTeam,
-  onCreateBaseAttendance,
   onSubmitWeek,
 }: InternalCategoryAttendancePageProps) {
   // 현재 기수는 반기 API가 정한다(DB의 현재 반기). 더 작은 기수는 지난 기수(아카이브)다.
@@ -966,7 +962,6 @@ export function InternalCategoryAttendancePage({
           ? `${plannedMax}회차 이하로 입력해주세요`
           : '';
   const [showCreateStudyModal, setShowCreateStudyModal] = useState(false);
-  const [showCreateAttendanceModal, setShowCreateAttendanceModal] = useState(false);
   const [showCreateAdvModal, setShowCreateAdvModal] = useState(false);
   const notifyCreated = (cohort: number, what: string) => {
     showToast(
@@ -1049,26 +1044,6 @@ export function InternalCategoryAttendancePage({
     setIsPeekOpen(true);
   };
 
-  const handleCreateBaseAttendance = async (
-    cohort: number,
-    track: Track,
-    picked: UserProfile[],
-  ) => {
-    const result = await onCreateBaseAttendance?.({
-      cohort,
-      track,
-      members: picked,
-      weekNums: weekList.map((week) => week.weekNum),
-    });
-    if (!result) return;
-    if ('error' in result) {
-      if (typeof result.error === 'string') alert(result.error);
-      else alertApiError(result.error);
-      return;
-    }
-    setShowCreateAttendanceModal(false);
-    notifyCreated(cohort, `${getTrackLabel(track, cohort)} BASE 출결`);
-  };
   const [newStudyName, setNewStudyName] = useState('');
   const [newStudyNameError, setNewStudyNameError] = useState<string>();
   const [newStudyLeaderError, setNewStudyLeaderError] = useState<string>();
@@ -3190,12 +3165,6 @@ export function InternalCategoryAttendancePage({
       aria-label="ADV 팀 개설"
       onClick={() => setShowCreateAdvModal(true)}
     />
-  ) : category === 'SESSION' ? (
-    <CreateButton
-      label="BASE"
-      aria-label="BASE 출결 생성"
-      onClick={() => setShowCreateAttendanceModal(true)}
-    />
   ) : category === 'STUDY' && canWriteGroups ? (
     <CreateButton
       label="스터디"
@@ -3276,7 +3245,7 @@ export function InternalCategoryAttendancePage({
               weekBar
             );
           return createButton ? (
-            // 만들기 버튼(BASE·ADV·스터디)은 주차 막대와 같은 줄 오른쪽 끝에 둔다.
+            // 만들기 버튼(ADV·스터디)은 주차 막대와 같은 줄 오른쪽 끝에 둔다.
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">{bar}</div>
               <div className="shrink-0 pb-2.5">{createButton}</div>
@@ -3883,19 +3852,6 @@ export function InternalCategoryAttendancePage({
       </div>
 
       {toastNode}
-
-      {/* ─── Modal: BASE 출결 생성 (트랙 선택 → DB 회원 선택) ─── */}
-      {showCreateAttendanceModal && category === 'SESSION' && (
-        <BaseAttendanceCreateModal
-          titleLabel="출결 생성"
-          submitLabel="출결 생성"
-          cohort={currentCohort}
-          cohortLabel={cohortLabelOf(cohortLabels, currentCohort)}
-          tracks={tracks}
-          onClose={() => setShowCreateAttendanceModal(false)}
-          onCreate={handleCreateBaseAttendance}
-        />
-      )}
 
       {/* ─── Modal: ADV 팀 개설 (부문 → 팀원 선택) ─── */}
       {showCreateAdvModal && category === 'ADV' && (

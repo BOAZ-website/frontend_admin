@@ -76,7 +76,6 @@ export function InternalCategoryAttendanceContainer({
       onCreateStudy={data.createStudyTeam}
       onGroupChanged={data.reloadAfterSubmit}
       onCreateAdvTeam={data.createAdv}
-      onCreateBaseAttendance={data.createBase}
     />
   );
 }
