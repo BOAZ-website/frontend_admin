@@ -42,7 +42,7 @@ export interface DialogProps {
  * 머리글(제목·닫기)과 바닥글 구분선, 흰 카드(MODAL_SURFACE), 8px 모서리(rounded-lg).
  *   · role="dialog", aria-modal, aria-labelledby(R12-12)
  *   · Escape로 닫고 Tab은 창 안에서만 돈다. 팝업이 겹치면 맨 위 창만 반응한다(R12-11·R12-13, useDialogKeyboard)
- *   · 열면 첫 입력칸(없으면 창 자체)으로 포커스를 옮기고, 닫으면 열기 전 요소로 되돌린다
+ *   · 열면 쓸 수 있는 첫 입력칸(없으면 창 자체)으로 포커스를 옮기고, 닫으면 열기 전 요소로 되돌린다
  * 확인·안내만 하는 창은 이 틀이 아니라 브라우저 기본 창(window.confirm·window.alert)을 쓴다(R12-15·R12-16).
  */
 export function Dialog({
@@ -64,8 +64,8 @@ export function Dialog({
   const [previous] = useState(() => document.activeElement);
   useEffect(() => {
     const panel = panelRef.current;
-    // 입력칸이 없으면 창 자체에 포커스를 둔다. 닫기 버튼에 두면 열자마자 포커스 테두리가 가장 눈에 띈다.
-    (panel?.querySelector<HTMLElement>('input, select, textarea') ?? panel)?.focus();
+    // 쓸 수 있는 입력칸이 없으면(잠긴 칸은 포커스를 못 받는다) 창 자체에 포커스를 둔다. 닫기 버튼에 두면 열자마자 포커스 테두리가 가장 눈에 띈다.
+    (panel?.querySelector<HTMLElement>(':is(input, select, textarea):enabled') ?? panel)?.focus();
     return () => {
       if (previous instanceof HTMLElement) previous.focus();
     };
