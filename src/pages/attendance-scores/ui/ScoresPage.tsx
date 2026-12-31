@@ -30,7 +30,7 @@ import {
   NAME_CELL,
   NOTE_HEAD_CELL,
   NUMBER_CELL,
-  ROW_CLASS,
+  pairRowClass,
   STATUS_CELL,
   TEXT_MUTED,
 } from '@/shared/ui/table/tableStyles';
@@ -298,7 +298,7 @@ const LEAD_COLUMNS = [
 // border-separate 표에서는 줄(tr)의 테두리가 그려지지 않아 아래 선은 칸마다 준다.
 const HEAD_LINE =
   'bg-slate-100 text-sm divide-x divide-slate-200 [&>th]:border-b [&>th]:border-slate-200';
-const BODY_LINE = `${ROW_CLASS} [&>td]:border-b [&>td]:border-slate-200`;
+const BODY_LINE = '[&>td]:border-b [&>td]:border-slate-200';
 
 function ScoreTable({
   period,
@@ -466,7 +466,7 @@ function ScoreTable({
                   );
                   return (
                     <Fragment key={m.id}>
-                      <tr className={BODY_LINE}>
+                      <tr className={`${pairRowClass(0, span)} ${BODY_LINE}`}>
                         <td rowSpan={span} className={BODY_CELL}>
                           {index + 1}
                         </td>
@@ -497,7 +497,9 @@ function ScoreTable({
                       </tr>
                       {m.parallelWeeks && m.parallelTrack && (
                         // 이 줄의 마지막 칸 오른쪽에는 윗줄에서 합친 칸이 있어 구분선을 따로 긋는다.
-                        <tr className={`${BODY_LINE} [&>td:last-child]:border-r`}>
+                        <tr
+                          className={`${pairRowClass(1, span)} ${BODY_LINE} [&>td:last-child]:border-r`}
+                        >
                           {trackCell(m.parallelTrack)}
                           {weekCells(m.parallelWeeks)}
                           {SCORE_COLUMNS.map(

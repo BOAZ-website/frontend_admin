@@ -102,6 +102,7 @@ import {
   NAME_CELL,
   NARROW_BODY_CELL,
   NUMBER_CELL,
+  pairRowClass,
   ROW_CLASS,
   STATUS_CELL,
   TEXT_BODY,
@@ -2988,7 +2989,7 @@ export function InternalCategoryAttendancePage({
     row.studyTypeIndex === 0 && (
       <td
         rowSpan={isMentoringStudy ? 2 : 1}
-        className={`${className} bg-white ${isMentoringStudy ? 'border-b border-b-slate-200' : ''}`}
+        className={`${className} ${isMentoringStudy ? 'border-b border-b-slate-200' : ''}`}
       >
         {children}
       </td>
@@ -3898,7 +3899,7 @@ export function InternalCategoryAttendancePage({
                         {displayedStudyTeamRows.map((row, index) => (
                           <tr
                             key={row.id}
-                            className={`${ROW_CLASS} ${row.studyTypeIndex === 1 ? '[&>td]:border-b [&>td]:border-b-slate-200' : ''}`}
+                            className={`${pairRowClass(row.studyTypeIndex, isMentoringStudy ? 2 : 1)} ${row.studyTypeIndex === 1 ? '[&>td]:border-b [&>td]:border-b-slate-200' : ''}`}
                           >
                             {studyTableColumns.map((column) => (
                               <Fragment

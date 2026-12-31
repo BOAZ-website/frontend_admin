@@ -27,7 +27,7 @@ import {
   BODY_CELL,
   HEAD_ROW,
   NAME_CELL,
-  ROW_CLASS,
+  pairRowClass,
   TEXT_BODY,
 } from '@/shared/ui/table/tableStyles';
 import { INDEX_WIDTH } from '@/shared/ui/table/columnWidths';
@@ -607,7 +607,7 @@ function StudyRoundPanel({
                       const value = statusDraft[key];
                       const isFirstRow = rowIndex === 0;
                       return (
-                        <tr key={key} className={ROW_CLASS}>
+                        <tr key={key} className={pairRowClass(rowIndex, rowSpan)}>
                           {isFirstRow && (
                             <>
                               <td rowSpan={rowSpan} className={BODY_CELL}>

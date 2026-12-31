@@ -20,6 +20,17 @@ export const TD_CLASS = `px-2 py-4 text-center text-sm ${TEXT_BODY} overflow-hid
 /** 목록 표의 한 줄: 높이 48px, 칸 사이 세로줄, 마우스를 올리면 연한 바탕. */
 export const ROW_CLASS = 'h-12 divide-x divide-slate-200 transition-colors hover:bg-slate-50/70';
 
+/**
+ * 한 사람이 두 줄(멘멘·친바, 본래 부문·병행 부문)인 표의 줄. 어느 줄에 마우스를 올려도 두 줄이 함께 칠해진다.
+ * 한 줄뿐인 사람은 ROW_CLASS와 같다.
+ */
+export function pairRowClass(rowIndex: number, rowCount: number): string {
+  if (rowCount < 2) return ROW_CLASS;
+  return rowIndex === 0
+    ? `${ROW_CLASS} [@media(hover:hover)]:has-[+tr:hover]:bg-slate-50/70`
+    : `${ROW_CLASS} [@media(hover:hover)]:[tr:hover+&]:bg-slate-50/70`;
+}
+
 /*
  * 열이 많은 출결·점수 표(주차별 출결, 점수 집계)의 줄·칸. 본문 줄은 위 ROW_CLASS를 함께 쓴다.
  */
