@@ -14,6 +14,7 @@ import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
+import { FadeScrollRow } from '@/shared/ui/FadeScrollRow';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { Pagination } from '@/shared/ui/Pagination';
@@ -141,31 +142,33 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
         />
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {config.hasTrackFilter && (
-          <FilterDropdown<ArchiveTrack>
-            ariaLabel="부문 필터"
-            title="전체 부문"
-            value={track}
-            options={TRACK_FILTER_OPTIONS}
-            onChange={filterBy(setTrack)}
+      <div className="flex justify-end">
+        <FadeScrollRow label="목록 필터" className="flex items-center gap-2">
+          {config.hasTrackFilter && (
+            <FilterDropdown<ArchiveTrack>
+              ariaLabel="부문 필터"
+              title="전체 부문"
+              value={track}
+              options={TRACK_FILTER_OPTIONS}
+              onChange={filterBy(setTrack)}
+            />
+          )}
+          {config.hasTermFilter && (
+            <FilterDropdown<string>
+              ariaLabel="기수 필터"
+              title="전체 기수"
+              value={term}
+              options={termOptions}
+              onChange={filterBy(setTerm)}
+            />
+          )}
+          <SearchInput
+            ariaLabel={config.titleLabel}
+            value={keyword}
+            onChange={filterBy(setKeyword)}
+            placeholder={config.titleLabel}
           />
-        )}
-        {config.hasTermFilter && (
-          <FilterDropdown<string>
-            ariaLabel="기수 필터"
-            title="전체 기수"
-            value={term}
-            options={termOptions}
-            onChange={filterBy(setTerm)}
-          />
-        )}
-        <SearchInput
-          ariaLabel={config.titleLabel}
-          value={keyword}
-          onChange={filterBy(setKeyword)}
-          placeholder={config.titleLabel}
-        />
+        </FadeScrollRow>
       </div>
 
       {terms.error && (

@@ -7,6 +7,7 @@ import type { MemberSummary } from '@/entities/club-member/model/types';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { getTrackFilterLabel, getTrackLabel, TRACKS } from '@/entities/track/model/track';
+import { FadeScrollRow } from '@/shared/ui/FadeScrollRow';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
@@ -136,8 +137,8 @@ export function RosterPicker({ inRosterIds, isSaving, onAdd, actionSlot }: Roste
   return (
     <div className="space-y-2">
       {actionSlot && createPortal(actions, actionSlot)}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+      <div className="flex justify-end">
+        <FadeScrollRow label="목록 필터" className="flex items-center gap-2">
           <FilterDropdown<string>
             ariaLabel="부문 필터"
             title="전체 부문"
@@ -167,7 +168,7 @@ export function RosterPicker({ inRosterIds, isSaving, onAdd, actionSlot }: Roste
             }}
             placeholder="이름"
           />
-        </div>
+        </FadeScrollRow>
       </div>
       {error && (
         <LoadFailureNotice

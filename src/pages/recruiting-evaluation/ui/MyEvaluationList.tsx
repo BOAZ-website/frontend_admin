@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
+import { FadeScrollRow } from '@/shared/ui/FadeScrollRow';
 import { FilterDropdown, type FilterDropdownOption } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
@@ -170,12 +171,12 @@ export function MyEvaluationList({
 
   return (
     <section aria-label="평가 대상 목록">
-      <div className="review-list-toolbar flex flex-wrap items-center justify-between gap-3 pb-3">
+      <div className="review-list-toolbar flex items-center justify-between gap-3 pb-3">
         {/* 표 상자 모서리 곡선이 끝나는 6px(rounded-md)에 맞추고, 줄 아래쪽에 붙여 표와 12px(pb-3) 간격을 둔다. */}
-        <span className="self-end pl-1.5 text-xs font-semibold text-slate-600">
+        <span className="shrink-0 self-end pl-1.5 text-xs font-semibold text-slate-600">
           총 {submittedCount}명
         </span>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <FadeScrollRow label="목록 필터" className="flex items-center gap-2 text-xs">
           <FilterDropdown
             ariaLabel="개인 평가 필터"
             title="개인 평가"
@@ -197,16 +198,13 @@ export function MyEvaluationList({
             options={REVIEW_SORT_OPTIONS}
             onChange={(sort) => updateQuery({ sort })}
           />
-          {/* 검색과 새로고침 묶음. 좁은 화면에서 한 덩어리로 함께 줄바꿈한다(review-design.css). */}
-          <div className="review-search-group">
-            <SearchInput
-              ariaLabel="지원자 검색"
-              placeholder="이름, 이메일, 학교, 전공"
-              value={query.search}
-              onChange={(search) => updateQuery({ search })}
-            />
-          </div>
-        </div>
+          <SearchInput
+            ariaLabel="지원자 검색"
+            placeholder="이름, 이메일, 학교, 전공"
+            value={query.search}
+            onChange={(search) => updateQuery({ search })}
+          />
+        </FadeScrollRow>
       </div>
 
       <div className="rounded-md border border-slate-200 bg-white">
