@@ -31,8 +31,8 @@ export function ScrollTableBox({ children, reservedPx, className = '' }: ScrollT
       tabIndex={0}
       // 머리 줄 바탕(bg-white)은 머리 칸에 바탕이 없는 표에서도 아래 줄이 비쳐 보이지 않게 한다.
       // :where()로 우선순위를 0으로 두어 thead에 직접 준 바탕(bg-slate-100, R12-19)이 이기게 한다.
-      // border-collapse 표의 줄 테두리는 머리 줄을 고정해도 본문과 함께 밀려 올라가므로, 아래 선은 after로 머리 줄에 직접 그린다.
-      className={`overflow-auto [&>table>thead]:sticky [&>table>thead]:top-0 [&>table>thead]:z-10 [:where(&>table>thead)]:bg-white [&>table>thead]:after:pointer-events-none [&>table>thead]:after:absolute [&>table>thead]:after:inset-x-0 [&>table>thead]:after:bottom-0 [&>table>thead]:after:z-30 [&>table>thead]:after:h-px [&>table>thead]:after:bg-slate-200 [&>table>thead]:after:content-[''] ${className}`}
+      // border-collapse 표의 줄 테두리는 머리 줄을 고정해도 본문과 함께 밀려 올라가므로, 아래 선은 after로 머리 줄에 직접 그린다(바탕색이 사라지는 고대비 모드에서도 보이게 테두리로).
+      className={`overflow-auto [&>table>thead]:sticky [&>table>thead]:top-0 [&>table>thead]:z-10 [:where(&>table>thead)]:bg-white [&>table>thead]:after:pointer-events-none [&>table>thead]:after:absolute [&>table>thead]:after:inset-x-0 [&>table>thead]:after:bottom-0 [&>table>thead]:after:z-30 [&>table>thead]:after:border-b [&>table>thead]:after:border-slate-200 [&>table>thead]:after:content-[''] ${className}`}
       style={
         reservedPx === undefined
           ? undefined
