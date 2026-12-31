@@ -8,6 +8,7 @@ import type { Database } from 'sql.js';
 
 import type { SubmitWeekResponse } from '@/entities/attendance/model/dto';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
+import { saveAttendanceRecord } from '@/entities/study-team/api/teamRepository';
 import type { TeamApiGroup } from '@/entities/study-team/model/dto';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 import { localDateTime } from '@/shared/lib/date';
@@ -142,23 +143,12 @@ function writeRecords(
   records: readonly RecordInput[],
 ): void {
   records.forEach((record) =>
-    execute(
-      db,
-      `INSERT INTO attendance_records (team_id, week_id, member_id, sub_type, status, memo)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(team_id, week_id, member_id, sub_type) DO UPDATE SET
-         status = excluded.status,
-         memo = CASE WHEN ? THEN excluded.memo ELSE attendance_records.memo END`,
-      [
-        teamId,
-        weekId,
-        record.memberId,
-        record.subType,
-        record.status,
-        record.memo?.trim() || null,
-        record.memo === undefined ? 0 : 1,
-      ],
-    ),
+    saveAttendanceRecord(db, {
+      ...record,
+      teamId,
+      weekId,
+      memo: record.memo === undefined ? undefined : record.memo?.trim() || null,
+    }),
   );
 }
 
