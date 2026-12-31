@@ -27,8 +27,6 @@ interface SplitViewProps {
   titleSlotRef?: (element: HTMLElement | null) => void;
   /** 오른쪽 상세 패널 내용. */
   children: ReactNode;
-  /** 왼쪽 목록의 처음 비율(%). 없으면 출결 분할 화면과 같은 기본값. */
-  initialListRatio?: number;
   /** 제목 아래 구분선을 그린다. 패널 내용이 탭 밑줄로 시작하면 꺼서 선이 두 줄로 보이지 않게 한다. */
   hasTitleDivider?: boolean;
 }
@@ -45,10 +43,9 @@ export function SplitView({
   panelTitle,
   titleSlotRef,
   children,
-  initialListRatio,
   hasTitleDivider = true,
 }: SplitViewProps) {
-  const { containerRef, listStyle, divider } = useSplitRatio(initialListRatio);
+  const { containerRef, listStyle, divider } = useSplitRatio();
   const [isFullScreen, setIsFullScreen] = useState(false);
   // 패널이 닫히면 전체 화면도 푼다. 다시 열 때는 분할 화면으로 시작한다.
   const [wasOpen, setWasOpen] = useState(isOpen);

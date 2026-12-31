@@ -50,9 +50,6 @@ import {
   TeamCard,
 } from './InputPageParts';
 
-/** 왼쪽 목록의 처음 너비(%). 조 이름이 짧아 ADV 입력보다 좁게 둔다. */
-const STUDY_LIST_RATIO = 15;
-
 /** 출결 선택지(서버의 allowed_statuses)의 글자와 버튼 색. */
 const STUDY_STATUS: Record<StudyEntryStatus, { label: string; tone: AttendanceStatus }> = {
   PRESENT: { label: '출석', tone: 'present' },
@@ -177,7 +174,6 @@ export function StudyInputPage({
       <InputSplitLayout
         isFullScreen={isExpanded}
         isPanelBoxed={group !== null}
-        initialListRatio={STUDY_LIST_RATIO}
         list={
           <StudyGroupList
             data={{ ...data, selectGroup }}

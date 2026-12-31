@@ -732,7 +732,6 @@ export function MemberManagementPage() {
       {/* 2. 명단 목록(왼쪽)과 고른 명단의 표(오른쪽). 권한 관리 화면과 같은 분할 화면이다. */}
       <SplitView
         listLabel="동아리원 명단 목록"
-        initialListRatio={13.5}
         list={
           <div className="space-y-4">
             <section className="space-y-2" aria-labelledby="members-all-heading">

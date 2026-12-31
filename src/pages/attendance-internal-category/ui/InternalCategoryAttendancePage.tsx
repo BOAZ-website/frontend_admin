@@ -381,12 +381,6 @@ const ATTEND_STATUS_LABEL: Record<AttendStatus, string> = {
 /** 스터디 관리(…) 버튼에 마우스를 이만큼 올려 두면 메뉴가 열린다. 지나가기만 할 때는 열리지 않는다. */
 const STUDY_MENU_HOVER_OPEN_MS = 300;
 const ADV_SCORE_SUMMARY_TITLE = 'ADV 총점수 집계';
-/** 출결 관리 화면마다 처음 열었을 때 왼쪽 목록의 기본 비율(%). 항목 길이에 맞추고 가운데 막대로 다시 조절할 수 있다. */
-const INITIAL_SPLIT_RATIO: Record<InternalCategory, number> = {
-  SESSION: 13.5,
-  ADV: 19.4,
-  STUDY: 18,
-};
 
 const STUDY_MENU_WIDTH = 128;
 const STUDY_MENU_GAP = 6;
@@ -835,7 +829,7 @@ export function InternalCategoryAttendancePage({
   const [isFullScreen, setIsFullScreen] = useState(false);
 
   // Draggable Split Pane State
-  const { containerRef, listStyle, divider } = useSplitRatio(INITIAL_SPLIT_RATIO[category]);
+  const { containerRef, listStyle, divider } = useSplitRatio();
 
   // Events and Attendees
   // 명단은 DB에서 기수별로 이미 걸러진 값을 그대로 쓴다.
