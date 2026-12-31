@@ -50,8 +50,8 @@ test('지각과 조퇴 배점이 다르면 안내가 들어가게 지각조퇴 �
 
 test('주차 하나 표의 열: 병행 여부는 없고, ADV에만 부문이, BASE에만 정정 사유가 있다', () => {
   const rosterOf = (isAdv: boolean) => labelsOf(weekRosterColumns({ isAdv, statusButtonCount: 0 }));
-  assert.deepEqual(rosterOf(false), ['이름', '기수', '출결', '정정 사유']);
-  assert.deepEqual(rosterOf(true), ['이름', '기수', '부문', '출결']);
+  assert.deepEqual(rosterOf(false), ['#', '이름', '기수', '출결', '정정 사유']);
+  assert.deepEqual(rosterOf(true), ['#', '이름', '기수', '부문', '출결']);
 });
 
 test('주차 하나 표의 출결 열 머리글은 고른 주차 이름이고 진행일이 붙는다', () => {
