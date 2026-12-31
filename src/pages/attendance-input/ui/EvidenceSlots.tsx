@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, Check, Folder, Upload } from 'lucide-react';
 
 import { hasPdfSignature, MAX_IMAGE_SIZE_BYTES, MAX_PDF_SIZE_BYTES } from '@/shared/lib/file';
+import { DialogOverlay } from '@/shared/ui/dialog/DialogOverlay';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
 
@@ -329,9 +330,11 @@ interface PhotoLightboxProps {
 /** 활동 사진 원본 크게 보기. 바탕이나 닫기를 누르면 닫는다. */
 export function PhotoLightbox({ url, caption, onClose }: PhotoLightboxProps) {
   return (
-    <div
+    <DialogOverlay
+      label="사진 크게 보기"
+      onClose={onClose}
+      closesOnBackdrop
       className="fixed inset-0 bg-black/90 z-60 flex flex-col items-center justify-center p-4 cursor-pointer"
-      onClick={onClose}
     >
       <div
         className="relative max-w-4xl max-h-[85vh] flex flex-col items-center"
@@ -353,6 +356,6 @@ export function PhotoLightbox({ url, caption, onClose }: PhotoLightboxProps) {
           </button>
         </div>
       </div>
-    </div>
+    </DialogOverlay>
   );
 }

@@ -20,8 +20,6 @@ import {
   ChevronRight,
   Download,
   Folder,
-  Maximize2,
-  Minimize2,
   MoreHorizontal,
   Rocket,
   RotateCcw,
@@ -99,6 +97,7 @@ import { regularRuleNotes } from '@/entities/score-rule/model/attendanceScore';
 import { useSplitRatio } from '@/shared/lib/useSplitRatio';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
+import { DialogOverlay } from '@/shared/ui/dialog/DialogOverlay';
 import { StatusSegment } from '@/shared/ui/StatusSegment';
 import { nameColumnWidth } from '@/shared/ui/table/nameColumn';
 import { StudyReasonDialog } from './StudyReasonDialog';
@@ -128,9 +127,15 @@ import {
 import { StepperInput } from '@/shared/ui/field/StepperInput';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { alertApiError } from '@/shared/lib/alertApiError';
+import { DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
 import { useToast } from '@/shared/ui/useToast';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
-import { SPLIT_PANEL_ENTER, SPLIT_PANEL_EXPAND, SplitDivider } from '@/shared/ui/SplitView';
+import {
+  ExpandButton,
+  SPLIT_PANEL_ENTER,
+  SPLIT_PANEL_EXPAND,
+  SplitDivider,
+} from '@/shared/ui/SplitView';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { PdfPreviewModal } from '@/shared/ui/PdfPreviewModal';
 import {
@@ -1453,6 +1458,8 @@ export function InternalCategoryAttendancePage({
   };
 
   const handleCloseOrCancelSettings = () => {
+    const isDirty = JSON.stringify(customColOrder) !== JSON.stringify(savedCustomColOrder);
+    if (isDirty && !window.confirm(DISCARD_INPUT_MESSAGE)) return;
     setCustomColOrder(savedCustomColOrder ? [...savedCustomColOrder] : null);
     setDraggedColIdx(null);
     setDropTarget(null);
@@ -3583,8 +3590,8 @@ export function InternalCategoryAttendancePage({
         {category === 'STUDY' && (
           <Activity mode={isPeekOpen && showStudyScore ? 'visible' : 'hidden'}>
             <div
-              // 확장·축소 때 key가 바뀌어 다시 그려지며, 확장은 가운데에서 커지고 분할은 오른쪽에서 들어온다.
-              key={peekKey}
+              // key를 주지 않는다. 다시 마운트하면 입력 중이던 값·스크롤·포커스가 사라진다.
+              // 움직임이 끝나면 클래스를 비우므로, 확장·축소 때 다시 붙어 재생된다.
               onAnimationEnd={markPeekEntered}
               className={`rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 pb-4! flex flex-col gap-4 ${peekEnterClass} min-w-0 flex-1 h-full overflow-y-auto overscroll-x-none`}
             >
@@ -3595,14 +3602,11 @@ export function InternalCategoryAttendancePage({
                 cohort={viewCohort}
                 refreshKey={attendance}
                 headerAction={
-                  <button
-                    type="button"
-                    onClick={() => setIsFullScreen(!isFullScreen)}
-                    className="p-1.5 rounded-sm text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer hidden sm:flex items-center"
-                    aria-label={isFullScreen ? '분할 뷰로 축소' : '전체 화면으로 확장'}
-                  >
-                    {isFullScreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-                  </button>
+                  <ExpandButton
+                    isExpanded={isExpanded}
+                    onToggle={() => setIsFullScreen(!isFullScreen)}
+                    hidesOnNarrow
+                  />
                 }
               />
             </div>
@@ -3612,8 +3616,8 @@ export function InternalCategoryAttendancePage({
         {/* ─── RIGHT PANE: 인원 목록 & 활동 사진 (Side Peek Detail) ─── */}
         {isPeekOpen && !showStudyScore && (
           <div
-            // 확장·축소 때 key가 바뀌어 다시 그려지며, 확장은 가운데에서 커지고 분할은 오른쪽에서 들어온다.
-            key={peekKey}
+            // key를 주지 않는다. 다시 마운트하면 입력 중이던 값·스크롤·포커스가 사라진다.
+            // 움직임이 끝나면 클래스를 비우므로, 확장·축소 때 다시 붙어 재생된다.
             onAnimationEnd={markPeekEntered}
             className={`rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-4 ${peekEnterClass} min-w-0 flex-1 h-full overflow-y-auto overscroll-x-none ${fitsTableToPanel ? 'flex flex-col [&>*]:shrink-0' : ''}`}
           >
@@ -3662,14 +3666,11 @@ export function InternalCategoryAttendancePage({
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsFullScreen(!isFullScreen)}
-                  className="p-1.5 rounded-sm text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer hidden sm:flex items-center gap-0.5 text-xs font-semibold"
-                  title={isFullScreen ? '분할 뷰로 축소' : '전체 화면으로 확장'}
-                >
-                  {isFullScreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-                </button>
+                <ExpandButton
+                  isExpanded={isExpanded}
+                  onToggle={() => setIsFullScreen(!isFullScreen)}
+                  hidesOnNarrow
+                />
               </div>
             </div>
             {category === 'STUDY' && (studyApproveButton || studyEditButton) && (
@@ -3744,7 +3745,8 @@ export function InternalCategoryAttendancePage({
 
               return (
                 <div className="flex justify-center w-full py-1">
-                  <div
+                  <button
+                    type="button"
                     onClick={() =>
                       setZoomPhoto({
                         url: currentDisplayPhoto,
@@ -3761,7 +3763,7 @@ export function InternalCategoryAttendancePage({
                       alt={`${selectedTeam.name} ${selectedWeek === 0 ? '활동' : (studyRoundLabel ?? `${selectedWeek}주차`)} 사진`}
                       className={`block w-full object-contain transition-transform duration-300 ease-out group-hover:scale-[1.03] ${category === 'STUDY' ? 'h-56 sm:h-64' : 'h-auto max-h-56 sm:max-h-64'}`}
                     />
-                  </div>
+                  </button>
                 </div>
               );
             })()}
@@ -4221,8 +4223,10 @@ export function InternalCategoryAttendancePage({
 
       {/* ─── Modal: 활동/스터디 사진 크게 보기 (Zoom Modal) ─── */}
       {zoomPhoto && (
-        <div
-          onClick={() => setZoomPhoto(null)}
+        <DialogOverlay
+          label="사진 크게 보기"
+          onClose={() => setZoomPhoto(null)}
+          closesOnBackdrop
           className="fixed inset-0 bg-slate-950/80 z-50 flex items-center justify-center p-4 backdrop-blur-sm cursor-zoom-out"
         >
           <div
@@ -4230,7 +4234,9 @@ export function InternalCategoryAttendancePage({
             className="relative max-w-3xl w-full bg-slate-900 rounded-lg overflow-hidden shadow-2xl border border-white/10 p-2"
           >
             <button
+              type="button"
               onClick={() => setZoomPhoto(null)}
+              aria-label="닫기"
               className="absolute top-4 right-4 z-10 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black transition-colors cursor-pointer"
             >
               <X size={18} />
@@ -4245,7 +4251,7 @@ export function InternalCategoryAttendancePage({
               <span className="text-slate-400">{zoomPhoto.weekLabel}</span>
             </div>
           </div>
-        </div>
+        </DialogOverlay>
       )}
 
       {/* ─── Modal: 주차 매핑 및 CSV 열 순서 드래그 설정 (Settings Modal) ─── */}
@@ -4384,14 +4390,21 @@ export function InternalCategoryAttendancePage({
       )}
 
       {showSettingsModal && (
-        <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
+        <DialogOverlay
+          labelledBy="csv-settings-title"
+          onClose={handleCloseOrCancelSettings}
+          className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4 backdrop-blur-xs"
+        >
           <div
             className={`w-full max-w-6xl max-h-[92vh] flex flex-col rounded-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150 ${MODAL_SURFACE}`}
           >
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 shrink-0">
               <div>
-                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <h3
+                  id="csv-settings-title"
+                  className="text-base font-bold text-slate-900 flex items-center gap-2"
+                >
                   <Settings size={18} className="text-slate-700" />
                   <span>CSV 추출 및 열 순서 설정</span>
                 </h3>
@@ -4559,7 +4572,7 @@ export function InternalCategoryAttendancePage({
               </div>
             </div>
           </div>
-        </div>
+        </DialogOverlay>
       )}
 
       {pdfPreview && (
