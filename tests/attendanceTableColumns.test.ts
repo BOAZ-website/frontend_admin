@@ -6,7 +6,6 @@ import {
   studyTeamColumns,
   weekRosterColumns,
 } from '../src/pages/attendance-internal-category/model/attendanceTableColumns';
-import { roundRangeLabel } from '../src/pages/attendance-internal-category/model/studyRoundColumns';
 import { ATTEND_STATUS_TEXT } from '../src/entities/attendance/ui/attendStatusTextClass';
 
 const weeksOf = (count: number) =>
@@ -113,13 +112,6 @@ test('스터디 팀 표의 열 너비: 전체 회차는 기본 너비의 합이�
     single.filter((column) => column.minWidth).map((column) => [column.id, column.minWidth]),
     [['study_single_round', 222]],
   );
-});
-
-test('회차 범위는 실제 회차의 처음과 끝이고, 회차가 없으면 비운다', () => {
-  assert.equal(roundRangeLabel([1, 2, 3]), ' (1~3회차)');
-  assert.equal(roundRangeLabel([1]), ' (1회차)');
-  assert.equal(roundRangeLabel([]), '');
-  assert.equal(roundRangeLabel([8, 22], '주차'), ' (8~22주차)');
 });
 
 test('출결 상태 글자는 미정만 보통 굵기이고 나머지는 semibold다', () => {

@@ -83,7 +83,6 @@ import {
   type WeekTableColumn,
 } from '../model/attendanceTableColumns';
 import { shouldShowConcurrentColumn } from '../model/baseAttendanceConcurrent';
-import { roundRangeLabel } from '../model/studyRoundColumns';
 import { defaultStatusColWidth } from '../model/tableColumnWidths';
 import { buildWeekSubmission, countUnmarked, submissionKey } from '../model/weekSubmission';
 import { useLoaded } from '@/shared/lib/useLoaded';
@@ -2875,22 +2874,6 @@ export function InternalCategoryAttendancePage({
   );
 
   /** 스터디 팀 하나의 전체 회차 화면. */
-  const isStudyAllRounds = category === 'STUDY' && !isAllSelected && selectedWeek === 0;
-  /** 표 위 설명 줄의 기간. 스터디는 실제 회차 범위를 적는다. */
-  const rosterScopeLabel =
-    category === 'STUDY'
-      ? `${scorePeriod} 전체${roundRangeLabel(roundColumns.map((column) => column.weekNum))}`
-      : selectedWeek !== 0
-        ? `${scorePeriod} ${selectedWeek}주차`
-        : category === 'SESSION'
-          ? `${scorePeriod} 전체${roundRangeLabel(
-              roundColumns.map((column) => column.weekNum),
-              '주차',
-            )}`
-          : usesOneToEightWeeks
-            ? '방학 전체 (1~8주차)'
-            : '학기 전체 (9~16주차)';
-
   /** 병행 여부 칸. 전체 주차 표와 BASE 개별 주차 표가 함께 쓴다. */
   const concurrentCell = (isConcurrent: boolean) => (
     <td className={`${BODY_CELL} font-sans ${COUNT_BG.concurrent}`}>
@@ -3840,14 +3823,14 @@ export function InternalCategoryAttendancePage({
               );
             })()}
 
-            {/* ADV 총점수 집계는 제목 아래에 표를 바로 표시한다. */}
-            {!isTableEmpty && !isAdvTotalView && (category !== 'STUDY' || isStudyAllRounds) && (
+            {/* 전체 주차·전체 회차 표는 제목 아래에 표를 바로 표시한다. */}
+            {!isTableEmpty && category !== 'STUDY' && selectedWeek !== 0 && (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1.5 pb-1 px-0.5">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h4 className="text-xs font-bold text-slate-900 tracking-tight whitespace-nowrap">
-                      {rosterScopeLabel} 출결 명단
-                      {selectedWeek !== 0 && savedWeekDateMapping[selectedWeek] && (
+                      {`${scorePeriod} ${selectedWeek}주차 출결 명단`}
+                      {savedWeekDateMapping[selectedWeek] && (
                         <span className="ml-2 font-normal tabular-nums text-slate-500">
                           {savedWeekDateMapping[selectedWeek]}
                         </span>
