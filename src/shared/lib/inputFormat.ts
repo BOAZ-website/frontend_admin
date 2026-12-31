@@ -14,7 +14,7 @@ const COHORT_PATTERN = /^\d+$/;
 
 export const PASSWORD_ERROR =
   '비밀번호는 8자 이상이며 영문, 숫자, 특수문자(!@#$%^&*)를 각 1개 이상 포함해야 합니다.';
-/** 새 비밀번호 칸 아래에 늘 보이는 규칙 안내(오류 문구 `PASSWORD_ERROR`의 짧은 말). */
+/** 새 비밀번호 칸 아래에 평소 보이는 규칙 안내. 오류가 나면 그 자리에 오류 문구가 보인다(오류 문구 `PASSWORD_ERROR`의 짧은 말). */
 export const PASSWORD_HINT = '8자 이상, 영문, 숫자, 특수문자(!@#$%^&*) 포함';
 export const EMAIL_ERROR = '이메일은 name@example.com 형식으로 입력해 주세요.';
 export const PHONE_ERROR = '전화번호 형식이 올바르지 않습니다. (예: 01012345678)';
@@ -29,7 +29,7 @@ export function validateEmail(value: string): string | null {
   return value.length <= EMAIL_MAX_LENGTH && EMAIL_PATTERN.test(value) ? null : EMAIL_ERROR;
 }
 
-/** 하이픈 없는 숫자만 받는다. 사람이 직접 넣은 하이픈은 오류이고, 파일에서 읽은 값은 `stripHyphens`로 먼저 지운다. */
+/** 하이픈 없는 숫자만 받는다. 직접 입력한 값과 파일에서 읽은 값은 `stripHyphens`로 구분자를 먼저 지우고 넘긴다. */
 export function validatePhone(value: string): string | null {
   return PHONE_PATTERN.test(value) ? null : PHONE_ERROR;
 }

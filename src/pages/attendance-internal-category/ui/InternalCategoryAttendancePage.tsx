@@ -3330,9 +3330,11 @@ export function InternalCategoryAttendancePage({
     <div className="flex flex-col flex-1 h-full min-h-0 space-y-3 w-full">
       {/* ─── 1. Top Header & Global Actions ─── */}
       {!isExpanded && (
-        <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 flex-wrap gap-3 shrink-0">
-          <div className="flex items-center gap-3.5">
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900">{config.title}</h2>
+        <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 gap-3 shrink-0">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <h2 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+              <FadeOverflowText text={config.title} />
+            </h2>
 
             <SegmentedToggle
               label="기간"
@@ -3350,7 +3352,7 @@ export function InternalCategoryAttendancePage({
           </div>
 
           {/* 활동 기수 (맨 오른쪽): 기수를 고르면 그 기수의 출결만 보인다 */}
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <CohortSelect
               value={viewCohort}
               cohorts={cohortOptions}

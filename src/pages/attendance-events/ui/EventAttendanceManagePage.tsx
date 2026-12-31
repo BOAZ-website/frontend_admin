@@ -2704,12 +2704,14 @@ export function EventAttendanceManagePage({
       {/* ─── 1. Top Breadcrumb & Navigation Bar ─── */}
       {/* 패널을 전체 화면으로 키우면 스터디 출결 관리처럼 제목 줄도 가려 패널이 본문 전체를 차지한다. */}
       <div
-        className={`${isPanelExpanded ? 'hidden' : 'flex'} flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200/80`}
+        className={`${isPanelExpanded ? 'hidden' : 'flex'} ${subTab === 'events' ? 'items-center' : 'flex-col sm:flex-row sm:items-center'} justify-between gap-4 pb-2 border-b border-slate-200/80`}
       >
         {/* Breadcrumb Hierarchy - Standardized matching all pages */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           {subTab === 'events' ? (
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">행사 전체 목록</h1>
+            <h1 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+              <FadeOverflowText text="행사 전체 목록" />
+            </h1>
           ) : (
             <>
               <Tooltip label="행사 전체 목록으로 돌아가기">
@@ -2798,7 +2800,7 @@ export function EventAttendanceManagePage({
         </div>
 
         {/* Global Action Buttons */}
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3">
           {subTab === 'live' && (
             <>
               {/* CSV 다운로드 버튼: 아이콘만 있는 버튼(출결 관리의 CSV 다운로드 버튼과 같은 아이콘·모양) */}

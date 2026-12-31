@@ -9,7 +9,7 @@ import { useHostsPageData } from '@/pages/attendance-hosts/model/useHostsPageDat
 import { buildAccountDelivery } from '@/features/account-delivery/model/accountDeliveryMessages';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { PASSWORD_HINT, validatePassword } from '@/shared/lib/inputFormat';
-import { FIELD_HINT, FieldError } from '@/shared/ui/field/FieldError';
+import { FieldError } from '@/shared/ui/field/FieldError';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import {
@@ -321,14 +321,14 @@ export function HostsPage({
   return (
     <div className="space-y-6">
       {/* 1. 상단 타이틀 영역 */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200/80 shrink-0">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-            그룹 계정 관리
+      <div className="flex items-center justify-between gap-4 pb-2 border-b border-slate-200/80 shrink-0">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <FadeOverflowText text="그룹 계정 관리" />
           </h1>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3">
           <Tooltip label={ROSTER_BLOCK_REASON} align="end" isBlocked isDisabled={!isStudyBlocked}>
             {/* 막힌 버튼은 포커스를 못 받으므로, 막혔을 때만 감싼 칸이 포커스를 받아 이유를 읽게 한다. */}
             <span
@@ -707,13 +707,14 @@ export function HostsPage({
                     clearIssueError('password');
                   }}
                   aria-invalid={Boolean(issueErrors.password)}
-                  aria-describedby="host-password-hint host-password-error"
+                  aria-describedby="host-password-error"
                   className={`${FIELD_INPUT} ${issueErrors.password ? 'border-red-600!' : 'border-slate-200'}`}
                 />
-                <p id="host-password-hint" className={FIELD_HINT}>
-                  {PASSWORD_HINT}
-                </p>
-                <FieldError id="host-password-error" error={issueErrors.password} />
+                <FieldError
+                  id="host-password-error"
+                  hint={PASSWORD_HINT}
+                  error={issueErrors.password}
+                />
               </div>
             </div>
           </form>
@@ -761,13 +762,14 @@ export function HostsPage({
                 setNewPasswordError(undefined);
               }}
               aria-invalid={Boolean(newPasswordError)}
-              aria-describedby="new-host-password-hint new-host-password-error"
+              aria-describedby="new-host-password-error"
               className={`${FIELD_INPUT} focus:border-slate-400 ${newPasswordError ? 'border-red-600!' : ''}`}
             />
-            <p id="new-host-password-hint" className={FIELD_HINT}>
-              {PASSWORD_HINT}
-            </p>
-            <FieldError id="new-host-password-error" error={newPasswordError} />
+            <FieldError
+              id="new-host-password-error"
+              hint={PASSWORD_HINT}
+              error={newPasswordError}
+            />
           </form>
         </Dialog>
       )}

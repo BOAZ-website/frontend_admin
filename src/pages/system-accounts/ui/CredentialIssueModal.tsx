@@ -8,7 +8,7 @@ import { fetchMemberOptions } from '@/entities/club-member/api/memberApi';
 import type { MemberOptionItem } from '@/entities/club-member/model/memberDto';
 import { PASSWORD_HINT, validatePassword } from '@/shared/lib/inputFormat';
 import { useDialogKeyboard } from '@/shared/lib/useDialogKeyboard';
-import { FIELD_HINT, FieldError } from '@/shared/ui/field/FieldError';
+import { FieldError } from '@/shared/ui/field/FieldError';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import {
@@ -485,13 +485,14 @@ export function CredentialIssueModal({ teamNames, onClose, onSubmit }: Credentia
                     autoComplete="off"
                     spellCheck={false}
                     aria-invalid={Boolean(passwordError)}
-                    aria-describedby="issue-password-hint issue-password-error"
+                    aria-describedby="issue-password-error"
                     className={`${FIELD_INPUT} font-mono ${passwordError ? 'border-red-600!' : ''}`}
                   />
-                  <p id="issue-password-hint" className={FIELD_HINT}>
-                    {PASSWORD_HINT}
-                  </p>
-                  <FieldError id="issue-password-error" error={passwordError} />
+                  <FieldError
+                    id="issue-password-error"
+                    hint={PASSWORD_HINT}
+                    error={passwordError}
+                  />
                 </div>
               </div>
             )}
