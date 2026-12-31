@@ -195,8 +195,8 @@
 | `ADMIN_PERMISSION_WRITE` | 운영진 계정 권한 부여(커스텀) | O X X X X X X | 권한 창의 저장. 권한 저장에서 마지막 보유자와 본인에게서는 회수할 수 없음 | `PUT /api/v1/admin/accounts/:id/permissions` | 권한 이름과 기본값은 있음. 권한 저장 API는 없음 |
 | `ADMIN_PERMISSION_READ` | 권한 관리 조회 | O O O O O X X | 아직 판단에 쓰지 않음(카탈로그에만 있음) | 없음 | 권한 이름과 기본값은 있음 |
 | `PERMISSION_MANAGE_WRITE` | 권한 관리 CUD | O X X O X X X | 아직 판단에 쓰지 않음(카탈로그에만 있음) | 없음 | 없음 |
-| `HOST_ACCOUNT_READ` | HOST 계정 발급 조회 | O O O X O X X | 그룹 계정 관리 화면 | `GET /api/v1/hosts` | 권한 이름과 기본값은 있음. HOST 계정 API는 없음 |
-| `HOST_ACCOUNT_WRITE` | HOST 계정 발급 CUD | O X X X O X X | 그룹 계정 관리 화면의 HOST 계정 비밀번호 재설정(`passwordResetBlock.ts`). 발급 버튼은 아직 막지 않음(SYS-GATE) | `POST /api/v1/hosts`, `PATCH /api/v1/admin/accounts/:id/password`(HOST 계정 대상) | 권한 이름과 기본값은 있음. 비밀번호 변경(ADMIN-06)은 이 권한을 받지 않음 |
+| `HOST_ACCOUNT_READ` | HOST 계정 발급 조회 | O O O X O X X | 그룹 계정 관리 화면 | `GET /api/v1/admin/host-accounts/groups`(ADMIN-13) | ADMIN-13에 같은 권한 |
+| `HOST_ACCOUNT_WRITE` | HOST 계정 발급 CUD | O X X X O X X | 그룹 계정 관리 화면의 HOST 계정 비밀번호 재설정(`passwordResetBlock.ts`). 발급 버튼은 아직 막지 않음(SYS-GATE) | `POST /api/v1/admin/attendance/groups/:groupId/leader/account`(ATT-81), `PATCH /api/v1/admin/accounts/:id/password`(HOST 계정 대상) | 권한 이름과 기본값은 있음. 발급 API(ATT-81)는 없음. 비밀번호 변경(ADMIN-06)은 이 권한을 받지 않음 |
 
 #### 3.5.2 비밀번호를 바꾸는 곳
 
@@ -217,7 +217,7 @@ API는 하나다: `PATCH /api/v1/admin/accounts/{id}/password`(ADMIN-06). 경로
 | --- | --- | --- |
 | ADMIN-06이 `HOST_ACCOUNT_WRITE`로 HOST 계정 비밀번호를 재설정하는 규칙 | 실제 백엔드에 연결하면 운영지원팀의 HOST 계정 재설정이 403이 됨 | 권한 표(운영지원팀 가능)대로 두고 백엔드에 추가 요청 |
 | 현재 비밀번호가 틀렸을 때 400 `INVALID_CURRENT_PASSWORD` | 백엔드 dev는 아직 401(`ErrorCode.INVALID_CURRENT_PASSWORD`, 2026-12-01 확인). 실제 API에 연결하면 화면이 토큰 갱신을 시도해 오류 안내 대신 로그아웃될 수 있음 | 명세(400)대로 두고 백엔드에 맞춤 요청. 2026-12-01 기준 backend 이슈 없음(BOAZ-website/backend#232의 ADMIN-06 항목은 HOST 재설정만 다룸) |
-| HOST 계정 API(`GET`·`POST /api/v1/hosts`) | 그룹 계정 관리 화면은 임시 API로만 동작 | 백엔드 HOST 계정 작업 때 |
+| HOST 계정 발급 API(ATT-81) | 그룹 계정 관리 화면의 발급은 임시 API로만 동작 | 백엔드 HOST 계정 작업 때 |
 | 권한 관리 API(권한 카탈로그 `GET /api/v1/admin/permissions`, 계정별 권한 저장 `PUT /api/v1/admin/accounts/{id}/permissions`, 계정 보유자 목록 `GET /api/v1/admin/account-holders`) | 권한 창은 임시 API로만 동작 | SYS-PERM 실제 API 연동 때 |
 | `PERMISSION_MANAGE_WRITE` 권한 | 권한 표의 "권한 관리 CUD" 행을 서버가 검사하지 않음 | 프론트도 아직 판단에 쓰지 않음. 쓰는 기준을 백엔드와 정함 |
 | ADMIN-07(`/accounts/me`) 응답의 등급(`role`)·아이디(`username`) | 내 계정 창이 보여 주는 값이 응답에 없음 | 백엔드에 추가 요청 |

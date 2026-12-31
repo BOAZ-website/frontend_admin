@@ -5,43 +5,65 @@
  */
 import type { Database } from 'sql.js';
 
+import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
+import type { Track } from '@/entities/track/model/track';
 import { queryAll } from '@/shared/db/createDatabase';
 
-import type { GroupLeaderAccount, LeaderAccountRole } from '../model/types';
+import type { GroupLeaderAccountResponse } from '../model/dto';
+import type { LeaderAccountRole } from '../model/types';
 
 interface LeaderRow extends Record<string, unknown> {
   team_id: string;
-  group_type: 'ADV' | 'STUDY';
-  leader_id: number;
+  team_name: string;
+  kind: 'GENERAL' | 'MENTORING';
+  member_id: number;
+  name: string;
+  name_suffix: string | null;
+  term: number;
+  track: Track;
   admin_id: number | null;
   username: string | null;
   role: LeaderAccountRole | null;
 }
 
 /**
- * 팀장이 있는 팀마다 팀장과 그 계정(없으면 account가 null). 순서는 팀 종류, 팀 이름 순이다.
- * 어느 팀을 보여 줄지(진행 중인 그룹만)는 부르는 쪽이 teamIds로 정한다.
+ * 팀장이 있는 그룹마다 팀장과 그 계정(ADMIN-13).
+ * 어느 그룹을 보여 줄지(진행 중인 그룹만)는 부르는 쪽이 teamIds로 정한다.
  */
 export function listGroupLeaderAccounts(
   db: Database,
+  groupType: GroupLeaderAccountResponse['group_type'],
   teamIds: ReadonlySet<string>,
-): GroupLeaderAccount[] {
+): GroupLeaderAccountResponse[] {
+  const isStudy = groupType === 'STUDY';
   return queryAll<LeaderRow>(
     db,
-    `SELECT t.id AS team_id, t.group_type, t.leader_id, a.id AS admin_id, a.username, a.role
+    `SELECT t.id AS team_id, t.team_name, t.kind, m.id AS member_id, m.name, m.name_suffix, m.term, m.track,
+            a.id AS admin_id, a.username, a.role
        FROM all_groups t
-       LEFT JOIN admin a ON a.member_id = t.leader_id
-      WHERE t.leader_id IS NOT NULL AND t.group_type IN ('ADV', 'STUDY')
-      ORDER BY t.group_type, t.team_name, t.id`,
+       JOIN member m ON m.id = t.leader_id
+       JOIN member_enrollment e
+         ON e.member_id = m.id AND e.activity_season_id = t.semester_cohort AND e.deleted_at IS NULL
+       LEFT JOIN admin a ON a.member_id = m.id
+      WHERE t.group_type = ?
+      ORDER BY m.term,
+               CASE m.track WHEN 'ANALYSIS' THEN 0 WHEN 'VISUALIZATION' THEN 1 ELSE 2 END,
+               m.name, m.id, t.team_name, t.sort_no`,
+    [isStudy ? 'STUDY' : 'ADV'],
   )
     .filter((row) => teamIds.has(row.team_id))
     .map((row) => ({
-      teamId: row.team_id,
-      groupType: row.group_type,
-      leaderUserId: row.leader_id,
-      account:
-        row.admin_id === null || row.username === null || row.role === null
-          ? null
-          : { id: row.admin_id, username: row.username, role: row.role },
+      group_id: isStudy ? Number(row.team_id) : row.team_id,
+      group_name: row.team_name,
+      group_type: groupType,
+      study_kind: isStudy ? (row.kind === 'MENTORING' ? 'MENMEN' : 'GENERAL') : null,
+      member_id: row.member_id,
+      name: row.name,
+      display_name: displayNameOf(row.name, row.name_suffix),
+      term: row.term,
+      track: row.track,
+      admin_id: row.admin_id,
+      username: row.username,
+      role: row.role,
     }));
 }

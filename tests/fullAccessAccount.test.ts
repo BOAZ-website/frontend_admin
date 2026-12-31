@@ -33,7 +33,8 @@ async function setup() {
   ])[0].id;
   const me = () => call<{ effective_permissions: string[] }>('GET', '/api/v1/admin/accounts/me');
   const leaderGroupIds = () =>
-    call<{ group_id: number }[]>('GET', LEADER_GROUPS)
+    call<{ group_id: number; group_type: string }[]>('GET', LEADER_GROUPS)
+      .filter((group) => group.group_type === 'STUDY')
       .map((group) => group.group_id)
       .sort((a, b) => a - b);
   const raw = <T>(path: string) => router.dispatch(db, 'GET', path, undefined) as T;

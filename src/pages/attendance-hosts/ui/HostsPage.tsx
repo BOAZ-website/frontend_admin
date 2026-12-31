@@ -38,7 +38,7 @@ export type HostCategory = 'ADV' | 'STUDY';
 const HOST_TABLE_RESERVED_PX = 280;
 /** 스터디 계정 발급을 막은 이유. */
 const ROSTER_BLOCK_REASON = '반기 명단을 불러오지 못해 발급할 수 없습니다.';
-/** 백엔드 아이디 길이 한도(ERD admin.username). 글자 종류는 제한하지 않는다. */
+/** 아이디 입력칸의 글자 수 상한(ERD admin.username 칸 길이). 아이디 형식은 서버가 검사해 400으로 알린다. */
 const USERNAME_MAX_LENGTH = 255;
 type IssueField = 'team' | 'username' | 'password';
 type IssueErrors = Partial<Record<IssueField, string>>;

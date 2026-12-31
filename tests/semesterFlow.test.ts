@@ -154,15 +154,14 @@ test('반기 종료부터 점수 조회까지 이어 가면 지난 반기는 읽
     leader_enrollment_id: leader.enrollment_id,
     member_enrollment_ids: [second.enrollment_id, third.enrollment_id],
   });
-  // HOST 계정 API는 { status, data } 포장 없이 바로 돌려준다.
-  const host = router.dispatch(db, 'POST', '/api/v1/hosts', {
-    teamId: String(group.id),
+  const host = call<{ admin_id: number }>('POST', `${BASE}/groups/${group.id}/leader/account`, {
+    enrollment_id: leader.enrollment_id,
     username: 'host_flow_1',
     password: 'Passw0rd!',
-  }) as { id: number };
+  });
 
   // 5. 출결 입력: HOST가 1회차를 제출하면 승인 전까지는 대기 상태다.
-  actAs(host.id);
+  actAs(host.admin_id);
   const submitUri = `${BASE}/leader/groups/${group.id}/rounds/1/submission`;
   const pending = call<{ members: { enrollment_id: number }[] }>('GET', submitUri);
   const submitted = call<{ submission_id: number; status: string; version: number }>(
