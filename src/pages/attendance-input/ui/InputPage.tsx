@@ -193,7 +193,7 @@ export function InputPage({
   // 미래 주차(진행 예정)로 옮기기 전에 브라우저 확인 창으로 한 번 묻는다.
   const confirmFutureWeek = (targetWeek: number) =>
     window.confirm(
-      `${targetWeek}주차는 아직 진행 전입니다. 미리 입력할 수 있고, 제출은 세션이 열린 뒤에 할 수 있습니다.\n이동할까요?`,
+      `${targetWeek}주차는 아직 진행 전입니다. 출결 입력과 제출은 세션이 열린 뒤에 할 수 있습니다.\n이동할까요?`,
     );
 
   const handleSelectWeek = (targetWeek: number) => {
