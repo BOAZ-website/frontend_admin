@@ -114,8 +114,8 @@ test('스터디는 서버가 준 스터디 목록 순서로, 묶음 안의 회�
     studyGroups: item.studyGroups.map((g) => ({ ...g, study_kind: 'GENERAL' as const })),
   }));
   assert.deepEqual(idsOf(generalTable(general, groupIds).lines), [2, 1, 3, 4]);
-  // 부문도 스터디 목록에서 먼저 나온 부문이 앞이다.
-  assert.deepEqual(idsOf(mentoringTable(ordered, ['5', '3', '9'], 28).lines), [4, 1, 3, 2]);
+  // 부문은 목록 순서와 상관없이 분석이 앞이고, 부문 안의 조는 목록 순서다.
+  assert.deepEqual(idsOf(mentoringTable(ordered, ['5', '3', '9'], 28).lines), [2, 4, 1, 3]);
   // 전체 표의 스터디 열도 같은 순서다.
   assert.deepEqual(studyScoreTableCells('ALL', general, groupIds, '학기', 28)[0], [
     '기수',
@@ -126,6 +126,23 @@ test('스터디는 서버가 준 스터디 목록 순서로, 묶음 안의 회�
     '참여 스터디 수',
     '최종 스터디 점수',
   ]);
+});
+
+test('분석에 A조가 없어도 멘멘 표와 CSV에 분석이 먼저 나온다', () => {
+  const byName = [
+    row({ userId: 1, studyGroups: [group({ groupId: '1', track: 'ENGINEERING' })] }),
+    row({ userId: 2, studyGroups: [group({ groupId: '2', track: 'VISUALIZATION' })] }),
+    row({ userId: 3, studyGroups: [group({ groupId: '3', name: 'B조' })] }),
+  ];
+  const cells = studyScoreTableCells('MENTORING', byName, ['1', '2', '3'], '방학', 27);
+  assert.deepEqual(
+    cells.slice(1).map(([track, team]) => [track, team]),
+    [
+      ['분석', 'B조'],
+      ['시각화', 'A조'],
+      ['엔지니어링', 'A조'],
+    ],
+  );
 });
 
 test('모든 표에서 줄의 칸 수가 머리글과 같다', () => {
@@ -148,7 +165,7 @@ test('총점 머리글의 포함 항목 안내', () => {
   const noteOf = (columns: readonly { id: string; note?: readonly string[] }[]) =>
     columns.find((column) => column.id === 'total')?.note;
   assert.deepEqual(noteOf(mentoringTable(rows, ['1'], 28).columns), [
-    '친바 + 스터디 점수',
+    '친바 가점 + 스터디 점수',
     '+ 미이수 감점 + 팀장 가점',
   ]);
   assert.deepEqual(noteOf(generalTable(rows, ['1']).columns), [
