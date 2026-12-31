@@ -402,7 +402,6 @@ export function useCategoryAttendanceData(
         const leaderEnrollmentId = enrollmentIds.get(leaderId ?? 0);
         if (!teamName || leaderEnrollmentId === undefined)
           return { error: '팀 이름과 팀장을 정해 주세요.' };
-        // shortcut: 모달에서 받은 주차별 날짜는 저장하지 않는다. 날짜를 저장할 API가 정해지면 함께 보낸다.
         const created = await createGroup(seasonId, {
           group_type: 'ADV_TEAM',
           track,
@@ -423,7 +422,6 @@ export function useCategoryAttendanceData(
           track: input.track,
           memberIds: input.members.map((user) => user.id),
           weekNums: input.weekNums ? [...input.weekNums] : undefined,
-          weekDates: input.weekDates ? { ...input.weekDates } : undefined,
         }),
       ),
   };

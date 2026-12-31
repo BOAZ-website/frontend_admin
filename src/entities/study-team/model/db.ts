@@ -145,8 +145,6 @@ export interface CreateBaseAttendanceInput {
   /** 출결을 만들 BASE 부문 코드. */
   track: Track;
   members: readonly UserProfile[];
-  /** 이 기수의 주차 날짜 매핑(주차 번호 → YYYY-MM-DD). 입력한 주차만 담는다. */
-  weekDates?: Readonly<Record<number, string>>;
   /**
    * 출결 세션을 만들 주차 번호. 서버가 내려준 주차 목록(현재 방학/학기 탭에 보이는 주차)이며,
    * 건너뛰는 주차가 있으면 그 주차는 들어 있지 않다. 없으면 방학 1~8주차.
@@ -235,8 +233,6 @@ export interface CreateAdvTeamInput {
   cohort: number;
   track: Track;
   members: readonly UserProfile[];
-  /** 이 기수의 주차 날짜 매핑(주차 번호 → YYYY-MM-DD). 입력한 주차만 담는다. */
-  weekDates?: Readonly<Record<number, string>>;
   /** 출결 세션을 만들 주차 번호(서버가 내려준 주차 목록). 없으면 방학 1~8주차. */
   weekNums?: readonly number[];
   /** 팀장으로 지정한 팀원 이름. 없으면(미지정) null. */

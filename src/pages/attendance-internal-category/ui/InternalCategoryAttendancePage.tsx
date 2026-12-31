@@ -1014,7 +1014,6 @@ export function InternalCategoryAttendancePage({
     cohort: number,
     track: Track,
     picked: UserProfile[],
-    dates: Record<number, string>,
     leaderId: number | null,
     teamName: string | null,
   ) => {
@@ -1023,7 +1022,6 @@ export function InternalCategoryAttendancePage({
       cohort,
       track,
       members: picked,
-      weekDates: dates,
       weekNums: weekList.map((week) => week.weekNum),
       leaderName,
       leaderId,
@@ -1054,13 +1052,11 @@ export function InternalCategoryAttendancePage({
     cohort: number,
     track: Track,
     picked: UserProfile[],
-    dates: Record<number, string>,
   ) => {
     const result = await onCreateBaseAttendance?.({
       cohort,
       track,
       members: picked,
-      weekDates: dates,
       weekNums: weekList.map((week) => week.weekNum),
     });
     if (!result) return;
@@ -3899,13 +3895,12 @@ export function InternalCategoryAttendancePage({
           cohort={currentCohort}
           cohortLabel={cohortLabelOf(cohortLabels, currentCohort)}
           tracks={tracks}
-          weekNums={weekList.map((week) => week.weekNum)}
           onClose={() => setShowCreateAttendanceModal(false)}
           onCreate={handleCreateBaseAttendance}
         />
       )}
 
-      {/* ─── Modal: ADV 팀 개설 (부문 → 팀원 선택 + 주차별 날짜) ─── */}
+      {/* ─── Modal: ADV 팀 개설 (부문 → 팀원 선택) ─── */}
       {showCreateAdvModal && category === 'ADV' && (
         <BaseAttendanceCreateModal
           titleLabel="ADV 팀 개설"
@@ -3913,7 +3908,6 @@ export function InternalCategoryAttendancePage({
           cohort={currentCohort}
           cohortLabel={cohortLabelOf(cohortLabels, currentCohort)}
           tracks={tracks}
-          weekNums={weekList.map((week) => week.weekNum)}
           withTeamName
           onClose={() => setShowCreateAdvModal(false)}
           onCreate={handleCreateAdvTeam}

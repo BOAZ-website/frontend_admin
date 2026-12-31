@@ -4,7 +4,6 @@ import { getTrackLabel, type Track } from '@/entities/track/model/track';
 import { fetchUsers } from '@/entities/user/api/usersApi';
 import { EMPTY_MEMBER_SELECTION } from '@/entities/user/model/lib';
 import type { UserProfile } from '@/entities/user/model/types';
-import { DateTextInput } from '@/shared/ui/DateTextInput';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { EDIT_FIELD_LABEL, FIELD_INPUT, PILL_BTN, PILL_OUTLINE } from '@/shared/ui/systemStyles';
 
@@ -23,11 +22,6 @@ interface BaseAttendanceCreateModalProps {
   cohortLabel: string;
   /** 고를 수 있는 부문(반기 API 응답). */
   tracks: readonly Track[];
-  /**
-   * 지금 탭(방학/학기)에 보이는 주차 번호. 서버가 내려준 주차 목록 그대로라서 건너뛴 주차는 들어 있지 않고,
-   * 주차별 날짜 입력도 이 주차들만 나온다.
-   */
-  weekNums: readonly number[];
   /** ADV는 팀 이름과 팀장을 입력한다. */
   withTeamName?: boolean;
   /**
@@ -38,7 +32,6 @@ interface BaseAttendanceCreateModalProps {
     cohort: number,
     track: Track,
     users: UserProfile[],
-    weekDates: Record<number, string>,
     leaderId: number | null,
     teamName: string | null,
   ) => void;
@@ -51,7 +44,6 @@ export function BaseAttendanceCreateModal({
   cohort,
   cohortLabel,
   tracks,
-  weekNums,
   withTeamName = false,
   onCreate,
 }: BaseAttendanceCreateModalProps) {
@@ -60,7 +52,6 @@ export function BaseAttendanceCreateModal({
   const [users, setUsers] = useState<UserProfile[] | null>(null);
   const [hasLoadError, setHasLoadError] = useState(false);
   const [selection, setSelection] = useState(EMPTY_MEMBER_SELECTION);
-  const [weekDates, setWeekDates] = useState<Record<number, string>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -100,7 +91,6 @@ export function BaseAttendanceCreateModal({
                 cohort,
                 track,
                 [...selection.members],
-                Object.fromEntries(Object.entries(weekDates).filter(([, date]) => date)),
                 withTeamName ? selection.leaderId : null,
                 withTeamName ? teamName.trim() : null,
               )
@@ -157,24 +147,6 @@ export function BaseAttendanceCreateModal({
               />
             </div>
           )}
-          <details>
-            <summary className={`cursor-pointer ${EDIT_FIELD_LABEL}`}>주차별 날짜</summary>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              {weekNums.map((weekNum) => (
-                <div key={weekNum}>
-                  <span className="text-xs text-slate-600">{weekNum}주차</span>
-                  <DateTextInput
-                    value={weekDates[weekNum] ?? ''}
-                    onChange={(value) =>
-                      setWeekDates((previous) => ({ ...previous, [weekNum]: value }))
-                    }
-                    ariaLabel={`${weekNum}주차 날짜`}
-                    reserveErrorLine
-                  />
-                </div>
-              ))}
-            </div>
-          </details>
         </div>
         <div className="min-w-0 lg:border-l lg:border-slate-200 lg:pl-6">
           <StudyMemberPicker
