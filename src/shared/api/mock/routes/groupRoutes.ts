@@ -520,8 +520,8 @@ export const groupRoutes: MockRoute[] = [
           );
       }
 
-      // 반기 명단에 있어도 탈퇴, 수료한 회원이면 400 USER_NOT_FOUND다.
-      resolveUsers(db, memberIds, seasonId);
+      // 반기 명단에 있어도 탈퇴한 회원이면 400 USER_NOT_FOUND다. 수료 회원은 멘멘에서만 막는다.
+      resolveUsers(db, memberIds, seasonId, kind === 'GENERAL');
       execute(
         db,
         `INSERT INTO activity_group
@@ -636,9 +636,10 @@ export const groupRoutes: MockRoute[] = [
       const input = readBody(body);
       assertVersion(group, input);
       const memberId = memberIdOfEnrollment(db, enrollmentIdOf(input), group.semester_cohort);
-      // 반기 명단에 있어도 탈퇴, 수료한 회원이면 400 USER_NOT_FOUND다.
-      const addedUsers = () => resolveUsers(db, [memberId], group.semester_cohort);
       const groupId = studyGroupIdOf(group);
+      // 반기 명단에 있어도 탈퇴한 회원이면 400 USER_NOT_FOUND다. 수료 회원은 ADV 팀과 멘멘에서만 막는다.
+      const isGeneralStudy = groupId !== undefined && group.kind === 'GENERAL';
+      const addedUsers = () => resolveUsers(db, [memberId], group.semester_cohort, isGeneralStudy);
       if (groupId !== undefined) {
         const enrollmentId = enrollmentIdOf(input);
         if (membersOf(db, group).some((member) => member.enrollment_id === enrollmentId))
