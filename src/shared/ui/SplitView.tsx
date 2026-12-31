@@ -58,7 +58,7 @@ export function ExpandButton({ isExpanded, onToggle, hidesOnNarrow = false }: Ex
       ref={buttonRef}
       type="button"
       onClick={onToggle}
-      className={`cursor-pointer items-center rounded-sm p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800 ${hidesOnNarrow && !isExpanded ? 'hidden sm:flex' : 'flex'}`}
+      className={`cursor-pointer items-center rounded-sm p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800 ${hidesOnNarrow && !isExpanded ? 'hidden sm:flex' : 'flex'}`}
       title={isExpanded ? '분할 뷰로 축소' : '전체 화면으로 확장'}
       // 펼침 여부는 aria-expanded가 읽어 주므로 이름은 상태에 따라 바꾸지 않는다.
       aria-label="패널 전체 화면"
