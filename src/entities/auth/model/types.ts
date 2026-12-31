@@ -14,7 +14,7 @@ export interface AuthSession {
   teamName: string | null;
   /** 계정 id(admin.id). */
   accountId: number;
-  /** 계정 주인이 지금 팀장인 현재 반기 ADV 팀(teams.id)과 스터디(activity_group.id). HOST 진입 화면과 출결 입력 탭이 쓰므로 운영진은 비어 있을 수 있다. */
+  /** 계정 주인이 지금 팀장인 현재 반기 ADV 팀(teams.id)과 스터디(activity_group.id). HOST 진입 화면과 출결 입력 탭이 쓰므로 운영진은 비어 있을 수 있다. HOST는 withLeaderGroups가 채운다. */
   leaderTeamIds: string[];
 }
 

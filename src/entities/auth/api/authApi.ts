@@ -14,6 +14,7 @@ import type { AuthSession, LoginRequest } from '../model/types';
 /**
  * 아이디·비밀번호로 로그인한다. 운영진 계정이 맞으면 운영진 세션, HOST 계정이 맞으면 HOST 세션이다.
  * 틀리면 401(INVALID_CREDENTIALS)로 거절된다. 정리된(삭제된) HOST 계정도 같은 401이다.
+ * 담당 그룹(leaderTeamIds)은 비어 있다. 화면을 열기 전에 withLeaderGroups로 채운다.
  */
 export async function login(request: LoginRequest): Promise<AuthSession> {
   setAccessToken(null);
@@ -38,14 +39,23 @@ async function authenticate(path: string, request?: LoginRequest): Promise<AuthS
     }
     setAccessToken(access_token);
     const me = await fetchMyAccount();
-    const session = serverSession(access_token, me);
-    // 내 계정 응답에는 맡은 그룹이 없다. 진입 화면과 기본 팀에 쓰는 HOST만 따로 읽는다.
-    // 403이 아닌 조회 실패(5xx·시간 초과)는 일부러 로그인·세션 복구 실패로 둔다.
-    return session.role === 'HOST'
-      ? { ...session, leaderTeamIds: await fetchLeaderGroupIds() }
-      : session;
+    return serverSession(access_token, me);
   } catch (error) {
     setAccessToken(null);
+    throw error;
+  }
+}
+
+/**
+ * HOST 세션에 담당 그룹을 채운다. 내 계정 응답에는 없어 진입 화면과 기본 팀에 쓰는 HOST만 따로 읽는다.
+ * 5xx·시간 초과·네트워크 오류는 토큰을 남기고 던져, 다시 로그인하지 않고 이 조회만 다시 할 수 있게 한다. 401이면 토큰을 지운다.
+ */
+export async function withLeaderGroups(session: AuthSession): Promise<AuthSession> {
+  if (session.role !== 'HOST') return session;
+  try {
+    return { ...session, leaderTeamIds: await fetchLeaderGroupIds() };
+  } catch (error) {
+    if (isApiError(error, { status: 401 })) setAccessToken(null);
     throw error;
   }
 }
@@ -85,5 +95,5 @@ export async function restoreSession(username: string): Promise<AuthSession> {
       '다른 계정으로 로그인되어 있습니다. 다시 로그인해 주세요.',
     );
   }
-  return session;
+  return withLeaderGroups(session);
 }

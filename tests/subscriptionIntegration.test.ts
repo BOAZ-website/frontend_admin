@@ -335,33 +335,83 @@ test('임시 API도 같은 인증 경로를 쓰고 Bearer 토큰은 보내지 �
   assert.ok(calls.every(({ authorization }) => authorization === null));
 });
 
-test('HOST로 로그인하면 담당 그룹을 읽어 세션에 싣고, 조회 권한이 없으면(403) 빈 목록이다', async () => {
-  const { auth } = await modules(true);
-  const claims = { type: 'ADMIN', tokenType: 'ACCESS', sub: '42', username: 'host', role: 'HOST' };
-  const hostToken = `header.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.signature`;
-  const loginWith = (groups: () => Response) => {
-    capture(({ path }) =>
-      path.endsWith('/login')
-        ? envelope({ access_token: hostToken })
-        : path.endsWith('/me')
-          ? envelope(me)
-          : groups(),
-    );
-    return auth.login({ username: 'host', password: 'pw' });
-  };
-  const fail = (status: number) => () =>
-    Response.json({ error_code: 'FAILED', message: '실패' }, { status });
-
-  const session = await loginWith(() =>
-    envelope([
-      { group_id: 'adv_t1', group_type: 'ADV_TEAM' },
-      { group_id: 5, group_type: 'STUDY' },
-    ]),
+const hostClaims = {
+  type: 'ADMIN',
+  tokenType: 'ACCESS',
+  sub: '42',
+  username: 'host',
+  role: 'HOST',
+};
+const hostToken = `header.${Buffer.from(JSON.stringify(hostClaims)).toString('base64url')}.signature`;
+/** 로그인·갱신·내 계정은 성공하고 담당 그룹 조회만 groups로 답한다. */
+const captureHost = (groups: () => Response) =>
+  capture(({ path }) =>
+    path.endsWith('/login') || path.endsWith('/refresh')
+      ? envelope({ access_token: hostToken })
+      : path.endsWith('/me')
+        ? envelope(me)
+        : groups(),
   );
-  assert.equal(session.kind, 'HOST');
-  assert.deepEqual(session.leaderTeamIds, ['adv_t1', '5']);
-  assert.deepEqual((await loginWith(fail(403))).leaderTeamIds, []);
-  await assert.rejects(loginWith(fail(500)), { status: 500 });
+const fail = (status: number) => () =>
+  Response.json({ error_code: 'FAILED', message: '실패' }, { status });
+const leaderGroups = () =>
+  envelope([
+    { group_id: 'adv_t1', group_type: 'ADV_TEAM' },
+    { group_id: 5, group_type: 'STUDY' },
+  ]);
+const hostLogin = { username: 'host', password: 'pw' };
+
+test('HOST 담당 그룹 조회가 500이나 연결 실패여도 토큰이 남고, 다시 조회하면 로그인 없이 채워진다', async () => {
+  const { auth } = await modules();
+  const disconnect = () => {
+    throw new TypeError('연결 실패');
+  };
+  for (const [broken, status] of [
+    [fail(500), 500],
+    [disconnect, 0],
+  ] as const) {
+    let groups: () => Response = broken;
+    const calls = captureHost(() => groups());
+    const session = await auth.login(hostLogin);
+    await assert.rejects(auth.withLeaderGroups(session), { status });
+
+    groups = leaderGroups;
+    const ready = await auth.withLeaderGroups(session);
+    assert.equal(ready.kind, 'HOST');
+    assert.deepEqual(ready.leaderTeamIds, ['adv_t1', '5']);
+    assert.equal(calls.at(-1)?.authorization, `Bearer ${hostToken}`);
+    assert.equal(calls.filter(({ path }) => path.endsWith('/login')).length, 1);
+  }
+});
+
+test('HOST 담당 그룹 조회가 403이면 빈 목록이고, 401이면 거절하고 토큰을 지운다', async () => {
+  const { auth, account } = await modules();
+  captureHost(fail(403));
+  const session = await auth.login(hostLogin);
+  assert.deepEqual((await auth.withLeaderGroups(session)).leaderTeamIds, []);
+
+  const calls = captureHost(fail(401));
+  await assert.rejects(auth.withLeaderGroups(session), { status: 401 });
+  await account.fetchMyAccount();
+  assert.equal(calls.at(-1)?.authorization, null);
+});
+
+test('HOST 세션 복구도 담당 그룹을 채우고, 조회가 500이면 거절해 다시 복구할 수 있다', async () => {
+  const { auth } = await modules();
+  captureHost(fail(500));
+  await assert.rejects(auth.restoreSession('host'), { status: 500 });
+  captureHost(leaderGroups);
+  assert.deepEqual((await auth.restoreSession('host')).leaderTeamIds, ['adv_t1', '5']);
+});
+
+test('운영진은 담당 그룹을 조회하지 않는다', async () => {
+  const { auth } = await modules();
+  const calls = capture(({ path }) =>
+    path.endsWith('/login') ? envelope({ access_token: token }) : envelope(me),
+  );
+  const session = await auth.login({ username: 'operator', password: 'pw' });
+  assert.equal(await auth.withLeaderGroups(session), session);
+  assert.equal(calls.length, 2);
 });
 
 test('그룹 계정 표는 두 종류를 따로 읽어 ADV 다음 스터디, 팀 이름순으로 화면 모양을 만든다', async () => {

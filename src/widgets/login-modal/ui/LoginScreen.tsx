@@ -5,7 +5,7 @@ import { LoginForm } from './LoginForm';
 import { LoginShowcase } from './LoginShowcase';
 
 interface LoginScreenProps {
-  onLoginSuccess: (session: AuthSession) => void;
+  onLoginSuccess: (session: AuthSession) => Promise<void>;
   /** 로그인 화면으로 오게 된 사유(예: 다른 탭에서 다른 계정으로 로그인). */
   notice?: string | null;
 }
