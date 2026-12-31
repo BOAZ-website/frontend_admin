@@ -164,7 +164,8 @@ export function weekRosterColumns({
       width: defaultStatusColWidth(isAdv, statusButtonCount),
       minWidth: minStatusColWidth(statusButtonCount),
     },
-    { kind: 'memo', id: 'memo', label: '비고', width: 240 },
+    // BASE는 비고를 저장하지 않는다. 기록을 고칠 때만 사유를 받는다.
+    ...(isAdv ? [{ kind: 'memo' as const, id: 'memo', label: '비고', width: 240 }] : []),
   ];
 }
 
