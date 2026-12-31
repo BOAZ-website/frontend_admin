@@ -15,9 +15,12 @@ import type { AuthSession, LoginRequest } from '../model/types';
  * 틀리면 401(INVALID_CREDENTIALS)로 거절된다. 정리된(삭제된) HOST 계정도 같은 401이다.
  */
 export async function login(request: LoginRequest): Promise<AuthSession> {
-  if (shouldUseMockApi()) return api.post('/api/v1/auth/login', request);
   setAccessToken(null);
-  return authenticate('/api/v1/auth/admin/login', request);
+  const session = await authenticate('/api/v1/auth/admin/login', request);
+  // 내 계정 응답에는 맡은 그룹(leaderTeamIds)이 없다. 임시 API에서는 세션 전환 응답으로 채워 HOST 진입 화면을 유지한다.
+  return shouldUseMockApi()
+    ? api.put('/api/v1/mock/admin-session', { username: request.username })
+    : session;
 }
 
 async function authenticate(path: string, request?: LoginRequest): Promise<AuthSession> {
@@ -52,7 +55,7 @@ async function authenticate(path: string, request?: LoginRequest): Promise<AuthS
  */
 export async function logout(): Promise<void> {
   try {
-    await api.post(shouldUseMockApi() ? '/api/v1/auth/logout' : '/api/v1/auth/admin/logout');
+    await api.post('/api/v1/auth/admin/logout');
   } catch (error) {
     if (!isApiError(error, { status: 401 })) throw error;
   }

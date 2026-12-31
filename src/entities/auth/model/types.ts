@@ -1,5 +1,5 @@
 /**
- * 화면의 로그인 세션. 임시 로그인 응답 또는 실제 관리자 인증·내 계정 조회 결과로 구성한다.
+ * 화면의 로그인 세션. 관리자 인증·내 계정 조회 결과(임시 API는 세션 전환 응답)로 구성한다.
  * 비밀번호는 담지 않는다.
  */
 export interface AuthSession {
@@ -18,7 +18,7 @@ export interface AuthSession {
   leaderTeamIds: string[];
 }
 
-/** POST /api/v1/auth/login 요청. */
+/** POST /api/v1/auth/admin/login 요청. */
 export interface LoginRequest {
   username: string;
   password: string;

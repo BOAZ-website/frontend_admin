@@ -303,11 +303,17 @@ test('로그인 중 내 계정 조회가 실패하면 얻었던 토큰도 제거
   assert.equal(calls[2].authorization, null);
 });
 
-test('임시 API 경로를 유지하고 실제 Bearer 토큰은 보내지 않는다', async () => {
+test('임시 API도 같은 인증 경로를 쓰고 Bearer 토큰은 보내지 않는다', async () => {
   const { auth, client, recruitment } = await modules(true);
   client.setAccessToken(token);
   const calls = capture(({ path }) =>
-    path.endsWith('/login') ? Response.json({ kind: 'ADMIN', accountId: 42 }) : envelope(list),
+    path.endsWith('/login')
+      ? envelope({ access_token: token })
+      : path.endsWith('/me')
+        ? envelope(me)
+        : path.endsWith('/admin-session')
+          ? Response.json({ kind: 'ADMIN', accountId: 42 })
+          : envelope(list),
   );
   assert.equal(
     (await auth.login({ username: 'operator', password: 'test-password' })).accountId,
@@ -316,7 +322,12 @@ test('임시 API 경로를 유지하고 실제 Bearer 토큰은 보내지 않는
   assert.deepEqual(await recruitment.fetchSubscriptions(), list);
   assert.deepEqual(
     calls.map(({ url }) => url),
-    ['/api/v1/auth/login', '/api/v1/admin/recruitment/subscriptions'],
+    [
+      '/api/v1/auth/admin/login',
+      '/api/v1/admin/accounts/me',
+      '/api/v1/mock/admin-session',
+      '/api/v1/admin/recruitment/subscriptions',
+    ],
   );
   assert.ok(calls.every(({ authorization }) => authorization === null));
 });
