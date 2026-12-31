@@ -311,9 +311,7 @@ test('임시 API도 같은 인증 경로를 쓰고 Bearer 토큰은 보내지 �
       ? envelope({ access_token: token })
       : path.endsWith('/me')
         ? envelope(me)
-        : path.endsWith('/admin-session')
-          ? Response.json({ kind: 'ADMIN', accountId: 42 })
-          : envelope(list),
+        : envelope(list),
   );
   assert.equal(
     (await auth.login({ username: 'operator', password: 'test-password' })).accountId,
@@ -325,11 +323,39 @@ test('임시 API도 같은 인증 경로를 쓰고 Bearer 토큰은 보내지 �
     [
       '/api/v1/auth/admin/login',
       '/api/v1/admin/accounts/me',
-      '/api/v1/mock/admin-session',
       '/api/v1/admin/recruitment/subscriptions',
     ],
   );
   assert.ok(calls.every(({ authorization }) => authorization === null));
+});
+
+test('HOST로 로그인하면 담당 그룹을 읽어 세션에 싣고, 조회 권한이 없으면(403) 빈 목록이다', async () => {
+  const { auth } = await modules(true);
+  const claims = { type: 'ADMIN', tokenType: 'ACCESS', sub: '42', username: 'host', role: 'HOST' };
+  const hostToken = `header.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.signature`;
+  const loginWith = (groups: () => Response) => {
+    capture(({ path }) =>
+      path.endsWith('/login')
+        ? envelope({ access_token: hostToken })
+        : path.endsWith('/me')
+          ? envelope(me)
+          : groups(),
+    );
+    return auth.login({ username: 'host', password: 'pw' });
+  };
+  const fail = (status: number) => () =>
+    Response.json({ error_code: 'FAILED', message: '실패' }, { status });
+
+  const session = await loginWith(() =>
+    envelope([
+      { group_id: 'adv_t1', group_type: 'ADV_TEAM' },
+      { group_id: 5, group_type: 'STUDY' },
+    ]),
+  );
+  assert.equal(session.kind, 'HOST');
+  assert.deepEqual(session.leaderTeamIds, ['adv_t1', '5']);
+  assert.deepEqual((await loginWith(fail(403))).leaderTeamIds, []);
+  await assert.rejects(loginWith(fail(500)), { status: 500 });
 });
 
 test('로그인 응답의 data가 null이거나 access_token이 없으면 INVALID_RESPONSE로 거절한다', async () => {

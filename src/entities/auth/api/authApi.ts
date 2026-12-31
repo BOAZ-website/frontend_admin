@@ -6,6 +6,7 @@ import { ApiError, isApiError } from '@/shared/api/apiError';
 import { ADMIN_REFRESH_PATH, api, setAccessToken, shouldUseMockApi } from '@/shared/api/client';
 import { invalidApiResponse, responseData } from '@/shared/api/responseData';
 import { fetchMyAccount } from '@/entities/admin-account/api/adminAccountApi';
+import { fetchLeaderGroupIds } from '@/entities/attendance/api/studyLeaderApi';
 import { serverSession } from '../model/serverSession';
 
 import type { AuthSession, LoginRequest } from '../model/types';
@@ -16,11 +17,7 @@ import type { AuthSession, LoginRequest } from '../model/types';
  */
 export async function login(request: LoginRequest): Promise<AuthSession> {
   setAccessToken(null);
-  const session = await authenticate('/api/v1/auth/admin/login', request);
-  // 내 계정 응답에는 맡은 그룹(leaderTeamIds)이 없다. 임시 API에서는 세션 전환 응답으로 채워 HOST 진입 화면을 유지한다.
-  return shouldUseMockApi()
-    ? api.put('/api/v1/mock/admin-session', { username: request.username })
-    : session;
+  return authenticate('/api/v1/auth/admin/login', request);
 }
 
 async function authenticate(path: string, request?: LoginRequest): Promise<AuthSession> {
@@ -41,7 +38,11 @@ async function authenticate(path: string, request?: LoginRequest): Promise<AuthS
     }
     setAccessToken(access_token);
     const me = await fetchMyAccount();
-    return serverSession(access_token, me);
+    const session = serverSession(access_token, me);
+    // 내 계정 응답에는 맡은 그룹이 없다. 진입 화면과 기본 팀에 쓰는 HOST만 따로 읽는다.
+    return session.role === 'HOST'
+      ? { ...session, leaderTeamIds: await fetchLeaderGroupIds() }
+      : session;
   } catch (error) {
     setAccessToken(null);
     throw error;

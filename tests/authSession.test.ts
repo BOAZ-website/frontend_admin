@@ -147,6 +147,26 @@ test('로그인: HOST 계정이 맞으면 HOST 세션과 맡은 그룹(현재 �
   assert.deepEqual(session.leaderTeamIds, ['adv_t1', '5']);
 });
 
+test('담당 그룹 목록(ATT-67)은 새로고침 복구 세션의 맡은 그룹과 순서까지 같다', async () => {
+  const { db, call } = await setup();
+  const hosts = queryAll<{ username: string }>(
+    db,
+    "SELECT username FROM admin WHERE role = 'HOST'",
+  );
+  assert.ok(hosts.length > 0);
+  for (const { username } of hosts) {
+    const session = call<AuthSession>('PUT', '/api/v1/mock/admin-session', { username });
+    const { data } = call<{ data: { group_id: number | string }[] }>(
+      'GET',
+      '/api/v1/admin/attendance/leader/groups',
+    );
+    assert.deepEqual(
+      data.map((group) => String(group.group_id)),
+      session.leaderTeamIds,
+    );
+  }
+});
+
 test('로그인: 운영진이 팀장이면 운영진 세션에도 맡은 그룹이 실린다(HOST 계정을 따로 두지 않는다)', async () => {
   const { login } = await setup();
   const master = login('boaz_master', 'Boaz!2026');

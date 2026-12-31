@@ -1,4 +1,5 @@
 import type { Track } from '@/entities/track/model/track';
+import { isApiError } from '@/shared/api/apiError';
 import { api } from '@/shared/api/client';
 import { responseData } from '@/shared/api/responseData';
 
@@ -22,6 +23,8 @@ export interface LeaderStudyGroup {
 }
 
 interface LeaderAdvGroup {
+  /** 임시 API의 ADV 팀은 아직 teams.id(글자)다. */
+  group_id: number | string;
   group_type: 'ADV_TEAM';
 }
 
@@ -63,8 +66,22 @@ export interface LeaderStudyRound {
   evidences: { photo: StudyEvidence | null; pdf: StudyEvidence | null };
 }
 
+async function fetchLeaderGroups(): Promise<(LeaderStudyGroup | LeaderAdvGroup)[]> {
+  return responseData(await api.get(groupsPath));
+}
+
+/** 담당 그룹 id(ATT-67). ADV 팀이 먼저다. 맡은 그룹이 없는 계정은 조회 권한도 없어(403) 빈 목록이다. */
+export async function fetchLeaderGroupIds(): Promise<string[]> {
+  try {
+    return (await fetchLeaderGroups()).map((group) => String(group.group_id));
+  } catch (error) {
+    if (isApiError(error, { status: 403 })) return [];
+    throw error;
+  }
+}
+
 export async function fetchLeaderStudyGroups(): Promise<LeaderStudyGroup[]> {
-  const data = responseData<(LeaderStudyGroup | LeaderAdvGroup)[]>(await api.get(groupsPath));
+  const data = await fetchLeaderGroups();
   return data.filter((group): group is LeaderStudyGroup => group.group_type === 'STUDY');
 }
 
