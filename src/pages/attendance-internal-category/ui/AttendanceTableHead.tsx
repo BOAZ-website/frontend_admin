@@ -42,6 +42,7 @@ export function AttendanceTableHead({
         {columns.map((column) => {
           const title = <div className="h-5 flex items-center justify-center">{column.label}</div>;
           const isWeek = isWeekColumn(column);
+          const headingWeekNum = isWeek ? column.weekNum : column.headingWeekNum;
           return (
             <th
               key={isWeek ? `week-${column.weekNum}` : column.id}
@@ -55,10 +56,10 @@ export function AttendanceTableHead({
                     : (HEAD_CELL_OF[column.kind] ?? HEAD_CELL)
               }
             >
-              {isWeek ? (
+              {headingWeekNum !== undefined ? (
                 <WeekHeading
                   label={column.label}
-                  date={weekDates[column.weekNum]?.trim()}
+                  date={weekDates[headingWeekNum]?.trim()}
                   isSpacious={isTall}
                 />
               ) : column.note ? (
