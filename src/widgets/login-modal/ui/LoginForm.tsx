@@ -23,8 +23,11 @@ const LOGIN_INPUT_ERROR = `${LOGIN_INPUT_BASE} border-red-500`;
 const FIELD_ACTIONS = 'absolute top-1/2 right-0 flex -translate-y-1/2 items-center';
 
 interface LoginFormProps {
-  /** 로그인에 성공하면 서버가 돌려준 세션을 그대로 넘긴다. 역할 대응은 부르는 쪽(App)이 한다. */
-  onLoginSuccess: (session: AuthSession) => void;
+  /**
+   * 로그인에 성공하면 서버가 돌려준 세션을 그대로 넘긴다. 역할 대응은 부르는 쪽(App)이 한다.
+   * 화면을 열 준비가 끝날 때까지 "로그인 중"으로 두고, 거절하면 로그인 실패로 보인다.
+   */
+  onLoginSuccess: (session: AuthSession) => Promise<void>;
 }
 
 /**
@@ -75,7 +78,7 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps) {
     setIsSubmitting(true);
     try {
       const session = await login({ username: trimmedUsername, password });
-      onLoginSuccess(session);
+      await onLoginSuccess(session);
     } catch (error) {
       // 아이디·비밀번호가 틀린 것만 창 안에 보인다(#93 예외). 그 밖의 실패는 알림창이며, 창 안 문구와 빨간 칸은 위 clearError로 비어 있다.
       if (isApiError(error, { code: 'INVALID_CREDENTIALS' })) {

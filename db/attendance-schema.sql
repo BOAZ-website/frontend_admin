@@ -96,10 +96,10 @@ SELECT week_id, track, held_on
  WHERE held_on <= end_date;
 
 -- ─── 옛 BASE 출결 경로(base-tracks)용 연결 ───
--- shortcut: 옛 화면과 점수 계산이 팀 id, 'w1' 주차, 소문자 상태로 읽고 쓰는 것을 ERD 표에 잇는다.
--- shortcut: 새 경로로 저장한 기록 가운데 공통 17주차부터의 것과 옛 트랙원이 아닌 회원의 것은 옛 화면과 점수에 보이지 않는다.
+-- shortcut: 옛 화면이 팀 id, 'w1' 주차, 소문자 상태로 읽고 쓰는 것을 ERD 표에 잇는다.
+-- shortcut: 새 경로로 저장한 기록 가운데 공통 17주차부터의 것과 옛 트랙원이 아닌 회원의 것은 옛 화면에 보이지 않는다.
 -- shortcut: 옛 경로로 바꾼 기록은 기록자와 변경 이력(attendance_record_history)을 남기지 않는다.
--- BASE 화면과 점수를 /admin/attendance/base로 옮기면(#372) 이 절의 표, 뷰, 트리거를 지운다.
+-- BASE 화면을 /admin/attendance/base로 옮기면(#372) 이 절의 표, 뷰, 트리거를 지운다.
 
 -- 부문마다 옛 주차 'wN'이 어느 공통 주차의 출석부인지와, ERD에 없는 옛 값(제출 표시, 사진).
 -- 출석부를 만들 때 한 번 정해 두어, 나중에 주차 날짜를 바꿔도 옛 주차와 출석부가 일대일로 남는다.

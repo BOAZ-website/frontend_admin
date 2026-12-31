@@ -71,3 +71,15 @@ export function ledGroupsOf(db: Database, adminId: number): string[] {
   const row = username === undefined ? undefined : findAdminLogin(db, username);
   return row ? [...toAdminSession(db, row).leaderTeamIds].sort() : [];
 }
+
+/** HOST 계정 발급(ATT-81) 요청 본문. 대상은 그룹의 현재 팀장이다. */
+export function issueHostBody(db: Database, groupId: string, username: string, password: string) {
+  const enrollmentId = queryAll<{ id: number }>(
+    db,
+    `SELECT e.id FROM all_groups t JOIN member_enrollment e
+         ON e.member_id = t.leader_id AND e.activity_season_id = t.semester_cohort
+      WHERE t.id = ? AND e.deleted_at IS NULL`,
+    [groupId],
+  )[0]?.id;
+  return { enrollment_id: enrollmentId, username, password };
+}

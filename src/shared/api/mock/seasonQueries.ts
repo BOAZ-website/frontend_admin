@@ -415,12 +415,15 @@ export function enrollmentsOf(
             e.season_role, e.menmen_joined, e.parallel_track, e.note, e.deleted_at,
             e.parallel_quit_on, e.parallel_quit_type, e.parallel_quit_reason,
             e.version,
-            EXISTS (SELECT 1 FROM attendance_records r
-                      JOIN team_members tm ON tm.id = r.member_id
-                      JOIN teams t ON t.id = r.team_id
-                     WHERE t.semester_cohort = e.activity_season_id AND tm.user_id = e.member_id
-                       AND t.track = e.parallel_track
-                       AND r.status <> 'unmarked') AS has_parallel_attendance,
+            (EXISTS (SELECT 1 FROM adv_attendance_records r
+                       JOIN team_members tm ON tm.id = r.member_id
+                       JOIN teams t ON t.id = r.team_id
+                      WHERE t.semester_cohort = e.activity_season_id AND tm.user_id = e.member_id
+                        AND t.track = e.parallel_track
+                        AND r.status <> 'unmarked')
+             OR EXISTS (SELECT 1 FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
+                         WHERE r.enrollment_id = e.id AND s.activity_type = 'BASE'
+                           AND s.track = e.parallel_track)) AS has_parallel_attendance,
             CASE WHEN e.parallel_track IS NULL THEN NULL
                  WHEN u.status = 'COMPLETED'
                   AND EXISTS (${PARALLEL_DONE_SQL('BASE')})

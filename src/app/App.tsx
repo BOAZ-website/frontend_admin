@@ -42,7 +42,7 @@ import { trackButtonClassOf } from '@/entities/user/model/trackAccent';
 import { trackImageOf } from '@/entities/user/model/trackImage';
 import { trackLabelOf } from '@/entities/track/model/track';
 import { roleTitleOf } from '@/entities/admin-account/model/roleTitle';
-import { logout, restoreSession } from '@/entities/auth/api/authApi';
+import { logout, restoreSession, withLeaderGroups } from '@/entities/auth/api/authApi';
 import type { AuthSession } from '@/entities/auth/model/types';
 import type { SemesterDto } from '@/entities/cohort/model/dto';
 import type { WeekInfo } from '@/entities/attendance/model/week';
@@ -126,10 +126,22 @@ function pageFromHash(): ActivePage | null {
   return isActivePage(page) ? page : null;
 }
 
+const ACTIVE_PAGE_KEY = 'boaz_active_page';
+
+/** 이전 화면 주소(#)를 지운다. */
+function clearPageHash(): void {
+  if (!window.location.hash) return;
+  try {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  } catch {
+    // 주소를 바꾸지 못해도 로그인은 계속한다.
+  }
+}
+
 function getInitialActivePage(): ActivePage {
   const page = pageFromHash();
   if (page) return page;
-  const saved = currentHash(readStorage('boaz_active_page') ?? '');
+  const saved = currentHash(readStorage(ACTIVE_PAGE_KEY) ?? '');
   if (isActivePage(saved)) return saved;
   return 'recruiting-posts';
 }
@@ -347,11 +359,16 @@ export default function App() {
   );
   const [restoreError, setRestoreError] = useState<unknown>(null);
   const [restoreAttempt, setRestoreAttempt] = useState(0);
+  /** 로그인은 됐지만 담당 그룹을 읽지 못한 HOST. 다시 시도하면 세션 복구 대신 담당 그룹만 다시 읽는다. */
+  const [pendingLogin, setPendingLogin] = useState<{
+    session: AuthSession;
+    record: LoginRecord;
+  } | null>(null);
   /** 복구하지 못하고 로그인 화면으로 온 사유. 로그인에 성공하면 지운다. */
   const [loginNotice, setLoginNotice] = useState<string | null>(null);
   useEffect(() => {
     if (!session) return;
-    writeStorage('boaz_active_page', activePage);
+    writeStorage(ACTIVE_PAGE_KEY, activePage);
     try {
       if (pageOfHash() !== activePage) {
         window.history.replaceState(null, '', `#${activePage}`);
@@ -377,13 +394,7 @@ export default function App() {
 
   /** 이전 화면 주소를 지우고 그 계정의 역할에 맞는 첫 화면을 연다. */
   function openFirstPage(next: AuthSession) {
-    if (window.location.hash) {
-      try {
-        window.history.replaceState(null, '', window.location.pathname + window.location.search);
-      } catch {
-        // 주소를 바꾸지 못해도 로그인은 계속한다.
-      }
-    }
+    clearPageHash();
     const role = userRoleOf(next);
     if (role === 'HOST') {
       // 담당 팀이 ADV인지는 팀을 읽은 뒤에 안다. 먼저 스터디 입력을 열고 위 effect가 ADV 입력으로 옮긴다.
@@ -419,10 +430,10 @@ export default function App() {
         writeStorage(TAB_ACCOUNT_KEY, String(restored.accountId), 'session');
         setSession(restored);
         setLoginKey(newLoginId());
-        if (isAccountChanged) {
-          openFirstPage(restored);
-          window.alert(accountChangedNotice(restored));
-        }
+        // 담당 그룹을 읽지 못한 채(keepPendingLogin) 새로고침했으면 저장한 화면이 없다.
+        const hasSavedPage = readStorage(ACTIVE_PAGE_KEY) !== null || isActivePage(pageOfHash());
+        if (isAccountChanged || !hasSavedPage) openFirstPage(restored);
+        if (isAccountChanged) window.alert(accountChangedNotice(restored));
       })
       .catch((error: unknown) => {
         if (isCancelled) return;
@@ -622,22 +633,67 @@ export default function App() {
     myPermissions === null ||
     myPermissions.includes('ATTENDANCE_GROUP_WRITE');
 
-  function handleLoginSuccess(next: AuthSession) {
-    setSession(next);
-    setLoginKey(newLoginId());
-    setLoginNotice(null);
+  /** 새로고침해도 되살아나게 로그인 기록을 남긴다. */
+  function saveLogin(next: AuthSession): LoginRecord {
     // 탭 표식을 못 지우면 재로그인 뒤 새로고침에서 복원되지 않고 다시 로그인한다. 안전한 쪽이라 의도한 동작이다.
     removeStorage(TAB_LOGGED_OUT_KEY, 'session');
     writeStorage(TAB_ACCOUNT_KEY, String(next.accountId), 'session');
     const record = { username: next.username, loginId: newLoginId() };
     writeStorage(LOGIN_RECORD_KEY, serializeLoginRecord(record));
+    return record;
+  }
+
+  /** 로그인한 뒤 보던 화면(같은 계정)이나 주소의 화면을 그대로 여는지. 아니면 첫 화면을 연다. */
+  const keepsPage = (next: AuthSession): boolean =>
+    returningUsername === next.username ||
+    (returningUsername === null && isActivePage(pageOfHash()));
+
+  function openSession(next: AuthSession, record: LoginRecord) {
+    setSession(next);
+    setLoginKey(newLoginId());
+    setLoginNotice(null);
+    setPendingLogin(null);
     setReturningRecord(record);
-    if (
-      returningUsername === next.username ||
-      (returningUsername === null && isActivePage(pageOfHash()))
-    )
+    if (!keepsPage(next)) openFirstPage(next);
+  }
+
+  /** 담당 그룹을 읽지 못한 로그인을 남기고 다시 시도 화면을 연다. 여기서 새로고침해도 이전 계정의 화면이 열리지 않게 한다. */
+  function keepPendingLogin(next: AuthSession, error: unknown) {
+    if (!keepsPage(next)) {
+      clearPageHash();
+      removeStorage(ACTIVE_PAGE_KEY);
+    }
+    setPendingLogin({ session: next, record: saveLogin(next) });
+    setRestoreError(error);
+  }
+
+  /** 로그인 창이 기다리는 동안 담당 그룹까지 읽고 화면을 연다. 401은 로그인 창이 오류로 보인다. */
+  async function handleLoginSuccess(next: AuthSession): Promise<void> {
+    let ready: AuthSession;
+    try {
+      ready = await withLeaderGroups(next);
+    } catch (error) {
+      if (shouldClearSessionOnRestoreError(error)) throw error;
+      keepPendingLogin(next, error);
       return;
-    openFirstPage(next);
+    }
+    openSession(ready, saveLogin(ready));
+  }
+
+  /** 다시 시도 화면에서 담당 그룹만 다시 읽는다. */
+  async function retryPendingLogin({ session: next, record }: NonNullable<typeof pendingLogin>) {
+    try {
+      openSession(await withLeaderGroups(next), record);
+    } catch (error) {
+      if (shouldClearSessionOnRestoreError(error)) {
+        clearLoginState(record);
+        setPendingLogin(null);
+        setLoginNotice(restoreNoticeOf(error));
+      } else {
+        setRestoreError(error);
+      }
+    }
+    setIsRestoringSession(false);
   }
 
   /** 비밀번호 변경 칸을 접고 입력을 비운다(내 계정 창의 "비밀번호 변경" 접기·취소). */
@@ -763,7 +819,9 @@ export default function App() {
           secondaryAction={{
             label: '로그인 화면으로',
             onClick: () => {
-              clearLoginState(returningRecord);
+              clearLoginState(pendingLogin?.record ?? returningRecord);
+              setAccessToken(null);
+              setPendingLogin(null);
               setRestoreError(null);
               setIsRestoringSession(false);
             },
@@ -771,7 +829,8 @@ export default function App() {
           onRetry={() => {
             setRestoreError(null);
             setIsRestoringSession(true);
-            setRestoreAttempt((attempt) => attempt + 1);
+            if (pendingLogin) void retryPendingLogin(pendingLogin);
+            else setRestoreAttempt((attempt) => attempt + 1);
           }}
         />
       </div>

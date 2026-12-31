@@ -76,13 +76,6 @@ export function isOperator(db: Database, userId: number): boolean {
   );
 }
 
-/** 탈동한 동아리원인지. 없는 회원이면 false다(없는 회원은 부르는 쪽이 따로 404로 막는다). */
-export function isWithdrawn(db: Database, userId: number): boolean {
-  return (
-    queryAll(db, "SELECT 1 FROM member WHERE id = ? AND status = 'WITHDRAWN'", [userId]).length > 0
-  );
-}
-
 /**
  * 운영진 계정을 만들거나 지울 때 동아리원 역할을 맞춘다. 운영진이면 OPERATOR, 아니면 MEMBER다.
  * 대표진인지는 회원 역할이 아니라 운영진 계정의 팀(대표진)으로 정한다.

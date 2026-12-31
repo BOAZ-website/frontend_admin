@@ -278,8 +278,8 @@ function operatorTeamOf(value: unknown): MyAccount['team_name'] {
 /** 아이디 형식(ADMIN-02): 4~20자, 영문 소문자·숫자·_만. */
 const USERNAME_PATTERN = /^[a-z0-9_]{4,20}$/;
 
-/** 받은 값 그대로 검사한다. 백엔드 @Pattern은 공백을 지우지 않아 ' boaz_a '도 400이다. */
-function requiredUsername(data: Body): string {
+/** 새 로그인 아이디(운영진·HOST 공통). 받은 값 그대로 검사한다. 백엔드 @Pattern은 공백을 지우지 않아 ' boaz_a '도 400이다. */
+export function requiredUsername(data: Body): string {
   const username = data.username;
   if (typeof username !== 'string' || !USERNAME_PATTERN.test(username)) {
     throw badRequest(

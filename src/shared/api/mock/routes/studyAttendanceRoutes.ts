@@ -7,6 +7,7 @@ import { todayKst } from '@/shared/lib/clock';
 
 import { isFullAccessAccount } from '../fullAccessAccount';
 import { ApiError, type MockRoute } from '../router';
+import { seasonRowOrThrow, seasonWeeksOf } from '../seasonQueries';
 import { readBody } from '../validate';
 import { requireAny } from './adminAccountRoutes';
 
@@ -1288,10 +1289,66 @@ studyAttendanceRoutes.push(
   },
 );
 
+/** 담당 ADV 팀(ATT-67). 시험 계정은 진행 중인 반기의 모든 팀이다. */
+function leaderAdvGroupsOf(db: Database, actor: ReturnType<typeof requireAny>) {
+  const teams = queryAll<{
+    id: string;
+    team_name: string;
+    track: string;
+    season_id: number;
+    member_count: number;
+  }>(
+    db,
+    `SELECT t.id, t.team_name, t.track, t.semester_cohort AS season_id,
+            (SELECT COUNT(*) FROM team_members tm WHERE tm.team_id = t.id) AS member_count
+       FROM teams t JOIN activity_season s ON s.id = t.semester_cohort
+      WHERE t.group_type = 'ADV' AND s.status = 'ACTIVE' AND (? OR t.leader_id = ?)
+      ORDER BY t.team_name, t.id`,
+    [isFullAccessAccount(actor) ? 1 : 0, actor.member_id],
+  );
+  return teams.map((team) => {
+    const season = seasonRowOrThrow(db, team.season_id);
+    const weeks = seasonWeeksOf(db, season);
+    const week = weeks.find((item) => item.is_current);
+    const lastAdvWeekNo = weeks
+      .filter((item) => week && item.week_no <= week.week_no)
+      .map((item) => item.activity_week_nos.adv)
+      .filter((no) => no !== null)
+      .at(-1);
+    const entryNo = season.adv_leader_entry_from_week_no;
+    const isOpen = entryNo !== null && lastAdvWeekNo !== undefined && lastAdvWeekNo >= entryNo;
+    return {
+      group_id: team.id,
+      name: team.team_name,
+      group_type: 'ADV_TEAM',
+      study_kind: null,
+      planned_sessions: null,
+      track: team.track,
+      season: { season_id: season.id, name: season.name },
+      period_type: null,
+      member_count: team.member_count,
+      suggested_round_no: null,
+      current_target: week
+        ? {
+            week_id: week.week_id,
+            week_no: week.week_no,
+            activity_week_no: week.activity_week_nos.adv,
+            round_no: null,
+            is_closed: week.is_closed,
+            // shortcut: ADV 제출은 아직 옛 경로라 상태가 없다. ATT-68·69로 옮길 때 채운다.
+            submission_status: null,
+            can_submit: isOpen,
+            blocked_reason: isOpen ? null : 'LEADER_ENTRY_NOT_OPEN',
+          }
+        : null,
+    };
+  });
+}
+
 studyAttendanceRoutes.push({
   method: 'GET',
   pattern: `${BASE}/leader/groups`,
-  summary: 'ATT-67 HOST 담당 스터디 그룹 목록',
+  summary: 'ATT-67 HOST 담당 그룹 목록(ADV 팀 → 스터디)',
   handler: ({ db }) => {
     const actor = requireAny(
       db,
@@ -1310,8 +1367,9 @@ studyAttendanceRoutes.push({
       ORDER BY g.name,g.id`,
       [isFullAccessAccount(actor) ? 1 : 0, actor.member_id],
     );
-    return ok(
-      groups.map(({ id, season_name }) => {
+    return ok([
+      ...leaderAdvGroupsOf(db, actor),
+      ...groups.map(({ id, season_name }) => {
         const group = groupOf(db, id);
         const weeks = weeksOf(db, group);
         const week = weeks.find((w) => w.start_date <= today && today <= w.end_date);
@@ -1352,7 +1410,7 @@ studyAttendanceRoutes.push({
               : null,
         };
       }),
-    );
+    ]);
   },
 });
 

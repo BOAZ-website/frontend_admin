@@ -13,7 +13,7 @@ import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
 import { ECHO_ROUTE } from './echoRoute';
-import { studyGroupApi } from './groupApi';
+import { issueHostBody, studyGroupApi } from './groupApi';
 
 // 2026-10-22 "시스템 및 계정 정리 계약"의 로그인·세션·역할 동기화·부문 순서·감사 로그 필터 시험.
 
@@ -63,7 +63,7 @@ async function setup() {
   const router = createRouter([...MOCK_ROUTES, ECHO_ROUTE], { aroundWrite: recordWrite });
   const call = <T>(method: Method, path: string, body?: unknown) =>
     router.dispatch(db, method, path, body) as T;
-  // 화면의 login()처럼 로그인한 뒤 세션 전환 응답으로 세션을 읽는다.
+  // 로그인한 뒤 세션 전환 응답(새로고침 복구와 같은 값)으로 세션을 읽는다.
   const login = (username: string, password: string) => {
     call('POST', '/api/v1/auth/admin/login', { username, password });
     return call<AuthSession>('PUT', '/api/v1/mock/admin-session', { username });
@@ -145,6 +145,26 @@ test('로그인: HOST 계정이 맞으면 HOST 세션과 맡은 그룹(현재 �
   assert.equal(session.teamName, null);
   // ADV 팀이 먼저, 그다음 스터디다.
   assert.deepEqual(session.leaderTeamIds, ['adv_t1', '5']);
+});
+
+test('담당 그룹 목록(ATT-67)은 새로고침 복구 세션의 맡은 그룹과 순서까지 같다', async () => {
+  const { db, call } = await setup();
+  const hosts = queryAll<{ username: string }>(
+    db,
+    "SELECT username FROM admin WHERE role = 'HOST'",
+  );
+  assert.ok(hosts.length > 0);
+  for (const { username } of hosts) {
+    const session = call<AuthSession>('PUT', '/api/v1/mock/admin-session', { username });
+    const { data } = call<{ data: { group_id: number | string }[] }>(
+      'GET',
+      '/api/v1/admin/attendance/leader/groups',
+    );
+    assert.deepEqual(
+      data.map((group) => String(group.group_id)),
+      session.leaderTeamIds,
+    );
+  }
 });
 
 test('로그인: 운영진이 팀장이면 운영진 세션에도 맡은 그룹이 실린다(HOST 계정을 따로 두지 않는다)', async () => {
@@ -341,11 +361,11 @@ test('감사 기록 어디에도 비밀번호가 남지 않는다(로그인·계
   });
   call('PATCH', '/api/v1/admin/accounts/7/password', { new_password: 'Changed!2027' });
   // HOST 계정 발급(adv_t9 팀장 95는 계정이 없다)
-  call('POST', '/api/v1/hosts', {
-    teamId: 'adv_t9',
-    username: 'host_adv_eng3',
-    password: 'Hosted!2027',
-  });
+  call(
+    'POST',
+    '/api/v1/admin/attendance/groups/adv_t9/leader/account',
+    issueHostBody(db, 'adv_t9', 'host_adv_eng3', 'Hosted!2027'),
+  );
   // 400으로 거절된 요청도 기록되면 비밀번호가 남으면 안 된다.
   expectApiError(
     () =>
@@ -465,10 +485,14 @@ test('운영진 계정 만들기에 HOST 아이디를 쓰면 409 DUPLICATE_USERN
 });
 
 test('HOST 계정 발급에 운영진 아이디나 다른 HOST 아이디를 쓰면 409 DUPLICATE_USERNAME', async () => {
-  const { call } = await setup();
+  const { db, call } = await setup();
   // adv_t2 팀장(81)은 계정이 없어 발급 대상이다.
   const issue = (username: string) =>
-    call('POST', '/api/v1/hosts', { teamId: 'adv_t2', username, password: 'boaz2026!new' });
+    call(
+      'POST',
+      '/api/v1/admin/attendance/groups/adv_t2/leader/account',
+      issueHostBody(db, 'adv_t2', username, 'boaz2026!new'),
+    );
 
   expectApiError(() => issue('boaz_master'), 409, 'DUPLICATE_USERNAME');
   expectApiError(() => issue(HOST_C.username), 409, 'DUPLICATE_USERNAME');

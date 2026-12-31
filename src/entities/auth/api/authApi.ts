@@ -6,6 +6,7 @@ import { ApiError, isApiError } from '@/shared/api/apiError';
 import { ADMIN_REFRESH_PATH, api, setAccessToken, shouldUseMockApi } from '@/shared/api/client';
 import { invalidApiResponse, responseData } from '@/shared/api/responseData';
 import { fetchMyAccount } from '@/entities/admin-account/api/adminAccountApi';
+import { fetchLeaderGroupIds } from '@/entities/attendance/api/studyLeaderApi';
 import { serverSession } from '../model/serverSession';
 
 import type { AuthSession, LoginRequest } from '../model/types';
@@ -13,14 +14,11 @@ import type { AuthSession, LoginRequest } from '../model/types';
 /**
  * 아이디·비밀번호로 로그인한다. 운영진 계정이 맞으면 운영진 세션, HOST 계정이 맞으면 HOST 세션이다.
  * 틀리면 401(INVALID_CREDENTIALS)로 거절된다. 정리된(삭제된) HOST 계정도 같은 401이다.
+ * 담당 그룹(leaderTeamIds)은 비어 있다. 화면을 열기 전에 withLeaderGroups로 채운다.
  */
 export async function login(request: LoginRequest): Promise<AuthSession> {
   setAccessToken(null);
-  const session = await authenticate('/api/v1/auth/admin/login', request);
-  // 내 계정 응답에는 맡은 그룹(leaderTeamIds)이 없다. 임시 API에서는 세션 전환 응답으로 채워 HOST 진입 화면을 유지한다.
-  return shouldUseMockApi()
-    ? api.put('/api/v1/mock/admin-session', { username: request.username })
-    : session;
+  return authenticate('/api/v1/auth/admin/login', request);
 }
 
 async function authenticate(path: string, request?: LoginRequest): Promise<AuthSession> {
@@ -44,6 +42,20 @@ async function authenticate(path: string, request?: LoginRequest): Promise<AuthS
     return serverSession(access_token, me);
   } catch (error) {
     setAccessToken(null);
+    throw error;
+  }
+}
+
+/**
+ * HOST 세션에 담당 그룹을 채운다. 내 계정 응답에는 없어 진입 화면과 기본 팀에 쓰는 HOST만 따로 읽는다.
+ * 5xx·시간 초과·네트워크 오류는 토큰을 남기고 던져, 다시 로그인하지 않고 이 조회만 다시 할 수 있게 한다. 401이면 토큰을 지운다.
+ */
+export async function withLeaderGroups(session: AuthSession): Promise<AuthSession> {
+  if (session.role !== 'HOST') return session;
+  try {
+    return { ...session, leaderTeamIds: await fetchLeaderGroupIds() };
+  } catch (error) {
+    if (isApiError(error, { status: 401 })) setAccessToken(null);
     throw error;
   }
 }
@@ -83,5 +95,5 @@ export async function restoreSession(username: string): Promise<AuthSession> {
       '다른 계정으로 로그인되어 있습니다. 다시 로그인해 주세요.',
     );
   }
-  return session;
+  return withLeaderGroups(session);
 }
