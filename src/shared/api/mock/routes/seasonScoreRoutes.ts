@@ -564,7 +564,7 @@ function calculate(
       base_final_score: previous,
       attendance,
       scores,
-      study_status: study_groups.length ? 'ASSIGNED' : leaderCount ? 'LEADER_ONLY' : 'NOT_ASSIGNED',
+      study_status: study_groups.length ? 'ASSIGNED' : 'NOT_ASSIGNED',
       study_leader_bonus: { points: leaderCount * leaderPoints, is_final: final },
       study_none_penalty: { points: nonePenalty, is_final: final },
       study_kind_subtotals: studyKindSubtotals(study_groups),

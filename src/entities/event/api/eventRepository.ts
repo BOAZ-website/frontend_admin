@@ -64,6 +64,8 @@ interface AttendeeRow extends Record<string, unknown> {
   user_id: number | null;
   is_external: number;
   name: string;
+  /** 연결된 회원의 지금 이름. 외부 참석자와 회원 연결이 없는 참가자는 NULL. */
+  member_name: string | null;
   affiliation: string;
   term: number | null;
   email: string;
@@ -155,15 +157,17 @@ export function loadEventState(db: Database): EventDbState {
 
   const attendees = queryAll<AttendeeRow>(
     db,
-    // 행사 DB만 읽는다(유저 DB와 조인하지 않는다). 회원의 이름·기수·부문은 저장할 때 유저 DB 값으로 맞춰 둔다.
-    'SELECT * FROM event_attendees ORDER BY position, id',
+    // 회원 이름은 바뀔 수 있어 조회할 때 유저 DB(member)의 지금 이름을 읽는다. 기수·부문은 저장한 값을 쓴다.
+    `SELECT a.*, m.name AS member_name
+       FROM event_attendees a LEFT JOIN member m ON m.id = a.user_id
+      ORDER BY a.position, a.id`,
   ).map((row): AttendeeRecord => {
     const attendee: AttendeeRecord = {
       id: row.id,
       eventId: row.event_id,
       ...(row.user_id === null ? {} : { userId: row.user_id }),
       isExternal: row.is_external === 1,
-      name: row.name,
+      name: row.member_name ?? row.name,
       affiliation: row.affiliation,
       email: row.email,
       phone: row.phone,

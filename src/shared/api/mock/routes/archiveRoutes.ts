@@ -169,12 +169,12 @@ function teamNameOf(value: unknown): string | null {
   return value;
 }
 
-/** 날짜는 'YYYY-MM-DD'이고 오늘보다 늦으면 안 된다. */
-function contentDateOf(value: unknown): string | null {
+/** 날짜는 'YYYY-MM-DD'이고 오늘보다 늦으면 안 된다. 미래 날짜의 오류 코드는 등록과 수정이 다르다. */
+function contentDateOf(value: unknown, futureCode = 'FUTURE_DATE_NOT_ALLOWED'): string | null {
   if (value === null) return null;
   if (typeof value !== 'string' || !isValidIsoDate(value)) throw invalidInput();
   if (value > isoDateOf(new Date())) {
-    throw new ApiError(400, 'FUTURE_DATE_NOT_ALLOWED', '미래 날짜는 입력할 수 없습니다.');
+    throw new ApiError(400, futureCode, '미래 날짜는 입력할 수 없습니다.');
   }
   return value;
 }
@@ -216,7 +216,7 @@ function createValues(category: ArchiveCategory, body: Body): ArchiveValues {
     image_url:
       category === 'activities' ? activityImageUrl(image.dataUrl, term, data.half) : image.dataUrl,
     links: linksOf(data.links),
-    content_date: contentDateOf(data.content_date),
+    content_date: contentDateOf(data.content_date, 'INVALID_INPUT_VALUE'),
   };
 }
 

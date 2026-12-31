@@ -77,7 +77,7 @@ export interface SeasonScoreRow extends ScoreIdentity {
   base_final_score: number | null;
   attendance: SeasonAttendanceScore;
   scores: SeasonScoreSection[];
-  study_status: 'ASSIGNED' | 'NOT_ASSIGNED' | 'LEADER_ONLY';
+  study_status: 'ASSIGNED' | 'NOT_ASSIGNED';
   study_leader_bonus: { points: number; is_final: boolean };
   /** 유효한 방학 스터디가 없을 때의 감점(반기 전체 조회에서만). 반기 진행 중에는 예상값(is_final=false). */
   study_none_penalty: { points: number; is_final: boolean };

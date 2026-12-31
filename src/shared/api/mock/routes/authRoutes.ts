@@ -16,7 +16,7 @@ import type { AuthSession } from '@/entities/auth/model/types';
 
 import { notFound } from '../queries';
 import { ApiError, type MockRoute } from '../router';
-import { clearSession, setSession } from '../session';
+import { clearSession, currentSession, setSession } from '../session';
 import { readBody, requiredPassword, requiredString, requireValidUsername } from '../validate';
 
 const invalidCredentials = () =>
@@ -44,6 +44,23 @@ function logIn(db: Database, username: string, password: string): AuthSession {
   return toAdminSession(db, admin);
 }
 
+/** 서명 없는 Access Token. 화면이 실제 서버와 같은 방법(serverSession)으로 읽는다. */
+function mockAccessToken(session: AuthSession): string {
+  const claims = {
+    sub: String(session.accountId),
+    type: 'ADMIN',
+    tokenType: 'ACCESS',
+    username: session.username,
+    role: session.role,
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(claims));
+  const payload = btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  return `mock.${payload}.mock`;
+}
+
 /** 비밀번호 없이 아이디로 세션을 되살린다(임시 API 전용, PUT /api/v1/mock/admin-session { username }). */
 export function restoreByUsername(db: Database, username: string): AuthSession {
   const admin = findAdminLogin(db, username);
@@ -55,20 +72,24 @@ export function restoreByUsername(db: Database, username: string): AuthSession {
 export const authRoutes: MockRoute[] = [
   {
     method: 'POST',
-    pattern: '/api/v1/auth/login',
+    pattern: '/api/v1/auth/admin/login',
     summary: '로그인. 운영진·HOST 계정(admin.username·password). 틀리면 401 INVALID_CREDENTIALS',
-    handler: ({ db, body }): AuthSession => {
+    handler: ({ db, body }) => {
       const data = readBody(body);
-      return logIn(db, requiredString(data, 'username').trim(), requiredPassword(data, 'password'));
+      const username = requiredString(data, 'username').trim();
+      const session = logIn(db, username, requiredPassword(data, 'password'));
+      return { status: 200, data: { access_token: mockAccessToken(session) } };
     },
   },
   {
     method: 'POST',
-    pattern: '/api/v1/auth/logout',
-    summary: '로그아웃. 세션을 지운다(이후 요청자가 필요한 API는 401)',
+    pattern: '/api/v1/auth/admin/logout',
+    summary:
+      '로그아웃. 세션을 지운다(이후 요청자가 필요한 API는 401). 세션이 없으면 401 TOKEN_NOT_FOUND',
     handler: ({ db }) => {
+      if (!currentSession(db)) throw new ApiError(401, 'TOKEN_NOT_FOUND', '로그인해 주세요.');
       clearSession(db);
-      return undefined;
+      return { status: 200, data: null };
     },
   },
 ];
