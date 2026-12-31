@@ -6,7 +6,7 @@ import type {
 } from '@/entities/attendance/api/baseAttendanceApi';
 import { sessionKey } from '@/entities/attendance/model/lib';
 import type { AttendanceState, AttendanceStatus } from '@/entities/attendance/model/types';
-import type { WeekInfo } from '@/entities/attendance/model/week';
+import { defaultWeekNum, type WeekInfo } from '@/entities/attendance/model/week';
 import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import { ApiError } from '@/shared/api/apiError';
 
@@ -32,6 +32,15 @@ export function baseSheetWeeks(sheet: BaseSheet): WeekInfo[] {
     period: week.period_type === 'VACATION' ? '방학' : '학기',
     status: week.is_closed ? 'CLOSED' : week.is_current ? 'OPEN' : 'UPCOMING',
   }));
+}
+
+/**
+ * 기간을 고르지 않았을 때 여는 기간: 진행 중인 주차의 기간. 없으면(기간 사이, 종료된 반기) 마지막으로 끝난 주차를 따른다.
+ * 주차를 아직 읽지 못했으면 null이다.
+ */
+export function defaultBasePeriod(weeks: readonly WeekInfo[]): 'VACATION' | 'SEMESTER' | null {
+  const current = weeks.find((week) => week.weekNum === defaultWeekNum(weeks));
+  return current ? (current.period === '방학' ? 'VACATION' : 'SEMESTER') : null;
 }
 
 /** 주차 번호 → 진행일. 날짜가 없는 주차(휴강 등)는 넣지 않는다. */

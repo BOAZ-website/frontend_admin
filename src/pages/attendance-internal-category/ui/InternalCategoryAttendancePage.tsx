@@ -162,6 +162,7 @@ import {
   baseSheetDates,
   baseSheetWeeks,
   buildBaseAttendance,
+  defaultBasePeriod,
 } from '../model/baseSheetView';
 import { useBaseSheet } from '../model/useBaseSheet';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
@@ -650,14 +651,17 @@ export function InternalCategoryAttendancePage({
 
   // 스터디는 방학/학기 모두 1~8주차, ADV는 학기에 9~16주차를 사용. BASE는 출석부가 준 기간으로 나눈다.
   // 처음 여는 탭은 반기 API가 알려 주는 지금 기간이다.
-  const [termPeriod, setTermPeriod] = useState<'VACATION' | 'SEMESTER'>(() => {
+  const semesterPeriod = viewSemester?.currentPeriod === '학기' ? 'SEMESTER' : 'VACATION';
+  // BASE는 출석부를 읽어야 지금 기간을 알 수 있어, 고르기 전에는 null로 두고 출석부의 주차를 따른다.
+  const [chosenPeriod, setTermPeriod] = useState<'VACATION' | 'SEMESTER' | null>(() => {
     const saved = readStorage(`boaz_${category}_period`, 'session');
     if (saved === 'VACATION' || saved === 'SEMESTER') return saved;
-    return viewSemester?.currentPeriod === '학기' ? 'SEMESTER' : 'VACATION';
+    return category === 'SESSION' ? null : semesterPeriod;
   });
+  const termPeriod = chosenPeriod ?? defaultBasePeriod(weeks) ?? semesterPeriod;
   useEffect(() => {
-    writeStorage(`boaz_${category}_period`, termPeriod, 'session');
-  }, [category, termPeriod]);
+    if (chosenPeriod !== null) writeStorage(`boaz_${category}_period`, chosenPeriod, 'session');
+  }, [category, chosenPeriod]);
   const usesOneToEightWeeks = termPeriod === 'VACATION';
   const isVacationWeek = useCallback(
     (week: WeekInfo) => (category === 'SESSION' ? week.period === '방학' : week.weekNum <= 8),

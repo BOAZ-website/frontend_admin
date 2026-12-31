@@ -15,6 +15,7 @@ import {
   baseSheetDates,
   baseSheetWeeks,
   buildBaseAttendance,
+  defaultBasePeriod,
 } from '../src/pages/attendance-internal-category/model/baseSheetView';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
@@ -71,6 +72,29 @@ test('출석부의 공통 주차를 기간과 진행 상태가 있는 주차 탭
   const dates = baseSheetDates(sheet);
   assert.equal(dates[1], '2026-07-08');
   assert.equal(dates[12], undefined);
+});
+
+test('처음 여는 기간은 진행 중인 주차의 기간이고, 없으면 마지막으로 끝난 주차를 따른다', async () => {
+  const weeks = baseSheetWeeks((await setup()).read());
+  assert.equal(defaultBasePeriod(weeks), 'SEMESTER');
+  const at = (current: number) =>
+    weeks.map((week) => ({
+      ...week,
+      status:
+        week.weekNum < current
+          ? ('CLOSED' as const)
+          : week.weekNum === current
+            ? ('OPEN' as const)
+            : ('UPCOMING' as const),
+    }));
+  assert.equal(defaultBasePeriod(at(7)), 'VACATION');
+  assert.equal(defaultBasePeriod(at(8)), 'SEMESTER');
+  // 방학 마지막 주가 끝나고 학기가 시작하기 전이다.
+  const between = at(8).map((week) =>
+    week.weekNum === 8 ? { ...week, status: 'UPCOMING' as const } : week,
+  );
+  assert.equal(defaultBasePeriod(between), 'VACATION');
+  assert.equal(defaultBasePeriod([]), null);
 });
 
 test('명단은 서버 순서를 지키고 기록이 없는 칸은 미정이다', async () => {
