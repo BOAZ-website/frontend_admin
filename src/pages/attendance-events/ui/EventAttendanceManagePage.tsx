@@ -52,7 +52,7 @@ import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { FieldError } from '@/shared/ui/field/FieldError';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { CreateButton } from '@/shared/ui/CreateButton';
-import { MENU_DANGER } from '@/shared/ui/systemStyles';
+import { MENU_DANGER, MENU_ITEM } from '@/shared/ui/systemStyles';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { FadeScrollRow } from '@/shared/ui/FadeScrollRow';
@@ -408,8 +408,6 @@ export interface EventAttendanceManagePageProps {
   createAttendee: (attendee: AttendeeRecord) => void;
 }
 
-const EVENT_MENU_ITEM =
-  'block w-full cursor-pointer rounded-sm px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-100';
 const SCORE_VIEW_TITLE_ALL = '행사 최종 집계';
 /**
  * 행사 목록에서 쓰는 종류 이름. 출결 방식 이름(EVENT_FORMAT_OPTIONS의 '~형')은 새 행사 창에서 방식을 고를 때만 쓰고,
@@ -2942,7 +2940,7 @@ export function EventAttendanceManagePage({
                                       <button
                                         type="button"
                                         onClick={() => handleExportEventCsv(evt)}
-                                        className={EVENT_MENU_ITEM}
+                                        className={MENU_ITEM}
                                       >
                                         출석부 CSV 다운로드
                                       </button>
@@ -2951,7 +2949,7 @@ export function EventAttendanceManagePage({
                                       <button
                                         type="button"
                                         onClick={() => handleOpenBasicInfoSettings(evt)}
-                                        className={EVENT_MENU_ITEM}
+                                        className={MENU_ITEM}
                                       >
                                         행사 기본 정보 수정
                                       </button>
@@ -2960,7 +2958,7 @@ export function EventAttendanceManagePage({
                                       <button
                                         type="button"
                                         onClick={() => handleDeleteEvent(evt.id, evt.title)}
-                                        className={`${EVENT_MENU_ITEM} ${MENU_DANGER}`}
+                                        className={`${MENU_ITEM} ${MENU_DANGER}`}
                                       >
                                         행사 삭제
                                       </button>

@@ -6,6 +6,9 @@
 /** 마우스를 올리고 상자를 띄우기까지 기다리는 시간. 기다리지 않고 바로 띄운다(0이면 다음 틱에 연다). */
 export const HOVER_CARD_OPEN_DELAY_MS = 0;
 
+/** ⋯ 단추와 메뉴 사이 빈틈을 지나는 동안 메뉴를 닫지 않고 기다리는 시간(ms). */
+export const HOVER_MENU_CLOSE_DELAY_MS = 150;
+
 /** 화면 좌표 (x, y)가 요소 안에 있는지. 요소가 없으면 false. */
 export function isPointIn(element: Element | null | undefined, x: number, y: number): boolean {
   const rect = element?.getBoundingClientRect();

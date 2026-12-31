@@ -213,15 +213,20 @@ export function SeasonOverviewPanel(props: SeasonOverviewPanelProps) {
           // 편집 버튼(h-9)이 있는 명단 탭과 없는 탭의 탭 줄 높이를 같게 둔다. 탭을 옮길 때 아래 내용이 밀리지 않는다.
           <div className="flex min-h-[calc(--spacing(9)+--spacing(1.5))] items-center gap-4 pb-1.5 text-sm">
             {tab === 'score-rule' && view.appliedRule && (
-              // 반기에 적용한 버전. 누르면 출결 규정 관리 화면으로 간다(주소 해시로 화면을 바꾼다).
+              // 반기에 적용한 버전. 누르면 출결 규정 관리 화면에서 그 버전을 연다(주소 해시로 화면을 바꾼다).
               <p className="flex items-baseline gap-2 text-slate-700">
                 적용 버전
-                <a
-                  href="#att-rules"
-                  className="font-semibold text-slate-900 underline underline-offset-2 hover:text-slate-700"
-                >
-                  {view.appliedRule.name}
-                </a>
+                {appliedRuleDetail?.id ? (
+                  <a
+                    href={`#att-rules/${encodeURIComponent(appliedRuleDetail.id)}`}
+                    className="font-semibold text-slate-900 underline underline-offset-2 hover:text-slate-700"
+                  >
+                    {view.appliedRule.name}
+                  </a>
+                ) : (
+                  // 규칙을 읽기 전이거나 못 찾으면 열 버전을 몰라 링크를 걸지 않는다.
+                  <span className="font-semibold text-slate-900">{view.appliedRule.name}</span>
+                )}
               </p>
             )}
             {/* 설정을 고친 동안에는 활성화 자리에 취소·저장을 두므로 삭제는 숨긴다. */}

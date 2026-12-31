@@ -307,7 +307,15 @@ export async function fetchScoreRuleSets(): Promise<ScoreRuleSetOption[]> {
   const { rule_sets: ruleSets } = responseData<{ rule_sets: ScoreRuleSetItem[] }>(
     await api.get(`${BASE}/score-rule-sets`),
   );
-  return ruleSets.map(({ id, name }) => ({ id, name }));
+  return ruleSets.map(({ id, name, used_by_seasons: seasons }) => ({
+    id,
+    name,
+    usedBySeasons: seasons.map((season) => ({
+      id: season.season_id,
+      name: season.name,
+      status: season.status,
+    })),
+  }));
 }
 
 export const toRosterEntry = (item: Enrollment): RosterEntryDto => ({

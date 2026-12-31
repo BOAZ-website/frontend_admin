@@ -323,3 +323,18 @@ export const RULE_COLUMNS: readonly { key: RuleColumn; label: string }[] = [
   { key: 'detail', label: '조건' },
   { key: 'score', label: '점수' },
 ];
+
+/** 항목이나 조건에 검색어가 든 행만 남긴다. 절 제목이 맞으면 그 절을 모두 보이고, 맞는 행이 없는 절은 뺀다. */
+export function searchRuleSections(sections: readonly RuleSection[], query: string): RuleSection[] {
+  const word = query.trim();
+  return sections
+    .map((section) =>
+      section.title.includes(word)
+        ? section
+        : {
+            ...section,
+            rows: section.rows.filter((row) => `${row.item} ${row.condition}`.includes(word)),
+          },
+    )
+    .filter((section) => section.rows.length > 0);
+}

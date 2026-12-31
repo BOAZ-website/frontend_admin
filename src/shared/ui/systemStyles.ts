@@ -47,6 +47,9 @@ export const PILL_BTN =
 export const PILL_OUTLINE = `${PILL_BTN} border border-slate-300 bg-white text-slate-900 hover:border-slate-400 hover:bg-slate-50`;
 /** 삭제처럼 빨간 글자 알약 버튼. */
 export const PILL_DANGER = `${PILL_BTN} text-red-600 hover:bg-red-50`;
+/** 출결 화면 ⋯ 메뉴의 항목(행사 목록, 점수 규칙 목록). */
+export const MENU_ITEM =
+  'block w-full cursor-pointer rounded-sm px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-100';
 /** 출결 화면 ⋯ 메뉴의 삭제 항목 색(팀 삭제, 행사 삭제). 결석·음수 점수와 같은 rose다(R12-6 예외). */
 export const MENU_DANGER = 'text-rose-600 hover:bg-rose-50';
 /** 편집 창 칸 이름. 입력칸 글자와 같은 14px이다(공용 FIELD_LABEL은 12px). */

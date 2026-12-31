@@ -1,3 +1,4 @@
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { ColumnResizeHandle } from '@/shared/ui/table/ColumnResizeHandle';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 import type { ColumnResize } from '@/shared/ui/table/useColumnResize';
@@ -5,7 +6,7 @@ import type { ColumnResize } from '@/shared/ui/table/useColumnResize';
 import {
   formatScore,
   ruleSectionsOf,
-  scoreOf,
+  searchRuleSections,
   RULE_COLUMNS,
   type RuleColumn,
   type RuleSection,
@@ -47,32 +48,23 @@ interface ScoreRuleDetailProps {
   rule: ScoreRule;
   /** 모든 절이 함께 쓰는 열 너비. 넘기지 않으면 출결 규정 화면과 같은 저장 키로 따로 둔다. */
   columnResize?: ColumnResize;
+  /** 항목·조건 검색어. 비어 있으면 모든 행을 보인다. */
+  query?: string;
 }
 
-/** 규칙 하나의 계산식과 절별 배점 표(읽기 전용). 출결 규정 화면과 반기 관리 점수 규칙 탭이 함께 쓴다. */
-export function ScoreRuleDetail({ rule, columnResize }: ScoreRuleDetailProps) {
+/** 규칙 하나의 절별 배점 표(읽기 전용). 출결 규정 화면과 반기 관리 점수 규칙 탭이 함께 쓴다. */
+export function ScoreRuleDetail({ rule, columnResize, query = '' }: ScoreRuleDetailProps) {
   const ownResize = useColumnResize({
     columnIds: RULE_COLUMNS.map((column) => column.key),
     storageKey: 'boaz_table_columns:score-rules',
   });
   const resize = columnResize ?? ownResize;
+  const sections = searchRuleSections(ruleSectionsOf(rule), query);
   return (
     <>
-      {/* 최종 활동점수 계산식(문서 「활동점수 계산 기준」) */}
-      {/* 기본점수는 '+10점'처럼 부호를 붙이면 더하기 기호와 겹쳐 읽히므로 부호 없이 '기본점수 10점'으로 쓴다.
-          항목과 기호 사이를 띄워 식이 붙어 보이지 않게 한다. */}
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
-        <span className="text-slate-900">최종 활동점수</span>
-        <span>=</span>
-        <span>기본점수 {scoreOf(rule, 'baseScore')}점</span>
-        <span>+</span>
-        <span>가점 합계</span>
-        <span>−</span>
-        <span>감점 합계</span>
-      </p>
-
       {/* 「관리자 시스템 관련 현행 운영 방식」 문서의 절 순서대로 표를 둔다 */}
-      {ruleSectionsOf(rule).map((section) => (
+      {sections.length === 0 && <EmptyState variant="table" title="검색 결과가 없습니다." />}
+      {sections.map((section) => (
         <RuleSectionTable key={section.title} section={section} columnResize={resize} />
       ))}
     </>
