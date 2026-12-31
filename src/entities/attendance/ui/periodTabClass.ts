@@ -36,8 +36,8 @@ export function periodTabClass({
         : 'cursor-pointer text-pink-700 hover:bg-pink-100 bg-pink-50 border border-pink-200'
       : isPending
         ? isActive
-          ? 'cursor-pointer bg-amber-700 border border-amber-700 text-white'
-          : 'cursor-pointer text-amber-800 hover:bg-amber-100 bg-amber-50 border border-amber-200'
+          ? 'cursor-pointer bg-orange-700 border border-orange-700 text-white'
+          : 'cursor-pointer text-orange-700 hover:bg-orange-100 bg-orange-50 border border-orange-200'
         : isActive
           ? `cursor-pointer ${BRAND_SELECTED}`
           : isUpcoming
