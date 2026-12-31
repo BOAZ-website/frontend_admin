@@ -312,10 +312,11 @@ export function MemberManagementPage() {
   const [formErrors, setFormErrors] = useState<FormErrors>({});
   const [isSaving, setIsSaving] = useState(false);
   /**
-   * 이 화면에서 저장(추가·수정·탈동 처리)을 한 번이라도 했는지. 저장 뒤 목록을 다시 읽다가 실패하면
-   * "저장은 됐지만 목록이 최신이 아니다"를 따로 알린다.
+   * 저장(추가·수정·탈동 처리)한 명단(명단·기수·쪽). 그 명단을 다시 읽다가 실패하면
+   * "저장은 됐지만 목록이 최신이 아니다"를 따로 알린다. 다른 명단으로 옮기면 저장과 상관없는 실패라 알리지 않는다.
    */
-  const [hasSaved, setHasSaved] = useState(false);
+  const viewKey = `${sheet}/${pageTerm}/${withdrawnPage}`;
+  const [savedView, setSavedView] = useState<string | null>(null);
   /** 탈동 처리를 보내는 중인 동아리원 id. 버튼을 연달아 눌러 같은 요청이 두 번 가지 않게 한다. */
   const [withdrawingId, setWithdrawingId] = useState<number | null>(null);
   /** 방금 운영진 팀이 바뀐 동아리원. 잠깐 줄 바탕을 칠한다. */
@@ -537,7 +538,7 @@ export function MemberManagementPage() {
         // 새로 넣은 사람의 줄을 잠깐 표시한다.
         setFreshBadgeIds(new Set([memberId]));
       }
-      setHasSaved(true);
+      setSavedView(viewKey);
       closeModal();
       reload();
     } catch (error) {
@@ -572,7 +573,7 @@ export function MemberManagementPage() {
     try {
       await deleteMember(member.id);
       closeModal();
-      setHasSaved(true);
+      setSavedView(viewKey);
       reload();
     } catch (error) {
       alertApiError(error);
@@ -618,6 +619,9 @@ export function MemberManagementPage() {
   const isSheetSwitching = tableStatus === 'loading' && heldRows.length > 0;
   /** 같은 명단·기수를 다시 읽다 실패해 앞서 받은 행을 그대로 보이는 중인지. */
   const hasStaleRows = tableStatus === 'error' && isSheetLoaded && !isTermSwitching;
+  // 못 읽어 안내로 바뀐 뒤 다시 시도할 때 앞 명단의 행이 되살아나지 않게 비운다.
+  const isTableReplaced = tableStatus === 'error' && !hasStaleRows;
+  if (isTableReplaced && heldRows.length > 0) setHeldRows([]);
   const isRowsShown = tableStatus === 'ready' || hasStaleRows;
   const shownRows = isRowsShown ? visibleMembers : heldRows;
   /** 이전 행 없이 읽는 중이면 표 안에 읽는 중 안내 한 줄을 둔다(처음 읽을 때는 위 안내만 쓴다). */
@@ -674,6 +678,7 @@ export function MemberManagementPage() {
   ) {
     setHeldView({ title: settledTitle, page: currentPage });
   }
+  if (isTableReplaced && heldView.title !== '') setHeldView({ title: '', page: null });
   const isViewHeld = tableStatus === 'loading';
   /** 오른쪽 패널 제목. 같은 명단에서 다른 기수를 고르면 그 기수의 행이 올 때 함께 바뀐다. */
   const panelTitle = (isViewHeld && heldView.title) || settledTitle;
@@ -828,12 +833,11 @@ export function MemberManagementPage() {
           </div>
         )}
 
-        {/* 저장 뒤에는 앞서 받은 행이 없어도 저장은 됐다는 한 줄 안내를 둔다. */}
-        {tableFailure && (hasSaved || hasStaleRows) && (
+        {tableFailure && hasStaleRows && (
           <InlineLoadFailure
             failure={tableFailure}
             title={
-              hasSaved
+              savedView === viewKey
                 ? '저장은 됐지만 동아리원 명단을 다시 불러오지 못했습니다. 화면이 최신이 아닐 수 있습니다.'
                 : '동아리원 명단을 다시 불러오지 못했습니다.'
             }
@@ -843,13 +847,11 @@ export function MemberManagementPage() {
 
         {/* 동아리원 표. 읽지 못했고 보일 행이 없으면 표 대신 안내를 둔다. */}
         {tableFailure && !hasStaleRows ? (
-          !hasSaved && (
-            <LoadFailureNotice
-              failure={tableFailure}
-              title="동아리원 명단을 불러오지 못했습니다."
-              onRetry={reload}
-            />
-          )
+          <LoadFailureNotice
+            failure={tableFailure}
+            title="동아리원 명단을 불러오지 못했습니다."
+            onRetry={reload}
+          />
         ) : (
           <div
             aria-busy={isTermSwitching || isSheetSwitching}
@@ -1022,7 +1024,7 @@ export function MemberManagementPage() {
           onClose={() => setIsCompletionOpen(false)}
           onCompleted={() => {
             setIsCompletionOpen(false);
-            setHasSaved(true);
+            setSavedView(viewKey);
             reload();
           }}
         />

@@ -406,6 +406,16 @@ export function SeasonOverviewPanel(props: SeasonOverviewPanelProps) {
             </p>
           ))}
 
+        {(tab === 'roster' || (tab === 'roster-add' && canEditRoster)) &&
+          view.savedMembers &&
+          rosterFailure && (
+            // 아래 명단 구역의 첫 자식 자리를 지키려고 구역 밖에 둔다.
+            <InlineLoadFailure
+              failure={rosterFailure}
+              title="명단을 다시 불러오지 못했습니다. 화면이 최신이 아닐 수 있습니다."
+              onRetry={view.reloadRoster}
+            />
+          )}
         {tab === 'roster-add' &&
           canEditRoster &&
           (view.savedMembers ? (
@@ -418,14 +428,6 @@ export function SeasonOverviewPanel(props: SeasonOverviewPanelProps) {
           ) : (
             rosterUnloaded
           ))}
-        {tab === 'roster' && view.savedMembers && rosterFailure && (
-          // 아래 구역의 첫 자식 자리를 지키려고 구역 밖에 둔다.
-          <InlineLoadFailure
-            failure={rosterFailure}
-            title="명단을 다시 불러오지 못했습니다. 화면이 최신이 아닐 수 있습니다."
-            onRetry={view.reloadRoster}
-          />
-        )}
         {tab === 'roster' && (
           // 구역을 감싸 첫 자식으로 만들어 탭 밑줄과 겹치는 구역 위 선을 없앤다. 제목은 탭 이름과 같아 뺀다.
           <div className="space-y-4">
