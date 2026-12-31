@@ -55,6 +55,7 @@ import { useClubMemberTermPage } from '@/entities/club-member/model/useClubMembe
 import { isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
+import { InlineLoadFailure } from '@/shared/ui/status/InlineLoadFailure';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
 import {
@@ -311,10 +312,11 @@ export function MemberManagementPage() {
   const [formErrors, setFormErrors] = useState<FormErrors>({});
   const [isSaving, setIsSaving] = useState(false);
   /**
-   * 이 화면에서 저장(추가·수정·탈동 처리)을 한 번이라도 했는지. 저장 뒤 목록을 다시 읽다가 실패하면
-   * "저장은 됐지만 목록이 최신이 아니다"를 따로 알린다.
+   * 저장(추가·수정·탈동 처리)한 명단(명단·기수·쪽). 그 명단을 다시 읽다가 실패하면
+   * "저장은 됐지만 목록이 최신이 아니다"를 따로 알린다. 다른 명단으로 옮기면 저장과 상관없는 실패라 알리지 않는다.
    */
-  const [hasSaved, setHasSaved] = useState(false);
+  const viewKey = `${sheet}/${pageTerm}/${withdrawnPage}`;
+  const [savedView, setSavedView] = useState<string | null>(null);
   /** 탈동 처리를 보내는 중인 동아리원 id. 버튼을 연달아 눌러 같은 요청이 두 번 가지 않게 한다. */
   const [withdrawingId, setWithdrawingId] = useState<number | null>(null);
   /** 방금 운영진 팀이 바뀐 동아리원. 잠깐 줄 바탕을 칠한다. */
@@ -536,7 +538,7 @@ export function MemberManagementPage() {
         // 새로 넣은 사람의 줄을 잠깐 표시한다.
         setFreshBadgeIds(new Set([memberId]));
       }
-      setHasSaved(true);
+      setSavedView(viewKey);
       closeModal();
       reload();
     } catch (error) {
@@ -571,7 +573,7 @@ export function MemberManagementPage() {
     try {
       await deleteMember(member.id);
       closeModal();
-      setHasSaved(true);
+      setSavedView(viewKey);
       reload();
     } catch (error) {
       alertApiError(error);
@@ -586,9 +588,16 @@ export function MemberManagementPage() {
 
   /** 보고 있는 명단의 읽기 오류. */
   const tableError = isPagedSheet ? pageError : isWithdrawnSheet ? withdrawnError : null;
-  /** 보고 있는 명단을 다 읽었는지. 탈동 명단은 고른 쪽을 받아야 다 읽은 것이다. */
+  const tableFailure = toLoadFailure(tableError);
+  /**
+   * 마지막으로 표에 그린 행. 명단을 바꿔 새 기수 페이지를 읽는 동안 표 높이가 줄었다 늘며 화면이 튀지 않게,
+   * 이 행을 흐리게 하고 누를 수 없게(inert) 한 채 잠깐 둔다. 새 페이지가 오면 바로 바꾼다.
+   */
+  const [heldRows, setHeldRows] = useState<readonly ClubMember[]>([]);
+  /** 보고 있는 명단을 다 읽었는지. 탈동 명단은 고른 쪽을 받아야 다 읽은 것이다.
+   * 다른 기수를 못 읽어 행을 비운 뒤 다시 시도하는 중이면, 남아 있는 이전 기수 페이지는 읽은 것으로 보지 않는다. */
   const isSheetLoaded = isPagedSheet
-    ? currentPage !== null
+    ? currentPage !== null && !(isTermSwitching && heldRows.length === 0)
     : isWithdrawnSheet
       ? withdrawnData?.page === withdrawnPage
       : true;
@@ -606,15 +615,16 @@ export function MemberManagementPage() {
   }
   /** 표에 그릴 행. 탈동 명단은 서버가 나눠 준 그 쪽의 사람이다. */
   const visibleMembers = filteredMembers;
-  /**
-   * 마지막으로 표에 그린 행. 명단을 바꿔 새 기수 페이지를 읽는 동안 표 높이가 줄었다 늘며 화면이 튀지 않게,
-   * 이 행을 흐리게 하고 누를 수 없게(inert) 한 채 잠깐 둔다. 새 페이지가 오면 바로 바꾼다.
-   */
-  const [heldRows, setHeldRows] = useState<readonly ClubMember[]>([]);
   if (tableStatus === 'ready' && heldRows !== visibleMembers) setHeldRows(visibleMembers);
   /** 다른 명단의 기수 페이지를 읽는 중이라 이전 행을 흐리게 보여 주는 중인지. */
   const isSheetSwitching = tableStatus === 'loading' && heldRows.length > 0;
-  const shownRows = tableStatus === 'ready' ? visibleMembers : heldRows;
+  /** 같은 명단·기수를 다시 읽다 실패해 앞서 받은 행을 그대로 보이는 중인지. */
+  const hasStaleRows = tableStatus === 'error' && isSheetLoaded && !isTermSwitching;
+  // 못 읽어 안내로 바뀐 뒤 다시 시도할 때 앞 명단의 행이 되살아나지 않게 비운다.
+  const isTableReplaced = tableStatus === 'error' && !hasStaleRows;
+  if (isTableReplaced && heldRows.length > 0) setHeldRows([]);
+  const isRowsShown = tableStatus === 'ready' || hasStaleRows;
+  const shownRows = isRowsShown ? visibleMembers : heldRows;
   /** 이전 행 없이 읽는 중이면 표 안에 읽는 중 안내 한 줄을 둔다(처음 읽을 때는 위 안내만 쓴다). */
   const isLoadingRowShown = tableStatus === 'loading' && !isSheetSwitching;
   // 상세 열 앞의 빈 칸까지 센다.
@@ -646,7 +656,12 @@ export function MemberManagementPage() {
   });
   /** 다 읽었을 때의 패널 제목. 기수 페이지가 있는 명단은 읽어 온 기수를 앞에 붙인다(예: '25기 수료기수 목록'). */
   const settledTitle =
-    sheetItem && isPagedSheet && currentPage && currentPage.term !== null
+    // 다른 기수를 읽지 못했거나 다시 시도하는 중이면 이전 기수 번호를 붙이지 않는다.
+    sheetItem &&
+    isPagedSheet &&
+    currentPage &&
+    currentPage.term !== null &&
+    !(isTermSwitching && tableStatus !== 'ready')
       ? `${currentPage.term}기 ${sheetLabelOf(sheetItem, currentPage.term)}`
       : (sheetItem?.label ?? '');
   /**
@@ -664,6 +679,7 @@ export function MemberManagementPage() {
   ) {
     setHeldView({ title: settledTitle, page: currentPage });
   }
+  if (isTableReplaced && heldView.title !== '') setHeldView({ title: '', page: null });
   const isViewHeld = tableStatus === 'loading';
   /** 오른쪽 패널 제목. 같은 명단에서 다른 기수를 고르면 그 기수의 행이 올 때 함께 바뀐다. */
   const panelTitle = (isViewHeld && heldView.title) || settledTitle;
@@ -680,22 +696,14 @@ export function MemberManagementPage() {
 
   return (
     <div className="space-y-6">
-      {/* 처음 읽을 때와 오류만 위에 알린다. 명단을 바꿔 읽는 중에는 이 줄이 끼어들어 아래가 밀리지 않게
+      {/* 처음 읽을 때만 위에 알린다. 명단을 바꿔 읽는 중에는 이 줄이 끼어들어 아래가 밀리지 않게
           표 안에서 알린다. */}
-      {(tableStatus === 'error' || loadStatus === 'loading') && (
+      {tableStatus !== 'error' && loadStatus === 'loading' && (
         <p
           role="status"
-          className={`rounded-md border px-4 py-3 text-xs ${
-            tableStatus === 'error'
-              ? 'border-red-200 bg-red-50 text-red-600'
-              : 'border-slate-200 bg-white text-slate-500'
-          }`}
+          className="rounded-md border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500"
         >
-          {tableStatus === 'error'
-            ? hasSaved
-              ? `저장은 됐지만 동아리원 목록을 다시 불러오지 못해 화면이 최신이 아닐 수 있습니다. 새로고침해 주세요. (${tableError?.message ?? '알 수 없는 오류'})`
-              : `동아리원 정보를 불러오지 못했습니다. (${tableError?.message ?? '알 수 없는 오류'})`
-            : '동아리원 정보를 불러오는 중입니다.'}
+          동아리원 정보를 불러오는 중입니다.
         </p>
       )}
       {/* 1. 상단 제목 영역 */}
@@ -826,157 +834,180 @@ export function MemberManagementPage() {
           </div>
         )}
 
-        {/* 동아리원 표 */}
-        <div
-          aria-busy={isTermSwitching || isSheetSwitching}
-          // 패널(SplitView)에 남은 높이까지만 줄어든다(shrink!). 좁은 패널에서 필터 줄이 두 줄이 되어도 패널과 표가 함께 스크롤되지 않는다.
-          className="flex min-h-56 shrink! flex-col overflow-hidden rounded-md border border-slate-200 bg-white"
-        >
-          {/* 머리 줄은 위에 고정한다. */}
-          {/* 가로 끝에서 튕기면(트랙패드 바운스) 붙여 둔 상세 열까지 밀렸다 돌아오므로 가로 튕김을 끈다. */}
-          <ScrollTableBox className="overscroll-x-none">
-            <table
-              className={`w-full min-w-[1270px] border-collapse text-sm ${NO_FILL_AFTER_CLASS}`}
-              // 상세 앞 빈 칸(aria-hidden)은 열로 세지 않게, 화면 읽기 프로그램에 실제 열 수와 상세 열 번호를 알린다.
-              aria-colcount={tableColumns.length}
-              style={resize.tableStyle}
-            >
-              <thead>
-                <tr className="h-12 divide-x divide-slate-200 border-b border-slate-200">
-                  {tableColumns.map((column) => (
-                    <Fragment key={column.id}>
-                      {column.id === 'actions' && (
-                        <th aria-hidden="true" className={FILL_TH_CLASS} />
-                      )}
-                      <ResizableTh
-                        resize={resize}
-                        columnId={column.id}
-                        label={column.label}
-                        isFixedWidth={column.id === 'actions'}
-                        aria-colindex={column.id === 'actions' ? tableColumns.length : undefined}
-                        className={
-                          column.id === 'actions'
-                            ? `${DETAIL_TH_CLASS} ${column.width}`
-                            : `${TH_CLASS} ${column.width}`
-                        }
-                      />
-                    </Fragment>
-                  ))}
-                </tr>
-              </thead>
-              <tbody
-                inert={isSheetSwitching}
-                className={`divide-y divide-slate-200 ${isSheetSwitching ? 'opacity-50' : ''}`}
+        {tableFailure && hasStaleRows && (
+          <InlineLoadFailure
+            failure={tableFailure}
+            title={
+              savedView === viewKey
+                ? '저장은 됐지만 동아리원 명단을 다시 불러오지 못했습니다. 화면이 최신이 아닐 수 있습니다.'
+                : '동아리원 명단을 다시 불러오지 못했습니다.'
+            }
+            onRetry={reload}
+          />
+        )}
+
+        {/* 동아리원 표. 읽지 못했고 보일 행이 없으면 표 대신 안내를 둔다. */}
+        {tableFailure && !hasStaleRows ? (
+          <LoadFailureNotice
+            failure={tableFailure}
+            title="동아리원 명단을 불러오지 못했습니다."
+            onRetry={reload}
+          />
+        ) : (
+          <div
+            aria-busy={isTermSwitching || isSheetSwitching}
+            // 패널(SplitView)에 남은 높이까지만 줄어든다(shrink!). 좁은 패널에서 필터 줄이 두 줄이 되어도 패널과 표가 함께 스크롤되지 않는다.
+            className="flex min-h-56 shrink! flex-col overflow-hidden rounded-md border border-slate-200 bg-white"
+          >
+            {/* 머리 줄은 위에 고정한다. */}
+            {/* 가로 끝에서 튕기면(트랙패드 바운스) 붙여 둔 상세 열까지 밀렸다 돌아오므로 가로 튕김을 끈다. */}
+            <ScrollTableBox className="overscroll-x-none">
+              <table
+                className={`w-full min-w-[1270px] border-collapse text-sm ${NO_FILL_AFTER_CLASS}`}
+                // 상세 앞 빈 칸(aria-hidden)은 열로 세지 않게, 화면 읽기 프로그램에 실제 열 수와 상세 열 번호를 알린다.
+                aria-colcount={tableColumns.length}
+                style={resize.tableStyle}
               >
-                {tableStatus === 'error' || loadStatus !== 'ready' ? null : isLoadingRowShown ? (
-                  <tr>
-                    <td colSpan={columnCount} className="py-10 text-center text-sm text-[#4b4d52]">
-                      동아리원 정보를 불러오는 중입니다.
-                    </td>
-                  </tr>
-                ) : tableStatus === 'ready' && isPagedSheet && pageMembers?.length === 0 ? (
-                  <tr>
-                    <td colSpan={columnCount}>
-                      <EmptyState
-                        variant="table"
-                        title={
-                          currentPage?.term == null
-                            ? `등록된 ${pagedSheetName} 동아리원이 없습니다.`
-                            : `등록된 ${currentPage.term}기 ${pagedSheetName} 동아리원이 없습니다.`
-                        }
-                      />
-                    </td>
-                  </tr>
-                ) : tableStatus === 'ready' && filteredMembers.length === 0 ? (
-                  <tr>
-                    <td colSpan={columnCount}>
-                      {isMemberFiltered ? (
-                        <EmptyState
-                          variant="filtered"
-                          title="조건에 맞는 동아리원이 없습니다."
-                          onReset={() => setFilter(EMPTY_FILTER)}
-                        />
-                      ) : (
-                        <EmptyState variant="table" title="등록된 동아리원이 없습니다." />
-                      )}
-                    </td>
-                  </tr>
-                ) : (
-                  shownRows.map((member) => (
-                    <tr
-                      key={member.id}
-                      id={`member-row-${member.id}`}
-                      className={`group h-12 divide-x divide-slate-200 transition-colors ${
-                        freshBadgeIds.has(member.id) ? 'bg-slate-100' : 'hover:bg-slate-50/70'
-                      }`}
-                    >
-                      <FadeTd className={`${TD_CLASS} font-semibold text-slate-900`}>
-                        <FadeOverflowText text={displayNameOf(member.name, member.nameSuffix)} />
-                      </FadeTd>
-                      <FadeTd className={`${TD_CLASS} tabular-nums`}>{member.term}기</FadeTd>
-                      {hasTrackColumn && (
-                        <FadeTd className={`${TD_CLASS}`}>
-                          <FadeOverflowText text={getTrackLabel(member.track, member.term)} />
-                        </FadeTd>
-                      )}
-                      <FadeTd className={`${TD_CLASS}`}>
-                        <FadeOverflowText
-                          text={
-                            member.parallelTrack
-                              ? getTrackLabel(member.parallelTrack, member.term)
-                              : EMPTY_CELL
+                <thead>
+                  <tr className="h-12 divide-x divide-slate-200 border-b border-slate-200">
+                    {tableColumns.map((column) => (
+                      <Fragment key={column.id}>
+                        {column.id === 'actions' && (
+                          <th aria-hidden="true" className={FILL_TH_CLASS} />
+                        )}
+                        <ResizableTh
+                          resize={resize}
+                          columnId={column.id}
+                          label={column.label}
+                          isFixedWidth={column.id === 'actions'}
+                          aria-colindex={column.id === 'actions' ? tableColumns.length : undefined}
+                          className={
+                            column.id === 'actions'
+                              ? `${DETAIL_TH_CLASS} ${column.width}`
+                              : `${TH_CLASS} ${column.width}`
                           }
                         />
-                      </FadeTd>
-                      {hasOperatorColumn && (
-                        <FadeTd className={`${TD_CLASS}`}>
-                          <FadeOverflowText text={operatorLabelOf(member)} />
-                        </FadeTd>
-                      )}
-                      {hasStatusColumn && (
-                        <FadeTd className={`${TD_CLASS} ${STATUS_TEXT[member.status]}`}>
-                          <FadeOverflowText text={CLUB_MEMBER_STATUS_LABELS[member.status]} />
-                        </FadeTd>
-                      )}
-                      <FadeTd className={`${TD_CLASS}`}>
-                        <FadeOverflowText text={member.email || EMPTY_CELL} />
-                      </FadeTd>
-                      <FadeTd className={`${TD_CLASS} tabular-nums`}>
-                        <FadeOverflowText
-                          text={member.phone ? formatPhone(member.phone) : EMPTY_CELL}
-                        />
-                      </FadeTd>
-                      <FadeTd className={`${TD_CLASS} tabular-nums`}>
-                        {member.birthDate ?? EMPTY_CELL}
-                      </FadeTd>
-                      <FadeTd className={`${TD_CLASS}`}>
-                        <FadeOverflowText text={member.university || EMPTY_CELL} />
-                      </FadeTd>
-                      <FadeTd className={`${TD_CLASS}`}>
-                        <FadeOverflowText text={member.major || EMPTY_CELL} />
-                      </FadeTd>
-                      <td aria-hidden="true" className={FILL_TD_CLASS} />
-                      <td className={DETAIL_TD_CLASS} aria-colindex={tableColumns.length}>
-                        <div className="flex items-center justify-center gap-1">
-                          <Tooltip label="동아리원 정보" align="end">
-                            <button
-                              type="button"
-                              onClick={() => openEdit(member)}
-                              aria-label={`${displayNameOf(member.name, member.nameSuffix)} 정보`}
-                              className={ICON_BTN}
-                            >
-                              <ChevronRight size={16} aria-hidden="true" />
-                            </button>
-                          </Tooltip>
-                        </div>
+                      </Fragment>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody
+                  inert={isSheetSwitching}
+                  className={`divide-y divide-slate-200 ${isSheetSwitching ? 'opacity-50' : ''}`}
+                >
+                  {loadStatus !== 'ready' ? null : isLoadingRowShown ? (
+                    <tr>
+                      <td
+                        colSpan={columnCount}
+                        className="py-10 text-center text-sm text-[#4b4d52]"
+                      >
+                        동아리원 정보를 불러오는 중입니다.
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </ScrollTableBox>
-        </div>
+                  ) : isRowsShown && isPagedSheet && pageMembers?.length === 0 ? (
+                    <tr>
+                      <td colSpan={columnCount}>
+                        <EmptyState
+                          variant="table"
+                          title={
+                            currentPage?.term == null
+                              ? `등록된 ${pagedSheetName} 동아리원이 없습니다.`
+                              : `등록된 ${currentPage.term}기 ${pagedSheetName} 동아리원이 없습니다.`
+                          }
+                        />
+                      </td>
+                    </tr>
+                  ) : isRowsShown && filteredMembers.length === 0 ? (
+                    <tr>
+                      <td colSpan={columnCount}>
+                        {isMemberFiltered ? (
+                          <EmptyState
+                            variant="filtered"
+                            title="조건에 맞는 동아리원이 없습니다."
+                            onReset={() => setFilter(EMPTY_FILTER)}
+                          />
+                        ) : (
+                          <EmptyState variant="table" title="등록된 동아리원이 없습니다." />
+                        )}
+                      </td>
+                    </tr>
+                  ) : (
+                    shownRows.map((member) => (
+                      <tr
+                        key={member.id}
+                        id={`member-row-${member.id}`}
+                        className={`group h-12 divide-x divide-slate-200 transition-colors ${
+                          freshBadgeIds.has(member.id) ? 'bg-slate-100' : 'hover:bg-slate-50/70'
+                        }`}
+                      >
+                        <FadeTd className={`${TD_CLASS} font-semibold text-slate-900`}>
+                          <FadeOverflowText text={displayNameOf(member.name, member.nameSuffix)} />
+                        </FadeTd>
+                        <FadeTd className={`${TD_CLASS} tabular-nums`}>{member.term}기</FadeTd>
+                        {hasTrackColumn && (
+                          <FadeTd className={`${TD_CLASS}`}>
+                            <FadeOverflowText text={getTrackLabel(member.track, member.term)} />
+                          </FadeTd>
+                        )}
+                        <FadeTd className={`${TD_CLASS}`}>
+                          <FadeOverflowText
+                            text={
+                              member.parallelTrack
+                                ? getTrackLabel(member.parallelTrack, member.term)
+                                : EMPTY_CELL
+                            }
+                          />
+                        </FadeTd>
+                        {hasOperatorColumn && (
+                          <FadeTd className={`${TD_CLASS}`}>
+                            <FadeOverflowText text={operatorLabelOf(member)} />
+                          </FadeTd>
+                        )}
+                        {hasStatusColumn && (
+                          <FadeTd className={`${TD_CLASS} ${STATUS_TEXT[member.status]}`}>
+                            <FadeOverflowText text={CLUB_MEMBER_STATUS_LABELS[member.status]} />
+                          </FadeTd>
+                        )}
+                        <FadeTd className={`${TD_CLASS}`}>
+                          <FadeOverflowText text={member.email || EMPTY_CELL} />
+                        </FadeTd>
+                        <FadeTd className={`${TD_CLASS} tabular-nums`}>
+                          <FadeOverflowText
+                            text={member.phone ? formatPhone(member.phone) : EMPTY_CELL}
+                          />
+                        </FadeTd>
+                        <FadeTd className={`${TD_CLASS} tabular-nums`}>
+                          {member.birthDate ?? EMPTY_CELL}
+                        </FadeTd>
+                        <FadeTd className={`${TD_CLASS}`}>
+                          <FadeOverflowText text={member.university || EMPTY_CELL} />
+                        </FadeTd>
+                        <FadeTd className={`${TD_CLASS}`}>
+                          <FadeOverflowText text={member.major || EMPTY_CELL} />
+                        </FadeTd>
+                        <td aria-hidden="true" className={FILL_TD_CLASS} />
+                        <td className={DETAIL_TD_CLASS} aria-colindex={tableColumns.length}>
+                          <div className="flex items-center justify-center gap-1">
+                            <Tooltip label="동아리원 정보" align="end">
+                              <button
+                                type="button"
+                                onClick={() => openEdit(member)}
+                                aria-label={`${displayNameOf(member.name, member.nameSuffix)} 정보`}
+                                className={ICON_BTN}
+                              >
+                                <ChevronRight size={16} aria-hidden="true" />
+                              </button>
+                            </Tooltip>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </ScrollTableBox>
+          </div>
+        )}
 
         {/* 탈동 명단의 쪽 넘김. 한 쪽뿐이어도 자리를 남겨, 쪽 수가 바뀔 때 화면이 튀지 않게 한다. */}
         {isWithdrawnSheet && withdrawnData !== null && (
@@ -994,7 +1025,7 @@ export function MemberManagementPage() {
           onClose={() => setIsCompletionOpen(false)}
           onCompleted={() => {
             setIsCompletionOpen(false);
-            setHasSaved(true);
+            setSavedView(viewKey);
             reload();
           }}
         />

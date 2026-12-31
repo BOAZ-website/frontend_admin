@@ -141,7 +141,7 @@ import {
   type StudySubmissionDetail,
   type StudySubmissionEvidence,
 } from '@/entities/attendance/api/studySubmissionReviewApi';
-import { ApiError } from '@/shared/api/apiError';
+import { ApiError, isApiError } from '@/shared/api/apiError';
 import {
   saveStudyCell,
   type SaveStudyCellRequest,
@@ -915,6 +915,7 @@ export function InternalCategoryAttendancePage({
   );
   // 스터디 설정 창의 팀원과 스터디장은 창을 열 때 읽은 그룹 상세(ATT-25)로 그린다.
   const settingsDetail = groupSettings.detail;
+  const settingsFailure = toLoadFailure(groupSettings.loadError);
   const savedTeamName = settingsDetail?.name ?? teamSettingsSavedName;
   const teamNameValue = teamNameDraft ?? savedTeamName;
   // 저장된 값과 같아진 초안은 버린다. 남겨 두면 다른 관리자가 나중에 바꾼 값을 되돌린다.
@@ -2096,7 +2097,7 @@ export function InternalCategoryAttendancePage({
       .then(
         () => true,
         (error: unknown) => {
-          alert(error instanceof Error ? error.message : '출결을 저장하지 못했습니다.');
+          alertApiError(error);
           return false;
         },
       )
@@ -2276,12 +2277,8 @@ export function InternalCategoryAttendancePage({
       setApprovalReasonFor(null);
     } catch (cause) {
       // 실패하면 사유 창을 닫지 않아 입력한 사유가 남는다(R10-4).
-      alert(cause instanceof Error ? cause.message : '출결을 승인하지 못했습니다.');
-      if (
-        cause instanceof ApiError &&
-        cause.status === 409 &&
-        !RELOADABLE_APPROVAL_CONFLICTS.has(cause.code)
-      )
+      alertApiError(cause);
+      if (isApiError(cause, { status: 409 }) && !RELOADABLE_APPROVAL_CONFLICTS.has(cause.code))
         setBlockedApprovalId(submission.submission_id);
     } finally {
       setIsApprovingStudy(false);
@@ -4201,10 +4198,12 @@ export function InternalCategoryAttendancePage({
                     삭제
                   </button>
                 )}
-                {groupSettings.message ? (
-                  <p role="alert" className="text-xs text-red-600">
-                    {groupSettings.message}
-                  </p>
+                {settingsFailure ? (
+                  <InlineLoadFailure
+                    failure={settingsFailure}
+                    title="팀 정보를 불러오지 못했습니다."
+                    onRetry={() => void groupSettings.reload()}
+                  />
                 ) : (isGroupSettings ? settingsDetail && rosterCandidates : true) &&
                   settingsSelection.leaderId === null ? (
                   <p className="text-xs text-slate-600">

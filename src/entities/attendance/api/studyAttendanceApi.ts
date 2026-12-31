@@ -1,3 +1,4 @@
+import { ApiError } from '@/shared/api/apiError';
 import { api } from '@/shared/api/client';
 import { responseData } from '@/shared/api/responseData';
 
@@ -112,10 +113,13 @@ export async function saveStudyCell(request: SaveStudyCellRequest): Promise<void
   );
   const failure = data.results.find(({ result }) => result === 'CONFLICT' || result === 'INVALID');
   if (failure) {
-    throw new Error(
-      failure.result === 'CONFLICT'
-        ? '다른 운영진이 먼저 출결을 변경했습니다. 최신 출결을 다시 불러옵니다.'
-        : `출결을 저장하지 못했습니다. (${failure.error_code ?? 'INVALID_INPUT_VALUE'})`,
-    );
+    // 200 응답 안의 칸별 결과라 HTTP 상태가 없다. 0으로 두면 알림창에 오류 코드만 보인다.
+    throw failure.result === 'CONFLICT'
+      ? new ApiError(
+          0,
+          failure.error_code ?? 'OPTIMISTIC_LOCK_CONFLICT',
+          '다른 운영진이 먼저 출결을 변경했습니다. 최신 출결을 다시 불러옵니다.',
+        )
+      : new ApiError(0, failure.error_code ?? 'INVALID_INPUT_VALUE', '출결을 저장하지 못했습니다.');
   }
 }

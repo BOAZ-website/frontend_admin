@@ -9,7 +9,9 @@ export interface ScoreRulesState {
   rules: ScoreRule[];
   /** 현재 반기에 적용되는 규칙. 읽는 중이거나 없으면 null. */
   appliedRule: ScoreRule | null;
+  /** 다시 읽는 동안에도 앞선 오류는 새 결과가 올 때까지 남는다. */
   error: Error | null;
+  isLoading: boolean;
   /** 규칙을 바꾼 뒤 다시 읽는다. */
   reload: () => void;
 }
@@ -37,7 +39,8 @@ export function useScoreRules(loginKey: string | null): ScoreRulesState {
   return {
     rules: data?.rules ?? NO_RULES,
     appliedRule: data?.appliedRule ?? null,
-    error: isLoading ? null : error,
+    error,
+    isLoading,
     reload,
   };
 }

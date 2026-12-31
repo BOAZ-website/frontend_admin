@@ -7,7 +7,10 @@ import { formatDateRange } from '@/entities/score-rule/model/lib';
 import type { ScoreRule } from '@/entities/score-rule/model/types';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { todayKst } from '@/shared/lib/clock';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { validateCohort } from '@/shared/lib/inputFormat';
+import { InlineLoadFailure } from '@/shared/ui/status/InlineLoadFailure';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { FieldError } from '@/shared/ui/field/FieldError';
 import { MODAL_SURFACE } from '@/shared/ui/modalStyles';
 import { PILL_BTN, PILL_OUTLINE } from '@/shared/ui/systemStyles';
@@ -28,6 +31,9 @@ import { RuleSectionTable, ScoreRuleDetail } from '@/entities/score-rule/ui/Scor
 interface RulesPageProps {
   /** DB의 점수 규칙(API 응답). */
   rules: ScoreRule[];
+  /** 규칙 읽기 오류. */
+  error: Error | null;
+  isLoading: boolean;
   /** 규칙을 저장하거나 생성한 뒤 목록을 다시 읽게 한다. */
   onRulesChanged: () => void;
 }
@@ -74,19 +80,15 @@ function scoresOf(rule: ScoreRule | undefined): Record<ScoreField, number> {
   ) as Record<ScoreField, number>;
 }
 
-export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
+export function RulesPage({ rules, error, isLoading, onRulesChanged }: RulesPageProps) {
   const todayStr = useMemo(() => todayKst(), []);
+  const failure = toLoadFailure(error);
 
   // 규칙은 DB에서 기수·기간·버전이 모두 채워져 내려온다.
   const safeRules = rules;
 
-  // 기본 선택 버전
-  const defaultSelectedRuleId = useMemo(() => {
-    const active = safeRules.find((r) => r.status === 'ACTIVE');
-    return active?.id ?? safeRules[0]?.id ?? '';
-  }, [safeRules]);
-
-  const [selectedRuleId, setSelectedRuleId] = useState(defaultSelectedRuleId);
+  // 고르기 전('')에는 적용 중인 규칙을 보인다.
+  const [selectedRuleId, setSelectedRuleId] = useState('');
   // 점수 규칙 표의 열 너비. 모든 절의 표(규칙 생성 창 포함)가 같은 너비를 함께 써서 열이 위아래로 맞는다.
   const columnResize = useColumnResize({
     columnIds: RULE_COLUMNS.map((column) => column.key),
@@ -101,7 +103,11 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
 
   // 현재 선택된 버전의 규칙
   const currentRule = useMemo(() => {
-    return safeRules.find((r) => r.id === selectedRuleId) || safeRules[0];
+    return (
+      safeRules.find((r) => r.id === selectedRuleId) ??
+      safeRules.find((r) => r.status === 'ACTIVE') ??
+      safeRules[0]
+    );
   }, [safeRules, selectedRuleId]);
 
   const handleSaveMetadata = () => {
@@ -206,57 +212,78 @@ export function RulesPage({ rules, onRulesChanged }: RulesPageProps) {
       {/* ─── 1. Top Header ─── */}
       <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-2 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">출결 점수 규칙</h1>
-        <CreateButton label="규칙" aria-label="새 규칙" onClick={() => handleOpenAddModal()} />
+        <CreateButton
+          label="규칙"
+          aria-label="새 규칙"
+          disabled={error !== null && safeRules.length === 0}
+          onClick={() => handleOpenAddModal()}
+        />
       </div>
 
       {/* ─── 2. 왼쪽: 규칙 목록 / 오른쪽: 고른 규칙의 상세 표 ─── */}
-      <SplitView
-        listLabel="점수 규칙 목록"
-        list={
-          <div className="space-y-2">
-            {safeRules.map((rule) => (
-              <SplitListItem
-                key={rule.id}
-                label={rule.name}
-                isSelected={rule.id === selectedRuleId}
-                onSelect={() => setSelectedRuleId(ruleIdOf(rule))}
-                action={
-                  // 목록 오른쪽 끝에 붙은 버튼이라 말풍선을 버튼 오른쪽 끝에 맞춘다.
-                  <Tooltip label="규칙 정보 수정" align="end">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMetadataRule(rule);
-                        setMetadataErrors({});
-                        setMetadata({
-                          name: rule.name,
-                          startDate: rule.startDate,
-                          endDate: rule.status === 'ACTIVE' ? '' : (rule.endDate ?? ''),
-                        });
-                      }}
-                      aria-label={`Version ${rule.version} 규칙 정보 수정`}
-                      className="shrink-0 rounded-sm p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
-                    >
-                      <Settings size={14} aria-hidden="true" />
-                    </button>
-                  </Tooltip>
-                }
-              />
-            ))}
-          </div>
-        }
-        isOpen={currentRule !== undefined}
-        panelTitle={currentRule?.name ?? ''}
-      >
-        {currentRule && (
-          <>
-            <p className="text-xs text-slate-500">
-              {formatDateRange(currentRule.startDate, currentRule.endDate)}
-            </p>
-            <ScoreRuleDetail rule={currentRule} columnResize={columnResize} />
-          </>
-        )}
-      </SplitView>
+      {failure && safeRules.length > 0 && (
+        <InlineLoadFailure
+          failure={failure}
+          title="점수 규칙을 다시 불러오지 못했습니다."
+          onRetry={onRulesChanged}
+        />
+      )}
+      {failure && safeRules.length === 0 ? (
+        <LoadFailureNotice
+          failure={failure}
+          title="점수 규칙을 불러오지 못했습니다."
+          isRetrying={isLoading}
+          onRetry={onRulesChanged}
+        />
+      ) : (
+        <SplitView
+          listLabel="점수 규칙 목록"
+          list={
+            <div className="space-y-2">
+              {safeRules.map((rule) => (
+                <SplitListItem
+                  key={rule.id}
+                  label={rule.name}
+                  isSelected={rule.id === currentRule?.id}
+                  onSelect={() => setSelectedRuleId(ruleIdOf(rule))}
+                  action={
+                    // 목록 오른쪽 끝에 붙은 버튼이라 말풍선을 버튼 오른쪽 끝에 맞춘다.
+                    <Tooltip label="규칙 정보 수정" align="end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMetadataRule(rule);
+                          setMetadataErrors({});
+                          setMetadata({
+                            name: rule.name,
+                            startDate: rule.startDate,
+                            endDate: rule.status === 'ACTIVE' ? '' : (rule.endDate ?? ''),
+                          });
+                        }}
+                        aria-label={`Version ${rule.version} 규칙 정보 수정`}
+                        className="shrink-0 rounded-sm p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
+                      >
+                        <Settings size={14} aria-hidden="true" />
+                      </button>
+                    </Tooltip>
+                  }
+                />
+              ))}
+            </div>
+          }
+          isOpen={currentRule !== undefined}
+          panelTitle={currentRule?.name ?? ''}
+        >
+          {currentRule && (
+            <>
+              <p className="text-xs text-slate-500">
+                {formatDateRange(currentRule.startDate, currentRule.endDate)}
+              </p>
+              <ScoreRuleDetail rule={currentRule} columnResize={columnResize} />
+            </>
+          )}
+        </SplitView>
+      )}
 
       {metadataRule &&
         createPortal(

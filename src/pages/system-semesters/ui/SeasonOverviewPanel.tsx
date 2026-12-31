@@ -5,7 +5,10 @@ import { MAX_VOID_WEEKS } from '@/entities/cohort/model/schedule';
 import type { Season, SeasonWeek } from '@/entities/cohort/model/season';
 import { useScoreRuleSets } from '@/entities/cohort/model/useScoreRuleSets';
 import { getTrackLabel, TRACKS } from '@/entities/track/model/track';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
+import { InlineLoadFailure } from '@/shared/ui/status/InlineLoadFailure';
+import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { Toast } from '@/shared/ui/Toast';
 import { UnderlineTabs } from '@/shared/ui/tabs/UnderlineTabs';
 import { PILL_BTN, PILL_DANGER, PILL_OUTLINE } from '@/shared/ui/systemStyles';
@@ -147,6 +150,21 @@ export function SeasonOverviewPanel(props: SeasonOverviewPanelProps) {
   const appliedRuleDetail =
     scoreRules.data?.find((rule) => rule.name === view.appliedRule?.name) ?? null;
 
+  const scoreRulesFailure = toLoadFailure(scoreRules.error);
+  const rosterFailure = toLoadFailure(view.rosterError);
+  // 명단을 아직 받지 못한 자리(명단·명단 추가 탭).
+  const rosterUnloaded = rosterFailure ? (
+    <LoadFailureNotice
+      failure={rosterFailure}
+      title="명단을 불러오지 못했습니다."
+      isRetrying={view.isRosterLoading}
+      onRetry={view.reloadRoster}
+    />
+  ) : (
+    <p role="status" className="appear-late text-xs text-slate-500">
+      명단을 불러오는 중입니다.
+    </p>
+  );
   const titleEditor =
     isDraft &&
     props.titleSlot &&
@@ -271,7 +289,8 @@ export function SeasonOverviewPanel(props: SeasonOverviewPanelProps) {
                 <button
                   type="button"
                   className={PILL_OUTLINE}
-                  disabled={view.pending !== null}
+                  // 다시 읽지 못한 낡은 명단에서는 편집을 시작하지 않는다.
+                  disabled={view.pending !== null || view.rosterError !== null}
                   onClick={view.handleStartRosterEdit}
                 >
                   편집
@@ -360,13 +379,25 @@ export function SeasonOverviewPanel(props: SeasonOverviewPanelProps) {
           <SettingsForm view={view} season={season} />
         )}
 
-        {/* 점수 규칙을 읽지 못하면 오류 문구 없이 비워 둔다. */}
         {tab === 'score-rule' &&
-          !scoreRules.error &&
           (appliedRuleDetail ? (
             <div className="space-y-4">
+              {scoreRulesFailure && (
+                <InlineLoadFailure
+                  failure={scoreRulesFailure}
+                  title="점수 규칙을 다시 불러오지 못했습니다."
+                  onRetry={scoreRules.reload}
+                />
+              )}
               <ScoreRuleDetail rule={appliedRuleDetail} />
             </div>
+          ) : scoreRules.error && !(info && !view.appliedRule) ? (
+            <LoadFailureNotice
+              failure={scoreRulesFailure}
+              title="점수 규칙을 불러오지 못했습니다."
+              isRetrying={scoreRules.isLoading}
+              onRetry={scoreRules.reload}
+            />
           ) : (
             <p role="status" className="appear-late text-xs text-slate-500">
               {!info || (view.appliedRule && !scoreRules.data)
@@ -375,24 +406,33 @@ export function SeasonOverviewPanel(props: SeasonOverviewPanelProps) {
             </p>
           ))}
 
-        {tab === 'roster-add' && canEditRoster && view.savedMembers && (
-          <RosterPicker
-            inRosterIds={new Set(view.savedMembers.map((m) => m.userId))}
-            isSaving={view.pending === 'roster'}
-            onAdd={view.handleAddMembers}
-            actionSlot={addActionSlot}
-          />
-        )}
+        {(tab === 'roster' || (tab === 'roster-add' && canEditRoster)) &&
+          view.savedMembers &&
+          rosterFailure && (
+            // 아래 명단 구역의 첫 자식 자리를 지키려고 구역 밖에 둔다.
+            <InlineLoadFailure
+              failure={rosterFailure}
+              title="명단을 다시 불러오지 못했습니다. 화면이 최신이 아닐 수 있습니다."
+              onRetry={view.reloadRoster}
+            />
+          )}
+        {tab === 'roster-add' &&
+          canEditRoster &&
+          (view.savedMembers ? (
+            <RosterPicker
+              inRosterIds={new Set(view.savedMembers.map((m) => m.userId))}
+              isSaving={view.pending === 'roster'}
+              onAdd={view.handleAddMembers}
+              actionSlot={addActionSlot}
+            />
+          ) : (
+            rosterUnloaded
+          ))}
         {tab === 'roster' && (
           // 구역을 감싸 첫 자식으로 만들어 탭 밑줄과 겹치는 구역 위 선을 없앤다. 제목은 탭 이름과 같아 뺀다.
           <div className="space-y-4">
-            {/* 명단을 읽지 못하면 오류 문구 없이 비워 둔다. */}
             {!view.savedMembers ? (
-              !view.rosterError && (
-                <p role="status" className="appear-late text-xs text-slate-500">
-                  명단을 불러오는 중입니다.
-                </p>
-              )
+              rosterUnloaded
             ) : (
               <RosterSection
                 title=""
@@ -433,6 +473,7 @@ type FocusedField = SemesterActivity | 'vacation' | 'term';
  */
 function SettingsForm({ view, season }: SettingsFormProps) {
   const ruleSets = useScoreRuleSets();
+  const ruleSetsFailure = toLoadFailure(ruleSets.error);
   const basics = view.basics!;
   const form = view.form!;
   const errors = view.scheduleErrors;
@@ -683,6 +724,13 @@ function SettingsForm({ view, season }: SettingsFormProps) {
                 </span>
               </div>
             </div>
+            {ruleSetsFailure && (
+              <InlineLoadFailure
+                failure={ruleSetsFailure}
+                title="점수 규칙 목록을 불러오지 못했습니다."
+                onRetry={ruleSets.reload}
+              />
+            )}
           </GroupList>
         </div>
 

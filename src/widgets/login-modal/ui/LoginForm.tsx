@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { login } from '@/entities/auth/api/authApi';
 import type { AuthSession } from '@/entities/auth/model/types';
 import { isApiError } from '@/shared/api/apiError';
+import { alertApiError } from '@/shared/lib/alertApiError';
 import { formatApiError } from '@/shared/lib/formatApiError';
 import { ClearFieldButton } from '@/shared/ui/field/ClearFieldButton';
 import { PasswordVisibilityButton } from '@/shared/ui/field/PasswordVisibilityButton';
@@ -32,13 +33,13 @@ interface LoginFormProps {
 /**
  * 아이디·비밀번호 입력과 로그인 버튼. 로그인 화면(LoginScreen)에서 쓴다.
  * 아이디·비밀번호를 로그인 API(POST /api/v1/auth/admin/login)로 보내고, 성공하면 세션을 넘긴다.
- * 운영진 계정과 HOST 계정 판정은 서버가 한다. 실패하면 서버가 돌려준 사유를 보인다.
+ * 운영진 계정과 HOST 계정 판정은 서버가 한다. 아이디·비밀번호가 틀리면 사유를 창 안에, 그 밖의 실패는 알림창으로 보인다.
  */
 export function LoginForm({ onLoginSuccess }: LoginFormProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
-  /** 오류 종류. 'empty'면 비어 있는 칸만, 'rejected'(서버가 거절)면 비밀번호 칸을 빨갛게 표시한다. */
+  /** 오류 종류. 'empty'면 비어 있는 칸만, 'rejected'(아이디·비밀번호가 틀림)면 비밀번호 칸을 빨갛게 표시한다. */
   const [errorKind, setErrorKind] = useState<'empty' | 'rejected' | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
@@ -79,9 +80,13 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps) {
       const session = await login({ username: trimmedUsername, password });
       await onLoginSuccess(session);
     } catch (error) {
-      // 오류 코드·상태까지 창 안에 보인다(R10-11). 서버에 닿지 못한 실패는 아이디·비밀번호 문제가 아니므로 비밀번호 칸은 빨갛게 하지 않는다.
-      setErrorMessage(formatApiError(error));
-      setErrorKind(isApiError(error, { code: 'NETWORK_ERROR' }) ? null : 'rejected');
+      // 아이디·비밀번호가 틀린 것만 창 안에 보인다(#93 예외). 그 밖의 실패는 알림창이며, 창 안 문구와 빨간 칸은 위 clearError로 비어 있다.
+      if (isApiError(error, { code: 'INVALID_CREDENTIALS' })) {
+        setErrorMessage(formatApiError(error));
+        setErrorKind('rejected');
+      } else {
+        alertApiError(error);
+      }
       // 제출 중 잠긴 버튼에서 포커스가 빠져 body로 떨어지므로 비밀번호 칸으로 돌린다.
       setIsSubmitting(false);
       passwordRef.current?.focus();

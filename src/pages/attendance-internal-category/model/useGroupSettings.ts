@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   addGroupMember,
@@ -9,14 +9,17 @@ import {
   renameGroup,
 } from '@/entities/study-team/api/groupApi';
 import type { GroupDetailDto } from '@/entities/study-team/model/groupDto';
-import { ApiError } from '@/shared/api/apiError';
+import { isApiError } from '@/shared/api/apiError';
+import { alertApiError } from '@/shared/lib/alertApiError';
+import { errorCodeLine } from '@/shared/lib/formatApiError';
 
 /** 스터디 설정 창 상태. 그룹 상세(ATT-25)를 읽어 version을 들고, 바꾸는 요청마다 다시 읽는다. */
 interface GroupSettingsState {
   detail: GroupDetailDto | null;
-  /** 창 안 빨간 줄에 보일 오류 문구. 없으면 빈 문자열. */
-  message: string;
-  clearMessage: () => void;
+  /** 그룹 상세를 읽지 못한 오류. 창 안에 안내와 다시 불러오기 버튼을 보인다. */
+  loadError: unknown;
+  /** 그룹 상세를 다시 읽는다. 읽었으면 true. */
+  reload: () => Promise<boolean>;
   /** 회원(member.id)의 반기 등록 id. 명단에 없으면 null. */
   enrollmentOf: (memberId: number | undefined) => number | null;
   addMember: (enrollmentId: number) => Promise<boolean>;
@@ -41,61 +44,65 @@ export function useGroupSettings(
   onChanged: () => void,
 ): GroupSettingsState {
   const [detail, setDetail] = useState<GroupDetailDto | null>(null);
-  const [message, setMessage] = useState('');
+  const [loadError, setLoadError] = useState<unknown>(null);
+
+  /** 마지막 조회 번호. 창을 닫거나 다른 팀을 열거나 다시 읽으면 앞선 조회의 결과를 버린다. */
+  const requestRef = useRef(0);
 
   const reload = useCallback(async () => {
-    if (!groupId) return;
+    if (!groupId) return false;
+    const requestId = ++requestRef.current;
+    const isStale = () => requestRef.current !== requestId;
     try {
-      setDetail(await fetchGroupDetail(groupId));
+      const next = await fetchGroupDetail(groupId);
+      if (isStale()) return true;
+      setDetail(next);
+      setLoadError(null);
+      return true;
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '팀 정보를 불러오지 못했습니다.');
+      // 버린 조회는 실패로 알리지 않는다. 결과는 뒤에 시작한 조회가 정한다.
+      if (isStale()) return true;
+      setLoadError(error);
+      return false;
     }
   }, [groupId]);
 
   useEffect(() => {
-    let isStale = false;
     setDetail(null);
-    setMessage('');
-    if (groupId) {
-      fetchGroupDetail(groupId)
-        .then((next) => {
-          if (!isStale) setDetail(next);
-        })
-        .catch((error: unknown) => {
-          if (!isStale)
-            setMessage(error instanceof Error ? error.message : '팀 정보를 불러오지 못했습니다.');
-        });
-    }
+    setLoadError(null);
+    void reload();
     return () => {
-      isStale = true;
+      requestRef.current += 1;
     };
-  }, [groupId]);
+  }, [reload]);
 
-  /** 요청 하나를 보내고 결과에 따라 다시 읽는다. 동시 수정(409)이면 다시 읽고 안내한다. */
+  /** 요청 하나를 보내고 결과에 따라 다시 읽는다. 실패는 알림창으로 알리며, 동시 수정(409)은 다시 읽은 뒤 알린다. */
   const run = async (request: (id: string, version: number) => Promise<unknown>) => {
     if (!groupId || !detail) return false;
     try {
       await request(groupId, detail.version);
-      setMessage('');
-      await reload();
+      const isReloaded = await reload();
       onChanged();
+      if (!isReloaded)
+        window.alert('저장했습니다. 팀 정보를 새로 불러오지 못했으니 다시 불러와 주세요.');
       return true;
     } catch (error) {
-      await reload();
+      const isConflict = isApiError(error, { code: 'OPTIMISTIC_LOCK_CONFLICT' });
+      if (!isConflict) alertApiError(error);
+      const isReloaded = await reload();
       onChanged();
-      if (error instanceof ApiError && error.code === 'OPTIMISTIC_LOCK_CONFLICT') {
-        setMessage(CONFLICT_MESSAGE);
-      } else {
-        setMessage(error instanceof Error ? error.message : '요청을 처리하지 못했습니다.');
-      }
+      // 동시 수정 안내는 최신 내용을 불러왔다고 말하므로, 다시 읽기에 실패했으면 서버 오류를 그대로 알린다.
+      if (isConflict && isReloaded)
+        window.alert(`${CONFLICT_MESSAGE}\n\n오류: ${errorCodeLine(error)}`);
+      else if (isConflict) alertApiError(error);
       return false;
     }
   };
 
   return {
     detail,
-    message,
-    clearMessage: () => setMessage(''),
+    loadError,
+    reload,
     enrollmentOf: (memberId) =>
       detail?.members.find((member) => member.member_id === memberId)?.enrollment_id ?? null,
     addMember: (enrollmentId) => run((id, version) => addGroupMember(id, enrollmentId, version)),

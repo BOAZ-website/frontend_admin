@@ -1606,6 +1606,13 @@ export function EventAttendanceManagePage({
         );
       }
     };
+    reader.onerror = () => {
+      if (isStale()) {
+        return;
+      }
+      clearNewEventCsv(slot);
+      window.alert('CSV 파일을 읽지 못했습니다. 다시 선택해 주세요.');
+    };
     reader.readAsText(file, 'UTF-8');
   }
 
@@ -1936,6 +1943,8 @@ export function EventAttendanceManagePage({
   }
 
   function closeEventDialog() {
+    // 읽는 중이던 파일의 결과가 다음에 여는 행사에 반영되지 않게 한다.
+    Object.keys(newEventUploadRequestsRef.current).forEach(bumpNewEventUploadRequest);
     setTitleError(false);
     setEditingEvent(null);
   }

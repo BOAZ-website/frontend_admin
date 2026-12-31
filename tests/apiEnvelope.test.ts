@@ -8,6 +8,7 @@ import { createServer, type ViteDevServer } from 'vite';
 let server: ViteDevServer;
 let accounts: typeof import('../src/entities/admin-account/api/adminAccountApi');
 let seasons: typeof import('../src/entities/cohort/api/seasonApi');
+let studies: typeof import('../src/entities/attendance/api/studyAttendanceApi');
 
 before(async () => {
   server = await createServer({
@@ -23,6 +24,9 @@ before(async () => {
   accounts = (await server.ssrLoadModule(
     '/src/entities/admin-account/api/adminAccountApi.ts',
   )) as typeof accounts;
+  studies = (await server.ssrLoadModule(
+    '/src/entities/attendance/api/studyAttendanceApi.ts',
+  )) as typeof studies;
   seasons = (await server.ssrLoadModule('/src/entities/cohort/api/seasonApi.ts')) as typeof seasons;
 });
 
@@ -74,4 +78,21 @@ test('data가 null인 응답은 삭제에서는 성공이고 내 계정에서는
   respond({ status: 200, data: null });
   await accounts.deleteAdminAccount(1);
   await assert.rejects(accounts.fetchMyAccount(), { code: 'INVALID_RESPONSE' });
+});
+
+test('스터디 출결은 200 안의 칸별 실패를 오류 코드와 안내 문구로 거절한다', async () => {
+  const request = { group_id: 1, round_no: 1, study_row: 'GENERAL' as const, cells: [] };
+  for (const [result, code, message] of [
+    ['CONFLICT', 'OPTIMISTIC_LOCK_CONFLICT', /먼저 출결을 변경/],
+    ['INVALID', 'INVALID_INPUT_VALUE', /저장하지 못했습니다/],
+  ] as const) {
+    respond({ status: 200, data: { results: [{ result, error_code: code }] } });
+    await assert.rejects(studies.saveStudyCell(request), {
+      status: 0,
+      code,
+      message,
+    });
+  }
+  respond({ status: 200, data: { results: [{ result: 'SAVED', error_code: null }] } });
+  await studies.saveStudyCell(request);
 });
