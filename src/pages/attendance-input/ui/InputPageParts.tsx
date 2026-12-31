@@ -34,11 +34,13 @@ interface InputPageHeaderProps {
 /** 제목과 방학/학기 전환. */
 export function InputPageHeader({ title, period, onPeriodChange }: InputPageHeaderProps) {
   return (
-    <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 flex-wrap gap-3 shrink-0">
-      <div className="flex items-center gap-3.5">
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h2>
+    <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 gap-3 shrink-0">
+      <div className="flex min-w-0 items-center gap-3.5">
+        <h2 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+          <FadeOverflowText text={title} />
+        </h2>
 
-        <div className="flex items-center p-0.5 rounded-md bg-slate-100/90 border border-slate-200/80 text-xs font-semibold select-none">
+        <div className="flex shrink-0 items-center p-0.5 rounded-md bg-slate-100/90 border border-slate-200/80 text-xs font-semibold select-none">
           {PERIODS.map((item) => (
             <button
               key={item}
