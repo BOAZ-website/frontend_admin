@@ -9,7 +9,7 @@ import { useHostsPageData } from '@/pages/attendance-hosts/model/useHostsPageDat
 import { buildAccountDelivery } from '@/features/account-delivery/model/accountDeliveryMessages';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { PASSWORD_HINT, validatePassword } from '@/shared/lib/inputFormat';
-import { FIELD_HINT, FieldError } from '@/shared/ui/field/FieldError';
+import { FieldError } from '@/shared/ui/field/FieldError';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import {
@@ -707,13 +707,14 @@ export function HostsPage({
                     clearIssueError('password');
                   }}
                   aria-invalid={Boolean(issueErrors.password)}
-                  aria-describedby="host-password-hint host-password-error"
+                  aria-describedby="host-password-error"
                   className={`${FIELD_INPUT} ${issueErrors.password ? 'border-red-600!' : 'border-slate-200'}`}
                 />
-                <p id="host-password-hint" className={FIELD_HINT}>
-                  {PASSWORD_HINT}
-                </p>
-                <FieldError id="host-password-error" error={issueErrors.password} />
+                <FieldError
+                  id="host-password-error"
+                  hint={PASSWORD_HINT}
+                  error={issueErrors.password}
+                />
               </div>
             </div>
           </form>
@@ -761,13 +762,14 @@ export function HostsPage({
                 setNewPasswordError(undefined);
               }}
               aria-invalid={Boolean(newPasswordError)}
-              aria-describedby="new-host-password-hint new-host-password-error"
+              aria-describedby="new-host-password-error"
               className={`${FIELD_INPUT} focus:border-slate-400 ${newPasswordError ? 'border-red-600!' : ''}`}
             />
-            <p id="new-host-password-hint" className={FIELD_HINT}>
-              {PASSWORD_HINT}
-            </p>
-            <FieldError id="new-host-password-error" error={newPasswordError} />
+            <FieldError
+              id="new-host-password-error"
+              hint={PASSWORD_HINT}
+              error={newPasswordError}
+            />
           </form>
         </Dialog>
       )}
