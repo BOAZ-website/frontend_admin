@@ -66,6 +66,14 @@ import {
 } from '@/entities/track/model/track';
 
 import {
+  advTrackName,
+  advTrackOfViewId,
+  advTrackViewId,
+  advTrackViewTitle,
+  isAdvTrackWeekCorrectable,
+  withTeamTrack,
+} from '../model/advTrackView';
+import {
   matrixCsvColumns,
   studyCsvColumns,
   type MatrixCsvKind,
@@ -600,6 +608,8 @@ export function InternalCategoryAttendancePage({
       ? (buildBaseTrackTeams([], viewCohort, tracks)[0]?.id ?? '')
       : 'ALL';
   });
+  /** ADV 목록에서 부문 전체 칸을 골랐으면 그 부문. */
+  const viewAdvTrack = category === 'ADV' ? advTrackOfViewId(selectedTeamId) : undefined;
   const baseTrack =
     category === 'SESSION'
       ? (tracks.find((track) => baseTeamId(viewCohort, track) === selectedTeamId) ??
@@ -910,7 +920,7 @@ export function InternalCategoryAttendancePage({
       const team = availableTeams.find((item) => item.id === viewBaseTeamId);
       return shownBaseSheet && team ? baseSheetAttendees(shownBaseSheet, team) : [];
     }
-    if (category !== 'STUDY') return studyView.attendees;
+    if (category !== 'STUDY') return withTeamTrack(studyView.attendees, availableTeams);
     const team = (studyTeams ?? []).find((info) => info.id === String(activeStudyId));
     if (!team || !shownStudySheet) return [];
     const members = shownStudySheet.members.map<Member>((member) => ({
@@ -955,7 +965,10 @@ export function InternalCategoryAttendancePage({
   /** 표 수정 모드를 켠 화면(기수, 기간, 주차). 주차 탭 말고 기간 전환이나 뒤로 가기로 옮겨도 다른 주차까지 열리지 않는다. */
   const [tableEditKey, setTableEditKey] = useState<string | null>(null);
   const currentTableEditKey = `${viewCohort}|${termPeriod}|${selectedWeek}`;
-  const isTableEditMode = tableEditKey === currentTableEditKey;
+  // 팀에서 켠 수정 모드가 부문 전체로 넘어와 볼 수만 있는 주차까지 열리지 않게 한다.
+  const isTableEditMode =
+    tableEditKey === currentTableEditKey &&
+    (!viewAdvTrack || isAdvTrackWeekCorrectable(weeks, selectedWeek));
   const setIsTableEditMode = (isEditing: boolean) =>
     setTableEditKey(isEditing ? currentTableEditKey : null);
   /** 사유를 받는 중인 스터디·BASE 상태 변경. */
@@ -1545,15 +1558,24 @@ export function InternalCategoryAttendancePage({
             description: '전체 트랙 및 소속 팀 통합 명단',
             memberCount: attendees.length,
           }
-        : availableTeams.find((t) => t.id === selectedTeamId) ||
-          availableTeams[0] || {
-            id: '',
-            name: '선택된 팀',
-            leader: '',
-            description: '',
-            memberCount: 0,
-          },
-    [attendees, availableTeams, category, isAllSelected, selectedTeamId],
+        : viewAdvTrack
+          ? {
+              id: selectedTeamId,
+              name: advTrackViewTitle(viewAdvTrack),
+              leader: '',
+              description: '',
+              memberCount: 0,
+              track: viewAdvTrack,
+            }
+          : availableTeams.find((t) => t.id === selectedTeamId) ||
+            availableTeams[0] || {
+              id: '',
+              name: '선택된 팀',
+              leader: '',
+              description: '',
+              memberCount: 0,
+            },
+    [attendees, availableTeams, category, isAllSelected, selectedTeamId, viewAdvTrack],
   );
   const isMentoringStudy =
     category === 'STUDY' && termPeriod === 'VACATION' && selectedTeam.studyKind === 'MENTORING';
@@ -1561,7 +1583,9 @@ export function InternalCategoryAttendancePage({
   // 선택한 팀·주차의 출결 명단
   const baseAttendees = isAllSelected
     ? attendees
-    : attendees.filter((a) => a.teamId === (selectedTeam?.id || ''));
+    : viewAdvTrack
+      ? attendees.filter((a) => a.track === viewAdvTrack)
+      : attendees.filter((a) => a.teamId === (selectedTeam?.id || ''));
 
   // 점수는 화면에서 계산하지 않고 점수 API에서 받는다(API가 적용 중인 점수 규칙으로 계산한다).
   // 출결 기록(attendance)이 바뀌면 다시 읽어, 저장한 출결이 점수에 바로 반영된다.
@@ -1718,8 +1742,10 @@ export function InternalCategoryAttendancePage({
     const map = new Map<string, InternalAttendee>();
     baseAttendees.forEach((a) => {
       const baseId = a.originalId || String(a.id || '');
-      if (!map.has(baseId)) {
-        map.set(baseId, { ...a, id: baseId, originalId: baseId });
+      // 두 ADV 팀에 속한 병행 회원은 팀마다 한 줄이다(ATT-41).
+      const rowKey = `${a.teamId}:${baseId}`;
+      if (!map.has(rowKey)) {
+        map.set(rowKey, { ...a, id: baseId, originalId: baseId });
       }
     });
     return Array.from(map.values());
@@ -1771,10 +1797,10 @@ export function InternalCategoryAttendancePage({
 
   /**
    * 제출 버튼(제출했으면 "제출 완료")이 보이는 주차: ADV의 3주차까지 모든 주차.
-   * 지난 주차는 입력은 잠겨 있고 제출 여부만 보인다.
+   * 지난 주차는 입력은 잠겨 있고 제출 여부만 보인다. 부문 전체는 칸마다 저장하고 제출 단계가 없다.
    */
   const showsSubmitControl = (weekNum: number) => {
-    if (isArchivedView || weekNum === 0) return false;
+    if (viewAdvTrack || isArchivedView || weekNum === 0) return false;
     return category === 'ADV' && weekNum <= ADV_DIRECT_SELECT_LAST_WEEK;
   };
 
@@ -1792,7 +1818,7 @@ export function InternalCategoryAttendancePage({
     if (category === 'ADV' && selectedWeek === 0) return false;
     const week = weekNum ?? selectedWeek;
     if (!isWeekDirectEditable(week)) return false;
-    if (category === 'SESSION') return true;
+    if (category === 'SESSION' || viewAdvTrack) return true;
     const id = teamId ?? selectedTeam.id;
     return !isWeekSubmittedInDb(id, week) || editingWeekKey === submissionKey(viewCohort, id, week);
   };
@@ -2101,7 +2127,8 @@ export function InternalCategoryAttendancePage({
       void saveBaseCell(request, () => setPendingStudyChange(null));
       return;
     }
-    const teamId = attendees.find((a) => a.id === memberId)?.teamId;
+    // 두 팀에 속한 회원이 있어, 지금 보는 명단(팀 하나나 부문 하나)에서 팀을 찾는다.
+    const teamId = baseAttendees.find((a) => a.id === memberId)?.teamId;
     const team = studyTeams?.find((t) => t.id === teamId);
     if (!team) return;
     if (category === 'STUDY') {
@@ -2769,40 +2796,47 @@ export function InternalCategoryAttendancePage({
     );
   };
 
+  /** 팀 하나가 아니라 여러 팀을 모아 보는 항목의 카드. */
+  const renderSummaryCard = (title: string, isSelected: boolean, onSelect: () => void) => (
+    <button
+      type="button"
+      onClick={() => {
+        onSelect();
+        setIsPeekOpen(true);
+      }}
+      aria-pressed={isSelected}
+      className={`relative w-full text-left rounded-md border transition-all cursor-pointer p-4 group select-none ${
+        isSelected
+          ? 'bg-slate-100/80 border-slate-300 shadow-2xs'
+          : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-2xs'
+      }`}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h4 className="min-w-0 flex-1 text-sm font-semibold text-slate-900">
+          <FadeOverflowText text={title} />
+        </h4>
+        <ChevronRight
+          size={16}
+          className={`shrink-0 transition-transform ${
+            isSelected
+              ? 'text-slate-500 translate-x-0.5'
+              : 'text-slate-300 group-hover:text-slate-500'
+          }`}
+        />
+      </div>
+    </button>
+  );
+
   // 스터디 점수 현황 항목(전체·멘멘 전체·일반 전체). 고르면 오른쪽에 점수 표가 나오고 주차 줄을 숨긴다.
-  const renderStudyScoreCard = (view: StudyScoreView) => {
-    const isSelected = showStudyScore && studyScoreView === view && isPeekOpen;
-    return (
-      <button
-        type="button"
-        onClick={() => {
-          setSelectedTeamId('ALL');
-          setStudyScoreView(view);
-          setIsPeekOpen(true);
-        }}
-        aria-pressed={isSelected}
-        className={`relative w-full text-left rounded-md border transition-all cursor-pointer p-4 group select-none ${
-          isSelected
-            ? 'bg-slate-100/80 border-slate-300 shadow-2xs'
-            : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-2xs'
-        }`}
-      >
-        <div className="flex items-center justify-between gap-3">
-          <h4 className="min-w-0 flex-1 text-sm font-semibold text-slate-900">
-            <FadeOverflowText text={STUDY_SCORE_VIEW_TITLES[view]} />
-          </h4>
-          <ChevronRight
-            size={16}
-            className={`shrink-0 transition-transform ${
-              isSelected
-                ? 'text-slate-500 translate-x-0.5'
-                : 'text-slate-300 group-hover:text-slate-500'
-            }`}
-          />
-        </div>
-      </button>
+  const renderStudyScoreCard = (view: StudyScoreView) =>
+    renderSummaryCard(
+      STUDY_SCORE_VIEW_TITLES[view],
+      showStudyScore && studyScoreView === view && isPeekOpen,
+      () => {
+        setSelectedTeamId('ALL');
+        setStudyScoreView(view);
+      },
     );
-  };
 
   const renderStudyTeamCard = (team: TeamMeta) => {
     const isSelected = selectedTeamId === team.id && isPeekOpen;
@@ -3191,6 +3225,7 @@ export function InternalCategoryAttendancePage({
     !isAllSelected &&
     !isArchivedView &&
     weekStatusOf(weeks, selectedWeek) !== 'UPCOMING' &&
+    (!viewAdvTrack || isAdvTrackWeekCorrectable(weeks, selectedWeek)) &&
     (() => {
       const key = submissionKey(viewCohort, selectedTeam.id, selectedWeek);
       const isSubmitted = isWeekSubmittedInDb(selectedTeam.id, selectedWeek);
@@ -3375,38 +3410,10 @@ export function InternalCategoryAttendancePage({
             className={`shrink-0 space-y-2.5 h-full overflow-y-auto ${isPeekOpen ? 'pr-2' : 'w-full'}`}
           >
             {/* Master '전체' 통합 Card (ADV 전용, STUDY는 일반 스터디 그룹에 표시) */}
-            {category === 'ADV' && (
-              <div
-                onClick={() => {
-                  setSelectedTeamId('ALL');
-                  setIsPeekOpen(true);
-                }}
-                className={`relative rounded-md border transition-all cursor-pointer p-4 group select-none ${
-                  isAllSelected && isPeekOpen
-                    ? 'bg-slate-100/80 border-slate-300 shadow-2xs'
-                    : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-2xs'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="space-y-0.5 min-w-0 flex-1">
-                    <h4 className="text-sm font-semibold text-slate-900">
-                      <FadeOverflowText
-                        text={category === 'ADV' ? ADV_SCORE_SUMMARY_TITLE : '전체'}
-                      />
-                    </h4>
-                  </div>
-
-                  <ChevronRight
-                    size={16}
-                    className={`shrink-0 transition-transform ${
-                      isAllSelected && isPeekOpen
-                        ? 'text-slate-500 translate-x-0.5'
-                        : 'text-slate-300 group-hover:text-slate-500'
-                    }`}
-                  />
-                </div>
-              </div>
-            )}
+            {category === 'ADV' &&
+              renderSummaryCard(ADV_SCORE_SUMMARY_TITLE, isAllSelected && isPeekOpen, () =>
+                setSelectedTeamId('ALL'),
+              )}
 
             {/* Team Cards List */}
             {category === 'ADV' ? (
@@ -3417,8 +3424,14 @@ export function InternalCategoryAttendancePage({
                   return (
                     <div key={track} className="space-y-2">
                       <div className="px-1 text-xs font-bold text-slate-500 select-none">
-                        {getTrackLabel(track, trackTeams[0]?.cohort ?? viewCohort)} 트랙
+                        {advTrackName(track)}
                       </div>
+
+                      {renderSummaryCard(
+                        advTrackViewTitle(track),
+                        viewAdvTrack === track && isPeekOpen,
+                        () => setSelectedTeamId(advTrackViewId(track)),
+                      )}
 
                       {trackTeams.length === 0 ? (
                         <EmptyState variant="group" title="등록된 팀이 없습니다." />
@@ -3701,7 +3714,7 @@ export function InternalCategoryAttendancePage({
                     : undefined;
               const currentDisplayPhoto = teamUploadedPhoto || '';
 
-              if (selectedWeek === 0 || isAllSelected || category === 'SESSION') {
+              if (selectedWeek === 0 || isAllSelected || viewAdvTrack || category === 'SESSION') {
                 return null;
               }
 
@@ -3915,7 +3928,7 @@ export function InternalCategoryAttendancePage({
                     ) : isMatrixMode ? (
                       <tbody className="divide-y divide-slate-200 font-mono">
                         {filteredMatrixRows.map((row, index) => (
-                          <tr key={row.id} className={ROW_CLASS}>
+                          <tr key={`${row.teamId}:${row.id}`} className={ROW_CLASS}>
                             {matrixTableColumns.map((column) => (
                               <Fragment
                                 key={isWeekColumn(column) ? `week-${column.weekNum}` : column.id}
@@ -3931,7 +3944,7 @@ export function InternalCategoryAttendancePage({
                     ) : (
                       <tbody className="divide-y divide-slate-200 font-mono">
                         {filteredAttendees.map((att, index) => (
-                          <tr key={att.id} className={ROW_CLASS}>
+                          <tr key={`${att.teamId}:${att.id}`} className={ROW_CLASS}>
                             {rosterTableColumns.map((column) => (
                               <Fragment key={column.id}>
                                 {rosterCells[column.kind](att, index)}
@@ -4488,7 +4501,7 @@ export function InternalCategoryAttendancePage({
                       <tbody className={`divide-y divide-slate-200 font-sans text-sm ${TEXT_BODY}`}>
                         {previewRows.slice(0, 5).map((row, rIdx) => (
                           <tr
-                            key={row.id || rIdx}
+                            key={row.id ? `${row.teamId}:${row.id}` : rIdx}
                             className="h-12 hover:bg-slate-50/70 transition-colors divide-x divide-slate-200"
                           >
                             <td
