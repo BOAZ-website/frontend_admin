@@ -2799,6 +2799,19 @@ export function InternalCategoryAttendancePage({
           ? '방학 전체 (1~8주차)'
           : '학기 전체 (9~16주차)';
 
+  /** 병행 여부 칸. 전체 주차 표와 BASE 개별 주차 표가 함께 쓴다. */
+  const concurrentCell = (isConcurrent: boolean) => (
+    <td className={`${BODY_CELL} font-sans ${COUNT_BG.concurrent}`}>
+      <div className="flex h-5 items-center justify-center">
+        <span
+          className={`text-sm font-semibold ${isConcurrent ? 'text-indigo-700' : 'text-slate-500'}`}
+        >
+          {isConcurrent ? '병행' : '비병행'}
+        </span>
+      </div>
+    </td>
+  );
+
   // 본문 칸. 열 종류마다 하나씩 두어, 열을 더하고 칸을 빠뜨리면 타입 검사에서 걸린다.
   type MatrixRow = (typeof filteredMatrixRows)[number];
   const matrixCells: Record<MatrixColumnKind, (row: MatrixRow, index: number) => ReactNode> = {
@@ -2852,19 +2865,7 @@ export function InternalCategoryAttendancePage({
         </div>
       </td>
     ),
-    concurrent: (row) => (
-      <td className={`${BODY_CELL} font-sans ${COUNT_BG.concurrent}`}>
-        <div className="flex h-5 items-center justify-center">
-          <span
-            className={`text-sm font-semibold ${
-              row.isConcurrent ? 'text-indigo-700' : 'text-slate-500'
-            }`}
-          >
-            {row.isConcurrent ? '병행' : '비병행'}
-          </span>
-        </div>
-      </td>
-    ),
+    concurrent: (row) => concurrentCell(row.isConcurrent),
     total: (row) => (
       <td className={`${NUMBER_CELL} ${TOTAL_BG}`}>
         <div className="h-5 flex items-center justify-center">
@@ -3119,6 +3120,7 @@ export function InternalCategoryAttendancePage({
           </div>
         </td>
       ),
+    concurrent: (att) => concurrentCell(concurrentMemberIds.has(att.originalId ?? att.id)),
   };
   /** 이 주차 출결 전체 수정 버튼. 표가 가로로 넘쳐도 늘 보이게 명단 제목 줄 오른쪽 끝에 둔다. */
   const weekEditButton =
