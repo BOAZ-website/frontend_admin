@@ -40,6 +40,7 @@ import {
   withdrawBlockMessageOf,
   withdrawBlocksOf,
 } from '@/entities/club-member/model/withdrawBlock';
+import { memberWriteBlockReasonOf } from '@/entities/club-member/model/memberWriteBlock';
 import type { ClubMemberForm } from '@/entities/club-member/model/dto';
 import {
   CLUB_MEMBER_STATUS_LABELS,
@@ -231,7 +232,42 @@ const STATUS_SHEET: Readonly<Record<ClubMember['status'], MemberSheet>> = {
   EXPELLED: 'withdrawn',
 };
 
-export function MemberManagementPage() {
+/**
+ * 제목 옆 추가 버튼. 권한이 없으면 흐리게 두고 이유를 말풍선으로 보인다(R11-2).
+ * 막힌 버튼은 포커스를 못 받으므로, 막혔을 때만 감싼 칸이 포커스를 받아 이유를 키보드로도 읽게 한다.
+ */
+function MemberCreateButton({
+  label,
+  blockReason,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  blockReason: string | null;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  const isBlocked = blockReason !== null;
+  return (
+    <Tooltip label={blockReason ?? ''} align="end" isBlocked={isBlocked} isDisabled={!isBlocked}>
+      <span
+        tabIndex={isBlocked ? 0 : undefined}
+        role={isBlocked ? 'group' : undefined}
+        aria-label={isBlocked ? `${label}: ${blockReason}` : undefined}
+        className="inline-flex rounded-full"
+      >
+        <CreateButton label={label} onClick={onClick} disabled={disabled || isBlocked} />
+      </span>
+    </Tooltip>
+  );
+}
+
+interface MemberManagementPageProps {
+  /** 내 유효 권한. 읽는 중이면 undefined, 읽지 못했으면 null이고 그동안은 버튼을 막지 않는다. */
+  permissions: readonly string[] | null | undefined;
+}
+
+export function MemberManagementPage({ permissions }: MemberManagementPageProps) {
   // 동아리원 목록은 회원 API(MEM-01, 탈동 명단은 MEM-06)에서 읽고, 수정도 API로 한 뒤 다시 읽는다.
   // terms(member 표의 기수 목록)는 기수 페이지가 없을 때 추가 팝업의 처음 기수로 쓴다.
   const [terms, setTerms] = useState<number[]>([]);
@@ -424,8 +460,27 @@ export function MemberManagementPage() {
   /** 추가 팝업인지(수정할 사람이 없는 채로 열렸다). */
   const isCreating = form !== null && editingMember === null;
 
+  // 권한이 없으면 버튼을 막고 이유를 보인다(R11-2).
+  const activeWriteBlock = memberWriteBlockReasonOf(permissions, 'ACTIVE');
+  const inactiveWriteBlock = memberWriteBlockReasonOf(permissions, 'COMPLETED');
+  /** 활동 상태를 고를 수 있어, 두 권한 중 하나만 있어도 추가 창을 연다. */
+  const createBlock = activeWriteBlock && inactiveWriteBlock ? activeWriteBlock : null;
+  const deleteBlock = editingMember
+    ? memberWriteBlockReasonOf(permissions, editingMember.status)
+    : null;
+  /** 지금 고른 활동 상태로 저장할 수 없는 이유. 수정은 바꾸기 전 상태도 본다. */
+  const saveBlock = form
+    ? memberWriteBlockReasonOf(
+        permissions,
+        form.status,
+        ...(editingMember ? [editingMember.status] : []),
+      )
+    : null;
+  /** 활동 상태를 무엇으로 바꿔도 저장할 수 없으면 정보 창은 보기만 한다. */
+  const isReadOnly = deleteBlock !== null && activeWriteBlock !== null;
+
   /**
-   * 동아리원 추가 팝업을 연다. 추가 버튼은 활동기수 목록에만 있어 활동기수로 시작한다.
+   * 동아리원 추가 팝업을 연다. 추가 버튼은 활동기수 목록에만 있어 활동기수로 시작한다(활동기수 권한이 없으면 수료기수).
    * 기수는 보고 있는 기수 페이지의 기수(없으면 가장 최근 기수), 부문은 첫 부문으로 시작한다.
    */
   const openCreate = () => {
@@ -441,7 +496,7 @@ export function MemberManagementPage() {
       track: TRACKS[0],
       parallelTrack: null,
       birthDate: null,
-      status: 'ACTIVE',
+      status: activeWriteBlock ? 'COMPLETED' : 'ACTIVE',
       role: 'MEMBER',
     };
     birthDateTextError.current = null;
@@ -482,7 +537,7 @@ export function MemberManagementPage() {
 
   const saveMember = async () => {
     // 삭제 요청이 도는 동안에는 지워지는 회원을 고치지 않는다(Enter 저장 포함).
-    if (isSaving || withdrawingId !== null || !form) return;
+    if (isSaving || withdrawingId !== null || !form || saveBlock) return;
     // 이름·기수는 활동 중인 회원이면 칸이 보기만이라 검사하지 않는다. 전화번호는 하이픈·공백·점을 지우고 검사·전송한다.
     const found: FormErrors = {};
     if (!isIdentityLocked) {
@@ -714,15 +769,17 @@ export function MemberManagementPage() {
         {/* 추가는 활동기수 목록에서, 기수 수료 처리는 수료기수 목록에서 한다. */}
         <div className="flex items-center gap-2">
           {sheet === 'active' && (
-            <CreateButton
+            <MemberCreateButton
               label="동아리원 추가"
+              blockReason={createBlock}
               onClick={openCreate}
               disabled={loadStatus !== 'ready'}
             />
           )}
           {sheet === 'completed' && (
-            <CreateButton
+            <MemberCreateButton
               label="수료기수 추가"
+              blockReason={activeWriteBlock}
               onClick={() => setIsCompletionOpen(true)}
               disabled={loadStatus !== 'ready'}
             />
@@ -1044,6 +1101,8 @@ export function MemberManagementPage() {
               isSaving={isSaving || withdrawingId !== null}
               isNew={isCreating}
               isChanged={isFormChanged}
+              isSaveBlocked={saveBlock !== null}
+              isDeleteBlocked={deleteBlock !== null}
               onCancel={requestCloseModal}
               onSave={() => void saveMember()}
               onDelete={editingMember ? () => void handleDeleteMember(editingMember) : undefined}
@@ -1058,10 +1117,14 @@ export function MemberManagementPage() {
               if (isCreating || isFormChanged) void saveMember();
             }}
           >
-            {/* 저장 중에 받은 입력이 요청에 실리지 않은 채 사라지지 않도록 입력을 잠근다. */}
+            {/* 활동 상태를 바꾸면 이유가 달라질 수 있어 화면 낭독기에도 알린다. */}
+            <p role="status" className="text-xs text-slate-500 not-empty:mb-3">
+              {saveBlock ?? (deleteBlock && `삭제할 수 없습니다. ${deleteBlock}`)}
+            </p>
+            {/* 저장 중에 받은 입력이 요청에 실리지 않은 채 사라지지 않도록 입력을 잠근다. 권한이 없으면 보기만 한다. */}
             <fieldset
-              disabled={isSaving || withdrawingId !== null}
-              className="grid min-w-0 gap-x-3 gap-y-3 border-0 p-0 text-xs sm:grid-cols-2"
+              disabled={isSaving || withdrawingId !== null || isReadOnly}
+              className={`grid min-w-0 gap-x-3 gap-y-3 border-0 p-0 text-xs sm:grid-cols-2 ${isReadOnly ? '[&_input]:bg-slate-50' : ''}`}
             >
               {/* 활동기수 회원의 이름·기수·부문은 보기만 한다(서버도 고치면 409 MEMBER_IDENTITY_LOCKED). */}
               {isIdentityLocked ? (

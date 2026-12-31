@@ -1104,7 +1104,7 @@ export default function App() {
           )}
 
           {/* 5. System Section */}
-          {activePage === 'system-members' && <MemberManagementPage />}
+          {activePage === 'system-members' && <MemberManagementPage permissions={myPermissions} />}
           {activePage === 'system-audit' && (
             <AuditLogPage
               onOpenMember={(userId) => {
