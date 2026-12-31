@@ -255,11 +255,14 @@ SELECT g.activity_season_id, 'STUDY', r.id, 'GENERAL'
   JOIN study_round r ON r.group_id = o.group_id AND r.round_no = o.round_no
  WHERE o.kind = 'DIRECT';
 INSERT INTO attendance_submission (group_id, week_id, round_no, status, submitted_by, submitted_at)
-SELECT o.group_id, w.id, o.round_no, 'PENDING', 1,
+SELECT o.group_id, w.id, o.round_no, 'PENDING', COALESCE(a.id, 1),
        strftime('%Y-%m-%dT%H:%M:%fZ', COALESCE(o.submitted_at, d.held_on || ' 21:00') || '+09:00')
   FROM study_seed_open o JOIN activity_group g ON g.id = o.group_id
   JOIN study_seed_date d ON d.season_id = g.activity_season_id AND d.round_no = o.round_no
   JOIN season_week w ON w.activity_season_id = g.activity_season_id AND d.held_on BETWEEN w.start_date AND w.end_date
+  JOIN admin_group_leader l ON l.current_group_id = g.id
+  JOIN member_enrollment e ON e.id = l.enrollment_id
+  LEFT JOIN admin a ON a.member_id = e.member_id
  WHERE o.kind = 'PENDING';
 CREATE TEMP TABLE study_seed_cell AS
 SELECT o.group_id, o.round_no, o.kind, m.enrollment_id, d.held_on, substr(o.marks, m.seat, 1) AS mark

@@ -55,6 +55,17 @@ test('스터디 시드는 옛 표 없이 ERD 표에만 있고, 구성원과 그�
     ),
     [],
   );
+  // 제출자는 그 그룹의 그룹장 계정이고, 계정이 없으면 1번이다.
+  assert.deepEqual(
+    queryAll(
+      db,
+      `SELECT sub.id FROM attendance_submission sub
+         JOIN admin_group_leader l ON l.current_group_id = sub.group_id
+         JOIN member_enrollment e ON e.id = l.enrollment_id LEFT JOIN admin a ON a.member_id = e.member_id
+        WHERE sub.submitted_by <> COALESCE(a.id, 1)`,
+    ),
+    [],
+  );
   const generatedGroups = queryAll<{ name: string; track: string }>(
     db,
     `SELECT name, track FROM activity_group
