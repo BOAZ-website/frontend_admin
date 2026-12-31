@@ -861,7 +861,12 @@ export function InternalCategoryAttendancePage({
   // Controls in Peek
   const [attendeeSearch] = useState('');
   const [attendStatusFilter] = useState<'ALL' | AttendStatus>('ALL');
-  const [isTableEditMode, setIsTableEditMode] = useState(false);
+  /** 표 수정 모드를 켠 화면(기수, 기간, 주차). 주차 탭 말고 기간 전환이나 뒤로 가기로 옮겨도 다른 주차까지 열리지 않는다. */
+  const [tableEditKey, setTableEditKey] = useState<string | null>(null);
+  const currentTableEditKey = `${viewCohort}|${termPeriod}|${selectedWeek}`;
+  const isTableEditMode = tableEditKey === currentTableEditKey;
+  const setIsTableEditMode = (isEditing: boolean) =>
+    setTableEditKey(isEditing ? currentTableEditKey : null);
   /** 사유를 받는 중인 스터디 상태 변경. */
   const [pendingStudyChange, setPendingStudyChange] = useState<{
     rowId: string;
@@ -1661,7 +1666,7 @@ export function InternalCategoryAttendancePage({
   }, [currentTermWeeks, selectedWeek]);
 
   // 진행된(종료·진행 중) 주차만 직접 출결 선택 가능.
-  // BASE는 진행 중(OPEN)인 주차만 고를 수 있고, 지난(CLOSED) 주차는 선택된 상태값으로 확정돼 보이기만 한다.
+  // BASE의 지난(CLOSED) 주차는 값만 보이고, 명단 제목 줄의 수정 버튼을 눌러야 고칠 수 있다.
   const isWeekDirectEditable = useCallback(
     (weekNum: number) => {
       // ADV: 진행 중인 주차가 3주차까지일 때만 이 화면에서 직접 고른다. 지난 주차는 결과만 보이고,
@@ -1703,7 +1708,7 @@ export function InternalCategoryAttendancePage({
     Boolean(attendance?.[sessionKey(`w${weekNum}`, 'study', teamId)]?.submitted);
 
   // BASE 단일 팀 표: 지난(CLOSED) 주차가 아니면(진행 중·아직 오지 않은 주차 모두) 이 탭에서 버튼으로 상태·비고를 입력한다.
-  // 지난 주차는 선택된 값이 확정돼 보이기만 한다.
+  // 지난 주차는 값만 보이고, 수정 버튼(weekEditButton)을 누르면 상태를 고친다.
   // weekNum이 없으면 지금 선택한 주차를 본다.
   // ADV: 3주차까지 진행 중인 주차만 이 탭에서 입력하고, 제출하면 수정 모드가 아닌 동안 잠긴다.
   const isBaseWeekSelectable = (weekNum?: number, teamId?: string) => {
@@ -1717,10 +1722,11 @@ export function InternalCategoryAttendancePage({
     const id = teamId ?? selectedTeam.id;
     return !isWeekSubmittedInDb(id, week) || editingWeekKey === submissionKey(viewCohort, id, week);
   };
+  const editStatusOptions = category === 'ADV' ? ADV_STATUS_OPTIONS : BASE_STATUS_OPTIONS;
   /** 주차 하나 표의 출결 칸에 놓이는 상태 버튼 수. 글자만 보이면 0이다. */
   const statusButtonCount =
-    isTableEditMode && category === 'ADV' && !isMatrixMode
-      ? ADV_STATUS_OPTIONS.length
+    isTableEditMode && category !== 'STUDY' && !isMatrixMode
+      ? editStatusOptions.length
       : isBaseWeekSelectable()
         ? BASE_STATUS_OPTIONS.length
         : 0;
@@ -1809,7 +1815,7 @@ export function InternalCategoryAttendancePage({
     );
     if (category === 'STUDY' || hasResized) return sum;
     if (isMatrixMode) return Math.max(sum, 850);
-    // 직접 고르는 주차는 제출해 잠겨도 고칠 때 폭을 잡는다. ADV의 지난 주차와 4주차부터는 수정을 누르면 넓어진다.
+    // 직접 고르는 주차는 제출해 잠겨도 고칠 때 폭을 잡는다. 지난 주차와 ADV의 4주차부터는 수정을 누르면 넓어진다.
     const isWeekEditable =
       category === 'SESSION'
         ? weekStatusOf(weeks, selectedWeek) !== 'CLOSED'
@@ -2743,7 +2749,7 @@ export function InternalCategoryAttendancePage({
       <EditToggleButton
         isEditing={isTableEditMode}
         doneLabel="수정 종료"
-        onClick={() => setIsTableEditMode((prev) => !prev)}
+        onClick={() => setIsTableEditMode(!isTableEditMode)}
       />
     );
   /** 검토 대기 제출은 사진과 표의 제출 값을 보고 이 화면에서 바로 승인한다(ATT-46). */
@@ -3058,7 +3064,7 @@ export function InternalCategoryAttendancePage({
             <StatusSegment
               ariaLabel={`${att.name} 출결`}
               value={att.status || 'unmarked'}
-              options={ADV_STATUS_OPTIONS}
+              options={editStatusOptions}
               styles={ATTEND_STATUS_STYLES}
               onChange={(next) => {
                 const weekLabel =
@@ -3133,7 +3139,10 @@ export function InternalCategoryAttendancePage({
       const isSubmitted = isWeekSubmittedInDb(selectedTeam.id, selectedWeek);
       const usesSubmissionEdit = isSubmittableWeek(selectedWeek) && isSubmitted;
 
-      if (category !== 'ADV' && !usesSubmissionEdit) {
+      // BASE의 진행 중 주차는 제출하기 전에 바로 입력하므로 수정 버튼이 없다. 지난 주차는 ADV처럼 이 버튼으로 정정한다.
+      const isPastBaseWeek =
+        category === 'SESSION' && weekStatusOf(weeks, selectedWeek) === 'CLOSED';
+      if (category !== 'ADV' && !usesSubmissionEdit && !isPastBaseWeek) {
         return null;
       }
 
