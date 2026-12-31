@@ -227,7 +227,8 @@ export function useCategoryAttendanceData(
         : group === 'ADV'
           ? fetchTeams(group, { semester: 'all', include: 'sessions' }).then(({ teams }) => teams)
           : [],
-      fetchUsers(),
+      // 회원 목록은 ADV·스터디 팀 설정에서만 쓴다.
+      group === 'BASE' ? [] : fetchUsers(),
       loadSemesterWeeks(semesters, group),
     ])
       .then(([own, users, semesterWeeks]) => {
