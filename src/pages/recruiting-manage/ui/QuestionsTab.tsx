@@ -26,6 +26,7 @@ import { alertApiError } from '@/shared/lib/alertApiError';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
+import { FadeScrollRow } from '@/shared/ui/FadeScrollRow';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { FormField } from '@/shared/ui/field/FormField';
@@ -1083,32 +1084,34 @@ export function QuestionsTab({
 
       {/* 도구 줄: FAQ처럼 고르는 칸을 구분선 아래 오른쪽에 둔다. */}
       {recruitmentId !== null && (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {/* 공고는 늘 하나를 고르므로, 버튼에는 고른 공고 이름을 그대로 보인다. */}
-          <FilterDropdown
-            ariaLabel="문항을 설정할 모집 공고"
-            title={
-              recruitmentOptions.find((option) => option.value === String(recruitmentId))?.label ??
-              '모집 공고'
-            }
-            value={String(recruitmentId)}
-            options={recruitmentOptions}
-            onChange={(value) => onSelectRecruitment(Number(value))}
-          />
-          {/*
+        <div className="flex justify-end">
+          <FadeScrollRow label="목록 필터" className="flex items-center gap-2">
+            {/* 공고는 늘 하나를 고르므로, 버튼에는 고른 공고 이름을 그대로 보인다. */}
+            <FilterDropdown
+              ariaLabel="문항을 설정할 모집 공고"
+              title={
+                recruitmentOptions.find((option) => option.value === String(recruitmentId))
+                  ?.label ?? '모집 공고'
+              }
+              value={String(recruitmentId)}
+              options={recruitmentOptions}
+              onChange={(value) => onSelectRecruitment(Number(value))}
+            />
+            {/*
             콘텐츠 관리 필터처럼 버튼은 고른 글자만큼만 넓고, 펼친 목록이 가장 긴 분류만큼 넓어진다.
             도구 줄 오른쪽 끝이라 목록을 버튼 오른쪽 끝에 맞춰 본문 밖으로 삐져나오지 않게 한다.
           */}
-          {state.questions && (
-            <FilterDropdown<CategoryFilter>
-              ariaLabel="분류 필터"
-              title="전체 분류"
-              value={filter}
-              options={categoryOptions}
-              onChange={setFilter}
-              align="end"
-            />
-          )}
+            {state.questions && (
+              <FilterDropdown<CategoryFilter>
+                ariaLabel="분류 필터"
+                title="전체 분류"
+                value={filter}
+                options={categoryOptions}
+                onChange={setFilter}
+                align="end"
+              />
+            )}
+          </FadeScrollRow>
         </div>
       )}
 

@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
+import { FadeScrollRow } from '@/shared/ui/FadeScrollRow';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { RefreshButton } from '@/shared/ui/RefreshButton';
 import { SearchInput } from '@/shared/ui/SearchInput';
@@ -162,8 +163,8 @@ export function MemberRegistrationList({
   return (
     <section aria-label="합격자 목록">
       {/* 툴바: 오른쪽에 부문 필터·정렬·검색·새로고침 */}
-      <div className="review-list-toolbar flex flex-wrap items-center justify-end gap-3 pb-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+      <div className="review-list-toolbar flex items-center justify-end gap-3 pb-3">
+        <FadeScrollRow label="목록 필터" className="flex items-center gap-2 text-xs">
           <FilterDropdown
             ariaLabel="부문 필터"
             title="부문"
@@ -178,16 +179,14 @@ export function MemberRegistrationList({
             options={REVIEW_SORT_OPTIONS}
             onChange={setSort}
           />
-          <div className="review-search-group">
-            <SearchInput
-              ariaLabel="합격자 검색"
-              placeholder="이름·이메일·학교·전공"
-              value={search}
-              onChange={setSearch}
-            />
-            <RefreshButton isLoading={list.isLoading} onClick={list.reload} />
-          </div>
-        </div>
+          <SearchInput
+            ariaLabel="합격자 검색"
+            placeholder="이름·이메일·학교·전공"
+            value={search}
+            onChange={setSearch}
+          />
+          <RefreshButton isLoading={list.isLoading} onClick={list.reload} />
+        </FadeScrollRow>
       </div>
 
       <div className="rounded-md border border-slate-200 bg-white">

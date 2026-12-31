@@ -11,6 +11,7 @@ import { LoadFailureNotice } from '@/shared/ui/status/LoadFailureNotice';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { DeleteMenu } from '@/shared/ui/DeleteMenu';
+import { FadeScrollRow } from '@/shared/ui/FadeScrollRow';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { FadeTd } from '@/shared/ui/table/FadeTd';
@@ -135,17 +136,17 @@ export function NotificationsTab({ onToast }: NotificationsTabProps) {
       </div>
 
       <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <span
             role="status"
             aria-live="polite"
-            className="self-end pl-1.5 text-xs font-semibold text-slate-600"
+            className="shrink-0 self-end pl-1.5 text-xs font-semibold text-slate-600"
           >
             {isFiltered
               ? `검색 결과 ${shown.length}명 / 총 ${subscriptions.length}명`
               : `총 ${subscriptions.length}명`}
           </span>
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <FadeScrollRow label="목록 필터" className="flex items-center gap-2">
             <FilterDropdown
               ariaLabel="메일 서비스 필터"
               title="전체 메일"
@@ -159,7 +160,7 @@ export function NotificationsTab({ onToast }: NotificationsTabProps) {
               value={query}
               onChange={setQuery}
             />
-          </div>
+          </FadeScrollRow>
         </div>
 
         {state.error && !state.isLoading && (

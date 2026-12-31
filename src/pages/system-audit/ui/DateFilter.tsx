@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { isoDateOf } from '@/shared/lib/date';
@@ -26,11 +26,40 @@ interface DateFilterProps {
  */
 export function DateFilter({ value, onChange, ariaLabel }: DateFilterProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [isAlignedLeft, setIsAlignedLeft] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const calendarRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const today = isoDateOf(new Date());
   const [shown, setShown] = useState(() => dateOfIso(value || today));
   const year = shown.getFullYear();
   const month = shown.getMonth();
+
+  // 달력은 버튼 오른쪽 끝에 맞춰 열고, 좁은 화면에서 도구 줄 왼쪽 밖으로 나가면 버튼 왼쪽 끝에 맞춘다.
+  useLayoutEffect(() => {
+    const row = rootRef.current?.parentElement;
+    const calendar = calendarRef.current;
+    setIsAlignedLeft(
+      Boolean(
+        row && calendar && calendar.getBoundingClientRect().left < row.getBoundingClientRect().left,
+      ),
+    );
+  }, [isOpen]);
+
+  // 연 채로 줄 너비가 바뀌면 맞춘 쪽이 틀어지므로, 바깥(너비 조절 손잡이 등)을 누르거나 창 크기를 바꾸면 닫는다.
+  useEffect(() => {
+    if (!isOpen) return;
+    const close = () => setIsOpen(false);
+    const handlePointerDown = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) close();
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('resize', close);
+    };
+  }, [isOpen]);
 
   const handleOpen = () => {
     setShown(dateOfIso(value || today));
@@ -48,7 +77,8 @@ export function DateFilter({ value, onChange, ariaLabel }: DateFilterProps) {
 
   return (
     <div
-      className="relative"
+      ref={rootRef}
+      className="relative shrink-0"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false);
       }}
@@ -76,11 +106,12 @@ export function DateFilter({ value, onChange, ariaLabel }: DateFilterProps) {
       />
       {isOpen && (
         <div
+          ref={calendarRef}
           role="dialog"
           aria-label={ariaLabel}
           // 클릭으로 버튼에 포커스를 주지 않는 브라우저(Safari 등)에서도 달력 안 클릭을 바깥 이동으로 보지 않게 한다.
           tabIndex={-1}
-          className="absolute right-0 top-full z-30 mt-2 w-64 rounded-md border border-slate-200 bg-white p-3 shadow-[0_12px_32px_-14px_rgba(15,23,42,0.28)] animate-in fade-in slide-in-from-top-1 duration-150"
+          className={`absolute ${isAlignedLeft ? 'left-0' : 'right-0'} top-full z-30 mt-2 w-64 rounded-md border border-slate-200 bg-white p-3 shadow-[0_12px_32px_-14px_rgba(15,23,42,0.28)] animate-in fade-in slide-in-from-top-1 duration-150`}
         >
           <div className="mb-2 flex items-center justify-between">
             <span className="pl-1 text-sm font-bold tabular-nums text-slate-900">

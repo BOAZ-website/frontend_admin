@@ -4,6 +4,7 @@ import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { DeleteMenu } from '@/shared/ui/DeleteMenu';
 
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
+import { FadeScrollRow } from '@/shared/ui/FadeScrollRow';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { SearchInput } from '@/shared/ui/SearchInput';
@@ -534,21 +535,23 @@ export function FaqSection() {
 
       <section className="space-y-3">
         {/* 도구 줄: 서류 평가 목록과 같이 필터와 검색칸을 오른쪽에 둔다. 편집 중에는 카테고리만 고른다. */}
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <FilterDropdown<CategoryFilter>
-            ariaLabel="카테고리 필터"
-            title="전체 카테고리"
-            value={selectedCategory}
-            options={CATEGORY_OPTIONS}
-            onChange={setSelectedCategory}
-          />
-          {!isEditing && (
-            <SearchInput
-              ariaLabel="질문 또는 답변 검색"
-              value={searchQuery}
-              onChange={setSearchQuery}
+        <div className="flex justify-end">
+          <FadeScrollRow label="목록 필터" className="flex items-center gap-2">
+            <FilterDropdown<CategoryFilter>
+              ariaLabel="카테고리 필터"
+              title="전체 카테고리"
+              value={selectedCategory}
+              options={CATEGORY_OPTIONS}
+              onChange={setSelectedCategory}
             />
-          )}
+            {!isEditing && (
+              <SearchInput
+                ariaLabel="질문 또는 답변 검색"
+                value={searchQuery}
+                onChange={setSearchQuery}
+              />
+            )}
+          </FadeScrollRow>
         </div>
 
         {!saved && loaded.error && (

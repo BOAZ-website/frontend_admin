@@ -4,6 +4,7 @@ import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { Pagination } from '@/shared/ui/Pagination';
 import { SearchInput } from '@/shared/ui/SearchInput';
+import { FadeScrollRow } from '@/shared/ui/FadeScrollRow';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SplitListItem, SplitView } from '@/shared/ui/SplitView';
 import { FIELD_TEXT_BTN, LIST_SECTION_TITLE, O_MARK } from '@/shared/ui/systemStyles';
@@ -111,33 +112,36 @@ export function AuditLogPage({ onOpenPermissions, onOpenMember }: AuditLogPagePr
         }
       >
         {/* 검색·필터: 날짜, 권한, 검색어 */}
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex items-center justify-end gap-2">
+          {/* 달력이 줄 안에서 펼쳐지므로(absolute) 넘치면 자르는 스크롤 줄 밖에 둔다. */}
           <DateFilter
             value={filter.date}
             onChange={(date) => view.handleChangeFilter({ date })}
             ariaLabel="날짜 필터(그날 기록만 보기)"
           />
-          <FilterDropdown
-            ariaLabel="권한 필터"
-            title="권한"
-            value={filter.permission}
-            options={view.permissionOptions}
-            onChange={(permission) => view.handleChangeFilter({ permission })}
-          />
-          {/* 권한 목록을 읽지 못하면 드롭다운은 '전체'만 둔 채 그 옆에 한 줄로 알린다. */}
-          {view.filtersError && (
-            <p role="alert" className="text-xs text-red-600">
-              권한 목록을 불러오지 못했습니다.{' '}
-              <button type="button" className={FIELD_TEXT_BTN} onClick={view.reloadFilters}>
-                다시 불러오기
-              </button>
-            </p>
-          )}
-          <SearchInput
-            ariaLabel="수행자, 대상, 액션 검색"
-            value={filter.q}
-            onChange={(q) => view.handleChangeFilter({ q })}
-          />
+          <FadeScrollRow label="목록 필터" className="flex items-center gap-2">
+            <FilterDropdown
+              ariaLabel="권한 필터"
+              title="권한"
+              value={filter.permission}
+              options={view.permissionOptions}
+              onChange={(permission) => view.handleChangeFilter({ permission })}
+            />
+            {/* 권한 목록을 읽지 못하면 드롭다운은 '전체'만 둔 채 그 옆에 한 줄로 알린다. */}
+            {view.filtersError && (
+              <p role="alert" className="text-xs text-red-600">
+                권한 목록을 불러오지 못했습니다.{' '}
+                <button type="button" className={FIELD_TEXT_BTN} onClick={view.reloadFilters}>
+                  다시 불러오기
+                </button>
+              </p>
+            )}
+            <SearchInput
+              ariaLabel="수행자, 대상, 액션 검색"
+              value={filter.q}
+              onChange={(q) => view.handleChangeFilter({ q })}
+            />
+          </FadeScrollRow>
         </div>
 
         {error && (

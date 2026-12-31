@@ -16,6 +16,7 @@ import { ATTEND_STATUS_TEXT } from '@/entities/attendance/ui/attendStatusTextCla
 import { ScoreValue } from '@/entities/attendance/ui/ScoreValue';
 import { toLoadFailure, type LoadFailure } from '@/shared/lib/formatApiError';
 import { InlineLoadFailure } from '@/shared/ui/status/InlineLoadFailure';
+import { FadeScrollRow } from '@/shared/ui/FadeScrollRow';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { Tooltip } from '@/shared/ui/Tooltip';
@@ -204,40 +205,42 @@ export function ScoresPage({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <FilterDropdown<'ALL' | Track>
-          ariaLabel="부문 필터"
-          title="전체 부문"
-          value={trackFilter}
-          options={[
-            { value: 'ALL', label: '전체 부문' },
-            ...(['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as const).map((track) => ({
-              value: track,
-              label: getTrackFilterLabel(track),
-            })),
-          ]}
-          onChange={setTrackFilter}
-        />
-        <FilterDropdown<string>
-          ariaLabel="활동 기수 필터"
-          title="전체 활동 기수"
-          value={termFilter}
-          options={[
-            { value: 'ALL', label: '전체 활동 기수' },
-            { value: 'BASE', label: 'BASE' },
-            { value: 'ADV', label: 'ADV' },
-          ]}
-          onChange={(term) => {
-            setChosenTerm(term);
-            writeStorage('boaz_att_scores_term', term, 'session');
-          }}
-        />
-        <SearchInput
-          ariaLabel="이름 검색"
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder="이름 검색"
-        />
+      <div className="flex justify-end">
+        <FadeScrollRow label="목록 필터" className="flex items-center gap-2">
+          <FilterDropdown<'ALL' | Track>
+            ariaLabel="부문 필터"
+            title="전체 부문"
+            value={trackFilter}
+            options={[
+              { value: 'ALL', label: '전체 부문' },
+              ...(['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'] as const).map((track) => ({
+                value: track,
+                label: getTrackFilterLabel(track),
+              })),
+            ]}
+            onChange={setTrackFilter}
+          />
+          <FilterDropdown<string>
+            ariaLabel="활동 기수 필터"
+            title="전체 활동 기수"
+            value={termFilter}
+            options={[
+              { value: 'ALL', label: '전체 활동 기수' },
+              { value: 'BASE', label: 'BASE' },
+              { value: 'ADV', label: 'ADV' },
+            ]}
+            onChange={(term) => {
+              setChosenTerm(term);
+              writeStorage('boaz_att_scores_term', term, 'session');
+            }}
+          />
+          <SearchInput
+            ariaLabel="이름 검색"
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="이름 검색"
+          />
+        </FadeScrollRow>
       </div>
 
       <ScoreTable

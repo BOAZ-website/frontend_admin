@@ -6,6 +6,7 @@ import { CLUB_MEMBER_STATUS_LABELS } from '@/entities/club-member/model/types';
 import type { RosterEntryDto, RosterKind } from '@/entities/cohort/model/dto';
 import type { ParallelQuitType } from '@/entities/score-rule/model/parallelScore';
 import { FIELD_INPUT, MODAL_CONFIRM_BTN } from '@/shared/ui/systemStyles';
+import { FadeScrollRow } from '@/shared/ui/FadeScrollRow';
 import { FilterDropdown } from '@/shared/ui/FilterDropdown';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
@@ -350,27 +351,29 @@ export function RosterSection({
           <p className="text-xs text-slate-500">명단이 비어 있습니다.</p>
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <FilterDropdown<string>
-                ariaLabel="부문 필터"
-                title="전체 부문"
-                value={trackFilter}
-                options={TRACK_FILTER_OPTIONS}
-                onChange={setTrackFilter}
-              />
-              <FilterDropdown<string>
-                ariaLabel="기수 필터"
-                title="전체 기수"
-                value={termFilter}
-                options={termOptions}
-                onChange={setTermFilter}
-              />
-              <SearchInput
-                ariaLabel="이름"
-                value={keyword}
-                onChange={setKeyword}
-                placeholder="이름"
-              />
+            <div className="flex justify-end">
+              <FadeScrollRow label="목록 필터" className="flex items-center gap-2">
+                <FilterDropdown<string>
+                  ariaLabel="부문 필터"
+                  title="전체 부문"
+                  value={trackFilter}
+                  options={TRACK_FILTER_OPTIONS}
+                  onChange={setTrackFilter}
+                />
+                <FilterDropdown<string>
+                  ariaLabel="기수 필터"
+                  title="전체 기수"
+                  value={termFilter}
+                  options={termOptions}
+                  onChange={setTermFilter}
+                />
+                <SearchInput
+                  ariaLabel="이름"
+                  value={keyword}
+                  onChange={setKeyword}
+                  placeholder="이름"
+                />
+              </FadeScrollRow>
             </div>
             {/* 멘멘 참여와 소속 그룹까지 출결·점수 계산이 이 명단을 기준으로 하므로 한 표에 모두 보인다. */}
             <DataTable
