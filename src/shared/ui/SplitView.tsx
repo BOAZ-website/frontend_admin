@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowLeft, ChevronRight, GripVertical, Maximize2, Minimize2 } from 'lucide-react';
 import { FadeOverflowText } from './FadeOverflowText';
 import { TrashIcon } from './TrashIcon';
@@ -11,6 +11,51 @@ export const SPLIT_PANEL_ENTER =
 /** 오른쪽 창을 전체 화면으로 확장할 때: 가운데에서 커진다. */
 export const SPLIT_PANEL_EXPAND =
   'animate-in zoom-in-95 fade-in duration-200 motion-reduce:animate-none';
+
+/** 열려 있으면 Escape를 먼저 쓰는 것: 창(Radix Popover·고정 말풍선 포함), 선택 목록, 메뉴, 말풍선. */
+const ESCAPE_OWNERS = '[role="dialog"], [role="listbox"], [role="menu"], [role="tooltip"]';
+
+interface ExpandButtonProps {
+  isExpanded: boolean;
+  onToggle: () => void;
+  /** 좁은 화면(640px 미만)에서는 확장 전 버튼을 숨긴다. 확장한 뒤에는 되돌릴 수 있게 늘 보인다. */
+  hidesOnNarrow?: boolean;
+}
+
+/** 출결 분할 화면 오른쪽 패널의 확장·축소 버튼. 확장한 동안에는 Escape로도 축소한다. */
+export function ExpandButton({ isExpanded, onToggle, hidesOnNarrow = false }: ExpandButtonProps) {
+  // 숨긴 화면(<Activity>)에서는 effect가 정리되어 키를 받지 않는다.
+  useEffect(() => {
+    if (!isExpanded) return;
+    const collapseOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      const target = event.target as Element;
+      if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      // 숨긴 화면에 남은 창은 세지 않는다.
+      const owners = [...document.querySelectorAll(ESCAPE_OWNERS)];
+      if (owners.some((owner) => owner.getClientRects().length > 0)) return;
+      event.preventDefault();
+      onToggle();
+    };
+    // 캡처 단계에서 받는다. 나중에 받으면 창·목록이 먼저 닫혀, 열려 있었는지 알 수 없다.
+    window.addEventListener('keydown', collapseOnEscape, true);
+    return () => window.removeEventListener('keydown', collapseOnEscape, true);
+  }, [isExpanded, onToggle]);
+
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      className={`cursor-pointer items-center rounded-sm p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800 ${hidesOnNarrow && !isExpanded ? 'hidden sm:flex' : 'flex'}`}
+      title={isExpanded ? '분할 뷰로 축소' : '전체 화면으로 확장'}
+      // 펼침 여부는 aria-expanded가 읽어 주므로 이름은 상태에 따라 바꾸지 않는다.
+      aria-label="패널 전체 화면"
+      aria-expanded={isExpanded}
+    >
+      {isExpanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+    </button>
+  );
+}
 
 interface SplitViewProps {
   /** 왼쪽 목록의 화면 읽기 프로그램용 이름. */

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { ChevronRight, Maximize2, Minimize2, Send } from 'lucide-react';
+import { ChevronRight, Send } from 'lucide-react';
 
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { ATTEND_STATUS_TEXT } from '@/entities/attendance/ui/attendStatusTextClass';
@@ -12,7 +12,12 @@ import { useScrollFade } from '@/shared/lib/useScrollFade';
 import { useSplitRatio } from '@/shared/lib/useSplitRatio';
 import { ArrowScrollRow } from '@/shared/ui/ArrowScrollRow';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
-import { SPLIT_PANEL_ENTER, SPLIT_PANEL_EXPAND, SplitDivider } from '@/shared/ui/SplitView';
+import {
+  ExpandButton,
+  SPLIT_PANEL_ENTER,
+  SPLIT_PANEL_EXPAND,
+  SplitDivider,
+} from '@/shared/ui/SplitView';
 import { ColumnResizeHandle } from '@/shared/ui/table/ColumnResizeHandle';
 import type { ColumnResize } from '@/shared/ui/table/useColumnResize';
 import { Tooltip } from '@/shared/ui/Tooltip';
@@ -264,14 +269,7 @@ export function PanelHeader({
         {children}
 
         <div className="flex items-center gap-1 shrink-0 ml-1 border-l border-slate-200 pl-2">
-          <button
-            type="button"
-            onClick={onToggleFullScreen}
-            className="p-1.5 rounded-sm text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer flex items-center gap-0.5 text-xs font-semibold"
-            title={isFullScreen ? '분할 뷰로 축소' : '전체 화면으로 확장'}
-          >
-            {isFullScreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-          </button>
+          <ExpandButton isExpanded={isFullScreen} onToggle={onToggleFullScreen} />
         </div>
       </div>
     </div>
