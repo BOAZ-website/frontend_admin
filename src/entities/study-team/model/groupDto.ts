@@ -65,6 +65,15 @@ export interface CreateStudyGroupRequest {
   member_enrollment_ids: number[];
 }
 
+/** ATT-26 ADV 팀 생성 요청. */
+export interface CreateAdvTeamGroupRequest {
+  group_type: 'ADV_TEAM';
+  track: string;
+  name: string;
+  leader_enrollment_id: number;
+  member_enrollment_ids: number[];
+}
+
 /** 화면이 스터디 생성을 요청할 때 넘기는 값. 기간 id는 데이터 Hook이 반기 상세에서 찾아 채운다. */
 export interface CreateStudyGroupInput {
   /** 화면이 보는 반기의 BASE 기수. 만들 때 반기 ID(ATT-01 `id`)로 바꾼다. */

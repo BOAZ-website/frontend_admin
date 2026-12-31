@@ -16,6 +16,7 @@ import {
   getTrackLabel,
 } from '@/entities/track/model/track';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
+import { EDIT_FIELD_LABEL } from '@/shared/ui/systemStyles';
 
 interface StudyMemberPickerProps {
   value: MemberSelection;
@@ -37,7 +38,7 @@ interface StudyMemberPickerProps {
 }
 
 const ALL = 'all';
-const FILTER_BUTTON = 'h-[30px] min-w-[6.5rem] whitespace-nowrap text-left';
+const FILTER_BUTTON = 'h-10 min-w-[6.5rem] whitespace-nowrap text-left';
 // 반기 명단 표와 같은 모양: 칸마다 세로 줄로 나누고 글자를 가운데에 둔다.
 const ROW_GRID =
   'grid grid-cols-[2.5rem_3.5rem_repeat(2,minmax(0,1fr))] items-stretch divide-x divide-slate-200 text-center [&>*]:flex [&>*]:min-w-0 [&>*]:items-center [&>*]:justify-center [&>*]:px-2 [&>*]:py-2';
@@ -87,19 +88,17 @@ export function StudyMemberPicker({
 
   return (
     <div>
-      <div className="mb-1.5 flex items-center justify-between">
-        <span className="text-sm font-semibold text-slate-500">
-          {label ?? (
-            <>
-              스터디원 <span className="text-slate-400">*</span>
-            </>
-          )}
-        </span>
-      </div>
+      <span className={`block ${EDIT_FIELD_LABEL}`}>
+        {label ?? (
+          <>
+            스터디원 <span className="text-slate-400">*</span>
+          </>
+        )}
+      </span>
 
       <div className="space-y-2">
-        {/* 반기 명단 표의 필터 줄(부문·기수 드롭다운 + 이름 검색)을 줄인 모양이다. */}
-        <div className="flex items-center justify-end gap-1.5">
+        {/* 반기 명단 표의 필터 줄(부문·기수 드롭다운 + 이름 검색)과 같은 구성이고, 높이·글자는 옆 입력칸에 맞춘다. */}
+        <div className="flex items-center gap-2">
           <SelectDropdown
             ariaLabel="부문 필터"
             value={track ?? ALL}
@@ -111,7 +110,7 @@ export function StudyMemberPicker({
               })),
             ]}
             onChange={(next) => setTrack(next === ALL ? null : (next as Track))}
-            isTextRegular
+            isFieldText
             buttonClassName={FILTER_BUTTON}
           />
           <SelectDropdown
@@ -140,14 +139,14 @@ export function StudyMemberPicker({
                 );
               }
             }}
-            isTextRegular
+            isFieldText
             buttonClassName={FILTER_BUTTON}
           />
-          <div className="relative w-40 min-w-0">
+          <div className="relative min-w-0 flex-1">
             <Search
               size={12}
               aria-hidden="true"
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
             />
             <input
               type="search"
@@ -155,7 +154,7 @@ export function StudyMemberPicker({
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
               placeholder="이름"
-              className="h-[30px] w-full rounded-sm border border-slate-200 bg-white pl-7 pr-2.5 text-xs font-normal text-slate-800 shadow-2xs outline-none transition-colors placeholder:text-slate-500 hover:border-slate-300 focus:border-slate-400"
+              className="h-10 w-full rounded-sm border border-slate-200 bg-white pl-8 pr-3 text-sm font-normal text-slate-800 shadow-2xs outline-none transition-colors placeholder:text-slate-500 hover:border-slate-300 focus:border-slate-400"
             />
           </div>
         </div>

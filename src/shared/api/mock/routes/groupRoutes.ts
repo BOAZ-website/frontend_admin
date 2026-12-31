@@ -3,8 +3,9 @@
  *
  *   GET    /seasons/:seasonId/groups            ATT-24 그룹 목록(group_type·study_kind·season_period_id로 거름)
  *   GET    /groups/:groupId                     ATT-25 그룹 상세(구성원·version·min_allowed)
- *   POST   /seasons/:seasonId/groups            ATT-26 스터디 생성(2명 이상, 계획 회차 필수)
+ *   POST   /seasons/:seasonId/groups            ATT-26 그룹 생성(스터디, ADV 팀)
  *   PATCH  /groups/:groupId                     ATT-27 그룹 이름 수정
+ *   DELETE /groups/:groupId                     ATT-28 그룹 삭제
  *   POST   /groups/:groupId/memberships         ATT-29 구성원 추가
  *   DELETE /groups/:groupId/memberships         ATT-30 구성원 해제
  *   PUT    /groups/:groupId/leader              ATT-31 그룹장 지정(기존 그룹장은 자동 해제)
@@ -16,13 +17,22 @@
 import type { Database } from 'sql.js';
 
 import { PLANNED_SESSIONS_MIN, type PeriodType } from '@/entities/study-team/model/groupDto';
-import type { Track } from '@/entities/track/model/track';
+import { createAdvTeamRecords } from '@/entities/study-team/model/db';
+import { isTrack, type Track } from '@/entities/track/model/track';
 import { execute, queryAll } from '@/shared/db/createDatabase';
+import { todayKst } from '@/shared/lib/clock';
 
 import { cleanupHostAccounts } from '../hostCleanup';
 import { listTeams, PERIOD_TYPE_OF, type TeamGroup } from '../queries';
 import { ApiError, type MockRequest, type MockRoute, type RouteAudit } from '../router';
-import { addMembersToTeam, assertTrack, assertUniqueTeamName, resolveUsers } from '../teamWrites';
+import {
+  addMembersToTeam,
+  assertTrack,
+  assertUniqueTeamName,
+  resolveUsers,
+  saveTeamWithAttendance,
+  teamInfosOf,
+} from '../teamWrites';
 import { readBody, type Body } from '../validate';
 import { hasPermission, requireAny } from './adminAccountRoutes';
 
@@ -190,6 +200,15 @@ function memberIdOfEnrollment(db: Database, enrollmentId: number, seasonId: numb
   if (row.activity_season_id !== seasonId)
     throw new ApiError(400, 'ENROLLMENT_SEASON_MISMATCH', '이 그룹의 반기 명단에 없는 회원입니다.');
   return row.member_id;
+}
+
+/** 그룹장으로 지정할 수 있는 회원인지 검사한다(ATT-26·31). */
+function assertLeaderEligible(db: Database, memberId: number): void {
+  const status = queryAll<{ status: string }>(db, 'SELECT status FROM member WHERE id = ?', [
+    memberId,
+  ])[0]?.status;
+  if (status === 'WITHDRAWN') throw conflict('MEMBER_WITHDRAWN', '탈퇴한 회원입니다.');
+  if (status === 'EXPELLED') throw conflict('MEMBER_EXPELLED', '제명된 회원입니다.');
 }
 
 function membersOf(db: Database, group: GroupRow): MemberRow[] {
@@ -383,6 +402,130 @@ function assertStudyNameAvailable(
     throw conflict('DUPLICATE_GROUP_NAME', '같은 기간에 이미 같은 이름의 그룹이 있습니다.');
 }
 
+interface AdvEnrollmentRow extends Record<string, unknown> {
+  id: number;
+  member_id: number;
+  display_name: string;
+  season_role: string;
+  parallel_track: string | null;
+  parallel_quit_on: string | null;
+}
+
+/** 이 등록을 track 부문의 ADV 팀에 넣을 수 있는지(ATT-26). otherTracks는 이미 속한 ADV 팀들의 부문이다. */
+function canJoinAdvTeam(
+  { parallel_track, parallel_quit_on }: AdvEnrollmentRow,
+  track: string,
+  otherTracks: readonly string[],
+): boolean {
+  if (parallel_quit_on !== null && track === parallel_track) return false;
+  if (otherTracks.length === 0) return true;
+  return (
+    parallel_track !== null &&
+    otherTracks.length === 1 &&
+    (track === parallel_track) !== (otherTracks[0] === parallel_track)
+  );
+}
+
+/** ADV 팀 생성 요청의 구성원 등록 id 목록을 검사해 돌려준다. */
+function advEnrollmentIdsOf(input: Body, leaderEnrollmentId: number): number[] {
+  const value = input.member_enrollment_ids;
+  if (!Array.isArray(value) || !value.every((id): id is number => Number.isSafeInteger(id)))
+    throw invalid('member_enrollment_ids는 등록 id 배열이어야 합니다.');
+  if (new Set(value).size !== value.length) throw invalid('구성원 등록 id가 중복되었습니다.');
+  if (!value.includes(leaderEnrollmentId)) throw invalid('그룹장은 구성원 중에서 골라야 합니다.');
+  return value;
+}
+
+/** ADV 팀 생성(ATT-26). 저장한 팀의 id를 돌려준다. */
+function createAdvTeamGroup(db: Database, seasonId: number, input: Body): string {
+  for (const key of ['study_kind', 'season_period_id', 'planned_sessions'])
+    if (input[key] != null) throw invalid(`ADV 팀에는 ${key} 값을 보내지 않습니다.`);
+  const track = typeof input.track === 'string' ? input.track : '';
+  if (!isTrack(track)) throw invalid('ADV 팀의 부문을 골라 주세요.');
+  const name = nameOf(input);
+  const leaderEnrollmentId = enrollmentIdOf(input, 'leader_enrollment_id');
+  const enrollmentIds = advEnrollmentIdsOf(input, leaderEnrollmentId);
+
+  assertSeasonWritable(db, seasonId);
+  const memberIds = enrollmentIds.map((id) => memberIdOfEnrollment(db, id, seasonId));
+  const enrollments = queryAll<AdvEnrollmentRow>(
+    db,
+    `SELECT e.id, e.member_id, u.name || COALESCE(u.name_suffix, '') AS display_name,
+            e.season_role, e.parallel_track, e.parallel_quit_on
+       FROM member_enrollment e JOIN member u ON u.id = e.member_id
+      WHERE e.id IN (${enrollmentIds.map(() => '?').join(',')}) ORDER BY e.id`,
+    enrollmentIds,
+  );
+  if (enrollments.some((row) => row.season_role !== 'ADV'))
+    throw invalid('이 반기의 ADV 회원만 ADV 팀에 넣을 수 있습니다.');
+  const leaderId = memberIdOfEnrollment(db, leaderEnrollmentId, seasonId);
+  assertLeaderEligible(db, leaderId);
+  const conflicted = enrollments.find((row) => {
+    const otherTracks = queryAll<{ track: string }>(
+      db,
+      `SELECT t.track FROM team_members tm JOIN teams t ON t.id = tm.team_id
+        WHERE t.group_type = 'ADV' AND t.semester_cohort = ? AND tm.user_id = ?`,
+      [seasonId, row.member_id],
+    ).map((team) => team.track);
+    return !canJoinAdvTeam(row, track, otherTracks);
+  });
+  if (conflicted)
+    throw conflict(
+      'DUPLICATE_GROUP_MEMBERSHIP',
+      `${conflicted.display_name} 회원은 이미 같은 종류의 다른 그룹에 속해 있습니다.`,
+    );
+  // shortcut: 임시 DB의 ADV 팀은 이름 칸이 둘이라 모두 본다. 한 칸으로 합치면 team_name만 본다.
+  if (
+    queryAll(
+      db,
+      `SELECT 1 FROM teams
+        WHERE group_type = 'ADV' AND semester_cohort = ? AND track = ? AND ? IN (team_name, study_name)`,
+      [seasonId, track, name],
+    ).length > 0
+  )
+    throw conflict('DUPLICATE_GROUP_NAME', '같은 부문에 이미 같은 이름의 그룹이 있습니다.');
+
+  const [{ adv_term: cohort }] = queryAll<{ adv_term: number }>(
+    db,
+    'SELECT adv_term FROM activity_season WHERE id = ?',
+    [seasonId],
+  );
+  // ADV 출결 표는 주차 기록이 있는 칸만 고칠 수 있어, 모든 주차의 미정 출결을 함께 만든다.
+  const weekNums = queryAll<{ week_num: number }>(
+    db,
+    'SELECT week_num FROM weeks ORDER BY week_num',
+  ).map((week) => week.week_num);
+  const { team, members, attendance } = createAdvTeamRecords(
+    { cohort, track, members: resolveUsers(db, memberIds, seasonId), weekNums, teamName: name },
+    teamInfosOf(db, 'ADV'),
+    todayKst(),
+  );
+  saveTeamWithAttendance(db, {
+    group: 'ADV',
+    team: { ...team, leaderId },
+    members,
+    attendance,
+    semesterCohort: seasonId,
+  });
+  return team.id;
+}
+
+/** ADV 팀 삭제(ATT-28). 임시 DB의 옛 출결 표로 판단한다. */
+function deleteAdvTeam(db: Database, teamId: string): void {
+  if (
+    queryAll(
+      db,
+      `SELECT 1 FROM attendance_records WHERE team_id = ?1 AND status <> 'unmarked'
+       UNION ALL
+       SELECT 1 FROM attendance_sessions WHERE team_id = ?1 AND submitted = 1 LIMIT 1`,
+      [teamId],
+    ).length > 0
+  )
+    throw conflict('GROUP_IN_USE', '공식 출결 기록이 있습니다.');
+  // shortcut: teams에는 삭제 표시 열이 없어 행을 지운다. ADV 팀을 activity_group으로 옮기면 스터디처럼 deleted_at을 채운다.
+  execute(db, 'DELETE FROM teams WHERE id = ?', [teamId]);
+}
+
 const bodyKeys = (request: MockRequest) =>
   request.body && typeof request.body === 'object' ? Object.keys(request.body) : [];
 
@@ -396,7 +539,14 @@ function groupAudit(action: RouteAudit['action']): RouteAudit {
       const data = (result as { data?: { id?: number | string } } | undefined)?.data;
       return data?.id ? [String(data.id)] : [];
     },
-    detail: (request) => ({ group: 'STUDY', fields: bodyKeys(request) }),
+    // 삭제하면 행이 없어지므로 그룹 종류를 처리 전에 읽는다. 생성은 그룹이 아직 없어 본문으로 정한다.
+    before: ({ db, params, body }) => {
+      const isAdv = params.groupId
+        ? queryAll(db, 'SELECT 1 FROM teams WHERE id = ?', [params.groupId]).length > 0
+        : readBody(body).group_type === 'ADV_TEAM';
+      return { group: isAdv ? 'ADV' : 'STUDY' };
+    },
+    detail: (request, { before }) => ({ ...before, fields: bodyKeys(request) }),
   };
 }
 
@@ -451,16 +601,16 @@ export const groupRoutes: MockRoute[] = [
     method: 'POST',
     pattern: `${BASE}/seasons/:seasonId/groups`,
     summary:
-      'ATT-26 스터디 생성: 반기 명단 회원 2명 이상, 계획 회차(방학 7·학기 10 이상), 그룹장 필수',
+      'ATT-26 그룹 생성. 스터디는 반기 명단 회원 2명 이상, 계획 회차(방학 7·학기 10 이상), 그룹장 필수. ADV 팀도 같은 경로로 만든다',
     audit: groupAudit('TEAM_CREATE'),
     handler: ({ db, params, body }) => {
       requireGroupWrite(db);
       const seasonId = Number(params.seasonId);
-      assertSeasonWritable(db, seasonId);
       const input = readBody(body);
-      // shortcut: ADV 팀 생성은 아직 /api/v1/adv-teams를 쓴다. ADV 화면을 그룹 API로 옮길 때 ADV_TEAM을 받는다.
-      if (input.group_type !== 'STUDY')
-        throw invalid('지금은 스터디(group_type=STUDY)만 만들 수 있습니다.');
+      if (input.group_type === 'ADV_TEAM')
+        return created(groupDetailOf(db, createAdvTeamGroup(db, seasonId, input)));
+      assertSeasonWritable(db, seasonId);
+      if (input.group_type !== 'STUDY') throw invalid('group_type은 STUDY 또는 ADV_TEAM입니다.');
       const kind = input.study_kind;
       if (kind !== 'MENMEN' && kind !== 'GENERAL')
         throw invalid('study_kind는 MENMEN 또는 GENERAL입니다.');
@@ -586,16 +736,19 @@ export const groupRoutes: MockRoute[] = [
   {
     method: 'DELETE',
     pattern: `${BASE}/groups/:groupId`,
-    summary: 'ATT-28 스터디 그룹 삭제',
+    summary: 'ATT-28 그룹 삭제(스터디, ADV 팀)',
     audit: groupAudit('TEAM_DELETE'),
     handler: ({ db, params, body }) => {
       requireGroupWrite(db);
       const group = groupRowOrThrow(db, params.groupId);
-      const id = studyGroupIdOf(group);
-      if (id === undefined)
-        throw new ApiError(404, 'GROUP_NOT_FOUND', '스터디 그룹을 찾을 수 없습니다.');
       assertSeasonWritable(db, group.semester_cohort);
       assertVersion(group, readBody(body));
+      const id = studyGroupIdOf(group);
+      if (id === undefined) {
+        deleteAdvTeam(db, group.id);
+        cleanupHostAccounts(db, [group.leader_id]);
+        return ok(null);
+      }
       if (hasPendingSubmission(db, id))
         throw conflict('GROUP_HAS_PENDING_SUBMISSIONS', '승인 대기 제출이 있습니다.');
       if (
@@ -738,11 +891,7 @@ export const groupRoutes: MockRoute[] = [
       const enrollmentId = enrollmentIdOf(input);
       const memberId = memberIdOfEnrollment(db, enrollmentId, group.semester_cohort);
       // 기존 그룹장을 해제하기 전에 새 그룹장의 탈퇴·제명을 거부한다(ATT-31).
-      const status = queryAll<{ status: string }>(db, 'SELECT status FROM member WHERE id = ?', [
-        memberId,
-      ])[0]?.status;
-      if (status === 'WITHDRAWN') throw conflict('MEMBER_WITHDRAWN', '탈퇴한 회원입니다.');
-      if (status === 'EXPELLED') throw conflict('MEMBER_EXPELLED', '제명된 회원입니다.');
+      assertLeaderEligible(db, memberId);
       const previous = leaderOf(db, group);
       if (group.leader_id === memberId) {
         return ok({

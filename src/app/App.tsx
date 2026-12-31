@@ -1029,6 +1029,7 @@ export default function App() {
                   currentCohort={advCurrentCohort}
                   cohortLabels={advCohortLabels}
                   tracks={tracks}
+                  canWriteGroups={canWriteGroups}
                   onDataChanged={refreshTeamState}
                 />
               ))}

@@ -4,9 +4,15 @@ import { getTrackLabel, type Track } from '@/entities/track/model/track';
 import { fetchUsers } from '@/entities/user/api/usersApi';
 import { EMPTY_MEMBER_SELECTION } from '@/entities/user/model/lib';
 import type { UserProfile } from '@/entities/user/model/types';
-import { DateTextInput } from '@/shared/ui/DateTextInput';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
-import { EDIT_FIELD_LABEL, FIELD_INPUT, PILL_BTN, PILL_OUTLINE } from '@/shared/ui/systemStyles';
+import { SelectDropdown } from '@/shared/ui/SelectDropdown';
+import {
+  EDIT_FIELD_LABEL,
+  EDIT_SELECT_BUTTON,
+  FIELD_INPUT,
+  PILL_BTN,
+  PILL_OUTLINE,
+} from '@/shared/ui/systemStyles';
 
 import { SelectedStudyMembers } from './SelectedStudyMembers';
 import { StudyMemberPicker } from './StudyMemberPicker';
@@ -23,11 +29,6 @@ interface BaseAttendanceCreateModalProps {
   cohortLabel: string;
   /** 고를 수 있는 부문(반기 API 응답). */
   tracks: readonly Track[];
-  /**
-   * 지금 탭(방학/학기)에 보이는 주차 번호. 서버가 내려준 주차 목록 그대로라서 건너뛴 주차는 들어 있지 않고,
-   * 주차별 날짜 입력도 이 주차들만 나온다.
-   */
-  weekNums: readonly number[];
   /** ADV는 팀 이름과 팀장을 입력한다. */
   withTeamName?: boolean;
   /**
@@ -38,7 +39,6 @@ interface BaseAttendanceCreateModalProps {
     cohort: number,
     track: Track,
     users: UserProfile[],
-    weekDates: Record<number, string>,
     leaderId: number | null,
     teamName: string | null,
   ) => void;
@@ -51,7 +51,6 @@ export function BaseAttendanceCreateModal({
   cohort,
   cohortLabel,
   tracks,
-  weekNums,
   withTeamName = false,
   onCreate,
 }: BaseAttendanceCreateModalProps) {
@@ -60,7 +59,6 @@ export function BaseAttendanceCreateModal({
   const [users, setUsers] = useState<UserProfile[] | null>(null);
   const [hasLoadError, setHasLoadError] = useState(false);
   const [selection, setSelection] = useState(EMPTY_MEMBER_SELECTION);
-  const [weekDates, setWeekDates] = useState<Record<number, string>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -76,6 +74,11 @@ export function BaseAttendanceCreateModal({
       cancelled = true;
     };
   }, []);
+
+  // Dialog는 첫 input에 포커스를 두는데 부문은 버튼이라, 팀 이름 칸이 없으면 직접 옮긴다.
+  useEffect(() => {
+    if (!withTeamName) document.getElementById('adv-team-track')?.focus();
+  }, [withTeamName]);
 
   return (
     <Dialog
@@ -100,7 +103,6 @@ export function BaseAttendanceCreateModal({
                 cohort,
                 track,
                 [...selection.members],
-                Object.fromEntries(Object.entries(weekDates).filter(([, date]) => date)),
                 withTeamName ? selection.leaderId : null,
                 withTeamName ? teamName.trim() : null,
               )
@@ -112,40 +114,36 @@ export function BaseAttendanceCreateModal({
         </>
       }
     >
-      <div className="grid gap-5 text-xs lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] lg:gap-6">
+      <div className="grid gap-5 text-xs lg:grid-cols-2 lg:gap-6">
         <div className="space-y-4">
           {withTeamName && (
-            <label className={`block ${EDIT_FIELD_LABEL}`}>
-              팀 이름 <span className="text-slate-400">*</span>
+            <div>
+              <label htmlFor="adv-team-name" className={`block ${EDIT_FIELD_LABEL}`}>
+                팀 이름 <span className="text-slate-400">*</span>
+              </label>
               <input
+                id="adv-team-name"
                 value={teamName}
                 onChange={(event) => setTeamName(event.target.value)}
                 maxLength={50}
                 aria-required="true"
                 placeholder="팀 이름 입력"
-                className={`${FIELD_INPUT} mt-1.5`}
+                className={FIELD_INPUT}
               />
-            </label>
+            </div>
           )}
           <div>
-            <label htmlFor="adv-team-track" className={`mb-1.5 block ${EDIT_FIELD_LABEL}`}>
+            <label htmlFor="adv-team-track" className={`block ${EDIT_FIELD_LABEL}`}>
               부문 <span className="text-slate-400">*</span>
             </label>
-            <select
+            <SelectDropdown
               id="adv-team-track"
+              ariaLabel="부문"
               value={track ?? ''}
-              onChange={(event) => {
-                const next = tracks.find((item) => item === event.target.value);
-                if (next) setTrack(next);
-              }}
-              className={FIELD_INPUT}
-            >
-              {tracks.map((item) => (
-                <option key={item} value={item}>
-                  {getTrackLabel(item, cohort)}
-                </option>
-              ))}
-            </select>
+              options={tracks.map((item) => ({ value: item, label: getTrackLabel(item, cohort) }))}
+              onChange={(next) => setTrack(tracks.find((item) => item === next))}
+              buttonClassName={EDIT_SELECT_BUTTON}
+            />
           </div>
           {selection.members.length > 0 && (
             <div className="flex h-36 flex-col">
@@ -157,24 +155,6 @@ export function BaseAttendanceCreateModal({
               />
             </div>
           )}
-          <details>
-            <summary className={`cursor-pointer ${EDIT_FIELD_LABEL}`}>주차별 날짜</summary>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              {weekNums.map((weekNum) => (
-                <div key={weekNum}>
-                  <span className="text-xs text-slate-600">{weekNum}주차</span>
-                  <DateTextInput
-                    value={weekDates[weekNum] ?? ''}
-                    onChange={(value) =>
-                      setWeekDates((previous) => ({ ...previous, [weekNum]: value }))
-                    }
-                    ariaLabel={`${weekNum}주차 날짜`}
-                    reserveErrorLine
-                  />
-                </div>
-              ))}
-            </div>
-          </details>
         </div>
         <div className="min-w-0 lg:border-l lg:border-slate-200 lg:pl-6">
           <StudyMemberPicker

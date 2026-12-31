@@ -4,15 +4,15 @@
 -- ── teams ──────────────────────────────────────────────
 -- ADV 프로젝트 팀 (group_type=ADV). 팀장(leader_id)은 반드시 아래 team_members에 있는 그 팀의 팀원이어야 한다.
 INSERT INTO teams (id, group_type, track, team_name, study_name, leader_id, schedule, period, kind, description, created_at) VALUES
-  ('adv_t1', 'ADV', 'ANALYSIS', '분석 1팀', 'LLM Agentic 워크플로우', 46, '매주 화요일 19:00', '방학', 'GENERAL', 'LangGraph 기반 다중 에이전트 협업 시스템 구축', '2026-08-15'),
-  ('adv_t2', 'ADV', 'ANALYSIS', '분석 2팀', '시계열 예측 솔루션', 81, '매주 수요일 19:00', '방학', 'GENERAL', '금융 및 이상탐지 시계열 파운데이션 모델링', '2026-08-15'),
-  ('adv_t3', 'ADV', 'ANALYSIS', '분석 3팀', '금융 FDS 이상거래 탐지 AI', 49, '매주 목요일 19:00', '방학', 'GENERAL', '그래프 신경망 기반 금융 사기 및 이상 거래 실시간 탐지', '2026-08-15'),
-  ('adv_t4', 'ADV', 'VISUALIZATION', '시각화 1팀', '인터랙티브 웹 시각화 대시보드', 78, '매주 수요일 20:00', '방학', 'GENERAL', 'Next.js & D3.js 기반 엔터프라이즈 데이터 시각화', '2026-08-15'),
-  ('adv_t5', 'ADV', 'VISUALIZATION', '시각화 2팀', '지리공간 맵핑 & 인포그래픽', 50, '매주 목요일 20:00', '방학', 'GENERAL', 'Mapbox & Deck.gl 기반 공간 데이터 시각화', '2026-08-15'),
-  ('adv_t6', 'ADV', 'VISUALIZATION', '시각화 3팀', '3D 바이오 메디컬 시각화', 89, '매주 금요일 20:00', '방학', 'GENERAL', 'Three.js 기반 인체 장기 3D 렌더링 및 헬스케어 차트', '2026-08-15'),
-  ('adv_t7', 'ADV', 'ENGINEERING', '엔지 1팀', '실시간 분산 스트리밍 추천: Kafka 기반 초개인화 추천 엔진과 대규모 트래픽 운영 실습', 74, '매주 목요일 19:30', '방학', 'GENERAL', 'Kafka & Redis 기반 초개인화 실시간 추천 엔진', '2026-08-15'),
-  ('adv_t8', 'ADV', 'ENGINEERING', '엔지 2팀', '멀티모달 헬스케어 AI 솔루션', 92, '매주 금요일 19:30', '방학', 'GENERAL', '의료 영상 및 EMR 텍스트 통합 분석 솔루션', '2026-08-15'),
-  ('adv_t9', 'ADV', 'ENGINEERING', '엔지 3팀', '엔터프라이즈 RAG MLOps 파이프라인', 95, '매주 토요일 14:00', '방학', 'GENERAL', 'vLLM 및 Ray 기반 고성능 분산 서빙 인프라 구축', '2026-08-15');
+  ('adv_t1', 'ADV', 'ANALYSIS', '분석 1팀', 'LLM Agentic 워크플로우', 46, '매주 화요일 19:00', '방학', 'GENERAL', 'LangGraph 기반 다중 에이전트 협업 시스템 구축', '2026-07-01'),
+  ('adv_t2', 'ADV', 'ANALYSIS', '분석 2팀', '시계열 예측 솔루션', 81, '매주 수요일 19:00', '방학', 'GENERAL', '금융 및 이상탐지 시계열 파운데이션 모델링', '2026-07-01'),
+  ('adv_t3', 'ADV', 'ANALYSIS', '분석 3팀', '금융 FDS 이상거래 탐지 AI', 49, '매주 목요일 19:00', '방학', 'GENERAL', '그래프 신경망 기반 금융 사기 및 이상 거래 실시간 탐지', '2026-07-01'),
+  ('adv_t4', 'ADV', 'VISUALIZATION', '시각화 1팀', '인터랙티브 웹 시각화 대시보드', 78, '매주 수요일 20:00', '방학', 'GENERAL', 'Next.js & D3.js 기반 엔터프라이즈 데이터 시각화', '2026-07-01'),
+  ('adv_t5', 'ADV', 'VISUALIZATION', '시각화 2팀', '지리공간 맵핑 & 인포그래픽', 50, '매주 목요일 20:00', '방학', 'GENERAL', 'Mapbox & Deck.gl 기반 공간 데이터 시각화', '2026-07-01'),
+  ('adv_t6', 'ADV', 'VISUALIZATION', '시각화 3팀', '3D 바이오 메디컬 시각화', 89, '매주 금요일 20:00', '방학', 'GENERAL', 'Three.js 기반 인체 장기 3D 렌더링 및 헬스케어 차트', '2026-07-01'),
+  ('adv_t7', 'ADV', 'ENGINEERING', '엔지 1팀', '실시간 분산 스트리밍 추천: Kafka 기반 초개인화 추천 엔진과 대규모 트래픽 운영 실습', 74, '매주 목요일 19:30', '방학', 'GENERAL', 'Kafka & Redis 기반 초개인화 실시간 추천 엔진', '2026-07-01'),
+  ('adv_t8', 'ADV', 'ENGINEERING', '엔지 2팀', '멀티모달 헬스케어 AI 솔루션', 92, '매주 금요일 19:30', '방학', 'GENERAL', '의료 영상 및 EMR 텍스트 통합 분석 솔루션', '2026-07-01'),
+  ('adv_t9', 'ADV', 'ENGINEERING', '엔지 3팀', '엔터프라이즈 RAG MLOps 파이프라인', 95, '매주 토요일 14:00', '방학', 'GENERAL', 'vLLM 및 Ray 기반 고성능 분산 서빙 인프라 구축', '2026-07-01');
 
 -- ── team_members ───────────────────────────────────────
 INSERT INTO team_members (id, team_id, user_id, sort_order) VALUES

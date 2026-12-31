@@ -132,9 +132,13 @@ export function readAttendanceOverview(
       (item) => item.memberId === teamMember?.id && item.subType === '' && STATUS[item.status],
     );
     if (record) return { ...BLANK, status: STATUS[record.status], source: 'DIRECT' };
-    // ATT-72와 같게, 마감이 지나도록 제출하지 않은 ADV 주차는 무단결석으로 본다.
+    // ATT-72와 같게, 마감이 지나도록 제출하지 않은 ADV 주차는 무단결석으로 본다. 팀을 만들기 전에 끝난 주차는 미정이다.
     const isMissing =
-      session !== undefined && !session.submitted && !week.is_void && week.end_date < today;
+      session !== undefined &&
+      !session.submitted &&
+      !week.is_void &&
+      week.end_date < today &&
+      week.end_date >= (team?.createdAt ?? '');
     return isMissing
       ? { ...BLANK, status: 'UNEXCUSED_ABSENCE', is_missing_submission: true }
       : BLANK;

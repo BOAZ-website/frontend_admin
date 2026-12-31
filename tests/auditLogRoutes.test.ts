@@ -176,9 +176,12 @@ test('지운 팀은 기록할 때의 이름을 남긴다', async () => {
     db,
     "SELECT team_name AS name FROM teams WHERE id = 'adv_t1'",
   );
-  call('DELETE', '/api/v1/adv-teams/adv_t1');
+  // 출결이 있는 팀은 409라 지우지 못하므로(ATT-28), 출결을 먼저 비운다.
+  execute(db, "DELETE FROM attendance_sessions WHERE team_id = 'adv_t1'");
+  call('DELETE', '/api/v1/admin/attendance/groups/adv_t1', { version: 0 });
   const teamEntry = latest();
   assert.equal(teamEntry.action, 'TEAM_DELETE');
+  assert.equal(rowOf(teamEntry.id).detail?.group, 'ADV');
   assert.deepEqual(rowOf(teamEntry.id).targetIds, ['adv_t1']);
   assert.equal(rowOf(teamEntry.id).detail?.label, name);
 });
