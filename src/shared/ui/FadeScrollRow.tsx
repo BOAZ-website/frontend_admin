@@ -29,8 +29,8 @@ export function FadeScrollRow({ label, className = '', children }: FadeScrollRow
       // 한 줄짜리라 겹쳐 뜨는 스크롤 막대가 글자를 덮는다. 끝의 흐림이 더 있다는 표시를 대신한다.
       data-hide-floating-scrollbar
       style={{ maskImage }}
-      // 서류 평가 탭(.evaluation-page)은 전역 포커스 선(index.css)에서 빠지므로 같은 선을 여기에 둔다.
-      className={`-my-1 min-w-0 scroll-px-10 overflow-x-auto overscroll-x-none py-1 whitespace-nowrap *:shrink-0 focus-visible:shadow-[inset_0_0_0_1px_var(--color-slate-400)] ${className}`}
+      // 서류 평가 탭(.evaluation-page)은 전역 포커스 선(index.css)에서 빠지므로 같은 선을 여기에 둔다(그림자를 지우는 규칙을 이기게 !important).
+      className={`-my-1 min-w-0 scroll-px-10 overflow-x-auto overscroll-x-none py-1 whitespace-nowrap *:shrink-0 focus-visible:shadow-[inset_0_0_0_1px_var(--color-slate-400)]! ${className}`}
     >
       {children}
     </div>
