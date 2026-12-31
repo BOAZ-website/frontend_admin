@@ -295,24 +295,25 @@ function writeSession(
   record: SessionRecord,
 ): void {
   const imageId = resolveImageId(db, teamId, weekId, prevRecord, record);
+  // attendance_sessions, attendance_records는 뷰라 ON CONFLICT를 쓸 수 없다.
+  execute(db, 'INSERT OR IGNORE INTO attendance_sessions (team_id, week_id) VALUES (?, ?)', [
+    teamId,
+    weekId,
+  ]);
   execute(
     db,
-    `INSERT INTO attendance_sessions (team_id, week_id, submitted, submitted_at,
-                                     image_id, pdf_url, pdf_name, pdf_size)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(team_id, week_id) DO UPDATE SET
-       submitted = excluded.submitted, submitted_at = excluded.submitted_at,
-       image_id = excluded.image_id,
-       pdf_url = excluded.pdf_url, pdf_name = excluded.pdf_name, pdf_size = excluded.pdf_size`,
+    `UPDATE attendance_sessions
+        SET submitted = ?, submitted_at = ?, image_id = ?, pdf_url = ?, pdf_name = ?, pdf_size = ?
+      WHERE team_id = ? AND week_id = ?`,
     [
-      teamId,
-      weekId,
       record.submitted ? 1 : 0,
       record.submittedAt,
       imageId,
       record.pdfUrl ? toFilePath(record.pdfUrl) : null,
       record.pdfUrl ? (record.pdfName ?? null) : null,
       record.pdfUrl ? (record.pdfSize ?? null) : null,
+      teamId,
+      weekId,
     ],
   );
 
@@ -321,17 +322,63 @@ function writeSession(
       (row) => row.id,
     ),
   );
-  execute(db, 'DELETE FROM attendance_records WHERE team_id = ? AND week_id = ?', [teamId, weekId]);
+  Object.keys(prevRecord?.statuses ?? {})
+    .filter((memberKey) => !(memberKey in record.statuses))
+    .forEach((memberKey) => {
+      const [memberId, subType = ''] = memberKey.split(':');
+      execute(
+        db,
+        `DELETE FROM attendance_records
+          WHERE team_id = ? AND week_id = ? AND member_id = ? AND sub_type = ?`,
+        [teamId, weekId, memberId, subType],
+      );
+    });
   Object.entries(record.statuses).forEach(([memberKey, status]) => {
     const [memberId, subType = ''] = memberKey.split(':');
     if (!validMemberIds.has(memberId)) return; // 명단에서 빠진 멤버의 기록은 저장하지 않는다.
+    const memo = record.memos?.[memberKey] ?? null;
+    // 새로 넣은 트랙원의 미정 칸이 출석부에 이미 있는 기록을 지우지 않게 한다.
+    if (status === 'unmarked' && memo === null && !(memberKey in (prevRecord?.statuses ?? {}))) {
+      execute(
+        db,
+        `INSERT OR IGNORE INTO attendance_records (team_id, week_id, member_id, sub_type, status)
+         VALUES (?, ?, ?, ?, 'unmarked')`,
+        [teamId, weekId, memberId, subType],
+      );
+      return;
+    }
+    saveAttendanceRecord(db, { teamId, weekId, memberId, subType, status, memo });
+  });
+}
+
+interface AttendanceRecordWrite {
+  teamId: string;
+  weekId: string;
+  memberId: string;
+  subType: string;
+  status: SessionRecord['statuses'][string];
+  /** undefined면 기존 비고를 유지한다. */
+  memo: string | null | undefined;
+}
+
+/** 출결 한 칸을 저장한다. 있으면 고치고 없으면 만든다. */
+export function saveAttendanceRecord(db: Database, write: AttendanceRecordWrite): void {
+  const key = [write.teamId, write.weekId, write.memberId, write.subType];
+  const where = 'WHERE team_id = ? AND week_id = ? AND member_id = ? AND sub_type = ?';
+  if (queryAll(db, `SELECT 1 FROM attendance_records ${where}`, key).length === 0) {
     execute(
       db,
       `INSERT INTO attendance_records (team_id, week_id, member_id, sub_type, status, memo)
        VALUES (?, ?, ?, ?, ?, ?)`,
-      [teamId, weekId, memberId, subType, status, record.memos?.[memberKey] ?? null],
+      [...key, write.status, write.memo ?? null],
     );
-  });
+    return;
+  }
+  execute(
+    db,
+    `UPDATE attendance_records SET status = ?, memo = CASE WHEN ? THEN ? ELSE memo END ${where}`,
+    [write.status, write.memo === undefined ? 0 : 1, write.memo ?? null, ...key],
+  );
 }
 
 /** 사진이 그대로면 기존 images 행을 유지하고, 새 사진이면 새 행을 만든다. 사진이 없으면 NULL. */

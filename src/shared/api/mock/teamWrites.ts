@@ -114,12 +114,12 @@ export function saveTeamWithAttendance(db: Database, write: NewTeamWrite): void 
     ...state.members,
     [write.team.id]: [...(state.members[write.team.id] ?? []), ...write.members],
   });
-  persistAttendance(db, state.attendance, { ...state.attendance, ...write.attendance });
-
+  // BASE 출석부가 들어갈 공통 주차를 주차 날짜로 정하므로 출결보다 먼저 저장한다.
   if (write.weekDates && Object.keys(write.weekDates).length > 0) {
     const all = loadWeekDates(db);
     persistWeekDates(db, all, { ...all, [cohort]: { ...(all[cohort] ?? {}), ...write.weekDates } });
   }
+  persistAttendance(db, state.attendance, { ...state.attendance, ...write.attendance });
 }
 
 /**

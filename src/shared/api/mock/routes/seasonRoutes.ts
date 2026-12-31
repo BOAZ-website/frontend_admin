@@ -436,7 +436,7 @@ function checkAdvEntryNo(db: Database, seasonId: number): void {
   }
 }
 
-function seasonOfWeek(db: Database, weekId: number): { week: WeekRow; season: SeasonRow } {
+export function seasonOfWeek(db: Database, weekId: number): { week: WeekRow; season: SeasonRow } {
   const seasonId = queryAll<{ activity_season_id: number }>(
     db,
     'SELECT activity_season_id FROM season_week WHERE id = ?',

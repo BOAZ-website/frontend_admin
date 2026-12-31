@@ -1,4 +1,4 @@
--- 임시 DB 스키마: 백엔드 출결 ERD의 회차, 세션, 출결 기록, 제출. 지금은 스터디 출결과 점수 집계가 쓴다.
+-- 임시 DB 스키마: 백엔드 출결 ERD의 회차, 세션, 출결 기록, 제출. 스터디와 BASE 출결, 점수 집계가 쓴다.
 -- 기록자, 제출자가 운영진 계정(admin)을 가리켜 admin-schema.sql 다음에 읽는다.
 
 CREATE TABLE study_round (
@@ -140,3 +140,27 @@ CREATE TABLE submission_evidence (
 );
 CREATE UNIQUE INDEX idx_submission_evidence_current ON submission_evidence(submission_id, evidence_type)
   WHERE replaced_at IS NULL;
+
+-- 옛 BASE 출결 경로용 연결(attendance-schema.sql). attendance_session 표가 있어야 해서 여기에 둔다. 그 절과 함께 지운다.
+-- 새 경로로 만든 출석부의 옛 주차: 주차 날짜가 든 번호, 없으면 공통 주차 번호. 이미 쓰는 번호면 비워 둔다.
+CREATE TRIGGER trg_base_session_label AFTER INSERT ON attendance_session
+WHEN NEW.activity_type = 'BASE'
+ AND NOT EXISTS (SELECT 1 FROM base_session_legacy WHERE season_week_id = NEW.week_id AND track = NEW.track)
+BEGIN
+  INSERT INTO base_session_legacy (activity_season_id, track, week_id, season_week_id)
+  SELECT NEW.activity_season_id, NEW.track, w.id, sw.id
+    FROM season_week sw
+    JOIN weeks w
+    LEFT JOIN cohort_week_dates d ON d.cohort = sw.activity_season_id AND d.week_num = w.week_num
+                                 AND d.date BETWEEN sw.start_date AND sw.end_date
+   WHERE sw.id = NEW.week_id AND (d.date IS NOT NULL OR w.week_num = sw.week_no)
+     AND NOT EXISTS (SELECT 1 FROM base_session_legacy l WHERE l.activity_season_id = NEW.activity_season_id
+                        AND l.track = NEW.track AND l.week_id = w.id)
+   ORDER BY d.date IS NULL, w.week_num
+   LIMIT 1;
+END;
+CREATE TRIGGER trg_base_session_unlabel AFTER DELETE ON attendance_session
+WHEN OLD.activity_type = 'BASE'
+BEGIN
+  DELETE FROM base_session_legacy WHERE season_week_id = OLD.week_id AND track = OLD.track;
+END;
