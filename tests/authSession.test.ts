@@ -3,7 +3,9 @@ import test from 'node:test';
 
 import initSqlJs from 'sql.js';
 
+import type { MyAccount } from '../src/entities/admin-account/model/types';
 import { AUDIT_CATEGORIES } from '../src/entities/audit-log/model/types';
+import { serverSession } from '../src/entities/auth/model/serverSession';
 import { ApiError } from '../src/shared/api/apiError';
 import { recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
@@ -61,8 +63,11 @@ async function setup() {
   const router = createRouter([...MOCK_ROUTES, ECHO_ROUTE], { aroundWrite: recordWrite });
   const call = <T>(method: Method, path: string, body?: unknown) =>
     router.dispatch(db, method, path, body) as T;
-  const login = (username: string, password: string) =>
-    call<AuthSession>('POST', '/api/v1/auth/login', { username, password });
+  // 화면의 login()처럼 로그인한 뒤 세션 전환 응답으로 세션을 읽는다.
+  const login = (username: string, password: string) => {
+    call('POST', '/api/v1/auth/admin/login', { username, password });
+    return call<AuthSession>('PUT', '/api/v1/mock/admin-session', { username });
+  };
   const logCount = () => queryAll<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM audit_log')[0].n;
   const latestRow = () =>
     queryAll<AuditRow>(
@@ -105,6 +110,18 @@ test('로그인: 운영진 아이디·비밀번호가 맞으면 운영진 세션
   assert.equal(master.name, '남민서');
   assert.equal(master.teamName, '서비스운영팀');
   assert.equal(master.accountId, 1);
+});
+
+test('로그인 응답의 토큰은 화면의 serverSession이 읽고, 세션 없는 로그아웃은 401', async () => {
+  const { call } = await setup();
+  const { data } = call<{ data: { access_token: string } }>('POST', '/api/v1/auth/admin/login', {
+    username: PLANNER.username,
+    password: PLANNER.password,
+  });
+  const me = call<{ data: MyAccount }>('GET', '/api/v1/admin/accounts/me').data;
+  assert.equal(serverSession(data.access_token, me).accountId, PLANNER.id);
+  assert.deepEqual(call('POST', '/api/v1/auth/admin/logout'), { status: 200, data: null });
+  expectApiError(() => call('POST', '/api/v1/auth/admin/logout'), 401, 'TOKEN_NOT_FOUND');
 });
 
 test('로그인: 비밀번호가 틀리거나 없는 아이디면 401 INVALID_CREDENTIALS', async () => {
@@ -265,7 +282,7 @@ test('세션: HOST 세션은 /admin/accounts/me로 본인 계정을 보고, 운�
 test('로그아웃하면 세션이 지워져 요청자가 없고(운영진 API 401), admin-session {username}으로 세션을 되살린다', async () => {
   const { call, login, latestRow, write } = await setup();
   login(PLANNER.username, PLANNER.password);
-  call('POST', '/api/v1/auth/logout');
+  call('POST', '/api/v1/auth/admin/logout');
 
   // 1번 계정으로 보지 않는다. 운영진 계정 API는 401이고, 세션 없이 한 쓰기는 수행자가 비어 기록된다.
   expectApiError(() => call('GET', '/api/v1/admin/accounts/me'), 401, 'TOKEN_NOT_FOUND');
@@ -291,7 +308,7 @@ test('로그인·로그아웃 요청은 감사 기록을 남기지 않는다', a
   login(PLANNER.username, PLANNER.password);
   login(HOST_C.username, HOST_C.password);
   expectApiError(() => login(PLANNER.username, 'wrong-password'), 401);
-  call('POST', '/api/v1/auth/logout');
+  call('POST', '/api/v1/auth/admin/logout');
 
   assert.equal(logCount(), before);
 });
@@ -312,7 +329,7 @@ test('감사 기록 어디에도 비밀번호가 남지 않는다(로그인·계
   login(PLANNER.username, PLANNER.password);
   expectApiError(() => login(PLANNER.username, 'wrong-pass-1'), 401);
   login(HOST_C.username, HOST_C.password);
-  call('POST', '/api/v1/auth/logout');
+  call('POST', '/api/v1/auth/admin/logout');
   // 로그아웃 뒤에는 운영진 계정 API가 401이므로, 계정 작업은 서비스운영팀장으로 다시 로그인해서 한다.
   login('boaz_master', 'Boaz!2026');
   call('POST', '/api/v1/admin/accounts', {

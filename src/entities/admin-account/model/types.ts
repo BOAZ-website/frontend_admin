@@ -22,8 +22,8 @@ export type AccountRole = AdminRole | 'HOST';
 
 /**
  * 운영진 팀(자리) 목록. 백엔드 Admin.TeamName enum과 같고(그룹리더 제외), 서버는 이 밖의 이름을 400으로 거절한다.
- * 백엔드에 팀이 더해지면 여기에도 더한다. 이름으로 정한 기본 권한 세트가 없는 팀은
- * 기타 운영진(TEAM 폴백) 권한을 받으므로 권한 표는 고치지 않는다.
+ * 백엔드에 팀이 더해지면 여기에도 더한다. 새 팀은 permissions.ts의 BASE_SET_RULES에
+ * 더하기 전까지 기본 권한이 없다.
  * 가나다순으로 둔다. 화면 순서는 teams.ts의 compareTeamNames(백엔드 enum 순서)를 따른다.
  * 고를 수 있는 팀 목록은 권한 카탈로그 API(GET /api/v1/admin/permissions)가 이 목록 그대로 준다.
  * 차기대표진은 팀이 아니라 대표진 안의 자리지만, 권한 세트가 달라 따로 둔다.

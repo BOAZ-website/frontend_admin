@@ -1338,7 +1338,7 @@ export default function App() {
                 </form>
               </div>
             )}
-            {/* 로그아웃(POST /api/v1/auth/logout, 백엔드는 /api/v1/auth/admin/logout). 화면 위 로그아웃과 같다. */}
+            {/* 로그아웃(POST /api/v1/auth/admin/logout). 화면 위 로그아웃과 같다. */}
             <button
               type="button"
               onClick={() => void handleLogout()}

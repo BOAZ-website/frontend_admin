@@ -29,7 +29,7 @@ interface LoginFormProps {
 
 /**
  * 아이디·비밀번호 입력과 로그인 버튼. 로그인 화면(LoginScreen)에서 쓴다.
- * 아이디·비밀번호를 로그인 API(POST /api/v1/auth/login)로 보내고, 성공하면 세션을 넘긴다.
+ * 아이디·비밀번호를 로그인 API(POST /api/v1/auth/admin/login)로 보내고, 성공하면 세션을 넘긴다.
  * 운영진 계정과 HOST 계정 판정은 서버가 한다. 아이디·비밀번호가 틀리면 사유를 창 안에, 그 밖의 실패는 알림창으로 보인다.
  */
 export function LoginForm({ onLoginSuccess }: LoginFormProps) {

@@ -83,7 +83,7 @@ export const weekRowsOf = (db: Database, seasonId: number): WeekRow[] =>
     [seasonId],
   );
 
-const weekOfDate = (weeks: readonly WeekRow[], date: string | null) =>
+export const weekOfDate = (weeks: readonly WeekRow[], date: string | null): WeekRow | undefined =>
   weeks.find((week) => date !== null && week.start_date <= date && date <= week.end_date);
 
 /** 활동별 1주차가 든 공통 주차. 시작일이 반기 밖인 옛 데이터는 첫 주차로 둔다. */

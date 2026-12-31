@@ -243,7 +243,7 @@ test('HOST 계정이 한 기록도 수행자 선택지에 나오고 actorUserId�
   const { call } = await setupEcho();
   // 시드의 HOST 계정(host_c, admin 101번, 계정 주인 45). 운영진 계정은 없다.
   const hostUserId = 45;
-  call('POST', '/api/v1/auth/login', { username: 'host_c', password: 'boaz2026!c' });
+  call('POST', '/api/v1/auth/admin/login', { username: 'host_c', password: 'boaz2026!c' });
   call('PATCH', '/api/v1/test/echo', { major: '통계학과' });
   call('PUT', '/api/v1/mock/admin-session', { accountId: 1 });
 

@@ -436,8 +436,8 @@ export const AUDIT_RULES: readonly AuditRule[] = [
  * 로그인 요청에는 비밀번호가 들어 있어 본문도 남기지 않는다.
  */
 export const IGNORED_WRITES: readonly { method: HttpMethod; pattern: string }[] = [
-  { method: 'POST', pattern: '/api/v1/auth/login' },
-  { method: 'POST', pattern: '/api/v1/auth/logout' },
+  { method: 'POST', pattern: '/api/v1/auth/admin/login' },
+  { method: 'POST', pattern: '/api/v1/auth/admin/logout' },
   { method: 'PUT', pattern: '/api/v1/mock/admin-session' },
 ];
 

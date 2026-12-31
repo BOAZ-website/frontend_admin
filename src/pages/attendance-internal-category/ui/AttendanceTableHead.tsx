@@ -41,17 +41,6 @@ export function AttendanceTableHead({
       <tr className={isTall ? SUMMARY_HEAD_ROW : HEAD_ROW}>
         {columns.map((column) => {
           const title = <div className="h-5 flex items-center justify-center">{column.label}</div>;
-          // 관리 열은 버튼 하나만 들어 너비를 바꾸지 않는다.
-          if (column.kind === 'manage')
-            return (
-              <th
-                key={column.id}
-                style={{ width: column.width }}
-                className={`${NARROW_HEAD_CELL} w-10`}
-              >
-                {title}
-              </th>
-            );
           const isWeek = isWeekColumn(column);
           return (
             <th

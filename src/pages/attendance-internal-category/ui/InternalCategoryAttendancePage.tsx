@@ -32,7 +32,6 @@ import {
 import { toLoadFailure } from '@/shared/lib/formatApiError';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { InlineLoadFailure } from '@/shared/ui/status/InlineLoadFailure';
-import { TrashIcon } from '@/shared/ui/TrashIcon';
 
 import { sessionKey } from '@/entities/attendance/model/lib';
 import type { AttendanceState } from '@/entities/attendance/model/types';
@@ -119,7 +118,6 @@ import {
   PILL_OUTLINE,
 } from '@/shared/ui/systemStyles';
 import { StepperInput } from '@/shared/ui/field/StepperInput';
-import { SelectDropdown } from '@/shared/ui/SelectDropdown';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { useToast } from '@/shared/ui/useToast';
@@ -492,8 +490,6 @@ interface InternalCategoryAttendancePageProps {
   onCreateBaseAttendance?: (input: CreateBaseAttendanceInput) => Promise<CreateTeamResult>;
   /** BASE·ADV 주차 제출이 서버에서 성공하면 그 팀·주차를 DB에 제출 완료로 저장한다. */
   onSubmitWeek?: (teamId: string, weekNum: number, submittedAt: string) => void;
-  /** 스터디 명단에서 팀원을 빼면 DB의 팀 소속과 그 팀원의 출결 기록도 함께 지운다. */
-  onRemoveStudyMember?: (teamId: string, memberId: string) => void;
   /** 팀 삭제(팀 카드의 휴지통 아이콘). 성공하면 true. */
   onDeleteTeam?: (teamId: string) => Promise<boolean>;
   onSaveAdvSettings?: (
@@ -530,7 +526,6 @@ export function InternalCategoryAttendancePage({
   tracks,
   onCreateStudy,
   onStudyAttendanceChange,
-  onRemoveStudyMember,
   onDeleteTeam,
   onSaveAdvSettings,
   canWriteGroups = true,
@@ -787,9 +782,7 @@ export function InternalCategoryAttendancePage({
   const studyRoundLabel = roundColumns.find((column) => column.weekNum === selectedWeek)?.label;
   const setSelectedWeek = (week: number) => {
     rememberWeekInHistory(termPeriod, week);
-    if (week !== 0) {
-      setIsTableEditMode(false);
-    }
+    setIsTableEditMode(false);
     if (termPeriod === 'VACATION') {
       setSelectedWeekVacation(week);
     } else {
@@ -868,9 +861,12 @@ export function InternalCategoryAttendancePage({
   // Controls in Peek
   const [attendeeSearch] = useState('');
   const [attendStatusFilter] = useState<'ALL' | AttendStatus>('ALL');
-  const [isTableEditMode, setIsTableEditMode] = useState(false);
-  // 단일 팀 표의 관리(삭제) 열. 수정 모드가 아니어도 자리를 잡아 둔다(ADV는 삭제가 없다).
-  const showsManageColumn = category !== 'ADV' && !isArchivedView;
+  /** 표 수정 모드를 켠 화면(기수, 기간, 주차). 주차 탭 말고 기간 전환이나 뒤로 가기로 옮겨도 다른 주차까지 열리지 않는다. */
+  const [tableEditKey, setTableEditKey] = useState<string | null>(null);
+  const currentTableEditKey = `${viewCohort}|${termPeriod}|${selectedWeek}`;
+  const isTableEditMode = tableEditKey === currentTableEditKey;
+  const setIsTableEditMode = (isEditing: boolean) =>
+    setTableEditKey(isEditing ? currentTableEditKey : null);
   /** 사유를 받는 중인 스터디 상태 변경. */
   const [pendingStudyChange, setPendingStudyChange] = useState<{
     rowId: string;
@@ -1671,7 +1667,7 @@ export function InternalCategoryAttendancePage({
   }, [currentTermWeeks, selectedWeek]);
 
   // 진행된(종료·진행 중) 주차만 직접 출결 선택 가능.
-  // BASE는 진행 중(OPEN)인 주차만 고를 수 있고, 지난(CLOSED) 주차는 선택된 상태값으로 확정돼 보이기만 한다.
+  // BASE의 지난(CLOSED) 주차는 값만 보이고, 명단 제목 줄의 수정 버튼을 눌러야 고칠 수 있다.
   const isWeekDirectEditable = useCallback(
     (weekNum: number) => {
       // ADV: 진행 중인 주차가 3주차까지일 때만 이 화면에서 직접 고른다. 지난 주차는 결과만 보이고,
@@ -1713,7 +1709,7 @@ export function InternalCategoryAttendancePage({
     Boolean(attendance?.[sessionKey(`w${weekNum}`, 'study', teamId)]?.submitted);
 
   // BASE 단일 팀 표: 지난(CLOSED) 주차가 아니면(진행 중·아직 오지 않은 주차 모두) 이 탭에서 버튼으로 상태·비고를 입력한다.
-  // 지난 주차는 선택된 값이 확정돼 보이기만 한다.
+  // 지난 주차는 값만 보이고, 수정 버튼(weekEditButton)을 누르면 상태를 고친다.
   // weekNum이 없으면 지금 선택한 주차를 본다.
   // ADV: 3주차까지 진행 중인 주차만 이 탭에서 입력하고, 제출하면 수정 모드가 아닌 동안 잠긴다.
   const isBaseWeekSelectable = (weekNum?: number, teamId?: string) => {
@@ -1776,8 +1772,6 @@ export function InternalCategoryAttendancePage({
   const rosterTableColumns = weekRosterColumns({
     isAdv: category === 'ADV',
     statusButtonCount,
-    hasManage: showsManageColumn,
-    isEditing: isTableEditMode,
   });
   /** 지금 보이는 표의 열. */
   const tableColumns: readonly TableColumn<string>[] =
@@ -1798,8 +1792,9 @@ export function InternalCategoryAttendancePage({
   } = useFillColumnResize({
     layoutKey: tableLayoutKey,
     defaults: Object.fromEntries(tableColumns.map(({ id, width }) => [id, width])),
-    // 남는 폭은 마지막 내용 열이 받는다(관리 열은 빼고).
-    fillKey: tableColumns.filter((column) => column.kind !== 'manage').at(-1)?.id ?? '',
+    // 남는 폭은 비고 열이, 없으면 마지막 열이 받는다.
+    fillKey:
+      (tableColumns.find((column) => column.kind === 'memo') ?? tableColumns.at(-1))?.id ?? '',
     fillsFromStart: category === 'STUDY' || isMatrixMode,
     minWidths: minColWidths,
     // 탭마다 화면이 따로 떠 있어 key를 나눈다. 한 탭 안의 표는 layoutKey로 갈린다.
@@ -1821,7 +1816,7 @@ export function InternalCategoryAttendancePage({
     );
     if (category === 'STUDY' || hasResized) return sum;
     if (isMatrixMode) return Math.max(sum, 850);
-    // 직접 고르는 주차는 제출해 잠겨도 고칠 때 폭을 잡는다. ADV의 지난 주차와 4주차부터는 수정을 누르면 넓어진다.
+    // 직접 고르는 주차는 제출해 잠겨도 고칠 때 폭을 잡는다. 지난 주차와 ADV의 4주차부터는 수정을 누르면 넓어진다.
     const isWeekEditable =
       category === 'SESSION'
         ? weekStatusOf(weeks, selectedWeek) !== 'CLOSED'
@@ -2328,15 +2323,6 @@ export function InternalCategoryAttendancePage({
     reportStudyChange(attendeeId, targetWeek, { memo });
   }
 
-  function handleDeleteAttendee(memberId: string) {
-    const name = attendees.find((a) => a.id === memberId)?.name ?? '이 부원';
-    if (!window.confirm(`${name}님을 이 스터디 명단에서 제외할까요?`)) {
-      return;
-    }
-    const teamId = attendees.find((a) => a.id === memberId)?.teamId;
-    if (teamId) onRemoveStudyMember?.(teamId, memberId);
-  }
-
   const { defaultModalCols, previewRows, defaultExportFilename } = useMemo(() => {
     const periodLabel = termPeriod === 'VACATION' ? '방학' : '학기';
 
@@ -2750,17 +2736,17 @@ export function InternalCategoryAttendancePage({
     );
   };
 
-  /** 표 수정 버튼(연필). 스터디는 개별 회차에서, BASE와 ADV는 전체 주차에서 보인다. */
-  const tableEditButton = !isAllSelected &&
+  /** 스터디 개별 회차의 표 수정 버튼(연필). BASE와 ADV는 개별 주차의 weekEditButton으로만 고친다. */
+  const studyEditButton = category === 'STUDY' &&
+    !isAllSelected &&
     !isArchivedView &&
-    (category === 'STUDY'
-      ? selectedWeek !== 0 && canWriteStudy
-      : selectedWeek === 0 && (category === 'SESSION' || category === 'ADV')) && (
+    selectedWeek !== 0 &&
+    canWriteStudy && (
       // 칸을 고를 때마다 바로 저장하므로, 끝내는 이름은 저장을 뜻하지 않게 둔다.
       <EditToggleButton
         isEditing={isTableEditMode}
         doneLabel="수정 종료"
-        onClick={() => setIsTableEditMode((prev) => !prev)}
+        onClick={() => setIsTableEditMode(!isTableEditMode)}
       />
     );
   /** 검토 대기 제출은 사진과 표의 제출 값을 보고 이 화면에서 바로 승인한다(ATT-46). */
@@ -2816,6 +2802,19 @@ export function InternalCategoryAttendancePage({
           ? '방학 전체 (1~8주차)'
           : '학기 전체 (9~16주차)';
 
+  /** 병행 여부 칸. 전체 주차 표와 BASE 개별 주차 표가 함께 쓴다. */
+  const concurrentCell = (isConcurrent: boolean) => (
+    <td className={`${BODY_CELL} font-sans ${COUNT_BG.concurrent}`}>
+      <div className="flex h-5 items-center justify-center">
+        <span
+          className={`text-sm font-semibold ${isConcurrent ? 'text-indigo-700' : 'text-slate-500'}`}
+        >
+          {isConcurrent ? '병행' : '비병행'}
+        </span>
+      </div>
+    </td>
+  );
+
   // 본문 칸. 열 종류마다 하나씩 두어, 열을 더하고 칸을 빠뜨리면 타입 검사에서 걸린다.
   type MatrixRow = (typeof filteredMatrixRows)[number];
   const matrixCells: Record<MatrixColumnKind, (row: MatrixRow, index: number) => ReactNode> = {
@@ -2869,19 +2868,7 @@ export function InternalCategoryAttendancePage({
         </div>
       </td>
     ),
-    concurrent: (row) => (
-      <td className={`${BODY_CELL} font-sans ${COUNT_BG.concurrent}`}>
-        <div className="flex h-5 items-center justify-center">
-          <span
-            className={`text-sm font-semibold ${
-              row.isConcurrent ? 'text-indigo-700' : 'text-slate-500'
-            }`}
-          >
-            {row.isConcurrent ? '병행' : '비병행'}
-          </span>
-        </div>
-      </td>
-    ),
+    concurrent: (row) => concurrentCell(row.isConcurrent),
     total: (row) => (
       <td className={`${NUMBER_CELL} ${TOTAL_BG}`}>
         <div className="h-5 flex items-center justify-center">
@@ -2898,35 +2885,16 @@ export function InternalCategoryAttendancePage({
     const hasDate = Boolean(rawDate && rawDate !== '-');
 
     return (
-      <td
-        className={`${STATUS_CELL} transition-colors ${isTableEditMode ? 'bg-slate-100/50' : ''}`}
-      >
+      <td className={STATUS_CELL}>
         <div className="h-8 flex items-center justify-center w-full">
-          {isTableEditMode ? (
-            // 행사 출결의 기수 드롭다운과 같은 모양의 선택 드롭다운
-            <div className="w-[76px]">
-              <SelectDropdown
-                ariaLabel={`${row.name} ${week.label} 출결`}
-                value={st}
-                options={editStatusOptions}
-                onChange={(next) => {
-                  if (confirmStatusEdit(`${row.name} ${week.label}`, st, next)) {
-                    handleStatusChange(row.id, next, week.weekNum);
-                  }
-                }}
-                buttonClassName="h-[30px] w-full text-left"
-              />
-            </div>
-          ) : (
-            <div className="relative w-[66px] h-[30px] flex items-center justify-center">
-              <span
-                title={`${row.name} - ${week.label}${hasDate ? ` (${rawDate})` : ''}: ${statusLabel}${cell?.memo ? `\n비고: ${cell.memo}` : ''}`}
-                className={`text-sm whitespace-nowrap select-none ${ATTEND_STATUS_TEXT[st] || ATTEND_STATUS_TEXT.unmarked}`}
-              >
-                {statusLabel}
-              </span>
-            </div>
-          )}
+          <div className="relative w-[66px] h-[30px] flex items-center justify-center">
+            <span
+              title={`${row.name} - ${week.label}${hasDate ? ` (${rawDate})` : ''}: ${statusLabel}${cell?.memo ? `\n비고: ${cell.memo}` : ''}`}
+              className={`text-sm whitespace-nowrap select-none ${ATTEND_STATUS_TEXT[st] || ATTEND_STATUS_TEXT.unmarked}`}
+            >
+              {statusLabel}
+            </span>
+          </div>
         </div>
       </td>
     );
@@ -3155,19 +3123,7 @@ export function InternalCategoryAttendancePage({
           </div>
         </td>
       ),
-    manage: (att) => (
-      <td className="px-2 py-1.5 text-center">
-        {isTableEditMode && (
-          <button
-            onClick={() => handleDeleteAttendee(att.id)}
-            className="p-1 text-slate-400 hover:text-slate-800 rounded hover:bg-slate-100 transition-colors cursor-pointer"
-            title="명단에서 삭제"
-          >
-            <TrashIcon size={12} />
-          </button>
-        )}
-      </td>
-    ),
+    concurrent: (att) => concurrentCell(concurrentMemberIds.has(att.originalId ?? att.id)),
   };
   /** 이 주차 출결 전체 수정 버튼. 표가 가로로 넘쳐도 늘 보이게 명단 제목 줄 오른쪽 끝에 둔다. */
   const weekEditButton =
@@ -3180,7 +3136,10 @@ export function InternalCategoryAttendancePage({
       const isSubmitted = isWeekSubmittedInDb(selectedTeam.id, selectedWeek);
       const usesSubmissionEdit = isSubmittableWeek(selectedWeek) && isSubmitted;
 
-      if (category !== 'ADV' && !usesSubmissionEdit) {
+      // BASE의 진행 중 주차는 제출하기 전에 바로 입력하므로 수정 버튼이 없다. 지난 주차는 ADV처럼 이 버튼으로 정정한다.
+      const isPastBaseWeek =
+        category === 'SESSION' && weekStatusOf(weeks, selectedWeek) === 'CLOSED';
+      if (category !== 'ADV' && !usesSubmissionEdit && !isPastBaseWeek) {
         return null;
       }
 
@@ -3631,9 +3590,9 @@ export function InternalCategoryAttendancePage({
                 </button>
               </div>
             </div>
-            {category === 'STUDY' && (studyApproveButton || tableEditButton) && (
+            {category === 'STUDY' && (studyApproveButton || studyEditButton) && (
               <div className="flex items-center justify-end gap-2">
-                {tableEditButton}
+                {studyEditButton}
                 {studyApproveButton}
               </div>
             )}
@@ -3804,8 +3763,6 @@ export function InternalCategoryAttendancePage({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {tableEditButton}
-
                     {/* 주차 제출 버튼: BASE는 진행 중인 주차, ADV는 3주차까지(지난 주차는 제출 완료 표시)의 팀별 화면 */}
                     {!isAllSelected &&
                       showsSubmitControl(selectedWeek) &&

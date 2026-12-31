@@ -4,6 +4,7 @@ import test from 'node:test';
 import initSqlJs from 'sql.js';
 import type { Database } from 'sql.js';
 
+import { readTokenClaims } from '../src/shared/api/tokenClaims';
 import type { GroupLeaderAccount } from '../src/entities/host-account/model/types';
 import { ApiError } from '../src/shared/api/apiError';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
@@ -294,11 +295,11 @@ test('비밀번호 초기화: 운영지원팀은 HOST 계정만 초기화하고,
   const { call } = await setup();
 
   call('PATCH', '/api/v1/admin/accounts/101/password', { new_password: 'Reset!2027' });
-  const session = call<{ accountId: number }>('POST', '/api/v1/auth/login', {
+  const { data } = call<{ data: { access_token: string } }>('POST', '/api/v1/auth/admin/login', {
     username: 'host_c',
     password: 'Reset!2027',
   });
-  assert.equal(session.accountId, 101);
+  assert.equal(readTokenClaims(data.access_token)?.sub, '101');
 
   call('PUT', '/api/v1/mock/admin-session', { accountId: OPS_ID });
   expectApiError(
