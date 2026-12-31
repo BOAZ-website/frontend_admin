@@ -485,7 +485,7 @@ interface InternalCategoryAttendancePageProps {
   semesterByCohort?: Readonly<Record<number, SemesterDto>>;
   /** ADV 팀 개설: 그 기수·부문의 다음 번호 팀과 팀원, 주차별 미정 출결을 만든다. */
   onCreateAdvTeam?: (input: CreateAdvTeamInput) => Promise<CreateTeamResult>;
-  /** BASE·ADV 주차 제출이 서버에서 성공하면 그 팀·주차를 DB에 제출 완료로 저장한다. */
+  /** ADV 주차 제출이 서버에서 성공하면 그 팀·주차를 DB에 제출 완료로 저장한다. */
   onSubmitWeek?: (teamId: string, weekNum: number, submittedAt: string) => void;
   /** 팀 삭제(팀 카드의 휴지통 아이콘). 성공하면 true. */
   onDeleteTeam?: (teamId: string) => Promise<boolean>;
@@ -554,7 +554,7 @@ export function InternalCategoryAttendancePage({
   }, [category, chosenCohort]);
   const isArchivedView = isPastCohort(viewCohort, currentCohort);
 
-  // BASE 주차 출결 제출: 제출 여부는 DB의 출결 세션(submitted)에 저장되고, 제출한 주차는 수정 모드가 아니면 고를 수 없다.
+  // ADV 주차 출결 제출: 제출 여부는 DB의 출결 세션(submitted)에 저장되고, 제출한 주차는 수정 모드가 아니면 고를 수 없다.
   const [isSubmittingWeek, setIsSubmittingWeek] = useState(false);
   // 제출한 주차를 다시 고칠 때 켜지는 수정 모드(명단 제목 줄의 수정 버튼). 수정 완료 시 다시 제출한다.
   const [editingWeekKey, setEditingWeekKey] = useState<string | null>(null);
@@ -973,7 +973,7 @@ export function InternalCategoryAttendancePage({
   const handleSubmitWeek = async () => {
     if (isSubmittingWeek || !showsSubmitControl(selectedWeek) || isAllSelected) return;
     const submission = buildWeekSubmission(
-      category === 'ADV' ? 'ADV' : 'BASE',
+      'ADV',
       viewCohort,
       selectedWeek,
       selectedTeam.id,
@@ -1658,21 +1658,19 @@ export function InternalCategoryAttendancePage({
     [category, isArchivedView, usesOneToEightWeeks, weeks],
   );
 
-  /** 이 화면에서 제출·수정할 수 있는 주차인가: BASE는 진행 중인 주차, ADV는 진행 중이면서 3주차까지. */
+  /** 이 화면에서 제출·수정할 수 있는 주차인가: ADV만 진행 중이면서 3주차까지. BASE는 칸마다 저장하고 제출 단계가 없다. */
   const isSubmittableWeek = (weekNum: number) => {
     if (isArchivedView || weekNum === 0 || weekStatusOf(weeks, weekNum) !== 'OPEN') return false;
-    if (category === 'SESSION') return true;
     return category === 'ADV' && weekNum <= ADV_DIRECT_SELECT_LAST_WEEK;
   };
 
   /**
-   * 제출 버튼(제출했으면 "제출 완료")이 보이는 주차: BASE는 진행 중인 주차, ADV는 3주차까지 모든 주차.
-   * ADV의 지난 주차는 입력은 잠겨 있고 제출 여부만 보인다.
+   * 제출 버튼(제출했으면 "제출 완료")이 보이는 주차: ADV의 3주차까지 모든 주차.
+   * 지난 주차는 입력은 잠겨 있고 제출 여부만 보인다.
    */
   const showsSubmitControl = (weekNum: number) => {
     if (isArchivedView || weekNum === 0) return false;
-    if (category === 'ADV') return weekNum <= ADV_DIRECT_SELECT_LAST_WEEK;
-    return isSubmittableWeek(weekNum);
+    return category === 'ADV' && weekNum <= ADV_DIRECT_SELECT_LAST_WEEK;
   };
 
   /** DB의 출결 세션에서 그 팀·주차의 제출 여부를 읽는다. */
@@ -1688,9 +1686,8 @@ export function InternalCategoryAttendancePage({
     // ADV 전체 주차 화면은 주차별 행이 섞여 있어(직접 입력 주차 행만 버튼이 나오는 어색함) 보기 전용이다. 주차를 골라 입력한다.
     if (category === 'ADV' && selectedWeek === 0) return false;
     const week = weekNum ?? selectedWeek;
-    if (category === 'ADV' ? !isWeekDirectEditable(week) : weekStatusOf(weeks, week) === 'CLOSED') {
-      return false;
-    }
+    if (!isWeekDirectEditable(week)) return false;
+    if (category === 'SESSION') return true;
     const id = teamId ?? selectedTeam.id;
     return !isWeekSubmittedInDb(id, week) || editingWeekKey === submissionKey(viewCohort, id, week);
   };
@@ -1788,10 +1785,7 @@ export function InternalCategoryAttendancePage({
     if (category === 'STUDY' || hasResized) return sum;
     if (isMatrixMode) return Math.max(sum, 850);
     // 직접 고르는 주차는 제출해 잠겨도 고칠 때 폭을 잡는다. 지난 주차와 ADV의 4주차부터는 수정을 누르면 넓어진다.
-    const isWeekEditable =
-      category === 'SESSION'
-        ? weekStatusOf(weeks, selectedWeek) !== 'CLOSED'
-        : isWeekDirectEditable(selectedWeek);
+    const isWeekEditable = isWeekDirectEditable(selectedWeek);
     return Math.max(
       sum -
         colWidths.status +
@@ -3107,7 +3101,7 @@ export function InternalCategoryAttendancePage({
       const isSubmitted = isWeekSubmittedInDb(selectedTeam.id, selectedWeek);
       const usesSubmissionEdit = isSubmittableWeek(selectedWeek) && isSubmitted;
 
-      // BASE의 진행 중 주차는 제출하기 전에 바로 입력하므로 수정 버튼이 없다. 지난 주차는 ADV처럼 이 버튼으로 정정한다.
+      // BASE의 진행 중 주차는 바로 입력하므로 수정 버튼이 없다. 지난 주차는 ADV처럼 이 버튼으로 정정한다.
       const isPastBaseWeek =
         category === 'SESSION' && weekStatusOf(weeks, selectedWeek) === 'CLOSED';
       if (category !== 'ADV' && !usesSubmissionEdit && !isPastBaseWeek) {
@@ -3728,7 +3722,7 @@ export function InternalCategoryAttendancePage({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {/* 주차 제출 버튼: BASE는 진행 중인 주차, ADV는 3주차까지(지난 주차는 제출 완료 표시)의 팀별 화면 */}
+                    {/* 주차 제출 버튼: ADV 3주차까지(지난 주차는 제출 완료 표시)의 팀별 화면 */}
                     {!isAllSelected &&
                       showsSubmitControl(selectedWeek) &&
                       (isWeekSubmittedInDb(selectedTeam.id, selectedWeek) ? (
