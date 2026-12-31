@@ -20,6 +20,7 @@ import { PLANNED_SESSIONS_MIN, type PeriodType } from '@/entities/study-team/mod
 import { createAdvTeamRecords } from '@/entities/study-team/model/db';
 import { isTrack, type Track } from '@/entities/track/model/track';
 import { execute, queryAll } from '@/shared/db/createDatabase';
+import { todayKst } from '@/shared/lib/clock';
 
 import { cleanupHostAccounts } from '../hostCleanup';
 import { listTeams, PERIOD_TYPE_OF, type TeamGroup } from '../queries';
@@ -497,6 +498,7 @@ function createAdvTeamGroup(db: Database, seasonId: number, input: Body): string
   const { team, members, attendance } = createAdvTeamRecords(
     { cohort, track, members: resolveUsers(db, memberIds, seasonId), weekNums, teamName: name },
     teamInfosOf(db, 'ADV'),
+    todayKst(),
   );
   saveTeamWithAttendance(db, {
     group: 'ADV',

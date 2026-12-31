@@ -9,7 +9,9 @@ import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { loadSessions } from '../src/shared/api/mock/queries';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
-import { schemaSql as schema, seedSql as seed } from './dbSql';
+import type { AttendanceOverview } from '../src/entities/attendance/model/attendanceOverviewDto';
+import type { SeasonScores } from '../src/entities/attendance/model/seasonScoreDto';
+import { devSeedSql, schemaSql as schema, seedSql as seed } from './dbSql';
 
 const BASE = '/api/v1/admin/attendance';
 /** 시드의 진행 중 반기 26-2(activity_season 27)와 방학·학기 기간 id. */
@@ -39,9 +41,9 @@ function expectApiError(work: () => unknown, status: number, code: string) {
   );
 }
 
-async function setup() {
+async function setup(seedText = seed) {
   const SQL = await initSqlJs();
-  const db = createDatabase(SQL, schema, seed);
+  const db = createDatabase(SQL, schema, seedText);
   const router = createRouter(MOCK_ROUTES);
   const call = (
     method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
@@ -858,6 +860,64 @@ test('ATT-26: ADV 팀 생성에 성공하면 화면의 출결 표가 쓰는 미�
   const sessions = loadSessions(context.db, String(team.id));
   assert.equal(sessions.length, 16);
   assert.ok(sessions.every((s) => s.records.every((record) => record.status === 'unmarked')));
+});
+
+test('ATT-26·72·79: 반기 중간에 만든 ADV 팀은 만들기 전에 끝난 주차를 무단결석으로 세지 않는다', async (t) => {
+  // 반기 14주차(2026-10-12~10-18)에 팀을 만든다.
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-14T12:00:00+09:00') });
+  const context = await setup();
+  const [leader, member] = freeAdvEnrollments(context, 2);
+  const seededScores = () =>
+    context
+      .data<SeasonScores>('GET', `${BASE}/seasons/${SEASON}/scores`)
+      .rows.filter((row) => row.enrollment_id !== leader && row.enrollment_id !== member)
+      .map((row) => [row.enrollment_id, row.total_score]);
+  const before = seededScores();
+  createAdvTeam(context, [leader!, member!]);
+  assert.deepEqual(seededScores(), before);
+
+  const resultOf = () => {
+    const score = context
+      .data<SeasonScores>('GET', `${BASE}/seasons/${SEASON}/scores`)
+      .rows.find((row) => row.enrollment_id === member);
+    const overview = context
+      .data<AttendanceOverview>('GET', `${BASE}/seasons/${SEASON}/overview`)
+      .rows.find((row) => row.enrollment_id === member);
+    return {
+      unexcused: score?.attendance.unexcused_absence_count,
+      missing: score?.attendance.missing_submission_count,
+      points: score?.scores.find((section) => section.kind === 'SESSION')?.subtotal,
+      cells: overview?.cells.filter((cell) => cell.is_missing_submission).length,
+    };
+  };
+  assert.deepEqual(resultOf(), { unexcused: 0, missing: 0, points: 0, cells: 0 });
+
+  // 만든 주(14주차)와 다음 주(15주차)가 제출 없이 끝나면 전처럼 무단결석이다.
+  t.mock.timers.setTime(new Date('2026-10-26T12:00:00+09:00').getTime());
+  assert.deepEqual(resultOf(), { unexcused: 2, missing: 2, points: -8, cells: 2 });
+});
+
+test('ATT-72: 시드 ADV 팀은 반기 시작 전에 만든 팀이라 제출하지 않은 주차를 전처럼 무단결석으로 센다', async () => {
+  const { db, data } = await setup(`${seed}\n${devSeedSql}`);
+  assert.deepEqual(
+    queryAll(
+      db,
+      `SELECT t.id FROM teams t
+        WHERE t.group_type = 'ADV' AND t.created_at > (
+          SELECT MIN(p.start_date) FROM season_period p WHERE p.activity_season_id = t.semester_cohort)`,
+    ),
+    [],
+  );
+  const memberIds = queryAll<{ user_id: number }>(
+    db,
+    "SELECT user_id FROM team_members WHERE team_id = 'dev27_adv_vis_4'",
+  ).map((row) => row.user_id);
+  const rows = data<SeasonScores>('GET', `${BASE}/seasons/${SEASON}/scores`).rows.filter((row) =>
+    memberIds.includes(row.member_id),
+  );
+  assert.ok(rows.length > 0);
+  // 2, 3주차를 제출하지 않았다.
+  assert.ok(rows.every((row) => row.attendance.missing_submission_count === 2));
 });
 
 test('ATT-26: ADV 팀 생성의 잘못된 요청을 거절한다', async () => {
