@@ -9,9 +9,9 @@ interface PeriodTabState {
   isUpcoming?: boolean;
   /** 고를 수 없는 탭. */
   isBlocked?: boolean;
-  /** 휴강 주차. 연분홍 바탕, 고르면 진한 분홍 테두리를 두른다. 승인 대기·예정보다 우선한다. */
+  /** 휴강 주차. 연분홍 바탕, 고르면 바탕과 테두리가 진해진다. 승인 대기·예정보다 우선한다. */
   isVoid?: boolean;
-  /** 승인 대기 회차. 연주황 바탕, 고르면 진한 주황 테두리를 두른다. 예정보다 우선한다. */
+  /** 승인 대기 회차. 연주황 바탕, 고르면 바탕과 테두리가 진해진다. 예정보다 우선한다. */
   isPending?: boolean;
 }
 
@@ -32,12 +32,12 @@ export function periodTabClass({
     ? 'cursor-not-allowed border border-slate-200/60 bg-slate-100/60 text-slate-300'
     : isVoid
       ? isActive
-        ? 'cursor-pointer bg-pink-50 border-2 border-pink-600 text-pink-700'
-        : 'cursor-pointer text-pink-700 hover:bg-pink-100 bg-pink-50 border border-pink-200'
+        ? 'cursor-pointer bg-pink-100 border border-pink-500 text-pink-700'
+        : 'cursor-pointer text-pink-700 hover:bg-pink-100/70 bg-pink-50 border border-pink-200'
       : isPending
         ? isActive
-          ? 'cursor-pointer bg-orange-50 border-2 border-orange-700 text-orange-700'
-          : 'cursor-pointer text-orange-700 hover:bg-orange-100 bg-orange-50 border border-orange-200'
+          ? 'cursor-pointer bg-orange-100 border border-orange-500 text-orange-700'
+          : 'cursor-pointer text-orange-700 hover:bg-orange-100/70 bg-orange-50 border border-orange-200'
         : isActive
           ? `cursor-pointer ${BRAND_SELECTED}`
           : isUpcoming
