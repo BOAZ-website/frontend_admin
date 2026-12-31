@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { ChevronRight, Maximize2, Minimize2, Send } from 'lucide-react';
 
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
@@ -12,7 +12,7 @@ import { useScrollFade } from '@/shared/lib/useScrollFade';
 import { useSplitRatio } from '@/shared/lib/useSplitRatio';
 import { ArrowScrollRow } from '@/shared/ui/ArrowScrollRow';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
-import { SPLIT_PANEL_ENTER, SplitDivider } from '@/shared/ui/SplitView';
+import { SPLIT_PANEL_ENTER, SPLIT_PANEL_EXPAND, SplitDivider } from '@/shared/ui/SplitView';
 import { ColumnResizeHandle } from '@/shared/ui/table/ColumnResizeHandle';
 import type { ColumnResize } from '@/shared/ui/table/useColumnResize';
 import { Tooltip } from '@/shared/ui/Tooltip';
@@ -72,7 +72,7 @@ interface NumberTabBarProps {
   onSelect: (id: number) => void;
   /** 화살표 버튼 이름과 탭 모양에 쓰는 단위. */
   unit: PeriodTabUnit;
-  /** 바뀌면 맨 앞으로 스크롤한다(방학/학기 전환, 다른 스터디 선택). */
+  /** 바뀌면 고른 번호가 보이게 다시 스크롤한다(방학/학기 전환, 다른 스터디 선택). */
   resetKey: string;
 }
 
@@ -81,8 +81,14 @@ export function NumberTabBar({ items, activeId, onSelect, unit, resetKey }: Numb
   const scroll = useScrollFade<HTMLDivElement>(4, items.length);
   const { ref: scrollRef } = scroll;
 
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ left: 0, behavior: 'smooth' });
+  // 확장·축소하면 줄이 새로 그려지므로, 처음 그릴 때도 고른 번호를 가운데로 옮긴다. 고른 번호가 없으면 맨 앞이다.
+  useLayoutEffect(() => {
+    const row = scrollRef.current;
+    if (!row) return;
+    const active = row.querySelector<HTMLElement>('[aria-pressed="true"]');
+    row.scrollTo({
+      left: active ? active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2 : 0,
+    });
   }, [scrollRef, resetKey]);
 
   return (
@@ -104,12 +110,17 @@ export function NumberTabBar({ items, activeId, onSelect, unit, resetKey }: Numb
   );
 }
 
+/** 왼쪽 목록의 처음 너비(%). */
+const DEFAULT_LIST_RATIO = 24;
+
 interface InputSplitLayoutProps {
   isFullScreen: boolean;
   /** 왼쪽 팀(스터디) 목록. */
   list: ReactNode;
   /** 오른쪽을 흰 상자로 그린다. 고를 팀이 없어 빈 안내만 둘 때는 끈다. */
   isPanelBoxed: boolean;
+  /** 왼쪽 목록의 처음 너비(%). 끌어서 바꾸기 전까지 쓴다. */
+  initialListRatio?: number;
   children: ReactNode;
 }
 
@@ -118,9 +129,19 @@ export function InputSplitLayout({
   isFullScreen,
   list,
   isPanelBoxed,
+  initialListRatio = DEFAULT_LIST_RATIO,
   children,
 }: InputSplitLayoutProps) {
-  const { containerRef, listStyle, divider } = useSplitRatio(24);
+  const { containerRef, listStyle, divider } = useSplitRatio(initialListRatio);
+  const panelRef = useRef<HTMLDivElement>(null);
+  // 확장·축소 때 들어오는 움직임을 다시 튼다. key로 다시 그리면 입력 중이던 값과 포커스가 사라진다.
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    panel.style.animation = 'none';
+    void panel.offsetWidth; // 스타일을 바로 반영해야 움직임이 처음부터 다시 시작한다.
+    panel.style.animation = '';
+  }, [isFullScreen]);
   return (
     <div
       ref={containerRef}
@@ -137,9 +158,10 @@ export function InputSplitLayout({
       {!isFullScreen && <SplitDivider {...divider} />}
 
       <div
+        ref={panelRef}
         className={`min-w-0 flex-1 h-full overflow-y-auto ${
           isPanelBoxed
-            ? `rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-5 ${SPLIT_PANEL_ENTER}`
+            ? `rounded-md border border-slate-200/90 bg-white p-6 lg:p-7 space-y-5 ${isFullScreen ? SPLIT_PANEL_EXPAND : SPLIT_PANEL_ENTER}`
             : ''
         }`}
       >

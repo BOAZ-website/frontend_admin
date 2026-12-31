@@ -107,6 +107,25 @@ test('시험 계정은 그룹을 맡지 않아도 진행 중인 반기의 스터
   assert.equal(round.round_no, 1);
 });
 
+test('ATT-67 목록은 멘멘의 부문을 주고 일반 스터디의 부문은 null이다', async () => {
+  const { call, login, testAccountId } = await setup();
+  login(testAccountId);
+  const groups = call<{ name: string; study_kind: string; track: string | null }[]>(
+    'GET',
+    LEADER_GROUPS,
+  );
+  const menmen = groups.filter((group) => group.study_kind === 'MENMEN');
+  assert.deepEqual(
+    menmen
+      .filter((group) => group.name === 'A조')
+      .map((group) => group.track)
+      .sort(),
+    ['ANALYSIS', 'ENGINEERING', 'VISUALIZATION'],
+  );
+  assert.ok(groups.length > menmen.length);
+  assert.ok(groups.every((group) => (group.track === null) === (group.study_kind === 'GENERAL')));
+});
+
 test('실제 그룹장은 맡은 그룹만 보고, 맡지 않은 그룹 회차는 403이다', async () => {
   const { db, call, login, leaderGroupIds } = await setup();
   const leader = queryAll<{ admin_id: number }>(

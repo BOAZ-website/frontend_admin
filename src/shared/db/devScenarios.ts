@@ -40,7 +40,7 @@ export interface DevScenario {
 }
 
 /**
- * 정정 제출 예시(ATT-71): 승인된 분석 A조 방학 2회차를 결석 → 출석으로 다시 내 검토 대기로 둔다.
+ * 정정 제출 예시(ATT-71): 승인된 분석 부문 A조 방학 2회차를 결석 → 출석으로 다시 내 검토 대기로 둔다.
  * 승인하면 기존 기록이 바뀌어 정정 사유를 받는다(ATT-46). HOST 제출은 로그인이 필요해 DB에 직접 넣는다.
  */
 function seedStudyCorrection(db: Database): void {
@@ -48,7 +48,7 @@ function seedStudyCorrection(db: Database): void {
     JOIN activity_group g ON g.id = sub.group_id
     JOIN activity_season s ON s.id = g.activity_season_id
     JOIN season_period p ON p.id = g.season_period_id
-    WHERE s.status = 'ACTIVE' AND p.period_type = 'VACATION' AND g.name = '분석 A조'
+    WHERE s.status = 'ACTIVE' AND p.period_type = 'VACATION' AND g.name = 'A조' AND g.track = 'ANALYSIS'
       AND sub.round_no = 2 AND sub.status = 'CONFIRMED')`;
   execute(
     db,
@@ -87,7 +87,7 @@ export const DEV_SCENARIOS: readonly DevScenario[] = [
     page: 'att-study',
     label: '정정 제출 승인 대기',
     description:
-      '승인된 분석 A조 방학 2회차에 결석을 출석으로 고친 정정 제출이 올라옴. 승인할 때 정정 사유 입력',
+      '승인된 분석 부문 A조 방학 2회차에 결석을 출석으로 고친 정정 제출이 올라옴. 승인할 때 정정 사유 입력',
     date: null,
     recruitmentStartOffsetDays: RECRUITING,
     steps: [],

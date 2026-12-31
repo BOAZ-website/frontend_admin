@@ -335,6 +335,39 @@ test('ATT-26은 같은 기간의 이름 중복을 막고 다른 기간의 같은
   assert.equal(vacation.name, semester.name);
 });
 
+test('ATT-26·27: 멘멘은 부문이 다르면 같은 이름을 쓰고, 같은 부문이면 생성과 수정 모두 409다', async () => {
+  const { data, createStudy } = await setup();
+  const menmen = (name: string, track: string) =>
+    createStudy({ study_kind: 'MENMEN', name, track });
+  const rename = (group: Detail, body: Record<string, unknown>) =>
+    data<Detail>('PATCH', `${BASE}/groups/${group.id}`, { version: group.version, ...body });
+
+  const analysis = menmen('Z조', 'ANALYSIS');
+  const engineering = menmen('Z조', 'ENGINEERING');
+  assert.equal(engineering.name, analysis.name);
+  expectApiError(() => menmen('Z조', 'ANALYSIS'), 409, 'DUPLICATE_GROUP_NAME');
+
+  // 부문만 바꿔도 바뀐 부문 기준으로 본다.
+  expectApiError(() => rename(engineering, { track: 'ANALYSIS' }), 409, 'DUPLICATE_GROUP_NAME');
+  const moved = rename(engineering, { track: 'VISUALIZATION' });
+  assert.equal(moved.name, 'Z조');
+  // 이름과 부문을 함께 바꾸면 옛 부문의 이름과는 겹쳐도 된다.
+  const other = menmen('Y조', 'ANALYSIS');
+  expectApiError(() => rename(other, { name: 'Z조' }), 409, 'DUPLICATE_GROUP_NAME');
+  assert.equal(rename(other, { name: 'Z조', track: 'ENGINEERING' }).name, 'Z조');
+});
+
+test('ATT-27: 일반 스터디는 같은 기간의 다른 스터디 이름으로 바꿀 수 없다', async () => {
+  const { data, createStudy } = await setup();
+  createStudy();
+  const other = createStudy({ name: '다른 스터디' });
+  expectApiError(
+    () => data('PATCH', `${BASE}/groups/${other.id}`, { version: 0, name: '시험 스터디' }),
+    409,
+    'DUPLICATE_GROUP_NAME',
+  );
+});
+
 test('ATT-24·25: ADV 읽기만 있으면 스터디를 목록에서 빼고 스터디 상세는 403', async () => {
   const { db, call, data, createStudy } = await setup();
   const study = createStudy();

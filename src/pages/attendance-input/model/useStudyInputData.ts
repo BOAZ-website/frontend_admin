@@ -11,6 +11,7 @@ import {
   type LeaderStudyRound,
   submitLeaderStudyRound,
 } from '@/entities/attendance/api/studyLeaderApi';
+import { groupByTrack } from '@/entities/track/model/track';
 import { useLoaded, type LoadedState } from '@/shared/lib/useLoaded';
 
 type Period = '방학' | '학기';
@@ -27,7 +28,7 @@ export interface StudyInputState {
   groupsState: LoadedState<LeaderStudyGroup[]>;
   period: Period;
   selectPeriod: (period: Period) => void;
-  /** 고른 기간의 담당 스터디. 방학이면 멘멘 스터디를 앞에 둔다(목록 순서). */
+  /** 고른 기간의 담당 스터디. 방학이면 멘멘 스터디를 부문 순서로 앞에 둔다(목록 순서). */
   visibleGroups: LeaderStudyGroup[];
   group: LeaderStudyGroup | null;
   selectGroup: (group: LeaderStudyGroup) => void;
@@ -62,7 +63,9 @@ export function useStudyInputData(
   const visibleGroups =
     period === '방학'
       ? [
-          ...periodGroups.filter((item) => item.study_kind === 'MENMEN'),
+          ...groupByTrack(periodGroups.filter((item) => item.study_kind === 'MENMEN')).flatMap(
+            (trackGroup) => trackGroup.items,
+          ),
           ...periodGroups.filter((item) => item.study_kind !== 'MENMEN'),
         ]
       : periodGroups;

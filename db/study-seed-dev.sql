@@ -1,34 +1,30 @@
 -- 개발용 시드: 스터디 예시 그룹(27-1 진행 예정 10, 11번. 26-1 점수 예시 12~22번. 26-2 예시 23~38번)과 출결, 제출 완료 예시.
 
--- 기본 시드의 두 멘멘 조는 부문마다 여러 조가 있는 예시에 맞춰 이름에 부문을 붙인다. 감사 기록에 남긴 이름도 맞춘다.
-UPDATE activity_group SET name = '분석 A조' WHERE id = 1;
-UPDATE activity_group SET name = '시각화 B조' WHERE id = 2;
-UPDATE audit_log SET detail = json_set(detail, '$.label', '분석 A조') WHERE target_type = 'TEAM' AND target_ids = '["1"]';
-
+-- 26-1 분석 A조는 기본 시드(7번)에 있어 여기서는 B조부터 둔다.
 WITH seed (id, season_id, period_type, study_kind, name, track, planned_sessions) AS (VALUES
-  (10, 28, 'VACATION', 'MENMEN', '분석 A조', 'ANALYSIS', 7),
+  (10, 28, 'VACATION', 'MENMEN', 'A조', 'ANALYSIS', 7),
   (11, 28, 'VACATION', 'GENERAL', '시각화 포트폴리오', NULL, 8),
-  (12, 26, 'VACATION', 'MENMEN', '분석 A조', 'ANALYSIS', 7),
-  (13, 26, 'VACATION', 'MENMEN', '분석 B조', 'ANALYSIS', 7),
-  (14, 26, 'VACATION', 'MENMEN', '시각화 A조', 'VISUALIZATION', 7),
-  (15, 26, 'VACATION', 'MENMEN', '시각화 B조', 'VISUALIZATION', 7),
-  (16, 26, 'VACATION', 'MENMEN', '엔지니어링 A조', 'ENGINEERING', 7),
-  (17, 26, 'VACATION', 'MENMEN', '엔지니어링 B조', 'ENGINEERING', 7),
+  (12, 26, 'VACATION', 'MENMEN', 'B조', 'ANALYSIS', 7),
+  (13, 26, 'VACATION', 'MENMEN', 'C조', 'ANALYSIS', 7),
+  (14, 26, 'VACATION', 'MENMEN', 'A조', 'VISUALIZATION', 7),
+  (15, 26, 'VACATION', 'MENMEN', 'B조', 'VISUALIZATION', 7),
+  (16, 26, 'VACATION', 'MENMEN', 'A조', 'ENGINEERING', 7),
+  (17, 26, 'VACATION', 'MENMEN', 'B조', 'ENGINEERING', 7),
   (18, 26, 'VACATION', 'GENERAL', 'SQL 기초', NULL, 7),
   (19, 26, 'VACATION', 'GENERAL', 'Kaggle 실전', NULL, 6),
   (20, 26, 'VACATION', 'GENERAL', 'LLM 논문 읽기', NULL, 8),
   (21, 26, 'VACATION', 'GENERAL', '추천 시스템', NULL, 5),
   (22, 26, 'VACATION', 'GENERAL', '데이터 시각화 실습', NULL, 4),
-  (23, 27, 'VACATION', 'MENMEN', '분석 B조', 'ANALYSIS', 7),
-  (24, 27, 'VACATION', 'MENMEN', '분석 C조', 'ANALYSIS', 7),
-  (25, 27, 'VACATION', 'MENMEN', '분석 D조', 'ANALYSIS', 7),
-  (26, 27, 'VACATION', 'MENMEN', '엔지니어링 A조', 'ENGINEERING', 7),
-  (27, 27, 'VACATION', 'MENMEN', '엔지니어링 B조', 'ENGINEERING', 7),
-  (28, 27, 'VACATION', 'MENMEN', '엔지니어링 C조', 'ENGINEERING', 7),
-  (29, 27, 'VACATION', 'MENMEN', '엔지니어링 D조', 'ENGINEERING', 7),
-  (30, 27, 'VACATION', 'MENMEN', '시각화 A조', 'VISUALIZATION', 7),
-  (31, 27, 'VACATION', 'MENMEN', '시각화 C조', 'VISUALIZATION', 7),
-  (32, 27, 'VACATION', 'MENMEN', '시각화 D조', 'VISUALIZATION', 7),
+  (23, 27, 'VACATION', 'MENMEN', 'B조', 'ANALYSIS', 7),
+  (24, 27, 'VACATION', 'MENMEN', 'C조', 'ANALYSIS', 7),
+  (25, 27, 'VACATION', 'MENMEN', 'D조', 'ANALYSIS', 7),
+  (26, 27, 'VACATION', 'MENMEN', 'A조', 'ENGINEERING', 7),
+  (27, 27, 'VACATION', 'MENMEN', 'B조', 'ENGINEERING', 7),
+  (28, 27, 'VACATION', 'MENMEN', 'C조', 'ENGINEERING', 7),
+  (29, 27, 'VACATION', 'MENMEN', 'D조', 'ENGINEERING', 7),
+  (30, 27, 'VACATION', 'MENMEN', 'A조', 'VISUALIZATION', 7),
+  (31, 27, 'VACATION', 'MENMEN', 'C조', 'VISUALIZATION', 7),
+  (32, 27, 'VACATION', 'MENMEN', 'D조', 'VISUALIZATION', 7),
   (33, 27, 'VACATION', 'GENERAL', 'SQL 심화', NULL, 7),
   (34, 27, 'VACATION', 'GENERAL', '논문 읽기 모임', NULL, 7),
   (35, 27, 'VACATION', 'GENERAL', 'Tableau 실습', NULL, 7),

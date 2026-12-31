@@ -5,7 +5,7 @@
 import { BLANK_CELL, buildCsv } from '@/shared/lib/csv';
 import type { StudyScoreGroupDto, StudyScoreRowDto } from '@/entities/attendance/model/dto';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
-import { getTrackLabel } from '@/entities/track/model/track';
+import { getTrackLabel, TRACKS } from '@/entities/track/model/track';
 import type { StudyPeriod } from '@/entities/study-team/model/dto';
 
 import type { StudyScoreView } from './studyScoreView';
@@ -21,7 +21,7 @@ const LABEL = {
 
 /** 머리글 아래 포함 항목 안내에 쓰는 짧은 이름. */
 const NOTE_LABEL = {
-  chinba: '친바',
+  chinba: '친바 가점',
   study: '스터디 점수',
   penalty: '미이수 감점',
   leader: '팀장 가점',
@@ -176,7 +176,10 @@ export function mentoringTable(
   groupIds: readonly string[],
   cohort: number,
 ) {
-  const lines = groupInOrder(linesOf(rows, 'MENMEN', groupIds), (line) => line.group.track);
+  // 부문은 정해진 순서로, 부문 안의 조는 스터디 목록 순서 그대로 둔다.
+  const lines = linesOf(rows, 'MENMEN', groupIds).sort(
+    (a, b) => TRACKS.indexOf(a.group.track) - TRACKS.indexOf(b.group.track),
+  );
   const columns: ScoreColumn<StudyLine>[] = [
     {
       kind: 'merged',

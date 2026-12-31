@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import type {
@@ -10,6 +11,7 @@ import type {
 import { EditToggleButton } from '@/entities/attendance/ui/EditToggleButton';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { WeekHeading } from '@/entities/attendance/ui/WeekHeading';
+import { getTrackLabel, groupByTrack } from '@/entities/track/model/track';
 import { isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { formatFileSize } from '@/shared/lib/file';
@@ -47,6 +49,9 @@ import {
   SubmitIconButton,
   TeamCard,
 } from './InputPageParts';
+
+/** 왼쪽 목록의 처음 너비(%). 조 이름이 짧아 ADV 입력보다 좁게 둔다. */
+const STUDY_LIST_RATIO = 15;
 
 /** 출결 선택지(서버의 allowed_statuses)의 글자와 버튼 색. */
 const STUDY_STATUS: Record<StudyEntryStatus, { label: string; tone: AttendanceStatus }> = {
@@ -99,6 +104,8 @@ interface StudyInputPageProps {
   isHost: boolean;
   /** 현재 반기의 지금 기간. 처음 여는 방학/학기 탭에 쓴다. */
   currentPeriod: '방학' | '학기' | null;
+  /** 현재 반기 기수. 부문 이름(28기부터 분석은 AI)을 정한다. */
+  currentCohort: number | null;
   onDataChanged?: () => void;
 }
 
@@ -108,10 +115,13 @@ export function StudyInputPage({
   canWrite,
   isHost,
   currentPeriod,
+  currentCohort,
   onDataChanged,
 }: StudyInputPageProps) {
   const data = useStudyInputData(currentPeriod, onDataChanged);
   const [isFullScreen, setIsFullScreen] = useState(false);
+  /** 패널 머리에서 제출 상태와 버튼이 들어갈 자리. 회차 패널이 그려 넣는다. */
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const { groupsState, group, roundNo, roundState } = data;
   const selectPeriod: StudyInputState['selectPeriod'] = (next) => {
     if (next !== data.period) moveAfterConfirm(() => data.selectPeriod(next));
@@ -142,27 +152,39 @@ export function StudyInputPage({
   }
 
   const round = roundState.data;
+  // 확장하면 제목 줄을 숨기고 회차 줄은 패널 안에 둔다(출결 관리와 같음). 스터디가 없으면 축소 버튼도 없어 분할로 둔다.
+  const isExpanded = isFullScreen && group !== null;
+  const roundBar = (
+    <NumberTabBar
+      unit="회차"
+      resetKey={`${data.period}:${group?.group_id ?? ''}`}
+      activeId={roundNo ?? 0}
+      onSelect={selectRound}
+      items={Array.from({ length: group?.planned_sessions ?? 0 }, (_, index) => ({
+        id: index + 1,
+        label: `${index + 1}회차`,
+        title: `${index + 1}회차`,
+      }))}
+    />
+  );
 
   return (
     <div className="flex flex-col flex-1 h-full min-h-0 space-y-3 w-full">
-      {header}
+      {!isExpanded && header}
 
-      <NumberTabBar
-        unit="회차"
-        resetKey={`${data.period}:${group?.group_id ?? ''}`}
-        activeId={roundNo ?? 0}
-        onSelect={selectRound}
-        items={Array.from({ length: group?.planned_sessions ?? 0 }, (_, index) => ({
-          id: index + 1,
-          label: `${index + 1}회차`,
-          title: `${index + 1}회차`,
-        }))}
-      />
+      {!isExpanded && roundBar}
 
       <InputSplitLayout
-        isFullScreen={isFullScreen}
+        isFullScreen={isExpanded}
         isPanelBoxed={group !== null}
-        list={<StudyGroupList data={{ ...data, selectGroup }} isHost={isHost} />}
+        initialListRatio={STUDY_LIST_RATIO}
+        list={
+          <StudyGroupList
+            data={{ ...data, selectGroup }}
+            isHost={isHost}
+            currentCohort={currentCohort}
+          />
+        }
       >
         {group === null ? (
           <EmptyState
@@ -174,32 +196,36 @@ export function StudyInputPage({
                 : '스터디 출결 관리에서 스터디를 생성하면 출결 입력을 시작할 수 있습니다.'
             }
           />
-        ) : round && !roundState.isLoading ? (
-          <StudyRoundPanel
-            // 회차·제출 판이 바뀌면 입력 초안을 새로 시작한다.
-            key={`${round.group.group_id}:${round.round_no}:${round.submission.version}`}
-            round={round}
-            canWrite={canWrite}
-            isHost={isHost}
-            isFullScreen={isFullScreen}
-            onToggleFullScreen={() => setIsFullScreen(!isFullScreen)}
-            onSubmit={data.submit}
-            onConflict={roundState.reload}
-          />
         ) : (
           <>
+            {/* 머리와 회차 줄은 회차가 바뀌어도 그대로 둔다. 다시 그리면 회차 버튼의 포커스와 스크롤이 사라진다. */}
             <PanelHeader
               title={group.name}
               isHost={isHost}
-              isFullScreen={isFullScreen}
+              isFullScreen={isExpanded}
               onToggleFullScreen={() => setIsFullScreen(!isFullScreen)}
-            />
-            <PageLoadingBody
-              failure={roundState.isLoading ? null : toLoadFailure(roundState.error)}
-              onRetry={roundState.reload}
-              loadingMessage="회차 출결을 불러오는 중입니다."
-              errorMessage="회차 출결을 불러오지 못했습니다."
-            />
+            >
+              <div ref={setHeaderSlot} className="contents" />
+            </PanelHeader>
+            {isExpanded && roundBar}
+            {round && !roundState.isLoading ? (
+              <StudyRoundPanel
+                // 회차·제출 판이 바뀌면 입력 초안을 새로 시작한다.
+                key={`${round.group.group_id}:${round.round_no}:${round.submission.version}`}
+                round={round}
+                canWrite={canWrite}
+                headerSlot={headerSlot}
+                onSubmit={data.submit}
+                onConflict={roundState.reload}
+              />
+            ) : (
+              <PageLoadingBody
+                failure={roundState.isLoading ? null : toLoadFailure(roundState.error)}
+                onRetry={roundState.reload}
+                loadingMessage="회차 출결을 불러오는 중입니다."
+                errorMessage="회차 출결을 불러오지 못했습니다."
+              />
+            )}
           </>
         )}
       </InputSplitLayout>
@@ -207,23 +233,20 @@ export function StudyInputPage({
   );
 }
 
-/** 왼쪽 목록: 멘멘 스터디(방학만), 일반 스터디. */
-function StudyGroupList({ data, isHost }: { data: StudyInputState; isHost: boolean }) {
+interface StudyGroupListProps {
+  data: StudyInputState;
+  isHost: boolean;
+  currentCohort: number | null;
+}
+
+/** 왼쪽 목록: 멘멘 스터디(방학만, 부문별), 일반 스터디. 스터디가 없는 묶음은 그리지 않는다. */
+function StudyGroupList({ data, isHost, currentCohort }: StudyGroupListProps) {
   const { visibleGroups, group: selected, period } = data;
-  const sections = [
-    ...(period === '방학'
-      ? [
-          {
-            label: '멘멘 스터디',
-            groups: visibleGroups.filter((item) => item.study_kind === 'MENMEN'),
-          },
-        ]
-      : []),
-    {
-      label: '일반 스터디',
-      groups: visibleGroups.filter((item) => period === '학기' || item.study_kind !== 'MENMEN'),
-    },
-  ];
+  const isMenmen = (item: LeaderStudyGroup) => period === '방학' && item.study_kind === 'MENMEN';
+  const menmenTrackGroups = groupByTrack(visibleGroups.filter(isMenmen)).filter(
+    (trackGroup) => trackGroup.items.length > 0,
+  );
+  const generalGroups = visibleGroups.filter((item) => !isMenmen(item));
   const renderCard = (item: LeaderStudyGroup) => (
     <TeamCard
       key={item.group_id}
@@ -240,16 +263,27 @@ function StudyGroupList({ data, isHost }: { data: StudyInputState; isHost: boole
         <EmptyState variant="group" title="등록된 스터디가 없습니다." />
       ) : (
         <div className="space-y-5">
-          {sections.map((section) => (
-            <section key={section.label} className="space-y-2.5">
-              <h3 className="px-1 text-xs font-bold text-slate-500 select-none">{section.label}</h3>
-              {section.groups.length === 0 ? (
-                <EmptyState variant="group" title={`등록된 ${section.label}가 없습니다.`} />
-              ) : (
-                <div className="space-y-2.5">{section.groups.map(renderCard)}</div>
-              )}
+          {menmenTrackGroups.length > 0 && (
+            <section className="space-y-2.5">
+              <h3 className="px-1 text-xs font-bold text-slate-500 select-none">멘멘 스터디</h3>
+              <div className="space-y-4 pl-2">
+                {menmenTrackGroups.map(({ track, items }) => (
+                  <div key={track} className="space-y-2">
+                    <h4 className="px-1 text-xs font-bold text-slate-500 select-none">
+                      {getTrackLabel(track, currentCohort)}
+                    </h4>
+                    <div className="space-y-2.5">{items.map(renderCard)}</div>
+                  </div>
+                ))}
+              </div>
             </section>
-          ))}
+          )}
+          {generalGroups.length > 0 && (
+            <section className="space-y-2.5">
+              <h3 className="px-1 text-xs font-bold text-slate-500 select-none">일반 스터디</h3>
+              <div className="space-y-2.5">{generalGroups.map(renderCard)}</div>
+            </section>
+          )}
         </div>
       )}
     </>
@@ -259,21 +293,18 @@ function StudyGroupList({ data, isHost }: { data: StudyInputState; isHost: boole
 interface StudyRoundPanelProps {
   round: LeaderStudyRound;
   canWrite: boolean;
-  isHost: boolean;
-  isFullScreen: boolean;
-  onToggleFullScreen: () => void;
+  /** 패널 머리의 제출 상태·버튼 자리(createPortal). */
+  headerSlot: HTMLElement | null;
   onSubmit: StudyInputState['submit'];
   /** 다른 사람이 먼저 제출해 실패했을 때 최신 내용을 다시 읽는다. */
   onConflict: () => void;
 }
 
-/** 오른쪽 패널: 제출 상태, 활동 사진·PDF, 진행일 입력, 출결 표(머리글에 회차·진행일). */
+/** 오른쪽 패널의 머리 아래 내용과 머리의 제출 상태: 활동 사진·PDF, 진행일 입력, 출결 표(머리글에 회차·진행일). */
 function StudyRoundPanel({
   round,
   canWrite,
-  isHost,
-  isFullScreen,
-  onToggleFullScreen,
+  headerSlot,
   onSubmit,
   onConflict,
 }: StudyRoundPanelProps) {
@@ -407,27 +438,28 @@ function StudyRoundPanel({
 
   return (
     <>
-      <PanelHeader
-        title={groupName}
-        isHost={isHost}
-        isFullScreen={isFullScreen}
-        onToggleFullScreen={onToggleFullScreen}
-      >
-        {isEditing ? (
-          <CancelEditButton onClick={cancelEdit} />
-        ) : (
-          <>
-            <SubmissionLabel
-              label={
-                status === 'CONFIRMED' ? '승인' : status === 'PENDING' ? '검토 대기' : '미제출'
-              }
-            />
-            {status === null && canWrite && (
-              <SubmitIconButton blockedReason={submitBlock} onClick={() => void submit()} />
-            )}
-          </>
+      {headerSlot &&
+        createPortal(
+          isEditing ? (
+            <CancelEditButton onClick={cancelEdit} />
+          ) : (
+            <>
+              <SubmissionLabel
+                label={
+                  status === 'CONFIRMED'
+                    ? '승인 완료'
+                    : status === 'PENDING'
+                      ? '검토 대기'
+                      : '미제출'
+                }
+              />
+              {status === null && canWrite && (
+                <SubmitIconButton blockedReason={submitBlock} onClick={() => void submit()} />
+              )}
+            </>
+          ),
+          headerSlot,
         )}
-      </PanelHeader>
 
       <div
         className={

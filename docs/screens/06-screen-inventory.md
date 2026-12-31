@@ -70,13 +70,13 @@
 | BASE Term 출결 관리 | `att-session` | `category="SESSION"` | 화면 제목·좌측 목록·컬럼이 달라진다 |
 | ADV Term 출결 관리 | `att-adv` | `category="ADV"` | 〃 |
 | 스터디 출결 관리 | `att-study` | `category="STUDY"` | 〃 |
-| **ADV 입력 및 증빙 (팀장용)** | `att-input-adv` | **없음** | **두 메뉴가 완전히 같은 화면을 연다** |
-| **스터디 입력 및 증빙 (팀장용)** | `att-input-study` | **없음** | 〃 |
+| **ADV 입력 및 증빙 (팀장용)** | `att-input-adv` | 화면 제목(`pageTitle`) | 주차별 입력(`InputPage.tsx`) |
+| **스터디 입력 및 증빙 (팀장용)** | `att-input-study` | 화면 제목(`pageTitle`) | 회차별 입력(`StudyInputPage.tsx`) |
 | 모집 공고 관리 외 4개 | `recruiting-*` | 탭 id | 하나의 화면에서 탭만 전환된다 |
 | 서류 평가 4개 메뉴 | `evaluation-*` | 탭 id | 〃 |
 | 시스템·계정 3개 메뉴 | `system-*` | 탭 id | 〃 |
 
-출결 3종은 구분값으로 화면이 실제로 달라지지만, **출결 입력 2종은 구분값이 전달되지 않아 ADV 메뉴에서도 스터디 입력 화면이 열린다.** → [`04-attendance.md`](04-attendance.md#확정이-필요한-사항)
+출결 3종은 구분값으로, 출결 입력 2종은 화면 제목으로 화면이 갈린다. → [`04-attendance.md`](04-attendance.md)
 
 ---
 
