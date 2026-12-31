@@ -56,8 +56,6 @@ interface WeekItem {
 const SESSION_SCORE_LABEL = '세션 출석 점수';
 /** 지각과 조퇴 배점이 달라 '지각 -1, 조퇴 -2'처럼 둘 다 적을 때 지각조퇴 열의 기본 너비. */
 const LATE_SPLIT_WIDTH = 88;
-/** 병행 여부 열. 전체 주차 표와 BASE 개별 주차 표가 이름과 너비를 함께 쓴다. */
-const CONCURRENT_COLUMN = { kind: 'concurrent', label: '병행 여부', width: 82 } as const;
 
 export type MatrixColumnKind =
   | 'index'
@@ -127,7 +125,7 @@ export function matrixColumns({
       : []),
     ...(isSummary
       ? [
-          { ...CONCURRENT_COLUMN, id: 'matrix_concurrent' },
+          { kind: 'concurrent' as const, id: 'matrix_concurrent', label: '병행 여부', width: 82 },
           {
             kind: 'total' as const,
             id: 'matrix_total',
@@ -140,7 +138,7 @@ export function matrixColumns({
   ];
 }
 
-export type WeekRosterColumnKind = 'name' | 'term' | 'track' | 'status' | 'memo' | 'concurrent';
+export type WeekRosterColumnKind = 'name' | 'term' | 'track' | 'status' | 'memo';
 
 /** BASE·ADV 팀 표(주차 하나). */
 export function weekRosterColumns({
@@ -167,7 +165,6 @@ export function weekRosterColumns({
       minWidth: minStatusColWidth(statusButtonCount),
     },
     { kind: 'memo', id: 'memo', label: '비고', width: 240 },
-    ...(isAdv ? [] : [{ ...CONCURRENT_COLUMN, id: 'concurrent' }]),
   ];
 }
 
