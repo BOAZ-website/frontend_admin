@@ -10,6 +10,7 @@ import {
   initialCalendarMonth,
 } from '../src/pages/system-semesters/model/calendarMarks';
 import {
+  changedFieldsOf,
   commonWeeksOfForm,
   emptyScheduleForm,
   formFromSchedule,
@@ -24,6 +25,7 @@ import {
   displayWeekNoOf,
   voidWeekOptionsOf,
   weekRangeText,
+  voidChangesOf,
   withVoidWeek,
   withStart,
 } from '../src/pages/system-semesters/model/scheduleForm';
@@ -157,7 +159,10 @@ test('일정 입력 오류는 칸별로 나온다: 비운 기간, 뒤바뀐 날�
       ...VALID_INPUT,
       starts: { ...VALID_INPUT.starts, ADV: '', STUDY_TERM: '2027-02-01' },
     }),
-    { ADV: '1주차 시작일을 고르세요', STUDY_TERM: '학기 기간 안의 날짜를 고르세요' },
+    {
+      BASE: 'ADV 시작일이 BASE와 다르게 저장돼 있습니다. 날짜를 다시 고르세요',
+      STUDY_TERM: '학기 기간 안의 날짜를 고르세요',
+    },
   );
 });
 
@@ -570,4 +575,22 @@ test('withStart sets BASE and ADV to the same date and leaves study starts alone
     ...starts,
     STUDY_TERM: '2027-03-03',
   });
+});
+
+test('휴강 목록을 바꾸면 달라진 주만 남긴다', () => {
+  assert.deepEqual(
+    [...voidChangesOf(['2027-01-04', '2027-01-11'], ['2027-01-11', '2027-01-18'])],
+    [
+      ['2027-01-04', false],
+      ['2027-01-18', true],
+    ],
+  );
+  assert.equal(voidChangesOf(['2027-01-04'], ['2027-01-04']).size, 0);
+});
+
+test('설정은 바꾼 칸만 남기고, null로 비운 칸도 바꾼 것으로 본다', () => {
+  const saved = { name: '27-1', weekNo: 3 as number | null, weekdays: ['MONDAY'] };
+  assert.deepEqual(changedFieldsOf(saved, { ...saved, name: '27-2' }), { name: '27-2' });
+  assert.deepEqual(changedFieldsOf(saved, { ...saved, weekNo: null }), { weekNo: null });
+  assert.deepEqual(changedFieldsOf(saved, { ...saved, weekdays: ['MONDAY'] }), {});
 });

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pencil } from 'lucide-react';
+import { flushSync } from 'react-dom';
 
 import { SEMESTER_NAME_FORMAT_ERROR, SEMESTER_NAME_PATTERN } from '../model/scheduleForm';
 
@@ -41,6 +42,16 @@ export function SemesterNameTitle({
   // 고치기 전 이름. Esc를 누르면 이 이름으로 되돌린다.
   const startNameRef = useRef(name);
   const inputRef = useRef<HTMLInputElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  // 칸 밖에서 저장하거나 취소해 이름이 저장된 값과 같아지면 칸을 닫고 오류도 지운다. 입력하다 같아진 것이면 계속 고친다.
+  const [wasChanged, setWasChanged] = useState(isChanged);
+  if (wasChanged !== isChanged) {
+    setWasChanged(isChanged);
+    if (!isChanged && !isFocused) {
+      setIsEditing(false);
+      setError(null);
+    }
+  }
   // 제목을 눌러 고치는 칸을 열면 글자 끝에 커서를 둔다. 남아 있던 밑줄 칸을 직접 눌렀으면 누른 자리를 그대로 둔다.
   useEffect(() => {
     const input = inputRef.current;
@@ -62,9 +73,17 @@ export function SemesterNameTitle({
     close();
   };
 
+  /** 키보드로 편집을 마친다. 칸이 제목 버튼으로 바뀌면 포커스를 그 버튼으로 옮기고, 칸이 남으면 이어서 고친다. */
+  const finishByKey = (finish: () => void) => {
+    flushSync(finish);
+    if (buttonRef.current) buttonRef.current.focus();
+    else setIsEditing(true);
+  };
+
   if (!isEditing && !isChanged) {
     return (
       <button
+        ref={buttonRef}
         type="button"
         disabled={isDisabled}
         onClick={() => {
@@ -104,10 +123,16 @@ export function SemesterNameTitle({
             setError(null);
           }}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') event.currentTarget.blur();
+            if (event.key === 'Enter') {
+              // 포커스를 받은 제목 버튼이 같은 Enter로 눌려 칸이 다시 열리지 않게 한다.
+              event.preventDefault();
+              finishByKey(commit);
+            }
             if (event.key === 'Escape') {
-              onChange(startNameRef.current);
-              close();
+              finishByKey(() => {
+                onChange(startNameRef.current);
+                close();
+              });
             }
           }}
           // 남아 있던 밑줄 칸을 다시 누르면 그때부터 고치는 중으로 본다(Esc는 이때 이름으로 되돌린다).

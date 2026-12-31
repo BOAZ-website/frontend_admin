@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 
 import { MAX_VOID_WEEKS } from '@/entities/cohort/model/schedule';
@@ -44,8 +44,6 @@ import { GroupList, GroupRow } from './SectionBox';
 
 /** ADV 출결 제출(팀이 올리는 출결) 시작 주차를 비우는 선택지. 그때는 제출을 열지 않는다. */
 const ENTRY_CLOSED = 'closed';
-/** 일정을 읽지 못했을 때 다시 읽기까지 기다리는 시간. */
-const SCHEDULE_RETRY_MS = 3000;
 
 const TABS = ['settings', 'schedule', 'roster', 'roster-add', 'score-rule'] as const;
 type Tab = (typeof TABS)[number];
@@ -139,17 +137,11 @@ export function SeasonOverviewPanel(props: SeasonOverviewPanelProps) {
   // 규칙 목록만 읽는다. 「적용 중 규칙」 API는 진행 반기가 없으면(종료 뒤 다음 반기 활성화 전) 409라 함께 읽지 않는다.
   // 탭을 열 때만 읽는다.
   const scoreRules = useLoaded(tab === 'score-rule' ? 'score-rules' : null, loadScoreRules);
-  // 일정을 읽지 못하면 패널이 비므로 읽힐 때까지 SCHEDULE_RETRY_MS마다 다시 읽는다. 실패할 때마다 새 오류라 다시 건다.
-  const { scheduleError, reloadSchedule } = view;
-  useEffect(() => {
-    if (!scheduleError) return undefined;
-    const timer = window.setTimeout(reloadSchedule, SCHEDULE_RETRY_MS);
-    return () => window.clearTimeout(timer);
-  }, [scheduleError, reloadSchedule]);
   // shortcut: 반기 상세는 규칙을 rowid로, 규칙 API는 문자열 id로 가리켜 이름으로 찾는다. 백엔드 규칙 id가 하나로 정해지면 id로 바꾼다.
   const appliedRuleDetail =
     scoreRules.data?.find((rule) => rule.name === view.appliedRule?.name) ?? null;
 
+  const scheduleFailure = toLoadFailure(view.scheduleError);
   const scoreRulesFailure = toLoadFailure(scoreRules.error);
   const rosterFailure = toLoadFailure(view.rosterError);
   // 명단을 아직 받지 못한 자리(명단·명단 추가 탭).
@@ -173,7 +165,7 @@ export function SeasonOverviewPanel(props: SeasonOverviewPanelProps) {
         // 저장하지 않은 새 이름이 있으면 그 이름을 보인다.
         name={view.basics?.name ?? season.name}
         isChanged={(view.basics?.name ?? season.name) !== (view.info?.name ?? season.name)}
-        isDisabled={view.pending !== null}
+        isDisabled={view.pending !== null || view.scheduleError !== null}
         onChange={view.handleRename}
         // 이름은 설정이라 설정 탭에서 고친다. 다른 탭에서 제목을 누르면 설정 탭으로 옮길지 묻고, 확인하면 옮겨서 고친다.
         // 확인 창을 닫으면 브라우저가 페이지 포커스를 되돌리며 그사이 연 칸의 포커스를 빼앗아 칸이 닫힌다.
@@ -194,14 +186,33 @@ export function SeasonOverviewPanel(props: SeasonOverviewPanelProps) {
       />,
       props.titleSlot,
     );
-  // 일정을 읽지 못하면 오류 문구 없이 패널을 비워 두고(제목만 남긴다) 위에서 다시 읽는다.
-  if (view.scheduleError) return titleEditor || null;
+  // 처음부터 읽지 못했으면 보일 일정이 없어 탭 대신 안내를 둔다. 다시 읽다 실패했으면 아래에서 이전 일정 위에 알린다.
+  if (scheduleFailure && !info) {
+    return (
+      <>
+        {titleEditor}
+        <LoadFailureNotice
+          failure={scheduleFailure}
+          title="반기 일정을 불러오지 못했습니다."
+          isRetrying={view.isScheduleLoading}
+          onRetry={view.reloadSchedule}
+        />
+      </>
+    );
+  }
 
   return (
     // 패널 남은 높이를 채운다. 일정 탭의 달력이 이 높이에 맞춰 줄 높이를 나눈다.
     <div className="flex min-h-0 flex-1 flex-col gap-5">
       {titleEditor}
       <Toast toast={view.saveToast} onClose={view.closeSaveToast} />
+      {scheduleFailure && (
+        <InlineLoadFailure
+          failure={scheduleFailure}
+          title="최신 일정을 불러오지 못했습니다. 아래 일정은 이전 값일 수 있습니다."
+          onRetry={view.reloadSchedule}
+        />
+      )}
 
       <UnderlineTabs
         label="반기 보기"
@@ -260,7 +271,7 @@ export function SeasonOverviewPanel(props: SeasonOverviewPanelProps) {
                 <button
                   type="button"
                   className={PILL_OUTLINE}
-                  disabled={view.pending !== null}
+                  disabled={view.pending !== null || !view.isEditable}
                   onClick={view.handleSaveSchedule}
                 >
                   {view.pending === 'schedule' ? '저장 중' : '저장'}
