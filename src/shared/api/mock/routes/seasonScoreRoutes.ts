@@ -25,7 +25,14 @@ import type { ScoreRule } from '@/entities/score-rule/model/types';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 import { todayKst } from '@/shared/lib/clock';
 
-import { isAfterParallelQuit, parallelRuleKeyOf } from '../parallelScore';
+import {
+  type BaseSession,
+  countedBaseWeeks,
+  isAfterParallelQuit,
+  loadBaseSessions,
+  recordedBaseTracks,
+} from '../baseRecords';
+import { parallelRuleKeyOf } from '../parallelScore';
 import { listMembers, listTeams, loadSessions } from '../queries';
 import { ApiError, type MockRoute } from '../router';
 import { requireAny } from './adminAccountRoutes';
@@ -306,6 +313,22 @@ function studyKindSubtotals(groups: readonly SeasonStudyGroup[]) {
   }));
 }
 
+/**
+ * 점수에 넣을 BASE 부문. 병행 회원은 본래 부문과 병행 부문을 합쳐 센다(ATT-72).
+ * 부문을 옮긴 회원은 지금 본래 부문의 기록이 없고 다른 부문의 기록이 있다. 그때는 기록이 있는 부문을 한 번씩 센다.
+ */
+function baseTracksOf(
+  sessions: readonly BaseSession[],
+  { member_id, track, parallel_track }: Enrollment,
+): string[] {
+  const recorded = [...recordedBaseTracks(sessions, member_id)];
+  const hasMoved =
+    (track === parallel_track || !recorded.includes(track)) &&
+    recorded.some((item) => item !== track && item !== parallel_track);
+  if (hasMoved) return recorded;
+  return parallel_track && parallel_track !== track ? [track, parallel_track] : [track];
+}
+
 function calculate(
   db: Database,
   season: Season,
@@ -321,13 +344,15 @@ function calculate(
     'SELECT week_no, is_void, end_date FROM season_week WHERE activity_season_id = ?',
     [season.id],
   );
-  const teams = listTeams(db, { semesterCohort: season.id })
-    .filter((team) => team.group !== 'STUDY')
-    .map((team) => ({
-      ...team,
-      members: listMembers(db, team.id),
-      sessions: loadSessions(db, team.id).filter((session) => !period || session.period === period),
-    }));
+  const allBaseSessions = loadBaseSessions(db, season.id);
+  const baseSessions = allBaseSessions.filter(
+    (session) => unit === 'SEASON' || session.period_type === unit,
+  );
+  const advTeams = listTeams(db, { semesterCohort: season.id, group: 'ADV' }).map((team) => ({
+    ...team,
+    members: listMembers(db, team.id),
+    sessions: loadSessions(db, team.id).filter((session) => !period || session.period === period),
+  }));
   const events = queryAll<{
     user_id: number;
     status: AttendanceStatus;
@@ -363,51 +388,46 @@ function calculate(
       });
       continue;
     }
-    // 병행 회원은 본래 부문과 병행 부문 BASE 출결을 합쳐 센다(ATT-72).
-    const joinedTeams = teams.filter(
-      (item) =>
-        item.group === role && item.members.some((member) => member.userId === identity.member_id),
-    );
-    const trackTeams = joinedTeams.filter(
-      (item) => role === 'ADV' || item.track === track || item.track === parallel_track,
-    );
-    // 부문을 옮긴 회원은 지금 본래 부문 팀이 없다(병행 부문으로 옮겼으면 그 팀은 병행 팀이다).
-    // 그때는 병행 팀을 포함한 소속 팀의 출결을 한 번씩 센다.
-    const hasOwnTrackTeam =
-      track !== parallel_track && joinedTeams.some((item) => item.track === track);
-    const ownTeams = hasOwnTrackTeam ? trackTeams : joinedTeams;
+    const ownTeams =
+      role === 'ADV'
+        ? advTeams.filter((team) =>
+            team.members.some((member) => member.userId === identity.member_id),
+          )
+        : [];
     const team = ownTeams[0];
     let missing = 0;
-    const statuses = ownTeams.flatMap((own) => {
+    const advStatuses = ownTeams.flatMap((own) => {
       const teamMember = own.members.find((member) => member.userId === identity.member_id);
       return own.sessions.flatMap((session) => {
         const record = session.records.find(
           (item) => item.memberId === teamMember?.id && item.status !== 'unmarked',
         );
         const week = weeks.find(({ week_no }) => week_no === session.weekNum);
-        if (week?.is_void && (role === 'BASE' || !record)) return [];
+        if (week?.is_void && !record) return [];
         if (own.track === parallel_track && isAfterParallelQuit(week?.end_date, parallel_quit_on))
           return [];
         if (record) return [record.status];
-        if (
-          role === 'ADV' &&
-          !session.submitted &&
-          (week ? week.end_date < today : session.weekStatus === 'CLOSED')
-        ) {
-          // 팀을 만들기 전에 끝난 주차는 결석이 아니라 미정이다.
-          if (week && week.end_date < own.createdAt) return [];
-          missing++;
-          return ['unexcusedAbsent' as const];
-        }
-        return week
-          ? week.end_date < today
-            ? [null]
-            : []
-          : session.weekStatus === 'CLOSED'
-            ? [null]
-            : [];
+        const isClosed = week ? week.end_date < today : session.weekStatus === 'CLOSED';
+        if (!isClosed) return [];
+        if (session.submitted) return [null];
+        // 팀을 만들기 전에 끝난 주차는 결석이 아니라 미정이다.
+        if (week && week.end_date < own.createdAt) return [];
+        missing++;
+        return ['unexcusedAbsent' as const];
       });
     });
+    const statuses =
+      role === 'ADV'
+        ? advStatuses
+        : baseTracksOf(allBaseSessions, enrollment).flatMap((own) =>
+            countedBaseWeeks(
+              baseSessions,
+              own,
+              identity.member_id,
+              own === parallel_track ? parallel_quit_on : null,
+              today,
+            ).map((week) => week.status),
+          );
     const count = (status: AttendanceStatus) => statuses.filter((item) => item === status).length;
     const converted = Math.floor(count('unexcusedLate') / bundleSize);
     const unexcused = count('unexcusedAbsent') + converted;

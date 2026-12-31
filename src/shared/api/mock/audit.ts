@@ -307,23 +307,6 @@ export const AUDIT_RULES: readonly AuditRule[] = [
     detail: (r, { before, targetIds }) => permissionDiff(before, adminSnapshot(r, targetIds[0])),
   },
 
-  {
-    method: 'POST',
-    pattern: '/api/v1/hosts',
-    action: 'HOST_ACCOUNT_CREATE',
-    targetType: 'HOST',
-    targets: resultId,
-    // 어느 팀 출결을 맡는 계정인지 남긴다.
-    detail: (r) => {
-      const row = queryAll<{ team_name: string; group_type: string }>(
-        r.db,
-        'SELECT team_name, group_type FROM all_groups WHERE id = ?',
-        [String(bodyOf(r).teamId ?? '')],
-      )[0];
-      return row ? { teamName: row.team_name, group: row.group_type } : {};
-    },
-  },
-
   // 출결: 행사·점수 규칙·반기
   {
     method: 'POST',

@@ -5,15 +5,18 @@ import initSqlJs from 'sql.js';
 import type { Database } from 'sql.js';
 
 import { readTokenClaims } from '../src/shared/api/tokenClaims';
-import type { GroupLeaderAccount } from '../src/entities/host-account/model/types';
+import type {
+  GroupLeaderAccountResponse,
+  HostIssueResponse,
+} from '../src/entities/host-account/model/dto';
 import { ApiError } from '../src/shared/api/apiError';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
-import { ledGroupsOf, setStudyLeader, studyGroupApi } from './groupApi';
+import { issueHostBody, ledGroupsOf, setStudyLeader, studyGroupApi } from './groupApi';
 
-// 그룹 계정 관리(HOST 계정): 백엔드 HOST 계정·그룹 리더 설계문서 2026-11-06판 2·3절.
+// 그룹 계정 관리(HOST 계정): 표 ADMIN-13, 발급 ATT-81. 계정 정리는 백엔드 HOST 계정·그룹 리더 설계문서 2026-11-06판 3절.
 
 // 유저 DB + 행사 DB(앱과 같은 순서로 함께 올린다. 반기 전환이 행사 표도 다룬다)
 
@@ -27,6 +30,9 @@ const MASTER_ID = 1;
 const OPS_ID = 4;
 const PLANNER_ID = 6;
 const FAR_FUTURE = '2999-12-31';
+const TABLE = '/api/v1/admin/host-accounts/groups';
+const accountPath = (groupId: string) =>
+  `/api/v1/admin/attendance/groups/${groupId}/leader/account`;
 
 async function setup() {
   const SQL = await initSqlJs();
@@ -38,9 +44,18 @@ async function setup() {
     router.dispatch(db, method, path, body) as T;
   const actAs = (accountId: number) => call('PUT', '/api/v1/mock/admin-session', { accountId });
   actAs(OPS_ID);
-  const rows = () => call<GroupLeaderAccount[]>('GET', '/api/v1/hosts');
-  const rowOf = (teamId: string) => rows().find((row) => row.teamId === teamId);
-  return { db, call, actAs, rows, rowOf };
+  const rows = (groupType: 'ADV_TEAM' | 'STUDY') =>
+    call<{ data: GroupLeaderAccountResponse[] }>('GET', `${TABLE}?group_type=${groupType}`).data;
+  const rowOf = (teamId: string) =>
+    [...rows('ADV_TEAM'), ...rows('STUDY')].find((row) => String(row.group_id) === teamId);
+  /** 그룹의 현재 팀장에게 발급한다. */
+  const issue = (teamId: string, username: string, password = 'Passw0rd!') =>
+    call<{ status: number; data: HostIssueResponse }>(
+      'POST',
+      accountPath(teamId),
+      issueHostBody(db, teamId, username, password),
+    );
+  return { db, call, actAs, rows, rowOf, issue };
 }
 
 const hostExists = (db: Database, username: string) =>
@@ -56,26 +71,55 @@ function expectApiError(work: () => unknown, status: number, code?: string) {
 
 // ── 표 ──────────────────────────────────────────────────────────────
 
-test('표: 진행 중인 그룹마다 현재 팀장과 그 계정을 주고, 계정이 없으면 account가 null이다', async () => {
-  const { rowOf } = await setup();
+test('표: 진행 중인 그룹마다 현재 팀장과 그 계정을 주고, 계정이 없으면 계정 칸이 null이다', async () => {
+  const { rows, rowOf } = await setup();
 
-  assert.deepEqual(rowOf('adv_t1'), {
-    teamId: 'adv_t1',
-    groupType: 'ADV',
-    leaderUserId: 46,
-    account: { id: 102, username: 'host_adv_ana1', role: 'HOST' },
-  });
-  assert.equal(rowOf('adv_t2')?.account, null);
+  const row = rowOf('adv_t1');
+  assert.equal(row?.group_type, 'ADV_TEAM');
+  assert.equal(row?.study_kind, null);
+  assert.equal(row?.member_id, 46);
+  assert.deepEqual([row?.admin_id, row?.username, row?.role], [102, 'host_adv_ana1', 'HOST']);
+  const empty = rowOf('adv_t2');
+  assert.deepEqual([empty?.admin_id, empty?.username, empty?.role], [null, null, null]);
+  assert.ok(rows('STUDY').every((item) => item.group_type === 'STUDY' && item.study_kind));
+  assert.ok(rows('STUDY').every((item) => typeof item.group_id === 'number'));
+});
+
+test('표: 팀장의 기수 순으로 준다', async () => {
+  const { rows } = await setup();
+  const terms = rows('ADV_TEAM').map((row) => row.term);
+
+  assert.ok(terms.length > 1);
+  assert.deepEqual(
+    terms,
+    [...terms].sort((a, b) => a - b),
+  );
+});
+
+test('표: 팀장이 반기 명단에 없으면 그 팀은 나오지 않는다', async () => {
+  const { db, rowOf } = await setup();
+  assert.ok(rowOf('adv_t2'));
+  execute(
+    db,
+    `UPDATE member_enrollment SET deleted_at = '2026-12-31 00:00:00'
+      WHERE member_id = 81 AND activity_season_id = 27`,
+  );
+
+  assert.equal(rowOf('adv_t2'), undefined);
+});
+
+test('표: group_type이 없거나 잘못된 값이면 400이다', async () => {
+  const { call } = await setup();
+
+  expectApiError(() => call('GET', TABLE), 400, 'MISSING_PARAMETER');
+  expectApiError(() => call('GET', `${TABLE}?group_type=ADV`), 400, 'INVALID_PARAMETER_TYPE');
 });
 
 test('표: 운영진이 팀장이면 HOST 계정 대신 운영진 계정이 보인다', async () => {
   const { rowOf } = await setup();
+  const row = rowOf('1');
 
-  assert.deepEqual(rowOf('1')?.account, {
-    id: MASTER_ID,
-    username: 'boaz_master',
-    role: 'MASTER',
-  });
+  assert.deepEqual([row?.admin_id, row?.username, row?.role], [MASTER_ID, 'boaz_master', 'MASTER']);
 });
 
 test('표: 기간이 끝난 스터디와 팀장이 없는 팀은 나오지 않는다', async () => {
@@ -97,118 +141,102 @@ test('표: "HOST 계정 발급 조회" 권한이 없으면 403이다', async () 
   const { call, actAs } = await setup();
   actAs(PLANNER_ID);
 
-  expectApiError(() => call('GET', '/api/v1/hosts'), 403);
+  expectApiError(() => call('GET', `${TABLE}?group_type=ADV_TEAM`), 403, 'ACCESS_DENIED');
 });
 
 // ── 발급 ────────────────────────────────────────────────────────────
 
 test('발급: 팀의 현재 팀장에게 HOST 계정이 생기고, 그 팀장이 맡은 그룹에 바로 연결된다', async () => {
-  const { db, call, rowOf } = await setup();
+  const { db, rowOf, issue } = await setup();
 
-  const issued = call<{ id: number; userId: number; username: string }>('POST', '/api/v1/hosts', {
-    teamId: 'adv_t2',
-    username: 'host_adv_ana2',
-    password: 'boaz2026!new',
-  });
+  const { status, data: issued } = issue('adv_t2', 'host_adv_ana2');
 
-  assert.equal(issued.userId, 81);
+  assert.equal(status, 201);
+  assert.equal(issued.member_id, 81);
   assert.equal(issued.username, 'host_adv_ana2');
-  assert.ok(!('password' in issued), '응답에는 비밀번호를 담지 않는다');
-  assert.deepEqual(rowOf('adv_t2')?.account, {
-    id: issued.id,
-    username: 'host_adv_ana2',
-    role: 'HOST',
-  });
-  assert.deepEqual(ledGroupsOf(db, issued.id), ['adv_t2']);
+  assert.equal(issued.group_id, 'adv_t2');
+  assert.equal(issued.leader.host_account_status, 'HAS_ACCOUNT');
+  assert.ok(!JSON.stringify(issued).includes('Passw0rd!'), '응답에는 비밀번호를 담지 않는다');
+  const row = rowOf('adv_t2');
+  assert.deepEqual([row?.admin_id, row?.role], [issued.admin_id, 'HOST']);
+  assert.deepEqual(ledGroupsOf(db, issued.admin_id), ['adv_t2']);
 });
 
 test('발급: 비밀번호가 규칙에 맞지 않으면 400 INVALID_INPUT_VALUE이고 계정이 생기지 않는다', async () => {
-  const { call, rowOf } = await setup();
-  const issue = (password: string) =>
-    call('POST', '/api/v1/hosts', { teamId: 'adv_t2', username: 'host_adv_ana2', password });
+  const { rowOf, issue } = await setup();
 
   for (const password of ['', 'Short1!', 'nodigits!', 'NoSpecial1', '12345678!', 'abcd123~']) {
-    expectApiError(() => issue(password), 400, 'INVALID_INPUT_VALUE');
+    expectApiError(() => issue('adv_t2', 'host_adv_ana2', password), 400, 'INVALID_INPUT_VALUE');
   }
-  assert.equal(rowOf('adv_t2')?.account, null);
+  assert.equal(rowOf('adv_t2')?.admin_id, null);
 });
 
-test('발급: 아이디는 형식을 제한하지 않고 빈 값만 400이다', async () => {
-  const { call } = await setup();
-  const issue = (username: string) =>
-    call('POST', '/api/v1/hosts', { teamId: 'adv_t2', username, password: 'Passw0rd!' });
+test('발급: 아이디 형식이 맞지 않으면 400 INVALID_INPUT_VALUE이고 계정이 생기지 않는다', async () => {
+  const { rowOf, issue } = await setup();
 
-  expectApiError(() => issue('   '), 400, 'INVALID_INPUT_VALUE');
-  // 4~20자 영문 소문자·숫자·밑줄 제한이 없다(백엔드 ADMIN-02는 빈 값만 막는다).
-  assert.equal(issue('Host-A2').username, 'Host-A2');
-});
-
-test('발급: 아이디가 255자를 넘거나 줄바꿈이 있으면 400 INVALID_INPUT_VALUE이고 계정이 생기지 않는다', async () => {
-  const { call, rowOf } = await setup();
-  const issue = (username: string) =>
-    call('POST', '/api/v1/hosts', { teamId: 'adv_t2', username, password: 'Passw0rd!' });
-
-  expectApiError(() => issue('a'.repeat(256)), 400, 'INVALID_INPUT_VALUE');
-  expectApiError(() => issue('host\nadv'), 400, 'INVALID_INPUT_VALUE');
-  expectApiError(() => issue('host\radv'), 400, 'INVALID_INPUT_VALUE');
-  assert.equal(rowOf('adv_t2')?.account, null);
-  // 정확히 255자는 받는다.
-  assert.equal(issue('a'.repeat(255)).username.length, 255);
+  for (const username of ['   ', 'abc', 'a'.repeat(21), 'Host-A2', ' host_a2', 'host\nadv']) {
+    expectApiError(() => issue('adv_t2', username), 400, 'INVALID_INPUT_VALUE');
+  }
+  assert.equal(rowOf('adv_t2')?.admin_id, null);
 });
 
 test('발급: 이미 계정이 있는 팀장(운영진·HOST)은 409 DUPLICATE_MEMBER_ACCOUNT', async () => {
-  const { call } = await setup();
-  const issue = (teamId: string) =>
-    call('POST', '/api/v1/hosts', { teamId, username: 'host_extra', password: 'Passw0rd!' });
+  const { issue } = await setup();
 
-  expectApiError(() => issue('adv_t1'), 409, 'DUPLICATE_MEMBER_ACCOUNT');
-  expectApiError(() => issue('1'), 409, 'DUPLICATE_MEMBER_ACCOUNT');
+  expectApiError(() => issue('adv_t1', 'host_extra'), 409, 'DUPLICATE_MEMBER_ACCOUNT');
+  expectApiError(() => issue('1', 'host_extra'), 409, 'DUPLICATE_MEMBER_ACCOUNT');
 });
 
-test('발급: 진행 중이 아닌 그룹은 409 GROUP_NOT_IN_PROGRESS, 탈퇴한 팀장은 409 MEMBER_WITHDRAWN', async () => {
-  const { db, call } = await setup();
+test('발급: 요청한 등록이 현재 팀장이 아니면 409 LEADER_CHANGED이고 계정이 생기지 않는다', async () => {
+  const { db, call, rowOf } = await setup();
+  const body = issueHostBody(db, 'adv_t2', 'host_a2', 'Passw0rd!');
   execute(
     db,
-    "UPDATE season_period SET end_date = date(start_date, '+1 day') WHERE period_type = 'VACATION'",
-  );
-  setStudyLeader(db, 3, 75);
-  expectApiError(
-    () =>
-      call('POST', '/api/v1/hosts', {
-        teamId: '3',
-        username: 'host_b2',
-        password: 'Passw0rd!',
-      }),
-    409,
-    'GROUP_NOT_IN_PROGRESS',
+    `UPDATE teams SET leader_id = (SELECT user_id FROM team_members
+       WHERE team_id = 'adv_t2' AND user_id <> 81 LIMIT 1) WHERE id = 'adv_t2'`,
   );
 
+  expectApiError(() => call('POST', accountPath('adv_t2'), body), 409, 'LEADER_CHANGED');
+  assert.equal(rowOf('adv_t2')?.admin_id, null);
+});
+
+test('발급: 없는 그룹은 404, 진행 중이 아닌 반기의 그룹은 409다', async () => {
+  const { db, call, issue } = await setup();
+  const body = issueHostBody(db, 'adv_t2', 'host_a2', 'Passw0rd!');
+  expectApiError(() => call('POST', accountPath('no_such'), body), 404, 'GROUP_NOT_FOUND');
+
+  execute(db, "UPDATE activity_season SET status = 'DRAFT' WHERE id = 27");
+  expectApiError(() => issue('adv_t2', 'host_a2'), 409, 'SEASON_NOT_ACTIVE');
+  execute(db, "UPDATE activity_season SET status = 'ARCHIVED' WHERE id = 27");
+  expectApiError(() => issue('adv_t2', 'host_a2'), 409, 'SEASON_ARCHIVED');
+});
+
+test('발급: 기간이 끝나 표에 없는 스터디의 팀장에게도 계정이 생긴다', async () => {
+  const { db, rowOf, issue } = await setup();
+  setStudyLeader(db, 5, 81);
+  assert.equal(rowOf('5')?.member_id, 81);
+  execute(db, "UPDATE season_period SET start_date = '2000-01-01', end_date = '2000-01-02'");
+  assert.equal(rowOf('5'), undefined);
+
+  const { status, data } = issue('5', 'host_ended');
+  assert.equal(status, 201);
+  assert.equal(data.member_id, 81);
+});
+
+test('발급: 탈퇴·제명한 팀장은 409다', async () => {
+  const { db, issue } = await setup();
+
   execute(db, "UPDATE member SET status = 'WITHDRAWN' WHERE id = 81");
-  expectApiError(
-    () =>
-      call('POST', '/api/v1/hosts', {
-        teamId: 'adv_t2',
-        username: 'host_a2',
-        password: 'Passw0rd!',
-      }),
-    409,
-    'MEMBER_WITHDRAWN',
-  );
+  expectApiError(() => issue('adv_t2', 'host_a2'), 409, 'MEMBER_WITHDRAWN');
+  execute(db, "UPDATE member SET status = 'EXPELLED' WHERE id = 81");
+  expectApiError(() => issue('adv_t2', 'host_a2'), 409, 'MEMBER_EXPELLED');
 });
 
 test('발급: "HOST 계정 발급 CUD" 권한이 없으면 403이다', async () => {
-  const { call, actAs } = await setup();
+  const { actAs, issue } = await setup();
   actAs(PLANNER_ID);
 
-  expectApiError(
-    () =>
-      call('POST', '/api/v1/hosts', {
-        teamId: 'adv_t2',
-        username: 'host_a2',
-        password: 'Passw0rd!',
-      }),
-    403,
-  );
+  expectApiError(() => issue('adv_t2', 'host_a2'), 403, 'ACCESS_DENIED');
 });
 
 // ── 팀장 지정·변경과 계정 정리 ──────────────────────────────────────

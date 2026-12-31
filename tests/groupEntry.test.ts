@@ -41,7 +41,9 @@ async function setup() {
   const readStudy = (groupId: number) => call('GET', roundPath(groupId));
   const saveStudy = (groupId: number) => call('PUT', roundPath(groupId), {});
   const leaderStudyIds = () =>
-    call<{ data: { group_id: number }[] }>('GET', leaderPath).data.map((group) => group.group_id);
+    call<{ data: { group_id: number; group_type: string }[] }>('GET', leaderPath)
+      .data.filter((group) => group.group_type === 'STUDY')
+      .map((group) => group.group_id);
   const saveAdv = (teamId: string, week: number) =>
     call('PUT', `/api/v1/adv-teams/${teamId}/weeks/${week}/attendance`, { records: [] });
   const entryTeamIds = (path: string) =>
