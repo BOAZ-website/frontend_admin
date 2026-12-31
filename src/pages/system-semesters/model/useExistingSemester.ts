@@ -215,19 +215,20 @@ export function useExistingSemester({
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   const [isAttempted, setIsAttempted] = useState(false);
   // 설정을 저장한 뒤 새 값을 다시 읽어 올 때까지 초안을 둔다. 바로 지우면 옛 값이 잠깐 보였다가 바뀐다.
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  // 설정만 저장되고 휴강은 실패했으면('settings') 휴강 초안은 남긴다.
+  const [refreshing, setRefreshing] = useState<'all' | 'settings' | null>(null);
   const [saveToast, setSaveToast] = useState<ToastMessage | null>(null);
   // 진행 중인 설정 저장. 저장 요청은 여러 개라(ATT-04, ATT-09 주마다) 끝날 때까지 같은 저장을 다시 보내지 않는다.
   const savingRef = useRef<Promise<boolean> | null>(null);
   // 저장이 끝나면 옮길 곳. 저장하는 동안 여러 번 누르면 마지막에 누른 곳만 남는다.
   const nextMoveRef = useRef<(() => void) | null>(null);
-  if (isRefreshing && !scheduleState.isLoading) {
-    setIsRefreshing(false);
+  if (refreshing && !scheduleState.isLoading) {
+    setRefreshing(null);
     setDraftForm(null);
     setDraftBasics(null);
-    setDraftVoidChanges(null);
+    if (refreshing === 'all') setDraftVoidChanges(null);
   }
-  const busy = pending ?? (isRefreshing ? 'schedule' : null);
+  const busy = pending ?? (refreshing ? 'schedule' : null);
 
   const isSettingsDirty = draftForm !== null || draftBasics !== null;
   const isScheduleDirty = isSettingsDirty || draftVoidChanges !== null;
@@ -240,7 +241,8 @@ export function useExistingSemester({
     if (!isDirty) return undefined;
     return registerLeaveGuard((proceed) => {
       // 최신 일정을 읽지 못해 저장할 수 없으면 설정 수정도 버릴지 묻는다.
-      if (!isScheduleDirty || (!isEditable && busy === null)) return window.confirm(discardMessage);
+      if (!isScheduleDirty || (!isEditable && busy !== 'schedule'))
+        return window.confirm(discardMessage);
       // 명단 수정도 있으면 설정을 저장한 뒤 명단 수정을 버릴지 한 번 더 묻는다.
       return confirmSaveSettings(
         isRosterDirty ? () => window.confirm(discardMessage) && proceed() : proceed,
@@ -375,16 +377,15 @@ export function useExistingSemester({
         for (const week of [...unvoided, ...changed.filter((week) => !week.isVoid)])
           await setWeekVoid(week.weekId, !week.isVoid);
       } catch (error) {
-        // 설정은 이미 저장됐으므로 휴강 초안만 남긴다. 남겨 두면 다시 저장할 때 그사이 다른 운영진이 바꾼 칸을 되돌린다.
-        setDraftForm(null);
-        setDraftBasics(null);
+        // 설정은 이미 저장됐으므로 새 값을 읽은 뒤 설정 초안만 지운다. 남겨 두면 다시 저장할 때 그사이 다른 운영진이 바꾼 칸을 되돌린다.
+        setRefreshing('settings');
         throw error;
       } finally {
         scheduleState.reload();
       }
     }).then((isSaved) => {
       if (!isSaved) return false;
-      setIsRefreshing(true);
+      setRefreshing('all');
       // 이름도 함께 고쳤으면 새 이름으로 알린다.
       const savedName = draftBasics?.name ?? name;
       setSaveToast({
@@ -460,7 +461,7 @@ export function useExistingSemester({
     }
     // 저장을 마치고 새 값을 읽는 중이면 이미 저장됐으므로 묻지 않고 옮긴다. 바로 true를 돌려주면 proceed에 든
     // 다음 확인(명단 수정을 버릴지)을 건너뛰므로 proceed로 옮긴다.
-    if (isRefreshing) {
+    if (refreshing === 'all') {
       proceed();
       return false;
     }
