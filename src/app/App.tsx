@@ -54,6 +54,7 @@ import { isActivePage, PAGE_LABELS } from '@/shared/config/pageLabels';
 import { IS_DEV_ACCOUNTS_ENABLED } from '@/shared/config/devAccounts';
 import { setAccessToken, setSessionEndedHandler, shouldUseMockApi } from '@/shared/api/client';
 import { confirmLeave, DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
+import { alertApiError } from '@/shared/lib/alertApiError';
 import { errorCodeLine, formatApiError, toLoadFailure } from '@/shared/lib/formatApiError';
 import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
 import {
@@ -713,7 +714,16 @@ export default function App() {
       setMyPwInvalidIds(
         isApiError(error, { code: 'INVALID_CURRENT_PASSWORD' }) ? ['my-current-pw'] : [],
       );
-      setMyPwError(formatApiError(error));
+      // 현재 비밀번호·입력값을 거절한 것만 창 안에 보이고(#93 예외), 그 밖의 실패는 알림창으로 알린다.
+      if (
+        isApiError(error, { code: 'INVALID_CURRENT_PASSWORD' }) ||
+        isApiError(error, { code: 'INVALID_INPUT_VALUE' })
+      ) {
+        setMyPwError(formatApiError(error));
+      } else {
+        alertApiError(error);
+      }
+      document.getElementById('my-current-pw')?.focus();
       return;
     }
     setIsSavingMyPw(false);
@@ -1277,7 +1287,7 @@ export default function App() {
                     ))}
                   </div>
                   {/* 칸별 입력 오류는 각 칸 아래(위 상자 안)에 보인다. 여기는 평소 비밀번호 규칙 안내이고,
-                      서버가 거절한 오류(#93 예외)가 나면 같은 자리에 그 문구를 보인다. */}
+                      서버가 비밀번호·입력값을 거절한 오류(#93 예외)가 나면 같은 자리에 그 문구를 보인다. */}
                   {/* 두 문구를 한 격자 칸에 겹쳐 둔다. 오류 영역(role="alert")이 늘 있어야 화면 낭독기가 바뀐 내용을 읽고,
                       새 비밀번호 칸의 aria-describedby도 사라지지 않는 안내를 가리킨다. 칸 높이는 더 긴 쪽을 따라 아래 버튼을 덮지 않는다. */}
                   <div className="grid">

@@ -143,7 +143,7 @@ import {
   type StudySubmissionDetail,
   type StudySubmissionEvidence,
 } from '@/entities/attendance/api/studySubmissionReviewApi';
-import { ApiError } from '@/shared/api/apiError';
+import { ApiError, isApiError } from '@/shared/api/apiError';
 import {
   saveStudyCell,
   type SaveStudyCellRequest,
@@ -2101,7 +2101,7 @@ export function InternalCategoryAttendancePage({
       .then(
         () => true,
         (error: unknown) => {
-          alert(error instanceof Error ? error.message : '출결을 저장하지 못했습니다.');
+          alertApiError(error);
           return false;
         },
       )
@@ -2281,12 +2281,8 @@ export function InternalCategoryAttendancePage({
       setApprovalReasonFor(null);
     } catch (cause) {
       // 실패하면 사유 창을 닫지 않아 입력한 사유가 남는다(R10-4).
-      alert(cause instanceof Error ? cause.message : '출결을 승인하지 못했습니다.');
-      if (
-        cause instanceof ApiError &&
-        cause.status === 409 &&
-        !RELOADABLE_APPROVAL_CONFLICTS.has(cause.code)
-      )
+      alertApiError(cause);
+      if (isApiError(cause, { status: 409 }) && !RELOADABLE_APPROVAL_CONFLICTS.has(cause.code))
         setBlockedApprovalId(submission.submission_id);
     } finally {
       setIsApprovingStudy(false);
@@ -4245,7 +4241,7 @@ export function InternalCategoryAttendancePage({
                   </button>
                 )}
                 {groupSettings.message ? (
-                  <p role="alert" className="text-xs text-red-600">
+                  <p role="alert" className="text-xs whitespace-pre-line text-red-600">
                     {groupSettings.message}
                   </p>
                 ) : (isGroupSettings ? settingsDetail && rosterCandidates : true) &&

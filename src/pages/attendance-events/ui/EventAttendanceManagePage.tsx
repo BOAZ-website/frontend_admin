@@ -1606,6 +1606,13 @@ export function EventAttendanceManagePage({
         );
       }
     };
+    reader.onerror = () => {
+      if (isStale()) {
+        return;
+      }
+      clearNewEventCsv(slot);
+      window.alert('CSV 파일을 읽지 못했습니다. 다시 선택해 주세요.');
+    };
     reader.readAsText(file, 'UTF-8');
   }
 

@@ -48,7 +48,9 @@ export function AccountDeliveryDialog({
       await navigator.clipboard.writeText(text);
       setIsCopied(true);
     } catch {
-      // 브라우저가 클립보드 접근을 막으면 글을 골라 두어 직접 복사하게 한다.
+      // 브라우저가 클립보드 접근을 막으면 알리고, 글을 골라 두어 직접 복사하게 한다. 알림창 뒤에 골라야 선택이 남는다.
+      // 전달문에는 비밀번호가 있을 수 있어 알림창·로그에 넣지 않는다.
+      window.alert('클립보드에 복사하지 못했습니다. 선택된 글을 직접 복사해 주세요.');
       textRef.current?.select();
     }
   };

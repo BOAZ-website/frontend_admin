@@ -42,7 +42,7 @@ interface State {
 
 /**
  * 화면에서 처리하지 못한 오류를 브라우저 기본 알림창으로(오류 이름만, 메시지는 보이지 않음) 알리고, 화면 복원용 저장값을 지운 뒤 새로고침한다.
- * 짧은 시간에 오류가 되풀이되면(errorReload.ts의 상한) 저절로 새로고침하지 않고, 안내와 새로고침 버튼을 보인다.
+ * 짧은 시간에 오류가 되풀이되면(errorReload.ts의 상한) 저절로 새로고침하지 않고, 알림창을 띄운 뒤 안내와 새로고침 버튼을 남긴다.
  */
 class GlobalErrorBoundary extends Component<Props, State> {
   public state: State = { hasError: false, stoppedText: null };
@@ -54,7 +54,10 @@ class GlobalErrorBoundary extends Component<Props, State> {
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('Uncaught React Error:', error, errorInfo);
     if (!recordErrorReload()) {
-      this.setState({ stoppedText: boundaryAlertText(error, true) });
+      const stoppedText = boundaryAlertText(error, true);
+      this.setState({ stoppedText });
+      // 확인을 눌러도 자동 새로고침하지 않는다. 브라우저가 반복 알림창을 막으면 끝없이 새로고침될 수 있다.
+      window.alert(stoppedText);
       return;
     }
     window.alert(boundaryAlertText(error, false));
