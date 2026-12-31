@@ -48,9 +48,9 @@ test('지각과 조퇴 배점이 다르면 안내가 들어가게 지각조퇴 �
   assert.equal(lateWidth('지각 -1, 조퇴 -2'), 88);
 });
 
-test('주차 하나 표의 열: BASE는 비고 뒤에 병행 여부가 있고, ADV는 부문이 있다', () => {
+test('주차 하나 표의 열: 병행 여부는 없고, ADV에만 부문이 있다', () => {
   const rosterOf = (isAdv: boolean) => labelsOf(weekRosterColumns({ isAdv, statusButtonCount: 0 }));
-  assert.deepEqual(rosterOf(false), ['이름', '기수', '출결', '비고', '병행 여부']);
+  assert.deepEqual(rosterOf(false), ['이름', '기수', '출결', '비고']);
   assert.deepEqual(rosterOf(true), ['이름', '기수', '부문', '출결', '비고']);
 });
 
