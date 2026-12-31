@@ -74,8 +74,6 @@ const STATUS_OPTIONS_BY_FORMAT: Record<EventAttendanceFormat, readonly AttendSta
     { value: 'unexcusedAbsent', code: 'X', label: '무단결석' },
     UNMARKED_OPTION,
   ],
-  // 기타: 출결 버튼이 없다. 출결은 명단 파일의 열에 글자로 직접 입력한다.
-  OTHER: [],
 };
 
 export function statusOptionsOf(
@@ -173,14 +171,6 @@ export const EVENT_FORMAT_OPTIONS: readonly EventFormatOption[] = [
   },
 ];
 
-/**
- * 출결 버튼 없이 명단 파일의 열을 그대로 쓰는 방식인지(기타).
- * 새 행사는 기타 방식으로 만들 수 없고, 이미 있는 기타 방식 행사를 보여 줄 때만 쓴다.
- */
-export function usesFreeformColumns(format: EventAttendanceFormat | undefined): boolean {
-  return format === 'OTHER';
-}
-
 export const DEFAULT_EVENT_FORMAT: EventAttendanceFormat = 'GENERAL';
 
 /** 명단 파일에서 비고로 받는 열(별도 컬럼으로 만들지 않는다). */
@@ -215,13 +205,12 @@ export function eventFormatOptionOf(format: EventAttendanceFormat): EventFormatO
 
 /**
  * 명단 파일에서 출결을 적는 열(운영지원팀 양식). 이 열은 표의 글자 컬럼으로 만들지 않고 출결 값으로 읽는다.
- * 일반 행사형은 이름 뒤의 행사 열이 출결 열이다(sessionLabelsFromHeader). 기타는 열을 그대로 둔다.
+ * 일반 행사형은 이름 뒤의 행사 열이 출결 열이다(sessionLabelsFromHeader).
  */
 export const STATUS_HEADERS_BY_FORMAT: Record<EventAttendanceFormat, readonly string[]> = {
   NEWCOMER: ['출석'],
   CONFERENCE: ['1차 출석 확인', '2차 출석 확인', '출석'],
   GENERAL: [],
-  OTHER: [],
 };
 
 /** 명단 파일의 출결 열에서 읽은 출결. 값이 없거나 그 방식에 없는 코드면 그 칸은 비어 있다. */

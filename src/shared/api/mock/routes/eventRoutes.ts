@@ -14,14 +14,13 @@ import { applyAttendeePatch, type AttendeePatch } from '@/entities/event/model/a
 import type {
   AttendanceEvent,
   AttendeeRecord,
-  EventStatusOption,
+  EventAttendanceFormat,
 } from '@/entities/event/model/types';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 
 import { notFound, resolveSemester } from '../queries';
 import { ApiError, type MockRoute } from '../router';
 import { optionalNumber, optionalString, readBody, requiredString } from '../validate';
-import { withoutKeys } from '@/shared/lib/object';
 
 function semesterEventIds(db: Database, semesterLabel?: string | null): Set<string> {
   const { cohort } = resolveSemester(db, semesterLabel);
@@ -38,31 +37,11 @@ function findEvent(db: Database, eventId: string): AttendanceEvent {
   return event;
 }
 
-/**
- * 기타(OTHER) 방식 행사의 출결 값을 읽는다. [{code, label}] 배열이어야 한다.
- * 다른 방식의 출결 값은 프론트에 고정되어 있으므로, 기타가 아니면 보내도 저장하지 않는다.
- */
-function statusOptionsOf(input: Record<string, unknown>): EventStatusOption[] | undefined {
-  if (input.attendanceFormat !== 'OTHER' || input.statusOptions === undefined) return undefined;
-  const raw = input.statusOptions;
-  const isValid =
-    Array.isArray(raw) &&
-    raw.every(
-      (item) =>
-        typeof item === 'object' &&
-        item !== null &&
-        typeof (item as Record<string, unknown>).code === 'string' &&
-        typeof (item as Record<string, unknown>).label === 'string',
-    );
-  if (!isValid) {
-    throw new ApiError(
-      400,
-      'INVALID_INPUT_VALUE',
-      'statusOptions는 {code, label} 배열이어야 합니다.',
-    );
-  }
-  return raw as EventStatusOption[];
-}
+const EVENT_FORMATS: readonly unknown[] = [
+  'NEWCOMER',
+  'CONFERENCE',
+  'GENERAL',
+] satisfies EventAttendanceFormat[];
 
 const ATTEND_STATUSES: readonly string[] = [
   'present',
@@ -78,7 +57,6 @@ const PATCH_KEYS: readonly string[] = [
   'status',
   'secondStatus',
   'sessionStatuses',
-  'customStatus',
   'checkedInAt',
   'customAnswers',
 ];
@@ -110,13 +88,6 @@ function attendeePatchOfBody(body: unknown): AttendeePatch {
   if (input.sessionStatuses !== undefined && !isStringRecord(input.sessionStatuses, isStatus)) {
     throw badRequest('sessionStatuses는 행사 이름 → 출결 값 객체여야 합니다.');
   }
-  if (
-    input.customStatus !== undefined &&
-    input.customStatus !== null &&
-    typeof input.customStatus !== 'string'
-  ) {
-    throw badRequest('customStatus는 문자열이거나 null이어야 합니다.');
-  }
   if (input.checkedInAt !== undefined && typeof input.checkedInAt !== 'string') {
     throw badRequest('checkedInAt은 문자열이어야 합니다.');
   }
@@ -134,9 +105,10 @@ function eventOf(body: unknown, id?: string): AttendanceEvent {
   const input = readBody(body);
   requiredString(input, 'title');
   const eventId = id ?? requiredString(input, 'id');
-  const rest = withoutKeys(input as unknown as AttendanceEvent, 'statusOptions');
-  const statusOptions = statusOptionsOf(input);
-  return { ...rest, id: eventId, ...(statusOptions ? { statusOptions } : {}) };
+  if (input.attendanceFormat !== undefined && !EVENT_FORMATS.includes(input.attendanceFormat)) {
+    throw badRequest('attendanceFormat 값이 올바르지 않습니다.');
+  }
+  return { ...(input as unknown as AttendanceEvent), id: eventId };
 }
 
 export const eventRoutes: MockRoute[] = [
@@ -153,8 +125,7 @@ export const eventRoutes: MockRoute[] = [
   {
     method: 'POST',
     pattern: '/api/v1/events',
-    summary:
-      '행사 생성(추가 컬럼 포함). 기타 방식은 statusOptions로 출결 값을 보낼 수 있다. 같은 id가 있으면 409',
+    summary: '행사 생성(추가 컬럼 포함). 같은 id가 있으면 409',
     handler: ({ db, body }) => {
       const input = readBody(body);
       const event = eventOf(input);
@@ -292,7 +263,7 @@ export const eventRoutes: MockRoute[] = [
     method: 'PATCH',
     pattern: '/api/v1/events/:eventId/attendees/:attendeeId',
     summary:
-      '행사 참가자 한 명의 부분 저장(출결·2차 출결·행사별 출결·기타 출결·체크인 시각·추가 컬럼 값). 바뀐 칸만 받아 지금 값에 합친다',
+      '행사 참가자 한 명의 부분 저장(출결·2차 출결·행사별 출결·체크인 시각·추가 컬럼 값). 바뀐 칸만 받아 지금 값에 합친다',
     handler: ({ db, params, body }) => {
       findEvent(db, params.eventId);
       const patch = attendeePatchOfBody(body);

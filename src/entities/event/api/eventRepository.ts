@@ -15,7 +15,6 @@ import type {
   EventAttendanceFormat,
   EventBaseColumn,
   EventStatus,
-  EventStatusOption,
 } from '../model/types';
 import { withMemberIdentity } from '../model/memberIdentity';
 
@@ -50,7 +49,6 @@ interface EventRow extends Record<string, unknown> {
   status_column_index: number | null;
   attendance_format: EventAttendanceFormat;
   session_labels: string;
-  status_options: string;
   hidden_columns: string;
   target_terms: string;
   target_tracks: string;
@@ -73,7 +71,6 @@ interface AttendeeRow extends Record<string, unknown> {
   status: AttendStatus;
   second_status: AttendStatus | null;
   session_statuses: string;
-  custom_status: string | null;
   checked_in_at: string;
   memo: string | null;
   custom_answers: string;
@@ -146,13 +143,11 @@ export function loadEventState(db: Database): EventDbState {
         createdAt: row.created_at,
       };
       const sessionLabels = parseJson<string[]>(row.session_labels, []);
-      const statusOptions = parseJson<EventStatusOption[]>(row.status_options, []);
       const hiddenColumns = parseJson<EventBaseColumn[]>(row.hidden_columns, []);
       return {
         ...event,
         ...(row.status_column_index === null ? {} : { statusColumnIndex: row.status_column_index }),
         ...(sessionLabels.length === 0 ? {} : { sessionLabels }),
-        ...(statusOptions.length === 0 ? {} : { statusOptions }),
         ...(hiddenColumns.length === 0 ? {} : { hiddenColumns }),
       };
     },
@@ -183,7 +178,6 @@ export function loadEventState(db: Database): EventDbState {
       ...(row.session_statuses === '{}'
         ? {}
         : { sessionStatuses: parseJson<Record<string, AttendStatus>>(row.session_statuses, {}) }),
-      ...(row.custom_status === null ? {} : { customStatus: row.custom_status }),
       ...(row.memo === null ? {} : { memo: row.memo }),
     };
   });
@@ -243,10 +237,10 @@ export function persistEvents(
           db,
           `INSERT INTO events (id, title, status, event_date, start_time, end_time, location, description,
                                allow_external, checkin_method, checkin_code, status_column_index,
-                               attendance_format, session_labels, status_options, hidden_columns,
+                               attendance_format, session_labels, hidden_columns,
                                target_terms, target_tracks, total_target_count,
                                internal_attended_count, external_attended_count, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO UPDATE SET
              title = excluded.title, status = excluded.status,
              event_date = excluded.event_date, start_time = excluded.start_time,
@@ -256,7 +250,6 @@ export function persistEvents(
              status_column_index = excluded.status_column_index,
              attendance_format = excluded.attendance_format,
              session_labels = excluded.session_labels,
-             status_options = excluded.status_options,
              hidden_columns = excluded.hidden_columns,
              target_terms = excluded.target_terms, target_tracks = excluded.target_tracks,
              total_target_count = excluded.total_target_count,
@@ -277,7 +270,6 @@ export function persistEvents(
             event.statusColumnIndex ?? null,
             event.attendanceFormat ?? 'GENERAL',
             JSON.stringify(event.sessionLabels ?? []),
-            JSON.stringify(event.statusOptions ?? []),
             JSON.stringify(event.hiddenColumns ?? []),
             JSON.stringify(event.targetTerms),
             JSON.stringify(event.targetTracks),
@@ -358,15 +350,15 @@ export function persistAttendees(
       execute(
         db,
         `INSERT INTO event_attendees (id, event_id, user_id, position, is_external, name, affiliation, term, email,
-                                      phone, status, second_status, session_statuses, custom_status,
+                                      phone, status, second_status, session_statuses,
                                       checked_in_at, memo, custom_answers)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            user_id = excluded.user_id, position = excluded.position,
            is_external = excluded.is_external, name = excluded.name,
            affiliation = excluded.affiliation, term = excluded.term, email = excluded.email,
            phone = excluded.phone, status = excluded.status, second_status = excluded.second_status,
-           session_statuses = excluded.session_statuses, custom_status = excluded.custom_status,
+           session_statuses = excluded.session_statuses,
            checked_in_at = excluded.checked_in_at,
            memo = excluded.memo, custom_answers = excluded.custom_answers`,
         [
@@ -383,7 +375,6 @@ export function persistAttendees(
           record.status,
           record.secondStatus ?? null,
           JSON.stringify(record.sessionStatuses ?? {}),
-          record.customStatus ?? null,
           record.checkedInAt,
           record.memo ?? null,
           JSON.stringify(record.customAnswers ?? {}),

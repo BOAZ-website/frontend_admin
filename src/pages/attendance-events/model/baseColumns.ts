@@ -137,7 +137,7 @@ export function withRemovedColumnValuesCleared(
   }
   if (isStatusRemoved) {
     next = {
-      ...withoutKeys(next, 'sessionStatuses', 'customStatus'),
+      ...withoutKeys(next, 'sessionStatuses'),
       status: 'unmarked',
       checkedInAt: '-',
     };

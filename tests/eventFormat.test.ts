@@ -51,6 +51,6 @@ test('명단 파일의 출결 열은 방식별 문서 코드로 읽는다', () =
     status: undefined,
     secondStatus: undefined,
   });
-  // 일반 행사형·기타는 이 규칙을 쓰지 않는다(일반 행사형은 행사 열, 기타는 열 그대로).
-  assert.deepEqual(importedStatusesOf('OTHER', { 출석: 'O' }), {});
+  // 일반 행사형은 이 규칙을 쓰지 않는다(이름 뒤의 행사 열이 출결 열이다).
+  assert.deepEqual(importedStatusesOf('GENERAL', { 출석: '1' }), {});
 });

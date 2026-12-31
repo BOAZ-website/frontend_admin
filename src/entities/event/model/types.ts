@@ -13,19 +13,9 @@ export type AttendStatus =
 
 /**
  * 행사 출결 방식. 운영지원팀이 행사 종류마다 다른 양식으로 출결을 관리한다.
- * NEWCOMER: 신입 OT 등 신입 특칙형, CONFERENCE: 1차·2차로 나눠 확인하는 컨퍼런스, GENERAL: 일반 행사,
- * OTHER: 기타. 올린 명단 파일(CSV)의 열을 그대로 표로 쓰고, 출결도 그 열에 글자로 직접 입력한다.
+ * NEWCOMER: 신입 OT 등 신입 특칙형, CONFERENCE: 1차·2차로 나눠 확인하는 컨퍼런스, GENERAL: 일반 행사.
  */
-export type EventAttendanceFormat = 'NEWCOMER' | 'CONFERENCE' | 'GENERAL' | 'OTHER';
-
-/**
- * 기타(OTHER) 방식 행사의 출결 값. 백엔드가 행사마다 정해 보낸다(code는 저장 값, label은 화면 이름).
- * 신입 특칙형·컨퍼런스·일반 행사형의 출결 값은 프론트에 고정되어 있어 이 값을 쓰지 않는다.
- */
-export interface EventStatusOption {
-  code: string;
-  label: string;
-}
+export type EventAttendanceFormat = 'NEWCOMER' | 'CONFERENCE' | 'GENERAL';
 
 /**
  * 출석 표에서 컬럼 설정으로 지울 수 있는 기본 열.
@@ -66,8 +56,6 @@ export interface AttendanceEvent {
    * 행사마다 출결 열이 하나씩 생긴다. 비어 있으면 출결 열이 하나인 행사다.
    */
   sessionLabels?: string[];
-  /** 기타 방식 행사의 출결 값(백엔드가 보낸다). 없으면 출결 열 없이 명단 열에 직접 입력한다. */
-  statusOptions?: EventStatusOption[];
   /** 컬럼 설정에서 지운 기본 열. 같은 이름(출결·비고)으로 컬럼을 추가하면 되살아난다. */
   hiddenColumns?: EventBaseColumn[];
   targetTerms: number[];
@@ -95,8 +83,6 @@ export interface AttendeeRecord {
   secondStatus?: AttendStatus;
   /** 행사 이름(sessionLabels) → 그 행사의 출결. 기록이 없는 행사는 빠져 있다. */
   sessionStatuses?: Record<string, AttendStatus>;
-  /** 기타 방식 행사의 출결(행사 statusOptions의 code). 고르지 않았으면 없다. */
-  customStatus?: string;
   checkedInAt: string;
   customAnswers?: Record<string, string>;
   memo?: string;
