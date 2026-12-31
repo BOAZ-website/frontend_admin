@@ -7,6 +7,10 @@ interface EditDialogFooterProps {
   isNew?: boolean;
   /** 열 때 값에서 바뀐 것이 있으면 true. 수정 창은 false인 동안 저장 버튼을 막는다. */
   isChanged?: boolean;
+  /** 권한이 없어 저장할 수 없으면 true. 이유는 창 본문에 적는다(R11-2). */
+  isSaveBlocked?: boolean;
+  /** 권한이 없어 삭제할 수 없으면 true. 이유는 창 본문에 적는다(R11-2). */
+  isDeleteBlocked?: boolean;
   /** 저장 버튼 글자를 바꿀 때만 넘긴다. 예: '승인'. */
   saveLabel?: string;
   onCancel: () => void;
@@ -23,6 +27,8 @@ export function EditDialogFooter({
   isSaving,
   isNew = false,
   isChanged = true,
+  isSaveBlocked = false,
+  isDeleteBlocked = false,
   saveLabel,
   onCancel,
   onSave,
@@ -34,7 +40,7 @@ export function EditDialogFooter({
         <button
           type="button"
           onClick={onDelete}
-          disabled={isSaving}
+          disabled={isSaving || isDeleteBlocked}
           className={`mr-auto ${PILL_DANGER}`}
         >
           삭제
@@ -51,7 +57,7 @@ export function EditDialogFooter({
       <button
         type="button"
         onClick={onSave}
-        disabled={isSaving || (!isNew && !isChanged)}
+        disabled={isSaving || isSaveBlocked || (!isNew && !isChanged)}
         className={PILL_OUTLINE}
       >
         {isSaving ? '저장 중…' : (saveLabel ?? (isNew ? '등록' : '저장'))}
