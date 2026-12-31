@@ -104,8 +104,10 @@ export function NotificationsTab({ onToast }: NotificationsTabProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 pb-2">
-        <div className="flex items-center gap-2">
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">사전 알림 명단</h2>
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+            <FadeOverflowText text="사전 알림 명단" />
+          </h2>
           {/* 출결 관리 화면의 제목 옆 CSV 버튼과 같은 자리·모양. */}
           {/* CSV는 필터·검색과 무관하게 전체 명단을 내보낸다. */}
           <Tooltip label={csvLabel} align="start" closesOnLeave>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CircleAlert, ExternalLink, Pencil } from 'lucide-react';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 
 import { useQuestions } from '@/entities/recruitment/model/useQuestions';
@@ -320,7 +321,9 @@ export function PostsTab({ state, onToast }: PostsTabProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 pb-2">
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900">모집 공고</h2>
+        <h2 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+          <FadeOverflowText text="모집 공고" />
+        </h2>
         {/* 프로젝트 화면처럼 버튼 글자는 종류 이름만 두고, 화면 낭독기에는 할 일을 읽어 준다. */}
         <CreateButton
           label="모집 공고"

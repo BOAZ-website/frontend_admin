@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { TRACK_IMAGE } from '@/entities/user/model/trackImage';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { useToast } from '@/shared/ui/useToast';
 
@@ -362,8 +363,8 @@ export function EvaluationManagePage({
     <div className="evaluation-page evaluation-scale space-y-6">
       {toastNode}
       {/* 출결 화면과 같은 제목 줄. 화면 전환은 사이드바 메뉴 3개가 맡는다. */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200/80">
-        <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-slate-900">
+      <div className="flex items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
+        <h1 className="flex min-w-0 items-center gap-2 text-xl font-bold tracking-tight text-slate-900">
           {/* 서류 평가는 제목 앞에 부문 캐릭터를 둔다. 그 밖의 화면은 그림 없이 제목만 둔다(서류 평가 앱과 같음). */}
           {mainTab === 'my' && (
             <img
@@ -371,12 +372,18 @@ export function EvaluationManagePage({
               alt=""
               width={28}
               height={28}
-              className="size-7 object-contain"
+              className="size-7 shrink-0 object-contain"
             />
           )}
-          {mainTab === 'my'
-            ? `${TRACK_LABELS[track]} ${MAIN_TAB_TITLES.my}`
-            : MAIN_TAB_TITLES[mainTab]}
+          <span className="min-w-0">
+            <FadeOverflowText
+              text={
+                mainTab === 'my'
+                  ? `${TRACK_LABELS[track]} ${MAIN_TAB_TITLES.my}`
+                  : MAIN_TAB_TITLES[mainTab]
+              }
+            />
+          </span>
         </h1>
       </div>
 

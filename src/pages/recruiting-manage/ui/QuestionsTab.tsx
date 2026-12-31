@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { GripHorizontal, GripVertical, Pencil, Plus, X } from 'lucide-react';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 
 import type { QuestionCreateItem } from '@/entities/recruitment/model/dto';
@@ -1069,7 +1070,9 @@ export function QuestionsTab({
     <div className="space-y-4">
       {/* 화면 제목: 모집 공고·FAQ와 같은 모양(제목 줄과 아래 선, 오른쪽 새 항목 버튼). */}
       <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 pb-2">
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900">지원서 문항</h2>
+        <h2 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+          <FadeOverflowText text="지원서 문항" />
+        </h2>
         <CreateButton
           label="문항"
           aria-label="새 문항 등록"

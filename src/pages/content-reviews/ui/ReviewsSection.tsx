@@ -10,6 +10,7 @@ import {
   type Track,
 } from '@/entities/track/model/track';
 
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
 import { CreateButton } from '@/shared/ui/CreateButton';
@@ -217,7 +218,9 @@ export function ReviewsSection() {
     <div className="flex min-h-full flex-col space-y-4">
       {/* ─── Top Filter Bar ─── */}
       <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 pb-2">
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900">수료자 후기</h2>
+        <h2 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+          <FadeOverflowText text="수료자 후기" />
+        </h2>
         <CreateButton label="후기 등록" onClick={handleAddNew} />
       </div>
 

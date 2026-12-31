@@ -8,6 +8,7 @@ import type {
   ArchivePage,
   ArchiveTrack,
 } from '@/entities/archive/model/types';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { CreateButton } from '@/shared/ui/CreateButton';
@@ -129,7 +130,9 @@ export function ArchivingSection({ type }: ArchivingSectionProps) {
     // 쪽 넘김(mt-auto)이 카드 수와 상관없이 화면 맨 아래에 오도록 본문 높이를 채운다.
     <div className="flex min-h-full flex-col space-y-4">
       <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 pb-2">
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900">{config.label}</h2>
+        <h2 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+          <FadeOverflowText text={config.label} />
+        </h2>
         {/* 화면 글자는 종류 이름만 두고, 화면 낭독기에는 무엇을 하는 버튼인지 읽어 준다. */}
         <CreateButton
           label={config.label}

@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 
 import type { Season } from '@/entities/cohort/model/season';
 import { useSeasons } from '@/entities/cohort/model/useSeasons';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { PAGE_LABELS } from '@/shared/config/pageLabels';
 import { confirmLeave } from '@/shared/lib/leaveGuard';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
@@ -31,8 +32,8 @@ import { NewSemesterPanel } from './NewSemesterPanel';
 type Selection = { kind: 'new' } | { kind: 'semester'; id: number } | null;
 
 const TITLE = (
-  <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-    {PAGE_LABELS['system-semesters']}
+  <h1 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+    <FadeOverflowText text={PAGE_LABELS['system-semesters']} />
   </h1>
 );
 const TITLE_ROW_CLASS =
