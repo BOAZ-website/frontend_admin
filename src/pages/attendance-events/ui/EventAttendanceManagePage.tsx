@@ -1943,6 +1943,8 @@ export function EventAttendanceManagePage({
   }
 
   function closeEventDialog() {
+    // 읽는 중이던 파일의 결과가 다음에 여는 행사에 반영되지 않게 한다.
+    Object.keys(newEventUploadRequestsRef.current).forEach(bumpNewEventUploadRequest);
     setTitleError(false);
     setEditingEvent(null);
   }

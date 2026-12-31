@@ -589,9 +589,15 @@ export function MemberManagementPage() {
   /** 보고 있는 명단의 읽기 오류. */
   const tableError = isPagedSheet ? pageError : isWithdrawnSheet ? withdrawnError : null;
   const tableFailure = toLoadFailure(tableError);
-  /** 보고 있는 명단을 다 읽었는지. 탈동 명단은 고른 쪽을 받아야 다 읽은 것이다. */
+  /**
+   * 마지막으로 표에 그린 행. 명단을 바꿔 새 기수 페이지를 읽는 동안 표 높이가 줄었다 늘며 화면이 튀지 않게,
+   * 이 행을 흐리게 하고 누를 수 없게(inert) 한 채 잠깐 둔다. 새 페이지가 오면 바로 바꾼다.
+   */
+  const [heldRows, setHeldRows] = useState<readonly ClubMember[]>([]);
+  /** 보고 있는 명단을 다 읽었는지. 탈동 명단은 고른 쪽을 받아야 다 읽은 것이다.
+   * 다른 기수를 못 읽어 행을 비운 뒤 다시 시도하는 중이면, 남아 있는 이전 기수 페이지는 읽은 것으로 보지 않는다. */
   const isSheetLoaded = isPagedSheet
-    ? currentPage !== null
+    ? currentPage !== null && !(isTermSwitching && heldRows.length === 0)
     : isWithdrawnSheet
       ? withdrawnData?.page === withdrawnPage
       : true;
@@ -609,11 +615,6 @@ export function MemberManagementPage() {
   }
   /** 표에 그릴 행. 탈동 명단은 서버가 나눠 준 그 쪽의 사람이다. */
   const visibleMembers = filteredMembers;
-  /**
-   * 마지막으로 표에 그린 행. 명단을 바꿔 새 기수 페이지를 읽는 동안 표 높이가 줄었다 늘며 화면이 튀지 않게,
-   * 이 행을 흐리게 하고 누를 수 없게(inert) 한 채 잠깐 둔다. 새 페이지가 오면 바로 바꾼다.
-   */
-  const [heldRows, setHeldRows] = useState<readonly ClubMember[]>([]);
   if (tableStatus === 'ready' && heldRows !== visibleMembers) setHeldRows(visibleMembers);
   /** 다른 명단의 기수 페이지를 읽는 중이라 이전 행을 흐리게 보여 주는 중인지. */
   const isSheetSwitching = tableStatus === 'loading' && heldRows.length > 0;
@@ -655,12 +656,12 @@ export function MemberManagementPage() {
   });
   /** 다 읽었을 때의 패널 제목. 기수 페이지가 있는 명단은 읽어 온 기수를 앞에 붙인다(예: '25기 수료기수 목록'). */
   const settledTitle =
-    // 다른 기수를 읽지 못했으면 이전 기수 번호를 붙이지 않는다.
+    // 다른 기수를 읽지 못했거나 다시 시도하는 중이면 이전 기수 번호를 붙이지 않는다.
     sheetItem &&
     isPagedSheet &&
     currentPage &&
     currentPage.term !== null &&
-    !(tableError && isTermSwitching)
+    !(isTermSwitching && tableStatus !== 'ready')
       ? `${currentPage.term}기 ${sheetLabelOf(sheetItem, currentPage.term)}`
       : (sheetItem?.label ?? '');
   /**

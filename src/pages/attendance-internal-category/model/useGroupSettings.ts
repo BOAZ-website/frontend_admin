@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   addGroupMember,
@@ -46,35 +46,35 @@ export function useGroupSettings(
   const [detail, setDetail] = useState<GroupDetailDto | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
 
+  /** 마지막 조회 번호. 창을 닫거나 다른 팀을 열거나 다시 읽으면 앞선 조회의 결과를 버린다. */
+  const requestRef = useRef(0);
+
   const reload = useCallback(async () => {
     if (!groupId) return false;
+    const requestId = ++requestRef.current;
+    const isStale = () => requestRef.current !== requestId;
     try {
-      setDetail(await fetchGroupDetail(groupId));
+      const next = await fetchGroupDetail(groupId);
+      if (isStale()) return true;
+      setDetail(next);
       setLoadError(null);
       return true;
     } catch (error) {
+      // 버린 조회는 실패로 알리지 않는다. 결과는 뒤에 시작한 조회가 정한다.
+      if (isStale()) return true;
       setLoadError(error);
       return false;
     }
   }, [groupId]);
 
   useEffect(() => {
-    let isStale = false;
     setDetail(null);
     setLoadError(null);
-    if (groupId) {
-      fetchGroupDetail(groupId)
-        .then((next) => {
-          if (!isStale) setDetail(next);
-        })
-        .catch((error: unknown) => {
-          if (!isStale) setLoadError(error);
-        });
-    }
+    void reload();
     return () => {
-      isStale = true;
+      requestRef.current += 1;
     };
-  }, [groupId]);
+  }, [reload]);
 
   /** 요청 하나를 보내고 결과에 따라 다시 읽는다. 실패는 알림창으로 알리며, 동시 수정(409)은 다시 읽은 뒤 알린다. */
   const run = async (request: (id: string, version: number) => Promise<unknown>) => {
