@@ -385,6 +385,20 @@ test('기록이 없는 등록 회원의 대상 주차 수와 출석률', async (
   assert.deepEqual([attendance?.target_week_count, attendance?.attendance_rate], [8, 0]);
 });
 
+test('옛 트랙원이 아닌 회원도 병행 부문 기록이 있으면 병행을 해제할 수 없다', async () => {
+  const { db, call, save } = await setup();
+  const setParallel = (parallel_track: string | null) => {
+    const [{ version }] = queryAll<{ version: number }>(
+      db,
+      'SELECT version FROM member_enrollment WHERE id = 10',
+    );
+    return call('PATCH', '/api/v1/admin/attendance/enrollments/10', { version, parallel_track });
+  };
+  setParallel('ENGINEERING');
+  save(101, [newCell(10, 'LATE')]);
+  rejects(() => setParallel(null), 409, 'ENROLLMENT_IN_USE');
+});
+
 /** 26-1 출결 관리 점수에서 옛 8주차(공통 10주차)에 지각한 회원의 줄. */
 const managedRowOf = (call: Awaited<ReturnType<typeof setup>>['call'], query: string) =>
   (
