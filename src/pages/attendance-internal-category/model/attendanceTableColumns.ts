@@ -165,7 +165,7 @@ export function weekRosterColumns({
       minWidth: minStatusColWidth(statusButtonCount),
     },
     // ADV는 아직 정정 사유를 받지 않는다.
-    ...(isAdv ? [] : [{ kind: 'reason' as const, id: 'reason', label: '정정 사유', width: 240 }]),
+    ...(isAdv ? [] : [{ kind: 'reason' as const, id: 'reason', label: '정정 사유', width: 180 }]),
   ];
 }
 
