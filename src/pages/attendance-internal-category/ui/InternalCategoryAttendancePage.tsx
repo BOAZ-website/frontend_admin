@@ -283,6 +283,15 @@ const RELOADABLE_APPROVAL_CONFLICTS = new Set([
 
 const SUBMITTED_STATUS_LABEL = { PRESENT: '출석', ABSENT_STUDY: '결석' } as const;
 
+/** 정정 사유 칸(스터디, BASE). 긴 사유는 줄을 바꿔 모두 보인다. */
+const reasonCell = (reason: string | undefined) => (
+  <td
+    className={`px-3 py-4 text-sm font-sans font-normal ${TEXT_BODY} whitespace-pre-wrap break-words`}
+  >
+    {reason || <span className="block text-center text-slate-200">-</span>}
+  </td>
+);
+
 function confirmStatusEdit(
   target: string,
   from: AttendStatus,
@@ -3005,15 +3014,7 @@ export function InternalCategoryAttendancePage({
       ),
     name: (row) => studyMergedCell(row, NAME_CELL, <FadeOverflowText text={row.name} />),
     type: (row) => <td className={`${BODY_CELL} font-sans`}>{row.studyTypeLabel}</td>,
-    reason: (row) => (
-      <td
-        className={`px-3 py-4 text-sm font-sans font-normal ${TEXT_BODY} whitespace-pre-wrap break-words`}
-      >
-        {row.weekData[selectedWeek]?.memo || (
-          <span className="block text-center text-slate-200">-</span>
-        )}
-      </td>
-    ),
+    reason: (row) => reasonCell(row.weekData[selectedWeek]?.memo),
     attended: (row) => (
       <td className={`${BODY_CELL} font-sans`}>
         <div className="h-5 flex items-center justify-center font-mono">
@@ -3179,15 +3180,7 @@ export function InternalCategoryAttendancePage({
           </div>
         </td>
       ),
-    reason: (att) => (
-      <td className={`relative px-3 py-4 text-sm font-sans font-normal ${TEXT_BODY}`}>
-        {att.reason ? (
-          <FadeOverflowText text={att.reason} />
-        ) : (
-          <span className="block text-center text-slate-200">-</span>
-        )}
-      </td>
-    ),
+    reason: (att) => reasonCell(att.reason),
   };
   /** 이 주차 출결 전체 수정 버튼. 표가 가로로 넘쳐도 늘 보이게 표 위 오른쪽 끝에 둔다. */
   const weekEditButton =
