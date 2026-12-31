@@ -279,7 +279,7 @@ export function PanelHeader({
 }
 
 interface SubmissionLabelProps {
-  /** 예: '제출 완료', '검토 대기'. */
+  /** 예: '제출 완료', '승인 대기'. */
   label: string;
   /** 제출 시각. 없으면 상태만 보인다. */
   time?: string | null;

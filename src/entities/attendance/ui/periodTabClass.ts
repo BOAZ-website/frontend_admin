@@ -9,9 +9,9 @@ interface PeriodTabState {
   isUpcoming?: boolean;
   /** 고를 수 없는 탭. */
   isBlocked?: boolean;
-  /** 휴강 주차. 연분홍 바탕에 분홍 테두리, 고르면 분홍으로 채운다. 검토 대기·예정보다 우선한다. */
+  /** 휴강 주차. 연분홍 바탕, 고르면 분홍으로 채운다. 승인 대기·예정보다 우선한다. */
   isVoid?: boolean;
-  /** 검토 대기 회차. 주황 테두리, 고르면 주황으로 채운다. 예정보다 우선한다. */
+  /** 승인 대기 회차. 연주황 바탕, 고르면 주황으로 채운다. 예정보다 우선한다. */
   isPending?: boolean;
 }
 
@@ -25,7 +25,7 @@ export function periodTabClass({
   isPending = false,
 }: PeriodTabState): string {
   const shadow =
-    unit === '주차' && !isActive && (!isUpcoming || isPending) && !isBlocked && !isVoid
+    unit === '주차' && !isActive && (!isUpcoming || isPending || isVoid) && !isBlocked
       ? 'shadow-2xs'
       : '';
   const tone = isBlocked
@@ -33,11 +33,11 @@ export function periodTabClass({
     : isVoid
       ? isActive
         ? 'cursor-pointer bg-pink-600 border border-pink-600 text-white'
-        : 'cursor-pointer text-slate-600 hover:text-slate-900 hover:bg-pink-100 bg-pink-50 border border-pink-400'
+        : 'cursor-pointer text-pink-700 hover:bg-pink-100 bg-pink-50 border border-pink-200'
       : isPending
         ? isActive
           ? 'cursor-pointer bg-amber-700 border border-amber-700 text-white'
-          : 'cursor-pointer text-slate-600 hover:text-slate-900 hover:bg-amber-50 bg-white border border-amber-500'
+          : 'cursor-pointer text-amber-800 hover:bg-amber-100 bg-amber-50 border border-amber-200'
         : isActive
           ? `cursor-pointer ${BRAND_SELECTED}`
           : isUpcoming

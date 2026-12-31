@@ -447,7 +447,7 @@ function StudyRoundPanel({
                   status === 'CONFIRMED'
                     ? '승인 완료'
                     : status === 'PENDING'
-                      ? '검토 대기'
+                      ? '승인 대기'
                       : '미제출'
                 }
               />

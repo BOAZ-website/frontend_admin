@@ -58,7 +58,7 @@ test('모든 시나리오는 시드에 오류 없이 적용된다', async () => 
   }
 });
 
-test('정정 제출 시나리오는 26-2 분석 부문 A조 2회차 하나를 검토 대기로 둔다', async () => {
+test('정정 제출 시나리오는 26-2 분석 부문 A조 2회차 하나를 승인 대기로 둔다', async () => {
   const pendingRounds = (db: Awaited<ReturnType<typeof devDb>>) =>
     queryAll<{ group_id: number; round_no: number }>(
       db,

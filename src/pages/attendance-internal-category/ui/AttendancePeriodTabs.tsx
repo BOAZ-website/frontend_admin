@@ -45,7 +45,7 @@ export function AttendancePeriodTabs({
       </button>
       {entries.map(({ id, weekNum, label, upcoming, isPending, isVoid }) => {
         const isActive = selectedWeek === weekNum;
-        const status = isVoid ? '휴강 주차' : isPending ? '검토 대기' : undefined;
+        const status = isVoid ? '휴강 주차' : isPending ? '승인 대기' : undefined;
         const tab = (
           <button
             key={id}

@@ -187,7 +187,7 @@ function studyScoresOf(
       )
         confirmed.add(round);
     }
-    // 출결 시트처럼, 정정 제출이 검토 대기여도 승인으로 생긴 기록이 있으면 인정된 회차다(ATT-71).
+    // 출결 시트처럼, 정정 제출이 승인 대기여도 승인으로 생긴 기록이 있으면 인정된 회차다(ATT-71).
     for (const record of records)
       if (record.source === 'SUBMISSION') confirmed.add(record.round_no);
     const excluded = new Set([

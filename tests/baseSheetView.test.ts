@@ -107,12 +107,12 @@ test('휴강 주차에는 휴강 표시가 붙는다', async () => {
   );
 });
 
-test('회차·주차 탭은 휴강을 분홍, 검토 대기를 주황으로 보이고 고르면 채운다', () => {
+test('회차·주차 탭은 휴강을 분홍, 승인 대기를 주황으로 보이고 고르면 채운다', () => {
   const tab = (state: { isActive: boolean; isVoid?: boolean; isPending?: boolean }) =>
     periodTabClass({ unit: '주차', ...state });
   assert.match(tab({ isActive: false, isVoid: true }), /bg-pink-50 border border-pink-/);
   assert.match(tab({ isActive: true, isVoid: true }), /bg-pink-600/);
-  assert.match(tab({ isActive: false, isPending: true }), /bg-white border border-amber-/);
+  assert.match(tab({ isActive: false, isPending: true }), /bg-amber-50 border border-amber-/);
   assert.match(tab({ isActive: true, isPending: true }), /bg-amber-700/);
 });
 

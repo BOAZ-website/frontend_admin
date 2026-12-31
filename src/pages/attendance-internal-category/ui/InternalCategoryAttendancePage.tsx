@@ -843,7 +843,7 @@ export function InternalCategoryAttendancePage({
     return () => window.clearTimeout(timer);
   }, [evidenceExpiresAt, studySubmissionError, reloadStudySubmission]);
   const selectedStudyRound = studySheet?.rounds.find((round) => round.round_no === selectedWeek);
-  /** 고른 회차의 검토 대기 제출. 다른 회차의 상세가 남아 있으면 쓰지 않는다. */
+  /** 고른 회차의 승인 대기 제출. 다른 회차의 상세가 남아 있으면 쓰지 않는다. */
   const pendingStudySubmission =
     studySubmission?.status === 'PENDING' &&
     studySubmission.submission_id === selectedStudyRound?.submission.submission_id
@@ -2219,7 +2219,7 @@ export function InternalCategoryAttendancePage({
       setPendingStudyChange(null);
       return;
     }
-    // 직접 입력이 막힌 회차(검토 대기 등)도 서버에 보내 409 안내를 그대로 보인다.
+    // 직접 입력이 막힌 회차(승인 대기 등)도 서버에 보내 409 안내를 그대로 보인다.
     const cells = first
       ? [
           {
@@ -2299,7 +2299,7 @@ export function InternalCategoryAttendancePage({
       );
   }
 
-  /** 고른 회차가 검토 대기면 이 칸의 제출 항목(ATT-44). */
+  /** 고른 회차가 승인 대기면 이 칸의 제출 항목(ATT-44). */
   function pendingItemOf(
     row: { id: string; studyTypeLabel: '멘멘' | '친바' | null },
     weekNum: number,
@@ -2335,7 +2335,7 @@ export function InternalCategoryAttendancePage({
     }
     const notice = '그사이 제출이 바뀌었습니다. 바뀐 내용을 확인한 뒤 다시 승인해 주세요.';
     const changedCount = latest ? changedRecordCountOf(latest) : 0;
-    // 더는 검토 대기가 아니거나 바뀌는 기록이 없으면 창을 닫는다. 승인 버튼이 다시 확인한다.
+    // 더는 승인 대기가 아니거나 바뀌는 기록이 없으면 창을 닫는다. 승인 버튼이 다시 확인한다.
     if (!latest || changedCount === 0) {
       setApprovalReasonFor(null);
       window.alert(
@@ -2353,7 +2353,7 @@ export function InternalCategoryAttendancePage({
   }
 
   /**
-   * 검토 대기 제출 승인(ATT-46). 기존 기록이 바뀌면 사유 창을 먼저 띄우고,
+   * 승인 대기 제출 승인(ATT-46). 기존 기록이 바뀌면 사유 창을 먼저 띄우고,
    * 바뀌지 않는 직접 입력 기록만 있으면 덮어쓸지 묻는다.
    */
   async function approveStudyRound(submission: StudySubmissionDetail, reason?: string) {
@@ -2850,7 +2850,7 @@ export function InternalCategoryAttendancePage({
         onClick={() => setIsTableEditMode(!isTableEditMode)}
       />
     );
-  /** 검토 대기 제출은 사진과 표의 제출 값을 보고 이 화면에서 바로 승인한다(ATT-46). */
+  /** 승인 대기 제출은 사진과 표의 제출 값을 보고 이 화면에서 바로 승인한다(ATT-46). */
   const reviewableSubmission =
     pendingStudySubmission?.is_reviewable && canWriteStudy && !isArchivedView
       ? pendingStudySubmission
@@ -3947,7 +3947,7 @@ export function InternalCategoryAttendancePage({
             )}
             {category === 'STUDY' && selectedStudyRound?.submission.status === 'PENDING' && (
               <p role="status" className="px-0.5 pt-2 text-sm text-slate-600">
-                검토 대기 중인 제출입니다.
+                승인 대기 중인 제출입니다.
                 {canApproveStudy
                   ? ' 흐린 출결은 제출 값이며, 사진과 함께 확인한 뒤 출결 승인을 눌러 주세요.'
                   : pendingStudySubmission && ' 흐린 출결은 제출 값입니다.'}

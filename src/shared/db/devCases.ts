@@ -79,10 +79,10 @@ export const DEV_CASES: readonly DevCase[] = [
     'SEMESTER',
     '40',
     '13회차 진행 중',
-    '학기, 머신러닝 실전, 7회차까지 승인, 8회차 검토 대기',
+    '학기, 머신러닝 실전, 7회차까지 승인, 8회차 승인 대기',
     { from: '2026-11-02', needsActiveSeason: true },
   ),
-  study(27, 'SEMESTER', '41', '모두 승인 전', '학기, 통계 다시 보기, 1~3회차 검토 대기', {
+  study(27, 'SEMESTER', '41', '모두 승인 전', '학기, 통계 다시 보기, 1~3회차 승인 대기', {
     from: '2026-09-21',
     needsActiveSeason: true,
   }),
@@ -106,14 +106,14 @@ export const DEV_CASES: readonly DevCase[] = [
     week: 4,
     from: '2026-10-22',
   }),
-  study(27, 'SEMESTER', '42', '지각 제출 검토 대기', '학기, 클라우드 실습, 5회차', {
+  study(27, 'SEMESTER', '42', '지각 제출 승인 대기', '학기, 클라우드 실습, 5회차', {
     week: 5,
     from: '2026-10-22',
     needsActiveSeason: true,
   }),
   study(27, 'SEMESTER', '5', '기록이 없는 스터디', '학기, LLM Agent & RAG 스터디'),
   study(27, 'VACATION', '23', '방학 멘멘 모두 승인', '방학, 분석 부문 B조, 7회차'),
-  study(27, 'VACATION', '1', '정정 제출 검토 대기', '방학, 분석 부문 A조, 2회차', {
+  study(27, 'VACATION', '1', '정정 제출 승인 대기', '방학, 분석 부문 A조, 2회차', {
     week: 2,
     scenarioId: 'study-correction',
   }),
