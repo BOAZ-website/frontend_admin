@@ -9,7 +9,7 @@ interface PeriodTabState {
   isUpcoming?: boolean;
   /** 고를 수 없는 탭. */
   isBlocked?: boolean;
-  /** 휴강 주차. 분홍 테두리, 고르면 분홍으로 채운다. 검토 대기·예정보다 우선한다. */
+  /** 휴강 주차. 연분홍 바탕에 분홍 테두리, 고르면 분홍으로 채운다. 검토 대기·예정보다 우선한다. */
   isVoid?: boolean;
   /** 검토 대기 회차. 주황 테두리, 고르면 주황으로 채운다. 예정보다 우선한다. */
   isPending?: boolean;
@@ -33,7 +33,7 @@ export function periodTabClass({
     : isVoid
       ? isActive
         ? 'cursor-pointer bg-pink-600 border border-pink-600 text-white'
-        : 'cursor-pointer text-slate-600 hover:text-slate-900 hover:bg-pink-50 bg-white border border-pink-400'
+        : 'cursor-pointer text-slate-600 hover:text-slate-900 hover:bg-pink-100 bg-pink-50 border border-pink-400'
       : isPending
         ? isActive
           ? 'cursor-pointer bg-amber-700 border border-amber-700 text-white'
