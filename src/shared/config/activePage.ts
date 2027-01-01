@@ -20,7 +20,6 @@ export type ActivePage =
   | 'recruiting'
   | 'recruiting-posts'
   | 'recruiting-questions'
-  | 'recruiting-preview'
   | 'recruiting-csv'
   | 'recruiting-leads'
   | 'evaluation'
