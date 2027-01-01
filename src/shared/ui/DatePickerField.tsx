@@ -31,6 +31,8 @@ interface DatePickerFieldProps {
   max?: string;
   /** 바깥에서 붙인 입력 오류 문장의 id. 있으면 입력칸을 오류로 표시하고 그 문장과 잇는다. */
   errorId?: string;
+  /** 오류가 아닌 안내 문장의 id. 입력칸 설명으로 잇는다. */
+  noticeId?: string;
   /** 입력 칸 id. 검사에 실패한 첫 칸으로 포커스를 옮길 때 쓴다. */
   id?: string;
   /** 달력을 입력칸 오른쪽 끝에 맞춰 연다. 칸이 창 오른쪽 끝에 붙어 있을 때 쓴다. */
@@ -67,6 +69,7 @@ export function DatePickerField({
   min,
   max,
   errorId,
+  noticeId,
   id,
   alignRight = false,
   disabled = false,
@@ -132,8 +135,9 @@ export function DatePickerField({
               aria-label={ariaLabel}
               aria-invalid={isInvalid || errorId !== undefined}
               aria-describedby={
-                [errorId, isInvalid && !errorId && dateErrorId].filter(Boolean).join(' ') ||
-                undefined
+                [errorId, noticeId, isInvalid && !errorId && dateErrorId]
+                  .filter(Boolean)
+                  .join(' ') || undefined
               }
               className={`${FIELD_INPUT} pr-10 tabular-nums ${isInvalid || errorId ? 'border-red-600!' : ''}`}
             />

@@ -35,13 +35,29 @@ interface LabeledRowProps {
   error?: string;
   /** 오류 문장의 id. 입력칸의 aria-describedby가 가리킨다. */
   errorId?: string;
+  /** 저장을 막지 않는 안내. 오류가 있으면 보이지 않는다. */
+  notice?: string;
+  /** 안내 문장의 id. */
+  noticeId?: string;
 }
+
+interface FieldNoticeProps {
+  id?: string;
+  text: string;
+}
+
+/** 입력칸 아래 안내 문장. 오류(빨강)와 구분되는 색으로 보인다. */
+const FieldNotice = ({ id, text }: FieldNoticeProps) => (
+  <p id={id} role="status" className="text-xs text-[#7c4a03]">
+    {text}
+  </p>
+);
 
 /** 고칠 수 없는 값(진행 중·종료 반기). 입력칸과 같은 높이의 글자로만 보여 준다. */
 export const READONLY_VALUE = 'flex h-8 items-center text-sm tabular-nums text-slate-900';
 
 /** 라벨 열(96px) + 값 한 줄. 오류가 있으면 값 칸 아래(라벨 열 + 간격만큼 들여서)에 붙인다. */
-export function LabeledRow({ label, children, error, errorId }: LabeledRowProps) {
+export function LabeledRow({ label, children, error, errorId, notice, noticeId }: LabeledRowProps) {
   return (
     <div>
       <div className="flex items-center gap-4">
@@ -51,6 +67,11 @@ export function LabeledRow({ label, children, error, errorId }: LabeledRowProps)
       {error && (
         <div className="pl-28">
           <FieldError id={errorId} error={error} />
+        </div>
+      )}
+      {!error && notice && (
+        <div className="mt-1 pl-28">
+          <FieldNotice id={noticeId} text={notice} />
         </div>
       )}
     </div>
@@ -77,18 +98,30 @@ export function GroupList({ title, children }: GroupListProps) {
 
 interface GroupRowProps {
   label: string;
-  /** 이름 열 폭 클래스. 기본 w-28은 가장 긴 이름(BASE/ADV 세션)이 좁은 화면(기본 글자 14px)에서도 한 줄에 들어가는 폭이다. 이름이 짧은 묶음은 좁혀 쓴다. */
+  /** 이름 열 폭 클래스. 기본 w-28은 가장 긴 이름(방학 스터디)이 좁은 화면(기본 글자 14px)에서도 한 줄에 들어가는 폭이다. 이름이 짧은 묶음은 좁혀 쓴다. */
   labelWidth?: string;
   children: ReactNode;
   error?: string;
   errorId?: string;
+  /** 저장을 막지 않는 안내. 오류가 있으면 보이지 않는다. */
+  notice?: string;
+  /** 안내 문장의 id. */
+  noticeId?: string;
 }
 
 /**
  * 묶은 목록의 한 줄: 이름 열 바로 옆에 입력칸을 둔다. 넓은 패널에서 이름과 입력칸이 양끝으로 벌어지지 않게 한다.
  * 좁으면 입력칸이 이름 아래로 내려간다. 오류는 입력칸 아래에 붙인다.
  */
-export function GroupRow({ label, labelWidth = 'w-28', children, error, errorId }: GroupRowProps) {
+export function GroupRow({
+  label,
+  labelWidth = 'w-28',
+  children,
+  error,
+  errorId,
+  notice,
+  noticeId,
+}: GroupRowProps) {
   return (
     <div className="px-1 py-1">
       <div className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-2">
@@ -97,13 +130,17 @@ export function GroupRow({ label, labelWidth = 'w-28', children, error, errorId 
         </span>
         <div className="flex items-center gap-2">{children}</div>
       </div>
-      {error && (
-        // 오류 문구를 입력칸 왼쪽 끝에 맞춘다(이름 열과 같은 폭의 빈 칸을 앞에 둔다).
+      {(error || notice) && (
+        // 문구를 입력칸 왼쪽 끝에 맞춘다(이름 열과 같은 폭의 빈 칸을 앞에 둔다).
         <div className="mt-1 flex gap-x-4">
           <span className={`${labelWidth} shrink-0`} aria-hidden="true" />
-          <p id={errorId} className="text-xs text-red-600">
-            {error}
-          </p>
+          {error ? (
+            <p id={errorId} className="text-xs text-red-600">
+              {error}
+            </p>
+          ) : (
+            notice && <FieldNotice id={noticeId} text={notice} />
+          )}
         </div>
       )}
     </div>

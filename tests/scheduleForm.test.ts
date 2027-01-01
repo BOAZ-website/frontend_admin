@@ -28,6 +28,7 @@ import {
   voidChangesOf,
   withVoidWeek,
   withStart,
+  advStartNotice,
 } from '../src/pages/system-semesters/model/scheduleForm';
 import { commonWeeksOf } from '../src/entities/cohort/model/schedule';
 import { monthDayOf } from '../src/shared/lib/date';
@@ -160,7 +161,7 @@ test('일정 입력 오류는 칸별로 나온다: 비운 기간, 뒤바뀐 날�
       starts: { ...VALID_INPUT.starts, ADV: '', STUDY_TERM: '2027-02-01' },
     }),
     {
-      BASE: 'ADV 시작일이 BASE와 다르게 저장돼 있습니다. 날짜를 다시 고르세요',
+      ADV: '1주차 시작일을 고르세요',
       STUDY_TERM: '학기 기간 안의 날짜를 고르세요',
     },
   );
@@ -563,17 +564,32 @@ test('방학 스터디는 방학과 학기 사이 쉬는 주와 학기 1주차�
   assert.equal(dates.STUDY_TERM[1], '2026-09-07');
 });
 
-test('withStart sets BASE and ADV to the same date and leaves study starts alone', () => {
-  const starts = { BASE: '', ADV: '2027-01-11', STUDY_VACATION: '2027-01-04', STUDY_TERM: '' };
-  assert.deepEqual(withStart(starts, 'BASE', '2027-01-04'), {
-    BASE: '2027-01-04',
-    ADV: '2027-01-04',
-    STUDY_VACATION: '2027-01-04',
-    STUDY_TERM: '',
-  });
-  assert.deepEqual(withStart(starts, 'STUDY_TERM', '2027-03-03'), {
-    ...starts,
+test('시작일: BASE·ADV는 처음 고를 때만 함께 채우고, 그 뒤에는 고른 칸만 바뀐다', () => {
+  const empty = emptyScheduleForm().starts;
+  const both = { ...empty, BASE: '2027-01-04', ADV: '2027-01-04' };
+  assert.deepEqual(withStart(empty, 'BASE', '2027-01-04'), both);
+  assert.deepEqual(withStart(empty, 'ADV', '2027-01-04'), both);
+  assert.deepEqual(withStart(both, 'BASE', '2027-01-11'), { ...both, BASE: '2027-01-11' });
+  assert.deepEqual(withStart(both, 'ADV', '2027-01-11'), { ...both, ADV: '2027-01-11' });
+  // 날짜를 고치느라 한 칸을 비워도 다른 칸은 그대로다.
+  assert.deepEqual(withStart(both, 'BASE', ''), { ...both, BASE: '' });
+  assert.deepEqual(withStart(both, 'STUDY_TERM', '2027-03-03'), {
+    ...both,
     STUDY_TERM: '2027-03-03',
+  });
+});
+
+test('BASE와 ADV 시작일이 다르면 안내만 보이고 입력 오류는 아니다. ADV만 틀리면 ADV 칸 오류다', () => {
+  const withAdv = (ADV: string): ScheduleForm => ({
+    ...VALID_INPUT,
+    starts: { ...VALID_INPUT.starts, ADV },
+  });
+  assert.equal(advStartNotice(VALID_INPUT), undefined);
+  assert.equal(advStartNotice(withAdv('')), undefined);
+  assert.equal(advStartNotice(withAdv('2027-01-11')), 'BASE와 ADV 시작일이 다릅니다');
+  assert.deepEqual(scheduleFieldErrors(withAdv('2027-01-11')), {});
+  assert.deepEqual(scheduleFieldErrors(withAdv('2027-07-05')), {
+    ADV: '방학 시작일 ~ 학기 종료일 안의 날짜를 고르세요',
   });
 });
 
