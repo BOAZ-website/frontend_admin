@@ -41,8 +41,13 @@ interface LabeledRowProps {
   noticeId?: string;
 }
 
+interface FieldNoticeProps {
+  id?: string;
+  text: string;
+}
+
 /** 입력칸 아래 안내 문장. 오류(빨강)와 구분되는 색으로 보인다. */
-const FieldNotice = ({ id, text }: { id?: string; text: string }) => (
+const FieldNotice = ({ id, text }: FieldNoticeProps) => (
   <p id={id} role="status" className="text-xs text-[#7c4a03]">
     {text}
   </p>
