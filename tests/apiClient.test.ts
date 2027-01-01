@@ -271,3 +271,7 @@ describe('fetch 클라이언트', () => {
     await assert.rejects(api.get('/api/v1/test'), { code: 'NETWORK_ERROR' });
   });
 });
+
+test("서버 주소가 '/'(개발 프록시)면 임시 API를 쓰지 않는다", async () => {
+  assert.equal((await loadClient(true, '/')).shouldUseMockApi(), false);
+});
