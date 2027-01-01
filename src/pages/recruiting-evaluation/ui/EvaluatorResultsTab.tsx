@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { isApiError } from '@/shared/api/apiError';
 import { useLoaded } from '@/shared/lib/useLoaded';
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
+import { Tooltip } from '@/shared/ui/Tooltip';
 import { RETRY_BTN } from '@/shared/ui/systemStyles';
 import { ResizableTh } from '@/shared/ui/table/ResizableTh';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
@@ -133,6 +134,17 @@ export function EvaluatorResultsTab({
     reloadQuestions();
   }, [refreshKey, reloadEvaluations, reloadQuestions]);
 
+  // 저장하면 평가를 다시 읽는 동안 수정 버튼이 잠겨 포커스가 사라진다. 다 읽으면 수정 버튼으로 되돌린다.
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const shouldFocusEditRef = useRef(false);
+  useEffect(() => {
+    if (isLoading || !shouldFocusEditRef.current) return;
+    shouldFocusEditRef.current = false;
+    if (document.activeElement === document.body) {
+      editButtonRef.current?.focus({ preventScroll: true });
+    }
+  }, [isLoading]);
+
   // 확인: 바뀐 게 없으면 편집만 끝내고, 있으면 저장할지 묻는다. 취소하면 입력을 되돌리고 편집을 끝낸다(서류 평가 앱과 같음).
   // 입력 오류는 행 안에 쓰지 않고 브라우저 알림 창으로 알린다(행 높이가 바뀌지 않게).
   const handleSave = async () => {
@@ -150,7 +162,9 @@ export function EvaluatorResultsTab({
       window.alert(message);
       return;
     }
-    if (await editing.onSave()) setIsEditing(false);
+    if (!(await editing.onSave())) return;
+    setIsEditing(false);
+    shouldFocusEditRef.current = true;
   };
 
   const summary: [string, string][] = [
@@ -165,15 +179,17 @@ export function EvaluatorResultsTab({
       {/* 지원자 이름이 제목이다. 누르면 인적사항 창이 뜬다. */}
       <div className="flex items-center justify-end gap-1">
         <h2 className="review-status-name mr-auto">
-          <button
-            type="button"
-            className="review-name-button"
-            data-tip="인적사항 보기"
-            aria-haspopup="dialog"
-            onClick={(event) => onOpenProfile(event.currentTarget)}
-          >
-            {applicantName}
-          </button>
+          <Tooltip label="인적사항 보기" align="start">
+            <button
+              type="button"
+              className="review-name-button"
+              aria-description="인적사항 보기"
+              aria-haspopup="dialog"
+              onClick={(event) => onOpenProfile(event.currentTarget)}
+            >
+              {applicantName}
+            </button>
+          </Tooltip>
           <span className="review-tag">{trackLabel}</span>
         </h2>
       </div>
@@ -352,6 +368,7 @@ export function EvaluatorResultsTab({
                                   // 상자 없는 글자 버튼이다(review-design.css). 누르면 같은 자리에 확인이 나온다.
                                   // 저장된 판정이 있을 때만 보인다. 처음 평가는 개인 평가 탭에서 한다.
                                   <button
+                                    ref={editButtonRef}
                                     type="button"
                                     aria-label="내 평가 수정"
                                     className="review-row-action review-link-button"

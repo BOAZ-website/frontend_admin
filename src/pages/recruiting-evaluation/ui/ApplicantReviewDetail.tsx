@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 
 import { SelectDropdown } from '@/shared/ui/SelectDropdown';
+import { Tooltip } from '@/shared/ui/Tooltip';
 
 import {
   type MyEvaluationErrors,
@@ -88,8 +89,28 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
   // 열 때 누른 이름 버튼을 기억해 두었다가, 창을 닫으면 그 버튼으로 포커스를 돌려준다.
   const [profileOpener, setProfileOpener] = useState<HTMLElement | null>(null);
   const isProfileOpen = profileOpener !== null;
+  // 저장 중에는 버튼과 입력이 잠겨 포커스가 사라진다. 저장이 끝나면 마지막으로 있던 곳으로 되돌린다.
+  // 저장 버튼은 저장에 성공하면 잠긴 채 남으므로 고른 판정 버튼으로 보낸다. 그사이 다른 곳으로 옮겼으면 그대로 둔다.
+  const formRef = useRef<HTMLFormElement>(null);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const last = lastFocusedRef.current;
+    const active = document.activeElement;
+    if (p.saving || !last) return;
+    if (active && active !== document.body && !active.matches(':disabled')) return;
+    const target =
+      last.matches(':disabled') && formRef.current?.contains(last)
+        ? formRef.current.querySelector<HTMLElement>('button[aria-pressed="true"]')
+        : last;
+    target?.focus({ preventScroll: true });
+  }, [p.saving]);
   return (
-    <div className="evaluation-page evaluation-scale applicant-review">
+    <div
+      className="evaluation-page evaluation-scale applicant-review"
+      onFocus={(event) => {
+        lastFocusedRef.current = event.target;
+      }}
+    >
       {/* 한 줄: 왼쪽은 목록 버튼과 개인 평가·운영진 평가 현황 밑줄 탭, 오른쪽은 순번과 이전·다음. 밑줄 선은 줄 전체에 그린다. */}
       <div className="review-tab-row">
         <button
@@ -158,15 +179,17 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
         >
           {/* 제목은 지원자 이름이다. 운영진 평가 현황처럼 누르면 인적사항 창이 뜬다. */}
           <h2 id="review-answers-title" className="review-section-title review-status-name">
-            <button
-              type="button"
-              className="review-name-button"
-              data-tip="인적사항 보기"
-              aria-haspopup="dialog"
-              onClick={(event) => setProfileOpener(event.currentTarget)}
-            >
-              {a.name}
-            </button>
+            <Tooltip label="인적사항 보기" align="start">
+              <button
+                type="button"
+                className="review-name-button"
+                aria-description="인적사항 보기"
+                aria-haspopup="dialog"
+                onClick={(event) => setProfileOpener(event.currentTarget)}
+              >
+                {a.name}
+              </button>
+            </Tooltip>
             <span className="review-tag">{TRACK_LABELS[a.track]}</span>
           </h2>
           <div className="review-scroll" aria-labelledby="review-answers-title">
@@ -181,6 +204,7 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
         <aside className="review-aside">
           {/* 위 탭이 '개인 평가'라 카드 안 제목은 두지 않는다. */}
           <form
+            ref={formRef}
             className="review-panel review-scroll-panel"
             aria-label="개인 평가"
             aria-busy={p.saving}
