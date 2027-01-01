@@ -31,12 +31,12 @@
 - 화면·작업 "완료"가 Acceptance를 모두 통과했다는 뜻은 아니다. 체크하지 않은 Acceptance에는 구현했지만 아직 확인하지 않은 항목도 있다.
 - 아래 Acceptance에 나오는 "임시 API 단계"는 `src/shared/api/mock/`의 가짜 API와 브라우저 안 임시 DB로 동작하는 단계를 뜻한다.
 
-FE 티켓은 42개이고 `ATT-TL` 1개는 이번 범위에서 제외했다.
+FE 티켓은 41개다. 화면을 지운 `REC-PRV`와 이번 범위에서 제외한 `ATT-TL`은 세지 않는다.
 
 | 기준 | 완료 | 일부 | 없음 |
 | --- | --- | --- | --- |
-| 화면·작업 (42개) | 20 | 16 | 6 |
-| 실서버 연결 (서버를 쓰는 32개) | 12 | 10 | 10 |
+| 화면·작업 (41개) | 20 | 15 | 6 |
+| 실서버 연결 (서버를 쓰는 31개) | 11 | 10 | 10 |
 
 "남은 FE 작업" 칸에는 화면과 연결에서 남은 일을 적는다.
 
@@ -47,12 +47,12 @@ FE 티켓은 42개이고 `ATT-TL` 1개는 이번 범위에서 제외했다.
 | Epic | FE 티켓 | 개수 | 마일스톤 |
 | --- | --- | --- | --- |
 | Epic 0 플랫폼 기반 | PLT-DEPLOY · ROUTER · STATE · SESSION · CLIENT · QUERY · STATUS-UI · ERRMSG · FORM · CONFIRM · PILOT · TEST · MONITOR | 13 | M0 (2026-11-02) |
-| Epic 1 리크루팅 | REC-POST · REC-QST · REC-PRV · REC-CSV · REC-ALM | 5 | M1 · M3a |
+| Epic 1 리크루팅 | REC-POST · REC-QST · ~~REC-PRV~~(화면 제거) · REC-CSV · REC-ALM | 4 (화면 제거 1) | M1 · M3a |
 | Epic 2 서류 평가 | EVL-DASH · EVL-ALL · EVL-PROM · EVL-DEL | 4 | M2 · M3a |
 | Epic 3 출결 | ATT-ROSTER · ATT-GROUP · SET-RULE · ATT-LDR · ATT-ADV · ATT-STD · ATT-BASE · ATT-EVT · ATT-VIEW · ATT-SUM · ~~ATT-TL~~(범위 제외) | 10 (범위 제외 1) | M4 · M5 |
 | Epic 4 시스템·계정 | SYS-GATE · SYS-ACC · SYS-PERM · SYS-MEM · SYS-SEM · SYS-LOG | 6 | M2 · M4 · M6 · M7 이후 |
 | Epic 5 콘텐츠 | CNT-FAQ · CNT-ARC · CNT-REV · CNT-CUR | 4 | M0 · M7 |
-| **합계** | | **42** (범위 제외 1) | |
+| **합계** | | **41** (범위 제외 1, 화면 제거 1) | |
 
 ### 진행 현황표
 
@@ -75,7 +75,7 @@ GitHub 이슈와 노션 링크는 생성 시 채운다.
 | PLT-MONITOR | 없음 / 해당 없음 | M0 |  |  | 티켓 전체(본문 What·Acceptance 참고) |
 | REC-POST | 완료 / 완료 | M1 | #90, #182, #194 | 등록 | 삭제 확인을 공용 확인 모달로 교체(PLT-CONFIRM, 선행 BOAZ-website/design-system#91) |
 | REC-QST | 완료 / 완료 | M1 | #90, #194, #215 | 등록 | 표 형식 문항 정의 UI 확정(QST-06, REC-API-4는 백엔드 `TABLE` 유형 지원으로 해소), 순서 일괄 변경(QST-05, 선행 BOAZ-website/backend#270), 삭제 확인을 공용 확인 모달로 교체(PLT-CONFIRM) |
-| REC-PRV | 해당 없음 (화면 제거) | M1 | #498, #587 | 등록 | 없음 |
+| ~~REC-PRV~~ | 화면 제거 | M1 | #498, #587 | 등록 | 없음 |
 | REC-CSV | 완료 / 없음 | M3a | #194 · #216 | 등록 | 화면 명단과 같은 예시 CSV, 한글 SAMPLE 파일명, 운영 다운로드 차단 완료. 남은 FE 작업: 실제 데이터 공급자 전환·인증/권한 검증·BOAZ-website/backend#291 파일 수령 연결 |
 | REC-ALM | 완료 / 완료 | M1 | #90, #194, #217 | 등록 | 이메일·신청 일시 조회·검색, 행별 이메일 복사, 전체 명단 CSV, 전체 삭제. 문구 작성 영역 제거. 개별 삭제·이름·관심 분야·양식 서버 저장은 현재 API 계약에 맞춰 제외. 배포 환경 확인은 남음 |
 | EVL-DASH | 일부 / 일부 | M2 | #69, #378 | 등록 | 28기 공고 고정, 진행 중인 공고를 따라가기(#387). DASH-06은 범위 제외 |
@@ -683,7 +683,7 @@ GitHub 이슈와 노션 링크는 생성 시 채운다.
 | M | 기한(목표) | FE 티켓 | 2026-12-30 상태 |
 | --- | --- | --- | --- |
 | M0 | 2026-11-02 (확정) | PLT-* 13개 · CNT-FAQ | 미달성(콘솔 미배포) |
-| M1 | 2026-11 말 | REC-POST · REC-QST · REC-PRV · REC-ALM | 미달성(코드는 연결, 배포 후 확인 남음) |
+| M1 | 2026-11 말 | REC-POST · REC-QST · ~~REC-PRV~~(화면 제거) · REC-ALM | 미달성(코드는 연결, 배포 후 확인 남음) |
 | M2 | 2026-12 중순 | EVL-DASH · EVL-ALL · SYS-GATE | 미달성(EVL-DASH·SYS-GATE 일부, 일반 운영진 계정 확인 전. 28기는 별도 평가 앱으로 진행) |
 | M3a | 2026-12 중순 | REC-CSV · EVL-PROM · EVL-DEL | 일부(삭제 화면 없음, 승격·삭제 최소 기록은 범위 확인 필요) |
 | M4 | 2027-01-04 전 | ATT-ROSTER · ATT-GROUP · SYS-SEM · ATT-LDR · ATT-ADV · ATT-STD | 지연 예상 |
