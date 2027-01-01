@@ -10,6 +10,7 @@ import {
   filterReviewList,
   type ReviewListQuery,
 } from '../model/applicantList';
+import { registerDraftSnapshot, takeRecoveredDraft } from '../model/draftRecovery';
 import {
   draftFromMyEvaluation,
   EMPTY_DRAFT,
@@ -44,6 +45,8 @@ const MAIN_TAB_TITLES: Record<EvaluationTab, string> = {
 };
 
 interface EvaluationManagePageProps {
+  /** 로그인한 계정 id. 로그인 만료 뒤 되살릴 초안의 주인을 구분한다. */
+  accountId: number;
   initialTab?: EvaluationTab;
   /** 서류 평가 목록(my)이 보여 줄 부문. 사이드바의 부문 메뉴가 정한다. */
   track: TrackType;
@@ -55,6 +58,7 @@ interface EvaluationManagePageProps {
 
 /** 서류 평가 탭 3개를 같은 데이터로 그린다. 데이터 접근은 useEvaluationData Hook만 거친다. */
 export function EvaluationManagePage({
+  accountId,
   initialTab = 'applicants',
   track,
   onOpenTrack,
@@ -92,6 +96,8 @@ export function EvaluationManagePage({
   // 내 평가가 없으면 빈 폼이다(명세 §4.4, 판정·점수 기본값 없음).
   const [draft, setDraft] = useState<MyEvaluationDraft>(EMPTY_DRAFT);
   const [savedDraft, setSavedDraft] = useState<MyEvaluationDraft>(EMPTY_DRAFT);
+  /** 로그인 만료로 남긴 초안을 되살려 연 상세인지. */
+  const [isDraftRecovered, setIsDraftRecovered] = useState(false);
   // 저장을 한 번 눌러 검증에 걸린 뒤부터 필드 오류를 보여 준다(§7.4).
   const [showDraftErrors, setShowDraftErrors] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -179,6 +185,15 @@ export function EvaluationManagePage({
     return () => window.removeEventListener('beforeunload', warn);
   }, [isDraftDirty]);
 
+  // 로그인이 만료되면 App이 이 화면을 닫기 전에 저장하지 않은 초안을 남길 수 있게 알려 준다.
+  useEffect(() =>
+    registerDraftSnapshot(() =>
+      selectedApplicant && isDraftDirty
+        ? { accountId, applicantId: selectedApplicant.id, draft }
+        : null,
+    ),
+  );
+
   // 평가 화면을 열고 내 평가(REC-ADMIN-16)를 읽어 폼을 채운다. 없으면(null) 빈 폼으로 둔다.
   async function handleOpenModal(
     app: ApplicantEvaluationDto,
@@ -194,11 +209,15 @@ export function EvaluationManagePage({
     setShowDraftErrors(false);
     setMyEvaluationError(null);
     setIsMyEvaluationLoading(true);
+    setIsDraftRecovered(false);
     try {
       const loaded = draftFromMyEvaluation(await fetchMyEvaluation(app.id));
       if (requestId !== openRequestRef.current) return;
-      setDraft(loaded);
+      // 저장된 값을 기준으로 두고 남긴 초안을 저장하지 않은 입력으로 되살린다.
+      const recovered = takeRecoveredDraft(accountId, app.id);
+      setDraft(recovered ?? loaded);
       setSavedDraft(loaded);
+      setIsDraftRecovered(recovered !== null);
     } catch (error) {
       if (requestId !== openRequestRef.current) return;
       setMyEvaluationError(error instanceof Error ? error : new Error(String(error)));
@@ -320,6 +339,7 @@ export function EvaluationManagePage({
           fetchInterviewQuestions={fetchInterviewQuestions}
           isMyEvaluationLoading={isMyEvaluationLoading}
           myEvaluationError={myEvaluationError}
+          isDraftRecovered={isDraftRecovered && isDraftDirty}
           onRetryMyEvaluation={() => void handleOpenModal(selectedApplicant, modalTab, reviewQueue)}
           decision={draft.decision}
           score={draft.score}

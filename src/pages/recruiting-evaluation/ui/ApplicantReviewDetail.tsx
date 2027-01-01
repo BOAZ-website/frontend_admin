@@ -48,6 +48,8 @@ interface ApplicantReviewDetailProps {
   isMyEvaluationLoading: boolean;
   myEvaluationError: Error | null;
   onRetryMyEvaluation: () => void;
+  /** 로그인 만료로 남긴 입력을 되살렸고 아직 저장하지 않았는지. */
+  isDraftRecovered: boolean;
   /** 아직 고르지 않았으면 null. 저장할 때 판정이 없으면 필드 오류를 보여 준다. */
   decision: EvaluationDecision | null;
   /** 1~10점 중 고른 값. 고르지 않으면 null(선택 입력). */
@@ -205,6 +207,11 @@ export function ApplicantReviewDetail(p: ApplicantReviewDetailProps) {
                     다시 시도
                   </button>
                 </div>
+              )}
+              {p.isDraftRecovered && (
+                <p role="status" className="mb-4 text-sm text-slate-900">
+                  저장하지 않은 입력을 되살렸습니다. 저장해야 반영됩니다.
+                </p>
               )}
               <fieldset disabled={isFormLocked} className="contents">
                 <span className="review-label">점수</span>
