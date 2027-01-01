@@ -31,14 +31,19 @@ function mockServiceWorker(): Plugin {
  * (SameSite=Strict)가 전달된다. VITE_API_BASE_URL을 '/'로 덮어 임시 API(MSW)를 끈다.
  */
 function devApiProxy(mode: string): Record<string, ProxyOptions> | undefined {
-  // 설정을 고쳐 개발 서버가 다시 시작해도 process.env는 남으므로, 앞에서 덮은 값을 먼저 지운다.
+  // 설정을 고쳐 개발 서버가 다시 시작해도 process.env는 남으므로, 앞에서 덮은 값을 먼저 되돌린다.
   if (process.env.DEV_API_PROXY_APPLIED) {
-    delete process.env.VITE_API_BASE_URL;
+    const original = process.env.DEV_API_PROXY_ORIGINAL_BASE_URL;
+    if (original === undefined) delete process.env.VITE_API_BASE_URL;
+    else process.env.VITE_API_BASE_URL = original;
+    delete process.env.DEV_API_PROXY_ORIGINAL_BASE_URL;
     delete process.env.DEV_API_PROXY_APPLIED;
   }
   const env = loadEnv(mode, __dirname, 'DEV_API_PROXY_TARGET');
   const target = resolveDevApiProxyTarget(env.DEV_API_PROXY_TARGET);
   if (!target) return undefined;
+  const original = process.env.VITE_API_BASE_URL;
+  if (original !== undefined) process.env.DEV_API_PROXY_ORIGINAL_BASE_URL = original;
   process.env.VITE_API_BASE_URL = '/';
   process.env.DEV_API_PROXY_APPLIED = 'true';
   return {
