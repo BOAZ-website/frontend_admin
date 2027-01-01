@@ -11,7 +11,6 @@ export const PAGE_LABELS: Record<ActivePage, string> = {
   recruiting: '모집 공고',
   'recruiting-posts': '모집 공고',
   'recruiting-questions': '지원서 문항',
-  'recruiting-preview': '지원서 미리보기',
   'recruiting-csv': '지원서 내보내기',
   'recruiting-leads': '사전 알림 명단',
   evaluation: '서류 평가 관리',

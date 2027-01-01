@@ -23,7 +23,6 @@
 | 4 | 콘텐츠 관리 | 소개 및 안내 | FAQ | `content-faq` | FAQ | [01](01-content.md) |
 | 5 | 리크루팅 공고 | 공고 및 문항 | 모집 공고 | `recruiting-posts` | 모집 공고 관리 | [02](02-recruiting.md) |
 | 6 | 리크루팅 공고 | 공고 및 문항 | 지원서 문항 | `recruiting-questions` | 지원서 문항 설정 | [02](02-recruiting.md) |
-| 7 | 리크루팅 공고 | 공고 및 문항 | 지원서 미리보기 | `recruiting-preview` | 지원자 화면 미리보기 | [02](02-recruiting.md) |
 | 8 | 리크루팅 공고 | 지원자 데이터 | 지원서 내보내기 | `recruiting-csv` | 지원서 CSV 추출 | [02](02-recruiting.md) |
 | 9 | 리크루팅 공고 | 지원자 데이터 | 사전 알림 명단 | `recruiting-leads` | 사전 알림 명단 | [02](02-recruiting.md) |
 | 10 | 서류 평가 관리 | — | 전체 지원 현황 | `evaluation-applicants` | 전체 지원 현황 | [03](03-evaluation.md) |
@@ -72,7 +71,7 @@
 | 스터디 출결 관리 | `att-study` | `category="STUDY"` | 〃 |
 | **ADV 입력 및 증빙 (팀장용)** | `att-input-adv` | 화면 제목(`pageTitle`) | 주차별 입력(`InputPage.tsx`) |
 | **스터디 입력 및 증빙 (팀장용)** | `att-input-study` | 화면 제목(`pageTitle`) | 회차별 입력(`StudyInputPage.tsx`) |
-| 모집 공고 관리 외 4개 | `recruiting-*` | 탭 id | 하나의 화면에서 탭만 전환된다 |
+| 모집 공고 관리 외 3개 | `recruiting-*` | 탭 id | 하나의 화면에서 탭만 전환된다 |
 | 서류 평가 4개 메뉴 | `evaluation-*` | 탭 id | 〃 |
 | 시스템·계정 3개 메뉴 | `system-*` | 탭 id | 〃 |
 

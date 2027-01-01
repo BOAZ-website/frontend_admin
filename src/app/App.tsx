@@ -944,13 +944,11 @@ export default function App() {
               initialTab={
                 activePage === 'recruiting-questions'
                   ? 'questions'
-                  : activePage === 'recruiting-preview'
-                    ? 'preview'
-                    : activePage === 'recruiting-csv'
-                      ? 'csv'
-                      : activePage === 'recruiting-leads'
-                        ? 'leads'
-                        : 'posts'
+                  : activePage === 'recruiting-csv'
+                    ? 'csv'
+                    : activePage === 'recruiting-leads'
+                      ? 'leads'
+                      : 'posts'
               }
             />
           )}
