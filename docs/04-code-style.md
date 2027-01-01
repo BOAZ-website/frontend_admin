@@ -452,6 +452,7 @@ const handleSave = async () => {
 
 - `client.ts`는 허용된 요청을 `fetch`로 보냄. 개발 모드에서 서버 주소(`VITE_API_BASE_URL`)가 없으면 같은 출처(`/api/v1/...`)로 보내며, 운영 모드에서 주소가 없으면 요청 전에 `NETWORK_ERROR` 오류("서버 주소가 설정되지 않아…")를 반환함
 - 개발 모드(`npm run dev`)이고 서버 주소가 없을 때만 `src/app/main.tsx`가 MSW를 켬. MSW 핸들러(`shared/api/mock/browser.ts`)는 `/api/v1/*` 요청을 받아 `mockTransport.ts`의 `mockRequest`로 넘김. 기존 감사 기록 경로를 유지함
+- `npm run dev`에서 `DEV_API_PROXY_TARGET`이 있으면 `vite.config.ts`가 `/api`를 그 서버로 프록시하고 서버 주소를 `/`로 덮어 MSW를 끔(`VITE_API_BASE_URL` 값이 있어도 프록시가 우선). 대상은 `dev.bigdataboaz.com`(https)과 로컬 서버만 허용함
 - 운영 빌드(`npm run build`)에는 MSW, 임시 API, 임시 DB가 들어가지 않음. 서버 주소 없이 만든 빌드는 데이터를 불러오지 못함
 - 도입 목적: 이 저장소의 개발 요청도 `fetch`로 통일하고, 운영 빌드에서 임시 API와 초기 데이터를 제외함. 별도 저장소의 세팅은 이 작업 범위에 포함하지 않음
 - 초기 DB 생성 뒤 워커를 시작하고 화면을 그림. 초기화 실패 또는 10초 대기 시간 초과는 콘솔에 남기고, App 대신 "임시 API를 시작하지 못했습니다." 안내 화면(다시 시도 버튼)을 보여 줌(워커 없이 App을 그리면 세션 복원 요청이 개발 서버로 가서 저장한 로그인 정보가 지워짐). 시간 초과가 초기화 작업 자체를 취소하지는 않음
