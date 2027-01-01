@@ -55,7 +55,7 @@ export interface SemesterWeekDto {
 
 // ───────────────────────────── 반기 관리(새 반기 시작·일정) ─────────────────────────────
 
-/** 1주차 시작일을 따로 정하는 활동. BASE·ADV는 시작일 하나로 방학·학기 1~16주차, 스터디는 기간마다 1~8주차. */
+/** 1주차 시작일을 따로 정하는 활동. BASE·ADV는 각자의 시작일부터 방학·학기 1~16주차, 스터디는 기간마다 1~8주차. */
 export type SemesterActivity = 'BASE' | 'ADV' | 'STUDY_VACATION' | 'STUDY_TERM';
 
 /** YYYY-MM-DD 기간. */

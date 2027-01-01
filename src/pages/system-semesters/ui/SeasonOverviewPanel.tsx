@@ -22,9 +22,11 @@ import {
   periodTextKey,
   type ScheduleField,
   scheduleFieldId,
-  START_INPUTS,
   WEEKDAY_OPTIONS,
   withStart,
+  ACTIVITIES,
+  ADV_NOTICE_ID,
+  advStartNotice,
 } from '../model/scheduleForm';
 import { useExistingSemester } from '../model/useExistingSemester';
 import { activityRowsOf, type CalendarFocus, calendarMarksOf } from '../model/calendarMarks';
@@ -626,8 +628,15 @@ function SettingsForm({ view, season }: SettingsFormProps) {
           </GroupList>
 
           <GroupList title="1주차 시작일">
-            {START_INPUTS.map(({ value, label, ariaLabel }) => (
-              <GroupRow key={value} label={label} error={errors[value]} errorId={errorIdFor(value)}>
+            {ACTIVITIES.map(({ value, label }) => (
+              <GroupRow
+                key={value}
+                label={label}
+                error={errors[value]}
+                errorId={errorIdFor(value)}
+                notice={value === 'ADV' ? advStartNotice(form) : undefined}
+                noticeId={ADV_NOTICE_ID}
+              >
                 <div
                   id={scheduleFieldId(value)}
                   className="w-40"
@@ -642,13 +651,18 @@ function SettingsForm({ view, season }: SettingsFormProps) {
                         starts: withStart(form.starts, value, start),
                       })
                     }
-                    ariaLabel={ariaLabel}
+                    ariaLabel={`${label} 1주차 시작일`}
                     isReadOnly={view.isScheduleReadOnly}
                     isDisabled={view.pending !== null}
                     // 1주차 시작일은 반기 기간(방학 시작 ~ 학기 종료) 안이어야 한다(서버도 400).
                     min={form.vacation.startDate || undefined}
                     max={form.term.endDate || undefined}
                     errorId={errorIdFor(value)}
+                    noticeId={
+                      value === 'ADV' && !errors.ADV && advStartNotice(form)
+                        ? ADV_NOTICE_ID
+                        : undefined
+                    }
                     onValidityChange={(_isValid, error) => view.handleDateTextError(value, error)}
                   />
                 </div>

@@ -1,6 +1,5 @@
 import {
   ACTIVITIES,
-  START_INPUTS,
   voidWeekOptionsOf,
   errorIdOf,
   type DateTextErrorHandler,
@@ -10,6 +9,8 @@ import {
   scheduleFieldId,
   type ScheduleForm,
   withStart,
+  ADV_NOTICE_ID,
+  advStartNotice,
   withVoidWeek,
 } from '../model/scheduleForm';
 import type { BaseWeekday } from '@/entities/cohort/model/season';
@@ -71,7 +72,7 @@ export function ScheduleSections({
   const scheduledActivities = ACTIVITIES.filter(({ value }) => form.starts[value]);
   // 고칠 수 없는 반기는 활동 기간·시작일을 위쪽 요약 표에 보이므로 여기서는 그리지 않는다.
   const periods = isLocked ? [] : PERIODS;
-  const activities = isLocked ? [] : START_INPUTS;
+  const activities = isLocked ? [] : ACTIVITIES;
   const errorIdFor = (field: ScheduleField) =>
     errors[field] ? errorIdOf(scheduleFieldId(field)) : undefined;
 
@@ -147,12 +148,14 @@ export function ScheduleSections({
             {activities.length > 0 && (
               <SectionBox title="시작일">
                 <div className={isReadOnly ? '' : 'space-y-2'}>
-                  {activities.map(({ value, label, ariaLabel }) => (
+                  {activities.map(({ value, label }) => (
                     <LabeledRow
                       key={value}
                       label={label}
                       error={errors[value]}
                       errorId={errorIdFor(value)}
+                      notice={value === 'ADV' ? advStartNotice(form) : undefined}
+                      noticeId={ADV_NOTICE_ID}
                     >
                       <div
                         id={scheduleFieldId(value)}
@@ -164,12 +167,17 @@ export function ScheduleSections({
                           onChange={(start) =>
                             onChange({ ...form, starts: withStart(form.starts, value, start) })
                           }
-                          ariaLabel={ariaLabel}
+                          ariaLabel={`${label} 1주차 시작일`}
                           isReadOnly={isReadOnly}
                           // 1주차 시작일은 반기 기간(방학 시작 ~ 학기 종료) 안이어야 한다. 스터디는 그 기간 안(서버도 400).
                           min={form.vacation.startDate || undefined}
                           max={form.term.endDate || undefined}
                           errorId={errorIdFor(value)}
+                          noticeId={
+                            value === 'ADV' && !errors.ADV && advStartNotice(form)
+                              ? ADV_NOTICE_ID
+                              : undefined
+                          }
                           onValidityChange={(_isValid, error) => onDateTextError?.(value, error)}
                         />
                       </div>

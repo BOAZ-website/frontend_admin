@@ -23,30 +23,28 @@ import { isValidIsoDate } from '@/shared/lib/date';
 export const ACTIVITIES = SEMESTER_ACTIVITY_INFO;
 
 /**
- * 1주차 시작일 입력칸. BASE와 ADV는 늘 같은 날 시작해 한 칸("BASE/ADV 세션")으로 받는다(2026-12-15 결정).
- * API에는 두 칸(base_start_on, adv_start_on)에 같은 날을 보낸다(withStart).
+ * 시작일 한 칸을 바꾼 starts. BASE와 ADV는 보통 같은 날 시작해, 한쪽을 고를 때 다른 쪽이 비어 있으면 같은 날로 채운다.
+ * 둘 다 채운 뒤에는 따로 고친다.
  */
-export const START_INPUTS: readonly {
-  value: SemesterActivity;
-  label: string;
-  ariaLabel: string;
-}[] = [
-  { value: 'BASE', label: 'BASE/ADV 세션', ariaLabel: 'BASE/ADV 세션 1주차 시작일' },
-  ...ACTIVITIES.filter(({ value }) => value !== 'BASE' && value !== 'ADV').map(
-    ({ value, label }) => ({ value, label, ariaLabel: `${label} 1주차 시작일` }),
-  ),
-];
-
-/** 시작일 한 칸을 바꾼 starts. BASE 칸을 바꾸면 ADV도 같은 날로 바꾼다. */
 export function withStart(
   starts: Record<SemesterActivity, string>,
   activity: SemesterActivity,
   date: string,
 ): Record<SemesterActivity, string> {
-  return activity === 'BASE'
-    ? { ...starts, BASE: date, ADV: date }
-    : { ...starts, [activity]: date };
+  const next = { ...starts, [activity]: date };
+  if (activity === 'BASE') next.ADV ||= date;
+  if (activity === 'ADV') next.BASE ||= date;
+  return next;
 }
+
+/** advStartNotice 문장의 id. ADV 입력칸의 aria-describedby가 가리킨다. */
+export const ADV_NOTICE_ID = 'semester-field-ADV-notice';
+
+/** BASE와 ADV 시작일이 다를 때 ADV 칸 아래에 보일 안내. 저장은 막지 않는다. */
+export const advStartNotice = ({ starts }: ScheduleForm): string | undefined =>
+  starts.BASE && starts.ADV && starts.BASE !== starts.ADV
+    ? 'BASE와 ADV 시작일이 다릅니다'
+    : undefined;
 
 /** 입력 중인 일정. 빈 문자열은 아직 정하지 않은 날짜다. */
 export interface ScheduleForm {
@@ -296,11 +294,6 @@ export function scheduleFieldErrors(
       // 시작일이 든 공통 주차가 1주차라(ATT-03), 방학과 학기 사이 쉬는 주는 1주차가 될 수 없다.
       errors[value] = '방학이나 학기 주 안의 날짜를 고르세요';
     }
-  }
-  // ADV는 칸이 따로 없다(START_INPUTS). 서버에 BASE와 다르게 저장된 ADV 날짜만 틀렸으면 BASE/ADV 칸에 보인다.
-  if (errors.ADV) {
-    errors.BASE ??= 'ADV 시작일이 BASE와 다르게 저장돼 있습니다. 날짜를 다시 고르세요';
-    delete errors.ADV;
   }
   return errors;
 }
