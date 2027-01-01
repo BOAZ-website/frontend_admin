@@ -13,6 +13,12 @@ import { CurriculumSection } from '@/pages/content-curriculum/ui/CurriculumSecti
 import { FaqSection } from '@/pages/content-faq/ui/FaqSection';
 import { ReviewsSection } from '@/pages/content-reviews/ui/ReviewsSection';
 import type { TrackType } from '@/pages/recruiting-evaluation/model/types';
+import {
+  forgetDraftsExcept,
+  keepDraftForRelogin,
+  purgeExpiredDrafts,
+  takeRecoveredDraft,
+} from '@/pages/recruiting-evaluation/model/draftRecovery';
 import { EvaluationManagePage } from '@/pages/recruiting-evaluation/ui/EvaluationManagePage';
 import { RecruitmentManagePage } from '@/pages/recruiting-manage/ui/RecruitmentManagePage';
 import { MemberManagementPage } from '@/pages/member-management/ui/MemberManagementPage';
@@ -446,6 +452,7 @@ export default function App() {
   }
 
   function closeSignedOutSession() {
+    forgetDraftsExcept();
     setReturningRecord(null);
     try {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -466,15 +473,25 @@ export default function App() {
     if (!session || askedSessionRef.current === session) return;
     askedSessionRef.current = session;
     const notice = restoreNoticeOf(error) ?? '로그인이 만료되었습니다. 다시 로그인해 주세요.';
+    const keptDraft = keepDraftForRelogin();
+    const draftNotice = keptDraft
+      ? '확인을 누르면 저장하지 않은 평가가 이 탭에 30분 동안 남습니다.'
+      : '저장하지 않은 내용은 사라집니다.';
     if (
       !window.confirm(
-        `${notice}\n로그인 화면으로 갈까요? 저장하지 않은 내용은 사라집니다.\n취소하면 이 화면에 남습니다. 필요한 내용을 복사한 뒤 로그아웃하고 다시 로그인해 주세요.`,
+        `${notice}\n로그인 화면으로 갈까요? ${draftNotice}\n취소하면 이 화면에 남습니다. 필요한 내용을 복사한 뒤 로그아웃하고 다시 로그인해 주세요.`,
       )
     ) {
+      // 이 화면에서 계속 고칠 수 있으므로, 남긴 초안이 나중에 더 새 입력을 덮지 않게 지운다.
+      if (keptDraft) takeRecoveredDraft(keptDraft.accountId, keptDraft.applicantId);
       return;
     }
     clearLoginState(returningRecord);
-    setLoginNotice(notice);
+    setLoginNotice(
+      keptDraft
+        ? `${notice} 30분 안에 같은 계정으로 로그인해 같은 지원자를 열면 쓰던 평가가 이어집니다.`
+        : notice,
+    );
     closeSession();
   }
   useEffect(() => {
@@ -536,6 +553,11 @@ export default function App() {
   const myTitle = session ? roleTitleOf(session) : null;
   // 로그인하면 한 번 읽어 상단바 이름 앞 부문 캐릭터에 쓰고, 내 계정 창을 열 때마다 다시 읽는다.
   const sessionAccountId = session?.accountId;
+  // 로그인 만료로 남긴 평가 초안을 정리한다. 로그인 전에는 만료된 것만, 로그인하면 다른 계정의 것도 지운다.
+  useEffect(() => {
+    if (sessionAccountId === undefined) purgeExpiredDrafts();
+    else forgetDraftsExcept(sessionAccountId);
+  }, [sessionAccountId]);
   // 한 번 읽은 뒤에는 창을 닫을 때 다시 읽지 않는다. 로그아웃하면 지운다(signOut).
   const hasMyAccountRef = useRef(false);
   useEffect(() => {
@@ -936,6 +958,7 @@ export default function App() {
           {/* 2. Evaluation Management */}
           {isEvaluation && (
             <EvaluationManagePage
+              accountId={session.accountId}
               listRequest={listRequest}
               initialTab={
                 trackOfEvaluationPage(activePage)
