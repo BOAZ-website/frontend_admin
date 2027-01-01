@@ -95,9 +95,19 @@ git push
 - PR 하나 = 이슈 하나. PR 본문에 `Closes #번호` 1개로 연결합니다. 작업이 PR 여러 개로 나뉘면 하위 이슈로 나누고 PR마다 하위 이슈 하나를 닫습니다. `Refs`는 쓰지 않습니다(engineering-playbook `conventions/issue-pr.md` "PR 제목과 이슈 연결").
 - 기본 브랜치가 `dev`이므로, `Closes #번호`로 연결한 PR이 `dev`에 병합되면 이슈가 자동으로 닫힙니다. `dev`가 아닌 브랜치로 병합한 PR은 이슈가 닫히지 않으니 직접 닫습니다.
 
+## 공용 dev 서버에 연결하기
+
+> 공용 dev 서버는 아직 열리지 않았습니다(BOAZ-website/product-infra#349). 열리기 전에 아래처럼 설정하면 모든 요청이 실패하므로 임시 API로 개발합니다.
+
+`.env.local`에 `DEV_API_PROXY_TARGET=https://dev.bigdataboaz.com`을 넣고 `npm run dev`를 실행합니다. 개발 서버가 `/api` 요청을 dev 서버로 넘기므로 새로고침해도 로그인이 유지되고, 임시 API는 꺼집니다. 운영 서버 주소를 넣으면 개발 서버가 시작되지 않습니다. 임시 API로 돌아가려면 `DEV_API_PROXY_TARGET`과 `VITE_API_BASE_URL`을 모두 비웁니다. `VITE_API_BASE_URL`이 남아 있으면 그 주소로 직접 요청합니다.
+
+로그인에는 임시 API 계정이 아니라 dev 서버에 만들어 둔 관리자 계정을 씁니다.
+
+Safari는 `http://localhost`에서 Secure 쿠키를 저장하지 않을 수 있어 Chrome을 권합니다(Safari 동작은 확인하지 않았습니다).
+
 ## 개발 모드에서 반기 넘겨 보기
 
-`npm run dev`로 띄우고 서버 주소(`VITE_API_BASE_URL`)를 비워 두면 임시 API가 응답합니다. 이때 화면 오른쪽 아래에 개발용 시나리오 버튼이 나옵니다. 누르면 패널이 열리고 X나 Esc로 닫습니다. 버튼이나 패널 머리줄을 누른 채 끌면 놓은 곳에서 가까운 화면 모서리로 옮겨집니다(키보드는 패널의 옮기기 버튼). 열림 상태와 위치는 새로고침해도 남습니다.
+`npm run dev`로 띄우고 `VITE_API_BASE_URL`과 `DEV_API_PROXY_TARGET`을 모두 비워 두면 임시 API가 응답합니다. 이때 화면 오른쪽 아래에 개발용 시나리오 버튼이 나옵니다. 누르면 패널이 열리고 X나 Esc로 닫습니다. 버튼이나 패널 머리줄을 누른 채 끌면 놓은 곳에서 가까운 화면 모서리로 옮겨집니다(키보드는 패널의 옮기기 버튼). 열림 상태와 위치는 새로고침해도 남습니다.
 
 - 시나리오를 고르면 업무상 오늘과 임시 DB를 그 시점 모양으로 바꿔 새로고침합니다. 시나리오 목록은 `src/shared/db/devScenarios.ts`에 있습니다.
 - 임시 DB의 SQL은 `db/`에 영역별로 나뉘어 있습니다(반기 season, 회원 member, 점수 규칙 score-rule, 출결 그룹 group, 운영진 계정 admin, 옛 출결 attendance, 스터디 study, 모집과 서류 평가 recruiting, 콘텐츠 content, 감사 로그 audit-log, 행사 event). 영역마다 스키마 `<영역>-schema.sql`, 시드 `<영역>-seed.sql`, 개발용 시드 `<영역>-seed-dev.sql`이 있고(없는 영역도 있음), 읽는 순서는 `src/shared/db/sqlFiles.ts`가 정합니다.

@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from 'vite';
+import { resolveDevApiProxyTarget } from './scripts/dev-api-proxy.ts';
 
 function mockServiceWorker(): Plugin {
   return {
@@ -25,7 +26,40 @@ function mockServiceWorker(): Plugin {
   };
 }
 
-export default defineConfig({
+/**
+ * DEV_API_PROXY_TARGET이 있으면 `/api`를 그 서버로 넘긴다. 같은 출처가 되어야 Refresh Token 쿠키
+ * (SameSite=Strict)가 전달된다. VITE_API_BASE_URL을 '/'로 덮어 임시 API(MSW)를 끈다.
+ */
+function devApiProxy(mode: string): Record<string, ProxyOptions> | undefined {
+  // 설정을 고쳐 개발 서버가 다시 시작해도 process.env는 남으므로, 앞에서 덮은 값을 먼저 되돌린다.
+  if (process.env.DEV_API_PROXY_APPLIED) {
+    const original = process.env.DEV_API_PROXY_ORIGINAL_BASE_URL;
+    if (original === undefined) delete process.env.VITE_API_BASE_URL;
+    else process.env.VITE_API_BASE_URL = original;
+    delete process.env.DEV_API_PROXY_ORIGINAL_BASE_URL;
+    delete process.env.DEV_API_PROXY_APPLIED;
+  }
+  const env = loadEnv(mode, __dirname, 'DEV_API_PROXY_TARGET');
+  const target = resolveDevApiProxyTarget(env.DEV_API_PROXY_TARGET);
+  if (!target) return undefined;
+  const original = process.env.VITE_API_BASE_URL;
+  if (original !== undefined) process.env.DEV_API_PROXY_ORIGINAL_BASE_URL = original;
+  process.env.VITE_API_BASE_URL = '/';
+  process.env.DEV_API_PROXY_APPLIED = 'true';
+  return {
+    '/api': {
+      target,
+      changeOrigin: true,
+      // 브라우저에는 같은 출처 요청이다. 백엔드 CORS 목록에 없는 로컬 포트에서 403이 나지 않게 지운다.
+      configure: (proxy) => {
+        proxy.on('proxyReq', (proxyRequest) => proxyRequest.removeHeader('origin'));
+      },
+    },
+  };
+}
+
+export default defineConfig(({ command, isPreview, mode }) => ({
+  server: { proxy: command === 'serve' && !isPreview ? devApiProxy(mode) : undefined },
   plugins: [react(), tailwindcss(), mockServiceWorker()],
   resolve: {
     alias: {
@@ -38,4 +72,4 @@ export default defineConfig({
       '@/shared': path.resolve(__dirname, './src/shared'),
     },
   },
-});
+}));
