@@ -1,4 +1,3 @@
-import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { ColumnResizeHandle } from '@/shared/ui/table/ColumnResizeHandle';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 import type { ColumnResize } from '@/shared/ui/table/useColumnResize';
@@ -6,7 +5,6 @@ import type { ColumnResize } from '@/shared/ui/table/useColumnResize';
 import {
   formatScore,
   ruleSectionsOf,
-  searchRuleSections,
   RULE_COLUMNS,
   type RuleColumn,
   type RuleSection,
@@ -48,23 +46,19 @@ interface ScoreRuleDetailProps {
   rule: ScoreRule;
   /** 모든 절이 함께 쓰는 열 너비. 넘기지 않으면 출결 규정 화면과 같은 저장 키로 따로 둔다. */
   columnResize?: ColumnResize;
-  /** 항목·조건 검색어. 비어 있으면 모든 행을 보인다. */
-  query?: string;
 }
 
 /** 규칙 하나의 절별 배점 표(읽기 전용). 출결 규정 화면과 반기 관리 점수 규칙 탭이 함께 쓴다. */
-export function ScoreRuleDetail({ rule, columnResize, query = '' }: ScoreRuleDetailProps) {
+export function ScoreRuleDetail({ rule, columnResize }: ScoreRuleDetailProps) {
   const ownResize = useColumnResize({
     columnIds: RULE_COLUMNS.map((column) => column.key),
     storageKey: 'boaz_table_columns:score-rules',
   });
   const resize = columnResize ?? ownResize;
-  const sections = searchRuleSections(ruleSectionsOf(rule), query);
   return (
     <>
       {/* 「관리자 시스템 관련 현행 운영 방식」 문서의 절 순서대로 표를 둔다 */}
-      {sections.length === 0 && <EmptyState variant="table" title="검색 결과가 없습니다." />}
-      {sections.map((section) => (
+      {ruleSectionsOf(rule).map((section) => (
         <RuleSectionTable key={section.title} section={section} columnResize={resize} />
       ))}
     </>

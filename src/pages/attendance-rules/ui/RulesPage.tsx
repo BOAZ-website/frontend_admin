@@ -26,7 +26,6 @@ import {
 import { HOVER_CARD_OPEN_DELAY_MS, HOVER_MENU_CLOSE_DELAY_MS } from '@/shared/lib/hoverCard';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
-import { SearchInput } from '@/shared/ui/SearchInput';
 import { SplitListItem, SplitView } from '@/shared/ui/SplitView';
 import { CreateButton } from '@/shared/ui/CreateButton';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
@@ -272,7 +271,6 @@ export function RulesPage({ rules, error, isLoading, onRulesChanged }: RulesPage
     columnIds: RULE_COLUMNS.map((column) => column.key),
     storageKey: 'boaz_table_columns:score-rules',
   });
-  const [query, setQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [metadataRule, setMetadataRule] = useState<ScoreRule | null>(null);
   const [metadataName, setMetadataName] = useState('');
@@ -453,12 +451,7 @@ export function RulesPage({ rules, error, isLoading, onRulesChanged }: RulesPage
             currentRule && ruleSets && <span className={CARD_TAG}>{ruleTagOf(currentSeasons)}</span>
           }
         >
-          <div className="flex justify-end">
-            <SearchInput ariaLabel="규칙 항목 검색" value={query} onChange={setQuery} />
-          </div>
-          {currentRule && (
-            <ScoreRuleDetail rule={currentRule} columnResize={columnResize} query={query} />
-          )}
+          {currentRule && <ScoreRuleDetail rule={currentRule} columnResize={columnResize} />}
         </SplitView>
       )}
 
