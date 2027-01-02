@@ -74,7 +74,7 @@ function PasswordResetButton({
 }) {
   const isBlocked = blockReason !== null;
   return (
-    <Tooltip label={blockReason ?? '비밀번호 재설정'} isBlocked={isBlocked} closesOnLeave>
+    <Tooltip label={blockReason ?? '비밀번호 재설정'} isBlocked={isBlocked}>
       {/* 막힌 버튼은 포커스를 못 받으므로, 막혔을 때만 감싼 칸이 포커스를 받아 이유(말풍선)를 키보드로도 읽게 한다. */}
       <span
         tabIndex={isBlocked ? 0 : undefined}

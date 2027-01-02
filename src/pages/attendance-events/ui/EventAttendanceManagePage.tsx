@@ -264,7 +264,7 @@ function EventMeta({ event }: { event: AttendanceEvent }) {
         >
           {idx > 0 && <span className="h-3 w-px shrink-0 bg-slate-300" aria-hidden="true" />}
           <span className={idx === 0 && event.date ? 'min-w-0 tabular-nums' : 'min-w-0'}>
-            <FadeOverflowText text={part} closesOnLeave />
+            <FadeOverflowText text={part} />
           </span>
         </span>
       ))}
@@ -465,7 +465,7 @@ export function EventAttendanceManagePage({
       >
         <div className="flex items-center justify-between gap-3">
           <h3 className="min-w-0 flex-1 text-sm font-semibold text-slate-900">
-            <FadeOverflowText text={title} closesOnLeave />
+            <FadeOverflowText text={title} />
           </h3>
           <ChevronRight
             size={16}
@@ -2886,10 +2886,7 @@ export function EventAttendanceManagePage({
                     return (
                       <section key={option.value} className="space-y-2.5">
                         <h2 className="px-1 text-xs font-bold text-slate-500 select-none">
-                          <FadeOverflowText
-                            text={EVENT_KIND_LABELS[option.value].section}
-                            closesOnLeave
-                          />
+                          <FadeOverflowText text={EVENT_KIND_LABELS[option.value].section} />
                         </h2>
                         {renderScoreCard(option.value, EVENT_KIND_LABELS[option.value].score)}
                         {groupEvents.length === 0 && (
@@ -2909,7 +2906,7 @@ export function EventAttendanceManagePage({
                               {/* 일자·장소는 입력한 것만 보여 준다 */}
                               <div className="@container space-y-1 min-w-0 flex-1 overflow-hidden pr-4">
                                 <h3 className="text-sm font-semibold text-slate-900 group-hover:text-slate-950 transition-colors">
-                                  <FadeOverflowText text={evt.title} closesOnLeave />
+                                  <FadeOverflowText text={evt.title} />
                                 </h3>
                                 <EventMeta event={evt} />
                               </div>
