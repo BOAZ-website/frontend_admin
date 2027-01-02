@@ -83,6 +83,9 @@ export function evidenceFilesOf(photo: Body | null, pdf: Body | null): EvidenceF
   const message = '증빙 파일 형식이나 크기가 올바르지 않습니다.';
   let bytes = 0;
   for (const [kind, file] of files) {
+    // 크기를 형식보다 먼저 본다(ATT-69).
+    if (typeof file.size === 'number' && file.size > MAX_FILE_BYTES)
+      throw new ApiError(400, 'FILE_SIZE_EXCEEDED', message);
     if (
       typeof file.type !== 'string' ||
       !FILE_TYPES[kind].includes(file.type) ||
@@ -91,7 +94,6 @@ export function evidenceFilesOf(photo: Body | null, pdf: Body | null): EvidenceF
       throw new ApiError(400, 'INVALID_FILE_TYPE', message);
     if (typeof file.size !== 'number' || file.size < 0)
       throw new ApiError(400, 'INVALID_INPUT_VALUE', message);
-    if (file.size > MAX_FILE_BYTES) throw new ApiError(400, 'FILE_SIZE_EXCEEDED', message);
     bytes += file.size;
   }
   if (bytes > MAX_TOTAL_BYTES)

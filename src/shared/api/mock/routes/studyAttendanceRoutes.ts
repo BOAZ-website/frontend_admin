@@ -11,6 +11,7 @@ import {
   approveAdvSubmission,
   type SavedSubmission,
 } from '../advSubmissionReview';
+import { requiredId } from '../attendanceCells';
 import { isFullAccessAccount } from '../fullAccessAccount';
 import { ApiError, type MockRoute } from '../router';
 import { seasonRowOrThrow } from '../seasonQueries';
@@ -24,7 +25,13 @@ import {
   saveEvidences,
   submissionActor,
 } from '../submissionEvidence';
-import { pathId, readBody, rejectUnknownFields } from '../validate';
+import {
+  optionalBoolean,
+  optionalString,
+  pathId,
+  readBody,
+  rejectUnknownFields,
+} from '../validate';
 import { requireAny } from './adminAccountRoutes';
 
 const BASE = '/api/v1/admin/attendance';
@@ -1084,6 +1091,11 @@ studyAttendanceRoutes.push(
     handler: ({ db, params, body }) => {
       const { actor, ...target } = reviewTarget(db, params.submissionId, 'WRITE');
       const data = readBody(body);
+      rejectUnknownFields(data, ['version', 'overwrite', 'reason']);
+      // 버전은 0부터라 양의 정수 검사(requiredPositiveInt)를 쓰지 않는다.
+      requiredId(data.version);
+      optionalBoolean(data, 'overwrite');
+      optionalString(data, 'reason');
       if (target.isAdv) return ok(approveAdvSubmission(db, target.saved, data, actor));
       const { saved, group, round, week, items, heldOn } = studyReviewContext(db, target.saved);
       if (group.season_status === 'ARCHIVED')

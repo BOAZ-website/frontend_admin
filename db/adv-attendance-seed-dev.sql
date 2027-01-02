@@ -53,7 +53,8 @@ SELECT s.group_id, s.week_id, s.kind, COALESCE(a.id, 1), strftime('%Y-%m-%dT%H:%
   LEFT JOIN admin a ON a.member_id = e.member_id
  ORDER BY s.group_id, s.week_id;
 INSERT INTO submission_item (submission_id, slot_key, enrollment_id, status)
-SELECT sub.id, 'ADV', c.enrollment_id, c.status
+-- 팀장은 인정결석을 낼 수 없어 사유결석으로 냈고, 인정결석은 승인 뒤 운영지원팀이 고친 값이다.
+SELECT sub.id, 'ADV', c.enrollment_id, CASE c.status WHEN 'APPROVED_ABSENCE' THEN 'EXCUSED_ABSENCE' ELSE c.status END
   FROM adv_seed_cell c JOIN attendance_submission sub
     ON sub.group_id = c.group_id AND sub.week_id = c.week_id AND sub.round_no IS NULL
  ORDER BY sub.id, c.enrollment_id;
@@ -68,8 +69,12 @@ INSERT INTO submission_evidence (submission_id, evidence_type, s3_key, content_t
 SELECT id, 'PHOTO', '/images/study/sample-study-photo.jpg', 'image/jpeg', 24853
   FROM attendance_submission WHERE round_no IS NULL ORDER BY id;
 
-INSERT INTO attendance_record (session_id, enrollment_id, status, source, recorded_by)
-SELECT a.id, c.enrollment_id, c.status, CASE WHEN c.is_leader THEN 'SUBMISSION' ELSE 'DIRECT' END, sub.submitted_by
+-- 승인 뒤 고친 칸은 직접 입력이고 기록자는 운영지원팀(1번), 버전은 1이다.
+INSERT INTO attendance_record (session_id, enrollment_id, status, source, recorded_by, version)
+SELECT a.id, c.enrollment_id, c.status,
+       CASE WHEN c.is_leader AND c.status <> 'APPROVED_ABSENCE' THEN 'SUBMISSION' ELSE 'DIRECT' END,
+       CASE WHEN c.is_leader AND c.status = 'APPROVED_ABSENCE' THEN 1 ELSE sub.submitted_by END,
+       CASE WHEN c.is_leader AND c.status = 'APPROVED_ABSENCE' THEN 1 ELSE 0 END
   FROM adv_seed_cell c JOIN attendance_session a ON a.week_id = c.week_id AND a.group_id = c.group_id
   LEFT JOIN attendance_submission sub ON sub.group_id = c.group_id AND sub.week_id = c.week_id AND sub.round_no IS NULL
  ORDER BY a.id, c.enrollment_id;

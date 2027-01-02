@@ -161,6 +161,28 @@ test('ADV 시드의 제출에는 사진만 있고 PDF는 없다', async (t) => {
   );
 });
 
+test('ADV 시드의 팀장 제출에는 인정결석이 없고, 공식 기록은 운영지원팀이 고친 값이다', async (t) => {
+  const { db } = await setup(t);
+  assert.deepEqual(
+    queryAll(
+      db,
+      `SELECT i.id FROM submission_item i JOIN attendance_submission s ON s.id = i.submission_id
+        WHERE s.round_no IS NULL AND i.status = 'APPROVED_ABSENCE'`,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    queryAll(
+      db,
+      `SELECT r.source, r.recorded_by FROM attendance_record r
+         JOIN attendance_session a ON a.id = r.session_id
+         JOIN attendance_submission s ON s.group_id = a.group_id AND s.week_id = a.week_id
+        WHERE a.activity_type = 'ADV' AND r.status = 'APPROVED_ABSENCE'`,
+    ),
+    [{ source: 'DIRECT', recorded_by: MASTER }],
+  );
+});
+
 test('주차 출석부는 직접 입력 주차와 팀장 입력 주차를 나누고 팀별 기록을 준다', async (t) => {
   const { weekSheet, teamOf, login } = await setup(t);
   login(MASTER);
@@ -486,4 +508,118 @@ test('ADV 제출 검토는 스터디 권한만으로는 403이다', async (t) =>
     );
   rejects(() => detail(id), 403, 'ACCESS_DENIED');
   rejects(() => approve(id, { version: 0 }), 403, 'ACCESS_DENIED');
+});
+
+test('승인 요청의 형식이 틀리면 ADV와 스터디 모두 400이다', async (t) => {
+  const { db, login, approve, submissionIdOf } = await setup(t);
+  login(MASTER);
+  const study = queryAll<{ id: number }>(
+    db,
+    "SELECT id FROM attendance_submission WHERE status = 'PENDING' AND round_no IS NOT NULL LIMIT 1",
+  )[0].id;
+  for (const id of [submissionIdOf(ON_TIME_TEAM), study])
+    for (const body of [
+      {},
+      { version: null },
+      { version: '0' },
+      { version: 0, extra: 1 },
+      { version: 0, overwrite: 'true' },
+      { version: 0, reason: {} },
+    ])
+      rejects(() => approve(id, body), 400, 'INVALID_INPUT_VALUE');
+});
+
+test('5MB를 넘으면 형식이 틀려도 크기 오류다', async (t) => {
+  const { login, submit, first } = await setup(t);
+  login(LEADER);
+  const photo = { ...PHOTO, type: 'image/gif', size: 5 * 1024 * 1024 + 1 };
+  rejects(() => submit({ ...first(), photo }), 400, 'FILE_SIZE_EXCEEDED');
+});
+
+test('병행을 포기한 회원은 포기 주차부터 대상이 아니고, 항목에 넣으면 400이다', async (t) => {
+  const { db, login, submit, first, itemsOf, teamOf } = await setup(t, '2026-08-05');
+  const [quit, ...rest] = itemsOf();
+  execute(
+    db,
+    `UPDATE member_enrollment
+        SET parallel_track = (SELECT track FROM activity_group WHERE id = ?),
+            parallel_quit_on = '2026-07-30', parallel_quit_type = 'GIVE_UP', parallel_quit_reason = '병행 포기'
+      WHERE id = ?`,
+    [TEAM, quit.enrollment_id],
+  );
+  login(MASTER);
+  const missingOf = (weekId: number) =>
+    teamOf(weekId, TEAM).members.find((m) => m.enrollment_id === quit.enrollment_id)
+      ?.is_missing_submission;
+  assert.equal(missingOf(WEEK_4), false);
+  assert.equal(teamOf(WEEK_4, TEAM).summary.missing_submission_count, rest.length);
+  login(LEADER);
+  rejects(() => submit(first()), 400, 'INVALID_INPUT_VALUE');
+  assert.equal(submit(first(rest)).item_count, rest.length);
+});
+
+test('휴강 주차도 팀장 입력 주차로 판정하지만 미제출 결석은 없다', async (t) => {
+  const { db, login, weekSheet, teamOf, call } = await setup(t, '2026-08-12');
+  execute(db, 'UPDATE season_week SET is_void = 1 WHERE id = ?', [WEEK_4 + 1]);
+  login(MASTER);
+  assert.equal(weekSheet(WEEK_4 + 1).entry_mode, 'LEADER_SUBMISSION');
+  assert.equal(teamOf(WEEK_4 + 1, TEAM).summary.missing_submission_count, 0);
+  const dashboard = call<AdvDashboard>('GET', `${BASE}/adv/sheet?season_id=${SEASON}`);
+  const cells = dashboard.rows.find((row) => row.group_id === TEAM)?.cells;
+  assert.equal(cells?.find((c) => c.week_id === WEEK_4 + 1)?.effective_status, null);
+  assert.equal(cells?.find((c) => c.week_id === WEEK_4)?.effective_status, 'UNEXCUSED_ABSENCE');
+});
+
+test('직접 입력은 같은 값이면 그대로 두고, 빈 값이면 기록을 지운다', async (t) => {
+  const { login, save, teamOf } = await setup(t);
+  login(MASTER);
+  const [a, b] = teamOf(WEEK_1, TEAM).members;
+  assert.ok(a.record && b.record);
+  const { results } = save({
+    week_id: WEEK_1,
+    group_id: TEAM,
+    cells: [
+      cell(a.enrollment_id, a.record.status, {
+        record_id: a.record.record_id,
+        version: a.record.version,
+      }),
+      cell(b.enrollment_id, null, {
+        record_id: b.record.record_id,
+        version: b.record.version,
+        reason: '잘못 입력한 기록',
+      }),
+    ],
+  });
+  assert.deepEqual(
+    results.map((item) => item.result),
+    ['UNCHANGED', 'DELETED'],
+  );
+  assert.equal(teamOf(WEEK_1, TEAM).summary.recorded_count, 3);
+});
+
+test('진행 중이 아닌 반기는 직접 입력할 수 없다', async (t) => {
+  const { db, login, save, itemsOf } = await setup(t);
+  login(MASTER);
+  execute(db, "UPDATE activity_season SET status = 'DRAFT' WHERE id = ?", [SEASON]);
+  const [{ enrollment_id: id }] = itemsOf();
+  rejects(
+    () => save({ week_id: WEEK_1, group_id: TEAM, cells: [cell(id, 'PRESENT')] }),
+    409,
+    'SEASON_NOT_ACTIVE',
+  );
+});
+
+test('전체 주차에서 ADV 1주차 전 칸은 비어 있다', async (t) => {
+  const { db, login, call } = await setup(t);
+  execute(db, "UPDATE activity_season SET adv_start_on = '2026-07-13' WHERE id = ?", [SEASON]);
+  login(MASTER);
+  const dashboard = call<AdvDashboard>('GET', `${BASE}/adv/sheet?season_id=${SEASON}`);
+  assert.equal(dashboard.weeks[0].activity_week_no, null);
+  assert.deepEqual(dashboard.rows.find((row) => row.group_id === TEAM)?.cells[0], {
+    week_id: WEEK_1,
+    status: null,
+    effective_status: null,
+    is_missing_submission: false,
+    submission_status: null,
+  });
 });
