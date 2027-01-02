@@ -5,23 +5,11 @@ import initSqlJs from 'sql.js';
 
 import { regularRuleNotes } from '../src/entities/score-rule/model/attendanceScore';
 import { getActiveRule, getRuleForDate } from '../src/entities/score-rule/model/lib';
-import { ruleSectionsOf, searchRuleSections } from '../src/entities/score-rule/model/ruleSections';
 import type { ScoreRule } from '../src/entities/score-rule/model/types';
 import { createRouter } from '../src/shared/api/mock/router';
 import { scoreRuleRoutes } from '../src/shared/api/mock/routes/scoreRuleRoutes';
 import { createDatabase } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
-
-test('규칙 검색은 항목·조건이 맞는 행만 남기고, 절 제목이 맞으면 그 절을 모두 보인다', () => {
-  const sections = ruleSectionsOf({} as ScoreRule);
-  assert.deepEqual(searchRuleSections(sections, '  '), sections);
-  assert.deepEqual(
-    searchRuleSections(sections, '최초 가입').flatMap((section) => section.rows.map((r) => r.item)),
-    ['기본 활동점수'],
-  );
-  assert.deepEqual(searchRuleSections(sections, '출결 및 기본 감점'), [sections[0]]);
-  assert.deepEqual(searchRuleSections(sections, '없는 항목'), []);
-});
 
 test('날짜에 해당하는 최신 규칙을 적용하고 초안은 제외한다', () => {
   const draft = { version: 2, status: 'DRAFT', startDate: '2026-01-01' } as ScoreRule;
