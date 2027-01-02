@@ -1,22 +1,29 @@
 /**
  * 로그인 API(임시). 운영진 계정과 HOST 계정이 모두 admin 표에 있어 같은 로그인 창에서 받는다.
- * 세션은 session.ts에 DB마다 하나 기억한다. 세션 전환(PUT /api/v1/mock/admin-session)은 adminAccountRoutes.ts에 있다.
- * 로그인·로그아웃은 관리 작업이 아니라 감사 기록을 남기지 않는다(audit.ts IGNORED_WRITES).
+ * 세션은 session.ts에 DB마다 하나 기억한다. 시험용 계정 전환(PUT /api/v1/mock/admin-session)은 adminAccountRoutes.ts에 있다.
+ * 로그인·갱신·로그아웃은 관리 작업이 아니라 감사 기록을 남기지 않는다(audit.ts IGNORED_WRITES).
  * 비밀번호는 비교에만 쓰고 응답·기록 어디에도 남기지 않는다.
  */
 import type { Database } from 'sql.js';
 
 import {
   findAdminLogin,
+  findAdminLoginById,
   isLoginUsernameTaken,
   isPasswordMatched,
   toAdminSession,
 } from '@/entities/auth/api/authRepository';
 import type { AuthSession } from '@/entities/auth/model/types';
 
-import { notFound } from '../queries';
 import { ApiError, type MockRoute } from '../router';
-import { clearSession, currentSession, setSession } from '../session';
+import {
+  clearSession,
+  currentSession,
+  expireRefreshCookie,
+  readRefreshCookie,
+  setRefreshCookie,
+  setSession,
+} from '../session';
 import { readBody, requiredPassword, requiredString } from '../validate';
 
 const invalidCredentials = () =>
@@ -40,6 +47,7 @@ function logIn(db: Database, username: string, password: string): AuthSession {
   const admin = findAdminLogin(db, username);
   if (!admin || !isPasswordMatched(admin.password, password)) throw invalidCredentials();
   setSession(db, { adminId: admin.id });
+  setRefreshCookie(admin.id);
   return toAdminSession(db, admin);
 }
 
@@ -60,14 +68,6 @@ function mockAccessToken(session: AuthSession): string {
   return `mock.${payload}.mock`;
 }
 
-/** 비밀번호 없이 아이디로 세션을 되살린다(임시 API 전용, PUT /api/v1/mock/admin-session { username }). */
-export function restoreByUsername(db: Database, username: string): AuthSession {
-  const admin = findAdminLogin(db, username);
-  if (!admin) throw notFound('계정을 찾을 수 없습니다.');
-  setSession(db, { adminId: admin.id });
-  return toAdminSession(db, admin);
-}
-
 export const authRoutes: MockRoute[] = [
   {
     method: 'POST',
@@ -82,12 +82,28 @@ export const authRoutes: MockRoute[] = [
   },
   {
     method: 'POST',
+    pattern: '/api/v1/auth/admin/refresh',
+    summary:
+      '토큰 갱신. 갱신 쿠키 흉내로 Access Token을 다시 준다. 쿠키가 없으면 401 TOKEN_NOT_FOUND, 계정이 없으면 401 INVALID_TOKEN',
+    handler: ({ db }) => {
+      const cookie = readRefreshCookie();
+      if (!cookie) throw new ApiError(401, 'TOKEN_NOT_FOUND', '로그인해 주세요.');
+      const admin = findAdminLoginById(db, Number(cookie));
+      if (!admin) throw new ApiError(401, 'INVALID_TOKEN', '다시 로그인해 주세요.');
+      setSession(db, { adminId: admin.id });
+      const access_token = mockAccessToken(toAdminSession(db, admin));
+      return { status: 200, data: { access_token } };
+    },
+  },
+  {
+    method: 'POST',
     pattern: '/api/v1/auth/admin/logout',
     summary:
       '로그아웃. 세션을 지운다(이후 요청자가 필요한 API는 401). 세션이 없으면 401 TOKEN_NOT_FOUND',
     handler: ({ db }) => {
       if (!currentSession(db)) throw new ApiError(401, 'TOKEN_NOT_FOUND', '로그인해 주세요.');
       clearSession(db);
+      expireRefreshCookie();
       return { status: 200, data: null };
     },
   },

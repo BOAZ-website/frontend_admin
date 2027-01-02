@@ -39,6 +39,7 @@ test('화면 복원용 boaz_ 저장값만 지우고, 로그인 기록·문구 �
     'boaz_is_logged_in',
     'boaz_username',
     'boaz_custom_notify_template',
+    'boaz_mock_admin_refresh_token',
     'other_app_key',
   ]) {
     assert.equal(isScreenRestoreKey(key), false, key);
