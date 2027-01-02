@@ -2,7 +2,7 @@ import { TEXT_BODY, TEXT_MUTED } from '@/shared/ui/table/tableStyles';
 
 interface WeekHeadingProps {
   label: string;
-  /** 진행 날짜. 정하지 않았으면 이름만 보인다. */
+  /** 진행 날짜나 '휴강' 같은 글자. 정하지 않았으면 이름만 보인다. 날짜만 고정폭 글꼴로 쓴다. */
   date: string | undefined;
   /** 머리 줄이 높은 표(SUMMARY_HEAD_ROW)에서 이름과 날짜 사이를 넓힌다. */
   isSpacious: boolean;
@@ -20,7 +20,7 @@ export function WeekHeading({ label, date, isSpacious }: WeekHeadingProps) {
       </div>
       {hasDate && (
         <div
-          className={`font-mono text-xs ${TEXT_MUTED} font-normal leading-tight ${isSpacious ? 'mt-2.5' : 'mt-1'}`}
+          className={`${/\d/.test(date ?? '') ? 'font-mono ' : ''}text-xs ${TEXT_MUTED} font-normal leading-tight ${isSpacious ? 'mt-2.5' : 'mt-1'}`}
         >
           {date}
         </div>
