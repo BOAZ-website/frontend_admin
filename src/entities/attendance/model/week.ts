@@ -21,11 +21,6 @@ export function weekStatusOf(weeks: readonly WeekInfo[], weekNum: number): WeekS
   return weeks.find((week) => week.weekNum === weekNum)?.status ?? 'UPCOMING';
 }
 
-/** 진행 예정이 아닌(종료·진행 중) 주차인지. 출결 기록이 존재하고 조회 대상이 되는 주차다. */
-export function isHeldWeek(weeks: readonly WeekInfo[], weekNum: number): boolean {
-  return weekStatusOf(weeks, weekNum) !== 'UPCOMING';
-}
-
 /**
  * 반기 API의 지금 주차(SemesterDto.currentWeekNum)가 보고 있는 주차 목록 밖일 때 고를 주차.
  * 진행 중인 주차가 있으면 가장 뒤의 진행 중 주차, 없으면 종료된 주차 중 가장 뒤, 그것도 없으면 첫 주차.

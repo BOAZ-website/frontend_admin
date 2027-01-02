@@ -16,7 +16,6 @@ type PageProps = ComponentProps<typeof InternalCategoryAttendancePage>;
 type ContainerProps = Pick<
   PageProps,
   | 'category'
-  | 'weeks'
   | 'cohorts'
   | 'currentCohort'
   | 'cohortLabels'
@@ -25,12 +24,12 @@ type ContainerProps = Pick<
   | 'canWriteStudy'
   | 'canWriteAdv'
 > & {
-  /** 반기 목록(반기 API). 주차 날짜와 생성 요청의 반기 표기를 찾는 데 쓴다. */
+  /** 반기 목록(반기 API). 반기마다 팀을 읽고, 팀을 만들 반기를 찾는 데 쓴다. */
   semesters: readonly SemesterDto[];
 };
 
 /**
- * BASE·ADV·스터디 출결 관리 탭. 탭을 열면 팀·팀원·출결을 API로 읽어 표를 그리고,
+ * BASE·ADV·스터디 출결 관리 탭. 탭을 열면 팀과 출석부를 API로 읽어 표를 그리고,
  * 출결 변경·팀원 관리·팀 생성도 API로 처리한다.
  */
 export function InternalCategoryAttendanceContainer({ semesters, ...pageProps }: ContainerProps) {
@@ -58,14 +57,8 @@ export function InternalCategoryAttendanceContainer({ semesters, ...pageProps }:
   return (
     <InternalCategoryAttendancePage
       {...pageProps}
-      attendance={data.attendance}
       studyTeams={data.teams}
-      studyMembers={data.members}
-      users={data.users}
-      weekDates={data.weekDates}
-      weeksByCohort={data.weeksByCohort}
       semesterByCohort={data.semesterByCohort}
-      onStudyAttendanceChange={data.changeAttendance}
       onDeleteTeam={data.removeTeam}
       onSaveAdvSettings={data.saveAdvSettings}
       onCreateStudy={data.createStudyTeam}

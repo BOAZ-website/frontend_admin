@@ -4,7 +4,8 @@ import test from 'node:test';
 
 import initSqlJs from 'sql.js';
 
-import type { AdvWeekSheet } from '../src/entities/attendance/api/advAttendanceApi';
+import type { AdvTrackSheet, AdvWeekSheet } from '../src/entities/attendance/api/advAttendanceApi';
+import { advTrackOfViewId } from '../src/pages/attendance-internal-category/model/advTrackView';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
@@ -29,6 +30,10 @@ test('바로가기의 그룹, 행사, 회원은 그 반기의 시드에 있고 �
        FROM base_tracks
      UNION ALL SELECT CAST(id AS TEXT), activity_season_id, 'att-adv', name, 16, NULL
        FROM activity_group WHERE group_type = 'ADV_TEAM'
+     UNION ALL SELECT 'TRACK:' || t.track, s.id, 'att-adv', t.name, 16, NULL
+       FROM activity_season s
+       JOIN (SELECT 'ANALYSIS' AS track, 'AI 출석 현황' AS name UNION ALL SELECT 'VISUALIZATION', '시각화 출석 현황'
+             UNION ALL SELECT 'ENGINEERING', '엔지니어링 출석 현황') t
      UNION ALL SELECT CAST(g.id AS TEXT), g.activity_season_id, 'att-study', g.name, g.planned_sessions, p.period_type
        FROM activity_group g JOIN season_period p ON p.id = g.season_period_id
      UNION ALL SELECT id, semester_cohort, 'att-events', title, 0, NULL FROM events`,
@@ -51,7 +56,13 @@ test('바로가기의 그룹, 행사, 회원은 그 반기의 시드에 있고 �
   for (const item of DEV_CASES) {
     const title = devCaseTitle(item);
     if (item.targetId) {
-      const target = targets.find((row) => row.id === item.targetId && row.page === item.page);
+      const target = targets.find(
+        (row) =>
+          row.id === item.targetId &&
+          row.page === item.page &&
+          // 부문 전체는 반기마다 id가 같다.
+          (!row.id.startsWith('TRACK:') || row.season_id === item.seasonId),
+      );
       assert.ok(target, title);
       assert.equal(target.season_id, item.seasonId, title);
       // 일반 행사 점수 집계는 행사 이름 대신 집계 카드 이름으로 안내한다.
@@ -102,19 +113,18 @@ test('시나리오 날짜에서 보이는 경우만 나온다', () => {
   }
 });
 
-test('ADV 바로가기는 그 팀의 ADV 기수를 저장값으로 쓴다', async () => {
+test('ADV 바로가기는 그 반기의 ADV 기수를 저장값으로 쓴다', async () => {
   const db = await devDb();
   const items = DEV_CASES.filter((item) => item.page === 'att-adv');
   assert.ok(items.length > 0);
   for (const item of items) {
-    const team = queryAll<{ adv_term: number }>(
+    const season = queryAll<{ adv_term: number }>(
       db,
-      `SELECT s.adv_term FROM activity_group g JOIN activity_season s ON s.id = g.activity_season_id
-        WHERE g.id = ?`,
-      [item.targetId ?? ''],
+      'SELECT adv_term FROM activity_season WHERE id = ?',
+      [item.seasonId],
     )[0];
     const saved = devCaseStorage(item).find(([key]) => key === 'boaz_ADV_cohort');
-    assert.equal(saved?.[1], String(team.adv_term), devCaseTitle(item));
+    assert.equal(saved?.[1], String(season.adv_term), devCaseTitle(item));
   }
 });
 
@@ -129,6 +139,18 @@ test('ADV 주차 바로가기가 가리키는 팀과 주차는 글자에 적은 
       'SELECT id, end_date FROM season_week WHERE activity_season_id = ? AND week_no = ?',
       [item.seasonId, item.week ?? 0],
     );
+    const track = advTrackOfViewId(item.targetId);
+    if (track) {
+      const { data } = router.dispatch(
+        db,
+        'GET',
+        `/api/v1/admin/attendance/adv/track-sheet?season_id=${item.seasonId}&track=${track}`,
+        undefined,
+      ) as { data: AdvTrackSheet };
+      const trackWeek = data.weeks.find((row) => row.week_no === item.week);
+      assert.equal(trackWeek?.entry_mode, 'DIRECT', devCaseTitle(item));
+      return trackWeek?.summary.recorded_count ? '직접 입력' : '기록 없음';
+    }
     const { data: sheet } = router.dispatch(
       db,
       'GET',

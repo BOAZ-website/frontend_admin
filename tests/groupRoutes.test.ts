@@ -888,13 +888,13 @@ const createAdvTeam = (
     ...overrides,
   });
 
-/** ADV 팀장의 1주차 출결을 직접 입력한다(ATT-42). */
-const saveLeaderWeek1 = ({ db, call }: Awaited<ReturnType<typeof setup>>, team: Detail) => {
+/** ADV 팀장의 4주차(팀장 입력 주차) 출결을 직접 입력한다(ATT-42). */
+const saveLeaderWeek4 = ({ db, call }: Awaited<ReturnType<typeof setup>>, team: Detail) => {
   const enrollmentId = team.members.find(
     (item) => item.member_id === team.leader?.member_id,
   )!.enrollment_id;
   call('PUT', `${BASE}/adv/records`, {
-    week_id: 101,
+    week_id: 104,
     group_id: team.id,
     cells: [{ enrollment_id: enrollmentId, status: 'PRESENT', record_id: null, version: null }],
   });
@@ -1090,7 +1090,7 @@ test('ATT-28: ADV 팀 삭제의 거절과 성공', async () => {
   const path = `${BASE}/groups/${team.id}`;
   expectApiError(() => call('DELETE', path, { version: 1 }), 409, 'OPTIMISTIC_LOCK_CONFLICT');
 
-  const removeRecords = saveLeaderWeek1(context, team);
+  const removeRecords = saveLeaderWeek4(context, team);
   expectApiError(() => call('DELETE', path, { version: 0 }), 409, 'GROUP_IN_USE');
   removeRecords();
   execute(
@@ -1184,6 +1184,6 @@ test('ATT-27: ADV 팀의 부문은 출결을 입력하기 전에만 바꾼다', 
     data<Detail & { track: string }>('PATCH', `${BASE}/groups/${team.id}`, { track, version });
   assert.equal(move('ENGINEERING', 0).track, 'ENGINEERING');
   expectApiError(() => move(null, 1), 400, 'INVALID_INPUT_VALUE');
-  saveLeaderWeek1(context, team);
+  saveLeaderWeek4(context, team);
   expectApiError(() => move('ANALYSIS', 1), 409, 'GROUP_IN_USE');
 });

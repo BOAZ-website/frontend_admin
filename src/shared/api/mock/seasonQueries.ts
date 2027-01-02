@@ -416,12 +416,9 @@ export function enrollmentsOf(
             e.parallel_quit_on, e.parallel_quit_type, e.parallel_quit_reason,
             e.version,
             (EXISTS (SELECT 1 FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
-                       JOIN activity_group g ON g.id = s.group_id
-                      WHERE r.enrollment_id = e.id AND s.activity_type = 'ADV'
-                        AND g.track = e.parallel_track)
-             OR EXISTS (SELECT 1 FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
-                         WHERE r.enrollment_id = e.id AND s.activity_type = 'BASE'
-                           AND s.track = e.parallel_track)) AS has_parallel_attendance,
+                       LEFT JOIN activity_group g ON g.id = s.group_id
+                      WHERE r.enrollment_id = e.id AND s.activity_type IN ('BASE', 'ADV')
+                        AND e.parallel_track IN (s.track, g.track))) AS has_parallel_attendance,
             CASE WHEN e.parallel_track IS NULL THEN NULL
                  WHEN u.status = 'COMPLETED'
                   AND EXISTS (${PARALLEL_DONE_SQL('BASE')})

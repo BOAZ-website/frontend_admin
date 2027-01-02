@@ -25,11 +25,10 @@ import type { ScoreRule } from '@/entities/score-rule/model/types';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 import { todayKst } from '@/shared/lib/clock';
 
-import { loadAdvSessions } from '../advRecords';
+import { loadAdvMemberWeeks, loadAdvSessions } from '../advRecords';
 import {
   type BaseSession,
   countedBaseWeeks,
-  isAfterParallelQuit,
   loadBaseSessions,
   recordedBaseTracks,
 } from '../baseRecords';
@@ -350,6 +349,7 @@ function calculate(
       (session) => unit === 'SEASON' || session.periodType === unit,
     ),
   }));
+  const advWeeksOf = loadAdvMemberWeeks(db, season.id, today);
   const events = queryAll<{
     user_id: number;
     status: AttendanceStatus;
@@ -385,30 +385,20 @@ function calculate(
       });
       continue;
     }
-    const ownTeams =
+    const team =
       role === 'ADV'
-        ? advTeams.filter((team) =>
-            team.members.some((member) => member.userId === identity.member_id),
+        ? advTeams.find((item) =>
+            item.members.some((member) => member.userId === identity.member_id),
           )
-        : [];
-    const team = ownTeams[0];
-    let missing = 0;
+        : undefined;
     // 공식 기록을 세고 미제출은 무단결석으로 센다. 승인 대기처럼 그 밖의 빈 주차는 출석률에서 뺀다(ATT-79와 같다).
-    const advStatuses = ownTeams.flatMap((own) => {
-      const teamMember = own.members.find((member) => member.userId === identity.member_id);
-      return own.sessions.flatMap((session) => {
-        if (own.track === parallel_track && isAfterParallelQuit(session.endDate, parallel_quit_on))
-          return [];
-        const record = session.records.find((item) => item.memberId === teamMember?.id);
-        if (record) return [record.status];
-        if (!session.isMissing) return [];
-        missing++;
-        return ['unexcusedAbsent' as const];
-      });
-    });
+    const advWeeks =
+      role === 'ADV'
+        ? advWeeksOf(enrollment).filter((week) => unit === 'SEASON' || week.periodType === unit)
+        : [];
     const statuses =
       role === 'ADV'
-        ? advStatuses
+        ? advWeeks.map((week) => week.status)
         : baseTracksOf(allBaseSessions, enrollment).flatMap((own) =>
             countedBaseWeeks(
               baseSessions,
@@ -431,7 +421,7 @@ function calculate(
       remote_count: count('remote'),
       unexcused_late_count: count('unexcusedLate'),
       unexcused_absence_count: count('unexcusedAbsent'),
-      missing_submission_count: missing,
+      missing_submission_count: advWeeks.filter((week) => week.isMissing).length,
       converted_absence_count: converted,
       total_unexcused_absence_count: unexcused,
       team_remote_count:

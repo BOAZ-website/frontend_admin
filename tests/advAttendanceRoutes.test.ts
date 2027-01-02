@@ -1,4 +1,4 @@
-/** ADV 출결 임시 API: 출석부(ATT-41), 직접 입력(ATT-42), 팀장 입력(ATT-67~69), 제출 검토(ATT-44~46). */
+/** ADV 출결 임시 API: 출석부(ATT-41), 직접 입력(ATT-42), 부문 출석부와 입력(ATT-85·86), 팀장 입력(ATT-67~69), 제출 검토(ATT-44~46). */
 import assert from 'node:assert/strict';
 import test, { mock, type TestContext } from 'node:test';
 
@@ -8,13 +8,17 @@ import type {
   AdvDashboard,
   AdvSheetTeam,
   AdvSubmissionDetail,
+  AdvTrackSheet,
   AdvWeekSheet,
   SaveAdvRecordsResponse,
+  SaveAdvTrackRecordsResponse,
 } from '../src/entities/attendance/api/advAttendanceApi';
 import type {
   AdvLeaderWeek,
   SubmitAdvWeekResponse,
 } from '../src/entities/attendance/api/advLeaderApi';
+import type { AttendanceOverview } from '../src/entities/attendance/model/attendanceOverviewDto';
+import type { SeasonScores } from '../src/entities/attendance/model/seasonScoreDto';
 import type { LeaderAdvGroup } from '../src/entities/attendance/api/studyLeaderApi';
 import { recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
@@ -28,6 +32,7 @@ const MASTER = 1;
 const LEADER = 102; // db/admin-seed.sql의 host_adv_ana1: 101번 팀장
 const DEV_ACCOUNT = 41; // boaz_dev_all
 const TEAM = 101;
+const TRACK_TEAM = 118; // 팀원이 모두 반기 명단의 ADV 회원이다(101~109번은 시드에 BASE로 등록되어 부문 명단에 없다)
 const LATE_TEAM = 119;
 const ON_TIME_TEAM = 120;
 const WEEK_1 = 101;
@@ -64,6 +69,16 @@ async function setup(t: TestContext, today = '2026-07-30') {
     return team;
   };
   const save = (body: unknown) => call<SaveAdvRecordsResponse>('PUT', `${BASE}/adv/records`, body);
+  /** 팀장 입력 주차에 팀원 모두의 기록을 만들고 그 팀을 돌려준다. */
+  const recordedTeam = () => {
+    const cells = teamOf(WEEK_4, TEAM).members.map((m) => cell(m.enrollment_id, 'PRESENT'));
+    save({ week_id: WEEK_4, group_id: TEAM, cells });
+    return teamOf(WEEK_4, TEAM);
+  };
+  const trackSheet = (track: string, scope = `season_id=${SEASON}`) =>
+    call<AdvTrackSheet>('GET', `${BASE}/adv/track-sheet?track=${track}&${scope}`);
+  const saveTrack = (body: unknown) =>
+    call<SaveAdvTrackRecordsResponse>('PUT', `${BASE}/adv/track-records`, body);
   const leaderPath = (groupId = TEAM, weekId = WEEK_4) =>
     `${BASE}/leader/groups/${groupId}/weeks/${weekId}/submission`;
   const leaderWeek = (groupId?: number, weekId?: number) =>
@@ -93,6 +108,9 @@ async function setup(t: TestContext, today = '2026-07-30') {
     weekSheet,
     teamOf,
     save,
+    recordedTeam,
+    trackSheet,
+    saveTrack,
     leaderPath,
     leaderWeek,
     itemsOf,
@@ -138,7 +156,11 @@ test('옛 ADV 시드와 새 표의 확정 출결이 같다(옛 표에 있는 종
   );
   const current = queryAll(
     db,
-    `SELECT s.group_id, s.week_id, r.enrollment_id, r.status
+    // 부문 입력 주차의 세션에는 팀이 없어 회원의 그 부문 팀으로 맞춘다.
+    `SELECT COALESCE(s.group_id, (
+              SELECT g.id FROM group_membership m JOIN activity_group g ON g.id = m.group_id
+               WHERE m.enrollment_id = r.enrollment_id AND g.group_type = 'ADV_TEAM' AND g.track = s.track
+            )) AS group_id, s.week_id, r.enrollment_id, r.status
        FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
        JOIN season_week w ON w.id = s.week_id
       WHERE s.activity_type = 'ADV'
@@ -225,6 +247,12 @@ test('주차 출석부는 직접 입력 주차와 팀장 입력 주차를 나누
     [4, 4, 0],
   );
   assert.ok(team.members.every((member) => member.record?.source === 'DIRECT'));
+  // 부문 입력 주차의 기록은 보이지만 팀 화면에서는 고치지 못한다.
+  assert.equal(team.session.session_id, null);
+  assert.deepEqual(
+    [team.can_direct_edit, team.direct_edit_blocked_reason],
+    [false, 'ADV_TRACK_ENTRY_WEEK'],
+  );
 
   assert.equal(weekSheet(WEEK_4).entry_mode, 'LEADER_SUBMISSION');
   const pending = teamOf(WEEK_4, ON_TIME_TEAM);
@@ -277,12 +305,12 @@ test('출석부 조회는 조건 없음 400, 없는 주차와 반기 404, 권한
 });
 
 test('직접 입력은 칸별로 저장하고, 사유 없음과 버전 충돌은 그 칸만 실패한다', async (t) => {
-  const { db, login, save, teamOf } = await setup(t);
+  const { db, login, save, teamOf, recordedTeam } = await setup(t);
   login(MASTER);
-  const [a, b, c] = teamOf(WEEK_1, TEAM).members;
+  const [a, b, c] = recordedTeam().members;
   assert.ok(a.record && b.record && c.record);
   const saved = save({
-    week_id: WEEK_1,
+    week_id: WEEK_4,
     group_id: TEAM,
     cells: [
       cell(a.enrollment_id, 'REMOTE', {
@@ -307,7 +335,7 @@ test('직접 입력은 칸별로 저장하고, 사유 없음과 버전 충돌은
     [null, 'INVALID_INPUT_VALUE', 'OPTIMISTIC_LOCK_CONFLICT', 'INVALID_INPUT_VALUE'],
   );
   assert.equal(saved.is_team_remote, true);
-  const team = teamOf(WEEK_1, TEAM);
+  const team = teamOf(WEEK_4, TEAM);
   assert.equal(team.team_remote_count, 1);
   assert.equal(team.members[0].record?.status, 'REMOTE');
   const log = queryAll<{ action: string; target_type: string; target_ids: string }>(
@@ -322,15 +350,16 @@ test('직접 입력은 칸별로 저장하고, 사유 없음과 버전 충돌은
 });
 
 test('출석부의 사유는 가장 최근 정정 사유이고, 정정한 적이 없으면 null이다', async (t) => {
-  const { login, save, teamOf } = await setup(t);
+  const { login, save, teamOf, recordedTeam } = await setup(t);
   login(MASTER);
-  const reasons = () => teamOf(WEEK_1, TEAM).members.map((member) => member.reason);
+  recordedTeam();
+  const reasons = () => teamOf(WEEK_4, TEAM).members.map((member) => member.reason);
   assert.ok(reasons().every((reason) => reason === null));
   const edit = (status: string | null, reason: string) => {
-    const { enrollment_id, record } = teamOf(WEEK_1, TEAM).members[0];
+    const { enrollment_id, record } = teamOf(WEEK_4, TEAM).members[0];
     const { record_id, version } = record ?? {};
     const saved = save({
-      week_id: WEEK_1,
+      week_id: WEEK_4,
       group_id: TEAM,
       cells: [cell(enrollment_id, status, { record_id, version, reason })],
     });
@@ -353,7 +382,7 @@ test('직접 입력의 오류는 정해진 순서와 코드로 거절한다', as
   login(MASTER);
   const [{ enrollment_id: id }] = itemsOf();
   const body = (over: object = {}) => ({
-    week_id: WEEK_1,
+    week_id: WEEK_4,
     group_id: TEAM,
     cells: [cell(id, 'PRESENT')],
     ...over,
@@ -375,6 +404,8 @@ test('직접 입력의 오류는 정해진 순서와 코드로 거절한다', as
   )[0].id;
   rejects(() => save(body({ group_id: study })), 400, 'INVALID_INPUT_VALUE');
   rejects(() => save(body({ week_id: WEEK_4, group_id: ON_TIME_TEAM })), 409, 'SUBMISSION_PENDING');
+  // 부문 입력 주차는 팀 출석부로 고치지 못한다.
+  rejects(() => save(body({ week_id: WEEK_1 })), 409, 'ADV_TRACK_ENTRY_WEEK');
   login(LEADER);
   rejects(() => save(body()), 403, 'ACCESS_DENIED');
 });
@@ -628,12 +659,12 @@ test('휴강 주차도 팀장 입력 주차로 판정하지만 미제출 결석�
 });
 
 test('직접 입력은 같은 값이면 그대로 두고, 빈 값이면 기록을 지운다', async (t) => {
-  const { login, save, teamOf } = await setup(t);
+  const { login, save, teamOf, recordedTeam } = await setup(t);
   login(MASTER);
-  const [a, b] = teamOf(WEEK_1, TEAM).members;
+  const [a, b] = recordedTeam().members;
   assert.ok(a.record && b.record);
   const { results } = save({
-    week_id: WEEK_1,
+    week_id: WEEK_4,
     group_id: TEAM,
     cells: [
       cell(a.enrollment_id, a.record.status, {
@@ -651,7 +682,7 @@ test('직접 입력은 같은 값이면 그대로 두고, 빈 값이면 기록�
     results.map((item) => item.result),
     ['UNCHANGED', 'DELETED'],
   );
-  assert.equal(teamOf(WEEK_1, TEAM).summary.recorded_count, 3);
+  assert.equal(teamOf(WEEK_4, TEAM).summary.recorded_count, 3);
 });
 
 test('진행 중이 아닌 반기는 직접 입력할 수 없다', async (t) => {
@@ -679,4 +710,225 @@ test('전체 주차에서 ADV 1주차 전 칸은 비어 있다', async (t) => {
     is_missing_submission: false,
     submission_status: null,
   });
+});
+
+test('부문 출석부는 팀이 없는 회원까지 주고, 칸은 주차 순서와 같다', async (t) => {
+  const { login, trackSheet, teamOf } = await setup(t);
+  login(MASTER);
+  const sheet = trackSheet('ANALYSIS');
+  assert.equal(sheet.allowed_statuses.length, 8);
+  const weekIds = sheet.weeks.map((week) => week.week_id);
+  assert.ok(
+    sheet.rows.every((row) => row.cells.every((item, index) => item.week_id === weekIds[index])),
+  );
+  assert.ok(sheet.rows.some((row) => row.group_id === null));
+  const [week1, , , week4] = sheet.weeks;
+  assert.deepEqual(
+    [week1.entry_mode, week1.can_edit, week1.edit_blocked_reason],
+    ['DIRECT', true, null],
+  );
+  assert.deepEqual(
+    [week4.entry_mode, week4.can_edit, week4.edit_blocked_reason],
+    ['LEADER_SUBMISSION', false, 'ADV_TEAM_ENTRY_WEEK'],
+  );
+  // 같은 기록이 팀 출석부에도 보인다.
+  for (const member of teamOf(WEEK_1, TRACK_TEAM).members) {
+    const row = sheet.rows.find((item) => item.enrollment_id === member.enrollment_id);
+    assert.equal(row?.group_id, TRACK_TEAM);
+    assert.deepEqual(row?.cells[0].record, member.record);
+  }
+  assert.deepEqual(
+    trackSheet('ANALYSIS', `week_id=${WEEK_4}`).weeks.map((week) => week.week_id),
+    [WEEK_4],
+  );
+});
+
+test('부문 출석부의 팀장 입력 주차는 팀 제출 상태와 미제출을 보인다', async (t) => {
+  const { login, trackSheet, teamOf } = await setup(t, '2026-08-05');
+  login(MASTER);
+  const week4Of = (track: string, groupId: number) =>
+    trackSheet(track)
+      .rows.filter((row) => row.group_id === groupId)
+      .map((row) => row.cells[3]);
+  const missing = week4Of('ANALYSIS', TRACK_TEAM);
+  assert.equal(missing.length, teamOf(WEEK_4, TRACK_TEAM).members.length);
+  assert.ok(
+    missing.every(
+      (item) => item.is_missing_submission && item.effective_status === 'UNEXCUSED_ABSENCE',
+    ),
+  );
+  const pending = week4Of('ENGINEERING', ON_TIME_TEAM);
+  assert.ok(pending.length > 0);
+  assert.ok(pending.every((item) => item.submission_status === 'PENDING'));
+});
+
+test('부문 입력은 칸별로 저장되어 팀 출석부에도 보이고, 사유 없음과 충돌은 그 칸만 실패한다', async (t) => {
+  const { db, login, saveTrack, teamOf, trackSheet } = await setup(t);
+  login(MASTER);
+  const [a, b, c] = teamOf(WEEK_1, TRACK_TEAM).members;
+  const noTeam = trackSheet('ANALYSIS').rows.find((row) => row.group_id === null);
+  assert.ok(a.record && b.record && c.record && noTeam);
+  const reason = '비대면 참여 확인';
+  const versionOf = ({ record }: typeof a) => ({
+    record_id: record?.record_id,
+    version: record?.version,
+  });
+  const { results } = saveTrack({
+    week_id: WEEK_1,
+    track: 'ANALYSIS',
+    cells: [
+      cell(a.enrollment_id, 'REMOTE', { ...versionOf(a), reason }),
+      cell(b.enrollment_id, 'REMOTE', versionOf(b)),
+      cell(c.enrollment_id, 'REMOTE', { ...versionOf(c), version: c.record.version + 5, reason }),
+      cell(noTeam.enrollment_id, 'PRESENT'),
+      cell(999999, 'PRESENT'),
+    ],
+  });
+  assert.deepEqual(
+    results.map((item) => item.error_code),
+    [null, 'INVALID_INPUT_VALUE', 'OPTIMISTIC_LOCK_CONFLICT', null, 'INVALID_INPUT_VALUE'],
+  );
+  const [savedA, savedB] = teamOf(WEEK_1, TRACK_TEAM).members;
+  assert.deepEqual(
+    [savedA.record?.status, savedA.reason, savedB.record?.status],
+    ['REMOTE', reason, b.record.status],
+  );
+  const row = trackSheet('ANALYSIS').rows.find(
+    (item) => item.enrollment_id === noTeam.enrollment_id,
+  );
+  assert.equal(row?.cells[0].record?.status, 'PRESENT');
+  assert.deepEqual(
+    queryAll(db, 'SELECT action, target_type FROM audit_log ORDER BY id DESC LIMIT 1'),
+    [{ action: 'ATTENDANCE_EDIT', target_type: 'TEAM' }],
+  );
+});
+
+test('부문 입력은 그 반기의 점수에 반영된다', async (t) => {
+  const { login, call, saveTrack, trackSheet } = await setup(t);
+  login(MASTER);
+  const row = trackSheet('VISUALIZATION').rows.find(
+    (item) => item.group_id === LATE_TEAM && item.cells[1].record === null,
+  );
+  assert.ok(row);
+  const absences = () =>
+    call<{ rows: { enrollment_id: number; attendance: { unexcused_absence_count: number } }[] }>(
+      'GET',
+      `${BASE}/seasons/${SEASON}/scores`,
+    ).rows.find((item) => item.enrollment_id === row.enrollment_id)?.attendance
+      .unexcused_absence_count;
+  const before = absences();
+  assert.ok(before !== undefined);
+  saveTrack({
+    week_id: row.cells[1].week_id,
+    track: 'VISUALIZATION',
+    cells: [cell(row.enrollment_id, 'UNEXCUSED_ABSENCE')],
+  });
+  assert.equal(absences(), before + 1);
+});
+
+test('팀이 없는 회원의 부문 입력도 본래 부문과 병행 부문 모두 점수와 출결 종합에 한 번씩 들어간다', async (t) => {
+  const { db, login, call, saveTrack, trackSheet } = await setup(t);
+  login(MASTER);
+  const row = trackSheet('VISUALIZATION').rows.find(
+    (item) => item.group_id === null && item.cells.every((c) => c.record === null),
+  );
+  assert.ok(row);
+  execute(db, "UPDATE member_enrollment SET parallel_track = 'ENGINEERING' WHERE id = ?", [
+    row.enrollment_id,
+  ]);
+  const resultOf = (unit: string) => {
+    const scored = call<SeasonScores>(
+      'GET',
+      `${BASE}/seasons/${SEASON}/scores?unit=${unit}`,
+    ).rows.find((item) => item.enrollment_id === row.enrollment_id);
+    assert.ok(scored);
+    const { unexcused_absence_count, late_count, target_week_count } = scored.attendance;
+    return [unexcused_absence_count, late_count, target_week_count, scored.total_score];
+  };
+  const save = (track: string, status: string) =>
+    saveTrack({
+      week_id: row.cells[1].week_id,
+      track,
+      cells: [cell(row.enrollment_id, status)],
+    });
+  const [, , , total] = resultOf('SEASON');
+  const [, , , semesterTotal] = resultOf('SEMESTER');
+  assert.deepEqual(resultOf('SEASON'), [0, 0, 0, total]);
+  save('VISUALIZATION', 'UNEXCUSED_ABSENCE');
+  assert.deepEqual(resultOf('SEASON'), [1, 0, 1, Number(total) - 4]);
+  save('ENGINEERING', 'LATE');
+  assert.deepEqual(resultOf('SEASON'), [1, 1, 2, Number(total) - 5]);
+  // 2주차는 방학이라 학기 점수에는 들어가지 않는다.
+  assert.deepEqual(resultOf('SEMESTER'), [0, 0, 0, semesterTotal]);
+
+  const overview = call<AttendanceOverview>('GET', `${BASE}/seasons/${SEASON}/overview`);
+  const index = overview.columns.findIndex(
+    (column) => column.activity_type === 'ADV' && column.week_no === 2,
+  );
+  const shown = overview.rows.find((item) => item.enrollment_id === row.enrollment_id);
+  assert.deepEqual(
+    [shown?.cells[index].status, shown?.cells[index].parallel?.status],
+    ['UNEXCUSED_ABSENCE', 'LATE'],
+  );
+
+  // 2주차(7월 13일~19일)에 병행을 포기하면 그 주차부터 병행 부문만 빠진다.
+  execute(
+    db,
+    "UPDATE member_enrollment SET parallel_quit_on = '2026-07-15', parallel_quit_type = 'GIVE_UP', parallel_quit_reason = '시험' WHERE id = ?",
+    [row.enrollment_id],
+  );
+  assert.deepEqual(resultOf('SEASON'), [1, 0, 1, Number(total) - 4]);
+});
+
+test('부문 출석부의 병행 회원은 맨 뒤에 나오고 병행 표시와 포기일은 병행 부문에서만 준다', async (t) => {
+  const { db, login, trackSheet } = await setup(t);
+  login(MASTER);
+  // 시드의 26-1 병행 회원은 모두 BASE라, ADV 회원 6번(분석)을 엔지니어링 병행으로 바꾼다.
+  execute(
+    db,
+    `UPDATE member_enrollment SET parallel_track = 'ENGINEERING', parallel_quit_on = '2026-02-09',
+            parallel_quit_type = 'GIVE_UP', parallel_quit_reason = '시험'
+      WHERE activity_season_id = 26 AND member_id = 6`,
+  );
+  const parallel = trackSheet('ENGINEERING', 'season_id=26').rows;
+  assert.ok(parallel.length > 1);
+  assert.deepEqual(
+    parallel.map((row) => row.is_parallel),
+    parallel.map((_, index) => index === parallel.length - 1),
+  );
+  const last = parallel.at(-1);
+  assert.deepEqual([last?.member_id, last?.parallel_quit_on], [6, '2026-02-09']);
+  const own = trackSheet('ANALYSIS', 'season_id=26').rows.find((row) => row.member_id === 6);
+  assert.deepEqual([own?.is_parallel, own?.parallel_quit_on], [false, null]);
+});
+
+test('부문 출석부와 부문 입력의 오류는 정해진 코드로 거절한다', async (t) => {
+  const { db, login, call, trackSheet, saveTrack } = await setup(t);
+  login(MASTER);
+  const [{ enrollment_id: id }] = trackSheet('ANALYSIS').rows;
+  const body = (over: object = {}) => ({
+    week_id: WEEK_1,
+    track: 'ANALYSIS',
+    cells: [cell(id, 'PRESENT')],
+    ...over,
+  });
+  rejects(() => trackSheet('ALL'), 400, 'INVALID_TRACK_SELECTION');
+  rejects(
+    () => call('GET', `${BASE}/adv/track-sheet?season_id=${SEASON}`),
+    400,
+    'MISSING_PARAMETER',
+  );
+  rejects(() => call('GET', `${BASE}/adv/track-sheet?track=ANALYSIS`), 400, 'INVALID_PARAMETER');
+  rejects(() => trackSheet('ANALYSIS', 'week_id=99999'), 404, 'WEEK_NOT_FOUND');
+  rejects(() => trackSheet('ANALYSIS', 'season_id=999'), 404, 'SEASON_NOT_FOUND');
+  rejects(() => saveTrack(body({ track: 'ALL' })), 400, 'INVALID_TRACK_SELECTION');
+  rejects(() => saveTrack(body({ cells: [] })), 400, 'INVALID_INPUT_VALUE');
+  rejects(() => saveTrack(body({ week_id: 99999 })), 404, 'WEEK_NOT_FOUND');
+  rejects(() => saveTrack(body({ week_id: WEEK_4 })), 409, 'ADV_TEAM_ENTRY_WEEK');
+  login(LEADER);
+  rejects(() => trackSheet('ANALYSIS'), 403, 'ACCESS_DENIED');
+  rejects(() => saveTrack(body()), 403, 'ACCESS_DENIED');
+  login(MASTER);
+  execute(db, "UPDATE activity_season SET status = 'DRAFT' WHERE id = ?", [SEASON]);
+  rejects(() => saveTrack(body()), 409, 'SEASON_NOT_ACTIVE');
 });

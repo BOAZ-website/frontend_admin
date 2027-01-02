@@ -29,7 +29,7 @@ INSERT INTO adv_seed VALUES
   (119, 29, 'P---PPPPPPPPPPPPPPPPP'), (119, 30, 'P---PPPPLPPPPPPPPPPPP'), (119, 31, 'L---PPPPPPPPAPPPPPPPP'), (119, 35, 'P---PPEPPPPPPPPRPPPPP'),
   (120, 34, 'PPP-PPPPPPPPPPPPPPPPP'), (120, 37, 'PPR-PPPPPXPPPPPPPPPPP'), (120, 27, 'PPP-PPPRPPPPPPPPPLPPP');
 
--- n번째 자리는 ADV 1주차가 든 주부터 휴강을 뺀 n번째 공통 주차다. 팀장 입력 시작 주차부터(is_leader)는 팀장 제출을 승인한 기록이다.
+-- n번째 자리는 ADV 1주차가 든 주부터 휴강을 뺀 n번째 공통 주차다. 팀장 입력 시작 주차부터(is_leader)는 팀장 제출을 승인한 팀 출석부의 기록이고, 그 전은 부문 출석부의 기록이다.
 CREATE TEMP TABLE adv_seed_cell AS
 WITH adv_week AS (
   SELECT w.id, w.activity_season_id, w.start_date, s.adv_leader_entry_from_week_no AS entry_no,
@@ -37,15 +37,17 @@ WITH adv_week AS (
     FROM season_week w JOIN activity_season s ON s.id = w.activity_season_id
    WHERE w.is_void = 0 AND w.end_date >= s.adv_start_on
 )
-SELECT s.group_id, g.activity_season_id, w.id AS week_id, w.start_date, w.adv_no >= w.entry_no AS is_leader, e.id AS enrollment_id,
+SELECT s.group_id, g.track, g.activity_season_id, w.id AS week_id, w.start_date, IFNULL(w.adv_no >= w.entry_no, 0) AS is_leader, e.id AS enrollment_id,
        CASE substr(s.marks, w.adv_no, 1) WHEN 'P' THEN 'PRESENT' WHEN 'L' THEN 'LATE' WHEN 'E' THEN 'EARLY_LEAVE'
          WHEN 'A' THEN 'EXCUSED_ABSENCE' WHEN 'X' THEN 'APPROVED_ABSENCE' WHEN 'R' THEN 'REMOTE'
          WHEN 'l' THEN 'UNEXCUSED_LATE' WHEN 'U' THEN 'UNEXCUSED_ABSENCE' END AS status
   FROM adv_seed s JOIN activity_group g ON g.id = s.group_id
   JOIN member_enrollment e ON e.member_id = s.member_id AND e.activity_season_id = g.activity_season_id
   JOIN adv_week w ON w.activity_season_id = g.activity_season_id AND substr(s.marks, w.adv_no, 1) NOT IN ('', '-');
-INSERT INTO attendance_session (activity_season_id, activity_type, week_id, group_id)
-SELECT DISTINCT activity_season_id, 'ADV', week_id, group_id FROM adv_seed_cell ORDER BY group_id, week_id;
+-- 26-2의 부문 출석부는 adv-attendance-seed.sql이 이미 만들었다.
+INSERT OR IGNORE INTO attendance_session (activity_season_id, activity_type, week_id, group_id, track)
+SELECT DISTINCT activity_season_id, 'ADV', week_id, CASE WHEN is_leader THEN group_id END, CASE WHEN is_leader THEN NULL ELSE track END
+  FROM adv_seed_cell ORDER BY group_id, week_id;
 
 -- 제출 시각은 한국 시각이고 저장은 UTC다. kind가 CONFIRMED면 승인된 제출이고, PENDING이면 아직 공식 기록이 없다.
 CREATE TEMP TABLE adv_seed_submission AS
@@ -88,7 +90,8 @@ SELECT a.id, c.enrollment_id, c.status,
        CASE WHEN c.is_leader AND c.status <> 'APPROVED_ABSENCE' THEN 'SUBMISSION' ELSE 'DIRECT' END,
        CASE WHEN c.is_leader AND c.status = 'APPROVED_ABSENCE' THEN 1 ELSE sub.submitted_by END,
        CASE WHEN c.is_leader AND c.status = 'APPROVED_ABSENCE' THEN 1 ELSE 0 END
-  FROM adv_seed_cell c JOIN attendance_session a ON a.week_id = c.week_id AND a.group_id = c.group_id
+  FROM adv_seed_cell c JOIN attendance_session a ON a.activity_type = 'ADV' AND a.week_id = c.week_id
+   AND CASE WHEN c.is_leader THEN a.group_id = c.group_id ELSE a.track = c.track END
   LEFT JOIN attendance_submission sub ON sub.group_id = c.group_id AND sub.week_id = c.week_id AND sub.round_no IS NULL
  ORDER BY a.id, c.enrollment_id;
 -- 승인 뒤 고친 칸의 정정 이력. 승인 이틀 뒤에 고쳤다.

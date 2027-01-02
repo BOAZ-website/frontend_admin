@@ -15,6 +15,21 @@ import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import type { InternalAttendee } from '../ui/InternalCategoryAttendancePage';
 import { changedCell, SCREEN_STATUS_OF, toWeekInfo } from './sheetRecords';
 
+type AdvDashboardRow = AdvDashboard['rows'][number];
+
+/** 표로 그릴 출석부. 전체 주차 출석부(ATT-41)와 부문 출석부(ATT-85)를 같은 함수로 그린다. 부문 출석부에는 팀이 없는 회원도 있다. */
+export interface AdvBoard {
+  weeks: AdvDashboard['weeks'];
+  rows: (Omit<AdvDashboardRow, 'group_id' | 'group_name' | 'cells'> & {
+    group_id: number | null;
+    group_name: string | null;
+    cells: Omit<AdvDashboardRow['cells'][number], 'status'>[];
+  })[];
+}
+
+/** 표 줄의 팀 id. 팀이 없으면 빈 글자다. */
+const teamIdOf = (row: AdvBoard['rows'][number]): string => String(row.group_id ?? '');
+
 /** 주차 탭. teamId를 주면 그 팀의 승인 대기 주차를 표시한다. */
 export function advSheetWeeks(
   dashboard: AdvDashboard,
@@ -50,16 +65,16 @@ export const isAdvInactive = (
     weekEndDate >= member.parallel_quit_on);
 
 /** 팀마다 회원 한 줄. weekNo가 0(전체 주차)이면 지금까지 시작한 마지막 주차로 쉬는 회원인지 본다. */
-export function advSheetAttendees(dashboard: AdvDashboard, weekNo: number): InternalAttendee[] {
-  const week = dashboard.weeks
+export function advSheetAttendees(board: AdvBoard, weekNo: number): InternalAttendee[] {
+  const week = board.weeks
     .filter((item) => (weekNo === 0 ? !item.is_future : item.week_no === weekNo))
     .at(-1);
-  return dashboard.rows.map((row) => ({
+  return board.rows.map((row) => ({
     id: String(row.enrollment_id),
     userId: row.member_id,
     eventId: '',
-    teamId: String(row.group_id),
-    teamName: row.group_name,
+    teamId: teamIdOf(row),
+    teamName: row.group_name ?? '',
     name: displayNameOf(row.name, row.name_suffix),
     term: row.term,
     track: row.track,
@@ -72,7 +87,7 @@ export function advSheetAttendees(dashboard: AdvDashboard, weekNo: number): Inte
 function attendanceOf(
   cells: readonly {
     weekNo: number;
-    teamId: number;
+    teamId: string;
     enrollmentId: number;
     status: AdvStatus | null;
     /** 최근 정정 사유. 정정한 적이 없으면 빈 글자이고, 주차 출석부를 읽기 전에는 없다. */
@@ -81,7 +96,7 @@ function attendanceOf(
 ): AttendanceState {
   const state: AttendanceState = {};
   for (const { weekNo, teamId, enrollmentId, status, reason } of cells) {
-    const session = (state[sessionKey(`w${weekNo}`, 'study', String(teamId))] ??= {
+    const session = (state[sessionKey(`w${weekNo}`, 'study', teamId)] ??= {
       statuses: {},
       photo: null,
       submitted: false,
@@ -101,16 +116,16 @@ const countedStatusOf = (cell: {
 
 /** 표에 보이는 출결. 고른 주차는 주차 출석부의 값을 쓴다. */
 export function buildAdvAttendance(
-  dashboard: AdvDashboard,
+  board: AdvBoard,
   weekSheet: AdvWeekSheet | undefined,
 ): AttendanceState {
-  const weekNoOf = new Map(dashboard.weeks.map((week) => [week.week_id, week.week_no]));
+  const weekNoOf = new Map(board.weeks.map((week) => [week.week_id, week.week_no]));
   return {
     ...attendanceOf(
-      dashboard.rows.flatMap((row) =>
+      board.rows.flatMap((row) =>
         row.cells.map((cell) => ({
           weekNo: weekNoOf.get(cell.week_id) ?? 0,
-          teamId: row.group_id,
+          teamId: teamIdOf(row),
           enrollmentId: row.enrollment_id,
           status: countedStatusOf(cell),
         })),
@@ -120,7 +135,7 @@ export function buildAdvAttendance(
       (weekSheet?.teams ?? []).flatMap((team) =>
         team.members.map((member) => ({
           weekNo: weekSheet?.week.week_no ?? 0,
-          teamId: team.group_id,
+          teamId: String(team.group_id),
           enrollmentId: member.enrollment_id,
           status: countedStatusOf(member),
           reason: member.reason ?? '',
@@ -134,18 +149,14 @@ export const missingCellKey = (teamId: string, enrollmentId: string, weekNo: num
   `${teamId}|${enrollmentId}|${weekNo}`;
 
 /** 마감이 지났는데 제출과 기록이 없는 칸. */
-export function advMissingCells(dashboard: AdvDashboard): Set<string> {
-  const weekNoOf = new Map(dashboard.weeks.map((week) => [week.week_id, week.week_no]));
+export function advMissingCells(board: AdvBoard): Set<string> {
+  const weekNoOf = new Map(board.weeks.map((week) => [week.week_id, week.week_no]));
   return new Set(
-    dashboard.rows.flatMap((row) =>
+    board.rows.flatMap((row) =>
       row.cells
         .filter((cell) => cell.is_missing_submission)
         .map((cell) =>
-          missingCellKey(
-            String(row.group_id),
-            String(row.enrollment_id),
-            weekNoOf.get(cell.week_id) ?? 0,
-          ),
+          missingCellKey(teamIdOf(row), String(row.enrollment_id), weekNoOf.get(cell.week_id) ?? 0),
         ),
     ),
   );
@@ -157,22 +168,22 @@ export const advTeamOf = (
 ): AdvSheetTeam | undefined => sheet?.teams.find((team) => String(team.group_id) === teamId);
 
 /** 저장된 기록의 상태. 미제출 칸은 기록이 없으므로 미정이다. */
-export const recordedStatusOf = (member: AdvSheetMember | undefined): AttendanceStatus =>
-  member?.record ? SCREEN_STATUS_OF[member.record.status] : 'unmarked';
+export const recordedStatusOf = (
+  cell: Pick<AdvSheetMember, 'record'> | undefined,
+): AttendanceStatus => (cell?.record ? SCREEN_STATUS_OF[cell.record.status] : 'unmarked');
 
-/**
- * 고른 주차를 고치는 방법. 운영지원팀이 입력하는 진행 중 주차는 바로 고르고(INLINE),
- * 지난 주차와 팀장이 내는 주차는 수정 버튼으로 고친다(BUTTON). 막혔거나 휴강, 시작 전이면 null이다.
- */
-export function advEditModeOf(
+/** 고른 주차를 고치는 방법: 바로 고르거나(INLINE), 수정 버튼으로 고친다(BUTTON). 고칠 수 없으면 null이다. */
+export type AdvEditMode = 'INLINE' | 'BUTTON' | null;
+
+/** 팀 화면에서 수정 버튼으로 고치는 주차인지. 막혔거나(부문 입력 주차, 승인 대기) 휴강, 시작 전이면 아니다. */
+export const canCorrectAdvWeek = (
   sheet: AdvWeekSheet | undefined,
   teamId: string | undefined,
-): 'INLINE' | 'BUTTON' | null {
-  if (!sheet || !advTeamOf(sheet, teamId)?.can_direct_edit || sheet.week.is_void) return null;
-  if (sheet.week.is_closed) return 'BUTTON';
-  if (!sheet.week.is_current) return null;
-  return sheet.entry_mode === 'DIRECT' ? 'INLINE' : 'BUTTON';
-}
+): boolean =>
+  !!sheet &&
+  !!advTeamOf(sheet, teamId)?.can_direct_edit &&
+  !sheet.week.is_void &&
+  (sheet.week.is_closed || sheet.week.is_current);
 
 /** 지금 고칠 수 있는 칸의 회원. 승인 대기로 잠겼거나 쉬는 회원이면 undefined다. */
 export function editableAdvMember(
@@ -180,7 +191,7 @@ export function editableAdvMember(
   teamId: string,
   enrollmentId: number,
 ): AdvSheetMember | undefined {
-  if (advEditModeOf(sheet, teamId) === null) return undefined;
+  if (!canCorrectAdvWeek(sheet, teamId)) return undefined;
   return advTeamOf(sheet, teamId)?.members.find(
     (member) =>
       member.enrollment_id === enrollmentId && !isAdvInactive(member, sheet.week.end_date),

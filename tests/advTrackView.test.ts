@@ -2,14 +2,23 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { TRACKS } from '../src/entities/track/model/track';
-import type { WeekInfo } from '../src/entities/attendance/model/week';
+import type {
+  AdvTrackSheet,
+  AdvTrackSheetRow,
+} from '../src/entities/attendance/api/advAttendanceApi';
 import {
+  advSheetAttendees,
+  buildAdvAttendance,
+} from '../src/pages/attendance-internal-category/model/advSheetView';
+import {
+  advTrackBoard,
+  advTrackCellRequest,
+  advTrackEditModeOf,
   advTrackName,
   advTrackOfViewId,
   advTrackViewId,
   advTrackViewTitle,
-  isAdvTrackWeekCorrectable,
-  withTeamTrack,
+  canEditAdvTrackCell,
 } from '../src/pages/attendance-internal-category/model/advTrackView';
 
 test('names the ADV list tracks', () => {
@@ -28,32 +37,120 @@ test('reads a track only from a track view id', () => {
   );
 });
 
-test('corrects only closed weeks before the leader entry week from a track view', () => {
-  const weeks = (['CLOSED', 'CLOSED', 'OPEN', 'CLOSED'] as const).map(
-    (status, index): WeekInfo => ({
-      id: `w${index + 1}`,
-      weekNum: index + 1,
-      label: `${index + 1}주차`,
-      period: '방학',
-      status,
-    }),
+/** 1주차는 지난 주, 2주차는 이번 주, 3주차는 다음 주다. */
+function sheetOf(over: Partial<AdvTrackSheet['weeks'][number]> = {}): AdvTrackSheet {
+  const weekOf = (week_no: number): AdvTrackSheet['weeks'][number] => ({
+    week_id: 100 + week_no,
+    week_no,
+    activity_week_no: week_no,
+    period_type: 'VACATION',
+    period_week_no: week_no,
+    start_date: ['2026-07-06', '2026-07-13', '2026-07-20'][week_no - 1],
+    end_date: ['2026-07-12', '2026-07-19', '2026-07-26'][week_no - 1],
+    is_void: false,
+    is_current: week_no === 2,
+    is_closed: week_no === 1,
+    entry_mode: 'DIRECT',
+    can_edit: true,
+    edit_blocked_reason: null,
+    summary: {
+      total_count: 2,
+      recorded_count: 1,
+      unrecorded_count: 1,
+      missing_submission_count: 0,
+      status_counts: [],
+    },
+    ...over,
+  });
+  const weeks = [1, 2, 3].map(weekOf);
+  const rowOf = (enrollment_id: number, group_id: number | null): AdvTrackSheetRow => ({
+    enrollment_id,
+    member_id: enrollment_id,
+    name: '홍길동',
+    name_suffix: null,
+    term: 26,
+    is_parallel: false,
+    is_on_leave: false,
+    parallel_quit_on: null,
+    group_id,
+    group_name: group_id === null ? null : '시험 팀',
+    cells: weeks.map(({ week_id, week_no }) => ({
+      week_id,
+      record:
+        week_no === 1 && group_id !== null
+          ? { record_id: 9, status: 'LATE', source: 'DIRECT', version: 3 }
+          : null,
+      effective_status: week_no === 1 && group_id !== null ? 'LATE' : null,
+      is_missing_submission: false,
+      submission_status: null,
+    })),
+  });
+  return {
+    season: { season_id: 27, status: 'ACTIVE' },
+    track: 'VISUALIZATION',
+    allowed_statuses: ['PRESENT', 'LATE', 'REMOTE'],
+    weeks,
+    rows: [rowOf(1, 7), rowOf(2, null)],
+  };
+}
+
+test('draws members without a team and the track of the sheet', () => {
+  const board = advTrackBoard(sheetOf());
+  assert.deepEqual(
+    advSheetAttendees(board, 1).map(({ id, teamId, teamName, track }) => [
+      id,
+      teamId,
+      teamName,
+      track,
+    ]),
+    [
+      ['1', '7', '시험 팀', 'VISUALIZATION'],
+      ['2', '', '', 'VISUALIZATION'],
+    ],
   );
-  const correctable = (leaderEntryFromWeek: number | null) =>
-    [0, 1, 2, 3, 4].filter((week) => isAdvTrackWeekCorrectable(weeks, week, leaderEntryFromWeek));
-  assert.deepEqual(correctable(4), [1, 2]);
-  assert.deepEqual(correctable(2), [1]);
-  assert.deepEqual(correctable(null), [1, 2, 4]);
+  const attendance = buildAdvAttendance(board, undefined);
+  assert.equal(attendance['w1|study|7'].statuses['1'], 'late');
+  assert.equal(attendance['w1|study|'].statuses['2'], 'unmarked');
 });
 
-test('uses the team track for each row of a member in two teams', () => {
-  const rows = [
-    { id: '7', teamId: '1', track: 'ANALYSIS' },
-    { id: '7', teamId: '2', track: 'ANALYSIS' },
-    { id: '8', teamId: '3', track: 'ENGINEERING' },
-  ];
-  const teams = [{ id: '1', track: 'ANALYSIS' }, { id: '2', track: 'VISUALIZATION' }, { id: '3' }];
-  assert.deepEqual(
-    withTeamTrack(rows, teams).map((row) => row.track),
-    ['ANALYSIS', 'VISUALIZATION', 'ENGINEERING'],
-  );
+test('edits the current week inline and closed weeks with the edit button', () => {
+  const modesOf = (sheet: AdvTrackSheet) =>
+    [0, 1, 2, 3].map((week) => advTrackEditModeOf(sheet, week));
+  assert.deepEqual(modesOf(sheetOf()), [null, 'BUTTON', 'INLINE', null]);
+  const blocked = [null, null, null, null];
+  assert.deepEqual(modesOf(sheetOf({ can_edit: false })), blocked);
+  assert.deepEqual(modesOf(sheetOf({ activity_week_no: null })), blocked);
+  assert.equal(advTrackEditModeOf(undefined, 1), null);
+});
+
+test('sends only the changed cell with its version', () => {
+  const sheet = sheetOf();
+  assert.equal(advTrackCellRequest(sheet, 1, 1, 'late'), null);
+  assert.deepEqual(advTrackCellRequest(sheet, 1, 1, 'present', '출석부 확인 후 정정'), {
+    week_id: 101,
+    track: 'VISUALIZATION',
+    cells: [
+      {
+        enrollment_id: 1,
+        status: 'PRESENT',
+        record_id: 9,
+        version: 3,
+        reason: '출석부 확인 후 정정',
+      },
+    ],
+  });
+  assert.ok(advTrackCellRequest(sheet, 2, 2, 'present'));
+  // 아직 오지 않은 주차, 명단에 없는 회원.
+  assert.equal(advTrackCellRequest(sheet, 2, 3, 'present'), null);
+  assert.equal(advTrackCellRequest(sheet, 99, 2, 'present'), null);
+});
+
+test('does not edit members on leave or after quitting the parallel track', () => {
+  const sheet = sheetOf();
+  const canEdit = (over: Partial<AdvTrackSheetRow>, week: number) =>
+    canEditAdvTrackCell({ ...sheet, rows: [{ ...sheet.rows[0], ...over }] }, 1, week);
+  assert.equal(canEdit({}, 1), true);
+  assert.equal(canEdit({ is_on_leave: true }, 1), false);
+  assert.equal(canEdit({ parallel_quit_on: '2026-07-15' }, 1), true);
+  assert.equal(canEdit({ parallel_quit_on: '2026-07-15' }, 2), false);
 });
