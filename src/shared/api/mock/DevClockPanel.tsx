@@ -7,6 +7,13 @@ import {
 } from 'react';
 import { FlaskConical, Move, X } from 'lucide-react';
 
+import {
+  getCurrentPage,
+  isMixedMode,
+  isMockPage,
+  MOCK_PAGES,
+  subscribeCurrentPage,
+} from '@/shared/api/mixedMode';
 import { PAGE_LABELS } from '@/shared/config/pageLabels';
 import { type DevCase, devCasesOf, devCaseStorage, devCaseTitle } from '@/shared/db/devCases';
 import { getDevDbState, subscribeDevDbState } from '@/shared/db/devDatabase';
@@ -143,7 +150,14 @@ export default function DevClockPanel() {
       : null;
   const [isOpen, setIsOpen] = useState(readStorage(PANEL_OPEN_KEY) === 'true');
   const [isCasesOpen, setIsCasesOpen] = useState(readStorage(CASES_OPEN_KEY) === 'true');
-  const cases = devCasesOf(current, todayKst());
+  // 섞는 모드에서는 시나리오를 바꿀 수 없고(devDatabase.ts), 임시 API로 보내는 화면의 경우만 열 수 있다.
+  const isMixed = isMixedMode();
+  const cases = devCasesOf(current, todayKst()).filter(
+    (item) => !isMixed || MOCK_PAGES.includes(item.page),
+  );
+  const scenarios = isMixed ? [current] : DEV_SCENARIOS;
+  const page = useSyncExternalStore(subscribeCurrentPage, getCurrentPage);
+  const dataSource = isMockPage(page) ? '임시 데이터' : '실제 서버';
   const { corner, place, handlers, position, placeClass, isClickFromDrag } = useCornerDrag();
   const openButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -212,7 +226,8 @@ export default function DevClockPanel() {
       return;
     }
     // 그 사이 다른 탭에서 시나리오를 바꿨어도 초기화한 시나리오를 다시 연다.
-    writeStorage(DEV_SCENARIO_KEY, current.id);
+    // 섞는 모드는 저장된 선택을 읽지 않으므로(devDatabase.ts) 임시 API만 쓸 때 고른 값을 그대로 둔다.
+    if (!isMixed) writeStorage(DEV_SCENARIO_KEY, current.id);
     window.location.reload();
   }
 
@@ -228,12 +243,13 @@ export default function DevClockPanel() {
             if (!isClickFromDrag(event)) toggle(true);
           }}
           title="누르면 열리고, 누른 채 끌면 화면 모서리로 옮겨집니다"
-          aria-label={`개발용 시나리오 열기, 지금 ${current.label}${problem ? ', 저장 문제 있음' : ''}`}
+          aria-label={`개발용 시나리오 열기, 지금 ${current.label}${isMixed ? `, 이 화면은 ${dataSource}` : ''}${problem ? ', 저장 문제 있음' : ''}`}
           style={{ ...position, zIndex: PANEL_Z }}
           className={`fixed ${placeClass} flex touch-none items-center gap-1 rounded-sm border px-2 py-1 text-xs shadow-md ${problem ? 'border-red-200 bg-red-50 text-red-700' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'} focus-visible:outline-2 focus-visible:outline-slate-400`}
         >
           <FlaskConical aria-hidden size={14} />
           {current.label}
+          {isMixed && <span className="text-slate-500">{dataSource}</span>}
           {problem && <strong>· {loadFailed ? '저장 안 함' : '저장 실패'}</strong>}
         </button>
         {/* 접혀 있어도 화면 낭독기가 문제를 알린다. */}
@@ -278,6 +294,7 @@ export default function DevClockPanel() {
           <X aria-hidden size={14} />
         </button>
       </div>
+      {isMixed && <p className="text-slate-500">이 화면의 데이터: {dataSource}</p>}
       <p className="text-slate-500">업무상 오늘 {todayKst()}</p>
       {current.date === null && (
         <p className="text-slate-500">
@@ -325,7 +342,7 @@ export default function DevClockPanel() {
           </ul>
         </details>
         <ul className="flex flex-col gap-1">
-          {DEV_SCENARIOS.map((scenario) => {
+          {scenarios.map((scenario) => {
             const isCurrent = scenario.id === current.id;
             return (
               <li key={scenario.id}>

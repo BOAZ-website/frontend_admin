@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import type { ErrorInfo, ReactNode } from 'react';
 
 import { shouldUseMockApi } from '@/shared/api/client';
+import { isMixedMode } from '@/shared/api/mixedMode';
 import { FloatingScrollbars } from '@/shared/ui/scrollbar/FloatingScrollbars';
 
 import App from './App.tsx';
@@ -98,7 +99,7 @@ class GlobalErrorBoundary extends Component<Props, State> {
 }
 
 async function prepareApi() {
-  if (import.meta.env?.DEV && shouldUseMockApi()) {
+  if (import.meta.env?.DEV && (shouldUseMockApi() || isMixedMode())) {
     const { startMockApi } = await import('@/shared/api/mock/browser');
     await startMockApi();
     // 패널을 못 불러와도 앱 시작은 막지 않는다(waitForStartup 밖에서 따로 처리).

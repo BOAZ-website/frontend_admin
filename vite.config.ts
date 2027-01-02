@@ -58,8 +58,16 @@ function devApiProxy(mode: string): Record<string, ProxyOptions> | undefined {
   };
 }
 
+/** 프록시 대상이 있고 DEV_API_MIXED=true면 섞는 모드(src/shared/api/mixedMode.ts)를 켠다. */
+function mixedModeDefine(mode: string): Record<string, string> | undefined {
+  const env = loadEnv(mode, __dirname, 'DEV_API_');
+  if (!env.DEV_API_PROXY_TARGET?.trim() || env.DEV_API_MIXED !== 'true') return undefined;
+  return { 'import.meta.env.DEV_API_MIXED': JSON.stringify('true') };
+}
+
 export default defineConfig(({ command, isPreview, mode }) => ({
   server: { proxy: command === 'serve' && !isPreview ? devApiProxy(mode) : undefined },
+  define: command === 'serve' && !isPreview ? mixedModeDefine(mode) : undefined,
   plugins: [react(), tailwindcss(), mockServiceWorker()],
   resolve: {
     alias: {

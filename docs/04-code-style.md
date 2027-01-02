@@ -462,6 +462,7 @@ const handleSave = async () => {
 | --- | --- |
 | 개발 모드 + 서버 주소·프록시 대상 없음 | MSW → 기존 임시 API |
 | 개발 모드 + 프록시 대상 있음 | 개발 서버가 `/api`를 프록시 대상으로 넘김 |
+| 개발 모드 + 프록시 대상 + `DEV_API_MIXED=true` | `shared/api/mixedMode.ts`의 `MOCK_PAGES` 화면의 조회와 `MOCK_WRITE_PATHS` 경로의 쓰기만 MSW → 임시 API, 나머지는 프록시 대상 |
 | 서버 주소 있음 | 해당 서버로 요청 |
 | 운영 빌드 + 서버 주소 없음 | `NETWORK_ERROR` 오류. 로그인할 수 없음 |
 
