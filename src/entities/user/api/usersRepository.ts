@@ -52,10 +52,3 @@ export const listSelectableSemesterUsers = (db: Database, cohort: number): UserP
 /** 반기 명단 중 일반 스터디에 넣을 수 있는 회원. 활동 중인 회원에 수료 회원을 더한다(#517). */
 export const listGeneralStudyUsers = (db: Database, cohort: number): UserProfile[] =>
   semesterUsers(db, cohort, ['ACTIVE', 'COMPLETED']);
-
-/** 동아리원 명단(member)에 있는 회원 기수 목록(중복 없이 큰 기수부터). */
-export function listUserTerms(db: Database): number[] {
-  return queryAll<{ term: number }>(db, 'SELECT DISTINCT term FROM member ORDER BY term DESC').map(
-    ({ term }) => term,
-  );
-}

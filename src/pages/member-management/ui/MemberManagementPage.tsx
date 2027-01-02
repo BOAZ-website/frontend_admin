@@ -31,9 +31,10 @@ import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 
 import {
   createMember,
-  fetchClubMember,
-  fetchWithdrawnMembers,
   deleteMember,
+  fetchClubMember,
+  fetchMembers,
+  fetchWithdrawnMembers,
   updateMember,
 } from '@/entities/club-member/api/memberApi';
 import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
@@ -52,7 +53,6 @@ import {
   type ClubMemberTermPage,
 } from '@/entities/club-member/model/types';
 import { useWithdrawnMembers } from '@/entities/club-member/model/useWithdrawnMembers';
-import { fetchUserTerms } from '@/entities/user/api/usersApi';
 import { useClubMemberTermPage } from '@/entities/club-member/model/useClubMemberTermPage';
 import { isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
@@ -270,16 +270,19 @@ interface MemberManagementPageProps {
 
 export function MemberManagementPage({ permissions }: MemberManagementPageProps) {
   // 동아리원 목록은 회원 API(MEM-01, 탈동 명단은 MEM-06)에서 읽고, 수정도 API로 한 뒤 다시 읽는다.
-  // terms(member 표의 기수 목록)는 기수 페이지가 없을 때 추가 팝업의 처음 기수로 쓴다.
-  const [terms, setTerms] = useState<number[]>([]);
+  // latestTerm(전체 회원의 가장 큰 기수)은 기수 페이지가 없을 때 추가 팝업의 처음 기수로 쓴다.
+  const [latestTerm, setLatestTerm] = useState<number | null>(null);
   const [termsVersion, setTermsVersion] = useState(0);
   useEffect(() => {
     let isCancelled = false;
-    // 기수 목록을 못 읽으면 추가 팝업의 처음 기수만 1로 시작한다(표에는 영향이 없다).
-    fetchUserTerms()
-      .catch((): number[] => [])
+    // 못 읽으면 추가 팝업의 처음 기수만 1로 시작한다(표에는 영향이 없다).
+    // shortcut: 기수 하나를 구하려고 회원 전체를 읽는다, 기수 목록 API가 생기면 바꾼다.
+    fetchMembers(['ACTIVE', 'COMPLETED', 'NOT_COMPLETED', 'WITHDRAWN', 'EXPELLED'])
+      .then((members) => Math.max(...members.map((member) => member.term)))
+      .catch(() => null)
       .then((loaded) => {
-        if (!isCancelled) setTerms(loaded);
+        // 회원이 없으면 Math.max가 -Infinity다.
+        if (!isCancelled) setLatestTerm(loaded !== null && Number.isFinite(loaded) ? loaded : null);
       });
     return () => {
       isCancelled = true;
@@ -493,7 +496,7 @@ export function MemberManagementPage({ permissions }: MemberManagementPageProps)
       phone: '',
       university: '',
       major: '',
-      term: (isPagedSheet ? currentPage?.term : null) ?? terms[0] ?? 1,
+      term: (isPagedSheet ? currentPage?.term : null) ?? latestTerm ?? 1,
       track: TRACKS[0],
       parallelTrack: null,
       birthDate: null,

@@ -441,6 +441,10 @@ test('그룹 계정 표는 두 종류를 따로 읽어 ADV 다음 스터디, 팀
     group_name,
     group_type,
     member_id: 7,
+    name: '홍길동',
+    display_name: '홍길동26',
+    term: 26,
+    track: 'ANALYSIS',
     admin_id: null,
     username: null,
     role: null,
@@ -456,14 +460,20 @@ test('그룹 계정 표는 두 종류를 따로 읽어 ADV 다음 스터디, 팀
     ),
   );
 
-  const empty = { leaderUserId: 7, account: null };
+  const leader = {
+    leaderUserId: 7,
+    leaderName: '홍길동26',
+    leaderTerm: 26,
+    leaderTrack: 'ANALYSIS',
+  };
+  const empty = { ...leader, account: null };
   assert.deepEqual(await hosts.fetchGroupLeaderAccounts(), [
     { teamId: '101', groupType: 'ADV', ...empty },
     { teamId: '102', groupType: 'ADV', ...empty },
     {
       teamId: '5',
       groupType: 'STUDY',
-      leaderUserId: 7,
+      ...leader,
       account: { id: 3, username: 'host_a', role: 'HOST' },
     },
     { teamId: '9', groupType: 'STUDY', ...empty },
