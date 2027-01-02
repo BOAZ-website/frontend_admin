@@ -224,6 +224,13 @@ function hideFutureSeedRows(db: Database, date: string): void {
   // submitted_at은 UTC라 한국 날짜로 바꿔 견준다.
   const late = "date(submitted_at, '+9 hours') > ?";
   const submissions = `SELECT id FROM attendance_submission WHERE ${late}`;
+  // ADV 제출을 지우면 그 제출을 승인한 팀 주차의 기록과 정정 이력도 지운다. 스터디 기록은 회차로 이미 지웠다.
+  const advSessions = `SELECT a.id FROM attendance_session a JOIN attendance_submission s
+      ON s.group_id = a.group_id AND s.week_id = a.week_id AND s.round_no IS NULL
+   WHERE a.activity_type = 'ADV' AND ${late}`;
+  for (const table of ['attendance_record_history', 'attendance_record'])
+    execute(db, `DELETE FROM ${table} WHERE session_id IN (${advSessions})`, [date]);
+  execute(db, `DELETE FROM attendance_session WHERE id IN (${advSessions})`, [date]);
   execute(db, `DELETE FROM submission_item WHERE submission_id IN (${submissions})`, [date]);
   execute(db, `DELETE FROM submission_evidence WHERE submission_id IN (${submissions})`, [date]);
   execute(db, `DELETE FROM attendance_submission WHERE ${late}`, [date]);

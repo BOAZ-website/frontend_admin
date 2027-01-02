@@ -185,3 +185,26 @@ test('날짜가 있는 시나리오에는 그 날짜 뒤의 스터디 회차, �
     mock.timers.reset();
   }
 });
+
+test('날짜가 있는 시나리오에는 그 날짜 뒤에 제출한 ADV 주차의 출결과 정정 이력이 없다', async () => {
+  const idsSql = (table: string) =>
+    `SELECT r.id FROM ${table} r JOIN attendance_session a ON a.id = r.session_id
+       LEFT JOIN attendance_submission s ON s.group_id = a.group_id AND s.week_id = a.week_id AND s.round_no IS NULL
+      WHERE a.activity_type = 'ADV' AND (s.id IS NULL OR date(s.submitted_at, '+9 hours') <= ?) ORDER BY r.id`;
+  for (const scenario of DEV_SCENARIOS.filter((item) => item.date)) {
+    const date = scenario.date ?? '';
+    const seed = await devDb();
+    const db = await applied(scenario.id);
+    for (const table of ['attendance_record', 'attendance_record_history'])
+      assert.deepEqual(
+        queryAll(
+          db,
+          `SELECT id FROM ${table} WHERE session_id IN
+             (SELECT id FROM attendance_session WHERE activity_type = 'ADV') ORDER BY id`,
+        ),
+        queryAll(seed, idsSql(table), [date]),
+        `${scenario.id}: ${table}`,
+      );
+    mock.timers.reset();
+  }
+});

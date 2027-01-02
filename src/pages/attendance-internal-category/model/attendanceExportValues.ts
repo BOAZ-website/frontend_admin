@@ -32,7 +32,8 @@ export interface AttendanceExportRow {
   unexcusedAbsenceCount?: number;
   lateEarlyLeaveCount?: number;
   remoteCount?: number;
-  isConcurrent?: boolean;
+  /** 병행 여부를 읽지 못했으면 null이다. */
+  isConcurrent?: boolean | null;
 }
 
 export const termValue = (row: AttendanceExportRow | undefined): CsvCell => `${row?.term ?? 28}기`;
@@ -60,8 +61,12 @@ export const countValue = (
     'absenceCount' | 'unexcusedAbsenceCount' | 'lateEarlyLeaveCount' | 'remoteCount' | 'totalScore',
 ): CsvCell => scoreCell(row?.[key]);
 
+/** 병행 여부 글자. 읽지 못했으면 `-`. */
+export const concurrentLabel = (isConcurrent: boolean | null | undefined): string =>
+  isConcurrent === null ? BLANK_CELL.plain : isConcurrent ? '병행' : '비병행';
+
 export const concurrentValue = (row: AttendanceExportRow | undefined): CsvCell =>
-  row?.isConcurrent ? '병행' : '비병행';
+  row?.isConcurrent === null ? BLANK_CELL : concurrentLabel(row?.isConcurrent);
 
 export const studyTypeValue = (row: AttendanceExportRow): CsvCell => row.studyTypeLabel ?? '';
 

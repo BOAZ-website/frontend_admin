@@ -27,9 +27,14 @@ const emptyTablesOf = (db: Database) =>
   [...rowsOf(db)].flatMap(([table, rows]) => (rows === 0 ? [table] : [])).sort();
 
 /** 화면에서 저장할 때만 채워져 시드에는 없는 표. */
-const FILLED_AT_RUNTIME = ['attendance_record_history', 'score_snapshot'];
-/** 스터디 제출은 개발용 시드에만 있다. */
-const DEV_ONLY = ['attendance_submission', 'submission_evidence', 'submission_item'];
+const FILLED_AT_RUNTIME = ['score_snapshot'];
+/** 제출과 정정 이력은 개발용 시드에만 있다. */
+const DEV_ONLY = [
+  'attendance_record_history',
+  'attendance_submission',
+  'submission_evidence',
+  'submission_item',
+];
 
 /** 있으면 안 되는 행. 뒤 파일이 앞 파일의 행을 읽어 만드는 값이라, 순서가 틀리면 여기에 걸린다. */
 const BROKEN_ROWS = {

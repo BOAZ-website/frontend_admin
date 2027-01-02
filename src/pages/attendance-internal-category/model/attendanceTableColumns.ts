@@ -140,13 +140,16 @@ export function matrixColumns({
 
 export type WeekRosterColumnKind = 'index' | 'name' | 'term' | 'track' | 'status' | 'reason';
 
-/** BASE·ADV 팀 표(주차 하나). */
+/** BASE·ADV 팀 표와 ADV 부문별 출석 현황 표(주차 하나). */
 export function weekRosterColumns({
   isAdv,
+  isAdvTrackView = false,
   statusButtonCount,
   week,
 }: {
   isAdv: boolean;
+  /** ADV 부문별 출석 현황 표인지. 정정 사유 열이 없다. */
+  isAdvTrackView?: boolean;
   /** 출결 칸에 놓이는 상태 버튼 수. 글자만 보이면 0이다. */
   statusButtonCount: number;
   /** 고른 주차. 있으면 출결 열의 머리글이 주차 이름과 진행일이 된다. */
@@ -165,8 +168,9 @@ export function weekRosterColumns({
       width: defaultStatusColWidth(isAdv, statusButtonCount),
       minWidth: minStatusColWidth(statusButtonCount),
     },
-    // ADV는 아직 정정 사유를 받지 않는다.
-    ...(isAdv ? [] : [{ kind: 'reason' as const, id: 'reason', label: '정정 사유', width: 160 }]),
+    ...(isAdvTrackView
+      ? []
+      : [{ kind: 'reason' as const, id: 'reason', label: '정정 사유', width: 160 }]),
   ];
 }
 

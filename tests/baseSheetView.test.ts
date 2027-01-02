@@ -10,7 +10,6 @@ import type {
 } from '../src/entities/attendance/api/baseAttendanceApi';
 import {
   baseCellRequest,
-  baseSaveFailure,
   baseSheetAttendees,
   baseSheetDates,
   baseSheetWeeks,
@@ -18,6 +17,7 @@ import {
   canEditBaseCell,
   defaultBasePeriod,
 } from '../src/pages/attendance-internal-category/model/baseSheetView';
+import { saveFailureOf } from '../src/pages/attendance-internal-category/model/sheetRecords';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase } from '../src/shared/db/createDatabase';
@@ -141,7 +141,7 @@ test('고른 상태 7가지가 모두 저장되고 같은 상태로 다시 읽�
   statuses.forEach((status, index) => {
     const weekNo = index + 2;
     const results = save(baseCellRequest(read(), UNRECORDED, weekNo, status));
-    assert.equal(baseSaveFailure(results), null);
+    assert.equal(saveFailureOf(results), null);
     assert.equal(statusIn(read(), UNRECORDED, weekNo), status);
   });
 });
@@ -150,14 +150,11 @@ test('기존 기록은 사유와 함께 고치고, 미정을 고르면 기록을
   const { read, save } = await setup();
   const reason = '증빙 확인 완료';
   const withoutReason = save(baseCellRequest(read(), RECORDED, 1, 'late'));
-  assert.equal(baseSaveFailure(withoutReason)?.code, 'INVALID_INPUT_VALUE');
+  assert.equal(saveFailureOf(withoutReason)?.code, 'INVALID_INPUT_VALUE');
 
-  assert.equal(baseSaveFailure(save(baseCellRequest(read(), RECORDED, 1, 'late', reason))), null);
+  assert.equal(saveFailureOf(save(baseCellRequest(read(), RECORDED, 1, 'late', reason))), null);
   assert.equal(statusIn(read(), RECORDED, 1), 'late');
-  assert.equal(
-    baseSaveFailure(save(baseCellRequest(read(), RECORDED, 1, 'unmarked', reason))),
-    null,
-  );
+  assert.equal(saveFailureOf(save(baseCellRequest(read(), RECORDED, 1, 'unmarked', reason))), null);
   assert.equal(statusIn(read(), RECORDED, 1), 'unmarked');
 });
 
@@ -165,7 +162,7 @@ test('옛 출석부로 저장하면 충돌로 알린다', async () => {
   const { read, save } = await setup();
   const stale = read();
   save(baseCellRequest(stale, UNRECORDED, 2, 'present'));
-  const failure = baseSaveFailure(save(baseCellRequest(stale, UNRECORDED, 2, 'late', '증빙 확인')));
+  const failure = saveFailureOf(save(baseCellRequest(stale, UNRECORDED, 2, 'late', '증빙 확인')));
   assert.equal(failure?.code, 'OPTIMISTIC_LOCK_CONFLICT');
 });
 

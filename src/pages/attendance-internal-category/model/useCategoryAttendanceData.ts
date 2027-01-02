@@ -1,9 +1,10 @@
 /**
  * BASE·ADV·스터디 출결 관리 화면 데이터. 화면을 열 때 API로 읽는다.
- *   · 이 구분의 팀(모든 반기) + 팀원 + 주차별 출결 기록(BASE는 화면이 출석부를 따로 읽는다. useBaseSheet)
+ *   · 이 구분의 팀(모든 반기). 명단과 출결은 화면이 출석부에서 따로 읽는다(useBaseSheet, useAdvSheet, useStudySheet)
+ *   · ADV 부문별 출석 현황의 팀원과 출결. 부문 입력 API(ATT-85·86)가 생기기 전까지 옛 경로로 읽고 저장한다
  *   · 병행 판정용 다른 구분의 팀과 팀원
  *   · 회원 목록, 반기별 주차(진행 상태·날짜)
- * 저장(출결 변경·팀원 관리·팀 생성·제출)은 API로 한 뒤 다시 읽는다. 출결 칸 변경은 화면에 먼저 반영하고 저장한다.
+ * 저장(부문별 출결 변경·팀원 관리·팀 생성)은 API로 한 뒤 다시 읽는다. 출결 칸 변경은 화면에 먼저 반영하고 저장한다.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -68,7 +69,7 @@ type OwnTeam = StudyTeamInfo & { version: number };
 
 interface Source {
   own: OwnTeam[];
-  /** ADV 팀의 팀원과 주차별 출결. 스터디와 BASE는 비어 있다(화면이 출결표를 따로 읽는다). */
+  /** ADV 부문별 출석 현황의 팀원과 주차별 출결(옛 경로). 스터디와 BASE는 비어 있다. */
   advAttendance: TeamAttendanceDto[];
   users: UserProfile[];
   weekDates: Record<number, Record<number, string>>;
@@ -90,7 +91,7 @@ interface CategoryAttendanceData {
   /** 기수(ADV는 ADV 기수) → 반기(지금 주차·기간 포함) */
   semesterByCohort: Record<number, SemesterDto>;
   changeAttendance: (change: AttendanceChange) => void;
-  reloadAfterSubmit: () => void;
+  reload: () => void;
   /** 읽기에 실패했을 때 이 화면의 데이터만 다시 읽는다(다른 화면 데이터는 건드리지 않음). */
   retry: () => void;
   /** 팀 삭제. 성공하면 true, 실패하면 사유를 알리고 false. */
@@ -99,7 +100,7 @@ interface CategoryAttendanceData {
     teamId: string,
     changes: TeamInfoChanges,
     add: readonly number[],
-    remove: readonly string[],
+    remove: readonly number[],
   ) => Promise<boolean>;
   /** 스터디 생성(ATT-26). */
   createStudyTeam: (input: CreateStudyGroupInput) => Promise<CreateTeamResult>;
@@ -257,7 +258,7 @@ export function useCategoryAttendanceData(
 
   const changeAttendance = useCallback(
     (change: AttendanceChange) => {
-      // 스터디(ATT-50)와 BASE(ATT-38) 칸은 화면이 따로 저장한다. 여기로 오면 화면이 잘못 부른 것이다.
+      // 스터디(ATT-50), BASE(ATT-38), ADV 팀(ATT-42) 칸은 화면이 따로 저장한다. 여기로 오면 화면이 잘못 부른 것이다.
       if (group !== 'ADV') {
         console.error('스터디·BASE 출결은 이 함수로 저장하지 않습니다.');
         return;
@@ -287,7 +288,7 @@ export function useCategoryAttendanceData(
     weeksByCohort: source.weeksByCohort,
     semesterByCohort: source.semesterByCohort,
     changeAttendance,
-    reloadAfterSubmit: reload,
+    reload,
     retry,
     removeTeam: async (teamId) => {
       const team = source.own.find((item) => item.id === teamId);
@@ -340,10 +341,9 @@ export function useCategoryAttendanceData(
           ({ version } = await assignGroupLeader(teamId, leader.enrollment_id, version));
           savedChange = true;
         }
-        for (const membershipId of remove) {
-          const removed = members.find((item) => String(item.membership_id) === membershipId);
-          if (!removed) continue;
-          ({ version } = await removeGroupMember(teamId, removed.enrollment_id, version));
+        for (const enrollmentId of remove) {
+          if (!members.some((item) => item.enrollment_id === enrollmentId)) continue;
+          ({ version } = await removeGroupMember(teamId, enrollmentId, version));
           savedChange = true;
         }
         return true;

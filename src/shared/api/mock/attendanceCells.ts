@@ -70,6 +70,17 @@ export function recordsOf<S extends string>(
   return new Map(rows.map((row) => [row.enrollment_id, row]));
 }
 
+/** 출석부 하나에서 칸마다 가장 최근 변경 이력의 사유. 등록 id → 사유. 지운 칸도 마지막 사유를 준다. */
+export function lastReasonsOf(db: Database, sessionId: number): Map<number, string | null> {
+  const rows = queryAll<{ enrollment_id: number; reason: string | null }>(
+    db,
+    `SELECT enrollment_id, reason FROM attendance_record_history
+      WHERE id IN (SELECT MAX(id) FROM attendance_record_history WHERE session_id = ? GROUP BY enrollment_id)`,
+    [sessionId],
+  );
+  return new Map(rows.map((row) => [row.enrollment_id, row.reason]));
+}
+
 export const toRecord = <S extends string>(
   record: StoredRecord<S> | undefined,
 ): CellRecord<S> | null =>

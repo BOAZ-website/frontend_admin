@@ -4,6 +4,9 @@ import test from 'node:test';
 
 import initSqlJs from 'sql.js';
 
+import type { AdvWeekSheet } from '../src/entities/attendance/api/advAttendanceApi';
+import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
+import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
 import { DEV_CASES, devCasesOf, devCaseStorage, devCaseTitle } from '../src/shared/db/devCases';
 import { devScenarioOf } from '../src/shared/db/devScenarios';
@@ -80,20 +83,19 @@ test('시나리오 날짜에서 보이는 경우만 나온다', () => {
     devCasesOf(devScenarioOf(id), today).map(devCaseTitle);
   const correction = '26-2, 스터디: 정정 제출 승인 대기';
   const running = '26-2, 스터디: 13회차 진행 중';
-  const notSubmitted = '26-2, ADV: 팀장 제출 전';
+  const pendingAdv = '26-2, ADV: 승인 대기';
   assert.ok(titlesOf('today', '2026-12-31').includes(running));
   assert.ok(!titlesOf('today', '2026-12-31').includes(correction));
   assert.ok(titlesOf('study-correction', '2026-12-31').includes(correction));
   assert.ok(!titlesOf('26-2-vacation-study-end', '2026-08-23').includes(running));
-  assert.ok(titlesOf('today', '2026-12-31').includes(notSubmitted));
   // 26-2가 끝난 뒤에는 진행 중, 승인 대기, 제출 여부 표시처럼 진행 반기에서만 보이는 경우가 없다.
   const ended = titlesOf('27-1-start', '2027-01-04');
   for (const title of [
-    notSubmitted,
+    pendingAdv,
     running,
     '26-2, 스터디: 모두 승인 전',
     '26-2, 스터디: 지각 제출 승인 대기',
-    '26-2, ADV: 팀장 제출 완료',
+    '26-2, ADV: 지각 제출 승인 대기',
   ]) {
     assert.ok(titlesOf('today', '2026-12-31').includes(title), title);
     assert.ok(!ended.includes(title), title);
@@ -114,6 +116,53 @@ test('ADV 바로가기는 그 팀의 ADV 기수를 저장값으로 쓴다', asyn
     const saved = devCaseStorage(item).find(([key]) => key === 'boaz_ADV_cohort');
     assert.equal(saved?.[1], String(team.adv_term), devCaseTitle(item));
   }
+});
+
+test('ADV 주차 바로가기가 가리키는 팀과 주차는 글자에 적은 상태다', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-02T12:00:00+09:00') });
+  const db = await devDb();
+  const router = createRouter(MOCK_ROUTES);
+  router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
+  const stateOf = (item: (typeof DEV_CASES)[number]) => {
+    const [week] = queryAll<{ id: number; end_date: string }>(
+      db,
+      'SELECT id, end_date FROM season_week WHERE activity_season_id = ? AND week_no = ?',
+      [item.seasonId, item.week ?? 0],
+    );
+    const { data: sheet } = router.dispatch(
+      db,
+      'GET',
+      `/api/v1/admin/attendance/adv/sheet?week_id=${week?.id}`,
+      undefined,
+    ) as { data: AdvWeekSheet };
+    const team = sheet.teams.find((row) => String(row.group_id) === item.targetId);
+    assert.ok(team && week, devCaseTitle(item));
+    const { status, submitted_at } = team.submission;
+    if (sheet.week.is_void) return '휴강';
+    if (status === 'PENDING')
+      return submitted_at!.slice(0, 10) > week.end_date ? '지각 제출 승인 대기' : '승인 대기';
+    if (team.members.every((member) => member.is_missing_submission)) return '미제출';
+    if (team.summary.recorded_count === 0) return '기록 없음';
+    if (status === null) return '직접 입력';
+    return team.members.some((member) => member.reason) ? '정정' : '승인 완료';
+  };
+  const expected: Record<string, string> = {
+    '26-2, ADV: 제출하지 않고 끝난 주차': '미제출',
+    '26-2, ADV: 승인 대기': '승인 대기',
+    '26-2, ADV: 지각 제출 승인 대기': '지각 제출 승인 대기',
+    '26-2, ADV: 팀장 제출 승인 완료': '승인 완료',
+    '26-2, ADV: 승인 뒤 정정한 출결': '정정',
+    '26-2, ADV: 사진 없이 직접 입력': '직접 입력',
+    '26-2, ADV: 직접 입력 주차에 기록 없음': '기록 없음',
+    '26-2, ADV: 휴강 주차': '휴강',
+    '26-1, ADV: 제출하지 않고 끝난 주차': '미제출',
+    '25-2, ADV: 사진 없이 직접 입력': '직접 입력',
+  };
+  const items = DEV_CASES.filter((item) => item.page === 'att-adv' && item.week);
+  assert.deepEqual(
+    Object.fromEntries(items.map((item) => [devCaseTitle(item), stateOf(item)])),
+    expected,
+  );
 });
 
 test('행사 바로가기는 반기를 고르라고 안내한다', () => {

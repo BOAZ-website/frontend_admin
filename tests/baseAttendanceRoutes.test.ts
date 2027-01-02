@@ -130,6 +130,10 @@ test('ATT-37, ATT-38 권한 검사', async () => {
   rejects(() => save(101, [newCell(UNRECORDED)]), 403, 'ACCESS_DENIED');
 });
 
+/** 시드의 ADV 정정 이력을 뺀 BASE 이력. */
+const BASE_HISTORY =
+  "session_id IN (SELECT id FROM attendance_session WHERE activity_type = 'BASE')";
+
 test('ATT-38 최초 입력', async () => {
   const { db, save, recordOf } = await setup();
   const { session, summary, results } = save(109, [
@@ -143,7 +147,7 @@ test('ATT-38 최초 입력', async () => {
   assert.deepEqual(
     queryAll(
       db,
-      'SELECT action, before_json, reason, actor_admin_id FROM attendance_record_history',
+      `SELECT action, before_json, reason, actor_admin_id FROM attendance_record_history WHERE ${BASE_HISTORY}`,
     ),
     [{ action: 'CREATE', before_json: null, reason: null, actor_admin_id: 1 }],
   );
@@ -175,7 +179,10 @@ test('ATT-38 정정과 삭제의 사유 검사', async () => {
   assert.deepEqual(edit(null, 1, '잘못 입력한 기록').result, 'DELETED');
   assert.equal(recordOf(101, RECORDED), null);
   assert.deepEqual(
-    queryAll(db, 'SELECT action, reason FROM attendance_record_history ORDER BY id'),
+    queryAll(
+      db,
+      `SELECT action, reason FROM attendance_record_history WHERE ${BASE_HISTORY} ORDER BY id`,
+    ),
     [
       { action: 'UPDATE', reason: '지각으로 정정' },
       { action: 'DELETE', reason: '잘못 입력한 기록' },
@@ -679,7 +686,7 @@ test('시드의 BASE 기록이 공통 주차 순서로 빠짐없이 점수에 �
   });
   assert.deepEqual(
     [25, 26, 27].map((seasonId) => semesterRecordCounts(db, seasonId).attendance),
-    [523, 1075, 1406],
+    [523, 1075, 2254],
   );
 
   // 반기 점수: 회원 id → 세션 점수. 본래 부문과 병행 부문을 함께 센다. 0점은 뺀다.

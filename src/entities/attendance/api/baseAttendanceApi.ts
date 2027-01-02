@@ -60,7 +60,10 @@ export interface BaseSheetRow {
   cells: {
     week_id: number;
     record: BaseRecord | null;
-    /** 가장 최근 정정 사유. 백엔드 응답에 추가를 요청할 값이고, 없으면 화면에 `-`로 보인다. */
+    /**
+     * 가장 최근 정정 사유.
+     * shortcut: 백엔드 응답에 없어 임시 API만 준다. 백엔드 응답에 추가되면 지운다. 그전에 실서버를 연결하면 정정한 칸도 '정정 이력 없음'으로 보인다.
+     */
     reason?: string | null;
   }[];
 }

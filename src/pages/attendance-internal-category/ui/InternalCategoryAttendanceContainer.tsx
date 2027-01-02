@@ -23,6 +23,7 @@ type ContainerProps = Pick<
   | 'tracks'
   | 'canWriteGroups'
   | 'canWriteStudy'
+  | 'canWriteAdv'
 > & {
   /** 반기 목록(반기 API). 주차 날짜와 생성 요청의 반기 표기를 찾는 데 쓴다. */
   semesters: readonly SemesterDto[];
@@ -30,7 +31,7 @@ type ContainerProps = Pick<
 
 /**
  * BASE·ADV·스터디 출결 관리 탭. 탭을 열면 팀·팀원·출결을 API로 읽어 표를 그리고,
- * 출결 변경·팀원 관리·팀 생성·제출도 API로 처리한다.
+ * 출결 변경·팀원 관리·팀 생성도 API로 처리한다.
  */
 export function InternalCategoryAttendanceContainer({ semesters, ...pageProps }: ContainerProps) {
   const data = useCategoryAttendanceData(pageProps.category, semesters);
@@ -65,11 +66,10 @@ export function InternalCategoryAttendanceContainer({ semesters, ...pageProps }:
       weeksByCohort={data.weeksByCohort}
       semesterByCohort={data.semesterByCohort}
       onStudyAttendanceChange={data.changeAttendance}
-      onSubmitWeek={data.reloadAfterSubmit}
       onDeleteTeam={data.removeTeam}
       onSaveAdvSettings={data.saveAdvSettings}
       onCreateStudy={data.createStudyTeam}
-      onGroupChanged={data.reloadAfterSubmit}
+      onGroupChanged={data.reload}
       onCreateAdvTeam={data.createAdv}
     />
   );
