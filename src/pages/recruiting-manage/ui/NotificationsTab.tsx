@@ -111,7 +111,7 @@ export function NotificationsTab({ onToast }: NotificationsTabProps) {
           </h2>
           {/* 출결 관리 화면의 제목 옆 CSV 버튼과 같은 자리·모양. */}
           {/* CSV는 필터·검색과 무관하게 전체 명단을 내보낸다. */}
-          <Tooltip label={csvLabel} align="start" closesOnLeave>
+          <Tooltip label={csvLabel} align="start">
             <button
               type="button"
               aria-label={csvLabel}

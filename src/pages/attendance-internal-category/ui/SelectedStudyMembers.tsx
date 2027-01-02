@@ -79,7 +79,7 @@ export function SelectedStudyMembers({
                     <Star size={13} className="fill-amber-400" />
                   </span>
                 ) : (
-                  <Tooltip label={`${leaderLabel} ${leaderAction}`} align="start" closesOnLeave>
+                  <Tooltip label={`${leaderLabel} ${leaderAction}`} align="start">
                     <button
                       type="button"
                       aria-pressed={isLeader}
