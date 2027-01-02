@@ -26,6 +26,8 @@ interface AttendanceTableHeadProps {
   isTall: boolean;
   /** 주차·회차 번호 → 날짜. */
   weekDates: Readonly<Record<number, string>>;
+  /** 휴강 주차 번호. 날짜 자리에 '휴강'을 쓴다. */
+  voidWeekNums: ReadonlySet<number>;
 }
 
 /** 출결 관리 표의 머리 줄. 열 목록을 그대로 그리고 열마다 너비 손잡이를 단다. */
@@ -34,6 +36,7 @@ export function AttendanceTableHead({
   resize,
   isTall,
   weekDates,
+  voidWeekNums,
 }: AttendanceTableHeadProps) {
   return (
     <thead className="bg-slate-100 select-none">
@@ -58,7 +61,9 @@ export function AttendanceTableHead({
               {headingWeekNum !== undefined ? (
                 <WeekHeading
                   label={column.label}
-                  date={weekDates[headingWeekNum]?.trim()}
+                  date={
+                    voidWeekNums.has(headingWeekNum) ? '휴강' : weekDates[headingWeekNum]?.trim()
+                  }
                   isSpacious={isTall}
                 />
               ) : column.note ? (

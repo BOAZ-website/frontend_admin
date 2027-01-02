@@ -816,6 +816,10 @@ export function InternalCategoryAttendancePage({
       !roundColumns.some((column) => column.weekNum === storedWeek))
       ? 0
       : storedWeek;
+  const voidWeekNums = useMemo(
+    () => new Set(roundColumns.filter((week) => week.isVoid).map((week) => week.weekNum)),
+    [roundColumns],
+  );
   const isVoidWeek = roundColumns.some((week) => week.weekNum === selectedWeek && week.isVoid);
   // 병행 여부와 세션 출석 점수는 총점수 집계에서만 보인다. ADV 팀의 전체 주차는 주차별 출석 상태와 횟수 열까지만 보인다(BASE는 집계 카드가 없어 전체 주차에 둔다).
   const showsMatrixSummary = selectedWeek === 0 && (category !== 'ADV' || isAdvTotalView);
@@ -3910,6 +3914,7 @@ export function InternalCategoryAttendancePage({
                       resize={tableResize}
                       isTall={category === 'STUDY' || showsMatrixSummary}
                       weekDates={savedWeekDateMapping}
+                      voidWeekNums={voidWeekNums}
                     />
                     {category === 'STUDY' ? (
                       <tbody className="divide-y divide-slate-200 font-mono">
