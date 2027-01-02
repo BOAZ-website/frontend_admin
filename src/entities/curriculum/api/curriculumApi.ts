@@ -4,6 +4,7 @@
  */
 import { api, withQuery } from '@/shared/api/client';
 import { responseData } from '@/shared/api/responseData';
+import type { components } from '@/shared/api/schema';
 
 import type { Curriculum, CurriculumStep, CurriculumTrack } from '../model/types';
 
@@ -26,8 +27,13 @@ export async function saveCurriculumSteps(
   steps: CurriculumStep[],
 ): Promise<Curriculum> {
   const response = current
-    ? await api.put(`${ADMIN_BASE}/${current.id}`, { curriculum_steps: steps })
-    : await api.post(ADMIN_BASE, { track, curriculum_steps: steps });
+    ? await api.put(`${ADMIN_BASE}/${current.id}`, {
+        curriculum_steps: steps,
+      } satisfies components['schemas']['CurriculumUpdateRequest'])
+    : await api.post(ADMIN_BASE, {
+        track,
+        curriculum_steps: steps,
+      } satisfies components['schemas']['CurriculumCreateRequest']);
   return responseData(response, 'write');
 }
 
