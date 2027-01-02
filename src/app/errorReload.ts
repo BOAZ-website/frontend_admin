@@ -14,13 +14,14 @@ export const ERROR_RELOAD_LIMIT = 2;
 /**
  * 새로고침해도 지우지 않는 저장값. 로그인 기록(sessionRestore의 LOGIN_RECORD_KEY, 지우면 다시 로그인해야 한다),
  * 아직 옮기지 않은 배포 전 로그인 기록(boaz_is_logged_in·boaz_username, 시작할 때 옮긴 뒤 지운다)과
- * 제거된 사전 알림 UI가 과거에 저장한 문구(기존 사용자 값을 임의 삭제하지 않음)이다.
+ * 제거된 사전 알림 UI가 과거에 저장한 문구(기존 사용자 값을 임의 삭제하지 않음), 임시 API의 갱신 쿠키 흉내(session.ts, 쿠키처럼 남아야 한다)이다.
  */
 const KEPT_STORAGE_KEYS: ReadonlySet<string> = new Set([
   'boaz_login',
   'boaz_is_logged_in',
   'boaz_username',
   'boaz_custom_notify_template',
+  'boaz_mock_admin_refresh_token',
 ]);
 
 /** 지울 저장값: boaz_로 시작하고 KEPT_STORAGE_KEYS에 없는 키. */

@@ -38,7 +38,6 @@ import {
   NEXT_PRESIDENT_TEAM,
   PRESIDENT_TEAM,
 } from '@/entities/admin-account/model/teams';
-import type { AuthSession } from '@/entities/auth/model/types';
 import {
   ADMIN_TEAM_NAMES,
   type AdminAccount,
@@ -52,7 +51,7 @@ import { isFullAccessAccount } from '../fullAccessAccount';
 import { notFound } from '../queries';
 import { ApiError, type MockRoute } from '../router';
 import { currentSession, setSession } from '../session';
-import { requireUnusedLoginUsername, restoreByUsername } from './authRoutes';
+import { requireUnusedLoginUsername } from './authRoutes';
 import {
   type Body,
   optionalBoolean,
@@ -344,12 +343,11 @@ const mockSessionSwitchRoute: MockRoute = {
   method: 'PUT',
   pattern: '/api/v1/mock/admin-session',
   summary:
-    '[임시 API 전용·개발 모드] 세션을 바꾼다. { username }이면 그 계정(운영진·HOST)으로 세션을 되살려 AuthSession을, { accountId }면 그 운영진 계정으로 바꿔 계정 정보를 돌려준다. 새로고침 뒤 세션 복원과 테스트에서 쓴다',
-  handler: ({ db, body }): AuthSession | AdminAccount => {
+    '[임시 API 전용·개발 모드] { accountId } 계정으로 세션을 바꾸고 계정 정보를 돌려준다. 테스트에서 쓴다',
+  handler: ({ db, body }): AdminAccount => {
     const data = readBody(body);
-    if (typeof data.username === 'string') return restoreByUsername(db, data.username.trim());
     if (typeof data.accountId !== 'number') {
-      throw badRequest('INVALID_INPUT_VALUE', 'username 또는 accountId(정수) 값이 필요합니다.');
+      throw badRequest('INVALID_INPUT_VALUE', 'accountId(정수) 값이 필요합니다.');
     }
     const row = findAdminRow(db, data.accountId);
     if (!row) throw notFound('운영진 계정을 찾을 수 없습니다.');

@@ -8,6 +8,7 @@ import { AUDIT_CATEGORIES } from '../src/entities/audit-log/model/types';
 import { serverSession } from '../src/entities/auth/model/serverSession';
 import { ApiError } from '../src/shared/api/apiError';
 import { recordWrite } from '../src/shared/api/mock/audit';
+import { findAdminLogin, toAdminSession } from '../src/entities/auth/api/authRepository';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
@@ -75,10 +76,12 @@ async function setup() {
   const router = createRouter([...MOCK_ROUTES, ECHO_ROUTE], { aroundWrite: recordWrite });
   const call = <T>(method: Method, path: string, body?: unknown) =>
     router.dispatch(db, method, path, body) as T;
-  // 로그인한 뒤 세션 전환 응답(새로고침 복구와 같은 값)으로 세션을 읽는다.
+  // 로그인한 뒤 화면 세션에 담기는 값을 임시 DB에서 읽는다.
+  const sessionOf = (username: string): AuthSession =>
+    toAdminSession(db, findAdminLogin(db, username)!);
   const login = (username: string, password: string) => {
     call('POST', '/api/v1/auth/admin/login', { username, password });
-    return call<AuthSession>('PUT', '/api/v1/mock/admin-session', { username });
+    return sessionOf(username);
   };
   const logCount = () => queryAll<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM audit_log')[0].n;
   const latestRow = () =>
@@ -90,7 +93,7 @@ async function setup() {
   const write = (major: string) => call('PATCH', '/api/v1/test/echo', { major });
   // 임시 API는 세션이 없으면 요청자가 없다(운영진 계정 API는 401). 시험은 1번 계정으로 로그인한 채 시작한다.
   call('PUT', '/api/v1/mock/admin-session', { accountId: 1 });
-  return { db, call, login, logCount, latestRow, write };
+  return { db, call, login, sessionOf, logCount, latestRow, write };
 }
 
 function expectApiError(work: () => unknown, status: number, code?: string) {
@@ -166,7 +169,7 @@ test('로그인: HOST 계정이 맞으면 HOST 세션과 담당 ADV 팀(현재 �
 });
 
 test('담당 그룹 목록(ATT-67)은 맡은 그룹과 순서까지 같고, 세션의 ADV 팀은 그 첫 ADV 팀이다', async () => {
-  const { db, call } = await setup();
+  const { db, call, sessionOf } = await setup();
   // ADV를 둘 맡긴다. id는 뒤지만 팀 이름이 앞인 팀이 먼저여야 한다.
   setGroupLeader(db, 102, HOST_ADV.userId);
   execute(db, "UPDATE activity_group SET name = '!' WHERE id = 102");
@@ -176,7 +179,9 @@ test('담당 그룹 목록(ATT-67)은 맡은 그룹과 순서까지 같고, 세�
   );
   assert.ok(hosts.length > 0);
   for (const { id, username } of hosts) {
-    const session = call<AuthSession>('PUT', '/api/v1/mock/admin-session', { username });
+    // 담당 그룹 목록은 요청자 본인 것이라 그 계정으로 전환한다.
+    call('PUT', '/api/v1/mock/admin-session', { accountId: id });
+    const session = sessionOf(username);
     const { data } = call<LeaderGroups>('GET', LEADER_GROUPS);
     assert.deepEqual(
       data.map((group) => String(group.group_id)),
@@ -325,7 +330,7 @@ test('세션: HOST 세션은 /admin/accounts/me로 본인 계정을 보고, 운�
   expectApiError(() => call('GET', '/api/v1/admin/accounts'), 403);
 });
 
-test('로그아웃하면 세션이 지워져 요청자가 없고(운영진 API 401), admin-session {username}으로 세션을 되살린다', async () => {
+test('로그아웃하면 세션이 지워져 요청자가 없고(운영진 API 401), 다시 로그인하면 요청자가 생긴다', async () => {
   const { call, login, latestRow, write } = await setup();
   login(PLANNER.username, PLANNER.password);
   call('POST', '/api/v1/auth/admin/logout');
@@ -336,7 +341,7 @@ test('로그아웃하면 세션이 지워져 요청자가 없고(운영진 API 4
   assert.equal(latestRow().actor_admin_id, null);
   assert.equal(latestRow().actor_role, null);
 
-  call('PUT', '/api/v1/mock/admin-session', { username: PLANNER.username });
+  login(PLANNER.username, PLANNER.password);
   write('경영학과');
   assert.equal(latestRow().actor_admin_id, PLANNER.id);
   assert.equal(latestRow().actor_user_id, PLANNER.userId);
