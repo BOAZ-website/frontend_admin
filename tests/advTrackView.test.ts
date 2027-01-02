@@ -28,7 +28,7 @@ test('reads a track only from a track view id', () => {
   );
 });
 
-test('corrects only closed weeks up to week 3 from a track view', () => {
+test('corrects only closed weeks before the leader entry week from a track view', () => {
   const weeks = (['CLOSED', 'CLOSED', 'OPEN', 'CLOSED'] as const).map(
     (status, index): WeekInfo => ({
       id: `w${index + 1}`,
@@ -38,10 +38,11 @@ test('corrects only closed weeks up to week 3 from a track view', () => {
       status,
     }),
   );
-  assert.deepEqual(
-    [0, 1, 2, 3, 4].filter((week) => isAdvTrackWeekCorrectable(weeks, week)),
-    [1, 2],
-  );
+  const correctable = (leaderEntryFromWeek: number | null) =>
+    [0, 1, 2, 3, 4].filter((week) => isAdvTrackWeekCorrectable(weeks, week, leaderEntryFromWeek));
+  assert.deepEqual(correctable(4), [1, 2]);
+  assert.deepEqual(correctable(2), [1]);
+  assert.deepEqual(correctable(null), [1, 2, 4]);
 });
 
 test('uses the team track for each row of a member in two teams', () => {

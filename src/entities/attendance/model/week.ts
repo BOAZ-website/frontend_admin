@@ -6,19 +6,13 @@
  */
 export type WeekStatus = 'CLOSED' | 'OPEN' | 'UPCOMING';
 
-/**
- * ADV 출결은 이 주차까지는 ADV 출결 관리 탭에서 입력·제출하고, 그다음 주차부터는 팀이 ADV 출결 입력 탭에서 작성한다.
- * 두 탭은 같은 DB를 보므로 입력 탭의 이 주차까지는 출결 관리 탭에서 입력한 값이 그대로 보인다.
- */
-export const ADV_DIRECT_SELECT_LAST_WEEK = 3;
-
 export interface WeekInfo {
   id: string;
   weekNum: number;
   period: '방학' | '학기';
   label: string;
   status: WeekStatus;
-  /** 휴강 주차. BASE 출석부에서만 채운다. */
+  /** 휴강 주차. BASE와 ADV 출석부에서만 채운다. */
   isVoid?: boolean;
 }
 

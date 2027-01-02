@@ -20,7 +20,7 @@ import { recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { ApiError, createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
-import { devSeedSql, schemaSql, seedSql } from './dbSql';
+import { clearAdvLeaderWeeks, devSeedSql, schemaSql, seedSql } from './dbSql';
 
 const BASE = '/api/v1/admin/attendance';
 const SEASON = 27;
@@ -42,10 +42,15 @@ interface ApproveResult {
   overwritten_record_count: number;
 }
 
+const seededDb = async () =>
+  createDatabase(await initSqlJs(), schemaSql, `${seedSql}\n${devSeedSql}`);
+
+/** 26-2의 팀장 입력 주차는 4주차의 승인 대기 제출 둘만 두고 비운다. */
 async function setup(t: TestContext, today = '2026-07-30') {
   mock.timers.enable({ apis: ['Date'], now: new Date(`${today}T12:00:00+09:00`) });
   t.after(() => mock.timers.reset());
-  const db = createDatabase(await initSqlJs(), schemaSql, `${seedSql}\n${devSeedSql}`);
+  const db = await seededDb();
+  clearAdvLeaderWeeks(db);
   const router = createRouter(MOCK_ROUTES, { aroundWrite: recordWrite });
   const call = <T>(method: Method, path: string, body?: unknown) =>
     (router.dispatch(db, method, path, body) as { data: T }).data;
@@ -116,8 +121,8 @@ const cell = (enrollmentId: number, status: string | null, over: object = {}) =>
 });
 
 // 옛 표를 지울 때(#372) 이 테스트도 같이 지운다.
-test('옛 ADV 시드와 새 표의 확정 출결이 같다(종료 반기는 옛 표에 있는 16주차까지)', async (t) => {
-  const { db } = await setup(t);
+test('옛 ADV 시드와 새 표의 확정 출결이 같다(옛 표에 있는 종료 반기 16주차, 26-2 3주차까지)', async () => {
+  const db = await seededDb();
   const old = queryAll(
     db,
     `SELECT r.team_id AS group_id, w.id AS week_id, m.enrollment_id,
@@ -137,8 +142,8 @@ test('옛 ADV 시드와 새 표의 확정 출결이 같다(종료 반기는 옛 
        FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
        JOIN season_week w ON w.id = s.week_id
       WHERE s.activity_type = 'ADV'
-        AND (s.activity_season_id = ? OR w.start_date <= (
-          SELECT MAX(d.date) FROM cohort_week_dates d WHERE d.cohort = s.activity_season_id))
+        AND CASE s.activity_season_id WHEN ? THEN w.week_no <= 3 ELSE w.start_date <= (
+          SELECT MAX(d.date) FROM cohort_week_dates d WHERE d.cohort = s.activity_season_id) END
       ORDER BY 1, 2, 3`,
     [SEASON],
   );
@@ -154,8 +159,8 @@ test('옛 ADV 시드와 새 표의 확정 출결이 같다(종료 반기는 옛 
   assert.deepEqual(current, old);
 });
 
-test('ADV 시드의 제출에는 사진만 있고 PDF는 없다', async (t) => {
-  const { db } = await setup(t);
+test('ADV 시드의 제출에는 사진만 있고 PDF는 없다', async () => {
+  const db = await seededDb();
   assert.deepEqual(
     queryAll(
       db,
@@ -166,8 +171,8 @@ test('ADV 시드의 제출에는 사진만 있고 PDF는 없다', async (t) => {
   );
 });
 
-test('ADV 시드의 팀장 제출에는 인정결석이 없고, 공식 기록은 운영지원팀이 고친 값이다', async (t) => {
-  const { db } = await setup(t);
+test('ADV 시드의 팀장 제출에는 인정결석이 없고, 공식 기록은 운영지원팀이 사유를 적고 고친 값이다', async () => {
+  const db = await seededDb();
   assert.deepEqual(
     queryAll(
       db,
@@ -179,12 +184,30 @@ test('ADV 시드의 팀장 제출에는 인정결석이 없고, 공식 기록은
   assert.deepEqual(
     queryAll(
       db,
-      `SELECT r.source, r.recorded_by FROM attendance_record r
-         JOIN attendance_session a ON a.id = r.session_id
+      `SELECT a.group_id, w.week_no, r.source, r.recorded_by, r.version, h.action, h.actor_admin_id,
+              h.before_json ->> 'status' AS before_status, h.reason IS NOT NULL AS has_reason
+         FROM attendance_record r
+         JOIN attendance_session a ON a.id = r.session_id JOIN season_week w ON w.id = a.week_id
          JOIN attendance_submission s ON s.group_id = a.group_id AND s.week_id = a.week_id
-        WHERE a.activity_type = 'ADV' AND r.status = 'APPROVED_ABSENCE'`,
+         LEFT JOIN attendance_record_history h ON h.record_id = r.id
+        WHERE a.activity_type = 'ADV' AND r.status = 'APPROVED_ABSENCE' ORDER BY 1, 2`,
     ),
-    [{ source: 'DIRECT', recorded_by: MASTER }],
+    [
+      [104, 9],
+      [113, 10],
+      [118, 5],
+      [120, 10],
+    ].map(([group_id, week_no]) => ({
+      group_id,
+      week_no,
+      source: 'DIRECT',
+      recorded_by: MASTER,
+      version: 1,
+      action: 'UPDATE',
+      actor_admin_id: MASTER,
+      before_status: 'EXCUSED_ABSENCE',
+      has_reason: 1,
+    })),
   );
 });
 
@@ -296,6 +319,33 @@ test('직접 입력은 칸별로 저장하고, 사유 없음과 버전 충돌은
     target_type: 'TEAM',
     target_ids: JSON.stringify([String(TEAM)]),
   });
+});
+
+test('출석부의 사유는 가장 최근 정정 사유이고, 정정한 적이 없으면 null이다', async (t) => {
+  const { login, save, teamOf } = await setup(t);
+  login(MASTER);
+  const reasons = () => teamOf(WEEK_1, TEAM).members.map((member) => member.reason);
+  assert.ok(reasons().every((reason) => reason === null));
+  const edit = (status: string | null, reason: string) => {
+    const { enrollment_id, record } = teamOf(WEEK_1, TEAM).members[0];
+    const { record_id, version } = record ?? {};
+    const saved = save({
+      week_id: WEEK_1,
+      group_id: TEAM,
+      cells: [cell(enrollment_id, status, { record_id, version, reason })],
+    });
+    assert.equal(saved.results[0].error_code, null);
+  };
+  edit('REMOTE', '비대면 참여 확인');
+  edit('LATE', '지각으로 다시 정정');
+  assert.equal(reasons()[0], '지각으로 다시 정정');
+  assert.ok(
+    reasons()
+      .slice(1)
+      .every((reason) => reason === null),
+  );
+  edit(null, '잘못 입력한 기록');
+  assert.equal(reasons()[0], '잘못 입력한 기록');
 });
 
 test('직접 입력의 오류는 정해진 순서와 코드로 거절한다', async (t) => {

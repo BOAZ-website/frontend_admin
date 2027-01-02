@@ -15,14 +15,16 @@ import { semesterRecordCounts, voidImpactOf } from '../src/shared/api/mock/semes
 import { weekRowsOf } from '../src/shared/api/mock/seasonQueries';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import { ADV_BASELINE } from './advScoreBaseline';
-import { devSeedSql, schemaSql, seedSql } from './dbSql';
+import { clearAdvLeaderWeeks, devSeedSql, schemaSql, seedSql } from './dbSql';
 
 const SEASONS = { 25: '25-2', 26: '26-1', 27: '26-2' } as const;
 type SeasonId = keyof typeof SEASONS;
 const BASE = '/api/v1/admin/attendance';
 const TEAM = 118;
-/** 시드의 ADV 기록이 모두 들어 있는 3주차가 끝난 뒤다. */
+/** 직접 입력 주차(1~3주차)가 끝난 뒤다. */
 const TODAY = '2026-07-30';
+/** 26-2의 마지막 주차가 끝난 다음 날. 시드의 기록과 미제출이 모두 보인다. */
+const SEASON_ENDED = '2026-12-14';
 
 const MARKS: Readonly<Record<string, string>> = {
   present: 'P',
@@ -79,9 +81,11 @@ function linesOf(
   );
 }
 
-async function setup(t: TestContext) {
-  t.mock.timers.enable({ apis: ['Date'], now: new Date(`${TODAY}T12:00:00+09:00`) });
+/** 기본은 26-2의 팀장 입력 주차를 비운 DB다. SEASON_ENDED면 시드를 그대로 쓴다. */
+async function setup(t: TestContext, today: string = TODAY) {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(`${today}T12:00:00+09:00`) });
   const db = createDatabase(await initSqlJs(), schemaSql, `${seedSql}\n${devSeedSql}`);
+  if (today === TODAY) clearAdvLeaderWeeks(db);
   seedArchivedSeasonScores(db);
   const router = createRouter(MOCK_ROUTES);
   router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
@@ -102,12 +106,49 @@ async function setup(t: TestContext) {
 }
 
 test('ADV 점수와 출결 현황이 기준값과 같다', async (t) => {
-  const { snapshotOf } = await setup(t);
+  const { snapshotOf } = await setup(t, SEASON_ENDED);
   for (const id of [25, 26, 27] as const) assert.deepEqual(snapshotOf(id), ADV_BASELINE[id].lines);
 });
 
+test('출결 관리 점수는 반기 점수(ATT-72)처럼 미제출을 무단결석으로 세어 세션 점수가 같다', async (t) => {
+  const { get } = await setup(t, SEASON_ENDED);
+  for (const id of [25, 26, 27] as const)
+    for (const [period, unit] of [
+      ['', 'SEASON'],
+      ['방학', 'VACATION'],
+      ['학기', 'SEMESTER'],
+    ]) {
+      const { teams } = get<AttendanceScoresResponse>(
+        `/api/v1/attendance/scores?group=ADV&semester=${SEASONS[id]}${period && `&period=${encodeURIComponent(period)}`}`,
+      );
+      const { rows } = get<{ data: SeasonScores }>(
+        `${BASE}/seasons/${id}/scores?unit=${unit}`,
+      ).data;
+      const advRows = rows.filter((row) => row.season_role === 'ADV');
+      const expected = teams.flatMap((team) =>
+        team.members.flatMap((member) => {
+          const row = advRows.find((item) => item.member_id === member.userId);
+          const session = row?.scores.find((score) => score.kind === 'SESSION');
+          return session ? [[member.userId, session.subtotal]] : [];
+        }),
+      );
+      assert.ok(expected.length > 0);
+      assert.deepEqual(
+        teams.flatMap((team) =>
+          team.members.flatMap((member) =>
+            advRows.some((item) => item.member_id === member.userId)
+              ? [[member.userId, member.totalScore]]
+              : [],
+          ),
+        ),
+        expected,
+        `${id} ${unit}`,
+      );
+    }
+});
+
 test('반기의 출결 기록 수와 휴강 영향 기록 수가 기준값과 같다', async (t) => {
-  const { db } = await setup(t);
+  const { db } = await setup(t, SEASON_ENDED);
   for (const id of [25, 26, 27] as const) {
     assert.equal(semesterRecordCounts(db, id).attendance, ADV_BASELINE[id].attendance);
     assert.deepEqual(

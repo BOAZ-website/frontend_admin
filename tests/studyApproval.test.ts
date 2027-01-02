@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { StudySubmissionDetail } from '../src/entities/attendance/api/studySubmissionReviewApi';
-import { isSameApproval } from '../src/pages/attendance-internal-category/model/studyApproval';
+import {
+  changedRecordCountOf,
+  directRecordCountOf,
+  isSameApproval,
+  needsApprovalReason,
+  type SubmissionDetail,
+} from '../src/pages/attendance-internal-category/model/studyApproval';
 
 type ExistingRecord = StudySubmissionDetail['items'][number]['existing_record'];
 
@@ -64,4 +70,30 @@ test('version이나 기존 기록의 유무, 상태, source가 바뀌면 다른 
     submissionOf([null, null]),
   ])
     assert.equal(isSameApproval(shown, latest), false);
+});
+
+test('상태가 바뀌는 기존 기록만 세고 직접 입력 기록은 따로 센다', () => {
+  const present = { status: 'PRESENT', source: 'DIRECT' } as const;
+  const submission = submissionOf([absent, { ...absent, source: 'DIRECT' }, present, null]);
+  assert.equal(changedRecordCountOf(submission), 2);
+  assert.equal(directRecordCountOf(submission), 1);
+  assert.equal(needsApprovalReason(submission), true);
+  assert.equal(needsApprovalReason(submissionOf([present, null])), false);
+});
+
+test('지각 제출 사유는 스터디만 받는다', () => {
+  const late = submissionOf([null], { is_late: true });
+  const advLate: SubmissionDetail = {
+    ...late,
+    round_no: null,
+    items: late.items.map((item) => ({
+      ...item,
+      study_row: null,
+      status: 'PRESENT',
+      existing_record: null,
+    })),
+    evidences: { photo: null, pdf: null },
+  };
+  assert.equal(needsApprovalReason(late), true);
+  assert.equal(needsApprovalReason(advLate), false);
 });

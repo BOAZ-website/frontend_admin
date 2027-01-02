@@ -13,7 +13,7 @@ import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import type { AttendanceOverview } from '../src/entities/attendance/model/attendanceOverviewDto';
 import type { SeasonScores } from '../src/entities/attendance/model/seasonScoreDto';
-import { devSeedSql, schemaSql as schema, seedSql as seed } from './dbSql';
+import { clearAdvLeaderWeeks, devSeedSql, schemaSql as schema, seedSql as seed } from './dbSql';
 
 const BASE = '/api/v1/admin/attendance';
 /** 시드의 진행 중 반기 26-2(activity_season 27)와 방학·학기 기간 id. */
@@ -994,6 +994,7 @@ test('ATT-72: 시드 ADV 팀은 반기 시작 전에 만든 팀이라 제출하�
   // 5주차까지 끝난 날.
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-08-12T12:00:00+09:00') });
   const { db, data } = await setup(`${seed}\n${devSeedSql}`);
+  clearAdvLeaderWeeks(db);
   assert.deepEqual(
     queryAll(
       db,

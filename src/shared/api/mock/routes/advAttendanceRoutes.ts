@@ -5,7 +5,7 @@
  *   GET .../leader/groups/:groupId/weeks/:weekId/submission  ATT-68 팀장 주차 조회
  *   PUT .../leader/groups/:groupId/weeks/:weekId/submission  ATT-69 팀장 주차 제출
  * 담당 그룹 목록(ATT-67)과 제출 검토(ATT-44~46)는 스터디와 경로가 같아 studyAttendanceRoutes.ts에 있다.
- * shortcut: 화면은 아직 옛 경로(teamAttendanceRoutes.ts)와 옛 표를 쓴다. 화면을 옮기면(#372) 옛 경로와 표를 지운다.
+ * shortcut: 출결 관리의 부문 전체 보기와 팀장 입력 화면은 아직 옛 경로(teamAttendanceRoutes.ts)와 옛 표를 쓴다. 두 화면을 옮기면(#372) 옛 경로와 표를 지운다.
  */
 import type { Database } from 'sql.js';
 
@@ -45,6 +45,7 @@ import {
 } from '../advAttendance';
 import {
   assertCellList,
+  lastReasonsOf,
   parseCell,
   recordsOf,
   requiredId,
@@ -128,7 +129,9 @@ function weekSheetOf(db: Database, season: SeasonRow, week: WeekRow): AdvWeekShe
 
   const toTeam = (team: SheetTeamRow): AdvSheetTeam => {
     const teamWeek = teamWeekOf(team.id, week.id);
-    const { records, submission } = teamWeek;
+    const { records, submission, sessionId } = teamWeek;
+    const reasons =
+      sessionId === null ? new Map<number, string | null>() : lastReasonsOf(db, sessionId);
     const blocked = directEditBlockedReason(season, submission);
     const members = advMembersOf(db, team.id).map((member) => {
       const { effective_status, is_missing_submission } = cellStateOf(
@@ -141,6 +144,7 @@ function weekSheetOf(db: Database, season: SeasonRow, week: WeekRow): AdvWeekShe
       return {
         ...member,
         record: toRecord(records.get(member.enrollment_id)),
+        reason: reasons.get(member.enrollment_id) ?? null,
         effective_status,
         is_missing_submission,
       };

@@ -5,6 +5,7 @@
  *   · ADV·BASE: 지각·조퇴·결석·무단결석 감점 + 무단지각 3회 환산(attendanceScore.ts)
  *   · BASE의 휴강 주차와 병행 부문의 포기일부터의 주차는 뺀다(seasonScoreRoutes.ts의 calculate와 같은 조건)
  *   · 병행 가점, 감점은 넣지 않는다. 출결 관리 탭의 총점은 출결로 생긴 점수만이다(ATT-72)
+ *   · ADV의 미제출 주차는 기록이 없는 출결 대상을 무단결석으로 센다(seasonScoreRoutes.ts의 calculate와 같다)
  *   · period(방학·학기)를 주면 그 기간의 주차만 계산한다
  *   · BASE의 weekNum은 공통 주차 번호다(ADV는 ADV 활동 주차 번호, 스터디는 옛 주차 번호)
  *   · ADV의 기간은 공통 주차의 기간(방학·학기)으로 가르고, 시작하지 않은 주차는 기록이 있을 때만 준다
@@ -89,12 +90,13 @@ function teamScores(
     (session) => (weekNum === undefined || session.week_no === weekNum) && isInPeriod(session),
   );
   const advSessions = () =>
-    loadAdvSessions(db, team).flatMap(({ activityNo, periodType, startDate, endDate, records }) =>
-      activityNo !== null &&
-      (startDate <= todayKst() || records.length > 0) &&
-      (period === undefined || periodType === PERIOD_TYPE_OF[period])
-        ? [{ weekNum: activityNo, endDate, records }]
-        : [],
+    loadAdvSessions(db, team).flatMap(
+      ({ activityNo, periodType, startDate, endDate, isMissing, records }) =>
+        activityNo !== null &&
+        (startDate <= todayKst() || records.length > 0) &&
+        (period === undefined || periodType === PERIOD_TYPE_OF[period])
+          ? [{ weekNum: activityNo, endDate, isMissing, records }]
+          : [],
     );
   const studySessions = () =>
     loadSessions(db, team)
@@ -103,7 +105,7 @@ function teamScores(
           session.weekStatus !== 'UPCOMING' &&
           (periodWeekNums === undefined || periodWeekNums.has(session.weekNum)),
       )
-      .map((session) => ({ ...session, endDate: undefined }));
+      .map((session) => ({ ...session, endDate: undefined, isMissing: false }));
   const sessions = (isBase ? [] : team.group === 'ADV' ? advSessions() : studySessions()).filter(
     (session) => weekNum === undefined || session.weekNum === weekNum,
   );
@@ -130,7 +132,7 @@ function teamScores(
         const status =
           session.records.find(
             (record) => record.memberId === member.id && record.subType === subType,
-          )?.status ?? 'unmarked';
+          )?.status ?? (session.isMissing ? 'unexcusedAbsent' : 'unmarked');
         return [{ weekNum: session.weekNum, status, points: regularWeekPoints(rule, status) }];
       });
       const weeks = isBase ? baseWeeks : groupWeeks;

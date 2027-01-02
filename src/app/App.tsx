@@ -1007,6 +1007,7 @@ export default function App() {
                   cohortLabels={advCohortLabels}
                   tracks={tracks}
                   canWriteGroups={canWriteGroups}
+                  canWriteAdv={myPermissions?.includes('ATTENDANCE_ADV_WRITE') ?? false}
                 />
               ))}
           </Activity>

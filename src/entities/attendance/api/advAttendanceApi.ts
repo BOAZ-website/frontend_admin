@@ -43,6 +43,11 @@ export interface AdvSummary {
 
 export interface AdvSheetMember extends AdvMember {
   record: AdvRecord | null;
+  /**
+   * 가장 최근 정정 사유.
+   * shortcut: 백엔드 응답에 없어 임시 API만 준다. 백엔드 응답에 추가되면 지운다. 그전에 실서버를 연결하면 정정한 칸도 '정정 이력 없음'으로 보인다.
+   */
+  reason?: string | null;
   /** 기록이 있으면 그 상태, 마감 뒤 미제출이면 UNEXCUSED_ABSENCE */
   effective_status: AdvStatus | null;
   is_missing_submission: boolean;
