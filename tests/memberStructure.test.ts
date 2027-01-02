@@ -12,7 +12,7 @@ import { createRouter } from '../src/shared/api/mock/router';
 import { setSession } from '../src/shared/api/mock/session';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
 import { devSeedSql, schemaSql, seedSql } from './dbSql';
-import { setStudyLeader } from './groupApi';
+import { setGroupLeader } from './groupApi';
 
 const ATTENDANCE = '/api/v1/admin/attendance';
 
@@ -159,6 +159,6 @@ test('출결 종합의 그룹장 가점은 현재 스터디 그룹장만 받는�
   // 47은 스터디 37의 그룹장이고 71은 맡은 그룹이 없다.
   assert.deepEqual([bonusOf(47), bonusOf(71)], [1, 0]);
 
-  setStudyLeader(db, 37, 71);
+  setGroupLeader(db, 37, 71);
   assert.deepEqual([bonusOf(47), bonusOf(71)], [0, 1]);
 });

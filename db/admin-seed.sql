@@ -60,10 +60,10 @@ UPDATE member SET club_role = 'OPERATOR'
 
 -- ─────────────────────────── HOST 계정 (mock 데이터) ───────────────────────────
 -- 스터디장·ADV 팀장의 HOST 계정. 운영진 계정과 같은 admin 표에 role = 'HOST'로 들어간다.
--- 계정은 회원에 묶이고, 맡은 그룹은 teams.leader_id로 정해진다(계정에 팀을 따로 저장하지 않는다).
---   · 고준서(host_adv_ana1): ADV 분석 1팀 + LLM Agent & RAG 스터디를 계정 하나로 맡는다.
---   · 강태양(host_adv_eng1): ADV 엔지 1팀 + 테라폼 스터디 + 쿠버네티스 스터디.
---   · 송하늘(host_b): B조 스터디 + ADV 시각화 2팀.
+-- 계정은 회원에 묶이고, 맡은 그룹은 현재 그룹장(admin_group_leader)으로 정해진다(계정에 팀을 따로 저장하지 않는다).
+--   · 고준서(host_adv_ana1): ADV LLM Agentic 워크플로우 + LLM Agent & RAG 스터디를 계정 하나로 맡는다.
+--   · 강태양(host_adv_eng1): ADV 실시간 분산 스트리밍 추천 + 테라폼 스터디 + 쿠버네티스 스터디.
+--   · 송하늘(host_b): B조 스터디 + ADV 지리 공간 맵핑 & 인포그래픽.
 --   · A조 스터디장(회원 id 15)은 운영진 계정(boaz_master)이 있어 HOST 계정을 따로 두지 않는다.
 -- 임시 비밀번호는 아이디마다 다르다.
 INSERT INTO admin (id, member_id, username, password, role, team_name, created_by, created_at, updated_at) VALUES

@@ -12,10 +12,9 @@
 import type { Database } from 'sql.js';
 
 import type { SemesterWeekDto } from '@/entities/cohort/model/dto';
-import type { TeamDto } from '@/entities/study-team/model/dto';
 
 import { groupStates } from './groupState';
-import { resolveSemester } from './queries';
+import { semesterByCohort, type TeamDto } from './queries';
 import { ApiError } from './router';
 import { actorOf, hasPermission } from './routes/adminAccountRoutes';
 
@@ -43,7 +42,8 @@ export function entryTeamFilter(db: Database): (team: TeamDto) => boolean {
     throw accessDenied('출결 입력 탭을 조회할 권한이 없습니다.');
   }
   const states = groupStates(db);
-  return (team) => team.leaderId === actor.member_id && states.get(team.id) === 'IN_PROGRESS';
+  return (team) =>
+    team.leaderId === actor.member_id && states.get(Number(team.id)) === 'IN_PROGRESS';
 }
 
 /** 팀 한 곳의 주차 출결 쓰기 판정(설계 5.3). 통과하지 못하면 403 또는 409를 던진다. */
@@ -63,7 +63,7 @@ export function checkGroupEntryWrite(db: Database, team: TeamDto, week: Semester
     throw accessDenied('담당 그룹이 아니라 출결을 입력할 수 없습니다.');
   }
   // 4. 진행 중인 그룹인가
-  if (groupStates(db).get(team.id) !== 'IN_PROGRESS') {
+  if (groupStates(db).get(Number(team.id)) !== 'IN_PROGRESS') {
     throw accessDenied('진행 중인 그룹이 아니라 출결을 입력할 수 없습니다.');
   }
   // 5. 마감 전 주차인가. 임시 API는 시각 대신 반기 관리에서 정한 주차 상태(종료)로 판정한다.
@@ -75,7 +75,7 @@ export function checkGroupEntryWrite(db: Database, team: TeamDto, week: Semester
     );
   }
   // 6. 팀장 입력 시작 주차부터
-  const from = team.semester ? resolveSemester(db, team.semester).advLeaderEntryFromWeek : null;
+  const from = semesterByCohort(db, team.seasonId)?.advLeaderEntryFromWeek ?? null;
   if (from === null || week.weekNum < from) {
     throw new ApiError(
       409,

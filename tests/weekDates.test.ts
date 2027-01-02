@@ -1,52 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import initSqlJs from 'sql.js';
-
-import { loadWeekDates, persistWeekDates } from '../src/entities/cohort/api/cohortRepository';
-import { createDatabase } from '../src/shared/db/createDatabase';
 import { formatDateInput, isValidIsoDate } from '../src/shared/lib/date';
-import { schemaSql as schema, seedSql as seed } from './dbSql';
-
-async function freshDb() {
-  const SQL = await initSqlJs();
-  return createDatabase(SQL, schema, seed);
-}
-
-test('시드: 27기·26기 방학 1~8주차 날짜가 DB에 있다', async () => {
-  const dates = loadWeekDates(await freshDb());
-  assert.equal(Object.keys(dates[27]).length, 8);
-  assert.equal(dates[27][1], '2026-07-06');
-  assert.equal(dates[27][8], '2026-08-31');
-  assert.equal(dates[26][1], '2026-01-05');
-  assert.equal(dates[25], undefined);
-});
-
-test('주차 날짜를 저장하면 바뀐 주차만 반영되고, 빠진 주차는 삭제된다', async () => {
-  const db = await freshDb();
-  const before = loadWeekDates(db);
-
-  const next = {
-    ...before,
-    27: { ...before[27], 3: '2026-07-22' }, // 3주차 수정
-    28: { 1: '2027-07-06', 2: '2027-07-13' }, // 새 기수
-  };
-  delete next[27][8]; // 8주차 삭제
-  persistWeekDates(db, before, next);
-
-  const after = loadWeekDates(db);
-  assert.equal(after[27][3], '2026-07-22');
-  assert.equal(after[27][2], before[27][2]);
-  assert.equal(after[27][8], undefined);
-  assert.deepEqual(after[28], { 1: '2027-07-06', 2: '2027-07-13' });
-  assert.deepEqual(after[26], before[26]);
-});
-
-test('DB는 YYYY-MM-DD가 아닌 날짜와 범위 밖 주차를 거부한다', async () => {
-  const db = await freshDb();
-  assert.throws(() => persistWeekDates(db, {}, { 30: { 1: '2026/07/07' } }));
-  assert.throws(() => persistWeekDates(db, {}, { 30: { 17: '2026-07-07' } }));
-});
 
 test('날짜 형식 검사: 형식이 맞고 실제로 있는 날짜만 유효하다', () => {
   assert.equal(isValidIsoDate('2026-07-07'), true);

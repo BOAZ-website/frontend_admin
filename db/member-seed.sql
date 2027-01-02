@@ -105,7 +105,7 @@ INSERT INTO member_history (id, member_id, term, track, name)
 SELECT 'member_' || id, id, term, track, name FROM member;
 
 -- ── 지난 기수(26기) 스터디 아카이브 샘플 ─────────────────────
--- 활동 기수(teams.cohort)가 26인 팀과 그 팀의 1~8주차 출결. 지난 기수라 모든 주차가 제출·확인 완료 상태다.
+-- 26-1 반기에 활동한 회원. 팀과 1~8주차 출결은 group-seed.sql, attendance-seed.sql에 있다. 지난 기수라 모든 주차가 제출·확인 완료 상태다.
 INSERT INTO member (id, name, term, track) VALUES
   (6, '이서준', 25, 'ANALYSIS'),
   (7, '한지민', 25, 'ANALYSIS'),

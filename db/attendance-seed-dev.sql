@@ -11,12 +11,8 @@ INSERT INTO cohort_week_dates (cohort, week_num, date) VALUES
 INSERT INTO semester_weeks (cohort, week_id, status)
 SELECT 25, id, 'CLOSED' FROM weeks;
 
--- 병행 회원의 병행 부문 출결 예시(#422). group-seed.sql이 26-2 반기에 병행 부문을 준 회원을 그 부문 BASE 트랙에도 넣고,
--- 종료된 1, 2주차 출결을 넣는다. 점수 집계 표에서 본래 부문과 병행 부문이 두 줄로 보이는지 확인하는 데 쓴다.
-INSERT INTO team_members (id, team_id, user_id, sort_order) VALUES
-  ('base_27_eng_71', 'base_27_eng', 71, 5),
-  ('base_27_eng_72', 'base_27_eng', 72, 6),
-  ('base_27_analysis_78', 'base_27_analysis', 78, 6);
+-- 병행 회원의 병행 부문 출결 예시(#422). group-seed.sql이 26-2 반기에 병행 부문을 준 회원의
+-- 종료된 1, 2주차 병행 부문 출결을 넣는다. 점수 집계 표에서 본래 부문과 병행 부문이 두 줄로 보이는지 확인하는 데 쓴다.
 INSERT INTO attendance_records (team_id, week_id, member_id, sub_type, status, memo) VALUES
   ('base_27_eng', 'w1', 'base_27_eng_71', '', 'present', NULL),
   ('base_27_eng', 'w2', 'base_27_eng_71', '', 'late', NULL),
@@ -36,6 +32,7 @@ SELECT season_id, week_num, start_date FROM (
 ) WHERE week_num <= 16 AND (season_id = 25 OR week_num > 8);
 
 -- 한 자리가 한 주차(1주차부터)다. P 출석, L 지각, E 조퇴, A 사유결석, X 인정결석, R 비대면, l 무단지각, U 무단결석, - 기록 없음.
+-- team_id는 ADV면 그룹 id(group-seed-dev.sql), BASE면 트랙 id다. 둘 다 글자로 둔다.
 CREATE TEMP TABLE attendance_seed (team_id TEXT, user_id INTEGER, marks TEXT);
 INSERT INTO attendance_seed VALUES
   -- 25-2: 대체로 출석. 14번은 병행을 끝까지 했다.
@@ -43,11 +40,11 @@ INSERT INTO attendance_seed VALUES
   ('base_25_vis', 8, 'PPPPPPPPPPPPPPPP'), ('base_25_vis', 9, 'PPPPEPPPPAPPPPPP'), ('base_25_vis', 13, 'PPPPPPPPPPPPPPPP'),
   ('base_25_eng', 10, 'PPPPPPPPPPPPPPPP'), ('base_25_eng', 11, 'PPPPPPPPPPPLPPPP'), ('base_25_eng', 12, 'PXPPPPPPPPPPPPPP'),
   ('base_25_eng', 14, 'PPPPAPPPPPPPPPPP'),
-  ('dev25_adv_analysis_1', 1, 'PPPPPPPPPPPPPPPP'), ('dev25_adv_analysis_1', 4, 'PPPRPPPPPPLPPPPP'),
-  ('dev25_adv_vis_1', 2, 'PPPPPPPPPPPPPPPP'),
-  ('dev25_adv_eng_1', 3, 'PPPPPPPPPPPPPPPP'), ('dev25_adv_eng_1', 5, 'PPEPPPPPPXPPPPPP'),
+  ('111', 1, 'PPPPPPPPPPPPPPPP'), ('111', 4, 'PPPRPPPPPPLPPPPP'),
+  ('112', 2, 'PPPPPPPPPPPPPPPP'),
+  ('113', 3, 'PPPPPPPPPPPPPPPP'), ('113', 5, 'PPEPPPPPPXPPPPPP'),
   -- 26-1: 결석과 감점이 많다. 15, 16, 17, 18번의 1~8주차는 기본 시드에 있다.
-  ('base_26_analysis', 15, '--------PPPPLPPP'), ('base_26_analysis', 16, '--------PPPPPPPP'),
+  ('base_26_eng', 15, '--------PPPPLPPP'), ('base_26_analysis', 16, '--------PPPPPPPP'),
   ('base_26_vis', 17, '--------PAPPPLPP'), ('base_26_eng', 18, '--------PPUPPPAP'),
   ('base_26_analysis', 1076, 'PPPPPPPPPPPPPPPP'), ('base_26_analysis', 1077, 'PLPAPPPPPEPPAPPP'), ('base_26_analysis', 1078, 'UPAPUPAPPUPPAPPU'),
   ('base_26_analysis', 1095, 'lPlPPUlPAPPUPPPP'),
@@ -55,29 +52,32 @@ INSERT INTO attendance_seed VALUES
   ('base_26_eng', 1090, 'PPPXPPPPPPPPPPPP'), ('base_26_eng', 1093, 'APPPAPPPLPPUPPPP'), ('base_26_eng', 1094, 'PPPPPPLPPPPPPPPP'),
   -- 병행 부문: 1084번 완료, 1094번 결석 6회, 1087번 중간에 포기
   ('base_26_analysis', 1084, 'PPPPLPPPPPPPPPPP'), ('base_26_analysis', 1094, 'PAPAPUPPAPAPPAPP'), ('base_26_eng', 1087, 'PPAPP-----------'),
-  ('dev26_adv_analysis_1', 6, 'PPPPPPPPPPPPPPPP'), ('dev26_adv_analysis_1', 7, 'PLPAPEPPPAPPLPPP'), ('dev26_adv_analysis_1', 1074, 'PPRPPPPPPPPPPPPP'),
-  -- 26-1 분석 2팀은 5주차와 11주차를 끝내 제출하지 않았다.
-  ('dev26_adv_analysis_2', 1075, 'PUPP-PAPPP-PLPPP'), ('dev26_adv_analysis_2', 1079, 'PPlP-lPPlP-PPPPP'),
-  ('dev26_adv_vis_1', 8, 'PPPPPPPPPPPPPPPP'), ('dev26_adv_vis_1', 9, 'PPXPPPPPPPPPPPPP'), ('dev26_adv_vis_1', 1082, 'PAPPUPPPPPAPPPPP'), ('dev26_adv_vis_1', 1085, 'PPPPPPPPPPPPPPPP'),
-  ('dev26_adv_eng_1', 10, 'PPPPPPPPPPPPPPPP'), ('dev26_adv_eng_1', 11, 'PPPLPPPPPPPPEPPP'), ('dev26_adv_eng_1', 1089, 'PPPPRPPPPPPPPPPP'), ('dev26_adv_eng_1', 1092, 'PPUPPPAPPPUPPPPP'),
+  ('114', 6, 'PPPPPPPPPPPPPPPP'), ('114', 7, 'PLPAPEPPPAPPLPPP'), ('114', 1074, 'PPRPPPPPPPPPPPPP'),
+  -- 26-1 수요 예측 모델 팀(115)은 5주차와 11주차를 끝내 제출하지 않았다.
+  ('115', 1075, 'PUPP-PAPPP-PLPPP'), ('115', 1079, 'PPlP-lPPlP-PPPPP'),
+  ('116', 8, 'PPPPPPPPPPPPPPPP'), ('116', 9, 'PPXPPPPPPPPPPPPP'), ('116', 1082, 'PAPPUPPPPPAPPPPP'), ('116', 1085, 'PPPPPPPPPPPPPPPP'),
+  ('117', 10, 'PPPPPPPPPPPPPPPP'), ('117', 11, 'PPPLPPPPPPPPEPPP'), ('117', 1089, 'PPPPRPPPPPPPPPPP'), ('117', 1092, 'PPUPPPAPPPUPPPPP'),
   -- 26-2: 상태 종류를 한꺼번에 본다. 1, 2주차는 종료, 3주차는 진행 중이다.
   ('base_27_analysis', 48, 'lll'), ('base_27_analysis', 49, 'EX-'), ('base_27_analysis', 56, 'UP-'), ('base_27_analysis', 86, 'PPP'),
   ('base_27_analysis', 87, 'PPP'), ('base_27_vis', 50, 'lUP'), ('base_27_vis', 89, 'PPP'), ('base_27_vis', 91, 'AE-'), ('base_27_eng', 97, 'PLP'),
   -- 병행 부문: 87번 연속 결석 3회(감점 전), 86번 포기, 97번 불가항력
   ('base_27_vis', 87, 'AUA'), ('base_27_eng', 86, 'PA-'), ('base_27_analysis', 97, 'AA-'),
-  ('dev27_adv_analysis_4', 25, 'PPP'), ('dev27_adv_analysis_4', 28, 'LR-'), ('dev27_adv_analysis_4', 32, 'El-'), ('dev27_adv_analysis_4', 33, 'AU-'), ('dev27_adv_analysis_4', 36, 'XP-'),
-  -- 시각화 4팀은 끝난 2주차를 제출하지 않았고, 엔지 4팀은 진행 중인 3주차까지 냈다.
-  ('dev27_adv_vis_4', 29, 'P--'), ('dev27_adv_vis_4', 30, 'P--'), ('dev27_adv_vis_4', 31, 'L--'), ('dev27_adv_vis_4', 35, 'P--'),
-  ('dev27_adv_eng_4', 34, 'PPP'), ('dev27_adv_eng_4', 37, 'PPR'), ('dev27_adv_eng_4', 27, 'PPP');
+  ('118', 25, 'PPP'), ('118', 28, 'LR-'), ('118', 32, 'El-'), ('118', 33, 'AU-'), ('118', 36, 'XP-'),
+  -- 도시 데이터 지도 팀(119)은 끝난 2주차를 제출하지 않았고, 피처 스토어 구축 팀(120)은 진행 중인 3주차까지 냈다.
+  ('119', 29, 'P--'), ('119', 30, 'P--'), ('119', 31, 'L--'), ('119', 35, 'P--'),
+  ('120', 34, 'PPP'), ('120', 37, 'PPR'), ('120', 27, 'PPP');
 
 -- 활동 사진은 팀장이 낸 ADV 주차에만 있다. 엔지 팀의 2주차는 운영진이 사진 없이 직접 입력한 주차다.
 CREATE TEMP TABLE attendance_seed_session AS
-SELECT t.id AS team_id, w.id AS week_id, t.team_name || '_' || w.label || '_활동인증.jpg' AS photo_name,
-       t.group_type = 'ADV' AND NOT (t.track = 'ENGINEERING' AND w.week_num = 2) AS has_photo,
-       MAX(substr(s.marks, w.week_num, 1) NOT IN ('', '-')) AND t.id || w.id <> 'dev27_adv_analysis_4w3' AS submitted,
-       date(d.date, '+3 days') || ' 19:30' AS submitted_at, t.semester_cohort * 1000 + ROW_NUMBER() OVER (ORDER BY t.id, w.week_num) AS image_id
-  FROM attendance_seed s JOIN teams t ON t.id = s.team_id JOIN weeks w ON w.week_num <= length(s.marks)
-  JOIN cohort_week_dates d ON d.cohort = t.semester_cohort AND d.week_num = w.week_num
+SELECT t.id AS team_id, w.id AS week_id, t.name || '_' || w.label || '_활동인증.jpg' AS photo_name,
+       t.is_adv AND NOT (t.track = 'ENGINEERING' AND w.week_num = 2) AS has_photo,
+       MAX(substr(s.marks, w.week_num, 1) NOT IN ('', '-')) AND t.id || w.id <> '118w3' AS submitted,
+       date(d.date, '+3 days') || ' 19:30' AS submitted_at, t.season_id * 1000 + ROW_NUMBER() OVER (ORDER BY t.id, w.week_num) AS image_id
+  FROM attendance_seed s
+  JOIN (SELECT CAST(id AS TEXT) AS id, activity_season_id AS season_id, track, name, 1 AS is_adv FROM activity_group WHERE group_type = 'ADV_TEAM'
+        UNION ALL SELECT id, semester_cohort, track, '', 0 FROM base_tracks) t ON t.id = s.team_id
+  JOIN weeks w ON w.week_num <= length(s.marks)
+  JOIN cohort_week_dates d ON d.cohort = t.season_id AND d.week_num = w.week_num
  GROUP BY t.id, w.id;
 INSERT INTO images (id, path, original_name, size_label)
 SELECT image_id, 'images/study/sample-study-photo.jpg', photo_name, '2.4 MB' FROM attendance_seed_session WHERE submitted AND has_photo;
@@ -86,7 +86,9 @@ INSERT OR IGNORE INTO attendance_sessions (team_id, week_id, submitted, submitte
 SELECT team_id, week_id, submitted, CASE WHEN submitted THEN submitted_at END, CASE WHEN submitted AND has_photo THEN image_id END
   FROM attendance_seed_session;
 INSERT INTO attendance_records (team_id, week_id, member_id, sub_type, status)
-SELECT s.team_id, w.id, s.team_id || '_' || s.user_id, '',
+SELECT s.team_id, w.id,
+       COALESCE((SELECT gm.id FROM group_membership gm JOIN member_enrollment e ON e.id = gm.enrollment_id
+                  WHERE gm.group_id = s.team_id AND e.member_id = s.user_id), s.team_id || '_' || s.user_id), '',
        CASE substr(s.marks, w.week_num, 1) WHEN 'P' THEN 'present' WHEN 'L' THEN 'late' WHEN 'E' THEN 'earlyLeave' WHEN 'A' THEN 'absent'
          WHEN 'X' THEN 'excusedAbsent' WHEN 'R' THEN 'remote' WHEN 'l' THEN 'unexcusedLate' WHEN 'U' THEN 'unexcusedAbsent' END
   FROM attendance_seed s JOIN weeks w ON substr(s.marks, w.week_num, 1) NOT IN ('', '-')

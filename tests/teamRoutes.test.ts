@@ -6,54 +6,36 @@ import initSqlJs from 'sql.js';
 import { toRosterEntry } from '../src/entities/cohort/api/seasonApi';
 import type { EnrollmentList } from '../src/entities/cohort/model/seasonDto';
 import { studiesOfRoster } from '../src/entities/study-team/model/adapters';
-import type { TeamListResponse } from '../src/entities/study-team/model/dto';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
+import { listMembers, listTeams } from '../src/shared/api/mock/queries';
 import { createRouter } from '../src/shared/api/mock/router';
-import { teamRoutes } from '../src/shared/api/mock/routes/teamRoutes';
 import { devSeedSql as devSeed, schemaSql as schema, seedSql as seed } from './dbSql';
 
 // 유저 DB + 행사 DB(앱과 같은 순서로 함께 올린다)
 
-test('팀 목록은 sessions 포함 여부와 무관하게 같은 팀을 반환한다', async () => {
-  const SQL = await initSqlJs();
-  const db = createDatabase(SQL, schema, seed);
-  const router = createRouter(teamRoutes);
-  const get = (path: string) => router.dispatch(db, 'GET', path, undefined) as TeamListResponse;
-  const list = get('/api/v1/adv-teams');
-
-  assert.ok(list.teams.length > 0);
-  assert.deepEqual(
-    list.teams.map((team) => team.id),
-    get('/api/v1/adv-teams?include=sessions').teams.map((team) => team.id),
-  );
-});
-
-test('스터디 옛 경로(/api/v1/study-teams)는 없다', () => {
-  assert.deepEqual(
-    MOCK_ROUTES.filter((route) => route.pattern.startsWith('/api/v1/study-teams')),
-    [],
-  );
+test('그룹 자체를 조회하거나 구성하는 옛 경로는 없고, 주차 출결 경로만 남는다', () => {
+  const legacy = MOCK_ROUTES.filter((route) =>
+    /^\/api\/v1\/(study-teams|adv-teams|base-tracks)/.test(route.pattern),
+  ).map((route) => `${route.method} ${route.pattern}`);
+  assert.deepEqual(legacy.sort(), [
+    'GET /api/v1/adv-teams/attendance',
+    'POST /api/v1/adv-teams/:teamId/weeks/:weekNum/submit',
+    'POST /api/v1/base-tracks/:teamId/weeks/:weekNum/submit',
+    'PUT /api/v1/adv-teams/:teamId/weeks/:weekNum/attendance',
+    'PUT /api/v1/base-tracks/:teamId/weeks/:weekNum/attendance',
+  ]);
 });
 
 test('팀원 응답의 parallelTrack은 그 반기 등록의 병행 부문이다', async () => {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schema, seed);
-  const router = createRouter(teamRoutes);
-  const { teams } = router.dispatch(
-    db,
-    'GET',
-    '/api/v1/base-tracks?semester=all',
-    undefined,
-  ) as TeamListResponse;
-  const members = teams.flatMap((team) => team.members);
+  const members = listTeams(db, { group: 'BASE' }).flatMap((team) => listMembers(db, team));
   const expected = new Set(
     queryAll<{ id: string }>(
       db,
-      `SELECT tm.id FROM team_members tm JOIN teams t ON t.id = tm.team_id
-         JOIN member_enrollment e ON e.member_id = tm.user_id
-          AND e.activity_season_id = t.semester_cohort AND e.deleted_at IS NULL
-        WHERE t.group_type = 'BASE' AND e.parallel_track IS NOT NULL`,
+      `SELECT tm.id FROM base_track_members tm JOIN member_enrollment e ON e.id = tm.enrollment_id
+        WHERE e.parallel_track IS NOT NULL`,
     ).map((row) => row.id),
   );
   assert.ok(expected.size > 0);

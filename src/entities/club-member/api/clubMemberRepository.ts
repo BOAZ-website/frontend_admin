@@ -9,9 +9,12 @@ import type { NameSuffixResult, SameNameMember } from '../model/nameSuffix';
 export type StoredClubMember = Omit<ClubMember, 'parallelTrack'>;
 
 /** 현재 반기 팀 중 이 회원이 팀장인 팀의 이름을 ', '로 이은 값. 없으면 NULL. */
-const CURRENT_LEADER_TEAMS = `(SELECT group_concat(t.team_name, ', ') FROM all_groups t
-   WHERE t.leader_id = member.id
-     AND t.semester_cohort = (SELECT cohort FROM cohorts WHERE is_current = 1))`;
+const CURRENT_LEADER_TEAMS = `(SELECT group_concat(g.name, ', ')
+    FROM member_enrollment e
+    JOIN admin_group_leader l ON l.enrollment_id = e.id AND l.revoked_at IS NULL
+    JOIN activity_group g ON g.id = l.group_id
+    JOIN activity_season s ON s.id = g.activity_season_id AND s.status = 'ACTIVE'
+   WHERE e.member_id = member.id)`;
 
 /**
  * 운영진 팀은 운영진 명단(admin, HOST가 아닌 계정)에서 읽는다. 운영진 계정 관리와 같은 데이터다.

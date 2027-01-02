@@ -6,7 +6,7 @@ import initSqlJs from 'sql.js';
 import { listSelectableSemesterUsers } from '../src/entities/user/api/usersRepository';
 import { ApiError } from '../src/shared/api/apiError';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
-import { loadSessions } from '../src/shared/api/mock/queries';
+import { findTeam, loadSessions } from '../src/shared/api/mock/queries';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import type { AttendanceOverview } from '../src/entities/attendance/model/attendanceOverviewDto';
@@ -63,10 +63,12 @@ async function setup(seedText = seed) {
       db,
       `SELECT e.id, e.member_id FROM member_enrollment e
         WHERE e.activity_season_id = ? AND e.deleted_at IS NULL
-          AND e.member_id NOT IN (SELECT tm.user_id FROM all_group_members tm JOIN all_groups t ON t.id = tm.team_id
-                                   WHERE t.semester_cohort = ? AND t.kind = 'MENTORING')
+          AND e.member_id NOT IN (SELECT o.member_id FROM group_membership gm
+                                   JOIN member_enrollment o ON o.id = gm.enrollment_id
+                                   JOIN activity_group g ON g.id = gm.group_id
+                                  WHERE g.activity_season_id = e.activity_season_id AND g.study_kind = 'MENMEN')
         ORDER BY e.id`,
-      [SEASON, SEASON],
+      [SEASON],
     )
       .filter((row) => selectable.has(row.member_id))
       .slice(0, n)
@@ -90,10 +92,9 @@ async function setup(seedText = seed) {
 
 test('ATT-24: 스터디·ADV 그룹을 ADV → 멘멘 → 일반 순으로, 종류 필터와 version을 함께 돌려준다', async () => {
   const { data } = await setup();
-  const all = data<{ group_type: string; study_kind: string | null; version: number }[]>(
-    'GET',
-    `${BASE}/seasons/${SEASON}/groups`,
-  );
+  const all = data<
+    { name: string; group_type: string; study_kind: string | null; version: number }[]
+  >('GET', `${BASE}/seasons/${SEASON}/groups`);
   assert.ok(all.length > 0);
   const order = all.map((g) => `${g.group_type}:${g.study_kind ?? ''}`);
   const rank = (key: string) => ['ADV_TEAM:', 'STUDY:MENMEN', 'STUDY:GENERAL'].indexOf(key);
@@ -102,6 +103,11 @@ test('ATT-24: 스터디·ADV 그룹을 ADV → 멘멘 → 일반 순으로, 종�
     order,
   );
   assert.ok(all.every((g) => g.version === 0));
+  const names = all.filter((g) => g.group_type === 'ADV_TEAM').map((g) => g.name);
+  assert.deepEqual(
+    names,
+    [...names].sort((a, b) => a.localeCompare(b, 'ko')),
+  );
   const menmen = data<{ study_kind: string }[]>(
     'GET',
     `${BASE}/seasons/${SEASON}/groups?group_type=STUDY&study_kind=MENMEN`,
@@ -840,7 +846,7 @@ test('옛 주차 응답: 주차 표에 없는 회차도 그룹의 기간으로 �
   execute(db, "INSERT INTO study_round (group_id, round_no, held_on) VALUES (?, 9, '2026-11-02')", [
     study.id,
   ]);
-  const sessions = loadSessions(db, String(study.id));
+  const sessions = loadSessions(db, findTeam(db, String(study.id)));
   assert.deepEqual(
     sessions.map(({ weekNum, period, submitted }) => ({ weekNum, period, submitted })),
     [{ weekNum: 17, period: '학기', submitted: false }],
@@ -855,10 +861,12 @@ function freeAdvEnrollments({ db }: Awaited<ReturnType<typeof setup>>, n: number
       WHERE e.activity_season_id = ? AND e.season_role = 'ADV' AND e.deleted_at IS NULL
         AND e.parallel_track IS NULL AND u.status = 'ACTIVE' AND u.deleted_at IS NULL
         AND e.member_id NOT IN (SELECT member_id FROM admin)
-        AND e.member_id NOT IN (SELECT tm.user_id FROM team_members tm JOIN teams t ON t.id = tm.team_id
-                                 WHERE t.group_type = 'ADV' AND t.semester_cohort = ?)
+        AND e.member_id NOT IN (SELECT o.member_id FROM group_membership gm
+                                 JOIN member_enrollment o ON o.id = gm.enrollment_id
+                                 JOIN activity_group g ON g.id = gm.group_id
+                                WHERE g.group_type = 'ADV_TEAM' AND g.activity_season_id = e.activity_season_id)
       ORDER BY e.id LIMIT ?`,
-    [SEASON, SEASON, n],
+    [SEASON, n],
   ).map((row) => row.id);
   assert.equal(ids.length, n);
   return ids;
@@ -886,7 +894,7 @@ test('ATT-26: ADV 팀 생성에 성공하면 화면의 출결 표가 쓰는 미�
     ['ADV_TEAM', 'ANALYSIS', '시험 프로젝트', 0, 2],
   );
   assert.ok(team.members.some((m) => m.member_id === team.leader?.member_id));
-  const sessions = loadSessions(context.db, String(team.id));
+  const sessions = loadSessions(context.db, findTeam(context.db, String(team.id)));
   assert.equal(sessions.length, 16);
   assert.ok(sessions.every((s) => s.records.every((record) => record.status === 'unmarked')));
 });
@@ -931,16 +939,17 @@ test('ATT-72: 시드 ADV 팀은 반기 시작 전에 만든 팀이라 제출하�
   assert.deepEqual(
     queryAll(
       db,
-      `SELECT t.id FROM teams t
-        WHERE t.group_type = 'ADV' AND t.created_at > (
-          SELECT MIN(p.start_date) FROM season_period p WHERE p.activity_season_id = t.semester_cohort)`,
+      `SELECT l.group_id FROM admin_group_leader l JOIN activity_group g ON g.id = l.group_id
+        WHERE g.group_type = 'ADV_TEAM' AND substr(l.assigned_at, 1, 10) > (
+          SELECT MIN(p.start_date) FROM season_period p WHERE p.activity_season_id = g.activity_season_id)`,
     ),
     [],
   );
-  const memberIds = queryAll<{ user_id: number }>(
+  const memberIds = queryAll<{ member_id: number }>(
     db,
-    "SELECT user_id FROM team_members WHERE team_id = 'dev27_adv_vis_4'",
-  ).map((row) => row.user_id);
+    `SELECT e.member_id FROM group_membership gm JOIN member_enrollment e ON e.id = gm.enrollment_id
+      WHERE gm.group_id = 119`,
+  ).map((row) => row.member_id);
   const rows = data<SeasonScores>('GET', `${BASE}/seasons/${SEASON}/scores`).rows.filter((row) =>
     memberIds.includes(row.member_id),
   );
@@ -981,9 +990,6 @@ test('ATT-26: ADV 팀 생성의 충돌을 거절한다', async () => {
     409,
     'DUPLICATE_GROUP_MEMBERSHIP',
   );
-  expectApiError(() => createAdvTeam(context, [second]), 409, 'DUPLICATE_GROUP_NAME');
-  // 화면에 보이는 이름(study_name)만 같아도 막는다.
-  execute(context.db, "UPDATE teams SET team_name = '분석 9팀' WHERE study_name = '시험 프로젝트'");
   expectApiError(() => createAdvTeam(context, [second]), 409, 'DUPLICATE_GROUP_NAME');
   assert.equal(createAdvTeam(context, [second], { track: 'ENGINEERING' }).name, '시험 프로젝트');
   execute(
@@ -1042,38 +1048,94 @@ test('ATT-28: ADV 팀 삭제의 거절과 성공', async () => {
   call('DELETE', path, { version: 0 });
   assert.equal(queryAll(db, "SELECT 1 FROM admin WHERE username = 'host_adv_test'").length, 0);
   expectApiError(() => call('GET', path), 404, 'GROUP_NOT_FOUND');
-  assert.equal(loadSessions(db, String(team.id)).length, 0);
+  assert.equal(
+    queryAll(db, 'SELECT 1 FROM adv_attendance_sessions WHERE team_id = ?', [team.id]).length,
+    0,
+  );
 });
 
-test('ATT-28: 옛 팀 경로로 ADV 팀을 바꾼 뒤 예전 version으로 지우면 409다', async () => {
+test('ATT-28: ADV 팀의 이름, 팀장, 팀원을 바꾼 뒤 예전 version으로 지우면 409다', async () => {
   const context = await setup();
-  const { call } = context;
+  const { call, data } = context;
   const team = createAdvTeam(context, freeAdvEnrollments(context, 2));
-  const teamPath = `/api/v1/adv-teams/${team.id}`;
-  const detail = () =>
-    call('GET', teamPath) as {
-      team: { version: number };
-      members: { id: string; userId: number }[];
-    };
-  const member = detail().members.find((item) => item.userId !== team.leader?.member_id);
-  const writes = [
-    () => call('PATCH', teamPath, { studyName: '바꾼 프로젝트' }),
-    () => call('DELETE', `${teamPath}/members/${member?.id}`),
-    () => call('POST', `${teamPath}/members`, { userId: member?.userId }),
+  const path = `${BASE}/groups/${team.id}`;
+  const detail = () => data<Detail>('GET', path);
+  const leaderId = team.leader?.member_id;
+  const [leader, member] = [
+    team.members.find((item) => item.member_id === leaderId)!,
+    team.members.find((item) => item.member_id !== leaderId)!,
+  ];
+  const writes: ((version: number) => unknown)[] = [
+    (version) => call('PATCH', path, { name: '바꾼 프로젝트', version }),
+    (version) => call('PUT', `${path}/leader`, { enrollment_id: member.enrollment_id, version }),
+    (version) => call('PUT', `${path}/leader`, { enrollment_id: leader.enrollment_id, version }),
+    (version) =>
+      call('DELETE', `${path}/memberships`, { enrollment_id: member.enrollment_id, version }),
+    (version) =>
+      call('POST', `${path}/memberships`, { enrollment_id: member.enrollment_id, version }),
   ];
   writes.forEach((write) => {
-    const { version } = detail().team;
-    write();
-    expectApiError(
-      () => call('DELETE', `${BASE}/groups/${team.id}`, { version }),
-      409,
-      'OPTIMISTIC_LOCK_CONFLICT',
-    );
+    const { version } = detail();
+    write(version);
+    expectApiError(() => call('DELETE', path, { version }), 409, 'OPTIMISTIC_LOCK_CONFLICT');
   });
   // 화면은 저장한 뒤 목록을 다시 읽어 그 version으로 지운다.
-  const list = call('GET', '/api/v1/adv-teams?semester=all&include=sessions') as {
-    teams: { id: string; version: number }[];
-  };
-  const listed = list.teams.find((item) => item.id === String(team.id));
-  call('DELETE', `${BASE}/groups/${team.id}`, { version: listed?.version });
+  const list = data<{ group_id: number; version: number }[]>(
+    'GET',
+    `${BASE}/seasons/${SEASON}/groups?group_type=ADV_TEAM`,
+  );
+  call('DELETE', path, { version: list.find((item) => item.group_id === team.id)?.version });
+});
+
+test('ATT-29·30: ADV 팀원을 더하면 주차마다 미정 출결이 생기고, 빼면 그 팀원의 출결도 지워진다', async () => {
+  const context = await setup();
+  const { db, call } = context;
+  const [leader, member, other] = freeAdvEnrollments(context, 3);
+  const team = createAdvTeam(context, [leader]);
+  const path = `${BASE}/groups/${team.id}/memberships`;
+  const statuses = () =>
+    queryAll<{ status: string }>(
+      db,
+      `SELECT r.status FROM adv_attendance_records r JOIN group_membership gm ON gm.id = r.member_id
+        WHERE r.team_id = ? AND gm.enrollment_id = ?`,
+      [team.id, member],
+    ).map((row) => row.status);
+  call('POST', path, { enrollment_id: member, version: 0 });
+  assert.deepEqual(statuses(), Array(16).fill('unmarked'));
+  call('DELETE', path, { enrollment_id: member, version: 1 });
+  assert.deepEqual(statuses(), []);
+
+  // ADV 회원이 아니거나 이미 다른 ADV 팀에 있으면 넣지 못한다.
+  const [base] = queryAll<{ id: number }>(
+    db,
+    "SELECT id FROM member_enrollment WHERE activity_season_id = ? AND season_role = 'BASE' LIMIT 1",
+    [SEASON],
+  );
+  expectApiError(
+    () => call('POST', path, { enrollment_id: base.id, version: 2 }),
+    400,
+    'INVALID_INPUT_VALUE',
+  );
+  createAdvTeam(context, [other], { name: '다른 프로젝트' });
+  expectApiError(
+    () => call('POST', path, { enrollment_id: other, version: 2 }),
+    409,
+    'DUPLICATE_GROUP_MEMBERSHIP',
+  );
+});
+
+test('ATT-27: ADV 팀의 부문은 출결을 입력하기 전에만 바꾼다', async () => {
+  const context = await setup();
+  const { db, data } = context;
+  const team = createAdvTeam(context, freeAdvEnrollments(context, 1));
+  const move = (track: unknown, version: number) =>
+    data<Detail & { track: string }>('PATCH', `${BASE}/groups/${team.id}`, { track, version });
+  assert.equal(move('ENGINEERING', 0).track, 'ENGINEERING');
+  expectApiError(() => move(null, 1), 400, 'INVALID_INPUT_VALUE');
+  execute(
+    db,
+    "UPDATE adv_attendance_records SET status = 'present' WHERE team_id = ? AND week_id = 'w1'",
+    [team.id],
+  );
+  expectApiError(() => move('ANALYSIS', 1), 409, 'GROUP_IN_USE');
 });

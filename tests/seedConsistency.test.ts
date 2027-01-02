@@ -29,7 +29,8 @@ const MISMATCHES: { name: string; sql: string }[] = [
   {
     name: 'BASE·ADV 출결 제출은 주차 날짜 이후, 반기 기간 안이다',
     sql: `SELECT s.team_id, s.week_id, s.submitted_at, d.date
-        FROM attendance_sessions s JOIN teams t ON t.id = s.team_id
+        FROM attendance_sessions s JOIN (SELECT id, semester_cohort FROM base_tracks
+              UNION ALL SELECT CAST(id AS TEXT), activity_season_id FROM activity_group) t ON t.id = s.team_id
         JOIN cohorts c ON c.cohort = t.semester_cohort JOIN weeks w ON w.id = s.week_id
         LEFT JOIN cohort_week_dates d ON d.cohort = t.semester_cohort AND d.week_num = w.week_num
        WHERE d.date IS NULL OR substr(s.submitted_at, 1, 10) < d.date
@@ -66,12 +67,9 @@ const MISMATCHES: { name: string; sql: string }[] = [
     name: '탈동 회원은 끝나지 않은 반기의 명단, 팀, 스터디에 없다',
     sql: `WITH gone AS (SELECT id FROM member WHERE status IN ('WITHDRAWN', 'EXPELLED')),
         open_season AS (SELECT id FROM activity_season WHERE status <> 'ARCHIVED')
-      SELECT 'team' AS place, tm.user_id AS member_id FROM team_members tm
-        JOIN teams t ON t.id = tm.team_id
-       WHERE tm.user_id IN gone AND t.semester_cohort IN open_season
-      UNION ALL SELECT 'enrollment', e.member_id FROM member_enrollment e
+      SELECT 'enrollment' AS place, e.member_id FROM member_enrollment e
        WHERE e.member_id IN gone AND e.deleted_at IS NULL AND e.activity_season_id IN open_season
-      UNION ALL SELECT 'study', e.member_id FROM group_membership gm
+      UNION ALL SELECT 'group', e.member_id FROM group_membership gm
         JOIN member_enrollment e ON e.id = gm.enrollment_id
        WHERE e.member_id IN gone AND e.activity_season_id IN open_season`,
   },
@@ -103,7 +101,7 @@ const MISMATCHES: { name: string; sql: string }[] = [
          WHEN 'RECRUITMENT' THEN t.value IN (SELECT CAST(id AS TEXT) FROM recruitment)
          WHEN 'EVENT' THEN t.value IN (SELECT id FROM events)
          WHEN 'SCORE_RULE' THEN t.value IN (SELECT id FROM score_rules)
-         WHEN 'TEAM' THEN t.value IN (SELECT CAST(id AS TEXT) FROM activity_group UNION SELECT id FROM teams)
+         WHEN 'TEAM' THEN t.value IN (SELECT CAST(id AS TEXT) FROM activity_group)
          WHEN 'CONTENT' THEN CASE json_extract(l.detail, '$.kind')
            WHEN 'ARCHIVE' THEN t.value IN (SELECT CAST(id AS TEXT) FROM archive)
            WHEN 'REVIEW' THEN t.value IN (SELECT CAST(id AS TEXT) FROM review)

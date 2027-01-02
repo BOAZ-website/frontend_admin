@@ -19,7 +19,7 @@ export interface DevCase {
   /** 반기 id(BASE 기수). */
   seasonId: 25 | 26 | 27;
   period?: Period;
-  /** 그룹 id(teams.id 또는 activity_group.id)나 행사 id. 없으면 총점수 집계다. */
+  /** 그룹 id(activity_group.id, BASE는 base_tracks.id)나 행사 id. 없으면 총점수 집계다. */
   targetId?: string;
   /** 회차나 주차. 없으면 전체다. */
   week?: number;
@@ -157,47 +157,47 @@ export const DEV_CASES: readonly DevCase[] = [
     page: 'att-adv',
     seasonId: 27,
     period: 'VACATION',
-    targetId: 'dev27_adv_analysis_4',
+    targetId: '118',
     label: 'ADV: 출결 상태 종류',
-    where: '분석 4팀, 전체 주차',
+    where: '추천 모델 평가, 전체 주차',
   },
   {
     page: 'att-adv',
     seasonId: 27,
     period: 'VACATION',
-    targetId: 'dev27_adv_analysis_4',
+    targetId: '118',
     week: 3,
     label: 'ADV: 팀장 제출 전',
-    where: '분석 4팀, 3주차',
+    where: '추천 모델 평가, 3주차',
     needsActiveSeason: true,
   },
   {
     page: 'att-adv',
     seasonId: 27,
     period: 'VACATION',
-    targetId: 'dev27_adv_vis_4',
+    targetId: '119',
     week: 2,
     label: 'ADV: 제출하지 않고 끝난 주차',
-    where: '시각화 4팀, 2주차',
+    where: '도시 데이터 지도, 2주차',
   },
   {
     page: 'att-adv',
     seasonId: 27,
     period: 'VACATION',
-    targetId: 'dev27_adv_eng_4',
+    targetId: '120',
     week: 3,
     label: 'ADV: 팀장 제출 완료',
-    where: '엔지 4팀, 3주차',
+    where: '피처 스토어 구축, 3주차',
     needsActiveSeason: true,
   },
   {
     page: 'att-adv',
     seasonId: 27,
     period: 'VACATION',
-    targetId: 'dev27_adv_eng_4',
+    targetId: '120',
     week: 2,
     label: 'ADV: 사진 없이 직접 입력',
-    where: '엔지 4팀, 2주차',
+    where: '피처 스토어 구축, 2주차',
   },
   // ── 26-2 행사, 점수 집계 ──
   {
@@ -278,10 +278,10 @@ export const DEV_CASES: readonly DevCase[] = [
     page: 'att-adv',
     seasonId: 26,
     period: 'VACATION',
-    targetId: 'dev26_adv_analysis_2',
+    targetId: '115',
     week: 5,
     label: 'ADV: 제출하지 않고 끝난 주차',
-    where: '분석 2팀, 5주차',
+    where: '수요 예측 모델, 5주차',
   },
   {
     page: 'att-events',
@@ -343,18 +343,18 @@ export const DEV_CASES: readonly DevCase[] = [
     page: 'att-adv',
     seasonId: 25,
     period: 'SEMESTER',
-    targetId: 'dev25_adv_analysis_1',
+    targetId: '111',
     label: 'ADV: 모든 주차 제출 완료',
-    where: '분석 1팀, 학기 전체 주차',
+    where: '고객 이탈 예측, 학기 전체 주차',
   },
   {
     page: 'att-adv',
     seasonId: 25,
     period: 'VACATION',
-    targetId: 'dev25_adv_eng_1',
+    targetId: '113',
     week: 2,
     label: 'ADV: 사진 없이 직접 입력',
-    where: '엔지 1팀, 2주차',
+    where: '로그 수집 파이프라인, 2주차',
   },
   {
     page: 'att-events',

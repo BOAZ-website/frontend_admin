@@ -5,10 +5,12 @@
  *   · 회원 목록, 반기별 주차(진행 상태·날짜)
  * 저장(출결 변경·팀원 관리·팀 생성·제출)은 API로 한 뒤 다시 읽는다. 출결 칸 변경은 화면에 먼저 반영하고 저장한다.
  */
-import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { saveWeekAttendance } from '@/entities/attendance/api/attendanceApi';
+import {
+  fetchAdvTeamAttendance,
+  saveWeekAttendance,
+} from '@/entities/attendance/api/attendanceApi';
 import type { AttendanceState, AttendanceStatus } from '@/entities/attendance/model/types';
 import type { WeekInfo } from '@/entities/attendance/model/week';
 import {
@@ -19,26 +21,28 @@ import {
 import { fetchSemesterWeeks } from '@/entities/cohort/api/semesterApi';
 import type { SemesterDto } from '@/entities/cohort/model/dto';
 import {
-  addTeamMembers,
-  fetchTeamDetail,
-  fetchTeams,
-  removeTeamMember,
-  updateTeam,
-} from '@/entities/study-team/api/teamApi';
-import { attendanceOfTeams, splitTeamList } from '@/entities/study-team/model/adapters';
+  attendanceOfTeams,
+  membersOfTeams,
+  toStudyTeamInfo,
+} from '@/entities/study-team/model/adapters';
 import {
   applyAttendanceChange,
   type AttendanceChange,
   type CreateAdvTeamInput,
 } from '@/entities/study-team/model/db';
 import {
+  addGroupMember,
+  assignGroupLeader,
   createGroup,
   deleteGroup,
+  fetchGroupDetail,
   fetchGroups,
   fetchSeasonPeriodId,
+  removeGroupMember,
+  renameGroup,
 } from '@/entities/study-team/api/groupApi';
 import type { CreateStudyGroupInput } from '@/entities/study-team/model/groupDto';
-import type { TeamGroup, TeamListItemDto } from '@/entities/study-team/model/dto';
+import type { TeamAttendanceDto, TeamGroup } from '@/entities/study-team/model/dto';
 import type { Member, StudyTeamInfo } from '@/entities/study-team/model/types';
 import { fetchUsers } from '@/entities/user/api/usersApi';
 import type { UserProfile } from '@/entities/user/model/types';
@@ -59,8 +63,13 @@ const GROUP_OF: Record<InternalCategory, TeamGroup> = {
   STUDY: 'STUDY',
 };
 
+/** 화면의 팀과, 바꾸는 요청에 보낼 version. */
+type OwnTeam = StudyTeamInfo & { version: number };
+
 interface Source {
-  own: TeamListItemDto[];
+  own: OwnTeam[];
+  /** ADV 팀의 팀원과 주차별 출결. 스터디와 BASE는 비어 있다(화면이 출결표를 따로 읽는다). */
+  advAttendance: TeamAttendanceDto[];
   users: UserProfile[];
   weekDates: Record<number, Record<number, string>>;
   weeksByCohort: Record<number, WeekInfo[]>;
@@ -99,6 +108,7 @@ interface CategoryAttendanceData {
 
 const EMPTY: Source = {
   own: [],
+  advAttendance: [],
   users: [],
   weekDates: {},
   weeksByCohort: {},
@@ -155,7 +165,11 @@ async function loadSemesterWeeks(
   };
 }
 
-async function loadStudyGroups(semesters: readonly SemesterDto[]): Promise<TeamListItemDto[]> {
+/** 반기마다 그룹 목록(ATT-24)을 읽는다. 순서는 서버가 내려 준 그대로 둔다. */
+async function loadGroups(
+  semesters: readonly SemesterDto[],
+  groupType: 'STUDY' | 'ADV_TEAM',
+): Promise<OwnTeam[]> {
   const seasons = await fetchSeasons();
   const groupsBySeason = await Promise.all(
     semesters.map(async (semester) => {
@@ -167,30 +181,10 @@ async function loadStudyGroups(semesters: readonly SemesterDto[]): Promise<TeamL
           'HTTP_ERROR',
           `${semester.cohort}기 반기를 찾을 수 없습니다. 반기 관리에서 이 기수의 반기를 확인해 주세요.`,
         );
-      const groups = await fetchGroups(season.id, 'STUDY');
-      // 목록은 ATT-24만으로 그린다. 구성원은 스터디를 고를 때 출결표(ATT-48)로, 팀 설정 창은 ATT-25로 읽는다.
-      return groups.map((detail): TeamListItemDto => ({
-        id: String(detail.group_id),
-        group: 'STUDY',
-        cohort: semester.cohort,
-        semester: semester.semester,
-        track: detail.track ?? '',
-        teamName: detail.name,
-        studyName: detail.name,
-        kind: detail.study_kind === 'MENMEN' ? 'MENTORING' : 'GENERAL',
-        period: detail.period_type === 'SEMESTER' ? '학기' : '방학',
-        leaderId: detail.leader ? detail.leader.member_id : null,
-        leaderName: detail.leader
-          ? displayNameOf(detail.leader.name, detail.leader.name_suffix)
-          : null,
-        schedule: '',
-        description: '',
-        createdAt: '',
-        plannedSessions: detail.planned_sessions,
-        members: [],
-        weeks: [],
-        version: detail.version,
-      }));
+      const groups = await fetchGroups(season.id, groupType);
+      const cohort = groupType === 'ADV_TEAM' ? (semester.advTerm ?? undefined) : semester.cohort;
+      // 스터디 구성원은 스터디를 고를 때 출결표(ATT-48)로, 팀 설정 창은 ATT-25로 읽는다.
+      return groups.map((item) => ({ ...toStudyTeamInfo(item, cohort), version: item.version }));
     }),
   );
   return groupsBySeason.flat();
@@ -220,27 +214,25 @@ export function useCategoryAttendanceData(
   useEffect(() => {
     let isCancelled = false;
     Promise.all([
-      group === 'STUDY'
-        ? loadStudyGroups(semesters)
-        : group === 'ADV'
-          ? fetchTeams(group, { semester: 'all', include: 'sessions' }).then(({ teams }) => teams)
-          : [],
+      group === 'BASE' ? [] : loadGroups(semesters, group === 'ADV' ? 'ADV_TEAM' : 'STUDY'),
+      group === 'ADV' ? fetchAdvTeamAttendance() : [],
       // 회원 목록은 ADV·스터디 팀 설정에서만 쓴다.
       group === 'BASE' ? [] : fetchUsers(),
       loadSemesterWeeks(semesters, group),
     ])
-      .then(([own, users, semesterWeeks]) => {
+      .then(([own, advAttendance, users, semesterWeeks]) => {
         if (isCancelled) return;
         setState({
           source: {
             own,
+            advAttendance,
             users,
             ...semesterWeeks,
           },
           status: 'ready',
           error: null,
         });
-        setAttendance(attendanceOfTeams(own));
+        setAttendance(attendanceOfTeams(advAttendance));
       })
       .catch((error: unknown) => {
         if (!isCancelled) setState((prev) => ({ ...prev, status: 'error', error: toError(error) }));
@@ -258,10 +250,10 @@ export function useCategoryAttendanceData(
   }, []);
 
   const { source } = state;
-  const view = useMemo(() => {
-    const own = splitTeamList(source.own);
-    return { teams: own.teams, members: own.members };
-  }, [source]);
+  const view = useMemo(
+    () => ({ teams: source.own, members: membersOfTeams(source.advAttendance) }),
+    [source],
+  );
 
   const changeAttendance = useCallback(
     (change: AttendanceChange) => {
@@ -313,23 +305,45 @@ export function useCategoryAttendanceData(
       }
     },
     saveAdvSettings: async (teamId, changes, add, remove) => {
+      const team = source.own.find((item) => item.id === teamId);
+      if (!team) return false;
       let savedChange = false;
       try {
-        const { team, members } = await fetchTeamDetail('ADV', teamId);
-        const added = add.filter((userId) => !members.some((member) => member.userId === userId));
-        if (added.length) {
-          await addTeamMembers('ADV', teamId, added);
+        const detail = await fetchGroupDetail(teamId);
+        let members = detail.members;
+        // 화면이 본 version부터 보내고, 앞 응답의 version으로 다음 요청을 보낸다.
+        let version = team.version;
+        const added = add.filter((userId) => !members.some((item) => item.member_id === userId));
+        if (added.length > 0) {
+          const roster = await fetchEnrollments(detail.season_id);
+          const enrollmentIds = added.flatMap(
+            (userId) => roster.find((entry) => entry.userId === userId)?.enrollmentId ?? [],
+          );
+          // 명단에 없는 회원이 있으면 일부만 저장되지 않게 요청을 보내지 않는다.
+          if (enrollmentIds.length < added.length)
+            throw new ApiError(
+              404,
+              'HTTP_ERROR',
+              '이 반기 명단에 없는 회원이 있어 저장하지 않았습니다. 반기 관리에서 명단에 먼저 추가해 주세요.',
+            );
+          for (const enrollmentId of enrollmentIds) {
+            ({ members, version } = await addGroupMember(teamId, enrollmentId, version));
+            savedChange = true;
+          }
+        }
+        if (changes.teamName !== undefined && changes.teamName !== detail.name) {
+          ({ version } = await renameGroup(teamId, changes.teamName, version));
           savedChange = true;
         }
-        const studyName = changes.studyName !== team.studyName ? changes.studyName : undefined;
-        const leaderId = changes.leaderId !== team.leaderId ? changes.leaderId : undefined;
-        if (studyName !== undefined || leaderId !== undefined) {
-          await updateTeam('ADV', teamId, { studyName, leaderId });
+        const leader = members.find((item) => item.member_id === changes.leaderId);
+        if (leader && leader.member_id !== detail.leader?.member_id) {
+          ({ version } = await assignGroupLeader(teamId, leader.enrollment_id, version));
           savedChange = true;
         }
-        for (const memberId of remove) {
-          if (!members.some((member) => member.id === memberId)) continue;
-          await removeTeamMember('ADV', teamId, memberId);
+        for (const membershipId of remove) {
+          const removed = members.find((item) => String(item.membership_id) === membershipId);
+          if (!removed) continue;
+          ({ version } = await removeGroupMember(teamId, removed.enrollment_id, version));
           savedChange = true;
         }
         return true;

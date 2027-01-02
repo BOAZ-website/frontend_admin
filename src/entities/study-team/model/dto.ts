@@ -1,47 +1,21 @@
-/**
- * 팀 API(/api/v1/adv-teams, base-tracks)의 요청·응답 형태. 스터디 쓰기와 ADV 팀 생성·삭제는 그룹 API(groupDto.ts)를 쓴다.
- * 백엔드와 맞출 계약의 초안이며, 화면 상태 타입(StudyTeamInfo 등)과는 별개다.
- */
-import type { SessionDto, SessionSummaryDto } from '@/entities/attendance/model/dto';
-import type { SemesterDto } from '@/entities/cohort/model/dto';
+/** 팀의 주차 출결 API(옛 경로)가 쓰는 타입. 그룹의 조회와 구성은 그룹 API(groupDto.ts, ATT-24~32)를 쓴다. */
+import type { SessionDto } from '@/entities/attendance/model/dto';
 
 export type TeamGroup = 'STUDY' | 'ADV' | 'BASE';
 export type StudyPeriod = '방학' | '학기';
 export type StudyKind = 'GENERAL' | 'MENTORING';
 
-/** 팀 API로 만들고 고치는 구분. 스터디는 그룹 API(ATT-24~32)와 스터디 출결 API만 쓴다. */
+/** 옛 경로로 주차 출결을 저장하는 구분. 스터디는 스터디 출결 API를 쓴다. */
 export type TeamApiGroup = Exclude<TeamGroup, 'STUDY'>;
 
-/** 구분별 팀 API 경로. */
+/** 구분별 주차 출결 경로의 앞부분. */
 export const TEAM_API_PATHS: Readonly<Record<TeamApiGroup, string>> = {
   ADV: '/api/v1/adv-teams',
   BASE: '/api/v1/base-tracks',
 };
 
-export interface TeamDto {
-  id: string;
-  group: TeamGroup;
-  /** 스터디·BASE는 활동 기수(반기의 기수 번호), ADV는 팀원의 회원 기수. */
-  cohort: number;
-  /** 팀이 출결을 진행하는 반기(예: '26-2'). 반기가 등록되지 않았으면 null. */
-  semester: string | null;
-  track: string;
-  teamName: string;
-  studyName: string;
-  kind: StudyKind;
-  period: StudyPeriod;
-  leaderId: number | null;
-  leaderName: string | null;
-  schedule: string;
-  description: string;
-  createdAt: string;
-  plannedSessions?: number | null;
-  /** 동시 수정 검사 값. 그룹 API(ATT-28)로 지울 때 보낸다. */
-  version: number;
-}
-
 export interface MemberDto {
-  /** 팀 소속 id(team_members.id). 출결 기록은 이 값으로 사람을 가리킨다. */
+  /** 그룹 소속 id(group_membership.id). 출결 기록은 이 값으로 사람을 가리킨다. */
   id: string;
   userId: number;
   name: string;
@@ -51,55 +25,10 @@ export interface MemberDto {
   parallelTrack: string | null;
 }
 
-export interface TeamListQuery {
-  /** 활동 반기(예: '26-2'). 생략하면 현재 반기, 'all'이면 모든 반기. ADV는 그 반기의 ADV 기수 팀이 나온다. */
-  semester?: string;
-  /** 'sessions'면 팀마다 주차별 출결 기록(sessions)을 함께 받는다. */
-  include?: 'sessions';
-  /** ADV 팀의 회원 기수로 거를 때. 주면 semester 대신 쓴다. */
-  term?: number;
-  /** 생략하면 현재 기간, 'all'이면 현재 반기의 방학·학기 팀을 모두 조회한다. */
-  period?: StudyPeriod | 'all';
-  kind?: StudyKind;
-  track?: string;
-  /** 'entry'면 출결 입력 탭(리더 전용)의 목록: 모든 그룹 조회 권한이 없으면 본인이 팀장인 진행 중 그룹만 받는다. */
-  scope?: 'entry';
-}
-
-export interface TeamListItemDto extends TeamDto {
-  members: MemberDto[];
-  /** 주차별 제출 여부와 상태별 인원 수(팀별 출결 현황). */
-  weeks: SessionSummaryDto[];
-  /** include=sessions로 요청했을 때만 있는 주차별 출결 기록. */
-  sessions?: SessionDto[];
-}
-
-export interface TeamListResponse {
-  semester: SemesterDto;
-  teams: TeamListItemDto[];
-}
-
-export interface TeamDetailResponse {
-  team: TeamDto;
+/** ADV 팀 한 곳의 팀원과 주차별 출결. */
+export interface TeamAttendanceDto {
+  /** 그룹 id(activity_group.id) */
+  teamId: string;
   members: MemberDto[];
   sessions: SessionDto[];
-}
-
-export interface UpdateTeamRequest {
-  teamName?: string;
-  /** ADV 프로젝트 이름. 스터디·BASE는 teamName을 바꾸면 함께 바뀐다. */
-  studyName?: string;
-  /** null이면 팀장 해제. 팀원 중의 member.id여야 한다. */
-  leaderId?: number | null;
-  schedule?: string;
-  description?: string;
-}
-
-export interface AddTeamMembersResponse {
-  addedMemberIds: string[];
-  members: MemberDto[];
-}
-
-export interface RemoveTeamMemberResponse {
-  members: MemberDto[];
 }

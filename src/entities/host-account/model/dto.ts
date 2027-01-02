@@ -12,8 +12,8 @@ export interface GroupLeaderAccountResponse extends Required<
     'group_name' | 'group_type' | 'member_id' | 'name' | 'display_name' | 'term' | 'track'
   >
 > {
-  /** 스터디는 activity_group.id(숫자). 임시 API의 ADV 팀은 아직 teams.id(글자)다. */
-  group_id: number | string;
+  /** activity_group.id */
+  group_id: number;
   study_kind: NonNullable<LeaderAccountSchema['study_kind']> | null;
   admin_id: number | null;
   username: string | null;
@@ -36,7 +36,7 @@ export interface HostIssueResponse {
   role: 'HOST';
   team_name: string;
   member_id: number;
-  group_id: number | string;
+  group_id: number;
   leader: {
     enrollment_id: number;
     member_id: number;

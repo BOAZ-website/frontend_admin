@@ -8,7 +8,7 @@ import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { ApiError, createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import { devSeedSql, schemaSql, seedSql } from './dbSql';
-import { setStudyLeader } from './groupApi';
+import { setGroupLeader } from './groupApi';
 
 const codeOf = (call: () => unknown) => {
   try {
@@ -228,7 +228,11 @@ test('ATT-67/70/71/44–46 HOST 제출은 승인 전까지 공식 출결을 만�
   assert.ok(submitted);
   // 다른 이유로 막히지 않도록 이 회원의 출결 기록과 ADV 팀 소속을 비운다.
   execute(db, 'DELETE FROM attendance_record WHERE enrollment_id = ?', [submitted.id]);
-  execute(db, 'DELETE FROM team_members WHERE user_id = ?', [submitted.member_id]);
+  execute(
+    db,
+    "DELETE FROM group_membership WHERE enrollment_id = ? AND group_id IN (SELECT id FROM activity_group WHERE group_type = 'ADV_TEAM')",
+    [submitted.id],
+  );
   const enrollmentUri = `${base}/enrollments/${submitted.id}`;
   const season_role = queryAll<{ season_role: string }>(
     db,
@@ -1236,7 +1240,7 @@ test('ATT-71 제출 오류는 명세의 에러 코드로 구분하고, 숫자가
   )[0];
   assert.ok(round && week);
   // 로그인한 계정을 이 그룹의 스터디장으로 둔다.
-  setStudyLeader(
+  setGroupLeader(
     db,
     group.id,
     queryAll<{ member_id: number }>(db, 'SELECT member_id FROM admin WHERE id=1')[0].member_id,
@@ -1315,7 +1319,7 @@ test('ATT-50/71/46 정정 흐름: 거부된 진행일 변경은 남지 않고, �
     throw new Error('빈 날짜가 없다');
   };
   const [firstDay, movedDay] = [freeDate(weeks[0]), freeDate(weeks[1])];
-  setStudyLeader(
+  setGroupLeader(
     db,
     group.id,
     queryAll<{ member_id: number }>(db, 'SELECT member_id FROM admin WHERE id=1')[0].member_id,

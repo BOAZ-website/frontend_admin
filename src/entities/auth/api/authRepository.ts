@@ -40,9 +40,13 @@ export const isPasswordMatched = (stored: string, given: string): boolean => sto
 const advTeamIdOf = (db: Database, adminId: number): string | null =>
   queryAll<{ id: string }>(
     db,
-    `SELECT t.id FROM admin a JOIN teams t ON t.leader_id = a.member_id
-      JOIN activity_season s ON s.id = t.semester_cohort AND s.status = 'ACTIVE'
-      WHERE a.id = ? AND t.group_type = 'ADV' ORDER BY t.team_name, t.id LIMIT 1`,
+    `SELECT CAST(g.id AS TEXT) AS id
+       FROM admin a
+       JOIN member_enrollment e ON e.member_id = a.member_id
+       JOIN admin_group_leader l ON l.enrollment_id = e.id AND l.revoked_at IS NULL
+       JOIN activity_group g ON g.id = l.group_id AND g.group_type = 'ADV_TEAM'
+       JOIN activity_season s ON s.id = g.activity_season_id AND s.status = 'ACTIVE'
+      WHERE a.id = ? ORDER BY g.name, g.id LIMIT 1`,
     [adminId],
   )[0]?.id ?? null;
 

@@ -140,27 +140,6 @@ export function parsePositiveInt(
   return parsed;
 }
 
-/** 주차별 날짜(주차 번호 → YYYY-MM-DD). */
-export function weekDatesOf(body: Body, key = 'weekDates'): Record<number, string> | undefined {
-  const value = body[key];
-  if (value === undefined || value === null) return undefined;
-  if (typeof value !== 'object' || Array.isArray(value)) {
-    throw badRequest(`${key} 값은 {주차 번호: 'YYYY-MM-DD'} 형태여야 합니다.`);
-  }
-  return Object.fromEntries(
-    Object.entries(value as Record<string, unknown>).map(([week, date]) => {
-      const weekNum = Number(week);
-      if (!Number.isInteger(weekNum) || weekNum < 1 || weekNum > 16) {
-        throw badRequest(`${key}의 주차 번호는 1~16이어야 합니다.`);
-      }
-      if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-        throw badRequest(`${key}의 날짜는 YYYY-MM-DD 형식이어야 합니다.`);
-      }
-      return [weekNum, date];
-    }),
-  );
-}
-
 export interface FilePayload {
   /** 파일 내용(data URL) 또는 이미 올라가 있는 파일 경로·URL. */
   dataUrl: string;

@@ -21,7 +21,7 @@ import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { BODY_CELL, HEAD_ROW, NAME_CELL, ROW_CLASS } from '@/shared/ui/table/tableStyles';
 import { INDEX_WIDTH } from '@/shared/ui/table/columnWidths';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
-import { getTrackLabel, TRACKS, trackLabelOf } from '@/entities/track/model/track';
+import { getTrackLabel, groupByTrack, trackLabelOf } from '@/entities/track/model/track';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
 
 import { PhotoLightbox, PhotoSlot } from './EvidenceSlots';
@@ -138,10 +138,14 @@ export function InputPage({
   const isBlockedWeek = (targetWeek: number) =>
     advLeaderEntryFromWeek === null || targetWeek < advLeaderEntryFromWeek;
 
+  // 사이드바가 그리는 부문별 묶음. 기본 팀은 그 첫 팀이다.
+  const trackTeamGroups = useMemo(() => groupByTrack(advTeams), [advTeams]);
+  const firstTeamId = trackTeamGroups.flatMap((group) => group.items)[0]?.id ?? '';
+
   // 선택한 팀의 id
   const [selectedTeam, setSelectedTeam] = useState<string>(() => {
     if (currentRole === 'HOST' && currentHostTeam) return currentHostTeam;
-    return advTeams[0]?.id ?? '';
+    return firstTeamId;
   });
 
   // 볼 수 있는 팀은 서버가 거른다(HOST는 본인이 팀장인 진행 중 그룹만).
@@ -150,9 +154,9 @@ export function InputPage({
     // HOST가 그룹을 여럿 맡았으면 목록에서 다른 팀을 고를 수 있다.
     if (!advTeams.some((t) => t.id === selectedTeam)) {
       const hostTeam = isHost ? advTeams.find((t) => t.id === currentHostTeam) : undefined;
-      setSelectedTeam((hostTeam ?? advTeams[0])?.id ?? '');
+      setSelectedTeam(hostTeam?.id ?? firstTeamId);
     }
-  }, [advTeams, isHost, currentHostTeam, selectedTeam]);
+  }, [advTeams, isHost, currentHostTeam, selectedTeam, firstTeamId]);
 
   const handlePeriodChange = (period: '방학' | '학기') => {
     setTermPeriod(period);
@@ -470,8 +474,7 @@ export function InputPage({
               <EmptyState variant="group" title="등록된 팀이 없습니다." />
             ) : (
               <div className="space-y-4">
-                {TRACKS.map((track) => {
-                  const trackTeams = advTeams.filter((t) => t.track === track);
+                {trackTeamGroups.map(({ track, items: trackTeams }) => {
                   if (trackTeams.length === 0) return null;
 
                   return (

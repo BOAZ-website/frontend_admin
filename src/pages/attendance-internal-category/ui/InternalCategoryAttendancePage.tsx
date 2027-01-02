@@ -209,6 +209,7 @@ import { buildAttendanceCsv, type CsvColumn } from '../model/attendanceCsv';
 import { CATEGORY_TITLES } from '../model/categoryTitles';
 import { AttendancePeriodTabs } from './AttendancePeriodTabs';
 import { AttendanceTableHead } from './AttendanceTableHead';
+import { advMemberCandidates } from '../model/advCandidates';
 import { BaseAttendanceCreateModal } from './BaseAttendanceCreateModal';
 import { SelectedStudyMembers } from './SelectedStudyMembers';
 import { ScoreValue } from '@/entities/attendance/ui/ScoreValue';
@@ -386,7 +387,7 @@ const CATEGORY_CONFIG: Record<
     subTitle: '분석, 시각화, 엔지니어링 3개 트랙별 BASE 출석 현황을 실시간으로 관리합니다.',
     icon: Calendar,
     teamLabel: '트랙',
-    // 트랙과 트랙원·출결은 DB(teams/team_members/attendance_*)에서 온다.
+    // 트랙과 트랙원, 출결은 출석부(ATT-37)에서 온다.
     teams: [],
     initialAttendees: [],
   },
@@ -404,7 +405,7 @@ const CATEGORY_CONFIG: Record<
     subTitle: '산학 연계 및 실무 프로젝트 어드브 팀별 마일스톤 및 멘토링 출결을 관리합니다.',
     icon: Rocket,
     teamLabel: '프로젝트 팀',
-    // 팀·팀원·출결은 DB(teams/team_members/attendance_*)에서 온다.
+    // 팀은 그룹 목록(ATT-24)에서, 팀원과 출결은 ADV 출결 조회에서 온다.
     teams: [],
     initialAttendees: [],
   },
@@ -549,12 +550,10 @@ interface InternalCategoryAttendancePageProps {
   onGroupChanged?: () => void;
 }
 
-/** 팀 설정 창에서 저장하는 값. 바뀐 항목만 보낸다. leaderId는 팀원의 member.id이며 null이면 팀장 해제. */
+/** 팀 설정 창에서 저장하는 값. 바뀐 항목만 보낸다. leaderId는 팀원의 member.id다. */
 export interface TeamInfoChanges {
   teamName?: string;
-  /** ADV 프로젝트 이름. ADV는 팀 이름(분석 1팀)이 번호로 정해져 있어 이 값을 바꾼다. */
-  studyName?: string;
-  leaderId?: number | null;
+  leaderId?: number;
 }
 
 export function InternalCategoryAttendancePage({
@@ -1015,11 +1014,10 @@ export function InternalCategoryAttendancePage({
   // 팀 설정 변경 창의 팀장은 API가 돌려준 팀 정보(leaderId)를 그대로 쓴다. 바꾸면 바로 저장하고 다시 읽는다.
   const teamSettingsLeaderId =
     (studyTeams ?? []).find((info) => info.id === teamSettingsTeamId)?.leaderId ?? null;
-  // 팀 이름 칸은 저장 버튼(또는 Enter)으로 저장한다. ADV는 화면 제목인 study_name을, 스터디는 team_name을 고친다.
-  const teamSettingsNameKey = category === 'ADV' ? 'studyName' : 'teamName';
+  // 팀 이름 칸은 저장 버튼(또는 Enter)으로 저장한다.
   const teamSettingsSavedName =
-    (studyTeams ?? []).find((info) => info.id === teamSettingsTeamId)?.[teamSettingsNameKey] ?? '';
-  // 스터디 설정 창은 그룹 API(ATT-25·27·29~32)를 쓴다. ADV는 아직 팀 API를 쓴다.
+    (studyTeams ?? []).find((info) => info.id === teamSettingsTeamId)?.teamName ?? '';
+  // 스터디 설정 창은 그룹 API(ATT-25·27·29~32)를 쓴다. ADV는 같은 API를 onSaveAdvSettings로 부른다.
   const isGroupSettings = category === 'STUDY';
   const groupSettings = useGroupSettings(isGroupSettings ? teamSettingsTeamId : null, () =>
     onGroupChanged?.(),
@@ -1050,13 +1048,20 @@ export function InternalCategoryAttendancePage({
         ? settingsDetail.leader.member_id
         : null
       : teamSettingsLeaderId;
-  // 스터디 팀원 후보는 이 반기 명단(ATT-18)이다.
-  const { data: currentSeasonId, error: currentSeasonError } = useLoaded(
-    category === 'STUDY' ? String(currentCohort) : null,
+  const [showCreateAdvModal, setShowCreateAdvModal] = useState(false);
+  // 스터디와 ADV 팀원 후보는 그 반기 명단(ATT-18)이다. ADV는 기수가 달라 반기의 활동 기수로 찾는다.
+  const advRosterTerm = semesterByCohort?.[showCreateAdvModal ? currentCohort : viewCohort]?.cohort;
+  const rosterTerm =
+    category === 'STUDY' ? currentCohort : category === 'ADV' ? advRosterTerm : undefined;
+  const { data: rosterSeasonId, error: rosterSeasonError } = useLoaded(
+    rosterTerm === undefined ? null : String(rosterTerm),
     loadSeasonIdOfTerm,
   );
-  const { members: seasonRoster, error: rosterError } = useSeasonRoster(currentSeasonId);
-  const seasonRosterError = currentSeasonError ?? rosterError;
+  const { members: seasonRoster, error: rosterError } = useSeasonRoster(rosterSeasonId);
+  const seasonRosterError = rosterSeasonError ?? rosterError;
+  // 반기가 없으면 읽을 명단이 없으니 빈 목록이다. null은 읽는 중이다.
+  const advCandidates =
+    advRosterTerm === undefined ? [] : seasonRoster && advMemberCandidates(seasonRoster);
   // null이면 손대지 않음(저장된 값을 보임), ''이면 칸을 비운 상태다.
   const [plannedDraft, setPlannedDraft] = useState<string | null>(null);
   const plannedMin = settingsDetail?.min_allowed ?? 1;
@@ -1077,7 +1082,6 @@ export function InternalCategoryAttendancePage({
           ? `${plannedMax}회차 이하로 입력해주세요`
           : '';
   const [showCreateStudyModal, setShowCreateStudyModal] = useState(false);
-  const [showCreateAdvModal, setShowCreateAdvModal] = useState(false);
   const notifyCreated = (cohort: number, what: string) => {
     showToast(
       `${cohortLabelOf(cohortLabels, cohort)} 반기에 ${withObjectParticle(what)} 만들었습니다.`,
@@ -1128,13 +1132,10 @@ export function InternalCategoryAttendancePage({
     leaderId: number | null,
     teamName: string | null,
   ) => {
-    const leaderName = picked.find((user) => user.id === leaderId)?.name ?? null;
     const result = await onCreateAdvTeam?.({
       cohort,
       track,
       members: picked,
-      weekNums: weekList.map((week) => week.weekNum),
-      leaderName,
       leaderId,
       teamName,
     });
@@ -1274,7 +1275,7 @@ export function InternalCategoryAttendancePage({
         const saved = await onSaveAdvSettings(
           teamSettingsTeamId,
           {
-            studyName: isTeamNameChanged ? teamNameValue.trim() : undefined,
+            teamName: isTeamNameChanged ? teamNameValue.trim() : undefined,
             leaderId: isLeaderChanged ? settingsSelection.leaderId : undefined,
           },
           addedMembers.map((user) => user.id),
@@ -2654,7 +2655,7 @@ export function InternalCategoryAttendancePage({
     downloadCsv(csvContent, defaultExportFilename);
   }
 
-  /** 팀 설정 변경 창을 연다. 팀 이름 칸은 화면 제목을 고친다(ADV는 study_name, 스터디는 team_name). */
+  /** 팀 설정 변경 창을 연다. 팀 이름 칸은 그룹 이름(ATT-27의 name)을 고친다. */
   const openTeamSettings = (teamId: string) => {
     setTeamSettingsTeamId(teamId);
     clearSettingsDrafts();
@@ -3984,6 +3985,8 @@ export function InternalCategoryAttendancePage({
           cohort={currentCohort}
           cohortLabel={cohortLabelOf(cohortLabels, currentCohort)}
           tracks={tracks}
+          candidates={advCandidates}
+          hasLoadError={seasonRosterError !== null}
           onClose={() => setShowCreateAdvModal(false)}
           onCreate={handleCreateAdvTeam}
         />
@@ -4381,8 +4384,8 @@ export function InternalCategoryAttendancePage({
                 value={settingsSelection}
                 onChange={changeSelection}
                 trackOptions={tracks}
-                candidates={isGroupSettings ? rosterCandidates : users}
-                hasLoadError={isGroupSettings && seasonRosterError !== null}
+                candidates={isGroupSettings ? rosterCandidates : advCandidates}
+                hasLoadError={seasonRosterError !== null}
               />
             </div>
           </div>

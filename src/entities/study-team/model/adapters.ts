@@ -1,5 +1,5 @@
 /**
- * 팀 API 응답(TeamDto·MemberDto)을 화면이 쓰는 모양(StudyTeamInfo·Member)으로 바꾼다.
+ * 그룹 API(ATT-24)와 팀 출결 API 응답을 화면이 쓰는 모양(StudyTeamInfo, Member)으로 바꾼다.
  * 백엔드 명세가 바뀌면 이 변환만 고치고 화면은 그대로 둔다.
  */
 import type { SessionDto } from '@/entities/attendance/model/dto';
@@ -9,27 +9,30 @@ import type {
   AttendanceStatus,
   SessionRecord,
 } from '@/entities/attendance/model/types';
+import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import type { RosterEntryDto } from '@/entities/cohort/model/dto';
 
-import type { MemberDto, TeamDto, TeamListItemDto } from './dto';
+import type { MemberDto, TeamAttendanceDto } from './dto';
+import type { GroupSummaryDto } from './groupDto';
 import type { Member, RosterStudy, StudyTeamInfo } from './types';
 
-export function toStudyTeamInfo(team: TeamDto): StudyTeamInfo {
+/** 그룹 목록 한 줄(ATT-24)을 화면의 팀으로 바꾼다. cohort는 화면이 이 그룹을 보는 기수(ADV는 ADV 기수)다. */
+export function toStudyTeamInfo(
+  group: Pick<GroupSummaryDto, 'group_id' | 'name'> & Partial<GroupSummaryDto>,
+  cohort: number | undefined,
+): StudyTeamInfo {
   return {
-    id: team.id,
-    ...(team.leaderId ? { leaderId: team.leaderId } : {}),
-    teamName: team.teamName,
-    studyName: team.studyName,
-    leaderName: team.leaderName ?? '',
-    category: team.track,
-    schedule: team.schedule,
-    studyType: team.period === '학기' ? '학기 스터디' : '방학 스터디',
-    studyKind: team.kind,
-    track: team.track,
-    description: team.description,
-    createdAt: team.createdAt,
-    plannedSessions: team.plannedSessions,
-    cohort: team.cohort,
+    id: String(group.group_id),
+    ...(group.leader ? { leaderId: group.leader.member_id } : {}),
+    teamName: group.name,
+    studyName: group.name,
+    leaderName: group.leader ? displayNameOf(group.leader.name, group.leader.name_suffix) : '',
+    category: group.track ?? '',
+    studyType: group.period_type === 'SEMESTER' ? '학기 스터디' : '방학 스터디',
+    studyKind: group.study_kind === 'MENMEN' ? 'MENTORING' : 'GENERAL',
+    track: group.track ?? '',
+    plannedSessions: group.planned_sessions,
+    cohort,
   };
 }
 
@@ -44,15 +47,9 @@ function toMember(member: MemberDto): Member {
   };
 }
 
-/** 팀 목록 응답을 팀 목록과 팀 id → 팀원 대응표로 나눈다. */
-export function splitTeamList(teams: readonly TeamListItemDto[]): {
-  teams: StudyTeamInfo[];
-  members: Record<string, Member[]>;
-} {
-  return {
-    teams: teams.map(toStudyTeamInfo),
-    members: Object.fromEntries(teams.map((team) => [team.id, team.members.map(toMember)])),
-  };
+/** 팀 id → 팀원 대응표. */
+export function membersOfTeams(teams: readonly TeamAttendanceDto[]): Record<string, Member[]> {
+  return Object.fromEntries(teams.map((team) => [team.teamId, team.members.map(toMember)]));
 }
 
 /** 반기 명단(ATT-18)의 소속 그룹에서 그 반기의 스터디를 모은다. */
@@ -108,7 +105,7 @@ function toAttendanceState(teamId: string, sessions: readonly SessionDto[]): Att
   );
 }
 
-/** include=sessions로 받은 팀 목록 전체의 출결 상태. */
-export function attendanceOfTeams(teams: readonly TeamListItemDto[]): AttendanceState {
-  return Object.assign({}, ...teams.map((team) => toAttendanceState(team.id, team.sessions ?? [])));
+/** 팀 전체의 출결 상태. */
+export function attendanceOfTeams(teams: readonly TeamAttendanceDto[]): AttendanceState {
+  return Object.assign({}, ...teams.map((team) => toAttendanceState(team.teamId, team.sessions)));
 }

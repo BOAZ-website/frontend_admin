@@ -1,29 +1,31 @@
 /**
- * 팀의 주차 출결 쓰기 API. ADV와 BASE가 같은 경로 구조를 쓴다. 스터디 출결은 studyAttendanceRoutes.ts가 맡는다.
+ * 팀의 주차 출결 API(옛 경로). 그룹 자체의 조회와 구성은 groupRoutes.ts(ATT-24~32)가, 스터디 출결은 studyAttendanceRoutes.ts가 맡는다.
+ *   GET  /api/v1/adv-teams/attendance                   ADV 팀마다 팀원과 주차별 출결(scope=entry면 출결 입력 탭에서 볼 팀만)
  *   PUT  .../:teamId/weeks/:weekNum/attendance          출결·비고 저장(제출 전 임시 저장, 운영진의 수정)
  *   POST .../:teamId/weeks/:weekNum/submit              출결 + 활동 사진 + PDF를 한 번에 제출(재제출 가능)
- * ADV는 요청자의 담당 그룹 판정(groupEntry.ts)을 거친다. 로그인하지 않았으면 401이다.
+ * 쓰기는 ADV와 BASE가 같은 경로 구조를 쓴다. ADV는 요청자의 담당 그룹 판정(groupEntry.ts)을 거친다. 로그인하지 않았으면 401이다.
  */
 import type { Database } from 'sql.js';
 
 import type { SubmitWeekResponse } from '@/entities/attendance/model/dto';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { saveAttendanceRecord } from '@/entities/study-team/api/teamRepository';
-import type { TeamApiGroup } from '@/entities/study-team/model/dto';
+import type { TeamApiGroup, TeamAttendanceDto } from '@/entities/study-team/model/dto';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 import { localDateTime } from '@/shared/lib/date';
 import { toFilePath } from '@/shared/lib/file';
 import { toImagePath } from '@/shared/lib/imagePath';
 
-import { checkGroupEntryWrite } from '../groupEntry';
+import { checkGroupEntryWrite, entryTeamFilter } from '../groupEntry';
 import {
   ATTENDANCE_STATUSES,
+  currentSemester,
   findTeam,
   findSemesterWeek,
   listMembers,
+  listTeams,
   loadSessions,
   MENTORING_SUB_TYPES,
-  resolveSemester,
   type SubType,
   TEAM_PATHS,
   type TeamDto,
@@ -39,6 +41,7 @@ import {
   readBody,
   requiredString,
 } from '../validate';
+import { requireAny } from './adminAccountRoutes';
 
 /** 화면에 보이는 형식(YYYY-MM-DD HH:MM)의 현재 시각. 시드 데이터와 같은 형식이다. */
 export function nowStamp(): string {
@@ -61,15 +64,8 @@ interface WeekContext {
 function resolveWeekContext(db: Database, request: MockRequest, group: TeamApiGroup): WeekContext {
   const team = findTeam(db, request.params.teamId, group);
   const weekNum = parsePositiveInt(request.params.weekNum, 'weekNum') as number;
-  if (!team.semester) {
-    throw new ApiError(
-      409,
-      'TEAM_SEMESTER_NOT_FOUND',
-      '이 팀이 출결을 진행할 반기가 등록되어 있지 않습니다.',
-    );
-  }
   // 주차 진행 상태는 팀이 출결을 진행하는 반기의 값을 따른다.
-  const week = findSemesterWeek(db, resolveSemester(db, team.semester).cohort, weekNum);
+  const week = findSemesterWeek(db, team.seasonId, weekNum);
   if (week.status === 'UPCOMING') {
     throw new ApiError(
       409,
@@ -88,7 +84,7 @@ function parseRecords(db: Database, team: TeamDto, body: Body): RecordInput[] {
   if (!Array.isArray(raw))
     throw new ApiError(400, 'INVALID_INPUT_VALUE', 'records 값은 배열이어야 합니다.');
 
-  const memberIds = new Set(listMembers(db, team.id).map((member) => member.id));
+  const memberIds = new Set(listMembers(db, team).map((member) => member.id));
   const allowedSubTypes: readonly SubType[] =
     team.kind === 'MENTORING' ? ['', ...MENTORING_SUB_TYPES] : [''];
   return raw.map((item) => {
@@ -181,7 +177,7 @@ function writePdf(db: Database, team: TeamDto, weekId: string, pdf: FilePayload 
 }
 
 function currentSession(db: Database, context: WeekContext) {
-  return loadSessions(db, context.team.id, context.weekNum)[0];
+  return loadSessions(db, context.team, context.weekNum)[0];
 }
 
 function attendanceRoutesFor(group: TeamApiGroup): MockRoute[] {
@@ -241,6 +237,30 @@ function attendanceRoutesFor(group: TeamApiGroup): MockRoute[] {
   ];
 }
 
-export const teamAttendanceRoutes: MockRoute[] = (['ADV', 'BASE'] as const).flatMap(
-  attendanceRoutesFor,
-);
+// shortcut: ADV 출결을 팀마다 통째로 준다. ADV 출결 기록을 명세 경로로 옮기면(#372) 지운다.
+const advAttendanceRoute: MockRoute = {
+  method: 'GET',
+  pattern: `${TEAM_PATHS.ADV}/attendance`,
+  summary:
+    'ADV 팀마다 팀원과 주차별 출결(모든 반기). scope=entry면 현재 반기에서 요청자가 출결 입력 탭에 볼 수 있는 팀만',
+  handler: ({ db, query }): TeamAttendanceDto[] => {
+    const isEntry = query.get('scope') === 'entry';
+    // 전체 조회는 ADV 그룹 목록(ATT-24)과 같은 권한을 요구한다. entry는 아래 필터가 거른다.
+    if (!isEntry) requireAny(db, 'ATTENDANCE_GROUP_WRITE', 'ATTENDANCE_ADV_READ');
+    const teams = isEntry
+      ? listTeams(db, { group: 'ADV', semesterCohort: currentSemester(db).cohort }).filter(
+          entryTeamFilter(db),
+        )
+      : listTeams(db, { group: 'ADV' });
+    return teams.map((team) => ({
+      teamId: team.id,
+      members: listMembers(db, team),
+      sessions: loadSessions(db, team),
+    }));
+  },
+};
+
+export const teamAttendanceRoutes: MockRoute[] = [
+  advAttendanceRoute,
+  ...(['ADV', 'BASE'] as const).flatMap(attendanceRoutesFor),
+];

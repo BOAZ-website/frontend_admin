@@ -1291,18 +1291,21 @@ studyAttendanceRoutes.push(
 /** 담당 ADV 팀(ATT-67). 시험 계정은 진행 중인 반기의 모든 팀이다. */
 function leaderAdvGroupsOf(db: Database, actor: ReturnType<typeof requireAny>) {
   const teams = queryAll<{
-    id: string;
-    team_name: string;
+    id: number;
+    name: string;
     track: string;
     season_id: number;
     member_count: number;
   }>(
     db,
-    `SELECT t.id, t.team_name, t.track, t.semester_cohort AS season_id,
-            (SELECT COUNT(*) FROM team_members tm WHERE tm.team_id = t.id) AS member_count
-       FROM teams t JOIN activity_season s ON s.id = t.semester_cohort
-      WHERE t.group_type = 'ADV' AND s.status = 'ACTIVE' AND (? OR t.leader_id = ?)
-      ORDER BY t.team_name, t.id`,
+    `SELECT g.id, g.name, g.track, g.activity_season_id AS season_id,
+            (SELECT COUNT(*) FROM group_membership m JOIN member_enrollment e
+                 ON e.id = m.enrollment_id AND e.deleted_at IS NULL WHERE m.group_id = g.id) AS member_count
+       FROM activity_group g JOIN activity_season s ON s.id = g.activity_season_id
+      WHERE g.deleted_at IS NULL AND g.group_type = 'ADV_TEAM' AND s.status = 'ACTIVE'
+        AND (? OR g.id IN (SELECT l.current_group_id FROM admin_group_leader l
+          JOIN member_enrollment e ON e.id = l.enrollment_id WHERE e.member_id = ?))
+      ORDER BY g.name, g.id`,
     [isFullAccessAccount(actor) ? 1 : 0, actor.member_id],
   );
   return teams.map((team) => {
@@ -1318,7 +1321,7 @@ function leaderAdvGroupsOf(db: Database, actor: ReturnType<typeof requireAny>) {
     const isOpen = entryNo !== null && lastAdvWeekNo !== undefined && lastAdvWeekNo >= entryNo;
     return {
       group_id: team.id,
-      name: team.team_name,
+      name: team.name,
       group_type: 'ADV_TEAM',
       study_kind: null,
       planned_sessions: null,

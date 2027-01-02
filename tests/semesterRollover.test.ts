@@ -3,26 +3,15 @@ import test from 'node:test';
 
 import initSqlJs from 'sql.js';
 
-import type { TeamListResponse } from '../src/entities/study-team/model/dto';
 import type { AttendanceMetaResponse } from '../src/entities/attendance/model/dto';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
-import { createRouter } from '../src/shared/api/mock/router';
-import { commonRoutes } from '../src/shared/api/mock/routes/commonRoutes';
-import { userRoutes } from '../src/shared/api/mock/routes/userRoutes';
-import { eventRoutes } from '../src/shared/api/mock/routes/eventRoutes';
-import { seasonRoutes } from '../src/shared/api/mock/routes/seasonRoutes';
-import { teamRoutes } from '../src/shared/api/mock/routes/teamRoutes';
+import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
+import { ApiError, createRouter } from '../src/shared/api/mock/router';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
 import { ledGroupsOf } from './groupApi';
 
 // 유저 DB + 행사 DB(앱과 같은 순서로 함께 올린다)
-const router = createRouter([
-  ...commonRoutes,
-  ...userRoutes,
-  ...teamRoutes,
-  ...eventRoutes,
-  ...seasonRoutes,
-]);
+const router = createRouter(MOCK_ROUTES);
 
 async function freshDb() {
   const SQL = await initSqlJs();
@@ -40,12 +29,12 @@ const operatorCountOf = (db: Awaited<ReturnType<typeof freshDb>>) =>
 
 test('현재 반기가 넘어가면 HOST 계정만 삭제하고 지난 팀·출결은 조회용으로 보존한다', async () => {
   const db = await freshDb();
-  const oldTeams = router.dispatch(
-    db,
-    'GET',
-    '/api/v1/adv-teams?semester=26-2',
-    undefined,
-  ) as TeamListResponse;
+  const teamIds = () =>
+    queryAll<{ id: number }>(
+      db,
+      'SELECT id FROM activity_group WHERE activity_season_id = 27 AND deleted_at IS NULL ORDER BY id',
+    ).map((row) => row.id);
+  const oldTeams = teamIds();
   const oldRecordCount = queryAll<{ count: number }>(
     db,
     'SELECT COUNT(*) AS count FROM attendance_records',
@@ -67,16 +56,7 @@ test('현재 반기가 넘어가면 HOST 계정만 삭제하고 지난 팀·출�
     queryAll<{ count: number }>(db, 'SELECT COUNT(*) AS count FROM attendance_records')[0].count,
     oldRecordCount,
   );
-  const archived = router.dispatch(
-    db,
-    'GET',
-    '/api/v1/adv-teams?semester=26-2',
-    undefined,
-  ) as TeamListResponse;
-  assert.deepEqual(
-    archived.teams.map((team) => team.id),
-    oldTeams.teams.map((team) => team.id),
-  );
+  assert.deepEqual(teamIds(), oldTeams);
 });
 
 test('이미 현재인 반기를 다시 저장해도 HOST 계정은 삭제하지 않는다', async () => {
@@ -238,32 +218,40 @@ test('팀에는 해당 반기 명단에 등록된 회원만 추가할 수 있다
   router.dispatch(db, 'PATCH', '/api/v1/admin/attendance/seasons/27/archive', { confirm: true });
   router.dispatch(db, 'PATCH', '/api/v1/admin/attendance/seasons/28/activate', undefined);
 
+  router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
+  // 지난 반기(26-2)의 등록은 이 반기 명단이 아니다.
+  const [{ id: outsider }] = queryAll<{ id: number }>(
+    db,
+    'SELECT id FROM member_enrollment WHERE activity_season_id = 27 AND member_id = 72',
+  );
   assert.throws(
     () =>
-      router.dispatch(db, 'POST', '/api/v1/base-tracks', {
-        semester: '27-1',
+      router.dispatch(db, 'POST', '/api/v1/admin/attendance/seasons/28/groups', {
+        group_type: 'ADV_TEAM',
         track: 'ANALYSIS',
-        memberIds: [72],
+        name: '시험 프로젝트',
+        leader_enrollment_id: outsider,
+        member_enrollment_ids: [outsider],
       }),
-    /해당 반기 명단에 등록되지 않은 회원/,
+    (error: unknown) => error instanceof ApiError && error.code === 'ENROLLMENT_SEASON_MISMATCH',
   );
 });
 
 test('출결 핵심 데이터는 반기 외래 키로 직접 귀속된다', async () => {
   const db = await freshDb();
-  const teamColumns = queryAll<{ name: string }>(db, 'PRAGMA table_info(teams)').map(
+  const teamColumns = queryAll<{ name: string }>(db, 'PRAGMA table_info(activity_group)').map(
     ({ name }) => name,
   );
   const eventColumns = queryAll<{ name: string }>(db, 'PRAGMA table_info(events)').map(
     ({ name }) => name,
   );
 
-  assert.ok(teamColumns.includes('semester_cohort'));
+  assert.ok(teamColumns.includes('activity_season_id'));
   assert.ok(eventColumns.includes('semester_cohort'));
   assert.equal(
     queryAll<{ count: number }>(
       db,
-      'SELECT COUNT(*) AS count FROM teams WHERE semester_cohort IS NULL',
+      'SELECT COUNT(*) AS count FROM activity_group WHERE activity_season_id IS NULL',
     )[0].count,
     0,
   );

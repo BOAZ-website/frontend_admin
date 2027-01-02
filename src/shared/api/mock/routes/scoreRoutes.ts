@@ -8,7 +8,7 @@
  *   · period(방학·학기)를 주면 그 기간의 주차만 계산한다
  *   · BASE의 weekNum은 공통 주차 번호다(ADV와 스터디는 옛 주차 번호)
  * 점수 규칙은 DB(score_rules)에서 반기 시작일에 적용되던 버전을 쓴다.
- * shortcut: BASE 줄은 옛 트랙원만 준다. BASE 화면을 /admin/attendance/base로 옮기면(#372) BASE를 이 API에서 뺀다.
+ * shortcut: BASE 줄은 옛 주차 번호로 방학과 학기를 가른다. BASE 화면을 /admin/attendance/base로 옮기면(#372) BASE를 이 API에서 뺀다.
  */
 import type { Database } from 'sql.js';
 
@@ -85,7 +85,7 @@ function teamScores(
   const baseSessions = (isBase ? loadBaseSessions(db, seasonId) : []).filter(
     (session) => (weekNum === undefined || session.week_no === weekNum) && isInPeriod(session),
   );
-  const sessions = (isBase ? [] : loadSessions(db, team.id)).filter(
+  const sessions = (isBase ? [] : loadSessions(db, team)).filter(
     (session) =>
       session.weekStatus !== 'UPCOMING' &&
       (weekNum === undefined || session.weekNum === weekNum) &&
@@ -101,7 +101,7 @@ function teamScores(
   );
   const enrollments = new Map(enrollmentsOf(db, seasonId).map((row) => [row.member_id, row]));
 
-  const rows = listMembers(db, team.id).flatMap((member) =>
+  const rows = listMembers(db, team).flatMap((member) =>
     subTypes.map((subType) => {
       const enrollment = enrollments.get(member.userId);
       const quitOn = team.track === enrollment?.parallel_track ? enrollment.parallel_quit_on : null;

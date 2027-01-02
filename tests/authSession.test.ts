@@ -13,7 +13,13 @@ import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
 import { ECHO_ROUTE } from './echoRoute';
-import { issueHostBody, ledGroupsOf, orderedLedGroupsOf, studyGroupApi } from './groupApi';
+import {
+  issueHostBody,
+  ledGroupsOf,
+  orderedLedGroupsOf,
+  groupApi,
+  setGroupLeader,
+} from './groupApi';
 
 // 2026-10-22 "시스템 및 계정 정리 계약"의 로그인·세션·역할 동기화·부문 순서·감사 로그 필터 시험.
 
@@ -53,7 +59,7 @@ interface AuditRow {
 }
 
 // 시드 값. 운영진 6번은 기획팀 팀장 김민정(31).
-// HOST 계정은 admin 표에 role = 'HOST'로 있다. host_c(101)는 4번 스터디 팀장, host_adv_ana1(102)은 adv_t1과 5번 스터디 팀장이다.
+// HOST 계정은 admin 표에 role = 'HOST'로 있다. host_c(101)는 4번 스터디 팀장, host_adv_ana1(102)은 101번 ADV 팀과 5번 스터디 팀장이다.
 const PLANNER = { username: 'boaz_plan_1', password: 'Boaz!2026', id: 6, userId: 31 };
 const HOST_C = { username: 'host_c', password: 'boaz2026!c', id: 101, userId: 45 };
 const HOST_ADV = {
@@ -152,9 +158,9 @@ test('로그인: HOST 계정이 맞으면 HOST 세션과 담당 ADV 팀(현재 �
   // 담당 그룹 목록(ATT-67)은 ADV 팀이 먼저, 그다음 스터디다.
   assert.deepEqual(
     call<LeaderGroups>('GET', LEADER_GROUPS).data.map((group) => group.group_id),
-    ['adv_t1', 5],
+    [101, 5],
   );
-  assert.equal(session.advTeamId, 'adv_t1');
+  assert.equal(session.advTeamId, '101');
   // 스터디장은 ADV 팀이 없다.
   assert.equal(login(HOST_C.username, HOST_C.password).advTeamId, null);
 });
@@ -162,9 +168,8 @@ test('로그인: HOST 계정이 맞으면 HOST 세션과 담당 ADV 팀(현재 �
 test('담당 그룹 목록(ATT-67)은 맡은 그룹과 순서까지 같고, 세션의 ADV 팀은 그 첫 ADV 팀이다', async () => {
   const { db, call } = await setup();
   // ADV를 둘 맡긴다. id는 뒤지만 팀 이름이 앞인 팀이 먼저여야 한다.
-  execute(db, "UPDATE teams SET leader_id = ?, team_name = '!' WHERE id = 'adv_t2'", [
-    HOST_ADV.userId,
-  ]);
+  setGroupLeader(db, 102, HOST_ADV.userId);
+  execute(db, "UPDATE activity_group SET name = '!' WHERE id = 102");
   const hosts = queryAll<{ id: number; username: string }>(
     db,
     "SELECT id, username FROM admin WHERE role = 'HOST'",
@@ -179,7 +184,7 @@ test('담당 그룹 목록(ATT-67)은 맡은 그룹과 순서까지 같고, 세�
     );
     const firstAdv = data.find((group) => group.group_type === 'ADV_TEAM');
     assert.equal(session.advTeamId, firstAdv ? String(firstAdv.group_id) : null);
-    if (id === HOST_ADV.id) assert.equal(session.advTeamId, 'adv_t2');
+    if (id === HOST_ADV.id) assert.equal(session.advTeamId, '102');
   }
 });
 
@@ -192,12 +197,8 @@ test('로그인: 운영진이 ADV 팀장이면 운영진 세션에도 ADV 팀이
   assert.deepEqual(ledGroupsOf(db, master.accountId), ['1']);
   assert.equal(master.advTeamId, null);
 
-  execute(
-    db,
-    "UPDATE teams SET leader_id = (SELECT member_id FROM admin WHERE id = ?) WHERE id = 'adv_t2'",
-    [master.accountId],
-  );
-  assert.equal(login('boaz_master', 'Boaz!2026').advTeamId, 'adv_t2');
+  setGroupLeader(db, 102, 15);
+  assert.equal(login('boaz_master', 'Boaz!2026').advTeamId, '102');
 });
 
 test('로그인: 계정 만들기 때 정한 아이디·초기 비밀번호로 로그인된다', async () => {
@@ -251,7 +252,7 @@ test('로그인: 시드 35~40번 운영진도 받은 아이디와 Boaz!2026으�
 test('로그인: 팀장이 바뀌어 정리된 HOST 계정은 401 INVALID_CREDENTIALS', async () => {
   const { db, call, login } = await setup();
   // 4번 스터디의 팀장(host_c 주인)을 같은 팀 팀원 78로 바꾼다. host_c는 다른 그룹을 맡지 않아 지워진다.
-  studyGroupApi(db, call, 4).setLeader(78);
+  groupApi(db, call, 4).setLeader(78);
 
   expectApiError(() => login(HOST_C.username, HOST_C.password), 401, 'INVALID_CREDENTIALS');
 });
@@ -385,11 +386,11 @@ test('감사 기록 어디에도 비밀번호가 남지 않는다(로그인·계
     is_leader: false,
   });
   call('PATCH', '/api/v1/admin/accounts/7/password', { new_password: 'Changed!2027' });
-  // HOST 계정 발급(adv_t9 팀장 95는 계정이 없다)
+  // HOST 계정 발급(109 팀장 95는 계정이 없다)
   call(
     'POST',
-    '/api/v1/admin/attendance/groups/adv_t9/leader/account',
-    issueHostBody(db, 'adv_t9', 'host_adv_eng3', 'Hosted!2027'),
+    '/api/v1/admin/attendance/groups/109/leader/account',
+    issueHostBody(db, '109', 'host_adv_eng3', 'Hosted!2027'),
   );
   // 400으로 거절된 요청도 기록되면 비밀번호가 남으면 안 된다.
   expectApiError(
@@ -511,12 +512,12 @@ test('운영진 계정 만들기에 HOST 아이디를 쓰면 409 DUPLICATE_USERN
 
 test('HOST 계정 발급에 운영진 아이디나 다른 HOST 아이디를 쓰면 409 DUPLICATE_USERNAME', async () => {
   const { db, call } = await setup();
-  // adv_t2 팀장(81)은 계정이 없어 발급 대상이다.
+  // 102 팀장(81)은 계정이 없어 발급 대상이다.
   const issue = (username: string) =>
     call(
       'POST',
-      '/api/v1/admin/attendance/groups/adv_t2/leader/account',
-      issueHostBody(db, 'adv_t2', username, 'boaz2026!new'),
+      '/api/v1/admin/attendance/groups/102/leader/account',
+      issueHostBody(db, '102', username, 'boaz2026!new'),
     );
 
   expectApiError(() => issue('boaz_master'), 409, 'DUPLICATE_USERNAME');

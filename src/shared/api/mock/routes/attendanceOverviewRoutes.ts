@@ -121,8 +121,8 @@ export function readAttendanceOverview(
   };
   const advTeams = listTeams(db, { semesterCohort: season.id, group: 'ADV' }).map((team) => ({
     ...team,
-    members: listMembers(db, team.id),
-    sessions: loadSessions(db, team.id),
+    members: listMembers(db, team),
+    sessions: loadSessions(db, team),
   }));
   type Team = (typeof advTeams)[number];
   const advStateOf = (team: Team | undefined, memberId: number, week: Week): OverviewCellState => {

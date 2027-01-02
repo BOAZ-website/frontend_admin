@@ -5,7 +5,7 @@
  *  · 운영진 계정은 지우지 않는다. 리더 권한은 그룹장에서 빠지면 함께 빠진다.
  *  · 시작 전이거나 진행 중인 그룹을 하나라도 맡은 HOST 계정은 남긴다(다음 반기 팀장으로 미리 지정된 사람 포함).
  *  · 그 밖의 HOST 계정은 지운다.
- * 맡은 그룹은 그룹의 현재 팀장(all_groups.leader_id)으로 판단한다. 다음 반기 그룹도 들어 있다.
+ * 맡은 그룹은 그룹의 현재 그룹장(admin_group_leader)으로 판단한다. 다음 반기 그룹도 들어 있다.
  */
 import type { Database } from 'sql.js';
 
@@ -23,12 +23,14 @@ export function cleanupHostAccounts(db: Database, userIds?: readonly (number | n
 
   const states = groupStates(db);
   const leadingUserIds = new Set(
-    queryAll<{ id: string; leader_id: number }>(
+    queryAll<{ group_id: number; member_id: number }>(
       db,
-      "SELECT id, leader_id FROM all_groups WHERE leader_id IS NOT NULL AND group_type IN ('ADV', 'STUDY')",
+      `SELECT l.current_group_id AS group_id, e.member_id
+         FROM admin_group_leader l JOIN member_enrollment e ON e.id = l.enrollment_id
+        WHERE l.revoked_at IS NULL`,
     )
-      .filter((team) => states.has(team.id) && states.get(team.id) !== 'ENDED')
-      .map((team) => team.leader_id),
+      .filter(({ group_id }) => states.has(group_id) && states.get(group_id) !== 'ENDED')
+      .map(({ member_id }) => member_id),
   );
   const hosts = queryAll<{ id: number; member_id: number }>(
     db,

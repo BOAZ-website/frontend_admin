@@ -8,22 +8,18 @@ import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
 import { devSeedSql, schemaSql, seedSql } from './dbSql';
 
-test('스터디 시드는 옛 표 없이 ERD 표에만 있고, 구성원과 그룹장이 반기 명단과 맞는다', async () => {
+test('ADV 팀과 스터디 시드의 구성원과 그룹장이 반기 명단과 맞는다', async () => {
   const SQL = await initSqlJs();
   const db = createDatabase(SQL, schemaSql, `${seedSql}\n${devSeedSql}`);
 
-  assert.deepEqual(
-    queryAll(db, "SELECT id FROM teams WHERE group_type NOT IN ('ADV', 'BASE')"),
-    [],
-  );
   assert.deepEqual(
     queryAll(db, "SELECT member_id FROM attendance_records WHERE sub_type <> ''"),
     [],
   );
   const countsOf = (table: string) =>
     queryAll<{ n: number }>(db, `SELECT COUNT(*) AS n FROM ${table}`)[0].n;
-  assert.equal(countsOf('activity_group'), 49);
-  assert.equal(countsOf('group_membership'), 207);
+  assert.equal(countsOf('activity_group'), 69);
+  assert.equal(countsOf('group_membership'), 275);
   // 구성원은 그 그룹의 반기에 등록된(취소하지 않은) 회원이다.
   assert.deepEqual(
     queryAll(

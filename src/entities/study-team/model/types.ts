@@ -19,14 +19,11 @@ export interface StudyTeamInfo {
   studyName: string;
   leaderName: string;
   category: string;
-  schedule: string;
   studyType: StudyPeriodType;
   /** 방학 멘멘 스터디 여부. 없으면 일반 스터디로 취급한다. */
   studyKind?: 'MENTORING' | 'GENERAL';
   /** 멘멘 스터디의 부문 코드(Track). */
   track?: string;
-  description?: string;
-  createdAt: string;
   plannedSessions?: number | null;
   /** 활동 기수. 없으면 기본(현재) 기수로 본다. */
   cohort?: number;

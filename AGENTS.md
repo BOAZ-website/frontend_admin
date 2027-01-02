@@ -142,7 +142,7 @@ localStorage 키는 `boaz_` 접두사를 씁니다. 출결 점수는 화면에�
 
 이 저장소에서 가장 혼동하기 쉬운 지점입니다.
 
-- `src/entities/attendance/model/types.ts`의 `AttendanceStatus`는 `present`, `late`, `absent`, `earlyLeave`, `excusedAbsent`, `remote`, `unexcusedLate`, `unexcusedAbsent`, `unmarked` 9가지입니다. `InputPage`, `StudyInputPage`, `ScoresPage`가 이 모델을 사용하고, 세션 식별자는 `sessionKey(week, activity, team)`으로 만든 `"w1|study|A팀"` 형태의 문자열 키입니다.
+- `src/entities/attendance/model/types.ts`의 `AttendanceStatus`는 `present`, `late`, `absent`, `earlyLeave`, `excusedAbsent`, `remote`, `unexcusedLate`, `unexcusedAbsent`, `unmarked` 9가지입니다. `InputPage`, `StudyInputPage`, `ScoresPage`가 이 모델을 사용하고, 세션 식별자는 `sessionKey(week, activity, team)`으로 만든 `"w1|study|101"` 형태(team은 팀 id)의 문자열 키입니다.
 - `src/pages/attendance-internal-category/ui/InternalCategoryAttendancePage.tsx`의 `AttendStatus`는 위 `AttendanceStatus`의 별칭이고, 데이터는 `model/useCategoryAttendanceData.ts`가 API에서 읽습니다. BASE/ADV/STUDY 세 페이지가 이 컴포넌트를 `category` prop으로 구분해 공유합니다.
 
 행사 화면은 `src/entities/event/model/types.ts`의 `AttendStatus`를 따로 씁니다. 위 9가지에서 `remote`가 빠진 8가지입니다. 출결 상태를 다루는 작업을 할 때는 어느 타입을 쓰는 화면인지 먼저 확인해야 합니다.

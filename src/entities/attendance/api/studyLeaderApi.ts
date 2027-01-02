@@ -22,10 +22,11 @@ export interface LeaderStudyGroup {
   suggested_round_no: number | null;
 }
 
-interface LeaderAdvGroup {
-  /** 임시 API의 ADV 팀은 아직 teams.id(글자)다. */
-  group_id: number | string;
+export interface LeaderAdvGroup {
+  group_id: number;
+  name: string;
   group_type: 'ADV_TEAM';
+  track: Track;
 }
 
 interface StudySubmissionItem {
@@ -79,6 +80,11 @@ export async function fetchLeaderAdvTeamId(): Promise<string | null> {
     if (isApiError(error, { status: 403 })) return null;
     throw error;
   }
+}
+
+export async function fetchLeaderAdvGroups(): Promise<LeaderAdvGroup[]> {
+  const data = await fetchLeaderGroups();
+  return data.filter((group): group is LeaderAdvGroup => group.group_type === 'ADV_TEAM');
 }
 
 export async function fetchLeaderStudyGroups(): Promise<LeaderStudyGroup[]> {

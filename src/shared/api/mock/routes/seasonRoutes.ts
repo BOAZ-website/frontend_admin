@@ -565,10 +565,10 @@ function newbieStudyMissingOf(db: Database, seasonId: number) {
 const hasAttendance = (db: Database, seasonId: number, memberId: number) =>
   queryAll(
     db,
-    `SELECT 1 FROM attendance_records r
-       JOIN team_members tm ON tm.id = r.member_id
-       JOIN teams t ON t.id = r.team_id
-      WHERE t.semester_cohort = ?1 AND tm.user_id = ?2 AND r.status <> 'unmarked'
+    `SELECT 1 FROM adv_attendance_records r
+       JOIN group_membership gm ON gm.id = r.member_id
+       JOIN member_enrollment e ON e.id = gm.enrollment_id
+      WHERE e.activity_season_id = ?1 AND e.member_id = ?2 AND r.status <> 'unmarked'
      UNION ALL
      SELECT 1 FROM attendance_record r JOIN member_enrollment e ON e.id = r.enrollment_id
       WHERE e.activity_season_id = ?1 AND e.member_id = ?2
@@ -579,10 +579,13 @@ const hasAttendance = (db: Database, seasonId: number, memberId: number) =>
   ).length > 0;
 
 const groupKindsOf = (db: Database, seasonId: number, memberId: number) =>
-  queryAll<{ group_type: string; kind: string }>(
+  queryAll<{ group_type: 'ADV_TEAM' | 'STUDY'; study_kind: 'MENMEN' | 'GENERAL' | null }>(
     db,
-    `SELECT t.group_type, t.kind FROM all_group_members tm JOIN all_groups t ON t.id = tm.team_id
-      WHERE t.semester_cohort = ? AND tm.user_id = ?`,
+    `SELECT g.group_type, g.study_kind
+       FROM group_membership gm
+       JOIN activity_group g ON g.id = gm.group_id AND g.deleted_at IS NULL
+       JOIN member_enrollment e ON e.id = gm.enrollment_id
+      WHERE g.activity_season_id = ? AND e.member_id = ?`,
     [seasonId, memberId],
   );
 
@@ -1058,8 +1061,8 @@ export const seasonRoutes: MockRoute[] = [
       const hasRecords =
         queryAll(
           db,
-          `SELECT 1 FROM attendance_records r JOIN teams t ON t.id = r.team_id
-            WHERE t.semester_cohort = ?1 AND r.status <> 'unmarked'
+          `SELECT 1 FROM adv_attendance_records r JOIN activity_group g ON g.id = r.team_id
+            WHERE g.activity_season_id = ?1 AND r.status <> 'unmarked'
            UNION ALL
            SELECT 1 FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
             WHERE s.activity_season_id = ?1 LIMIT 1`,
@@ -1071,7 +1074,6 @@ export const seasonRoutes: MockRoute[] = [
           '진행 예정 반기이고 출결 기록이 없을 때만 지울 수 있습니다.',
         );
       }
-      execute(db, 'DELETE FROM teams WHERE semester_cohort = ?', [id]);
       execute(db, 'DELETE FROM admin_group_leader WHERE activity_season_id = ?', [id]);
       execute(
         db,
@@ -1453,7 +1455,7 @@ export const seasonRoutes: MockRoute[] = [
         current.parallel_track &&
         parallel !== current.parallel_track &&
         (current.has_parallel_attendance ||
-          groups.filter((group) => group.group_type === 'ADV').length >= 2)
+          groups.filter((group) => group.group_type === 'ADV_TEAM').length >= 2)
       ) {
         throw conflict('ENROLLMENT_IN_USE', '시작한 병행은 바꾸거나 지울 수 없습니다.');
       }
@@ -1461,7 +1463,7 @@ export const seasonRoutes: MockRoute[] = [
       if (
         role !== enrollment.season_role &&
         (hasAttendance(db, enrollment.activity_season_id, enrollment.member_id) ||
-          (role !== 'ADV' && groups.some((group) => group.group_type === 'ADV')))
+          (role !== 'ADV' && groups.some((group) => group.group_type === 'ADV_TEAM')))
       ) {
         throw conflict(
           'ENROLLMENT_IN_USE',
@@ -1472,7 +1474,7 @@ export const seasonRoutes: MockRoute[] = [
         'menmen_joined' in input
           ? booleanOf(input.menmen_joined, 'menmen_joined')
           : current.menmen_joined;
-      if (!menmen && groups.some((group) => group.kind === 'MENTORING')) {
+      if (!menmen && groups.some((group) => group.study_kind === 'MENMEN')) {
         throw conflict('ENROLLMENT_IN_USE', '멘멘 스터디에 속해 있어 멘멘 참여를 끌 수 없습니다.');
       }
       const note = 'note' in input ? noteOf(input.note) : current.note;
@@ -1527,12 +1529,6 @@ export const seasonRoutes: MockRoute[] = [
       ) {
         throw conflict('ENROLLMENT_IN_USE', '그룹장 이력이 있어 명단에서 뺄 수 없습니다.');
       }
-      execute(
-        db,
-        `DELETE FROM team_members WHERE user_id = ?
-           AND team_id IN (SELECT id FROM teams WHERE semester_cohort = ?)`,
-        [enrollment.member_id, enrollment.activity_season_id],
-      );
       execute(db, 'DELETE FROM group_membership WHERE enrollment_id = ?', [enrollment.id]);
       execute(
         db,

@@ -2,7 +2,7 @@
  * 출결 API 호출: 기준 데이터(반기·주차), 팀 주차 출결 저장·제출, 점수.
  * 화면은 경로를 직접 쓰지 않고 이 함수들을 부른다.
  */
-import type { TeamApiGroup } from '@/entities/study-team/model/dto';
+import type { TeamApiGroup, TeamAttendanceDto } from '@/entities/study-team/model/dto';
 import { TEAM_API_PATHS } from '@/entities/study-team/model/dto';
 import { api, withQuery } from '@/shared/api/client';
 
@@ -32,6 +32,13 @@ export function fetchAttendanceMeta(
 }
 
 // ───────────────────────────── 팀 주차 출결 ─────────────────────────────
+
+/** ADV 팀마다 팀원과 주차별 출결. scope가 'entry'면 출결 입력 탭에서 볼 수 있는 현재 반기 팀만 온다. */
+export function fetchAdvTeamAttendance(
+  query: { scope?: 'entry' } = {},
+): Promise<TeamAttendanceDto[]> {
+  return api.get(withQuery(`${TEAM_API_PATHS.ADV}/attendance`, query));
+}
 
 /** 출결 저장(제출 전 임시 저장, 운영진 수정). 보낸 팀원 줄만 바뀐다. */
 export function saveWeekAttendance(
