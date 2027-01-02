@@ -209,6 +209,7 @@ import { buildAttendanceCsv, type CsvColumn } from '../model/attendanceCsv';
 import { CATEGORY_TITLES } from '../model/categoryTitles';
 import { AttendancePeriodTabs } from './AttendancePeriodTabs';
 import { AttendanceTableHead } from './AttendanceTableHead';
+import { advMemberCandidates } from '../model/advCandidates';
 import { BaseAttendanceCreateModal } from './BaseAttendanceCreateModal';
 import { SelectedStudyMembers } from './SelectedStudyMembers';
 import { ScoreValue } from '@/entities/attendance/ui/ScoreValue';
@@ -1047,13 +1048,20 @@ export function InternalCategoryAttendancePage({
         ? settingsDetail.leader.member_id
         : null
       : teamSettingsLeaderId;
-  // 스터디 팀원 후보는 이 반기 명단(ATT-18)이다.
-  const { data: currentSeasonId, error: currentSeasonError } = useLoaded(
-    category === 'STUDY' ? String(currentCohort) : null,
+  const [showCreateAdvModal, setShowCreateAdvModal] = useState(false);
+  // 스터디와 ADV 팀원 후보는 그 반기 명단(ATT-18)이다. ADV는 기수가 달라 반기의 활동 기수로 찾는다.
+  const advRosterTerm = semesterByCohort?.[showCreateAdvModal ? currentCohort : viewCohort]?.cohort;
+  const rosterTerm =
+    category === 'STUDY' ? currentCohort : category === 'ADV' ? advRosterTerm : undefined;
+  const { data: rosterSeasonId, error: rosterSeasonError } = useLoaded(
+    rosterTerm === undefined ? null : String(rosterTerm),
     loadSeasonIdOfTerm,
   );
-  const { members: seasonRoster, error: rosterError } = useSeasonRoster(currentSeasonId);
-  const seasonRosterError = currentSeasonError ?? rosterError;
+  const { members: seasonRoster, error: rosterError } = useSeasonRoster(rosterSeasonId);
+  const seasonRosterError = rosterSeasonError ?? rosterError;
+  // 반기가 없으면 읽을 명단이 없으니 빈 목록이다. null은 읽는 중이다.
+  const advCandidates =
+    advRosterTerm === undefined ? [] : seasonRoster && advMemberCandidates(seasonRoster);
   // null이면 손대지 않음(저장된 값을 보임), ''이면 칸을 비운 상태다.
   const [plannedDraft, setPlannedDraft] = useState<string | null>(null);
   const plannedMin = settingsDetail?.min_allowed ?? 1;
@@ -1074,7 +1082,6 @@ export function InternalCategoryAttendancePage({
           ? `${plannedMax}회차 이하로 입력해주세요`
           : '';
   const [showCreateStudyModal, setShowCreateStudyModal] = useState(false);
-  const [showCreateAdvModal, setShowCreateAdvModal] = useState(false);
   const notifyCreated = (cohort: number, what: string) => {
     showToast(
       `${cohortLabelOf(cohortLabels, cohort)} 반기에 ${withObjectParticle(what)} 만들었습니다.`,
@@ -3978,6 +3985,8 @@ export function InternalCategoryAttendancePage({
           cohort={currentCohort}
           cohortLabel={cohortLabelOf(cohortLabels, currentCohort)}
           tracks={tracks}
+          candidates={advCandidates}
+          hasLoadError={seasonRosterError !== null}
           onClose={() => setShowCreateAdvModal(false)}
           onCreate={handleCreateAdvTeam}
         />
@@ -4375,8 +4384,8 @@ export function InternalCategoryAttendancePage({
                 value={settingsSelection}
                 onChange={changeSelection}
                 trackOptions={tracks}
-                candidates={isGroupSettings ? rosterCandidates : users}
-                hasLoadError={isGroupSettings && seasonRosterError !== null}
+                candidates={isGroupSettings ? rosterCandidates : advCandidates}
+                hasLoadError={seasonRosterError !== null}
               />
             </div>
           </div>

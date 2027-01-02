@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { getTrackLabel, type Track } from '@/entities/track/model/track';
-import { fetchUsers } from '@/entities/user/api/usersApi';
 import { EMPTY_MEMBER_SELECTION } from '@/entities/user/model/lib';
 import type { UserProfile } from '@/entities/user/model/types';
 import { Dialog } from '@/shared/ui/dialog/Dialog';
@@ -29,6 +28,10 @@ interface BaseAttendanceCreateModalProps {
   cohortLabel: string;
   /** 고를 수 있는 부문(반기 API 응답). */
   tracks: readonly Track[];
+  /** 고를 수 있는 회원: 그 반기의 ADV 회원. 읽는 중이면 null. */
+  candidates: readonly UserProfile[] | null;
+  /** 명단을 읽지 못했는지. */
+  hasLoadError: boolean;
   /** 고른 기수·트랙과 선택한 회원들로 팀을 만든다. */
   onCreate: (
     cohort: number,
@@ -46,28 +49,13 @@ export function BaseAttendanceCreateModal({
   cohort,
   cohortLabel,
   tracks,
+  candidates,
+  hasLoadError,
   onCreate,
 }: BaseAttendanceCreateModalProps) {
   const [track, setTrack] = useState<Track | undefined>(tracks[0]);
   const [teamName, setTeamName] = useState('');
-  const [users, setUsers] = useState<UserProfile[] | null>(null);
-  const [hasLoadError, setHasLoadError] = useState(false);
   const [selection, setSelection] = useState(EMPTY_MEMBER_SELECTION);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchUsers()
-      .then((list) => {
-        if (cancelled) return;
-        setUsers(list);
-      })
-      .catch(() => {
-        if (!cancelled) setHasLoadError(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   return (
     <Dialog
@@ -139,7 +127,7 @@ export function BaseAttendanceCreateModal({
             value={selection}
             onChange={setSelection}
             trackOptions={tracks}
-            candidates={users}
+            candidates={candidates}
             hasLoadError={hasLoadError}
           />
         </div>
