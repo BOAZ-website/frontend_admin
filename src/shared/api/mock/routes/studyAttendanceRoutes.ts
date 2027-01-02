@@ -5,32 +5,32 @@ import { isStudyPeriodEnded, studyResultOf } from '@/entities/score-rule/model/s
 import { execute, queryAll } from '@/shared/db/createDatabase';
 import { todayKst } from '@/shared/lib/clock';
 
+import { advCurrentTargetOf } from '../advAttendance';
+import {
+  advSubmissionDetailOf,
+  approveAdvSubmission,
+  type SavedSubmission,
+} from '../advSubmissionReview';
 import { isFullAccessAccount } from '../fullAccessAccount';
 import { ApiError, type MockRoute } from '../router';
-import { seasonRowOrThrow, seasonWeeksOf } from '../seasonQueries';
-import { readBody } from '../validate';
+import { seasonRowOrThrow } from '../seasonQueries';
+import {
+  EVIDENCE_URL_TTL_MS,
+  evidenceFilesOf,
+  evidenceOf,
+  isEvidenceExpired,
+  isLateSubmission,
+  kstIso,
+  saveEvidences,
+  submissionActor,
+} from '../submissionEvidence';
+import { pathId, readBody, rejectUnknownFields } from '../validate';
 import { requireAny } from './adminAccountRoutes';
 
 const BASE = '/api/v1/admin/attendance';
 const allowedStatuses = ['PRESENT', 'ABSENT_STUDY'] as const;
 const ok = <T>(data: T) => ({ status: 200, data });
 const invalid = (message: string) => new ApiError(400, 'INVALID_INPUT_VALUE', message);
-/** 경로의 숫자 값. 숫자가 아니면 400 INVALID_PARAMETER_TYPE이다(api-common 공통 에러). */
-function pathId(value: string): number {
-  if (!/^\d+$/.test(value))
-    throw new ApiError(400, 'INVALID_PARAMETER_TYPE', '경로 값의 형식이 올바르지 않습니다.');
-  return Number(value);
-}
-/** 요청 DTO에 없는 필드가 오면 400이다(ATT-71). */
-function rejectUnknownFields(body: Record<string, unknown>, allowed: readonly string[]): void {
-  const unknown = Object.keys(body).find((key) => !allowed.includes(key));
-  if (unknown) throw invalid(`'${unknown}'는 요청에 없는 필드입니다.`);
-}
-
-/** 제출 주차가 끝난 다음 날부터 낸 제출인지(한국 시간, ATT-44). */
-const isLateSubmission = (submittedAt: string, weekEnd: string): boolean =>
-  new Date(new Date(submittedAt).getTime() + 9 * 3600000).toISOString().slice(0, 10) > weekEnd;
-
 type StudyRow = 'GENERAL' | 'MENMEN' | 'CHINBA';
 type StudyStatus = (typeof allowedStatuses)[number];
 interface StudyGroup extends Record<string, unknown> {
@@ -69,23 +69,6 @@ interface Submission extends Record<string, unknown> {
   status: 'PENDING' | 'CONFIRMED';
   version: number;
   submitted_at: string;
-}
-/** 한국 시각 ISO 문자열(`+09:00`). 명세의 일시 칸 형식이다. */
-const kstIso = (time: number) =>
-  `${new Date(time + 9 * 3_600_000).toISOString().slice(0, 19)}+09:00`;
-/** 증빙 보관 기간(ATT-45 설계요약 기본안 6개월). 지나면 파일이 없는 것으로 본다. */
-const EVIDENCE_RETENTION_MONTHS = 6;
-const EVIDENCE_URL_TTL_MS = 300_000;
-function isEvidenceExpired(createdAt: string): boolean {
-  const limit = new Date(`${todayKst()}T00:00:00Z`);
-  const day = limit.getUTCDate();
-  // 6개월 전 달에 같은 날짜가 없으면(8월 31일 → 2월) 그 달 말일로 맞춘다. 0일은 전달 말일이다.
-  limit.setUTCMonth(limit.getUTCMonth() - EVIDENCE_RETENTION_MONTHS, 1);
-  const lastDay = new Date(Date.UTC(limit.getUTCFullYear(), limit.getUTCMonth() + 1, 0));
-  limit.setUTCDate(Math.min(day, lastDay.getUTCDate()));
-  // created_at은 UTC(SQLite CURRENT_TIMESTAMP)라 한국 날짜로 바꿔 비교한다.
-  const createdKst = new Date(Date.parse(`${createdAt.replace(' ', 'T')}Z`) + 9 * 3600000);
-  return createdKst.toISOString().slice(0, 10) < limit.toISOString().slice(0, 10);
 }
 const studyRows = (group: StudyGroup): StudyRow[] =>
   group.study_kind === 'MENMEN' ? ['MENMEN', 'CHINBA'] : ['GENERAL'];
@@ -729,40 +712,6 @@ function leaderContext(db: Database, groupId: string, round: string, write: bool
   return { actor, group, roundNo, current: rounds[roundNo - 1], rounds };
 }
 
-function evidenceOf(db: Database, submissionId: number | null) {
-  const evidence = submissionId
-    ? queryAll<{
-        evidence_id: number;
-        evidence_type: 'PHOTO' | 'PDF';
-        content_type: string;
-        file_size: number;
-        url: string;
-        created_at: string;
-      }>(
-        db,
-        `SELECT id AS evidence_id,evidence_type,content_type,file_size,s3_key AS url,created_at
-    FROM submission_evidence WHERE submission_id = ? AND replaced_at IS NULL`,
-        [submissionId],
-      )
-    : [];
-  const of = (type: 'PHOTO' | 'PDF') => {
-    const item = evidence.find((e) => e.evidence_type === type);
-    if (!item) return null;
-    // 보관 기간이 지나면 오류 없이 url을 비우고 is_expired로 알린다(ATT-44).
-    const is_expired = isEvidenceExpired(item.created_at);
-    return {
-      evidence_id: item.evidence_id,
-      content_type: item.content_type,
-      file_size: item.file_size,
-      uploaded_at: kstIso(Date.parse(`${item.created_at.replace(' ', 'T')}Z`)),
-      url: is_expired ? null : item.url,
-      url_expires_at: is_expired ? null : kstIso(Date.now() + EVIDENCE_URL_TTL_MS),
-      is_expired,
-    };
-  };
-  return { photo: of('PHOTO'), pdf: of('PDF') };
-}
-
 const LEADER_ROUND_PATH = `${BASE}/leader/groups/:groupId/rounds/:roundNo/submission`;
 studyAttendanceRoutes.push(
   {
@@ -960,28 +909,7 @@ studyAttendanceRoutes.push(
         !oldEvidence.pdf
       )
         throw new ApiError(400, 'SUBMISSION_EVIDENCE_REQUIRED', 'PDF를 첨부해 주세요.');
-      const files = [
-        ['PHOTO', photo],
-        ['PDF', pdf],
-      ] as const;
-      let bytes = 0;
-      for (const [kind, file] of files) {
-        if (!file) continue;
-        const types =
-          kind === 'PHOTO' ? ['image/jpeg', 'image/png', 'image/webp'] : ['application/pdf'];
-        const fileMessage = '증빙 파일 형식이나 크기가 올바르지 않습니다.';
-        if (
-          typeof file.type !== 'string' ||
-          !types.includes(file.type) ||
-          typeof file.dataUrl !== 'string'
-        )
-          throw new ApiError(400, 'INVALID_FILE_TYPE', fileMessage);
-        if (typeof file.size !== 'number' || file.size < 0) throw invalid(fileMessage);
-        if (file.size > 5 * 1024 * 1024) throw new ApiError(400, 'FILE_SIZE_EXCEEDED', fileMessage);
-        bytes += file.size;
-      }
-      if (bytes > 6 * 1024 * 1024)
-        throw new ApiError(400, 'FILE_SIZE_EXCEEDED', '요청 파일 합계는 6MB 이하여야 합니다.');
+      const files = evidenceFilesOf(photo, pdf);
       const now = kstIso(Date.now());
       if (before)
         execute(
@@ -1012,19 +940,7 @@ studyAttendanceRoutes.push(
             item.status,
           ],
         );
-      for (const [kind, file] of files) {
-        if (!file) continue;
-        execute(
-          db,
-          'UPDATE submission_evidence SET replaced_at=? WHERE submission_id=? AND evidence_type=? AND replaced_at IS NULL',
-          [now, saved.submission_id, kind],
-        );
-        execute(
-          db,
-          'INSERT INTO submission_evidence(submission_id,evidence_type,s3_key,content_type,file_size) VALUES (?,?,?,?,?)',
-          [saved.submission_id, kind, String(file.dataUrl), String(file.type), Number(file.size)],
-        );
-      }
+      saveEvidences(db, saved.submission_id, files, now);
       return ok({
         ...saved,
         round_no: roundNo,
@@ -1041,25 +957,21 @@ studyAttendanceRoutes.push(
   },
 );
 
-function reviewContext(db: Database, submissionId: string, write: boolean) {
-  const actor = requireAny(db, write ? 'ATTENDANCE_STUDY_WRITE' : 'ATTENDANCE_STUDY_READ');
-  const saved = queryAll<{
-    id: number;
-    group_id: number;
-    round_no: number;
-    week_id: number;
-    status: 'PENDING' | 'CONFIRMED';
-    version: number;
-    submitted_at: string;
-    submitted_by: number | null;
-    submitted_by_snapshot: string;
-    reviewed_by: number | null;
-    reviewed_by_snapshot: string | null;
-    reviewed_at: string | null;
-  }>(db, 'SELECT * FROM attendance_submission WHERE id=? AND round_no IS NOT NULL', [
+/** 검토할 제출(ATT-44~46). 제출을 찾은 뒤 그 그룹 종류의 권한을 다시 본다. round_no가 없으면 ADV 제출이다. */
+function reviewTarget(db: Database, submissionId: string, action: 'READ' | 'WRITE') {
+  requireAny(db, `ATTENDANCE_ADV_${action}`, `ATTENDANCE_STUDY_${action}`);
+  const saved = queryAll<SavedSubmission>(db, 'SELECT * FROM attendance_submission WHERE id=?', [
     pathId(submissionId),
   ])[0];
   if (!saved) throw new ApiError(404, 'SUBMISSION_NOT_FOUND', '제출을 찾을 수 없습니다.');
+  const isAdv = saved.round_no === null;
+  const actor = requireAny(db, `ATTENDANCE_${isAdv ? 'ADV' : 'STUDY'}_${action}`);
+  return { actor, saved, isAdv };
+}
+
+function studyReviewContext(db: Database, submission: SavedSubmission) {
+  if (submission.round_no === null) throw invalid('스터디 제출이 아닙니다.');
+  const saved = { ...submission, round_no: submission.round_no };
   const group = groupOf(db, saved.group_id);
   const round = roundsOf(db, group)[saved.round_no - 1];
   const week = weeksOf(db, group).find((w) => w.week_id === saved.week_id);
@@ -1082,19 +994,17 @@ function reviewContext(db: Database, submissionId: string, write: boolean) {
       'SELECT held_on FROM submission_item WHERE submission_id=? LIMIT 1',
       [saved.id],
     )[0]?.held_on ?? round.held_on;
-  return { actor, saved, group, round, week, items, heldOn };
+  return { saved, group, round, week, items, heldOn };
 }
 studyAttendanceRoutes.push(
   {
     method: 'GET',
     pattern: `${BASE}/submissions/:submissionId`,
-    summary: 'ATT-44 스터디 제출 상세',
+    summary: 'ATT-44 스터디, ADV 제출 상세',
     handler: ({ db, params }) => {
-      const { saved, group, round, week, items, heldOn } = reviewContext(
-        db,
-        params.submissionId,
-        false,
-      );
+      const target = reviewTarget(db, params.submissionId, 'READ');
+      if (target.isAdv) return ok(advSubmissionDetailOf(db, target.saved));
+      const { saved, group, round, week, items, heldOn } = studyReviewContext(db, target.saved);
       const members = membersOf(db, group);
       // 항목은 스터디 행(멘멘, 친바, 일반) → 이름 순이다(ATT-44).
       const rowOrder = ['MENMEN', 'CHINBA', 'GENERAL'];
@@ -1160,16 +1070,22 @@ studyAttendanceRoutes.push(
       action: 'ATTENDANCE_EDIT',
       targetType: 'TEAM',
       targets: (request) => [String(request.params.submissionId)],
-      detail: () => ({ group: 'STUDY' }),
+      detail: ({ db, params }) => ({
+        group: queryAll(
+          db,
+          'SELECT 1 FROM attendance_submission WHERE id = ? AND round_no IS NULL',
+          [Number(params.submissionId)],
+        ).length
+          ? 'ADV'
+          : 'STUDY',
+      }),
     },
-    summary: 'ATT-46 스터디 제출 승인',
+    summary: 'ATT-46 스터디, ADV 제출 승인',
     handler: ({ db, params, body }) => {
-      const { actor, saved, group, round, week, items, heldOn } = reviewContext(
-        db,
-        params.submissionId,
-        true,
-      );
+      const { actor, ...target } = reviewTarget(db, params.submissionId, 'WRITE');
       const data = readBody(body);
+      if (target.isAdv) return ok(approveAdvSubmission(db, target.saved, data, actor));
+      const { saved, group, round, week, items, heldOn } = studyReviewContext(db, target.saved);
       if (group.season_status === 'ARCHIVED')
         throw new ApiError(409, 'SEASON_ARCHIVED', '종료된 반기는 수정할 수 없습니다.');
       if (group.season_status !== 'ACTIVE')
@@ -1310,15 +1226,6 @@ function leaderAdvGroupsOf(db: Database, actor: ReturnType<typeof requireAny>) {
   );
   return teams.map((team) => {
     const season = seasonRowOrThrow(db, team.season_id);
-    const weeks = seasonWeeksOf(db, season);
-    const week = weeks.find((item) => item.is_current);
-    const lastAdvWeekNo = weeks
-      .filter((item) => week && item.week_no <= week.week_no)
-      .map((item) => item.activity_week_nos.adv)
-      .filter((no) => no !== null)
-      .at(-1);
-    const entryNo = season.adv_leader_entry_from_week_no;
-    const isOpen = entryNo !== null && lastAdvWeekNo !== undefined && lastAdvWeekNo >= entryNo;
     return {
       group_id: team.id,
       name: team.name,
@@ -1330,19 +1237,7 @@ function leaderAdvGroupsOf(db: Database, actor: ReturnType<typeof requireAny>) {
       period_type: null,
       member_count: team.member_count,
       suggested_round_no: null,
-      current_target: week
-        ? {
-            week_id: week.week_id,
-            week_no: week.week_no,
-            activity_week_no: week.activity_week_nos.adv,
-            round_no: null,
-            is_closed: week.is_closed,
-            // shortcut: ADV 제출은 아직 옛 경로라 상태가 없다. ATT-68·69로 옮길 때 채운다.
-            submission_status: null,
-            can_submit: isOpen,
-            blocked_reason: isOpen ? null : 'LEADER_ENTRY_NOT_OPEN',
-          }
-        : null,
+      current_target: advCurrentTargetOf(db, season, team.id),
     };
   });
 }
@@ -1419,9 +1314,9 @@ studyAttendanceRoutes.push({
 studyAttendanceRoutes.push({
   method: 'GET',
   pattern: `${BASE}/submissions/:submissionId/evidences/:evidenceId/url`,
-  summary: 'ATT-45 스터디 제출 증빙 URL',
+  summary: 'ATT-45 스터디, ADV 제출 증빙 URL',
   handler: ({ db, params }) => {
-    const { saved } = reviewContext(db, params.submissionId, false);
+    const { saved } = reviewTarget(db, params.submissionId, 'READ');
     const evidence = queryAll<{
       evidence_id: number;
       submission_id: number;
@@ -1453,7 +1348,3 @@ studyAttendanceRoutes.push({
     });
   },
 });
-
-function submissionActor(snapshot: string | null): { admin_id: number; name: string } | null {
-  return snapshot === null ? null : (JSON.parse(snapshot) as { admin_id: number; name: string });
-}
