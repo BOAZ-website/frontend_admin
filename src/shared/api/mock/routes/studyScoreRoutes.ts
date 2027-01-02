@@ -70,7 +70,7 @@ function isTeamPeriodEnded(db: Database, team: TeamDto): boolean {
     `SELECT s.semester_study_start_on, p.end_date
        FROM activity_season s JOIN season_period p ON p.activity_season_id = s.id
       WHERE s.id = ? AND p.period_type = ?`,
-    [team.cohort, periodType],
+    [team.seasonId, periodType],
   )[0];
   if (!row) return false;
   const today = todayKst();
@@ -89,7 +89,7 @@ export function groupScores(
   // ponytail: 주차 출석부의 기간 내 번호를 쓴다. ATT-48 연결 시 그룹의 회차 번호로 바꾼다.
   const weekOffset = team.period === '학기' ? 8 : 0;
   const sessions = new Map(
-    loadSessions(db, team.id)
+    loadSessions(db, team)
       .filter(
         (session) =>
           session.period === team.period &&
@@ -101,20 +101,18 @@ export function groupScores(
   const isMentoring = team.kind === 'MENTORING';
   const members = queryAll<GroupMemberRow>(
     db,
-    `SELECT tm.id, tm.user_id, u.name, COALESCE(m.term, u.term) AS term,
-            COALESCE(m.track, u.track) AS track, e.season_role
-       FROM all_group_members tm
-       JOIN member u ON u.id = tm.user_id
-       JOIN member_enrollment e ON e.member_id = tm.user_id AND e.activity_season_id = ?
-       LEFT JOIN member_history m ON m.id = tm.member_id
-      WHERE tm.team_id = ?
-      ORDER BY tm.sort_order, tm.id`,
-    [team.cohort, team.id],
+    `SELECT CAST(gm.id AS TEXT) AS id, u.id AS user_id, u.name, u.term, u.track, e.season_role
+       FROM group_membership gm
+       JOIN member_enrollment e ON e.id = gm.enrollment_id AND e.deleted_at IS NULL
+       JOIN member u ON u.id = e.member_id
+      WHERE gm.group_id = ?
+      ORDER BY gm.id`,
+    [Number(team.id)],
   );
 
   const storedScores = studyGroupScoresByUser(
     db,
-    team.cohort,
+    team.seasonId,
     Number(team.id),
     rule,
     isSeasonFinal,

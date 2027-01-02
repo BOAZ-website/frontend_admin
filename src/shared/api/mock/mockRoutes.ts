@@ -27,7 +27,6 @@ import { seasonScoreRoutes } from './routes/seasonScoreRoutes';
 import { studyAttendanceRoutes } from './routes/studyAttendanceRoutes';
 import { studyScoreRoutes } from './routes/studyScoreRoutes';
 import { teamAttendanceRoutes } from './routes/teamAttendanceRoutes';
-import { teamRoutes } from './routes/teamRoutes';
 import { userRoutes } from './routes/userRoutes';
 
 export const MOCK_ROUTES: readonly MockRoute[] = [
@@ -38,7 +37,6 @@ export const MOCK_ROUTES: readonly MockRoute[] = [
   ...baseAttendanceRoutes,
   ...studyAttendanceRoutes,
   ...userRoutes,
-  ...teamRoutes,
   ...teamAttendanceRoutes,
   ...scoreRoutes,
   ...seasonScoreRoutes,

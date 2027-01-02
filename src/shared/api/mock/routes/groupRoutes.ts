@@ -1,38 +1,27 @@
 /**
- * 출결 그룹(ADV 팀·스터디) API. 백엔드 ATT-24~32와 같은 경로·응답 모양으로 임시 DB를 읽고 쓴다. 스터디는 activity_group, group_membership, admin_group_leader에, ADV 팀은 teams, team_members에 있다.
+ * 출결 그룹(ADV 팀·스터디) API. 백엔드 ATT-24~32와 같은 경로·응답 모양으로 임시 DB(activity_group, group_membership, admin_group_leader)를 읽고 쓴다.
  *
  *   GET    /seasons/:seasonId/groups            ATT-24 그룹 목록(group_type·study_kind·season_period_id로 거름)
  *   GET    /groups/:groupId                     ATT-25 그룹 상세(구성원·version·min_allowed)
  *   POST   /seasons/:seasonId/groups            ATT-26 그룹 생성(스터디, ADV 팀)
- *   PATCH  /groups/:groupId                     ATT-27 그룹 이름 수정
+ *   PATCH  /groups/:groupId                     ATT-27 그룹 이름·부문 수정
  *   DELETE /groups/:groupId                     ATT-28 그룹 삭제
  *   POST   /groups/:groupId/memberships         ATT-29 구성원 추가
  *   DELETE /groups/:groupId/memberships         ATT-30 구성원 해제
  *   PUT    /groups/:groupId/leader              ATT-31 그룹장 지정(기존 그룹장은 자동 해제)
  *   PATCH  /groups/:groupId/planned-sessions    ATT-32 계획 회차 정정
  *
- * ADV 팀의 이름 대응: group_id = teams.id, season_id = teams.semester_cohort. 두 종류를 함께 읽을 때는 all_groups 뷰를 쓴다.
  * 바꾸는 요청은 모두 version을 받고(다르면 409 OPTIMISTIC_LOCK_CONFLICT) 성공하면 1 올린다.
  */
 import type { Database } from 'sql.js';
 
 import { PLANNED_SESSIONS_MIN, type PeriodType } from '@/entities/study-team/model/groupDto';
-import { createAdvTeamRecords } from '@/entities/study-team/model/db';
 import { isTrack, type Track } from '@/entities/track/model/track';
 import { execute, queryAll } from '@/shared/db/createDatabase';
-import { todayKst } from '@/shared/lib/clock';
 
 import { cleanupHostAccounts } from '../hostCleanup';
-import { listTeams, PERIOD_TYPE_OF, type TeamGroup } from '../queries';
 import { ApiError, type MockRequest, type MockRoute, type RouteAudit } from '../router';
-import {
-  addMembersToTeam,
-  assertTrack,
-  assertUniqueTeamName,
-  resolveUsers,
-  saveTeamWithAttendance,
-  teamInfosOf,
-} from '../teamWrites';
+import { assertTrack, resolveUsers } from '../teamWrites';
 import { readBody, type Body } from '../validate';
 import { hasPermission, requireAny } from './adminAccountRoutes';
 
@@ -46,10 +35,9 @@ type StudyKindCode = 'MENMEN' | 'GENERAL';
 type GroupType = 'ADV_TEAM' | 'STUDY';
 
 const PERIOD_OF: Record<PeriodType, '방학' | '학기'> = { VACATION: '방학', SEMESTER: '학기' };
-const GROUP_TYPE_OF: Record<'ADV' | 'STUDY', GroupType> = { ADV: 'ADV_TEAM', STUDY: 'STUDY' };
 /** 그룹 종류마다 읽기 권한. 그룹 쓰기 권한은 두 종류를 모두 읽는다(기본 권한의 원본은 백엔드 DefaultPermissions, 사본은 docs/spec/06-system.md). */
-const READ_PERMISSION_OF: Record<'ADV' | 'STUDY', string> = {
-  ADV: 'ATTENDANCE_ADV_READ',
+const READ_PERMISSION_OF: Record<GroupType, string> = {
+  ADV_TEAM: 'ATTENDANCE_ADV_READ',
   STUDY: 'ATTENDANCE_STUDY_READ',
 };
 const READ_ANY = [
@@ -59,11 +47,7 @@ const READ_ANY = [
 ] as const;
 
 /** 이 종류의 그룹을 읽을 권한이 있는지. */
-function canReadGroupType(
-  db: Database,
-  actor: ReturnType<typeof requireAny>,
-  type: 'ADV' | 'STUDY',
-) {
+function canReadGroupType(db: Database, actor: ReturnType<typeof requireAny>, type: GroupType) {
   return (
     hasPermission(db, actor, 'ATTENDANCE_GROUP_WRITE') ||
     hasPermission(db, actor, READ_PERMISSION_OF[type])
@@ -72,50 +56,52 @@ function canReadGroupType(
 const MAX_NAME_LENGTH = 50;
 
 interface GroupRow extends Record<string, unknown> {
-  /** ADV 팀은 teams.id, 스터디는 activity_group.id를 글자로 바꾼 값(all_groups 뷰). */
-  id: string;
-  group_type: TeamGroup;
-  semester_cohort: number;
-  track: Track;
-  team_name: string;
-  kind: 'GENERAL' | 'MENTORING';
-  period: '방학' | '학기';
-  leader_id: number | null;
+  id: number;
+  activity_season_id: number;
+  season_period_id: number | null;
+  period_type: PeriodType | null;
+  group_type: GroupType;
+  study_kind: StudyKindCode | null;
+  track: Track | null;
+  name: string;
   planned_sessions: number | null;
   version: number;
+  /** 현재 그룹장의 반기 등록 id와 회원 id. */
+  leader_enrollment_id: number | null;
+  leader_member_id: number | null;
 }
 
 interface MemberRow extends Record<string, unknown> {
-  membership_id: string;
-  enrollment_id: number | null;
+  membership_id: number;
+  enrollment_id: number;
   member_id: number;
   name: string;
   name_suffix: string | null;
   term: number;
-  season_role: string | null;
+  season_role: string;
 }
 
 function requireGroupWrite(db: Database): void {
   requireAny(db, 'ATTENDANCE_GROUP_WRITE');
 }
 
-function groupRowOrThrow(db: Database, groupId: string): GroupRow {
-  const row = queryAll<GroupRow>(
-    db,
-    `SELECT id, group_type, semester_cohort, track, team_name, kind, period, leader_id, planned_sessions, version
-       FROM all_groups WHERE id = ? AND group_type IN ('ADV', 'STUDY')`,
-    [groupId],
-  )[0];
+const GROUP_SELECT = `SELECT g.id, g.activity_season_id, g.season_period_id, p.period_type, g.group_type,
+         g.study_kind, g.track, g.name, g.planned_sessions, g.version,
+         e.id AS leader_enrollment_id, e.member_id AS leader_member_id
+    FROM activity_group g
+    LEFT JOIN season_period p ON p.id = g.season_period_id
+    LEFT JOIN admin_group_leader l ON l.current_group_id = g.id
+    LEFT JOIN member_enrollment e ON e.id = l.enrollment_id
+   WHERE g.deleted_at IS NULL`;
+
+function groupRowOrThrow(db: Database, groupId: string | number): GroupRow {
+  const row = queryAll<GroupRow>(db, `${GROUP_SELECT} AND g.id = ?`, [groupId])[0];
   if (!row) throw new ApiError(404, 'GROUP_NOT_FOUND', '그룹을 찾을 수 없습니다.');
   return row;
 }
 
-/** 스터디면 activity_group.id. ADV 팀이면 undefined. */
-const studyGroupIdOf = (group: GroupRow): number | undefined =>
-  group.group_type === 'STUDY' ? Number(group.id) : undefined;
-
 /** 현재 그룹장을 해제한다. 행은 이력으로 남긴다. */
-function revokeStudyLeader(db: Database, groupId: number): void {
+function revokeLeader(db: Database, groupId: number): void {
   execute(
     db,
     `UPDATE admin_group_leader SET revoked_at = datetime('now'), updated_at = datetime('now')
@@ -124,8 +110,8 @@ function revokeStudyLeader(db: Database, groupId: number): void {
   );
 }
 
-function assignStudyLeader(db: Database, groupId: number, enrollmentId: number): void {
-  revokeStudyLeader(db, groupId);
+function assignLeader(db: Database, groupId: number, enrollmentId: number): void {
+  revokeLeader(db, groupId);
   execute(
     db,
     `INSERT INTO admin_group_leader (group_id, enrollment_id, activity_season_id)
@@ -147,16 +133,6 @@ function assertSeasonWritable(db: Database, seasonId: number): void {
     throw conflict('SEASON_ARCHIVED', '종료된 반기입니다.');
 }
 
-function periodIdOf(db: Database, seasonId: number, period: '방학' | '학기'): number | null {
-  return (
-    queryAll<{ id: number }>(
-      db,
-      'SELECT id FROM season_period WHERE activity_season_id = ? AND period_type = ?',
-      [seasonId, PERIOD_TYPE_OF[period]],
-    )[0]?.id ?? null
-  );
-}
-
 function versionOf(input: Body): number {
   if (typeof input.version !== 'number' || !Number.isInteger(input.version))
     throw invalid('version 값이 필요합니다.');
@@ -172,13 +148,7 @@ function assertVersion(group: GroupRow, input: Body): void {
 }
 
 function bumpVersion(db: Database, group: GroupRow) {
-  execute(
-    db,
-    group.group_type === 'STUDY'
-      ? 'UPDATE activity_group SET version = version + 1 WHERE id = ?'
-      : 'UPDATE teams SET version = version + 1 WHERE id = ?',
-    [group.id],
-  );
+  execute(db, 'UPDATE activity_group SET version = version + 1 WHERE id = ?', [group.id]);
 }
 
 function enrollmentIdOf(input: Body, key = 'enrollment_id'): number {
@@ -211,34 +181,20 @@ function assertLeaderEligible(db: Database, memberId: number): void {
   if (status === 'EXPELLED') throw conflict('MEMBER_EXPELLED', '제명된 회원입니다.');
 }
 
-function membersOf(db: Database, group: GroupRow): MemberRow[] {
-  if (group.group_type === 'STUDY') {
-    return queryAll<MemberRow>(
-      db,
-      `SELECT gm.id AS membership_id, e.id AS enrollment_id, u.id AS member_id, u.name, u.name_suffix, u.term,
-              e.season_role
-       FROM group_membership gm JOIN member_enrollment e ON e.id = gm.enrollment_id
-       JOIN member u ON u.id = e.member_id
-       WHERE gm.group_id = ? AND e.deleted_at IS NULL ORDER BY u.term DESC, u.name, gm.id`,
-      [group.id],
-    );
-  }
+function membersOf(db: Database, groupId: number): MemberRow[] {
   return queryAll<MemberRow>(
     db,
-    `SELECT tm.id AS membership_id, e.id AS enrollment_id, tm.user_id AS member_id, u.name, u.name_suffix,
-            u.term, e.season_role
-       FROM team_members tm
-       JOIN member u ON u.id = tm.user_id
-       LEFT JOIN member_enrollment e
-         ON e.member_id = tm.user_id AND e.activity_season_id = ? AND e.deleted_at IS NULL
-      WHERE tm.team_id = ?
-      ORDER BY tm.sort_order, tm.id`,
-    [group.semester_cohort, group.id],
+    `SELECT gm.id AS membership_id, e.id AS enrollment_id, u.id AS member_id, u.name, u.name_suffix, u.term,
+            e.season_role
+       FROM group_membership gm JOIN member_enrollment e ON e.id = gm.enrollment_id
+       JOIN member u ON u.id = e.member_id
+      WHERE gm.group_id = ? AND e.deleted_at IS NULL
+      ORDER BY u.term DESC, u.name, u.name_suffix, e.id`,
+    [groupId],
   );
 }
 
-function maxUsedRoundOf(db: Database, group: GroupRow): number {
-  const groupId = studyGroupIdOf(group) ?? null;
+function maxUsedRoundOf(db: Database, groupId: number): number {
   return (
     queryAll<{ round: number | null }>(
       db,
@@ -249,6 +205,27 @@ function maxUsedRoundOf(db: Database, group: GroupRow): number {
      )`,
       [groupId, groupId],
     )[0]?.round ?? 0
+  );
+}
+
+/** 공식 출결이 있는 그룹인지. ADV 팀은 출결을 입력했거나 제출한 주차가 있으면 그렇게 본다. */
+function isGroupInUse(db: Database, groupId: number): boolean {
+  return (
+    queryAll(
+      db,
+      `SELECT 1 FROM adv_attendance_records WHERE team_id = ?1 AND status <> 'unmarked'
+       UNION ALL
+       SELECT 1 FROM adv_attendance_sessions WHERE team_id = ?1 AND submitted = 1
+       UNION ALL
+       SELECT 1 FROM study_round r
+         JOIN attendance_session s ON s.study_round_id = r.id
+         JOIN attendance_record a ON a.session_id = s.id
+        WHERE r.group_id = ?1
+       UNION ALL
+       SELECT 1 FROM attendance_submission WHERE group_id = ?1 AND status = 'CONFIRMED'
+       LIMIT 1`,
+      [groupId],
+    ).length > 0
   );
 }
 
@@ -267,26 +244,20 @@ function hasPendingSubmission(db: Database, groupId: number, enrollmentId?: numb
   );
 }
 
-function periodMinOf(group: GroupRow): number {
-  return PLANNED_SESSIONS_MIN[PERIOD_TYPE_OF[group.period]];
-}
-
 function leaderOf(db: Database, group: GroupRow) {
-  if (!group.leader_id) return null;
-  const row = queryAll<{ name: string; name_suffix: string | null; enrollment_id: number | null }>(
-    db,
-    `SELECT u.name, u.name_suffix, e.id AS enrollment_id FROM member u
-       LEFT JOIN member_enrollment e
-         ON e.member_id = u.id AND e.activity_season_id = ? AND e.deleted_at IS NULL
-      WHERE u.id = ?`,
-    [group.semester_cohort, group.leader_id],
-  )[0];
-  return {
-    enrollment_id: row?.enrollment_id ?? null,
-    member_id: group.leader_id,
-    name: row?.name ?? '',
-    name_suffix: row?.name_suffix ?? null,
-  };
+  return (
+    queryAll<{
+      enrollment_id: number;
+      member_id: number;
+      name: string;
+      name_suffix: string | null;
+    }>(
+      db,
+      `SELECT e.id AS enrollment_id, u.id AS member_id, u.name, u.name_suffix
+         FROM member_enrollment e JOIN member u ON u.id = e.member_id WHERE e.id = ?`,
+      [group.leader_enrollment_id],
+    )[0] ?? null
+  );
 }
 
 function activityFirstWeek(db: Database, group: GroupRow) {
@@ -296,60 +267,46 @@ function activityFirstWeek(db: Database, group: GroupRow) {
       `SELECT w.id AS week_id, w.week_no FROM season_week w
        JOIN activity_season a ON a.id = w.activity_season_id
        WHERE a.id = ? AND COALESCE(CASE ?
-         WHEN 'ADV' THEN a.adv_start_on
-         ELSE CASE ? WHEN '방학' THEN a.vacation_study_start_on ELSE a.semester_study_start_on END
+         WHEN 'VACATION' THEN a.vacation_study_start_on
+         WHEN 'SEMESTER' THEN a.semester_study_start_on
+         ELSE a.adv_start_on
        END, w.start_date) BETWEEN w.start_date AND w.end_date
        ORDER BY w.week_no LIMIT 1`,
-      [group.semester_cohort, group.group_type, group.period],
+      [group.activity_season_id, group.period_type],
     )[0] ?? { week_id: 0, week_no: 0 }
   );
 }
 
-function publicMembers(db: Database, group: GroupRow) {
-  const groupId = studyGroupIdOf(group);
-  return membersOf(db, group).map((member) => ({
-    ...member,
-    membership_id:
-      queryAll<{ id: number }>(
-        db,
-        'SELECT id FROM group_membership WHERE group_id = ? AND enrollment_id = ?',
-        [groupId ?? null, member.enrollment_id],
-      )[0]?.id ?? 0,
-  }));
-}
-
 /** ATT-24 목록 한 줄. */
 function groupSummaryOf(db: Database, group: GroupRow) {
-  const isStudy = group.group_type === 'STUDY';
   return {
-    group_id: studyGroupIdOf(group) ?? group.id,
-    name: group.team_name,
-    group_type: GROUP_TYPE_OF[group.group_type as 'ADV' | 'STUDY'],
-    study_kind: isStudy
-      ? ((group.kind === 'MENTORING' ? 'MENMEN' : 'GENERAL') as StudyKindCode)
-      : null,
-    track: group.group_type === 'ADV' || group.kind === 'MENTORING' ? group.track : null,
-    season_period_id: isStudy ? periodIdOf(db, group.semester_cohort, group.period) : null,
-    period_type: isStudy ? PERIOD_TYPE_OF[group.period] : null,
+    group_id: group.id,
+    name: group.name,
+    group_type: group.group_type,
+    study_kind: group.study_kind,
+    track: group.track,
+    season_period_id: group.season_period_id,
+    period_type: group.period_type,
     activity_first_week: activityFirstWeek(db, group),
-    planned_sessions: isStudy ? (group.planned_sessions ?? periodMinOf(group)) : null,
-    member_count: membersOf(db, group).length,
+    planned_sessions: group.planned_sessions,
+    member_count: membersOf(db, group.id).length,
     leader: leaderOf(db, group),
     version: group.version,
   };
 }
 
 /** ATT-25 상세. */
-function groupDetailOf(db: Database, groupId: string) {
+function groupDetailOf(db: Database, groupId: string | number) {
   const group = groupRowOrThrow(db, groupId);
   const { group_id, ...summary } = groupSummaryOf(db, group);
   return {
     ...summary,
     id: group_id,
-    season_id: group.semester_cohort,
-    min_allowed:
-      group.group_type === 'STUDY' ? Math.max(periodMinOf(group), maxUsedRoundOf(db, group)) : null,
-    members: publicMembers(db, group),
+    season_id: group.activity_season_id,
+    min_allowed: group.period_type
+      ? Math.max(PLANNED_SESSIONS_MIN[group.period_type], maxUsedRoundOf(db, group.id))
+      : null,
+    members: membersOf(db, group.id),
   };
 }
 
@@ -382,29 +339,30 @@ function nameOf(input: Body): string {
   return name;
 }
 
-function assertStudyNameAvailable(
+/** 반기, 종류, 기간, 부문이 같은 그룹끼리는 이름이 겹칠 수 없다. 지운 그룹의 이름은 다시 쓸 수 있다. */
+function assertNameAvailable(
   db: Database,
-  seasonId: number,
-  periodId: number | null,
-  track: string | null,
+  group: Pick<GroupRow, 'activity_season_id' | 'group_type' | 'season_period_id' | 'track'>,
   name: string,
-  groupId = 0,
+  exceptId = 0,
 ): void {
+  const { activity_season_id, group_type, season_period_id, track } = group;
   if (
     queryAll(
       db,
-      `SELECT 1 FROM activity_group WHERE activity_season_id = ?
-       AND season_period_id = ? AND group_type = 'STUDY' AND track_key = COALESCE(?, '')
-       AND live_name = ? AND id <> ?`,
-      [seasonId, periodId, track, name, groupId],
+      `SELECT 1 FROM activity_group WHERE activity_season_id = ? AND group_type = ?
+       AND period_key = COALESCE(?, 0) AND track_key = COALESCE(?, '') AND live_name = ? AND id <> ?`,
+      [activity_season_id, group_type, season_period_id, track, name, exceptId],
     ).length
   )
-    throw conflict('DUPLICATE_GROUP_NAME', '같은 기간에 이미 같은 이름의 그룹이 있습니다.');
+    throw conflict(
+      'DUPLICATE_GROUP_NAME',
+      `같은 ${group_type === 'ADV_TEAM' ? '부문' : '기간'}에 이미 같은 이름의 그룹이 있습니다.`,
+    );
 }
 
 interface AdvEnrollmentRow extends Record<string, unknown> {
   id: number;
-  member_id: number;
   display_name: string;
   season_role: string;
   parallel_track: string | null;
@@ -436,8 +394,58 @@ function advEnrollmentIdsOf(input: Body, leaderEnrollmentId: number): number[] {
   return value;
 }
 
+/** 이 등록들을 track 부문의 ADV 팀에 넣을 수 있는지 검사한다(ATT-26·27·29). exceptGroupId는 지금 고치는 팀이다. */
+function assertAdvAssignable(
+  db: Database,
+  enrollmentIds: readonly number[],
+  track: string,
+  exceptGroupId = 0,
+): void {
+  const enrollments = queryAll<AdvEnrollmentRow>(
+    db,
+    `SELECT e.id, u.name || COALESCE(u.name_suffix, '') AS display_name,
+            e.season_role, e.parallel_track, e.parallel_quit_on
+       FROM member_enrollment e JOIN member u ON u.id = e.member_id
+      WHERE e.id IN (${enrollmentIds.map(() => '?').join(',')}) ORDER BY e.id`,
+    [...enrollmentIds],
+  );
+  if (enrollments.some((row) => row.season_role !== 'ADV'))
+    throw invalid('이 반기의 ADV 회원만 ADV 팀에 넣을 수 있습니다.');
+  const conflicted = enrollments.find((row) => {
+    const otherTracks = queryAll<{ track: string }>(
+      db,
+      `SELECT g.track FROM group_membership gm JOIN activity_group g ON g.id = gm.group_id
+        WHERE gm.enrollment_id = ? AND g.group_type = 'ADV_TEAM' AND g.deleted_at IS NULL AND g.id <> ?`,
+      [row.id, exceptGroupId],
+    ).map((team) => team.track);
+    return !canJoinAdvTeam(row, track, otherTracks);
+  });
+  if (conflicted)
+    throw conflict(
+      'DUPLICATE_GROUP_MEMBERSHIP',
+      `${conflicted.display_name} 회원은 이미 같은 종류의 다른 그룹에 속해 있습니다.`,
+    );
+}
+
+const lastInsertId = (db: Database) =>
+  queryAll<{ id: number }>(db, 'SELECT last_insert_rowid() AS id')[0].id;
+
+/** 구성원을 넣는다. ADV 팀은 이미 만든 주차마다 미정 출결도 만든다(출결 표는 기록이 있는 칸만 고칠 수 있다). */
+function addMembership(db: Database, groupId: number, enrollmentId: number): void {
+  execute(db, 'INSERT INTO group_membership (group_id, enrollment_id) VALUES (?, ?)', [
+    groupId,
+    enrollmentId,
+  ]);
+  execute(
+    db,
+    `INSERT INTO adv_attendance_records (team_id, week_id, member_id)
+     SELECT team_id, week_id, ? FROM adv_attendance_sessions WHERE team_id = ?`,
+    [lastInsertId(db), groupId],
+  );
+}
+
 /** ADV 팀 생성(ATT-26). 저장한 팀의 id를 돌려준다. */
-function createAdvTeamGroup(db: Database, seasonId: number, input: Body): string {
+function createAdvTeamGroup(db: Database, seasonId: number, input: Body): number {
   for (const key of ['study_kind', 'season_period_id', 'planned_sessions'])
     if (input[key] != null) throw invalid(`ADV 팀에는 ${key} 값을 보내지 않습니다.`);
   const track = typeof input.track === 'string' ? input.track : '';
@@ -448,82 +456,30 @@ function createAdvTeamGroup(db: Database, seasonId: number, input: Body): string
 
   assertSeasonWritable(db, seasonId);
   const memberIds = enrollmentIds.map((id) => memberIdOfEnrollment(db, id, seasonId));
-  const enrollments = queryAll<AdvEnrollmentRow>(
+  assertLeaderEligible(db, memberIdOfEnrollment(db, leaderEnrollmentId, seasonId));
+  assertAdvAssignable(db, enrollmentIds, track);
+  assertNameAvailable(
     db,
-    `SELECT e.id, e.member_id, u.name || COALESCE(u.name_suffix, '') AS display_name,
-            e.season_role, e.parallel_track, e.parallel_quit_on
-       FROM member_enrollment e JOIN member u ON u.id = e.member_id
-      WHERE e.id IN (${enrollmentIds.map(() => '?').join(',')}) ORDER BY e.id`,
-    enrollmentIds,
+    { activity_season_id: seasonId, group_type: 'ADV_TEAM', season_period_id: null, track },
+    name,
   );
-  if (enrollments.some((row) => row.season_role !== 'ADV'))
-    throw invalid('이 반기의 ADV 회원만 ADV 팀에 넣을 수 있습니다.');
-  const leaderId = memberIdOfEnrollment(db, leaderEnrollmentId, seasonId);
-  assertLeaderEligible(db, leaderId);
-  const conflicted = enrollments.find((row) => {
-    const otherTracks = queryAll<{ track: string }>(
-      db,
-      `SELECT t.track FROM team_members tm JOIN teams t ON t.id = tm.team_id
-        WHERE t.group_type = 'ADV' AND t.semester_cohort = ? AND tm.user_id = ?`,
-      [seasonId, row.member_id],
-    ).map((team) => team.track);
-    return !canJoinAdvTeam(row, track, otherTracks);
-  });
-  if (conflicted)
-    throw conflict(
-      'DUPLICATE_GROUP_MEMBERSHIP',
-      `${conflicted.display_name} 회원은 이미 같은 종류의 다른 그룹에 속해 있습니다.`,
-    );
-  // shortcut: 임시 DB의 ADV 팀은 이름 칸이 둘이라 모두 본다. 한 칸으로 합치면 team_name만 본다.
-  if (
-    queryAll(
-      db,
-      `SELECT 1 FROM teams
-        WHERE group_type = 'ADV' AND semester_cohort = ? AND track = ? AND ? IN (team_name, study_name)`,
-      [seasonId, track, name],
-    ).length > 0
-  )
-    throw conflict('DUPLICATE_GROUP_NAME', '같은 부문에 이미 같은 이름의 그룹이 있습니다.');
+  resolveUsers(db, memberIds, seasonId);
 
-  const [{ adv_term: cohort }] = queryAll<{ adv_term: number }>(
+  execute(
     db,
-    'SELECT adv_term FROM activity_season WHERE id = ?',
-    [seasonId],
+    `INSERT INTO activity_group (activity_season_id, group_type, name, track, planned_sessions)
+     VALUES (?, 'ADV_TEAM', ?, ?, NULL)`,
+    [seasonId, name, track],
   );
-  // ADV 출결 표는 주차 기록이 있는 칸만 고칠 수 있어, 모든 주차의 미정 출결을 함께 만든다.
-  const weekNums = queryAll<{ week_num: number }>(
+  const id = lastInsertId(db);
+  execute(
     db,
-    'SELECT week_num FROM weeks ORDER BY week_num',
-  ).map((week) => week.week_num);
-  const { team, members, attendance } = createAdvTeamRecords(
-    { cohort, track, members: resolveUsers(db, memberIds, seasonId), weekNums, teamName: name },
-    teamInfosOf(db, 'ADV'),
-    todayKst(),
+    'INSERT INTO adv_attendance_sessions (team_id, week_id) SELECT ?, id FROM weeks ORDER BY week_num',
+    [id],
   );
-  saveTeamWithAttendance(db, {
-    group: 'ADV',
-    team: { ...team, leaderId },
-    members,
-    attendance,
-    semesterCohort: seasonId,
-  });
-  return team.id;
-}
-
-/** ADV 팀 삭제(ATT-28). 임시 DB의 옛 출결 표로 판단한다. */
-function deleteAdvTeam(db: Database, teamId: string): void {
-  if (
-    queryAll(
-      db,
-      `SELECT 1 FROM attendance_records WHERE team_id = ?1 AND status <> 'unmarked'
-       UNION ALL
-       SELECT 1 FROM attendance_sessions WHERE team_id = ?1 AND submitted = 1 LIMIT 1`,
-      [teamId],
-    ).length > 0
-  )
-    throw conflict('GROUP_IN_USE', '공식 출결 기록이 있습니다.');
-  // shortcut: teams에는 삭제 표시 열이 없어 행을 지운다. ADV 팀을 activity_group으로 옮기면 스터디처럼 deleted_at을 채운다.
-  execute(db, 'DELETE FROM teams WHERE id = ?', [teamId]);
+  enrollmentIds.forEach((enrollmentId) => addMembership(db, id, enrollmentId));
+  assignLeader(db, id, leaderEnrollmentId);
+  return id;
 }
 
 const bodyKeys = (request: MockRequest) =>
@@ -539,10 +495,10 @@ function groupAudit(action: RouteAudit['action']): RouteAudit {
       const data = (result as { data?: { id?: number | string } } | undefined)?.data;
       return data?.id ? [String(data.id)] : [];
     },
-    // 삭제하면 행이 없어지므로 그룹 종류를 처리 전에 읽는다. 생성은 그룹이 아직 없어 본문으로 정한다.
+    // 생성은 그룹이 아직 없어 본문으로 종류를 정한다.
     before: ({ db, params, body }) => {
       const isAdv = params.groupId
-        ? queryAll(db, 'SELECT 1 FROM teams WHERE id = ?', [params.groupId]).length > 0
+        ? groupRowOrThrow(db, params.groupId).group_type === 'ADV_TEAM'
         : readBody(body).group_type === 'ADV_TEAM';
       return { group: isAdv ? 'ADV' : 'STUDY' };
     },
@@ -564,10 +520,13 @@ export const groupRoutes: MockRoute[] = [
       const kinds = queryValues(query, 'study_kind');
       const periodIds = queryValues(query, 'season_period_id').map(Number);
       // ADV 읽기만 있으면 스터디를, 스터디 읽기만 있으면 ADV 팀을 목록에서 뺀다.
-      const rows = (['ADV', 'STUDY'] as const)
-        .filter((group) => canReadGroupType(db, actor, group))
-        .flatMap((group) => listTeams(db, { group, semesterCohort: seasonId }))
-        .map((team) => groupSummaryOf(db, groupRowOrThrow(db, team.id)))
+      const rows = queryAll<GroupRow>(
+        db,
+        `${GROUP_SELECT} AND g.activity_season_id = ? ORDER BY g.id`,
+        [seasonId],
+      )
+        .filter((group) => canReadGroupType(db, actor, group.group_type))
+        .map((group) => groupSummaryOf(db, group))
         .filter(
           (group) =>
             (types.length === 0 || types.includes(group.group_type)) &&
@@ -591,7 +550,7 @@ export const groupRoutes: MockRoute[] = [
     summary: 'ATT-25 그룹 상세: 구성원·그룹장·version·계획 회차 정정 하한(min_allowed)',
     handler: ({ db, params }) => {
       const actor = requireAny(db, ...READ_ANY);
-      const type = groupRowOrThrow(db, params.groupId).group_type as 'ADV' | 'STUDY';
+      const type = groupRowOrThrow(db, params.groupId).group_type;
       if (!canReadGroupType(db, actor, type))
         requireAny(db, 'ATTENDANCE_GROUP_WRITE', READ_PERMISSION_OF[type]);
       return ok(groupDetailOf(db, params.groupId));
@@ -651,8 +610,18 @@ export const groupRoutes: MockRoute[] = [
       if (!memberIds.includes(leaderId)) memberIds.unshift(leaderId);
       if (memberIds.length < 2)
         throw invalid('스터디 구성원은 그룹장을 포함해 2명 이상이어야 합니다.');
-      const periodId = periodIdOf(db, seasonId, PERIOD_OF[periodType]);
-      assertStudyNameAvailable(db, seasonId, periodId, kind === 'MENMEN' ? track : null, name);
+      const periodId = input.season_period_id as number;
+      const studyTrack = kind === 'MENMEN' ? track : null;
+      assertNameAvailable(
+        db,
+        {
+          activity_season_id: seasonId,
+          group_type: 'STUDY',
+          season_period_id: periodId,
+          track: studyTrack,
+        },
+        name,
+      );
       if (kind === 'MENMEN') {
         const already = queryAll<{ user_id: number }>(
           db,
@@ -677,9 +646,9 @@ export const groupRoutes: MockRoute[] = [
         `INSERT INTO activity_group
            (activity_season_id, season_period_id, group_type, study_kind, name, track, planned_sessions)
          VALUES (?, ?, 'STUDY', ?, ?, ?, ?)`,
-        [seasonId, periodId, kind, name, kind === 'MENMEN' ? track : null, plannedSessions],
+        [seasonId, periodId, kind, name, studyTrack, plannedSessions],
       );
-      const id = queryAll<{ id: number }>(db, 'SELECT last_insert_rowid() AS id')[0].id;
+      const id = lastInsertId(db);
       memberIds.forEach((memberId) =>
         execute(
           db,
@@ -688,47 +657,47 @@ export const groupRoutes: MockRoute[] = [
           [id, memberId, seasonId],
         ),
       );
-      assignStudyLeader(db, id, leaderEnrollmentId);
-      return created(groupDetailOf(db, String(id)));
+      assignLeader(db, id, leaderEnrollmentId);
+      return created(groupDetailOf(db, id));
     },
   },
   {
     method: 'PATCH',
     pattern: `${BASE}/groups/:groupId`,
-    summary: 'ATT-27 그룹 이름 수정. version 필수, 계획 회차는 ATT-32로만 바꾼다',
+    summary: 'ATT-27 그룹 이름·부문 수정. version 필수, 계획 회차는 ATT-32로만 바꾼다',
     audit: groupAudit('TEAM_UPDATE'),
     handler: ({ db, params, body }) => {
       requireGroupWrite(db);
       const group = groupRowOrThrow(db, params.groupId);
-      assertSeasonWritable(db, group.semester_cohort);
+      assertSeasonWritable(db, group.activity_season_id);
       const input = readBody(body);
       if ('planned_sessions' in input) throw invalid('계획 회차는 계획 회차 정정으로 바꿔 주세요.');
       assertVersion(group, input);
-      const name = input.name === undefined ? group.team_name : nameOf(input);
-      const groupId = studyGroupIdOf(group);
-      if (groupId !== undefined) {
-        if (input.track !== undefined) {
-          if (group.kind !== 'MENTORING' || typeof input.track !== 'string')
-            throw invalid('멘멘 스터디의 부문을 골라 주세요.');
-          assertTrack(db, input.track);
-        }
-        assertStudyNameAvailable(
-          db,
-          group.semester_cohort,
-          periodIdOf(db, group.semester_cohort, group.period),
-          typeof input.track === 'string' ? input.track : group.track,
-          name,
-          groupId,
-        );
-        execute(db, 'UPDATE activity_group SET name = ?, track = COALESCE(?, track) WHERE id = ?', [
-          name,
-          typeof input.track === 'string' ? input.track : null,
-          groupId,
-        ]);
-      } else {
-        assertUniqueTeamName(db, group.semester_cohort, group.track, name, group.id);
-        execute(db, 'UPDATE teams SET team_name = ? WHERE id = ?', [name, group.id]);
+      const name = input.name === undefined ? group.name : nameOf(input);
+      const track = input.track === undefined ? group.track : input.track;
+      if (input.track !== undefined) {
+        if (group.study_kind === 'GENERAL')
+          throw invalid('일반 스터디에는 부문을 지정하지 않습니다.');
+        if (typeof track !== 'string' || !isTrack(track))
+          throw invalid('그룹의 부문을 골라 주세요.');
       }
+      if (track !== group.track) {
+        if (hasPendingSubmission(db, group.id) || isGroupInUse(db, group.id))
+          throw conflict('GROUP_IN_USE', '출결 기록이나 제출이 있어 부문을 바꿀 수 없습니다.');
+        if (group.group_type === 'ADV_TEAM')
+          assertAdvAssignable(
+            db,
+            membersOf(db, group.id).map((member) => member.enrollment_id),
+            track as Track,
+            group.id,
+          );
+      }
+      assertNameAvailable(db, { ...group, track: track as Track | null }, name, group.id);
+      execute(db, 'UPDATE activity_group SET name = ?, track = ? WHERE id = ?', [
+        name,
+        track as Track | null,
+        group.id,
+      ]);
       bumpVersion(db, group);
       return ok(groupDetailOf(db, group.id));
     },
@@ -741,39 +710,20 @@ export const groupRoutes: MockRoute[] = [
     handler: ({ db, params, body }) => {
       requireGroupWrite(db);
       const group = groupRowOrThrow(db, params.groupId);
-      assertSeasonWritable(db, group.semester_cohort);
+      assertSeasonWritable(db, group.activity_season_id);
       assertVersion(group, readBody(body));
-      const id = studyGroupIdOf(group);
-      if (id === undefined) {
-        deleteAdvTeam(db, group.id);
-        cleanupHostAccounts(db, [group.leader_id]);
-        return ok(null);
-      }
-      if (hasPendingSubmission(db, id))
+      if (hasPendingSubmission(db, group.id))
         throw conflict('GROUP_HAS_PENDING_SUBMISSIONS', '승인 대기 제출이 있습니다.');
-      if (
-        queryAll(
-          db,
-          `SELECT 1 FROM study_round r
-         JOIN attendance_session s ON s.study_round_id = r.id
-         JOIN attendance_record a ON a.session_id = s.id
-         WHERE r.group_id = ? LIMIT 1`,
-          [id],
-        ).length > 0 ||
-        queryAll(
-          db,
-          "SELECT 1 FROM attendance_submission WHERE group_id = ? AND status = 'CONFIRMED' LIMIT 1",
-          [id],
-        ).length > 0
-      )
-        throw conflict('GROUP_IN_USE', '공식 출결 기록이 있습니다.');
+      if (isGroupInUse(db, group.id)) throw conflict('GROUP_IN_USE', '공식 출결 기록이 있습니다.');
       execute(
         db,
         "UPDATE activity_group SET deleted_at = datetime('now'), version = version + 1 WHERE id = ?",
-        [id],
+        [group.id],
       );
-      revokeStudyLeader(db, id);
-      cleanupHostAccounts(db, [group.leader_id]);
+      // 미정만 남은 ADV 주차 출결은 함께 지운다(기록은 외래 키로 지워진다).
+      execute(db, 'DELETE FROM adv_attendance_sessions WHERE team_id = ?', [group.id]);
+      revokeLeader(db, group.id);
+      cleanupHostAccounts(db, [group.leader_member_id]);
       return ok(null);
     },
   },
@@ -785,44 +735,33 @@ export const groupRoutes: MockRoute[] = [
     handler: ({ db, params, body }) => {
       requireGroupWrite(db);
       const group = groupRowOrThrow(db, params.groupId);
-      assertSeasonWritable(db, group.semester_cohort);
+      assertSeasonWritable(db, group.activity_season_id);
       const input = readBody(body);
       assertVersion(group, input);
-      const groupId = studyGroupIdOf(group);
-      if (groupId !== undefined && hasPendingSubmission(db, groupId))
+      if (hasPendingSubmission(db, group.id))
         throw conflict(
           'GROUP_HAS_PENDING_SUBMISSIONS',
           '승인 대기 중인 제출이 있어 구성원을 추가할 수 없습니다. 먼저 검토해 주세요.',
         );
-      const memberId = memberIdOfEnrollment(db, enrollmentIdOf(input), group.semester_cohort);
-      // 반기 명단에 있어도 탈퇴한 회원이면 400 USER_NOT_FOUND다. 수료 회원은 ADV 팀과 멘멘에서만 막는다.
-      const isGeneralStudy = groupId !== undefined && group.kind === 'GENERAL';
-      const addedUsers = () => resolveUsers(db, [memberId], group.semester_cohort, isGeneralStudy);
-      if (groupId !== undefined) {
-        const enrollmentId = enrollmentIdOf(input);
-        if (membersOf(db, group).some((member) => member.enrollment_id === enrollmentId))
-          throw conflict('DUPLICATE_GROUP_MEMBERSHIP', '이미 이 그룹에 속한 회원입니다.');
-        if (
-          group.kind === 'MENTORING' &&
-          queryAll(
-            db,
-            `SELECT 1 FROM group_membership gm JOIN activity_group g ON g.id = gm.group_id
-           WHERE gm.enrollment_id = ? AND g.study_kind = 'MENMEN' AND g.deleted_at IS NULL`,
-            [enrollmentId],
-          ).length
-        )
-          throw conflict(
-            'DUPLICATE_GROUP_MEMBERSHIP',
-            '이미 이 반기 멘멘 스터디에 속한 회원입니다.',
-          );
-        addedUsers();
-        execute(db, 'INSERT INTO group_membership (group_id, enrollment_id) VALUES (?, ?)', [
-          groupId,
-          enrollmentId,
-        ]);
-      } else if (addMembersToTeam(db, group.id, addedUsers()).length === 0) {
+      const enrollmentId = enrollmentIdOf(input);
+      const memberId = memberIdOfEnrollment(db, enrollmentId, group.activity_season_id);
+      if (membersOf(db, group.id).some((member) => member.enrollment_id === enrollmentId))
         throw conflict('DUPLICATE_GROUP_MEMBERSHIP', '이미 이 그룹에 속한 회원입니다.');
-      }
+      if (group.group_type === 'ADV_TEAM')
+        assertAdvAssignable(db, [enrollmentId], group.track as Track, group.id);
+      if (
+        group.study_kind === 'MENMEN' &&
+        queryAll(
+          db,
+          `SELECT 1 FROM group_membership gm JOIN activity_group g ON g.id = gm.group_id
+           WHERE gm.enrollment_id = ? AND g.study_kind = 'MENMEN' AND g.deleted_at IS NULL`,
+          [enrollmentId],
+        ).length
+      )
+        throw conflict('DUPLICATE_GROUP_MEMBERSHIP', '이미 이 반기 멘멘 스터디에 속한 회원입니다.');
+      // 반기 명단에 있어도 탈퇴한 회원이면 400 USER_NOT_FOUND다. 수료 회원은 ADV 팀과 멘멘에서만 막는다.
+      resolveUsers(db, [memberId], group.activity_season_id, group.study_kind === 'GENERAL');
+      addMembership(db, group.id, enrollmentId);
       bumpVersion(db, group);
       const detail = groupDetailOf(db, group.id);
       return created({
@@ -841,34 +780,28 @@ export const groupRoutes: MockRoute[] = [
     handler: ({ db, params, body }) => {
       requireGroupWrite(db);
       const group = groupRowOrThrow(db, params.groupId);
-      assertSeasonWritable(db, group.semester_cohort);
+      assertSeasonWritable(db, group.activity_season_id);
       const input = readBody(body);
       assertVersion(group, input);
-      const memberId = memberIdOfEnrollment(db, enrollmentIdOf(input), group.semester_cohort);
-      const member = membersOf(db, group).find((item) => item.member_id === memberId);
-      if (!member) throw invalid('이 그룹의 구성원이 아닙니다.');
-      if (group.leader_id === memberId)
+      const enrollmentId = enrollmentIdOf(input);
+      memberIdOfEnrollment(db, enrollmentId, group.activity_season_id);
+      if (!membersOf(db, group.id).some((item) => item.enrollment_id === enrollmentId))
+        throw invalid('이 그룹의 구성원이 아닙니다.');
+      if (group.leader_enrollment_id === enrollmentId)
         throw conflict(
           'GROUP_LEADER_NOT_REMOVABLE',
           '그룹장은 해제할 수 없습니다. 그룹장을 먼저 바꿔 주세요.',
         );
-      if (hasPendingSubmission(db, studyGroupIdOf(group) ?? 0, member.enrollment_id ?? undefined))
+      if (hasPendingSubmission(db, group.id, enrollmentId))
         throw conflict(
           'GROUP_HAS_PENDING_SUBMISSIONS',
           '승인 대기 중인 제출에 포함된 회원입니다. 제출을 처리한 뒤 해제해 주세요.',
         );
-      const groupId = studyGroupIdOf(group);
-      if (groupId !== undefined) {
-        execute(db, 'DELETE FROM group_membership WHERE group_id = ? AND enrollment_id = ?', [
-          groupId,
-          member.enrollment_id,
-        ]);
-      } else {
-        execute(db, 'DELETE FROM team_members WHERE team_id = ? AND user_id = ?', [
-          group.id,
-          memberId,
-        ]);
-      }
+      // ADV 팀은 그 구성원의 주차 출결도 함께 지워진다(외래 키).
+      execute(db, 'DELETE FROM group_membership WHERE group_id = ? AND enrollment_id = ?', [
+        group.id,
+        enrollmentId,
+      ]);
       bumpVersion(db, group);
       const detail = groupDetailOf(db, group.id);
       return ok({
@@ -888,17 +821,17 @@ export const groupRoutes: MockRoute[] = [
     handler: ({ db, params, body }) => {
       requireGroupWrite(db);
       const group = groupRowOrThrow(db, params.groupId);
-      assertSeasonWritable(db, group.semester_cohort);
+      assertSeasonWritable(db, group.activity_season_id);
       const input = readBody(body);
       assertVersion(group, input);
       if (input.enrollment_id === null)
         throw invalid('그룹장은 해제만 할 수 없습니다. 새 그룹장을 골라 주세요.');
       const enrollmentId = enrollmentIdOf(input);
-      const memberId = memberIdOfEnrollment(db, enrollmentId, group.semester_cohort);
+      const memberId = memberIdOfEnrollment(db, enrollmentId, group.activity_season_id);
       // 기존 그룹장을 해제하기 전에 새 그룹장의 탈퇴·제명을 거부한다(ATT-31).
       assertLeaderEligible(db, memberId);
       const previous = leaderOf(db, group);
-      if (group.leader_id === memberId) {
+      if (group.leader_enrollment_id === enrollmentId) {
         return ok({
           leader: previous,
           previous_leader: null,
@@ -907,12 +840,10 @@ export const groupRoutes: MockRoute[] = [
           version: group.version,
         });
       }
-      if (!membersOf(db, group).some((item) => item.member_id === memberId))
+      if (!membersOf(db, group.id).some((item) => item.enrollment_id === enrollmentId))
         throw invalid('그룹장은 이 그룹의 구성원 중에서 골라 주세요.');
-      const groupId = studyGroupIdOf(group);
-      if (groupId !== undefined) assignStudyLeader(db, groupId, enrollmentId);
-      else execute(db, 'UPDATE teams SET leader_id = ? WHERE id = ?', [memberId, group.id]);
-      const removed = cleanupHostAccounts(db, [group.leader_id]).length > 0;
+      assignLeader(db, group.id, enrollmentId);
+      const removed = cleanupHostAccounts(db, [group.leader_member_id]).length > 0;
       bumpVersion(db, group);
       const next = groupRowOrThrow(db, group.id);
       return ok({
@@ -933,14 +864,14 @@ export const groupRoutes: MockRoute[] = [
     handler: ({ db, params, body }) => {
       requireGroupWrite(db);
       const group = groupRowOrThrow(db, params.groupId);
-      if (group.group_type !== 'STUDY') throw invalid('계획 회차는 스터디에만 있습니다.');
-      if (seasonOrThrow(db, group.semester_cohort).status !== 'ACTIVE')
+      if (group.period_type === null) throw invalid('계획 회차는 스터디에만 있습니다.');
+      if (seasonOrThrow(db, group.activity_season_id).status !== 'ACTIVE')
         throw conflict('SEASON_NOT_ACTIVE', '진행 중인 반기에서만 계획 회차를 정정할 수 있습니다.');
       const input = readBody(body);
       assertVersion(group, input);
-      const periodType = PERIOD_TYPE_OF[group.period];
+      const periodType = group.period_type;
       const plannedSessions = plannedSessionsOf(input, periodType);
-      const maxUsed = maxUsedRoundOf(db, group);
+      const maxUsed = maxUsedRoundOf(db, group.id);
       if (plannedSessions < maxUsed)
         throw conflict(
           'PLANNED_SESSIONS_BELOW_ROUNDS',
@@ -952,7 +883,7 @@ export const groupRoutes: MockRoute[] = [
       ]);
       bumpVersion(db, group);
       return ok({
-        group_id: studyGroupIdOf(group),
+        group_id: group.id,
         planned_sessions: plannedSessions,
         period_type: periodType,
         period_min_sessions: PLANNED_SESSIONS_MIN[periodType],

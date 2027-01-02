@@ -350,8 +350,8 @@ function calculate(
   );
   const advTeams = listTeams(db, { semesterCohort: season.id, group: 'ADV' }).map((team) => ({
     ...team,
-    members: listMembers(db, team.id),
-    sessions: loadSessions(db, team.id).filter((session) => !period || session.period === period),
+    members: listMembers(db, team),
+    sessions: loadSessions(db, team).filter((session) => !period || session.period === period),
   }));
   const events = queryAll<{
     user_id: number;

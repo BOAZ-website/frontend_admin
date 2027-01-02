@@ -8,7 +8,7 @@ import test from 'node:test';
 import initSqlJs from 'sql.js';
 
 import { PERMISSIONS } from '../src/entities/admin-account/model/permissions';
-import type { TeamListResponse } from '../src/entities/study-team/model/dto';
+import type { TeamAttendanceDto } from '../src/entities/study-team/model/dto';
 import { FULL_ACCESS_USER_ID } from '../src/shared/api/mock/fullAccessAccount';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { ApiError, createRouter } from '../src/shared/api/mock/router';
@@ -155,10 +155,10 @@ test('실제 그룹장은 맡은 그룹만 보고, 맡지 않은 그룹 회차�
 
 test('시험 계정은 ADV 출결 입력에서 모든 그룹 권한 계정과 같은 그룹 목록을 본다', async () => {
   const { raw, login, testAccountId } = await setup();
-  // 팀 목록 응답은 data로 감싸지 않는다(tests/groupEntry.test.ts와 같음).
+  // 팀 출결 응답은 data로 감싸지 않는다(tests/groupEntry.test.ts와 같음).
   const entryTeamIds = () =>
-    raw<TeamListResponse>('/api/v1/adv-teams?period=all&scope=entry')
-      .teams.map((team) => team.id)
+    raw<TeamAttendanceDto[]>('/api/v1/adv-teams/attendance?scope=entry')
+      .map((team) => team.teamId)
       .sort();
   login(OPS_ID);
   const all = entryTeamIds();

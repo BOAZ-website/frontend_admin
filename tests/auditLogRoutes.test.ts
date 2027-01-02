@@ -6,7 +6,7 @@ import initSqlJs from 'sql.js';
 import type { AdminAccount } from '../src/entities/admin-account/model/types';
 import type { AuditActorOption, AuditLogPage } from '../src/entities/audit-log/model/dto';
 import { ECHO_ROUTE } from './echoRoute';
-import { studyGroupApi } from './groupApi';
+import { groupApi } from './groupApi';
 import { AUDIT_ACTIONS } from '../src/entities/audit-log/model/types';
 import { AUDIT_RULES, IGNORED_WRITES, recordWrite } from '../src/shared/api/mock/audit';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
@@ -154,8 +154,8 @@ test('동아리원 탈동은 "동아리원 수정"으로 기록되고, 바꾼 �
     db,
     `SELECT id, name, term, status FROM member
       WHERE status = 'ACTIVE' AND id NOT IN (SELECT member_id FROM admin)
-        AND id NOT IN (SELECT leader_id FROM teams WHERE leader_id IS NOT NULL
-                         AND semester_cohort = (SELECT cohort FROM cohorts WHERE is_current = 1))
+        AND id NOT IN (SELECT e.member_id FROM admin_group_leader l
+                         JOIN member_enrollment e ON e.id = l.enrollment_id WHERE l.revoked_at IS NULL)
       LIMIT 1`,
   )[0];
   patchMember(db, call, member.id, { status: 'WITHDRAWN' });
@@ -174,21 +174,21 @@ test('지운 팀은 기록할 때의 이름을 남긴다', async () => {
   const { db, call, latest, rowOf } = await setup();
   const [{ name }] = queryAll<{ name: string }>(
     db,
-    "SELECT team_name AS name FROM teams WHERE id = 'adv_t1'",
+    'SELECT name FROM activity_group WHERE id = 101',
   );
   // 출결이 있는 팀은 409라 지우지 못하므로(ATT-28), 출결을 먼저 비운다.
-  execute(db, "DELETE FROM attendance_sessions WHERE team_id = 'adv_t1'");
-  call('DELETE', '/api/v1/admin/attendance/groups/adv_t1', { version: 0 });
+  execute(db, 'DELETE FROM adv_attendance_sessions WHERE team_id = 101');
+  call('DELETE', '/api/v1/admin/attendance/groups/101', { version: 0 });
   const teamEntry = latest();
   assert.equal(teamEntry.action, 'TEAM_DELETE');
   assert.equal(rowOf(teamEntry.id).detail?.group, 'ADV');
-  assert.deepEqual(rowOf(teamEntry.id).targetIds, ['adv_t1']);
+  assert.deepEqual(rowOf(teamEntry.id).targetIds, ['101']);
   assert.equal(rowOf(teamEntry.id).detail?.label, name);
 });
 
 test('그룹 API로 지운 스터디도 기록할 때의 이름을 남긴다', async () => {
   const { db, call, latest, rowOf } = await setup();
-  const study = studyGroupApi(db, call, 6);
+  const study = groupApi(db, call, 6);
   const [{ name }] = queryAll<{ name: string }>(
     db,
     'SELECT name FROM activity_group WHERE id = ?',
@@ -762,4 +762,19 @@ test('본인 계정을 지운 기록에도 행위자 id와 역할이 남는다',
     [entry.id],
   );
   assert.equal(row.actor_user_id, before.member_id);
+});
+
+test('BASE 옛 경로의 출결 저장 기록은 삭제된 팀이 아니라 부문 이름으로 찾는다', async () => {
+  const { db, call, latest, rowOf } = await setup();
+  call('PUT', '/api/v1/base-tracks/base_27_analysis/weeks/1/attendance', { records: [] });
+  const { id } = latest();
+  assert.equal(rowOf(id).detail?.label, '분석');
+
+  // 이름을 남기지 않은 예전 기록도 지금 트랙에서 이름을 찾는다.
+  execute(db, 'UPDATE audit_log SET detail = NULL WHERE id = ?', [id]);
+  const found = call<AuditLogPage>(
+    'GET',
+    `/api/v1/admin/audit-logs?q=${encodeURIComponent('분석')}&size=200`,
+  );
+  assert.ok(found.items.some((entry) => entry.id === id));
 });

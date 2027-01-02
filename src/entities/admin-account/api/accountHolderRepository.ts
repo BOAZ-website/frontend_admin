@@ -1,7 +1,7 @@
 /**
  * 계정 통합 목록을 임시 DB에서 만든다. 임시 API(adminAccountRoutes)만 쓴다.
  * 운영진 계정과 HOST 계정(admin.role = 'HOST')을 회원(member.id) 단위로 합치고,
- * 이번 반기 맡은 그룹은 teams.leader_id로 찾는다. 회원 한 명에 계정은 하나라서 한 사람은 둘 중 하나만 가진다.
+ * 이번 반기 맡은 그룹은 현재 그룹장(admin_group_leader)으로 찾는다. 회원 한 명에 계정은 하나라서 한 사람은 둘 중 하나만 가진다.
  */
 import type { Database } from 'sql.js';
 
@@ -23,10 +23,10 @@ interface HostLoginRow extends Record<string, unknown> {
 
 interface LeaderGroupRow extends Record<string, unknown> {
   leader_id: number;
-  id: string;
-  team_name: string;
-  group_type: 'ADV' | 'STUDY';
-  kind: 'MENTORING' | 'GENERAL';
+  id: number;
+  name: string;
+  group_type: 'ADV_TEAM' | 'STUDY';
+  study_kind: 'MENMEN' | 'GENERAL' | null;
 }
 
 const groupByKey = <T>(rows: readonly T[], keyOf: (row: T) => number): Map<number, T[]> => {
@@ -49,11 +49,12 @@ export function listAccountHolders(db: Database): AccountHolder[] {
   const groups = groupByKey(
     queryAll<LeaderGroupRow>(
       db,
-      `SELECT t.leader_id, t.id, t.team_name, t.group_type, t.kind
-         FROM all_groups t
-        WHERE t.leader_id IS NOT NULL AND t.group_type IN ('ADV', 'STUDY')
-          AND t.semester_cohort = (SELECT cohort FROM cohorts WHERE is_current = 1)
-        ORDER BY t.group_type, t.team_name`,
+      `SELECT e.member_id AS leader_id, g.id, g.name, g.group_type, g.study_kind
+         FROM activity_group g
+         JOIN admin_group_leader l ON l.current_group_id = g.id
+         JOIN member_enrollment e ON e.id = l.enrollment_id
+         JOIN activity_season s ON s.id = g.activity_season_id AND s.status = 'ACTIVE'
+        ORDER BY g.group_type, g.name`,
     ),
     (row) => row.leader_id,
   );
@@ -69,10 +70,11 @@ export function listAccountHolders(db: Database): AccountHolder[] {
     }));
   const toGroups = (userId: number | null): LeaderGroup[] =>
     (userId ? (groups.get(userId) ?? []) : []).map((row) => ({
-      teamId: row.id,
-      name: row.team_name,
-      groupType: row.group_type,
-      studyKind: row.group_type === 'STUDY' ? row.kind : null,
+      teamId: String(row.id),
+      name: row.name,
+      groupType: row.group_type === 'ADV_TEAM' ? 'ADV' : 'STUDY',
+      studyKind:
+        row.study_kind === null ? null : row.study_kind === 'MENMEN' ? 'MENTORING' : 'GENERAL',
     }));
 
   const fromAdmins: AccountHolder[] = admins.map((account) => ({

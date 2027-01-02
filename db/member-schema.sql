@@ -81,7 +81,7 @@ CREATE TABLE member_enrollment (
 CREATE INDEX idx_member_enrollment_member ON member_enrollment (member_id);
 CREATE INDEX idx_member_enrollment_role ON member_enrollment (activity_season_id, season_role);
 
--- 회원의 기수·부문 이력. 팀에 넣을 때의 기수·부문을 회원이 바뀐 뒤에도 보여 주려고 둔다(team_members.member_id가 가리킨다).
+-- 회원의 기수·부문 이력. 회원을 만들거나 기수·부문을 바꿀 때 남긴다.
 -- 백엔드에는 대응하는 표가 없다. 동아리원 명단(member)과 헷갈리지 않게 이름에 history를 붙인다.
 CREATE TABLE member_history (
   id         TEXT PRIMARY KEY,

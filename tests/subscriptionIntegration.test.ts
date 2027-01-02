@@ -356,7 +356,7 @@ const fail = (status: number) => () =>
   Response.json({ error_code: 'FAILED', message: '실패' }, { status });
 const leaderGroups = () =>
   envelope([
-    { group_id: 'adv_t1', group_type: 'ADV_TEAM' },
+    { group_id: 101, group_type: 'ADV_TEAM' },
     { group_id: 5, group_type: 'STUDY' },
   ]);
 const hostLogin = { username: 'host', password: 'pw' };
@@ -378,7 +378,7 @@ test('HOST 담당 그룹 조회가 500이나 연결 실패여도 토큰이 남�
     groups = leaderGroups;
     const ready = await auth.withLeaderGroups(session);
     assert.equal(ready.kind, 'HOST');
-    assert.equal(ready.advTeamId, 'adv_t1');
+    assert.equal(ready.advTeamId, '101');
     assert.equal(calls.at(-1)?.authorization, `Bearer ${hostToken}`);
     assert.equal(calls.filter(({ path }) => path.endsWith('/login')).length, 1);
   }
@@ -421,7 +421,7 @@ test('HOST 세션 복구도 담당 그룹을 채우고, 조회가 500이면 거�
   captureHost(fail(500));
   await assert.rejects(auth.restoreSession('host'), { status: 500 });
   captureHost(leaderGroups);
-  assert.equal((await auth.restoreSession('host')).advTeamId, 'adv_t1');
+  assert.equal((await auth.restoreSession('host')).advTeamId, '101');
 });
 
 test('운영진은 담당 그룹을 조회하지 않는다', async () => {
@@ -436,7 +436,7 @@ test('운영진은 담당 그룹을 조회하지 않는다', async () => {
 
 test('그룹 계정 표는 두 종류를 따로 읽어 ADV 다음 스터디, 팀 이름순으로 화면 모양을 만든다', async () => {
   const { hosts } = await modules();
-  const row = (group_id: number | string, group_name: string, group_type: string) => ({
+  const row = (group_id: number, group_name: string, group_type: string) => ({
     group_id,
     group_name,
     group_type,
@@ -448,7 +448,7 @@ test('그룹 계정 표는 두 종류를 따로 읽어 ADV 다음 스터디, 팀
   const calls = capture(({ url }) =>
     envelope(
       url.includes('group_type=ADV_TEAM')
-        ? [row('adv_t2', '나팀', 'ADV_TEAM'), row('adv_t1', '가팀', 'ADV_TEAM')]
+        ? [row(102, '나팀', 'ADV_TEAM'), row(101, '가팀', 'ADV_TEAM')]
         : [
             row(9, '나조', 'STUDY'),
             { ...row(5, '가조', 'STUDY'), admin_id: 3, username: 'host_a', role: 'HOST' },
@@ -458,8 +458,8 @@ test('그룹 계정 표는 두 종류를 따로 읽어 ADV 다음 스터디, 팀
 
   const empty = { leaderUserId: 7, account: null };
   assert.deepEqual(await hosts.fetchGroupLeaderAccounts(), [
-    { teamId: 'adv_t1', groupType: 'ADV', ...empty },
-    { teamId: 'adv_t2', groupType: 'ADV', ...empty },
+    { teamId: '101', groupType: 'ADV', ...empty },
+    { teamId: '102', groupType: 'ADV', ...empty },
     {
       teamId: '5',
       groupType: 'STUDY',

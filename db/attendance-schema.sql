@@ -42,7 +42,7 @@ CREATE TABLE cohort_week_dates (
 
 -- ADV 팀의 주차별 제출 상태와 활동 사진. 방학 1~8주차, 학기 9~16주차. 읽고 쓸 때는 아래 attendance_sessions 뷰를 쓴다.
 CREATE TABLE adv_attendance_sessions (
-  team_id            TEXT    NOT NULL REFERENCES teams (id) ON DELETE CASCADE,
+  team_id            INTEGER NOT NULL REFERENCES activity_group (id) ON DELETE CASCADE,
   week_id            TEXT    NOT NULL REFERENCES weeks (id), -- 'w1' ~ 'w16'
   submitted          INTEGER NOT NULL DEFAULT 0,
   submitted_at       TEXT,
@@ -56,9 +56,9 @@ CREATE TABLE adv_attendance_sessions (
 
 -- ADV 멤버별 출결. sub_type의 '멘멘', '친바'는 스터디가 쓰던 값이라 지금은 ''만 들어간다(#372에서 정리).
 CREATE TABLE adv_attendance_records (
-  team_id   TEXT NOT NULL,
+  team_id   INTEGER NOT NULL,
   week_id   TEXT NOT NULL,
-  member_id TEXT NOT NULL REFERENCES team_members (id) ON DELETE CASCADE,
+  member_id INTEGER NOT NULL REFERENCES group_membership (id) ON DELETE CASCADE,
   sub_type  TEXT NOT NULL DEFAULT '' CHECK (sub_type IN ('', '멘멘', '친바')),
   status    TEXT NOT NULL DEFAULT 'unmarked' CHECK (
     status IN ('present', 'late', 'earlyLeave', 'absent', 'excusedAbsent',
@@ -69,10 +69,10 @@ CREATE TABLE adv_attendance_records (
   FOREIGN KEY (team_id, week_id) REFERENCES adv_attendance_sessions (team_id, week_id) ON DELETE CASCADE
 );
 
--- 멘멘/친바 줄은 멘멘 스터디에서만 쓸 수 있다.
+-- 멘멘/친바 줄은 멘멘 스터디에서만 쓸 수 있다. 이 표에는 ADV 팀만 들어온다.
 CREATE TRIGGER trg_records_sub_type_mentoring_only
 BEFORE INSERT ON adv_attendance_records
-WHEN NEW.sub_type <> '' AND (SELECT kind FROM teams WHERE id = NEW.team_id) <> 'MENTORING'
+WHEN NEW.sub_type <> ''
 BEGIN
   SELECT RAISE(ABORT, 'sub_type(멘멘/친바)은 멘멘 스터디에서만 쓸 수 있습니다');
 END;
@@ -101,6 +101,19 @@ SELECT week_id, track, held_on
 -- shortcut: 옛 경로로 바꾼 기록은 기록자와 변경 이력(attendance_record_history)을 남기지 않는다.
 -- BASE 화면을 /admin/attendance/base로 옮기면(#372) 이 절의 표, 뷰, 트리거를 지운다.
 
+-- 옛 경로가 쓰는 트랙 id(base_27_analysis)와 반기, 부문의 대응. 글자 id라 숫자인 activity_group.id와 겹치지 않는다.
+CREATE VIEW base_tracks AS
+SELECT 'base_' || s.id || '_' || CASE t.code WHEN 'ANALYSIS' THEN 'analysis' WHEN 'VISUALIZATION' THEN 'vis' ELSE 'eng' END AS id,
+       s.id AS semester_cohort, t.code AS track
+  FROM activity_season s CROSS JOIN tracks t;
+
+-- 트랙원은 그 반기에 BASE로 등록된 회원 가운데 본래 부문이나 병행 부문이 그 트랙인 사람이다(ATT-37과 같은 명단).
+CREATE VIEW base_track_members AS
+SELECT b.id || '_' || e.member_id AS id, b.id AS team_id, e.member_id AS user_id, e.id AS enrollment_id
+  FROM base_tracks b
+  JOIN member_enrollment e ON e.activity_season_id = b.semester_cohort AND e.season_role = 'BASE' AND e.deleted_at IS NULL
+  JOIN member m ON m.id = e.member_id AND (m.track = b.track OR e.parallel_track = b.track);
+
 -- 부문마다 옛 주차 'wN'이 어느 공통 주차의 출석부인지와, ERD에 없는 옛 값(제출 표시, 사진).
 -- 출석부를 만들 때 한 번 정해 두어, 나중에 주차 날짜를 바꿔도 옛 주차와 출석부가 일대일로 남는다.
 CREATE TABLE base_session_legacy (
@@ -116,7 +129,7 @@ CREATE TABLE base_session_legacy (
 );
 CREATE TABLE base_record_memo (
   session_id INTEGER NOT NULL REFERENCES attendance_session (id) ON DELETE CASCADE,
-  member_id  TEXT    NOT NULL REFERENCES team_members (id) ON DELETE CASCADE,
+  member_id  TEXT    NOT NULL, -- base_track_members.id
   memo       TEXT    NOT NULL,
   PRIMARY KEY (session_id, member_id)
 );
@@ -131,32 +144,31 @@ CREATE VIEW base_team_sessions AS
 SELECT s.id AS session_id, t.id AS team_id, l.week_id, l.submitted, l.submitted_at, l.image_id
   FROM base_session_legacy l
   JOIN attendance_session s ON s.activity_type = 'BASE' AND s.week_id = l.season_week_id AND s.track = l.track
-  JOIN teams t ON t.group_type = 'BASE' AND t.semester_cohort = l.activity_season_id AND t.track = l.track;
+  JOIN base_tracks t ON t.semester_cohort = l.activity_season_id AND t.track = l.track;
 
--- BASE 트랙원마다 세션 칸 하나. 반기 등록이 없으면 enrollment_id, 기록이 없으면 record_id가 NULL이다.
+-- BASE 트랙원마다 세션 칸 하나. 기록이 없으면 record_id가 NULL이다.
 CREATE VIEW base_team_records AS
-SELECT b.team_id, b.week_id, tm.id AS member_id, b.session_id, e.id AS enrollment_id, r.id AS record_id,
+SELECT b.team_id, b.week_id, tm.id AS member_id, b.session_id, tm.enrollment_id, r.id AS record_id,
        COALESCE(c.legacy, 'unmarked') AS status, n.memo
   FROM base_team_sessions b
-  JOIN teams t ON t.id = b.team_id
-  JOIN team_members tm ON tm.team_id = b.team_id
-  LEFT JOIN member_enrollment e ON e.activity_season_id = t.semester_cohort AND e.member_id = tm.user_id
-  LEFT JOIN attendance_record r ON r.session_id = b.session_id AND r.enrollment_id = e.id
+  JOIN base_track_members tm ON tm.team_id = b.team_id
+  LEFT JOIN attendance_record r ON r.session_id = b.session_id AND r.enrollment_id = tm.enrollment_id
   LEFT JOIN base_status_codes c ON c.code = r.status
   LEFT JOIN base_record_memo n ON n.session_id = b.session_id AND n.member_id = tm.id;
 
+-- 두 쪽의 id 타입이 다르므로 ADV의 숫자 id를 글자로 맞춘다.
 CREATE VIEW attendance_sessions AS
-SELECT team_id, week_id, submitted, submitted_at, image_id, pdf_url, pdf_name, pdf_size FROM adv_attendance_sessions
+SELECT CAST(team_id AS TEXT) AS team_id, week_id, submitted, submitted_at, image_id, pdf_url, pdf_name, pdf_size FROM adv_attendance_sessions
 UNION ALL
 SELECT team_id, week_id, submitted, submitted_at, image_id, NULL, NULL, NULL FROM base_team_sessions;
 
 CREATE VIEW attendance_records AS
-SELECT team_id, week_id, member_id, sub_type, status, memo FROM adv_attendance_records
+SELECT CAST(team_id AS TEXT) AS team_id, week_id, CAST(member_id AS TEXT) AS member_id, sub_type, status, memo FROM adv_attendance_records
 UNION ALL
 SELECT team_id, week_id, member_id, '', status, memo FROM base_team_records;
 
 CREATE TRIGGER trg_sessions_insert_adv INSTEAD OF INSERT ON attendance_sessions
-WHEN (SELECT group_type FROM teams WHERE id = NEW.team_id) IS NOT 'BASE'
+WHEN NEW.team_id NOT GLOB 'base_*'
 BEGIN
   INSERT INTO adv_attendance_sessions (team_id, week_id, submitted, submitted_at, image_id, pdf_url, pdf_name, pdf_size)
   VALUES (NEW.team_id, NEW.week_id, COALESCE(NEW.submitted, 0), NEW.submitted_at, NEW.image_id,
@@ -164,7 +176,7 @@ BEGIN
 END;
 -- 옛 주차가 들어갈 공통 주차: 주차 날짜가 든 주, 없으면 다른 주차의 날짜가 들지 않은 주 가운데 번호가 가장 가까운 주.
 CREATE TRIGGER trg_sessions_insert_base INSTEAD OF INSERT ON attendance_sessions
-WHEN (SELECT group_type FROM teams WHERE id = NEW.team_id) = 'BASE'
+WHEN NEW.team_id GLOB 'base_*'
 BEGIN
   INSERT INTO base_session_legacy (activity_season_id, track, week_id, season_week_id, submitted, submitted_at, image_id)
   SELECT t.semester_cohort, t.track, w.id,
@@ -180,12 +192,12 @@ BEGIN
              ORDER BY d.week_num IS NOT w.week_num, d.week_num IS NOT NULL, abs(sw.week_no - w.week_num), sw.week_no
              LIMIT 1)),
          COALESCE(NEW.submitted, 0), NEW.submitted_at, NEW.image_id
-    FROM teams t JOIN weeks w ON w.id = NEW.week_id
+    FROM base_tracks t JOIN weeks w ON w.id = NEW.week_id
    WHERE t.id = NEW.team_id;
   INSERT INTO attendance_session (activity_season_id, activity_type, week_id, track, held_on)
   SELECT l.activity_season_id, 'BASE', l.season_week_id, l.track,
          (SELECT d.held_on FROM base_week_dates d WHERE d.week_id = l.season_week_id AND d.track = l.track)
-    FROM teams t
+    FROM base_tracks t
     JOIN base_session_legacy l ON l.activity_season_id = t.semester_cohort AND l.track = t.track AND l.week_id = NEW.week_id
    WHERE t.id = NEW.team_id
      AND NOT EXISTS (SELECT 1 FROM base_team_sessions WHERE team_id = NEW.team_id AND week_id = NEW.week_id);
@@ -199,7 +211,7 @@ BEGIN
   UPDATE base_session_legacy
      SET submitted = NEW.submitted, submitted_at = NEW.submitted_at, image_id = NEW.image_id
    WHERE week_id = OLD.week_id
-     AND (activity_season_id, track) = (SELECT semester_cohort, track FROM teams WHERE id = OLD.team_id AND group_type = 'BASE');
+     AND (activity_season_id, track) = (SELECT semester_cohort, track FROM base_tracks WHERE id = OLD.team_id);
 END;
 CREATE TRIGGER trg_sessions_delete INSTEAD OF DELETE ON attendance_sessions
 BEGIN
@@ -211,16 +223,16 @@ BEGIN
 END;
 
 CREATE TRIGGER trg_records_insert_adv INSTEAD OF INSERT ON attendance_records
-WHEN (SELECT group_type FROM teams WHERE id = NEW.team_id) IS NOT 'BASE'
+WHEN NEW.team_id NOT GLOB 'base_*'
 BEGIN
   INSERT INTO adv_attendance_records (team_id, week_id, member_id, sub_type, status, memo)
   VALUES (NEW.team_id, NEW.week_id, NEW.member_id, COALESCE(NEW.sub_type, ''), COALESCE(NEW.status, 'unmarked'), NEW.memo);
 END;
 -- 트랙원의 칸은 세션이 있으면 이미 미정으로 보이므로, 미정을 넣는 것은 아무것도 바꾸지 않는다.
 CREATE TRIGGER trg_records_insert_base INSTEAD OF INSERT ON attendance_records
-WHEN (SELECT group_type FROM teams WHERE id = NEW.team_id) = 'BASE'
+WHEN NEW.team_id GLOB 'base_*'
 BEGIN
-  SELECT RAISE(ABORT, '반기 등록이나 출석부가 없어 출결을 저장할 수 없습니다')
+  SELECT RAISE(ABORT, 'BASE 명단이나 출석부에 없어 출결을 저장할 수 없습니다')
    WHERE NEW.status <> 'unmarked' AND NOT EXISTS (
      SELECT 1 FROM base_team_records
       WHERE team_id = NEW.team_id AND week_id = NEW.week_id AND member_id = NEW.member_id AND enrollment_id IS NOT NULL);
@@ -233,15 +245,15 @@ BEGIN
    WHERE NEW.memo IS NOT NULL AND team_id = NEW.team_id AND week_id = NEW.week_id AND member_id = NEW.member_id;
 END;
 CREATE TRIGGER trg_records_update_adv INSTEAD OF UPDATE ON attendance_records
-WHEN (SELECT group_type FROM teams WHERE id = OLD.team_id) <> 'BASE'
+WHEN OLD.team_id NOT GLOB 'base_*'
 BEGIN
   UPDATE adv_attendance_records SET status = NEW.status, memo = NEW.memo
    WHERE team_id = OLD.team_id AND week_id = OLD.week_id AND member_id = OLD.member_id AND sub_type = OLD.sub_type;
 END;
 CREATE TRIGGER trg_records_update_base INSTEAD OF UPDATE ON attendance_records
-WHEN (SELECT group_type FROM teams WHERE id = OLD.team_id) = 'BASE'
+WHEN OLD.team_id GLOB 'base_*'
 BEGIN
-  SELECT RAISE(ABORT, '반기 등록이 없어 출결을 저장할 수 없습니다')
+  SELECT RAISE(ABORT, 'BASE 명단에 없어 출결을 저장할 수 없습니다')
    WHERE NEW.status <> 'unmarked' AND NOT EXISTS (
      SELECT 1 FROM base_team_records
       WHERE team_id = OLD.team_id AND week_id = OLD.week_id AND member_id = OLD.member_id AND enrollment_id IS NOT NULL);
@@ -275,15 +287,4 @@ BEGIN
       WHERE team_id = OLD.team_id AND week_id = OLD.week_id AND member_id = OLD.member_id);
   DELETE FROM base_record_memo WHERE member_id = OLD.member_id AND session_id IN
     (SELECT session_id FROM base_team_sessions WHERE team_id = OLD.team_id AND week_id = OLD.week_id);
-END;
-
--- 옛 표처럼 트랙원이나 트랙을 지우면 그 출결도 지운다.
-CREATE TRIGGER trg_base_member_delete BEFORE DELETE ON team_members
-BEGIN
-  DELETE FROM attendance_record WHERE id IN (SELECT record_id FROM base_team_records WHERE member_id = OLD.id);
-END;
-CREATE TRIGGER trg_base_track_delete BEFORE DELETE ON teams
-WHEN OLD.group_type = 'BASE'
-BEGIN
-  DELETE FROM attendance_sessions WHERE team_id = OLD.id;
 END;

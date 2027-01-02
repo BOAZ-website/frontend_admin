@@ -6,13 +6,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { changeAdminPassword, fetchMyAccount } from '@/entities/admin-account/api/adminAccountApi';
 import type { MyAccount } from '@/entities/admin-account/model/types';
+import { fetchAttendanceMeta } from '@/entities/attendance/api/attendanceApi';
 import { fetchGroupLeaderAccounts, issueHostAccount } from '@/entities/host-account/api/hostApi';
 import type { GroupLeaderAccount, HostIssueInput } from '@/entities/host-account/model/types';
 import { fetchEnrollments, fetchSeasonIdOfTerm } from '@/entities/cohort/api/seasonApi';
 import type { RosterEntryDto } from '@/entities/cohort/model/dto';
-import { fetchTeams } from '@/entities/study-team/api/teamApi';
-import { splitTeamList, studiesOfRoster } from '@/entities/study-team/model/adapters';
-import type { TeamListItemDto } from '@/entities/study-team/model/dto';
+import { fetchGroups } from '@/entities/study-team/api/groupApi';
+import { studiesOfRoster, toStudyTeamInfo } from '@/entities/study-team/model/adapters';
 import type { RosterStudy, StudyTeamInfo } from '@/entities/study-team/model/types';
 import { fetchUsers } from '@/entities/user/api/usersApi';
 import type { UserProfile } from '@/entities/user/model/types';
@@ -23,7 +23,7 @@ interface HostsPageSource {
   /** 로그인한 계정. 비밀번호 재설정 버튼을 권한으로 막는 데 쓴다. 읽지 못하면 null(서버가 판정). */
   me: MyAccount | null;
   leaders: GroupLeaderAccount[];
-  advTeams: TeamListItemDto[];
+  advTeams: StudyTeamInfo[];
   /** 현재 반기의 BASE 기수. 명단을 다시 읽을 때 쓴다. */
   baseTerm: number | null;
   /** 현재 반기 명단(ATT-18). 스터디 이름과 유형, 스터디장 이름을 여기서 읽는다. */
@@ -66,6 +66,24 @@ const EMPTY_SOURCE: HostsPageSource = {
 const fetchRoster = (baseTerm: number): Promise<RosterEntryDto[]> =>
   fetchSeasonIdOfTerm(baseTerm).then(fetchEnrollments);
 
+/** 현재 반기의 ADV 팀(ATT-24)과 명단(ATT-18). */
+async function loadCurrentSeason() {
+  const { cohort: baseTerm, advTerm } = (await fetchAttendanceMeta()).currentSemester;
+  const seasonId = await fetchSeasonIdOfTerm(baseTerm);
+  const [groups, roster] = await Promise.all([
+    fetchGroups(seasonId, 'ADV_TEAM'),
+    fetchEnrollments(seasonId).then(
+      (entries) => ({ roster: entries, rosterError: null }),
+      (rosterError: unknown) => ({ roster: [], rosterError }),
+    ),
+  ]);
+  return {
+    teams: groups.map((group) => toStudyTeamInfo(group, advTerm ?? undefined)),
+    baseTerm,
+    ...roster,
+  };
+}
+
 export function useHostsPageData(): HostsPageData {
   const [version, setVersion] = useState(0);
   const [state, setState] = useState<{
@@ -82,15 +100,7 @@ export function useHostsPageData(): HostsPageData {
     let isCancelled = false;
     Promise.all([
       fetchGroupLeaderAccounts(),
-      // 팀 목록 응답의 반기(현재 반기)로 그 반기 명단을 읽는다.
-      fetchTeams('ADV').then(async ({ semester, teams }) => ({
-        teams,
-        baseTerm: semester.cohort,
-        ...(await fetchRoster(semester.cohort).then(
-          (roster) => ({ roster, rosterError: null }),
-          (rosterError: unknown) => ({ roster: [], rosterError }),
-        )),
-      })),
+      loadCurrentSeason(),
       fetchUsers(),
       // 내 권한은 버튼을 미리 막는 데만 쓴다. 못 읽어도 화면은 열고 재설정 가능 여부는 서버가 판정한다.
       fetchMyAccount().catch(() => null),
@@ -128,7 +138,7 @@ export function useHostsPageData(): HostsPageData {
   const { source } = state;
   const view = useMemo(
     () => ({
-      advTeams: splitTeamList(source.advTeams).teams,
+      advTeams: source.advTeams,
       studyTeams: studiesOfRoster(source.roster).map((study) => {
         const leader = source.leaders.find(({ teamId }) => teamId === study.id);
         const entry = source.roster.find(({ userId }) => userId === leader?.leaderUserId);

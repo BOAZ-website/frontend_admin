@@ -416,10 +416,9 @@ export function enrollmentsOf(
             e.parallel_quit_on, e.parallel_quit_type, e.parallel_quit_reason,
             e.version,
             (EXISTS (SELECT 1 FROM adv_attendance_records r
-                       JOIN team_members tm ON tm.id = r.member_id
-                       JOIN teams t ON t.id = r.team_id
-                      WHERE t.semester_cohort = e.activity_season_id AND tm.user_id = e.member_id
-                        AND t.track = e.parallel_track
+                       JOIN group_membership gm ON gm.id = r.member_id
+                       JOIN activity_group g ON g.id = gm.group_id
+                      WHERE gm.enrollment_id = e.id AND g.track = e.parallel_track
                         AND r.status <> 'unmarked')
              OR EXISTS (SELECT 1 FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
                          WHERE r.enrollment_id = e.id AND s.activity_type = 'BASE'
@@ -429,11 +428,9 @@ export function enrollmentsOf(
                   AND EXISTS (${PARALLEL_DONE_SQL('BASE')})
                   AND EXISTS (${PARALLEL_DONE_SQL('ADV')}) THEN 1
                  ELSE 0 END AS is_parallel_completed,
-            (EXISTS (SELECT 1 FROM attendance_records r
-                       JOIN team_members tm ON tm.id = r.member_id
-                       JOIN teams t ON t.id = r.team_id
-                      WHERE t.semester_cohort = e.activity_season_id AND tm.user_id = e.member_id
-                        AND r.status <> 'unmarked')
+            (EXISTS (SELECT 1 FROM adv_attendance_records r
+                       JOIN group_membership gm ON gm.id = r.member_id
+                      WHERE gm.enrollment_id = e.id AND r.status <> 'unmarked')
              OR EXISTS (SELECT 1 FROM attendance_record sr WHERE sr.enrollment_id = e.id)
              OR EXISTS (SELECT 1 FROM submission_item si WHERE si.enrollment_id = e.id)) AS has_attendance
        FROM member_enrollment e JOIN member u ON u.id = e.member_id
@@ -441,18 +438,12 @@ export function enrollmentsOf(
       ORDER BY ${ROLE_ORDER_SQL}, u.term DESC, u.name`,
     args,
   );
-  const groups = queryAll<{
-    user_id: number;
-    group_id: string;
-    name: string;
-    group_type: 'ADV' | 'STUDY';
-    kind: string;
-  }>(
+  const groups = queryAll<Enrollment['groups'][number] & { enrollment_id: number }>(
     db,
-    `SELECT tm.user_id, t.id AS group_id, t.study_name AS name, t.group_type, t.kind
-       FROM all_group_members tm JOIN all_groups t ON t.id = tm.team_id
-      WHERE t.semester_cohort = ? AND t.group_type IN ('ADV', 'STUDY')
-      ORDER BY t.group_type, t.study_name`,
+    `SELECT gm.enrollment_id, g.id AS group_id, g.name, g.group_type, g.study_kind
+       FROM group_membership gm JOIN activity_group g ON g.id = gm.group_id
+      WHERE g.activity_season_id = ? AND g.deleted_at IS NULL
+      ORDER BY g.group_type, g.name`,
     [seasonId],
   );
   return rows.map((row) => ({
@@ -475,13 +466,12 @@ export function enrollmentsOf(
     has_parallel_attendance: row.has_parallel_attendance === 1,
     note: row.note,
     groups: groups
-      .filter((group) => group.user_id === row.member_id)
-      .map((group) => ({
-        group_id: group.group_type === 'STUDY' ? Number(group.group_id) : group.group_id,
-        name: group.name,
-        group_type: group.group_type === 'ADV' ? 'ADV_TEAM' : 'STUDY',
-        study_kind:
-          group.group_type === 'ADV' ? null : group.kind === 'MENTORING' ? 'MENMEN' : 'GENERAL',
+      .filter((group) => group.enrollment_id === row.enrollment_id)
+      .map(({ group_id, name, group_type, study_kind }) => ({
+        group_id,
+        name,
+        group_type,
+        study_kind,
       })),
     is_cancelled: row.deleted_at !== null,
     version: row.version,

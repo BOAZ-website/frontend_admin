@@ -16,7 +16,7 @@ async function setup() {
   const router = createRouter(teamAttendanceRoutes);
   const [{ id: memberId }] = queryAll<{ id: string }>(
     db,
-    'SELECT id FROM team_members WHERE team_id = ? ORDER BY sort_order LIMIT 1',
+    'SELECT id FROM base_track_members WHERE team_id = ? ORDER BY id LIMIT 1',
     [TEAM_ID],
   );
   const weekNumOf = (status: string) =>

@@ -13,6 +13,7 @@ import { loadEventState } from '@/entities/event/api/eventRepository';
 import { TEAM_API_PATHS, type TeamApiGroup } from '@/entities/study-team/model/dto';
 import { queryAll } from '@/shared/db/createDatabase';
 
+import { listTeams } from './queries';
 import type { HttpMethod, MockRequest, MockRoute, RouteAudit } from './router';
 import { currentSession } from './session';
 
@@ -198,34 +199,12 @@ const firstTarget = (_request: MockRequest, targetIds: readonly string[]) => tar
 /** 바꾼 항목의 이름만 남긴다(값은 남기지 않는다. 비밀번호·연락처 같은 값이 기록에 들어가지 않게 한다). */
 const changedFields = (request: MockRequest): Detail => ({ fields: Object.keys(bodyOf(request)) });
 
-// 스터디 쓰기와 ADV 팀 생성·삭제는 그룹 라우트가 자기 audit으로 남긴다.
-const GROUP_RULES = (['ADV', 'BASE'] as const satisfies readonly TeamApiGroup[]).flatMap(
+// ADV, BASE의 주차 출결 쓰기. 그룹 쓰기(ATT-26~32)는 그룹 라우트가 자기 audit으로 남긴다.
+const WEEK_RULES = (['ADV', 'BASE'] as const satisfies readonly TeamApiGroup[]).flatMap(
   (group): AuditRule[] => {
     const base = TEAM_API_PATHS[group];
     const team = { targetType: 'TEAM' as const, targets: param('teamId') };
     return [
-      {
-        method: 'PATCH',
-        pattern: `${base}/:teamId`,
-        action: 'TEAM_UPDATE',
-        ...team,
-        detail: (r) => ({ group, ...changedFields(r) }),
-        compareTable: 'teams',
-      },
-      {
-        method: 'POST',
-        pattern: `${base}/:teamId/members`,
-        action: 'TEAM_MEMBER_ADD',
-        ...team,
-        detail: (r) => ({ group, userId: bodyOf(r).userId ?? null }),
-      },
-      {
-        method: 'DELETE',
-        pattern: `${base}/:teamId/members/:memberId`,
-        action: 'TEAM_MEMBER_REMOVE',
-        ...team,
-        detail: (r) => ({ group, memberId: r.params.memberId }),
-      },
       {
         method: 'PUT',
         pattern: `${base}/:teamId/weeks/:weekNum/attendance`,
@@ -395,16 +374,8 @@ export const AUDIT_RULES: readonly AuditRule[] = [
     targets: semesterOf,
     detail: changedFields,
   },
-  // 스터디·팀(그룹별 경로), 주차 출결 입력
-  {
-    method: 'POST',
-    pattern: TEAM_API_PATHS.BASE,
-    action: 'TEAM_CREATE',
-    targetType: 'TEAM',
-    targets: resultId,
-    detail: () => ({ group: 'BASE' }),
-  },
-  ...GROUP_RULES,
+  // 주차 출결 입력
+  ...WEEK_RULES,
 ];
 
 /**
@@ -430,11 +401,11 @@ function nonPersonLabel(db: Database, type: AuditTargetType, id: string): string
   const first = (sql: string) => queryAll<{ value: string }>(db, sql, [id])[0]?.value;
   switch (type) {
     case 'TEAM':
-      // 그룹 API(ATT-28 등)의 대상은 activity_group의 id다.
-      return (
-        first('SELECT team_name AS value FROM teams WHERE id = ?') ??
-        first('SELECT name AS value FROM activity_group WHERE id = ?')
-      );
+      // shortcut: BASE 트랙 id는 옛 출결 기록 경로에만 있다. 그 경로를 지울 때(#372) 이 분기도 지운다.
+      if (id.startsWith('base_')) {
+        return listTeams(db, { group: 'BASE' }).find((team) => team.id === id)?.teamName;
+      }
+      return first('SELECT name AS value FROM activity_group WHERE id = ?');
     case 'SCORE_RULE':
       return first('SELECT name AS value FROM score_rules WHERE id = ?');
     case 'HOST':

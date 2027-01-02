@@ -14,37 +14,32 @@ import { todayKst } from '@/shared/lib/clock';
 export type GroupState = 'UPCOMING' | 'IN_PROGRESS' | 'ENDED';
 
 interface GroupRow extends Record<string, unknown> {
-  id: string;
-  group_type: 'ADV' | 'STUDY';
-  semester_cohort: number;
+  id: number;
+  activity_season_id: number;
   /** 진행 반기. 진행 반기가 없으면(종료한 뒤 활성화 전) 가장 최근 종료 반기다. */
   current_cohort: number;
   is_current: number;
+  /** 스터디 기간의 종료일. ADV 팀은 기간이 없어 null이다. */
   period_end: string | null;
 }
 
-/** 모든 ADV 팀·스터디의 진행 상태(팀 id → 상태). 진행 반기가 없으면 지난 반기 팀은 종료, 진행 예정 반기 팀은 시작 전이다. */
-export function groupStates(db: Database, today: string = todayKst()): Map<string, GroupState> {
+/** 모든 ADV 팀·스터디의 진행 상태(activity_group.id → 상태). 진행 반기가 없으면 지난 반기 팀은 종료, 진행 예정 반기 팀은 시작 전이다. */
+export function groupStates(db: Database, today: string = todayKst()): Map<number, GroupState> {
   const rows = queryAll<GroupRow>(
     db,
-    `SELECT t.id, t.group_type, t.semester_cohort, c.cohort AS current_cohort, c.is_current,
-            p.end_date AS period_end
-       FROM all_groups t
+    `SELECT g.id, g.activity_season_id, c.cohort AS current_cohort, c.is_current, p.end_date AS period_end
+       FROM activity_group g
        JOIN (SELECT cohort, is_current FROM cohorts WHERE deleted_at IS NULL AND is_preparing = 0
               ORDER BY is_current DESC, cohort DESC LIMIT 1) c
-       LEFT JOIN season_period p
-         ON p.activity_season_id = t.semester_cohort
-        AND p.period_type = CASE t.period WHEN '방학' THEN 'VACATION' ELSE 'SEMESTER' END
-      WHERE t.group_type IN ('ADV', 'STUDY')`,
+       LEFT JOIN season_period p ON p.id = g.season_period_id
+      WHERE g.deleted_at IS NULL`,
   );
   return new Map(rows.map((row) => [row.id, stateOf(row, today)]));
 }
 
 function stateOf(row: GroupRow, today: string): GroupState {
-  if (row.semester_cohort > row.current_cohort) return 'UPCOMING';
-  if (row.semester_cohort < row.current_cohort || row.is_current === 0) return 'ENDED';
-  // ADV 팀은 기간이 없어 반기만 본다(설계 4.1). 기간이 정해지지 않은 스터디는 반기 끝까지 진행 중이다.
-  const isPeriodOver =
-    row.group_type === 'STUDY' && row.period_end !== null && row.period_end < today;
-  return isPeriodOver ? 'ENDED' : 'IN_PROGRESS';
+  if (row.activity_season_id > row.current_cohort) return 'UPCOMING';
+  if (row.activity_season_id < row.current_cohort || row.is_current === 0) return 'ENDED';
+  // ADV 팀은 기간이 없어 반기만 본다(설계 4.1).
+  return row.period_end !== null && row.period_end < today ? 'ENDED' : 'IN_PROGRESS';
 }

@@ -11,6 +11,7 @@ import type {
 import type { AttendanceOverview } from '../src/entities/attendance/model/attendanceOverviewDto';
 import type { SeasonScores } from '../src/entities/attendance/model/seasonScoreDto';
 import { recordWrite } from '../src/shared/api/mock/audit';
+import { findTeam, loadSessions } from '../src/shared/api/mock/queries';
 import { semesterRecordCounts } from '../src/shared/api/mock/semesterOps';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { ApiError, createRouter } from '../src/shared/api/mock/router';
@@ -300,6 +301,9 @@ test('ATT-38 미래 주차, 병행 부문 입력', async () => {
 // ─── 옛 경로(base-tracks) 연결 ───
 
 const OLD_WEEK = '/api/v1/base-tracks/base_27_eng/weeks/3';
+/** 옛 화면의 주차(wN)로 본 BASE 트랙의 세션. */
+const oldSessions = (db: Awaited<ReturnType<typeof setup>>['db'], teamId = 'base_27_eng') =>
+  loadSessions(db, findTeam(db, teamId, 'BASE'));
 interface OldSession {
   submitted: boolean;
   records: { memberId: string; status: string; memo: string | null }[];
@@ -349,13 +353,10 @@ const sessionSectionOf = (...args: Parameters<typeof scoreRowOf>) =>
   scoreRowOf(...args)?.scores.find((part) => part.kind === 'SESSION');
 
 test('새 경로로 저장한 옛 트랙원의 공통 3주차 기록은 옛 화면 조회에 보인다', async () => {
-  const { call, save } = await setup();
+  const { db, save } = await setup();
   save(103, [newCell(RECORDED, 'LATE')]);
-  const team = call('GET', '/api/v1/base-tracks/base_27_eng') as {
-    sessions: (OldSession & { weekNum: number })[];
-  };
   assert.equal(
-    team.sessions
+    oldSessions(db)
       .find((session) => session.weekNum === 3)
       ?.records.find((record) => record.memberId === 'base_27_eng_74')?.status,
     'late',
@@ -424,7 +425,7 @@ test('옛 트랙원이 아닌 회원도 병행 부문 기록이 있으면 병행
   rejects(() => setParallel(null), 409, 'ENROLLMENT_IN_USE');
 });
 
-/** 26-1 출결 관리 점수에서 옛 8주차(공통 10주차)에 지각한 회원의 줄. */
+/** 26-1 출결 관리 점수에서 옛 5주차(공통 6주차)에 지각한 회원의 줄. */
 const managedRowOf = (call: Awaited<ReturnType<typeof setup>>['call'], query: string) =>
   (
     call('GET', `/api/v1/attendance/scores?group=BASE&semester=26-1&${query}`) as {
@@ -438,24 +439,22 @@ const managedRowOf = (call: Awaited<ReturnType<typeof setup>>['call'], query: st
     }
   ).teams
     .flatMap((team) => team.members)
-    .find((member) => member.memberId === 'base_26_analysis_6');
+    .find((member) => member.memberId === 'base_26_analysis_1084');
 
 test('출결 관리의 방학·학기 총점은 그 탭에 보이는 칸의 감점 합이다', async () => {
-  const { call } = await setup();
-  const { sessions } = call('GET', '/api/v1/base-tracks/base_26_analysis') as {
-    sessions: (OldSession & { weekNum: number })[];
-  };
+  const { db, call } = await setup();
+  const sessions = oldSessions(db, 'base_26_analysis');
   // 이 회원의 감점은 지각(-1)뿐이다.
   const visibleScore = (isVisible: (weekNum: number) => boolean) =>
     0 -
     sessions
       .filter((session) => isVisible(session.weekNum))
       .flatMap((session) => session.records)
-      .filter((record) => record.memberId === 'base_26_analysis_6' && record.status === 'late')
+      .filter((record) => record.memberId === 'base_26_analysis_1084' && record.status === 'late')
       .length;
   const totalOf = (period: string) =>
     managedRowOf(call, `period=${encodeURIComponent(period)}`)?.totalScore;
-  assert.deepEqual([totalOf('방학'), totalOf('학기')], [-2, 0]);
+  assert.deepEqual([totalOf('방학'), totalOf('학기')], [-1, 0]);
   assert.equal(
     totalOf('방학'),
     visibleScore((weekNum) => weekNum <= 8),
@@ -468,30 +467,9 @@ test('출결 관리의 방학·학기 총점은 그 탭에 보이는 칸의 감�
 
 test('weekNum을 준 BASE 점수 조회는 그 공통 주차 하나만 준다', async () => {
   const { call } = await setup();
-  assert.deepEqual(managedRowOf(call, 'weekNum=10')?.weeks, [
-    { weekNum: 10, status: 'late', points: -1 },
+  assert.deepEqual(managedRowOf(call, 'weekNum=6')?.weeks, [
+    { weekNum: 6, status: 'late', points: -1 },
   ]);
-});
-
-test('기록이 있는 회원을 옛 경로로 트랙에 넣어도 기록이 남고, 트랙을 지우면 출석부도 지운다', async () => {
-  const { db, call, save, recordOf } = await setup();
-  save(103, [newCell(UNRECORDED, 'LATE')]);
-  const [{ member_id }] = queryAll<{ member_id: number }>(
-    db,
-    'SELECT member_id FROM member_enrollment WHERE id = ?',
-    [UNRECORDED],
-  );
-  call('POST', '/api/v1/base-tracks', {
-    semester: '26-2',
-    track: 'ENGINEERING',
-    memberIds: [member_id],
-  });
-  assert.equal(recordOf(103, UNRECORDED)?.status, 'LATE');
-  assert.equal(recordOf(101, RECORDED)?.version, 0);
-
-  execute(db, "DELETE FROM teams WHERE id = 'base_27_eng'");
-  assert.equal(recordOf(101, RECORDED), null);
-  assert.deepEqual(db.exec('PRAGMA foreign_key_check'), []);
 });
 
 test('옛 주차의 기록은 휴강과 BASE 시작 전 주를 건너뛴 그 날짜의 주차에 들어간다', async () => {
@@ -511,8 +489,8 @@ test('옛 주차의 기록은 휴강과 BASE 시작 전 주를 건너뛴 그 날
 });
 
 test('주차 날짜를 나중에 바꿔도 옛 주차의 기록은 그 주차에 그대로 보인다', async () => {
-  const { db, call } = await setup();
-  const load = () => call('GET', '/api/v1/base-tracks/base_27_eng');
+  const { db } = await setup();
+  const load = () => oldSessions(db);
   const before = load();
   execute(
     db,
@@ -532,17 +510,12 @@ test('주차 날짜를 바꾼 뒤 저장해도 옛 주차의 세션은 하나이
     ).teams
       .flatMap((team) => team.members)
       .find((member) => member.memberId === memberId)?.totalScore;
-  const weekNums = () =>
-    (
-      call('GET', '/api/v1/base-tracks/base_27_eng') as { sessions: { weekNum: number }[] }
-    ).sessions.map((session) => session.weekNum);
+  const weekNums = () => oldSessions(db).map((session) => session.weekNum);
   execute(db, "UPDATE semester_weeks SET status = 'OPEN' WHERE cohort = 27");
-  call('POST', '/api/v1/base-tracks', {
-    semester: '26-2',
-    track: 'ENGINEERING',
-    memberIds: [79],
-    weekDates: { 1: '2026-09-07' },
-  });
+  execute(
+    db,
+    "UPDATE cohort_week_dates SET date = '2026-09-07' WHERE cohort = 27 AND week_num = 1",
+  );
   call('PUT', '/api/v1/base-tracks/base_27_eng/weeks/1/attendance', {
     records: [{ memberId, status: 'absent' }],
   });
@@ -557,15 +530,20 @@ test('주차 날짜를 바꾼 뒤 저장해도 옛 주차의 세션은 하나이
 
 test('두 주차의 날짜가 같은 주에 들어도 BASE 트랙은 주차마다 세션을 만든다', async () => {
   const { db, call } = await setup();
-  execute(db, "DELETE FROM teams WHERE id = 'base_27_eng'");
-  const team = call('POST', '/api/v1/base-tracks', {
-    semester: '26-2',
-    track: 'ENGINEERING',
-    memberIds: [74, 75],
-    weekDates: { 1: '2026-07-14' },
-  }) as { sessions: { weekNum: number }[] };
+  execute(db, "UPDATE semester_weeks SET status = 'OPEN' WHERE cohort = 27");
+  execute(db, "DELETE FROM attendance_sessions WHERE team_id = 'base_27_eng'");
+  execute(
+    db,
+    "DELETE FROM base_session_legacy WHERE activity_season_id = 27 AND track = 'ENGINEERING'",
+  );
+  execute(
+    db,
+    "UPDATE cohort_week_dates SET date = '2026-07-14' WHERE cohort = 27 AND week_num = 1",
+  );
+  for (let week = 1; week <= 8; week += 1)
+    call('PUT', `/api/v1/base-tracks/base_27_eng/weeks/${week}/attendance`, { records: [] });
   assert.deepEqual(
-    team.sessions.map((session) => session.weekNum),
+    oldSessions(db).map((session) => session.weekNum),
     [1, 2, 3, 4, 5, 6, 7, 8],
   );
 });
@@ -599,10 +577,13 @@ test('시드의 BASE 기록이 공통 주차 순서로 빠짐없이 점수에 �
     };
     return Object.fromEntries(
       teams.flatMap((team) =>
-        team.members.map((member) => [
-          member.memberId,
-          `${member.weeks.flatMap((week) => (week.status === 'unmarked' ? [] : week.status)).join(' ')} = ${member.totalScore}`,
-        ]),
+        // 기록이 없는 회원은 시드의 기록을 보는 이 검사에서 뺀다.
+        team.members
+          .filter((member) => member.weeks.some((week) => week.status !== 'unmarked'))
+          .map((member) => [
+            member.memberId,
+            `${member.weeks.flatMap((week) => (week.status === 'unmarked' ? [] : week.status)).join(' ')} = ${member.totalScore}`,
+          ]),
       ),
     );
   };
@@ -629,12 +610,10 @@ test('시드의 BASE 기록이 공통 주차 순서로 빠짐없이 점수에 �
       'present present present present absent present present present present present present present present present present present = -3',
   });
   assert.deepEqual(scoresOf('26-1'), {
-    base_26_analysis_15:
+    base_26_eng_15:
       'present present excusedAbsent present present present present excusedAbsent present present present present late present present present = -1',
     base_26_analysis_16:
       'excusedAbsent present present present present excusedAbsent present present present present present present present present present present = 0',
-    base_26_analysis_6: 'present late present present present present present late = -2',
-    base_26_analysis_7: 'present present present late present present present present = -1',
     base_26_analysis_1076:
       'present present present present present present present present present present present present present present present present = 0',
     base_26_analysis_1077:
@@ -649,8 +628,6 @@ test('시드의 BASE 기록이 공통 주차 순서로 빠짐없이 점수에 �
       'present absent present absent present unexcusedAbsent present present absent present absent present present absent present present = -19',
     base_26_vis_17:
       'excusedAbsent present present present present excusedAbsent present present present absent present present present late present present = -4',
-    base_26_vis_8: 'present present late present present present present present = -1',
-    base_26_vis_9: 'late present present present present late late present = -3',
     base_26_vis_1083:
       'present present present present present present present present present present present present present present present present = 0',
     base_26_vis_1084:
@@ -659,8 +636,6 @@ test('시드의 BASE 기록이 공통 주차 순서로 빠짐없이 점수에 �
       'present earlyLeave present present late present present present present present excusedAbsent present present present present present = -2',
     base_26_eng_18:
       'present present late present present present present present present present unexcusedAbsent present present present absent present = -8',
-    base_26_eng_10: 'present present present late present present present present = -1',
-    base_26_eng_11: 'present present present late late present present present = -2',
     base_26_eng_1090:
       'present present present excusedAbsent present present present present present present present present present present present present = 0',
     base_26_eng_1093:
@@ -704,7 +679,7 @@ test('시드의 BASE 기록이 공통 주차 순서로 빠짐없이 점수에 �
   });
   assert.deepEqual(
     [25, 26, 27].map((seasonId) => semesterRecordCounts(db, seasonId).attendance),
-    [503, 1019, 1406],
+    [503, 971, 1406],
   );
 
   // 반기 점수: 회원 id → 세션 점수. 본래 부문과 병행 부문을 함께 센다. 0점은 뺀다.

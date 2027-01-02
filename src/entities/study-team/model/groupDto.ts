@@ -11,7 +11,7 @@ export const PLANNED_SESSIONS_MIN: Record<PeriodType, number> = { VACATION: 7, S
 export const PLANNED_SESSIONS_MAX: Record<PeriodType, number> = { VACATION: 14, SEMESTER: 20 };
 
 export interface GroupLeaderDto {
-  enrollment_id: number | null;
+  enrollment_id: number;
   member_id: number;
   name: string;
   name_suffix: string | null;
@@ -19,13 +19,13 @@ export interface GroupLeaderDto {
 
 export interface GroupMemberDto {
   membership_id: number;
-  enrollment_id: number | null;
+  enrollment_id: number;
   member_id: number;
   name: string;
   /** 동명이인 구분값(ATT-25). 없으면 null */
   name_suffix: string | null;
   term: number;
-  season_role: string | null;
+  season_role: string;
 }
 
 /** ATT-24 목록 한 줄. */

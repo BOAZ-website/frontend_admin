@@ -46,10 +46,12 @@ export interface SemesterRecordCounts {
 export function semesterRecordCounts(db: Database, cohort: number): SemesterRecordCounts {
   const countOf = (sql: string) => queryAll<{ n: number }>(db, sql, [cohort])[0].n;
   return {
-    teams: countOf('SELECT COUNT(*) AS n FROM all_groups WHERE semester_cohort = ?'),
+    teams: countOf(
+      'SELECT COUNT(*) AS n FROM activity_group WHERE activity_season_id = ? AND deleted_at IS NULL',
+    ),
     attendance: countOf(
-      `SELECT (SELECT COUNT(*) FROM adv_attendance_records r JOIN teams t ON t.id = r.team_id
-                WHERE t.semester_cohort = ?1 AND r.status <> 'unmarked')
+      `SELECT (SELECT COUNT(*) FROM adv_attendance_records r JOIN activity_group g ON g.id = r.team_id
+                WHERE g.activity_season_id = ?1 AND r.status <> 'unmarked')
             + (SELECT COUNT(*) FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
                 WHERE s.activity_season_id = ?1) AS n`,
     ),
@@ -72,12 +74,12 @@ export function voidImpactOf(
     `SELECT COUNT(DISTINCT s.team_id || '|' || s.week_id) AS sessions,
             COUNT(r.member_id) AS records
        FROM adv_attendance_sessions s
-       JOIN teams t ON t.id = s.team_id
+       JOIN activity_group g ON g.id = s.team_id
        JOIN weeks w ON w.id = s.week_id
-       JOIN cohort_week_dates d ON d.cohort = t.semester_cohort AND d.week_num = w.week_num
+       JOIN cohort_week_dates d ON d.cohort = g.activity_season_id AND d.week_num = w.week_num
        LEFT JOIN adv_attendance_records r
          ON r.team_id = s.team_id AND r.week_id = s.week_id AND r.status <> 'unmarked'
-      WHERE t.semester_cohort = ? AND d.date BETWEEN ? AND ?`,
+      WHERE g.activity_season_id = ? AND d.date BETWEEN ? AND ?`,
     [cohort, week.startDate, week.endDate],
   )[0];
   const base = queryAll<{ sessions: number; records: number }>(

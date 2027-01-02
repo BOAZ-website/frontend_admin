@@ -27,7 +27,7 @@ export function buildStudyView(
       id: team.id,
       name: studyDisplayName(team),
       leader: team.leaderName,
-      description: team.description ?? '',
+      description: '',
       memberCount: members.length,
       studyKind: team.studyKind ?? 'GENERAL',
       track: team.track,

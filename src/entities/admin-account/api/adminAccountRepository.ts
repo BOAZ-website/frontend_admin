@@ -84,13 +84,15 @@ export function overridesOf(db: Database, adminId: number): PermissionOverrides 
 function leadershipOf(db: Database, adminId: number): LeadershipGroup[] {
   // 운영 기간이 끝난 스터디도 반기가 진행 중이면 담당으로 본다(ATT-70). 빈 날짜를 넘겨 기간 종료 판정을 끈다.
   const states = groupStates(db, '');
-  const types = queryAll<{ group_id: string; group_type: LeadershipGroup }>(
+  const types = queryAll<{ group_id: number; group_type: LeadershipGroup }>(
     db,
-    `SELECT t.id AS group_id, t.group_type
+    `SELECT g.id AS group_id, CASE g.group_type WHEN 'ADV_TEAM' THEN 'ADV' ELSE 'STUDY' END AS group_type
        FROM admin a
-       JOIN all_groups t ON t.leader_id = a.member_id
-      WHERE a.id = ? AND t.group_type IN ('ADV', 'STUDY')
-      ORDER BY t.group_type`,
+       JOIN member_enrollment e ON e.member_id = a.member_id
+       JOIN admin_group_leader l ON l.enrollment_id = e.id AND l.revoked_at IS NULL
+       JOIN activity_group g ON g.id = l.group_id
+      WHERE a.id = ?
+      ORDER BY g.group_type`,
     [adminId],
   )
     .filter((row) => states.get(row.group_id) === 'IN_PROGRESS')

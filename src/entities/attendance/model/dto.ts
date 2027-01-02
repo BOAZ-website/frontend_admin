@@ -13,7 +13,6 @@ import type { WeekInfo } from './week';
 
 /** 멘멘 스터디만 '멘멘' | '친바'. 그 외에는 ''. */
 export type SubType = '' | '멘멘' | '친바';
-export type StatusCounts = Record<AttendanceStatus, number>;
 
 // ───────────────────────────── 기준 데이터 ─────────────────────────────
 
@@ -59,16 +58,6 @@ export interface SessionDto {
   photo: AttachedFileDto | null;
   pdf: AttachedFileDto | null;
   records: AttendanceRecordDto[];
-}
-
-export interface SessionSummaryDto {
-  weekNum: number;
-  weekStatus: WeekInfo['status'];
-  submitted: boolean;
-  submittedAt: string | null;
-  hasPhoto: boolean;
-  hasPdf: boolean;
-  counts: StatusCounts;
 }
 
 export interface AttendanceRecordInput {

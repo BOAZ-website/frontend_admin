@@ -22,8 +22,10 @@ test('바로가기의 그룹, 행사, 회원은 그 반기의 시드에 있고 �
     period: string | null;
   }>(
     db,
-    `SELECT id, semester_cohort AS season_id, CASE group_type WHEN 'ADV' THEN 'att-adv' ELSE 'att-session' END AS page,
-            team_name AS name, 16 AS rounds, NULL AS period FROM teams
+    `SELECT id, semester_cohort AS season_id, 'att-session' AS page, '' AS name, 16 AS rounds, NULL AS period
+       FROM base_tracks
+     UNION ALL SELECT CAST(id AS TEXT), activity_season_id, 'att-adv', name, 16, NULL
+       FROM activity_group WHERE group_type = 'ADV_TEAM'
      UNION ALL SELECT CAST(g.id AS TEXT), g.activity_season_id, 'att-study', g.name, g.planned_sessions, p.period_type
        FROM activity_group g JOIN season_period p ON p.id = g.season_period_id
      UNION ALL SELECT id, semester_cohort, 'att-events', title, 0, NULL FROM events`,
@@ -37,7 +39,7 @@ test('바로가기의 그룹, 행사, 회원은 그 반기의 시드에 있고 �
   }>(
     db,
     `SELECT x.target_id, x.season_id, x.member_id, m.name FROM (
-       SELECT team_id AS target_id, 0 AS season_id, user_id AS member_id FROM team_members
+       SELECT team_id AS target_id, 0 AS season_id, user_id AS member_id FROM base_track_members
        UNION ALL SELECT CAST(gm.group_id AS TEXT), 0, e.member_id FROM group_membership gm JOIN member_enrollment e ON e.id = gm.enrollment_id
        UNION ALL SELECT event_id, 0, user_id FROM event_attendees
        UNION ALL SELECT '', activity_season_id, member_id FROM member_enrollment
@@ -103,11 +105,14 @@ test('ADV 바로가기는 그 팀의 ADV 기수를 저장값으로 쓴다', asyn
   const items = DEV_CASES.filter((item) => item.page === 'att-adv');
   assert.ok(items.length > 0);
   for (const item of items) {
-    const team = queryAll<{ cohort: number }>(db, 'SELECT cohort FROM teams WHERE id = ?', [
-      item.targetId ?? '',
-    ])[0];
+    const team = queryAll<{ adv_term: number }>(
+      db,
+      `SELECT s.adv_term FROM activity_group g JOIN activity_season s ON s.id = g.activity_season_id
+        WHERE g.id = ?`,
+      [item.targetId ?? ''],
+    )[0];
     const saved = devCaseStorage(item).find(([key]) => key === 'boaz_ADV_cohort');
-    assert.equal(saved?.[1], String(team.cohort), devCaseTitle(item));
+    assert.equal(saved?.[1], String(team.adv_term), devCaseTitle(item));
   }
 });
 
@@ -143,8 +148,8 @@ test('반기마다 ADV 팀, 스터디, 행사가 있고 종료 반기의 출결 
   const db = await devDb();
   for (const seasonId of [25, 26, 27]) {
     for (const sql of [
-      "SELECT 1 FROM teams WHERE group_type = 'ADV' AND semester_cohort = ?",
-      'SELECT 1 FROM activity_group WHERE activity_season_id = ?',
+      "SELECT 1 FROM activity_group WHERE group_type = 'ADV_TEAM' AND activity_season_id = ?",
+      "SELECT 1 FROM activity_group WHERE group_type = 'STUDY' AND activity_season_id = ?",
       'SELECT 1 FROM events WHERE semester_cohort = ?',
     ])
       assert.ok(queryAll(db, sql, [seasonId]).length > 0, `${seasonId}: ${sql}`);
@@ -160,7 +165,9 @@ test('아직 시작하지 않은 주차의 BASE, ADV 출결은 모두 미정이�
   assert.deepEqual(
     queryAll(
       db,
-      `SELECT r.member_id, r.week_id FROM attendance_records r JOIN teams t ON t.id = r.team_id
+      `SELECT r.member_id, r.week_id FROM attendance_records r
+         JOIN (SELECT id, semester_cohort FROM base_tracks
+               UNION ALL SELECT CAST(id AS TEXT), activity_season_id FROM activity_group) t ON t.id = r.team_id
          JOIN semester_weeks w ON w.cohort = t.semester_cohort AND w.week_id = r.week_id
         WHERE w.status = 'UPCOMING' AND r.status <> 'unmarked'`,
     ),

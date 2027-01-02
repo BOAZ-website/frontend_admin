@@ -20,7 +20,7 @@ import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import { devSeedSql, schemaSql as schema, seedSql as seed } from './dbSql';
-import { setStudyLeader } from './groupApi';
+import { setGroupLeader } from './groupApi';
 
 // 시드의 26-2 반기(학기 2026-08-31 ~ 12-13)가 아직 진행 중이라는 전제로 쓴 시험이라 기준 시각을 고정한다(#228).
 // 고정하지 않으면 학기가 끝난 뒤 실행할 때 종료 가능 여부가 바뀌어 실패한다.
@@ -768,8 +768,8 @@ test('ATT-22: 출결 기록이 있는 회원은 명단에서 뺄 수 없다(409 
   const userId = queryAll<{ user_id: number }>(
     db,
     `SELECT tm.user_id FROM attendance_records r
-       JOIN team_members tm ON tm.id = r.member_id JOIN teams t ON t.id = r.team_id
-      WHERE t.semester_cohort = 27 AND r.status <> 'unmarked' AND tm.user_id IS NOT NULL LIMIT 1`,
+       JOIN base_track_members tm ON tm.id = r.member_id JOIN base_tracks t ON t.id = r.team_id
+      WHERE t.semester_cohort = 27 AND r.status <> 'unmarked' LIMIT 1`,
   )[0]?.user_id;
   const rows = enrollmentsOf(27);
   const row = rows.find((item) => item.member_id === userId);
@@ -809,9 +809,9 @@ test('ATT-22: 그룹장 이력이 있으면 물러난 뒤에도 명단에서 뺄
     assert.equal(kept?.version, target.version);
   };
 
-  setStudyLeader(db, 1, target.member_id);
+  setGroupLeader(db, 1, target.member_id);
   assertBlocked();
-  setStudyLeader(db, 1, successor.member_id);
+  setGroupLeader(db, 1, successor.member_id);
   assertBlocked();
 });
 
@@ -853,9 +853,9 @@ test('ATT-21: 스터디 그룹 소속만으로는 구분 변경을 막지 않고
     db,
     "SELECT id FROM activity_group WHERE activity_season_id = 27 AND group_type = 'STUDY' LIMIT 1",
   )[0]?.id;
-  const advTeam = queryAll<{ id: string }>(
+  const advTeam = queryAll<{ id: number }>(
     db,
-    "SELECT id FROM teams WHERE semester_cohort = 27 AND group_type = 'ADV' LIMIT 1",
+    "SELECT id FROM activity_group WHERE activity_season_id = 27 AND group_type = 'ADV_TEAM' LIMIT 1",
   )[0]?.id;
   assert.ok(studyId && advTeam);
   // 출결 기록이 없는 BASE 회원 둘.
@@ -867,9 +867,9 @@ test('ATT-21: 스터디 그룹 소속만으로는 구분 변경을 막지 않고
     studyId,
     studyOnly.enrollment_id,
   ]);
-  db.run("INSERT INTO team_members (id, team_id, user_id) VALUES ('tm_test', ?, ?)", [
+  db.run('INSERT INTO group_membership (group_id, enrollment_id) VALUES (?, ?)', [
     advTeam,
-    inAdv.member_id,
+    inAdv.enrollment_id,
   ]);
 
   data('PATCH', `${BASE}/enrollments/${studyOnly.enrollment_id}`, {

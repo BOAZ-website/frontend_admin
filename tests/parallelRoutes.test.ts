@@ -204,9 +204,8 @@ test('병행 부문 출결 여부는 본래 부문 출결과 따로 알린다', 
   execute(
     db,
     `UPDATE attendance_records SET status = 'unmarked' WHERE member_id IN (
-       SELECT tm.id FROM team_members tm JOIN teams t ON t.id = tm.team_id
-        WHERE t.semester_cohort = 27 AND tm.user_id = 71
-          AND t.group_type = 'BASE' AND t.track = 'ENGINEERING')`,
+       SELECT tm.id FROM base_track_members tm JOIN base_tracks t ON t.id = tm.team_id
+        WHERE t.semester_cohort = 27 AND tm.user_id = 71 AND t.track = 'ENGINEERING')`,
   );
   assert.deepEqual(flags(), [true, false]);
   assert.equal(toRosterEntry(patch(71, {})).hasParallelAttendance, false);
@@ -227,25 +226,25 @@ function joinAdvTeam(
   track: string,
   attended: boolean,
 ) {
-  const id = `adv_test_${memberId}_${track}`;
   execute(
     db,
-    `INSERT INTO teams (id, group_type, semester_cohort, track, team_name, study_name, period, created_at)
-     VALUES (?, 'ADV', 27, ?, ?, ?, '학기', '2026-12-01')`,
-    [id, track, id, id],
+    "INSERT INTO activity_group (activity_season_id, group_type, name, track, planned_sessions) VALUES (27, 'ADV_TEAM', ?, ?, NULL)",
+    [`시험 ${memberId}`, track],
   );
-  execute(db, 'INSERT INTO team_members (id, team_id, user_id) VALUES (?, ?, ?)', [
-    `${id}_m`,
-    id,
-    memberId,
-  ]);
-  if (!attended) return;
-  execute(db, "INSERT INTO attendance_sessions (team_id, week_id) VALUES (?, 'w1')", [id]);
+  const [{ id }] = queryAll<{ id: number }>(db, 'SELECT MAX(id) AS id FROM activity_group');
   execute(
     db,
-    `INSERT INTO attendance_records (team_id, week_id, member_id, sub_type, status)
-     VALUES (?, 'w1', ?, '', 'present')`,
-    [id, `${id}_m`],
+    `INSERT INTO group_membership (group_id, enrollment_id)
+     SELECT ?, id FROM member_enrollment WHERE activity_season_id = 27 AND member_id = ?`,
+    [id, memberId],
+  );
+  if (!attended) return;
+  execute(db, "INSERT INTO adv_attendance_sessions (team_id, week_id) VALUES (?, 'w1')", [id]);
+  execute(
+    db,
+    `INSERT INTO adv_attendance_records (team_id, week_id, member_id, status)
+     SELECT group_id, 'w1', id, 'present' FROM group_membership WHERE group_id = ?`,
+    [id],
   );
 }
 
@@ -254,7 +253,7 @@ const unmark = (db: Awaited<ReturnType<typeof setup>>['db'], memberId: number, t
   execute(
     db,
     `UPDATE attendance_records SET status = 'unmarked' WHERE member_id IN (
-       SELECT tm.id FROM team_members tm JOIN teams t ON t.id = tm.team_id
+       SELECT tm.id FROM base_track_members tm JOIN base_tracks t ON t.id = tm.team_id
         WHERE t.semester_cohort = 27 AND tm.user_id = ? AND t.track = COALESCE(?, t.track))`,
     [memberId, track ?? null],
   );

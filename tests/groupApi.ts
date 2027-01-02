@@ -5,10 +5,10 @@ import { execute, queryAll } from '../src/shared/db/createDatabase';
 type Call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) => unknown;
 
 /**
- * 시드 스터디(activity_group.id)를 그룹 API(ATT-25, 28, 29, 31)로 다루는 테스트 도우미. 회원은 member.id로 받는다.
+ * 그룹(activity_group.id)을 그룹 API(ATT-25, 28, 29, 31)로 다루는 테스트 도우미. 회원은 member.id로 받는다.
  * 권한 검사가 있으므로 그룹 쓰기 권한이 있는 계정으로 로그인한 뒤 부른다.
  */
-export function studyGroupApi(db: Database, call: Call, groupId: number) {
+export function groupApi(db: Database, call: Call, groupId: number) {
   const path = `/api/v1/admin/attendance/groups/${groupId}`;
   const version = () => (call('GET', path) as { data: { version: number } }).data.version;
   const enrollmentOf = (memberId: number) =>
@@ -34,13 +34,18 @@ export function studyGroupApi(db: Database, call: Call, groupId: number) {
         enrollment_id: enrollmentOf(memberId),
         version: version(),
       }),
+    removeMember: (memberId: number) =>
+      call('DELETE', `${path}/memberships`, {
+        enrollment_id: enrollmentOf(memberId),
+        version: version(),
+      }),
     setLeader: (memberId: number) =>
       call('PUT', `${path}/leader`, { enrollment_id: enrollmentOf(memberId), version: version() }),
   };
 }
 
-/** API를 거치지 않고 스터디 그룹장을 바꾼다. 반기 명단에 없는 회원이면 등록도 만든다. */
-export function setStudyLeader(db: Database, groupId: number, memberId: number): void {
+/** API를 거치지 않고 그룹장을 바꾼다. 반기 명단에 없는 회원이면 등록도 만든다. */
+export function setGroupLeader(db: Database, groupId: number, memberId: number): void {
   execute(
     db,
     `INSERT OR IGNORE INTO member_enrollment (member_id, activity_season_id, season_role)
@@ -62,13 +67,16 @@ export function setStudyLeader(db: Database, groupId: number, memberId: number):
   );
 }
 
-/** 계정 주인이 팀장인 현재 반기 그룹 id(ADV는 teams.id, 스터디는 activity_group.id의 글자). ADV 먼저, 팀 이름, id 순. */
+/** 계정 주인이 그룹장인 현재 반기 그룹 id(글자). ADV 먼저, 그룹 이름, id 순. */
 export function orderedLedGroupsOf(db: Database, adminId: number): string[] {
   return queryAll<{ id: string }>(
     db,
-    `SELECT t.id FROM admin a JOIN all_groups t ON t.leader_id = a.member_id
-      JOIN activity_season s ON s.id = t.semester_cohort AND s.status = 'ACTIVE'
-      WHERE a.id = ? AND t.group_type IN ('ADV', 'STUDY') ORDER BY t.group_type, t.team_name, t.id`,
+    `SELECT CAST(g.id AS TEXT) AS id FROM admin a
+       JOIN member_enrollment e ON e.member_id = a.member_id
+       JOIN admin_group_leader l ON l.enrollment_id = e.id AND l.revoked_at IS NULL
+       JOIN activity_group g ON g.id = l.group_id
+       JOIN activity_season s ON s.id = g.activity_season_id AND s.status = 'ACTIVE'
+      WHERE a.id = ? ORDER BY g.group_type, g.name, g.id`,
     [adminId],
   ).map((row) => row.id);
 }
@@ -80,9 +88,8 @@ export const ledGroupsOf = (db: Database, adminId: number): string[] =>
 export function issueHostBody(db: Database, groupId: string, username: string, password: string) {
   const enrollmentId = queryAll<{ id: number }>(
     db,
-    `SELECT e.id FROM all_groups t JOIN member_enrollment e
-         ON e.member_id = t.leader_id AND e.activity_season_id = t.semester_cohort
-      WHERE t.id = ? AND e.deleted_at IS NULL`,
+    `SELECT e.id FROM admin_group_leader l JOIN member_enrollment e ON e.id = l.enrollment_id
+      WHERE l.current_group_id = ? AND e.deleted_at IS NULL`,
     [groupId],
   )[0]?.id;
   return { enrollment_id: enrollmentId, username, password };

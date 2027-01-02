@@ -60,11 +60,11 @@ test('제출 여부 키는 기수·팀·주차로 정해진다', () => {
 });
 
 test('ADV 제출 요청은 group=ADV로 만들어진다', () => {
-  const submission = buildWeekSubmission('ADV', 26, 3, 'adv_t1', [
-    attendee({ teamId: 'adv_t1', name: '가', weekNum: 3 }),
+  const submission = buildWeekSubmission('ADV', 26, 3, '101', [
+    attendee({ teamId: '101', name: '가', weekNum: 3 }),
   ]);
   assert.equal(submission.group, 'ADV');
-  assert.equal(submission.teamId, 'adv_t1');
+  assert.equal(submission.teamId, '101');
   assert.equal(submission.records.length, 1);
 });
 

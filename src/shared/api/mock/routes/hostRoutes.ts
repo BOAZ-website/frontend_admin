@@ -22,11 +22,11 @@ import { requireUnusedLoginUsername } from './authRoutes';
 const conflict = (code: string, message: string) => new ApiError(409, code, message);
 
 /** 진행 중인 그룹(ADV 팀·스터디) id. 그룹 계정 관리 표가 이 그룹만 보인다. */
-function inProgressTeamIds(db: Database): Set<string> {
+function inProgressGroupIds(db: Database): Set<number> {
   return new Set(
     [...groupStates(db).entries()]
       .filter(([, state]) => state === 'IN_PROGRESS')
-      .map(([teamId]) => teamId),
+      .map(([groupId]) => groupId),
   );
 }
 
@@ -56,12 +56,12 @@ function issueTargetOf(db: Database, groupId: string): IssueTarget {
     db,
     `SELECT s.status AS season_status, e.id AS enrollment_id, m.id AS member_id, m.name, m.name_suffix,
             m.status AS member_status, m.deleted_at
-       FROM all_groups t
-       JOIN activity_season s ON s.id = t.semester_cohort
-       LEFT JOIN member_enrollment e
-         ON e.member_id = t.leader_id AND e.activity_season_id = s.id AND e.deleted_at IS NULL
+       FROM activity_group g
+       JOIN activity_season s ON s.id = g.activity_season_id
+       LEFT JOIN admin_group_leader l ON l.current_group_id = g.id
+       LEFT JOIN member_enrollment e ON e.id = l.enrollment_id AND e.deleted_at IS NULL
        LEFT JOIN member m ON m.id = e.member_id
-      WHERE t.id = ? AND t.group_type IN ('ADV', 'STUDY')`,
+      WHERE g.id = ? AND g.deleted_at IS NULL`,
     [groupId],
   )[0];
   if (!target) throw new ApiError(404, 'GROUP_NOT_FOUND', '그룹을 찾을 수 없습니다.');
@@ -80,7 +80,7 @@ export const hostRoutes: MockRoute[] = [
     handler: ({ db, query }) => {
       requireAny(db, 'HOST_ACCOUNT_READ');
       const groupType = groupTypeOf(query);
-      return { status: 200, data: listGroupLeaderAccounts(db, groupType, inProgressTeamIds(db)) };
+      return { status: 200, data: listGroupLeaderAccounts(db, groupType, inProgressGroupIds(db)) };
     },
   },
   {
@@ -96,12 +96,13 @@ export const hostRoutes: MockRoute[] = [
       },
       // 어느 팀 출결을 맡는 계정인지 남긴다.
       detail: ({ db, params }) => {
-        const row = queryAll<{ team_name: string; group_type: string }>(
+        const row = queryAll<{ teamName: string; group: string }>(
           db,
-          'SELECT team_name, group_type FROM all_groups WHERE id = ?',
+          `SELECT name AS teamName, CASE group_type WHEN 'ADV_TEAM' THEN 'ADV' ELSE 'STUDY' END AS "group"
+             FROM activity_group WHERE id = ?`,
           [params.groupId],
         )[0];
-        return row ? { teamName: row.team_name, group: row.group_type } : {};
+        return { ...row };
       },
     },
     handler: ({ db, params, body }): { status: number; data: HostIssueResponse } => {
@@ -144,8 +145,7 @@ export const hostRoutes: MockRoute[] = [
           role: 'HOST',
           team_name: GROUP_LEADER_TEAM,
           member_id: target.member_id,
-          // shortcut: ADV 팀 id는 아직 teams.id(글자)다. ADV 팀을 activity_group으로 옮기면 숫자만 남긴다.
-          group_id: /^\d+$/.test(params.groupId) ? Number(params.groupId) : params.groupId,
+          group_id: Number(params.groupId),
           leader: {
             enrollment_id: enrollmentId,
             member_id: target.member_id,

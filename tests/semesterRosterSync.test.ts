@@ -8,6 +8,7 @@ import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
+import { groupApi } from './groupApi';
 
 // 동아리원 명단(회원 마스터)과 스터디·팀 생성 창의 회원 목록(GET /api/v1/users)이 맞는지(#83).
 
@@ -121,59 +122,21 @@ test('수료 회원을 활동으로 되돌리고 반기 명단에 넣으면 회�
   assert.ok(!pickable().some((user) => user.id === alumni.id));
 });
 
-test('탈동·수료 회원은 API를 직접 불러도 팀원으로 추가할 수 없다(400)', async () => {
+test('탈동 회원은 API를 직접 불러도 그룹 구성원으로 추가할 수 없다(400)', async () => {
   const { db, call } = await setup();
-  const alumniId = queryAll<{ id: number }>(
-    db,
-    "SELECT id FROM member WHERE status = 'COMPLETED' AND id IN (SELECT member_id FROM member_enrollment WHERE deleted_at IS NULL) LIMIT 1",
-  )[0].id;
-
+  execute(db, "UPDATE member SET status = 'WITHDRAWN' WHERE id = 90");
   assert.throws(
-    () => call('POST', '/api/v1/adv-teams/adv_t1/members', { userId: alumniId }),
+    () => groupApi(db, call, 101).addMember(90),
     (error: unknown) => error instanceof Error && 'status' in error && error.status === 400,
   );
 });
 
-/** 현재 반기 BASE 시각화 트랙에 아직 없는 활동 회원 둘. */
-const freeVisMembers = (db: Awaited<ReturnType<typeof setup>>['db']) =>
-  queryAll<{ id: number }>(
-    db,
-    `SELECT u.id FROM member u
-       JOIN member_enrollment sm ON sm.member_id = u.id AND sm.deleted_at IS NULL
-        AND sm.activity_season_id = (SELECT cohort FROM cohorts WHERE is_current = 1)
-      WHERE u.status = 'ACTIVE' AND u.track = 'VISUALIZATION'
-        AND u.id NOT IN (SELECT user_id FROM team_members WHERE team_id = 'base_27_vis')
-      LIMIT 2`,
-  ).map((row) => row.id);
-
-test('팀원 명단(팀 상세)에도 고친 이름이 나온다', async () => {
+test('그룹 구성원 명단(ATT-25)에도 고친 이름이 나온다', async () => {
   const { db, call } = await setup();
-  const [memberId] = freeVisMembers(db);
-  call('POST', '/api/v1/base-tracks', { track: 'VISUALIZATION', memberIds: [memberId] });
-  renameInDb(db, memberId, '개명한이름');
-
-  const detail = call<{ members: { userId: number; name: string }[] }>(
+  renameInDb(db, 81, '개명한이름');
+  const { data } = call<{ data: { members: { member_id: number; name: string }[] } }>(
     'GET',
-    '/api/v1/base-tracks/base_27_vis',
+    '/api/v1/admin/attendance/groups/102',
   );
-  assert.equal(detail.members.find((member) => member.userId === memberId)?.name, '개명한이름');
-});
-
-test('개명한 팀원이 있는 BASE 트랙에 회원을 더해도 새 회원이 생기지 않고 개명한 팀원은 남는다', async () => {
-  const { db, call } = await setup();
-  const [renamedId, addedId] = freeVisMembers(db);
-  call('POST', '/api/v1/base-tracks', { track: 'VISUALIZATION', memberIds: [renamedId] });
-  renameInDb(db, renamedId, '개명한이름');
-  const userCount = () => queryAll<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM member')[0].n;
-  const before = userCount();
-
-  call('POST', '/api/v1/base-tracks', { track: 'VISUALIZATION', memberIds: [addedId] });
-
-  assert.equal(userCount(), before);
-  const trackUserIds = queryAll<{ user_id: number }>(
-    db,
-    "SELECT user_id FROM team_members WHERE team_id = 'base_27_vis'",
-  ).map((row) => row.user_id);
-  assert.ok(trackUserIds.includes(renamedId));
-  assert.ok(trackUserIds.includes(addedId));
+  assert.equal(data.members.find((member) => member.member_id === 81)?.name, '개명한이름');
 });

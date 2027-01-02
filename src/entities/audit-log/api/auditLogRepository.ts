@@ -6,6 +6,7 @@
 import type { Database } from 'sql.js';
 
 import { findAdminRow, toAdminAccount } from '@/entities/admin-account/api/adminAccountRepository';
+import { listTeams } from '@/shared/api/mock/queries';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 
 import { NO_MATRIX_PERMISSION } from '../model/categoryPermissions';
@@ -137,8 +138,13 @@ function targetLabel(
         '삭제된 HOST 계정'
       );
     case 'TEAM':
+      // shortcut: BASE 트랙 id는 옛 출결 기록 경로에만 있다. 그 경로를 지울 때(#372) 이 분기도 지운다.
+      if (id.startsWith('base_')) {
+        const team = listTeams(db, { group: 'BASE' }).find((item) => item.id === id);
+        return team?.teamName ?? savedLabel ?? '삭제된 팀';
+      }
       return (
-        firstValue<string>(db, 'SELECT team_name AS value FROM teams WHERE id = ?', id) ??
+        firstValue<string>(db, 'SELECT name AS value FROM activity_group WHERE id = ?', id) ??
         savedLabel ??
         '삭제된 팀'
       );
