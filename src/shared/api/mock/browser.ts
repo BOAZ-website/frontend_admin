@@ -1,21 +1,37 @@
 import { http, HttpResponse } from 'msw';
 import { setupWorker, type StartOptions } from 'msw/browser';
 
-import { holdMockRequests, setMockApiRestart } from '@/shared/api/client';
+import {
+  holdMockRequests,
+  mockBaseUrl,
+  setMockApiRestart,
+  withoutMockBase,
+} from '@/shared/api/client';
+import { isMixedMode } from '@/shared/api/mixedMode';
+import { queryAll } from '@/shared/db/createDatabase';
 import { getDatabase } from '@/shared/db/database';
 
+import { FULL_ACCESS_USER_ID } from './fullAccessAccount';
 import { mockRequest } from './mockTransport';
 import { handleMockRequest, waitForController } from './requestHandler';
+import { setSession } from './session';
+
+/** 임시 API가 받는 경로의 앞부분. 섞는 모드에서는 실제 서버로 가는 `/api/v1/`과 다르다. */
+const MOCK_PREFIX = `${mockBaseUrl()}/api/v1/`;
 
 /** 임시 API가 이 탭의 요청을 받고 있는지 묻는 주소. 임시 API만 204로 답한다. */
-const PING_PATH = '/api/v1/__mock-ping';
+const PING_PATH = `${MOCK_PREFIX}__mock-ping`;
 const PING_TIMEOUT_MS = 2000;
 /** 시작한 서비스 워커가 이 탭을 맡기를 기다리는 시간. */
 const CONTROL_TIMEOUT_MS = 1000;
 
 const worker = setupWorker(
   http.get(PING_PATH, () => new HttpResponse(null, { status: 204 })),
-  http.all('/api/v1/*', ({ request }) => handleMockRequest(request, mockRequest)),
+  http.all(`${MOCK_PREFIX}*`, ({ request }) =>
+    handleMockRequest(request, (method, path, body) =>
+      mockRequest(method, withoutMockBase(path), body),
+    ),
+  ),
 );
 
 const START_OPTIONS = {
@@ -24,7 +40,7 @@ const START_OPTIONS = {
     if (frame.protocol !== 'http') return;
     // frame.data는 타입이 unknown이다. protocol이 http면 request가 들어 있다.
     const { request } = frame.data as { request: Request };
-    if (new URL(request.url).pathname.startsWith('/api/v1/')) defaults.error();
+    if (new URL(request.url).pathname.startsWith(MOCK_PREFIX)) defaults.error();
   },
 } satisfies StartOptions;
 
@@ -91,7 +107,15 @@ function restartIfForgotten(): Promise<void> {
 
 export async function startMockApi() {
   // 첫 API 요청의 10초 제한에 WASM 다운로드·초기 데이터 생성 시간을 포함하지 않는다.
-  await getDatabase();
+  const db = await getDatabase();
+  // 섞는 모드의 로그인은 실제 서버가 맡아 임시 API는 모른다. 임시 화면이 401이 되지 않게 개발 계정으로 로그인해 둔다.
+  if (isMixedMode()) {
+    const [admin] = queryAll<{ id: number }>(db, 'SELECT id FROM admin WHERE member_id = ?', [
+      FULL_ACCESS_USER_ID,
+    ]);
+    if (!admin) throw new Error('임시 DB에 개발 계정이 없습니다.');
+    setSession(db, { adminId: admin.id });
+  }
   const registration = await worker.start(START_OPTIONS);
   mswWorker = registration?.active ?? null;
   // 워커에 연결되지 않은 탭은 요청이 모두 개발 서버로 가므로, 화면을 그리기 전에 안내하고 시작을 멈춘다.

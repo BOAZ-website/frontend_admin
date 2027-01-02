@@ -2,9 +2,11 @@
  * 화면이 백엔드 API를 호출할 때 쓰는 클라이언트. 화면은 이 파일의 api·ApiError만 가져다 쓴다.
  *   · VITE_API_BASE_URL이 있으면 그 서버로 fetch 요청을 보낸다.
  *   · 개발 모드이고 주소가 없으면 MSW가 같은 출처의 요청을 임시 API로 넘긴다.
+ *   · 섞는 모드(mixedMode.ts)면 조회는 지금 화면, 쓰기는 경로를 보고 요청마다 둘 중 한 곳으로 보낸다.
  * 운영 빌드에는 임시 API를 포함하지 않는다.
  */
 import { ApiError, isApiError, type HttpMethod } from './apiError';
+import { getCurrentPage, isMixedMode, isMockTarget } from './mixedMode';
 import { invalidApiResponse, responseData } from './responseData';
 import { readTokenClaims } from './tokenClaims';
 
@@ -48,6 +50,19 @@ function apiBaseUrl(): string | undefined {
 /** 개발 모드이고 서버 주소가 없으면 MSW가 요청을 받아 임시 API로 넘긴다. 운영 빌드에서는 항상 false. */
 export function shouldUseMockApi(): boolean {
   return import.meta.env?.DEV === true && apiBaseUrl() === undefined;
+}
+
+/**
+ * 임시 API 요청 경로 앞에 붙이는 값. 섞는 모드는 `/api`가 실제 서버로 프록시되므로, 서비스 워커가 이 탭을 잊어도
+ * 임시 API의 쓰기 요청이 실제 서버로 새지 않게 프록시하지 않는 경로를 쓴다.
+ */
+export function mockBaseUrl(): string {
+  return isMixedMode() ? '/__mock' : '';
+}
+
+/** 임시 API가 받은 경로에서 mockBaseUrl()을 떼어 라우트가 아는 `/api/v1/...`로 되돌린다. */
+export function withoutMockBase(path: string): string {
+  return path.slice(mockBaseUrl().length);
 }
 
 /** 서버 오류 응답 본문에서 오류 코드와 문구를 읽는다. 형식이 다르면 상태 코드로 기본 문구를 만든다. */
@@ -155,14 +170,15 @@ function isMockResponse(response: Response): boolean {
 }
 
 /** 임시 API로 보낸다. 개발 서버로 샜으면 임시 API를 다시 켜고 한 번 더 보낸다(개발 서버는 아무것도 저장하지 않으므로 쓰기 요청도 안전하다). */
-async function sendMockRequest(request: ApiRequest): Promise<Response> {
+async function sendMockRequest(apiRequest: ApiRequest): Promise<Response> {
+  const request = { ...apiRequest, isAnonymous: true };
   await mockApiReady;
-  const response = await sendRequest('', request);
+  const response = await sendRequest(mockBaseUrl(), request);
   if (isMockResponse(response) || !restartMockApi) return response;
   // 다시 연결하지 못한 원인은 임시 API 쪽(restartIfForgotten)이 콘솔에 남긴다.
   holdMockRequests(restartMockApi());
   await mockApiReady;
-  const retried = await sendRequest('', request);
+  const retried = await sendRequest(mockBaseUrl(), request);
   if (isMockResponse(retried)) return retried;
   throw new ApiError(
     0,
@@ -280,8 +296,10 @@ async function apiRequest<T = unknown>(request: ApiRequest): Promise<T> {
       '서버 주소가 설정되지 않아 요청을 보낼 수 없습니다. 서비스운영팀에 문의해 주세요.',
     );
   }
+  // shortcut: 조회는 보내는 순간의 화면으로 나눠, 저장한 뒤 다시 불러오기 전에 화면을 옮기면 그 조회가 다른 곳으로 간다. 모든 화면을 연동하면 섞는 모드와 함께 지운다.
   const response =
-    baseUrl === undefined
+    baseUrl === undefined ||
+    (isMixedMode() && isMockTarget(getCurrentPage(), request.method, request.path))
       ? await sendMockRequest(request)
       : await sendServerRequest(baseUrl, request);
   return readResponse<T>(response, request.method);

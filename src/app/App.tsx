@@ -1,4 +1,4 @@
-import { Activity, useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Lock, LogOut, User } from 'lucide-react';
 
 import { EventAttendanceContainer } from '@/pages/attendance-events/ui/EventAttendanceContainer';
@@ -56,6 +56,7 @@ import type { ActivePage } from '@/shared/config/activePage';
 import { isActivePage, PAGE_LABELS } from '@/shared/config/pageLabels';
 import { IS_DEV_ACCOUNTS_ENABLED } from '@/shared/config/devAccounts';
 import { setAccessToken, setSessionEndedHandler, shouldUseMockApi } from '@/shared/api/client';
+import { isMockPage, setCurrentPage } from '@/shared/api/mixedMode';
 import { confirmLeave, DISCARD_INPUT_MESSAGE } from '@/shared/lib/leaveGuard';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { errorCodeLine, formatApiError, toLoadFailure } from '@/shared/lib/formatApiError';
@@ -130,6 +131,14 @@ function pageFromHash(): ActivePage | null {
   return isActivePage(page) ? page : null;
 }
 
+/**
+ * 다른 화면의 '/' 뒤 위치(회원·규칙·반기 id)까지 여는 주소. 섞는 모드에서 임시 화면과 실제 화면을 오가면
+ * 같은 id가 다른 대상을 가리키므로 위치를 빼고 화면만 연다.
+ */
+function linkHash(from: ActivePage, to: ActivePage, position: string): string {
+  return isMockPage(from) === isMockPage(to) ? `#${to}/${position}` : `#${to}`;
+}
+
 const ACTIVE_PAGE_KEY = 'boaz_active_page';
 
 /** 이전 화면 주소(#)를 지운다. */
@@ -183,14 +192,18 @@ export default function App() {
   // 점수 계산은 점수 API가 적용 중인 규칙으로 하므로, 출결 화면에 규칙을 내려주지 않는다.
   // 로그인할 때마다 새로 정하는 값(로그인 전·로그아웃 뒤에는 null). 아래 두 조회는 이 값이 바뀔 때 다시 읽는다.
   const [loginKey, setLoginKey] = useState<string | null>(null);
+  const [activePage, setActivePage] = useState<ActivePage>(getInitialActivePage);
+  // 화면의 useEffect가 요청을 보내기 전에 알려야 하므로 먼저 도는 useLayoutEffect를 쓴다.
+  useLayoutEffect(() => setCurrentPage(activePage), [activePage]);
+  // 섞는 모드에서 실제 서버 화면과 임시 API 화면을 오가면 규칙과 반기를 그 화면의 데이터로 다시 읽는다.
+  const sharedDataKey = loginKey && `${loginKey}|${isMockPage(activePage) ? 'mock' : 'server'}`;
   const {
     rules: scoreRules,
     error: scoreRulesError,
     isLoading: isScoreRulesLoading,
     reload: reloadScoreRules,
-  } = useScoreRules(loginKey);
+  } = useScoreRules(sharedDataKey);
 
-  const [activePage, setActivePage] = useState<ActivePage>(getInitialActivePage);
   // 사이드바 메뉴를 누른 횟수. 바뀌면 행사 출결·서류 평가 화면이 상세를 닫고 목록으로 돌아간다.
   const [listRequest, setListRequest] = useState(0);
 
@@ -199,6 +212,10 @@ export default function App() {
     const handleHashChange = (event: HashChangeEvent) => {
       const page = pageFromHash();
       if (!page || page === activePage) return;
+      // 화면 안의 링크(반기 관리 ↔ 출결 규정 관리)와 뒤로 가기도 linkHash와 같은 이유로 위치를 뺀다.
+      if (isMockPage(page) !== isMockPage(activePage)) {
+        window.history.replaceState(null, '', `#${page}`);
+      }
       // 예전 이름이면 pageFromHash가 고친 주소다. '/' 뒤의 위치(고른 계정 등)까지 그대로 연다.
       const targetUrl = window.location.href;
       let hasMoved = false;
@@ -244,7 +261,7 @@ export default function App() {
     meta: attendanceMeta,
     error: attendanceMetaError,
     reload: reloadAttendanceMeta,
-  } = useAttendanceMeta(loginKey);
+  } = useAttendanceMeta(sharedDataKey);
   const semesters = attendanceMeta?.semesters ?? NO_SEMESTERS;
   const currentSemester = attendanceMeta?.currentSemester ?? null;
   const nextSemester = attendanceMeta?.nextSemester ?? null;
@@ -1082,7 +1099,11 @@ export default function App() {
                 window.history.replaceState(
                   null,
                   '',
-                  `#system-members/member/${encodeURIComponent(userId)}`,
+                  linkHash(
+                    'system-audit',
+                    'system-members',
+                    `member/${encodeURIComponent(userId)}`,
+                  ),
                 );
                 setActivePage('system-members');
               }}
@@ -1091,7 +1112,7 @@ export default function App() {
                 window.history.replaceState(
                   null,
                   '',
-                  `#system-accounts/${encodeURIComponent(userId)}`,
+                  linkHash('system-audit', 'system-accounts', encodeURIComponent(userId)),
                 );
                 setActivePage('system-accounts');
               }}

@@ -1,5 +1,6 @@
 import type { Database, SqlJsStatic } from 'sql.js';
 
+import { isMixedMode } from '@/shared/api/mixedMode';
 import { DEV_TODAY_KEY, pinDevToday, todayKst } from '@/shared/lib/clock';
 
 import { createDatabase } from './createDatabase';
@@ -85,7 +86,10 @@ export async function openDevDatabase(
   schemaSql: string,
   seedSql: string,
 ): Promise<Database> {
-  const scenario = devScenarioOf(readStorage(DEV_SCENARIO_KEY));
+  // 섞는 모드의 화면은 실제 오늘을 쓰므로(clock.ts) 날짜를 옮기는 시나리오를 열지 않는다.
+  const scenario = isMixedMode()
+    ? DEFAULT_DEV_SCENARIO
+    : devScenarioOf(readStorage(DEV_SCENARIO_KEY));
   // 업무상 오늘을 시나리오 날짜에 맞춘다(예전 패널에서 따로 저장한 날짜가 남아 있어도 어긋나지 않게).
   if (scenario.date) writeStorage(DEV_TODAY_KEY, scenario.date);
   else removeStorage(DEV_TODAY_KEY);
