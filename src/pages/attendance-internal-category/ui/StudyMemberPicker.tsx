@@ -34,7 +34,7 @@ const ALL = 'all';
 const FILTER_BUTTON = 'h-10 min-w-[6.5rem] whitespace-nowrap text-left';
 // 반기 명단 표와 같은 모양: 칸마다 세로 줄로 나누고 글자를 가운데에 둔다.
 const ROW_GRID =
-  'grid grid-cols-[2.5rem_3.5rem_repeat(2,minmax(0,1fr))] items-stretch divide-x divide-slate-200 text-center [&>*]:flex [&>*]:min-w-0 [&>*]:items-center [&>*]:justify-center [&>*]:px-2 [&>*]:py-2';
+  'grid grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1.4fr)] items-stretch divide-x divide-slate-200 text-center [&>*]:flex [&>*]:min-w-0 [&>*]:items-center [&>*]:justify-center [&>*]:px-2 [&>*]:py-2';
 
 /**
  * 기수·부문 드롭다운과 이름으로 반기 명단을 걸러 스터디원을 고른다.
