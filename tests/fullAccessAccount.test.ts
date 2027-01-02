@@ -8,7 +8,6 @@ import test from 'node:test';
 import initSqlJs from 'sql.js';
 
 import { PERMISSIONS } from '../src/entities/admin-account/model/permissions';
-import type { TeamAttendanceDto } from '../src/entities/study-team/model/dto';
 import { FULL_ACCESS_USER_ID } from '../src/shared/api/mock/fullAccessAccount';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { ApiError, createRouter } from '../src/shared/api/mock/router';
@@ -16,7 +15,6 @@ import { createDatabase, execute, queryAll } from '../src/shared/db/createDataba
 import { devSeedSql, schemaSql, seedSql } from './dbSql';
 
 const MASTER_ID = 1; // db/admin-seed.sql의 boaz_master: 맡은 스터디(1번)가 진행 중이 아니고 담당 그룹 권한도 없음
-const OPS_ID = 4; // db/admin-seed.sql의 boaz_ops_1: 모든 그룹 출결 입력 권한
 const LEADER_GROUPS = '/api/v1/admin/attendance/leader/groups';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -151,20 +149,6 @@ test('실제 그룹장은 맡은 그룹만 보고, 맡지 않은 그룹 회차�
     403,
     'ACCESS_DENIED',
   );
-});
-
-test('시험 계정은 ADV 출결 입력에서 모든 그룹 권한 계정과 같은 그룹 목록을 본다', async () => {
-  const { raw, login, testAccountId } = await setup();
-  // 팀 출결 응답은 data로 감싸지 않는다(tests/groupEntry.test.ts와 같음).
-  const entryTeamIds = () =>
-    raw<TeamAttendanceDto[]>('/api/v1/adv-teams/attendance?scope=entry')
-      .map((team) => team.teamId)
-      .sort();
-  login(OPS_ID);
-  const all = entryTeamIds();
-  assert.ok(all.length > 0);
-  login(testAccountId);
-  assert.deepEqual(entryTeamIds(), all);
 });
 
 test('시험 계정이 있어도 "타 계정 정보 수정" 권한의 마지막 보유자에게서 그 권한을 회수할 수 없다', async () => {

@@ -47,9 +47,12 @@ async function setup() {
       .map((group) => group.group_id);
   const saveAdv = (teamId: string, week: number) =>
     call('PUT', `/api/v1/adv-teams/${teamId}/weeks/${week}/attendance`, { records: [] });
-  const ADV_ATTENDANCE = '/api/v1/adv-teams/attendance';
-  const entryTeams = () => call<TeamAttendanceDto[]>('GET', `${ADV_ATTENDANCE}?scope=entry`);
-  return { db, call, actAs, readStudy, saveStudy, saveAdv, entryTeams, leaderStudyIds };
+  const firstMemberId = () =>
+    queryAll<{ id: string }>(
+      db,
+      `SELECT CAST(id AS TEXT) AS id FROM group_membership WHERE group_id = 101 ORDER BY id LIMIT 1`,
+    )[0].id;
+  return { db, call, actAs, readStudy, saveStudy, saveAdv, firstMemberId, leaderStudyIds };
 }
 
 function expectApiError(work: () => unknown, status: number, code: string) {
@@ -74,12 +77,12 @@ const openLeaderEntry = (db: Awaited<ReturnType<typeof setup>>['db']) =>
   execute(db, 'UPDATE cohorts SET adv_leader_entry_from_week_no = 1 WHERE is_current = 1');
 
 test('HOST는 본인이 팀장인 진행 중 그룹의 마감 전 주차에 입력하고 제출한다', async () => {
-  const { db, call, actAs, readStudy, saveAdv, entryTeams } = await setup();
+  const { db, call, actAs, readStudy, saveAdv, firstMemberId } = await setup();
   openLeaderEntry(db);
   actAs(HOST_ADV_T1);
 
   assert.doesNotThrow(() => saveAdv('101', OPEN_WEEK));
-  const memberId = entryTeams()[0].members[0].id;
+  const memberId = firstMemberId();
   assert.doesNotThrow(() =>
     call('POST', `/api/v1/adv-teams/101/weeks/${OPEN_WEEK}/submit`, {
       records: [{ memberId, status: 'present' }],
@@ -170,18 +173,12 @@ test('ADV 팀장 입력 시작 주차를 비우면(null) 팀장 입력이 열리
   expectApiError(() => saveAdv('101', OPEN_WEEK), 409, 'LEADER_ENTRY_NOT_OPEN');
 });
 
-// ── 그룹 목록(scope=entry) ────────────────────────────────────────
+// ── 그룹 목록 ──────────────────────────────────────────────────────
 
-test('출결 입력 탭 목록: HOST에게는 본인이 팀장인 진행 중 그룹만 보인다', async () => {
-  const { db, actAs, entryTeams, leaderStudyIds, readStudy } = await setup();
+test('HOST에게는 본인이 팀장인 스터디만 보이고, 운영 기간이 끝나도 남는다', async () => {
+  const { db, actAs, leaderStudyIds, readStudy } = await setup();
   actAs(HOST_ADV_T1);
 
-  const teams = entryTeams();
-  assert.deepEqual(
-    teams.map((team) => team.teamId),
-    ['101'],
-  );
-  assert.ok(teams[0].members.length > 0 && teams[0].sessions.length > 0);
   assert.deepEqual(leaderStudyIds(), [5]);
   assert.doesNotThrow(() => readStudy(5));
 
@@ -191,24 +188,6 @@ test('출결 입력 탭 목록: HOST에게는 본인이 팀장인 진행 중 그
   );
   // 운영 기간이 끝나도 반기가 진행 중이면 담당 권한은 남는다(ATT-70).
   assert.doesNotThrow(() => readStudy(5));
-});
-
-test('출결 입력 탭 목록: 모든 그룹 조회 권한이 있으면 전체가 보인다', async () => {
-  const { db, actAs, entryTeams } = await setup();
-  actAs(OPS_ID);
-
-  const all = queryAll<{ id: string }>(
-    db,
-    `SELECT CAST(id AS TEXT) AS id FROM activity_group
-      WHERE group_type = 'ADV_TEAM' AND activity_season_id = 27 ORDER BY id`,
-  ).map((row) => row.id);
-  assert.deepEqual(
-    entryTeams()
-      .map((team) => team.teamId)
-      .sort(),
-    all,
-  );
-  assert.ok(all.length > 1);
 });
 
 test('반기 API가 ADV 팀장 입력 시작 주차를 내려준다', async () => {
@@ -235,9 +214,9 @@ test('ADV 전체 출결 조회는 로그인과 ADV 읽기 권한이 필요하다
 });
 
 test('ADV 주차를 사진과 함께 다시 제출하면 새 사진으로 바뀐다', async () => {
-  const { call, actAs, entryTeams } = await setup();
+  const { call, actAs, firstMemberId } = await setup();
   actAs(OPS_ID);
-  const memberId = entryTeams().find((team) => team.teamId === '101')!.members[0].id;
+  const memberId = firstMemberId();
   const submit = (name: string) =>
     call<SubmitWeekResponse>('POST', `/api/v1/adv-teams/101/weeks/${OPEN_WEEK}/submit`, {
       records: [{ memberId, status: 'present' }],

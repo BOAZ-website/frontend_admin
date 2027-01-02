@@ -1058,11 +1058,9 @@ export default function App() {
                 }
                 currentHostTeam={session?.advTeamId ?? ''}
                 currentRole={currentRole}
-                weeks={weeks}
-                currentWeekNum={currentSemester?.currentWeekNum ?? null}
                 currentPeriod={currentSemester?.currentPeriod ?? null}
-                advLeaderEntryFromWeek={currentSemester?.advLeaderEntryFromWeek ?? null}
                 currentCohort={currentCohort}
+                advTerm={advCurrentCohort}
               />
             ))}
           {activePage === 'att-hosts' && <HostsPage />}

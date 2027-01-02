@@ -1,6 +1,6 @@
 /**
  * 팀의 주차 출결 API(옛 경로). 그룹 자체의 조회와 구성은 groupRoutes.ts(ATT-24~32)가, 스터디 출결은 studyAttendanceRoutes.ts가 맡는다.
- *   GET  /api/v1/adv-teams/attendance                   ADV 팀마다 팀원과 주차별 출결(scope=entry면 출결 입력 탭에서 볼 팀만)
+ *   GET  /api/v1/adv-teams/attendance                   ADV 팀마다 팀원과 주차별 출결
  *   PUT  .../:teamId/weeks/:weekNum/attendance          출결·비고 저장(제출 전 임시 저장, 운영진의 수정)
  *   POST .../:teamId/weeks/:weekNum/submit              출결 + 활동 사진 + PDF를 한 번에 제출(재제출 가능)
  * 쓰기는 ADV와 BASE가 같은 경로 구조를 쓴다. ADV는 요청자의 담당 그룹 판정(groupEntry.ts)을 거친다. 로그인하지 않았으면 401이다.
@@ -16,10 +16,9 @@ import { localDateTime } from '@/shared/lib/date';
 import { toFilePath } from '@/shared/lib/file';
 import { toImagePath } from '@/shared/lib/imagePath';
 
-import { checkGroupEntryWrite, entryTeamFilter } from '../groupEntry';
+import { checkGroupEntryWrite } from '../groupEntry';
 import {
   ATTENDANCE_STATUSES,
-  currentSemester,
   findTeam,
   findSemesterWeek,
   listMembers,
@@ -241,18 +240,11 @@ function attendanceRoutesFor(group: TeamApiGroup): MockRoute[] {
 const advAttendanceRoute: MockRoute = {
   method: 'GET',
   pattern: `${TEAM_PATHS.ADV}/attendance`,
-  summary:
-    'ADV 팀마다 팀원과 주차별 출결(모든 반기). scope=entry면 현재 반기에서 요청자가 출결 입력 탭에 볼 수 있는 팀만',
-  handler: ({ db, query }): TeamAttendanceDto[] => {
-    const isEntry = query.get('scope') === 'entry';
-    // 전체 조회는 ADV 그룹 목록(ATT-24)과 같은 권한을 요구한다. entry는 아래 필터가 거른다.
-    if (!isEntry) requireAny(db, 'ATTENDANCE_GROUP_WRITE', 'ATTENDANCE_ADV_READ');
-    const teams = isEntry
-      ? listTeams(db, { group: 'ADV', semesterCohort: currentSemester(db).cohort }).filter(
-          entryTeamFilter(db),
-        )
-      : listTeams(db, { group: 'ADV' });
-    return teams.map((team) => ({
+  summary: 'ADV 팀마다 팀원과 주차별 출결(모든 반기)',
+  handler: ({ db }): TeamAttendanceDto[] => {
+    // ADV 그룹 목록(ATT-24)과 같은 권한을 요구한다.
+    requireAny(db, 'ATTENDANCE_GROUP_WRITE', 'ATTENDANCE_ADV_READ');
+    return listTeams(db, { group: 'ADV' }).map((team) => ({
       teamId: team.id,
       members: listMembers(db, team),
       sessions: loadSessions(db, team),

@@ -1,11 +1,7 @@
 import { resolveImageUrl, toImagePath } from './imagePath';
 
-/** 첨부 PDF 최대 크기(20MB). */
-export const MAX_PDF_SIZE_BYTES = 20 * 1024 * 1024;
-export const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024;
-
 const BYTES_PER_KB = 1024;
-const BYTES_PER_MB = 1024 * 1024;
+export const BYTES_PER_MB = 1024 * 1024;
 
 /** 파일 크기를 화면에 보이는 문자열로 바꾼다(1MB 초과는 MB, 그 외는 KB). */
 export function formatFileSize(bytes: number): string {

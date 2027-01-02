@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, Check, Folder, Upload } from 'lucide-react';
 
-import { hasPdfSignature, MAX_IMAGE_SIZE_BYTES, MAX_PDF_SIZE_BYTES } from '@/shared/lib/file';
+import { hasPdfSignature } from '@/shared/lib/file';
 import { DialogOverlay } from '@/shared/ui/dialog/DialogOverlay';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
 import { TrashIcon } from '@/shared/ui/TrashIcon';
+
+import { pdfSizeError, PHOTO_TYPES, photoFileError } from '../model/photoFile';
 
 /** 출결 입력(ADV·스터디)의 활동 사진·PDF 칸. 파일 형식과 크기는 여기서 확인하고, 통과한 파일만 넘긴다. */
 
@@ -80,12 +82,9 @@ export function PhotoSlot({
     if (!canChange || !file) {
       return;
     }
-    if (!file.type.startsWith('image/')) {
-      window.alert('사진 파일만 첨부할 수 있습니다.');
-      return;
-    }
-    if (file.size > MAX_IMAGE_SIZE_BYTES) {
-      window.alert(`사진은 ${MAX_IMAGE_SIZE_BYTES / (1024 * 1024)}MB 이하만 첨부할 수 있습니다.`);
+    const error = photoFileError(file);
+    if (error) {
+      window.alert(error);
       return;
     }
     onSelect(file);
@@ -96,7 +95,7 @@ export function PhotoSlot({
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept={PHOTO_TYPES.join(',')}
         onChange={handleChange}
         disabled={!canChange}
         className="hidden"
@@ -241,8 +240,9 @@ export function PdfSlot({
       window.alert('PDF 파일만 첨부할 수 있습니다.');
       return;
     }
-    if (file.size > MAX_PDF_SIZE_BYTES) {
-      window.alert(`PDF는 ${MAX_PDF_SIZE_BYTES / (1024 * 1024)}MB 이하만 첨부할 수 있습니다.`);
+    const error = pdfSizeError(file);
+    if (error) {
+      window.alert(error);
       return;
     }
     onSelect(file);

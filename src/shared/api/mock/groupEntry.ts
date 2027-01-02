@@ -20,31 +20,12 @@ import { actorOf, hasPermission } from './routes/adminAccountRoutes';
 
 /** ADV 출결 입력 탭의 권한 이름. */
 const ENTRY_PERMISSIONS = {
-  allGroups: { READ: 'ATTENDANCE_ADV_ENTRY_READ', WRITE: 'ATTENDANCE_ADV_ENTRY_WRITE' },
-  ownGroup: {
-    READ: 'ATTENDANCE_ADV_ENTRY_OWN_GROUP_READ',
-    WRITE: 'ATTENDANCE_ADV_ENTRY_OWN_GROUP_WRITE',
-  },
+  allGroups: { WRITE: 'ATTENDANCE_ADV_ENTRY_WRITE' },
+  ownGroup: { WRITE: 'ATTENDANCE_ADV_ENTRY_OWN_GROUP_WRITE' },
   manage: { WRITE: 'ATTENDANCE_ADV_WRITE' },
 } as const;
 
 const accessDenied = (message: string) => new ApiError(403, 'ACCESS_DENIED', message);
-
-/**
- * 출결 입력 탭의 그룹 목록에 보일 팀인지 고르는 함수(설계 5.5).
- * 모든 그룹 조회 권한이 있으면 전부, 담당 그룹 조회 권한만 있으면 본인이 현재 팀장인 진행 중 그룹만이다.
- */
-export function entryTeamFilter(db: Database): (team: TeamDto) => boolean {
-  const actor = actorOf(db);
-  const keys = ENTRY_PERMISSIONS;
-  if (hasPermission(db, actor, keys.allGroups.READ)) return () => true;
-  if (!hasPermission(db, actor, keys.ownGroup.READ)) {
-    throw accessDenied('출결 입력 탭을 조회할 권한이 없습니다.');
-  }
-  const states = groupStates(db);
-  return (team) =>
-    team.leaderId === actor.member_id && states.get(Number(team.id)) === 'IN_PROGRESS';
-}
 
 /** 팀 한 곳의 주차 출결 쓰기 판정(설계 5.3). 통과하지 못하면 403 또는 409를 던진다. */
 export function checkGroupEntryWrite(db: Database, team: TeamDto, week: SemesterWeekDto): void {

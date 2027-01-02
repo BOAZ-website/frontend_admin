@@ -33,11 +33,9 @@ export function fetchAttendanceMeta(
 
 // ───────────────────────────── 팀 주차 출결 ─────────────────────────────
 
-/** ADV 팀마다 팀원과 주차별 출결. scope가 'entry'면 출결 입력 탭에서 볼 수 있는 현재 반기 팀만 온다. */
-export function fetchAdvTeamAttendance(
-  query: { scope?: 'entry' } = {},
-): Promise<TeamAttendanceDto[]> {
-  return api.get(withQuery(`${TEAM_API_PATHS.ADV}/attendance`, query));
+/** ADV 팀마다 팀원과 주차별 출결. */
+export function fetchAdvTeamAttendance(): Promise<TeamAttendanceDto[]> {
+  return api.get(`${TEAM_API_PATHS.ADV}/attendance`);
 }
 
 /** 출결 저장(제출 전 임시 저장, 운영진 수정). 보낸 팀원 줄만 바뀐다. */

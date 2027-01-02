@@ -156,10 +156,10 @@ export async function fetchSeason(seasonId: number): Promise<SeasonInfo> {
   };
 }
 
-/** 반기 공통 주차(ATT-08). */
-export async function fetchSeasonWeeks(seasonId: number): Promise<SeasonWeek[]> {
+/** 반기 공통 주차(ATT-08). 반기 조회 권한이 없는 팀장은 담당 그룹 id를 보내야 읽을 수 있다. */
+export async function fetchSeasonWeeks(seasonId: number, groupId?: number): Promise<SeasonWeek[]> {
   const weeks = responseData<SeasonWeekResponse[]>(
-    await api.get(`${BASE}/seasons/${seasonId}/weeks`),
+    await api.get(withQuery(`${BASE}/seasons/${seasonId}/weeks`, { group_id: groupId })),
   );
   return weeks.map((week) => ({
     weekId: week.week_id,

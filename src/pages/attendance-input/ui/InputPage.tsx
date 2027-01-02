@@ -1,32 +1,34 @@
-import { useEffect, useMemo, useState } from 'react';
-import { EmptyState } from '@/shared/ui/empty/EmptyState';
+import { useState } from 'react';
 
-import { sessionKey } from '@/entities/attendance/model/lib';
-import { EditToggleButton } from '@/entities/attendance/ui/EditToggleButton';
-import { defaultWeekNum, weekStatusOf, type WeekInfo } from '@/entities/attendance/model/week';
-import type {
-  AttendanceState,
-  AttendanceStatus,
-  SessionRecord,
-} from '@/entities/attendance/model/types';
-import { studyDisplayName } from '@/entities/study-team/model/db';
-import type { Member, StudyTeamInfo } from '@/entities/study-team/model/types';
-import type { UserRole } from '@/entities/user/model/types';
-import { uploadFile } from '@/shared/lib/file';
-import type { LoadFailure } from '@/shared/lib/formatApiError';
-import { InlineLoadFailure } from '@/shared/ui/status/InlineLoadFailure';
-import { alertApiError } from '@/shared/lib/alertApiError';
-import { registerLeaveGuard } from '@/shared/lib/leaveGuard';
-import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
-import { BODY_CELL, HEAD_ROW, NAME_CELL, ROW_CLASS } from '@/shared/ui/table/tableStyles';
-import { INDEX_WIDTH } from '@/shared/ui/table/columnWidths';
-import { useColumnResize } from '@/shared/ui/table/useColumnResize';
+import type { AdvLeaderWeek } from '@/entities/attendance/api/advLeaderApi';
+import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import { getTrackLabel, groupByTrack, trackLabelOf } from '@/entities/track/model/track';
+import { toLoadFailure } from '@/shared/lib/formatApiError';
+import { EmptyState } from '@/shared/ui/empty/EmptyState';
+import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
+import { InlineLoadFailure } from '@/shared/ui/status/InlineLoadFailure';
+import { PageLoadingBody, PageLoadingState } from '@/shared/ui/status/PageLoadingState';
+import { INDEX_WIDTH } from '@/shared/ui/table/columnWidths';
 import { ScrollTableBox } from '@/shared/ui/table/ScrollTableBox';
+import { BODY_CELL, HEAD_ROW, NAME_CELL, ROW_CLASS } from '@/shared/ui/table/tableStyles';
+import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 
-import { PhotoLightbox, PhotoSlot } from './EvidenceSlots';
 import {
-  CancelEditButton,
+  ADV_ENTRY_STATUSES,
+  ADV_STATUS,
+  initialAdvStatuses,
+  isAdvEntryTarget,
+} from '../model/advEntry';
+import {
+  blockedTextOf,
+  moveAfterConfirm,
+  useDraftLeaveGuard,
+  useFileDraft,
+  useSubmitRequest,
+} from '../model/submissionDraft';
+import { type AdvInputState, useInputPageData } from '../model/useInputPageData';
+import { PhotoLightbox } from './EvidenceSlots';
+import {
   HostListHeader,
   InputPageHeader,
   InputSplitLayout,
@@ -35,10 +37,9 @@ import {
   PanelHeader,
   StatusButtons,
   StatusText,
-  SubmissionLabel,
-  SubmitIconButton,
   TeamCard,
 } from './InputPageParts';
+import { SubmissionEditToggle, SubmissionHeader, SubmissionPhoto } from './SubmissionParts';
 
 /** 팀원 표의 열 id. */
 type MemberColumnId = 'index' | 'name' | 'year' | 'track' | 'status';
@@ -48,464 +49,177 @@ const DEFAULT_MEMBER_COL_WIDTHS: Record<MemberColumnId, number> = {
   name: 110,
   year: 75,
   track: 85,
-  status: 150,
+  status: 220,
 };
 const MEMBER_COLUMN_IDS: readonly MemberColumnId[] = ['index', 'name', 'year', 'track', 'status'];
 
-// ─── Page: ADV Term 출결 입력 (HOST 팀장 전용 페이지) ───────────────────────────
-// 스터디 출결 입력은 StudyInputPage가 맡는다.
+/** 출결을 내지 않는 팀원(휴동, 병행 포기)의 회색 줄. */
+const INACTIVE_ROW_CLASS =
+  'h-12 cursor-default divide-x divide-slate-200 bg-slate-100 [&_td]:!text-slate-400 [&_td_*]:!text-slate-400';
 
-// 출결 입력은 출석/결석만 고른다(미정 버튼 없음).
-const STATUS_OPTIONS: { value: AttendanceStatus; label: string; tone: AttendanceStatus }[] = [
-  { value: 'present', label: '출석', tone: 'present' },
-  { value: 'absent', label: '결석', tone: 'absent' },
+/** 제출 시각(ISO, 한국 시각)을 `MM-DD HH:mm`으로. */
+const formatSubmittedAt = (value: string) => value.slice(5, 16).replace('T', ' ');
+
+// 미래 주차(진행 예정)로 옮기기 전에 브라우저 확인 창으로 한 번 묻는다.
+const confirmFutureWeek = (weekNum: number) =>
+  window.confirm(
+    `${weekNum}주차는 아직 진행 전입니다. 출결 입력과 제출은 세션이 열린 뒤에 할 수 있습니다.\n이동할까요?`,
+  );
+
+/** 그사이 다시 제출됐거나 승인됐거나 팀원이 빠져 최신 내용을 읽어야 하는 오류. */
+const CONFLICT_CODES = [
+  'OPTIMISTIC_LOCK_CONFLICT',
+  'SUBMISSION_ALREADY_CONFIRMED',
+  'SUBMISSION_ITEM_NOT_MEMBER',
 ];
 
-const padDatePart = (value: string | number) => String(value).padStart(2, '0');
-
-function toLocalDateTimeValue(date: Date) {
-  return `${date.getFullYear()}-${padDatePart(date.getMonth() + 1)}-${padDatePart(date.getDate())} ${padDatePart(date.getHours())}:${padDatePart(date.getMinutes())}`;
-}
-
-function formatSubmittedAt(value: string) {
-  const match = value.match(
-    /^\d{4}[-.]\s*(\d{1,2})[-.]\s*(\d{1,2})[.\sT]+(?:(오전|오후)\s*)?(\d{1,2})(?::|시\s*)(\d{1,2})?/,
-  );
-
-  if (!match) return value;
-
-  const [, month, day, meridiem, rawHour, minute = '00'] = match;
-  let hour = Number(rawHour);
-
-  if (meridiem === '오전' && hour === 12) hour = 0;
-  if (meridiem === '오후' && hour < 12) hour += 12;
-
-  return `${padDatePart(month)}-${padDatePart(day)} ${padDatePart(hour)}:${padDatePart(minute)}`;
-}
-
-/** 마감된 주차의 출결 수정 버튼에 마우스를 올리면 보이는 이유. */
-const CLOSED_WEEK_REASON =
-  '마감된 출결은 수정할 수 없습니다. 수정이 필요하면 운영지원팀에 문의해 주세요.';
-
-interface PhotoDraft {
-  url: string | null;
-  name: string | null;
-  size: string | null;
-}
-
-export function InputPage({
-  attendance,
-  setAttendance,
-  currentHostTeam,
-  advTeams = [],
-  membersMap,
-  currentRole,
-  onSubmitWeek,
-  loadFailure,
-  onReload,
-  pageTitle,
-  weeks,
-  currentWeekNum = null,
-  currentPeriod = null,
-  advLeaderEntryFromWeek = null,
-}: {
-  attendance: AttendanceState;
-  setAttendance: React.Dispatch<React.SetStateAction<AttendanceState>>;
+interface InputPageProps {
+  title: string;
+  isHost: boolean;
+  /** HOST가 맡은 ADV 팀 id. 처음 고를 팀이다. 없으면 빈 문자열. */
   currentHostTeam: string;
-  advTeams?: StudyTeamInfo[];
-  membersMap: Record<string, Member[]>;
-  /** 주차 출결(출결·사진)을 제출 API로 보낸다. 실패하면 오류를 던진다. */
-  onSubmitWeek: (teamId: string, weekNum: number, record: SessionRecord) => Promise<void>;
-  /** 제출 뒤 다시 읽기에 실패한 요약. 있으면 화면의 값이 옛 값일 수 있어 제출을 막는다. */
-  loadFailure: LoadFailure | null;
-  onReload: () => void;
-  currentRole: UserRole;
-  pageTitle?: string;
-  /** 주차와 활성 상태(DB의 weeks). 진행 예정 주차는 입력할 수 없고, 진행 중 주차만 입력할 수 있다. */
-  weeks: WeekInfo[];
-  /** 현재 반기의 지금 주차(반기 API). 반기 시작 전이면 null. */
-  currentWeekNum?: number | null;
-  /** 현재 반기의 지금 기간(반기 API). 처음 여는 탭에 쓴다. */
-  currentPeriod?: '방학' | '학기' | null;
-  /** ADV 팀장 입력 시작 주차(반기 설정). 그 앞 주차는 ADV 출결 관리 탭에서 입력한다. null이면 팀장 입력을 열지 않는다. */
-  advLeaderEntryFromWeek?: number | null;
-}) {
-  const [termPeriod, setTermPeriod] = useState<'방학' | '학기'>(currentPeriod ?? '방학');
+  /** 현재 반기의 지금 기간. 처음 여는 방학/학기 탭에 쓴다. */
+  currentPeriod: '방학' | '학기' | null;
+  /** 현재 반기의 ADV 기수. 부문 이름을 정한다. */
+  advTerm: number | null;
+}
 
-  const isHost = currentRole === 'HOST';
+/** ADV Term 출결 입력 탭. 담당 팀의 주차별 출결을 제출한다. 스터디 출결 입력은 StudyInputPage가 맡는다. */
+export function InputPage({
+  title,
+  isHost,
+  currentHostTeam,
+  currentPeriod,
+  advTerm,
+}: InputPageProps) {
+  const data = useInputPageData(
+    currentPeriod,
+    isHost && currentHostTeam ? Number(currentHostTeam) : null,
+  );
+  const [isFullScreen, setIsFullScreen] = useState(false);
+  /** 패널 머리에서 제출 상태와 버튼이 들어갈 자리. 주차 패널이 그려 넣는다. */
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
+  const { entryState, period, team, week, visibleWeeks, weekState } = data;
 
-  // 팀장 입력 시작 주차(반기 설정) 전 주차는 ADV 출결 관리 탭에서 입력·제출하므로 이 탭에서는 그 주차에 접근할 수 없다.
-  const isBlockedWeek = (targetWeek: number) =>
-    advLeaderEntryFromWeek === null || targetWeek < advLeaderEntryFromWeek;
+  const selectPeriod: AdvInputState['selectPeriod'] = (next) => {
+    if (next !== period) moveAfterConfirm(() => data.selectPeriod(next));
+  };
+  const selectTeam: AdvInputState['selectTeam'] = (next) => {
+    if (next !== team?.id) moveAfterConfirm(() => data.selectTeam(next));
+  };
+  const selectWeek: AdvInputState['selectWeek'] = (next) => {
+    const target = visibleWeeks.find((item) => item.weekId === next);
+    if (!target || next === week?.weekId) return;
+    if (target.status === 'UPCOMING' && !confirmFutureWeek(target.weekNum)) return;
+    moveAfterConfirm(() => data.selectWeek(next));
+  };
 
-  // 사이드바가 그리는 부문별 묶음. 기본 팀은 그 첫 팀이다.
-  const trackTeamGroups = useMemo(() => groupByTrack(advTeams), [advTeams]);
-  const firstTeamId = trackTeamGroups.flatMap((group) => group.items)[0]?.id ?? '';
-
-  // 선택한 팀의 id
-  const [selectedTeam, setSelectedTeam] = useState<string>(() => {
-    if (currentRole === 'HOST' && currentHostTeam) return currentHostTeam;
-    return firstTeamId;
-  });
-
-  // 볼 수 있는 팀은 서버가 거른다(HOST는 본인이 팀장인 진행 중 그룹만).
-  useEffect(() => {
-    // 선택한 팀이 이 탭의 목록에 없으면(탭 전환, 진행 중이 아닌 그룹) HOST는 맡은 팀, 그 밖에는 목록의 첫 팀을 고른다.
-    // HOST가 그룹을 여럿 맡았으면 목록에서 다른 팀을 고를 수 있다.
-    if (!advTeams.some((t) => t.id === selectedTeam)) {
-      const hostTeam = isHost ? advTeams.find((t) => t.id === currentHostTeam) : undefined;
-      setSelectedTeam(hostTeam?.id ?? firstTeamId);
-    }
-  }, [advTeams, isHost, currentHostTeam, selectedTeam, firstTeamId]);
-
-  const handlePeriodChange = (period: '방학' | '학기') => {
-    setTermPeriod(period);
-    // ADV는 방학 1~8주차, 학기 9~16주차. 접근할 수 있는 주차 중 기본 주차(진행 중 → 마지막 종료 → 첫 주차)로 옮긴다.
-    setWeekNum(
-      defaultWeekNum(
-        weeks.filter(
-          (w) => (period === '학기' ? w.weekNum >= 9 : w.weekNum <= 8) && !isBlockedWeek(w.weekNum),
-        ),
-      ),
+  if (!entryState.data) {
+    return (
+      <PageLoadingState
+        className="flex flex-col flex-1 h-full min-h-0 space-y-3 w-full"
+        header={
+          <div className="flex min-h-7.5 items-center justify-between border-b border-slate-200/80 pb-3 gap-3 shrink-0">
+            <h2 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900">
+              <FadeOverflowText text={title} />
+            </h2>
+          </div>
+        }
+        failure={toLoadFailure(entryState.error)}
+        onRetry={entryState.reload}
+        loadingMessage="출결 정보를 불러오는 중입니다."
+        errorMessage="출결 정보를 불러오지 못했습니다."
+      />
     );
-  };
-
-  // 화면에 보이는 주차 표: 학기는 9~16주차, 방학은 1~8주차
-  const visibleWeeks = useMemo(
-    () => weeks.filter((w) => (termPeriod === '학기' ? w.weekNum >= 9 : w.weekNum <= 8)),
-    [weeks, termPeriod],
-  );
-  const accessibleWeeks = useMemo(
-    () =>
-      visibleWeeks.filter(
-        (w) => advLeaderEntryFromWeek !== null && w.weekNum >= advLeaderEntryFromWeek,
-      ),
-    [visibleWeeks, advLeaderEntryFromWeek],
-  );
-  // 처음 여는 주차: 반기 API의 지금 주차. 이 탭에서 다룰 수 없는 주차면 보이는 주차 중 기본 주차.
-  const [weekNum, setWeekNum] = useState(() =>
-    currentWeekNum !== null && accessibleWeeks.some((w) => w.weekNum === currentWeekNum)
-      ? currentWeekNum
-      : defaultWeekNum(accessibleWeeks),
-  );
-  const weekStatus = weekStatusOf(weeks, weekNum);
-  const isPastWeek = weekStatus === 'CLOSED';
-  const isFutureWeek = weekStatus === 'UPCOMING';
-  const isOpenWeek = weekStatus === 'OPEN';
-  // 아직 오지 않은(진행 예정) 주차는 버튼만 보이고, 고르기와 제출은 세션이 열린 뒤에 한다.
-  const isInputWeek = isOpenWeek || isFutureWeek;
-  const [isEditing, setIsEditing] = useState(false);
-
-  // 방학/학기 변경 시 주차 동기화
-  useEffect(() => {
-    if (!accessibleWeeks.some((w) => w.weekNum === weekNum)) {
-      setWeekNum(defaultWeekNum(accessibleWeeks));
-    }
-  }, [accessibleWeeks, weekNum]);
-
-  // 미래 주차(진행 예정)로 옮기기 전에 브라우저 확인 창으로 한 번 묻는다.
-  const confirmFutureWeek = (targetWeek: number) =>
-    window.confirm(
-      `${targetWeek}주차는 아직 진행 전입니다. 출결 입력과 제출은 세션이 열린 뒤에 할 수 있습니다.\n이동할까요?`,
-    );
-
-  const handleSelectWeek = (targetWeek: number) => {
-    if (targetWeek === weekNum || isBlockedWeek(targetWeek)) return;
-    if (weekStatusOf(weeks, targetWeek) === 'UPCOMING') {
-      if (!confirmFutureWeek(targetWeek)) return;
-    }
-    setWeekNum(targetWeek);
-  };
-
-  const [extStatuses, setExtStatuses] = useState<Record<string, Record<string, AttendanceStatus>>>(
-    {},
-  );
-
-  /** 고른 사진의 초안(팀·주차별). 지운 사진은 url이 null이고, 건드리지 않았으면 항목이 없다. */
-  const [photoDrafts, setPhotoDrafts] = useState<Record<string, PhotoDraft>>({});
-  /** 제출 요청을 보내는 중. 응답이 올 때까지 입력과 제출을 막는다. */
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // 초안은 팀·주차마다 따로 남으므로, 이 화면을 떠날 때만 묻는다(R12-14).
-  const hasDraft = [extStatuses, photoDrafts].some((drafts) => Object.keys(drafts).length > 0);
-  useEffect(() => {
-    if (!hasDraft) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    const unregister = registerLeaveGuard(() =>
-      window.confirm('제출하지 않은 ADV 출결을 버리고 이동할까요?'),
-    );
-    return () => {
-      window.removeEventListener('beforeunload', warn);
-      unregister();
-    };
-  }, [hasDraft]);
-
-  const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [isFullScreen, setIsFullScreen] = useState<boolean>(false);
-
-  const weekId = `w${weekNum}`;
-  const key = sessionKey(weekId, 'study', selectedTeam);
-  // 제출 전 입력은 화면 초안에만 두고, 제출(또는 수정 저장)할 때 DB에 반영한다. 그때까지 DB는 미정이다.
-  const draftKey = key || weekId;
-  const submittingReason = isSubmitting ? '제출하는 중입니다' : null;
-  // 제출은 팀원 전체 줄을 보내므로, 옛 값으로 다른 사람의 수정을 덮어쓰지 않게 막는다.
-  const submitBlockedReason = loadFailure
-    ? '최신 출결을 불러온 뒤 제출할 수 있습니다'
-    : submittingReason;
-  const rec: SessionRecord = attendance?.[key]
-    ? attendance[key]
-    : {
-        statuses: {},
-        photo: null,
-        photoUrl: null,
-        submitted: false,
-        submittedAt: null,
-      };
-
-  const isSubmitted = Boolean(rec?.submitted);
-  // 열려있는 주차에서는 미제출 상태이거나, 사용자가 [수정] 버튼을 눌렀을 때만 수정 가능
-  // 볼 수 있는 주차가 없으면(시작 주차가 그 기간 뒤) 기본 주차가 막힌 주차일 수 있어 입력을 잠근다.
-  const canEdit =
-    isInputWeek && !isBlockedWeek(weekNum) && (!isSubmitted || isEditing) && !isSubmitting;
-  // 활동 사진은 출결과 같은 규칙이다: 제출 전이거나, 제출 후에는 수정 모드(연필 버튼)에서만 바꾼다.
-  const canEditPhoto = canEdit && !isFutureWeek;
-
-  // 팀이나 주차 변경 시 수정 모드 자동 해제
-  useEffect(() => {
-    setIsEditing(false);
-  }, [selectedTeam, weekNum]);
-
-  const members = membersMap[selectedTeam] ?? [];
-
-  const memberResize = useColumnResize({
-    columnIds: MEMBER_COLUMN_IDS,
-    storageKey: 'boaz_table_columns:attendance-input-members',
-  });
-  /** 끌기 전 열 너비. 끈 뒤에는 useColumnResize의 너비를 쓴다. */
-  const memberColWidth = (id: MemberColumnId) =>
-    memberResize.widthOf(id) ?? DEFAULT_MEMBER_COL_WIDTHS[id];
-
-  const currentStudy = advTeams.find((s) => s.id === selectedTeam);
-  const selectedTeamName = currentStudy?.teamName ?? '';
-
-  const photo: PhotoDraft = photoDrafts[draftKey] ?? {
-    url: rec.photoUrl ?? null,
-    name: rec.photoName || rec.photo || null,
-    size: rec.photoSize ?? null,
-  };
-
-  function getStatus(memberId: string): AttendanceStatus {
-    // DB에 없는 값은 미정으로 보인다.
-    const fallbackStatus: AttendanceStatus = 'unmarked';
-    const rawStatus =
-      extStatuses[draftKey]?.[memberId] ?? rec?.statuses?.[memberId] ?? fallbackStatus;
-    // 출석/결석/미정만 사용한다. 그 외 상태는 결석으로 본다.
-    if (rawStatus !== 'present' && rawStatus !== 'absent' && rawStatus !== 'unmarked') {
-      return 'absent';
-    }
-    // 세션이 열린 주차는 고르지 않은 값(DB의 미정 포함)을 출석에서 시작하고, 결석인 사람만 바꿔 제출한다.
-    if (isOpenWeek && rawStatus === 'unmarked') {
-      return 'present';
-    }
-    return rawStatus;
   }
 
-  function setStatus(memberId: string, val: AttendanceStatus) {
-    // 세션 오픈 전에는 버튼만 보이고 선택할 수 없다.
-    if (!canEdit || isFutureWeek) {
-      return;
-    }
-    setExtStatuses((prev) => ({
-      ...prev,
-      [draftKey]: { ...(prev[draftKey] ?? {}), [memberId]: val },
-    }));
-  }
-
-  async function handlePhotoSelect(file: File) {
-    if (!canEditPhoto) {
-      return;
-    }
-    let url: string;
-    try {
-      ({ url } = await uploadFile(file));
-    } catch {
-      window.alert('사진을 읽지 못했습니다. 다시 선택해 주세요.');
-      return;
-    }
-    const sizeStr =
-      file.size > 1024 * 1024
-        ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
-        : `${Math.round(file.size / 1024)} KB`;
-
-    setPhotoDrafts((prev) => ({ ...prev, [draftKey]: { url, name: file.name, size: sizeStr } }));
-  }
-
-  function handleRemovePhoto() {
-    if (!canEditPhoto) {
-      return;
-    }
-    setPhotoDrafts((prev) => ({ ...prev, [draftKey]: { url: null, name: null, size: null } }));
-  }
-
-  /** 고른 팀·주차의 출결·사진 초안을 버린다. 제출된 값이 보인다. */
-  function clearDraft() {
-    setExtStatuses((prev) => {
-      const next = { ...prev };
-      delete next[draftKey];
-      return next;
-    });
-    setPhotoDrafts((prev) => {
-      const next = { ...prev };
-      delete next[draftKey];
-      return next;
-    });
-  }
-
-  function handleCancelEdit() {
-    clearDraft();
-    setIsEditing(false);
-  }
-
-  async function submit() {
-    // 아직 오지 않은 주차는 세션이 열린 뒤에 제출한다.
-    if (!key || !canEdit || isFutureWeek || loadFailure) {
-      return;
-    }
-
-    if (!photo.url) {
-      const confirmNoPhoto = window.confirm(
-        '출석 인증 사진이 없습니다. 운영지원팀이 출석을 확인하려면 사진이 필요합니다.\n사진 없이 제출할까요?',
-      );
-      if (!confirmNoPhoto) {
-        return;
-      }
-    }
-
-    const currentStatuses: Record<string, AttendanceStatus> = {};
-    members.forEach((m) => {
-      currentStatuses[m.id] = getStatus(m.id);
-    });
-
-    const nextRecord: SessionRecord = {
-      statuses: currentStatuses,
-      submitted: true,
-      photo: photo.name || `스터디_${selectedTeamName}_${weekNum}주차.jpg`,
-      photoUrl: photo.url,
-      photoName: photo.name || `스터디_${selectedTeamName}_${weekNum}주차.jpg`,
-      photoSize: photo.size || '2.1 MB',
-      pdfUrl: null,
-      pdfName: null,
-      pdfSize: null,
-      submittedAt: toLocalDateTimeValue(new Date()),
-    };
-    setIsSubmitting(true);
-    try {
-      await onSubmitWeek(selectedTeam, weekNum, nextRecord);
-      setAttendance((prev) => ({ ...prev, [key]: nextRecord }));
-      clearDraft();
-      setIsEditing(false);
-    } catch (error) {
-      // 입력한 값은 그대로 둔다(R10-4).
-      alertApiError(error);
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  // 끌기 전에는 기본 너비 합을 최소 폭으로 두고(출결 열이 남는 폭을 채움), 끈 뒤에는 열 너비 합으로 고정한다.
-  const memberTableStyle = memberResize.tableStyle ?? {
-    minWidth: MEMBER_COLUMN_IDS.reduce((sum, id) => sum + DEFAULT_MEMBER_COL_WIDTHS[id], 0),
-  };
-
+  const { teams, canWrite } = entryState.data;
+  const leaderWeek = weekState.data;
+  // 읽어 둔 값이 있는데 다시 읽기에 실패했으면 화면의 값이 옛 값일 수 있다.
+  const reloadFailure = leaderWeek && !weekState.isLoading ? toLoadFailure(weekState.error) : null;
   // 확장하면 제목 줄을 숨기고 주차 줄은 패널 안에 둔다(출결 관리와 같음). 팀이 없으면 축소 버튼도 없어 분할로 둔다.
-  const isExpanded = isFullScreen && advTeams.length > 0;
+  const isExpanded = isFullScreen && team !== null;
   const weekBar = (
     <NumberTabBar
       unit="주차"
-      resetKey={termPeriod}
-      activeId={weekNum}
-      onSelect={handleSelectWeek}
-      items={visibleWeeks.map((w) => {
-        const isBlocked = isBlockedWeek(w.weekNum);
-        const isFuture = w.status === 'UPCOMING';
-        return {
-          id: w.weekNum,
-          label: w.label,
-          isBlocked,
-          isFuture,
-          title: isBlocked
-            ? `${w.weekNum}주차는 ADV 출결 관리 탭에서 입력합니다`
-            : isFuture
-              ? `${w.weekNum}주차 (진행 예정)`
-              : `${w.weekNum}주차`,
-        };
-      })}
+      resetKey={period}
+      activeId={week?.weekId ?? 0}
+      onSelect={selectWeek}
+      items={visibleWeeks.map((item) => ({
+        id: item.weekId,
+        label: item.label,
+        isBlocked: item.isBlocked,
+        isVoid: item.isVoid,
+        isFuture: item.status === 'UPCOMING',
+        title: item.isBlocked
+          ? `${item.label}는 ADV 출결 관리 탭에서 입력합니다`
+          : item.status === 'UPCOMING'
+            ? `${item.label} (진행 예정)`
+            : item.label,
+      }))}
     />
   );
 
   return (
     <div className="flex flex-col flex-1 h-full min-h-0 space-y-3 w-full">
-      {loadFailure && (
+      {reloadFailure && (
         <InlineLoadFailure
-          failure={loadFailure}
-          title="제출은 완료됐지만 최신 출결을 불러오지 못했습니다."
-          onRetry={onReload}
+          failure={reloadFailure}
+          title={
+            data.isReloadAfterSubmit
+              ? '제출은 완료됐지만 최신 출결을 불러오지 못했습니다.'
+              : '최신 출결을 불러오지 못했습니다.'
+          }
+          onRetry={weekState.reload}
         />
       )}
       {!isExpanded && (
-        <InputPageHeader
-          title={pageTitle || 'ADV Term 출결 입력'}
-          period={termPeriod}
-          onPeriodChange={handlePeriodChange}
-        />
+        <InputPageHeader title={title} period={period} onPeriodChange={selectPeriod} />
       )}
 
       {!isExpanded && weekBar}
 
       <InputSplitLayout
         isFullScreen={isExpanded}
-        isPanelBoxed={advTeams.length > 0}
+        isPanelBoxed={team !== null}
         list={
           <>
             {isHost && <HostListHeader />}
 
-            {advTeams.length === 0 ? (
+            {teams.length === 0 ? (
               <EmptyState variant="group" title="등록된 팀이 없습니다." />
             ) : (
               <div className="space-y-4">
-                {trackTeamGroups.map(({ track, items: trackTeams }) => {
-                  if (trackTeams.length === 0) return null;
-
-                  return (
+                {groupByTrack(teams).map(({ track, items }) =>
+                  items.length === 0 ? null : (
                     <div key={track} className="space-y-2">
                       <div className="px-1 pt-1">
                         <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                          {getTrackLabel(track, trackTeams[0].cohort)}
+                          {getTrackLabel(track, advTerm)}
                         </span>
                       </div>
 
                       <div className="space-y-2">
-                        {trackTeams.map((team) => (
+                        {items.map((item) => (
                           <TeamCard
-                            key={team.id || team.teamName}
+                            key={item.id}
                             isCompact
-                            title={studyDisplayName(team)}
-                            subtitle={team.leaderName ? `팀장: ${team.leaderName}` : undefined}
-                            isSelected={selectedTeam === team.id}
-                            onSelect={() => setSelectedTeam(team.id)}
+                            title={item.name}
+                            subtitle={item.leaderName ? `팀장: ${item.leaderName}` : undefined}
+                            isSelected={item.id === team?.id}
+                            onSelect={() => selectTeam(item.id)}
                           />
                         ))}
                       </div>
                     </div>
-                  );
-                })}
+                  ),
+                )}
               </div>
             )}
           </>
         }
       >
-        {advTeams.length === 0 ? (
+        {team === null ? (
           <EmptyState
             variant="first"
             title="등록된 팀이 없습니다."
@@ -517,176 +231,261 @@ export function InputPage({
           />
         ) : (
           <>
+            {/* 머리와 주차 줄은 주차가 바뀌어도 그대로 둔다. 다시 그리면 주차 버튼의 포커스와 스크롤이 사라진다. */}
             <PanelHeader
-              title={currentStudy ? studyDisplayName(currentStudy) : selectedTeamName}
+              title={team.name}
               isHost={isHost}
               isFullScreen={isExpanded}
               onToggleFullScreen={() => setIsFullScreen(!isFullScreen)}
             >
-              {isPastWeek && !isSubmitted ? (
-                <SubmissionLabel label="미제출" />
-              ) : isSubmitted ? (
-                isEditing && !isSubmitting ? (
-                  <CancelEditButton onClick={handleCancelEdit} />
-                ) : (
-                  <SubmissionLabel
-                    label="제출 완료"
-                    time={rec?.submittedAt ? formatSubmittedAt(rec.submittedAt) : null}
-                  />
-                )
-              ) : (
-                // 아직 열리지 않은 주차는 쓸 수 없고, 마우스를 올리면 금지 표시와 이유가 뜬다.
-                <SubmitIconButton
-                  blockedReason={
-                    isFutureWeek ? '세션이 열린 뒤에 제출할 수 있습니다' : submitBlockedReason
-                  }
-                  onClick={() => void submit()}
-                />
-              )}
+              <div ref={setHeaderSlot} className="contents" />
             </PanelHeader>
             {isExpanded && weekBar}
-
-            {/* contents: 패널의 줄 간격(space-y)이 사진 칸 아래에 붙지 않게 해 표 위치를 전과 같게 둔다. */}
-            <div className="contents">
-              <PhotoSlot
-                url={photo.url}
-                alt={`${selectedTeamName} ${termPeriod} ${weekNum}주차 인증 사진`}
-                isEditMode={canEdit}
-                canChange={canEditPhoto}
-                emptyMessage={
-                  isFutureWeek
-                    ? '세션 오픈 후 사진을 등록할 수 있습니다'
-                    : isPastWeek
-                      ? '등록된 사진이 없습니다 (마감)'
-                      : isSubmitted && !isEditing
-                        ? '등록된 사진이 없습니다'
-                        : '사진을 등록해 주세요'
-                }
-                onSelect={(file) => void handlePhotoSelect(file)}
-                onRemove={handleRemovePhoto}
-                onZoom={() => setLightboxOpen(true)}
-              />
-            </div>
-
-            {members.length === 0 ? (
-              <EmptyState
-                variant="first"
-                title="등록된 팀원이 없습니다."
-                description="팀 개설 시 등록된 팀원 명단이 표시됩니다."
+            {week === null ? (
+              <EmptyState variant="first" title="등록된 주차가 없습니다." />
+            ) : leaderWeek && !weekState.isLoading ? (
+              <AdvWeekPanel
+                // 팀·주차·제출 판이 바뀌면 입력 초안을 새로 시작한다.
+                key={`${leaderWeek.group.group_id}:${leaderWeek.week.week_id}:${leaderWeek.submission.version}`}
+                leaderWeek={leaderWeek}
+                canWrite={canWrite}
+                isStale={reloadFailure !== null}
+                headerSlot={headerSlot}
+                onSubmit={data.submit}
+                onConflict={data.reloadAfterConflict}
               />
             ) : (
-              <div className="w-full rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
-                <ScrollTableBox className="select-none relative">
-                  <table
-                    className="w-full text-sm table-fixed border-collapse"
-                    style={memberTableStyle}
-                  >
-                    <thead className="bg-slate-100 select-none">
-                      <tr className={HEAD_ROW}>
-                        <MemberTh
-                          id="index"
-                          label="#"
-                          resize={memberResize}
-                          width={memberColWidth('index')}
-                        />
-                        <MemberTh
-                          id="name"
-                          label="이름"
-                          resize={memberResize}
-                          width={memberColWidth('name')}
-                        />
-                        <MemberTh
-                          id="year"
-                          label="기수"
-                          resize={memberResize}
-                          width={memberColWidth('year')}
-                        />
-                        <MemberTh
-                          id="track"
-                          label="부문"
-                          resize={memberResize}
-                          width={memberColWidth('track')}
-                        />
-                        {/* 끌기 전에는 출결이 남는 폭을 채운다(너비를 정하지 않음). */}
-                        <MemberTh
-                          id="status"
-                          label="출결"
-                          isWide
-                          resize={memberResize}
-                          width={memberResize.widthOf('status')}
-                          minWidth={DEFAULT_MEMBER_COL_WIDTHS.status}
-                        >
-                          {/* 연필로 수정을 시작하고, 수정 중에는 같은 자리의 체크로 저장한다. */}
-                          {(isEditing || (isSubmitted && isInputWeek)) && (
-                            <EditToggleButton
-                              isInHeadCell
-                              isEditing={isEditing}
-                              doneLabel="저장"
-                              blockedReason={isEditing ? submitBlockedReason : submittingReason}
-                              onClick={() => (isEditing ? void submit() : setIsEditing(true))}
-                            />
-                          )}
-                          {/* 마감된 주차: 수정할 수 없으므로 연필을 흐리게 두고, 마우스를 올리면 금지 표시와 이유가 뜬다. */}
-                          {isPastWeek && (
-                            <EditToggleButton
-                              isInHeadCell
-                              isEditing={false}
-                              doneLabel="저장"
-                              blockedReason={CLOSED_WEEK_REASON}
-                            />
-                          )}
-                        </MemberTh>
-                      </tr>
-                    </thead>
-                    {members.map((m, index) => {
-                      const s = getStatus(m.id);
-                      return (
-                        <tbody
-                          key={m.id}
-                          className="border-b border-slate-200 last:border-b-0 font-mono [&>tr+tr]:border-t [&>tr+tr]:border-slate-200"
-                        >
-                          <tr className={ROW_CLASS}>
-                            <td className={BODY_CELL}>{index + 1}</td>
-                            <td className={NAME_CELL}>
-                              <FadeOverflowText text={m.name} />
-                            </td>
-                            <td className={`${BODY_CELL} whitespace-nowrap`}>
-                              {m.year ? `${m.year}기` : '—'}
-                            </td>
-                            <td className={`${BODY_CELL} font-sans whitespace-nowrap`}>
-                              {trackLabelOf(m.track, Number(m.year)) ?? '-'}
-                            </td>
-                            <td className="relative px-2 py-1.5 text-center">
-                              {canEdit ? (
-                                <StatusButtons
-                                  value={s}
-                                  options={STATUS_OPTIONS}
-                                  disabled={isFutureWeek}
-                                  onSelect={(value) => setStatus(m.id, value)}
-                                />
-                              ) : (
-                                <StatusText status={s} />
-                              )}
-                            </td>
-                          </tr>
-                        </tbody>
-                      );
-                    })}
-                  </table>
-                </ScrollTableBox>
-              </div>
+              <PageLoadingBody
+                failure={weekState.isLoading ? null : toLoadFailure(weekState.error)}
+                onRetry={weekState.reload}
+                loadingMessage="출결 정보를 불러오는 중입니다."
+                errorMessage="출결 정보를 불러오지 못했습니다."
+              />
             )}
           </>
         )}
       </InputSplitLayout>
+    </div>
+  );
+}
 
-      {lightboxOpen && photo.url && (
+interface AdvWeekPanelProps {
+  leaderWeek: AdvLeaderWeek;
+  canWrite: boolean;
+  /** 최신 값을 읽지 못했는지. 옛 값으로 제출하지 않게 막는다. */
+  isStale: boolean;
+  /** 패널 머리의 제출 상태·버튼 자리(createPortal). */
+  headerSlot: HTMLElement | null;
+  onSubmit: AdvInputState['submit'];
+  /** 그사이 제출 상태가 바뀌어 실패했을 때 최신 내용을 다시 읽는다. */
+  onConflict: () => void;
+}
+
+/** 오른쪽 패널의 머리 아래 내용과 머리의 제출 상태: 활동 사진, 출결 표. */
+function AdvWeekPanel({
+  leaderWeek,
+  canWrite,
+  isStale,
+  headerSlot,
+  onSubmit,
+  onConflict,
+}: AdvWeekPanelProps) {
+  const { group, members, submission, evidences } = leaderWeek;
+  const isWritable = canWrite && leaderWeek.can_submit;
+  // 읽기만 하는 계정에는 내지 않은 출결을 출석으로 채워 보이지 않는다.
+  const savedStatuses = initialAdvStatuses({ ...leaderWeek, can_submit: isWritable });
+  const [statusDraft, setStatusDraft] = useState(savedStatuses);
+  const [photoDraft, setPhotoDraft] = useFileDraft();
+  const [isEditing, setIsEditing] = useState(false);
+  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  const { isSubmitting, send } = useSubmitRequest(CONFLICT_CODES, onConflict);
+
+  // 처음 제출하기 전에는 바로 입력하고, 제출한 뒤에는 수정 모드(연필 버튼)에서만 고친다.
+  const canEdit = isWritable && (submission.status === null || isEditing);
+  const blockedText = blockedTextOf(leaderWeek.blocked_reason);
+  const isTarget = (member: (typeof members)[number]) =>
+    isAdvEntryTarget(member, leaderWeek.week.end_date);
+  const targets = members.filter(isTarget);
+  const options = ADV_ENTRY_STATUSES.filter((status) =>
+    leaderWeek.allowed_statuses.includes(status),
+  ).map((value) => ({ value, ...ADV_STATUS[value] }));
+
+  const isDirty =
+    photoDraft !== null ||
+    targets.some(({ enrollment_id: id }) => statusDraft[id] !== savedStatuses[id]);
+  useDraftLeaveGuard(isDirty, '제출하지 않은 ADV 출결을 버리고 이동할까요?');
+
+  const photoUrl = photoDraft?.url ?? evidences.photo?.url ?? null;
+  // 제출할 수 없는 이유. 없으면(null) 제출할 수 있다. 재제출 때는 이미 낸 사진을 그대로 쓴다.
+  const submitBlock = !isWritable
+    ? (blockedText ?? '제출할 수 없는 주차입니다.')
+    : isSubmitting
+      ? '제출 중입니다.'
+      : isStale
+        ? '최신 출결을 불러온 뒤 제출할 수 있습니다'
+        : targets.length === 0
+          ? '제출할 팀원이 없습니다.'
+          : !targets.every((member) => statusDraft[member.enrollment_id])
+            ? '모든 팀원의 출결을 골라 주세요.'
+            : !photoDraft && !evidences.photo
+              ? '활동 사진을 등록해 주세요.'
+              : null;
+
+  async function submit(): Promise<void> {
+    if (submitBlock !== null) return;
+    await send(() =>
+      onSubmit(
+        {
+          version: submission.version,
+          // submitBlock이 모든 팀원을 골랐는지 확인했으므로 빠지는 줄은 없다.
+          items: targets.flatMap(({ enrollment_id }) => {
+            const status = statusDraft[enrollment_id];
+            return status ? [{ enrollment_id, status }] : [];
+          }),
+        },
+        photoDraft?.file ?? null,
+      ),
+    );
+  }
+
+  function cancelEdit() {
+    setPhotoDraft(null);
+    setStatusDraft(savedStatuses);
+    setIsEditing(false);
+  }
+
+  const resize = useColumnResize({
+    columnIds: MEMBER_COLUMN_IDS,
+    storageKey: 'boaz_table_columns:attendance-input-members',
+  });
+  /** 끌기 전 열 너비. 끈 뒤에는 useColumnResize의 너비를 쓴다. */
+  const colWidth = (id: MemberColumnId) => resize.widthOf(id) ?? DEFAULT_MEMBER_COL_WIDTHS[id];
+  // 끌기 전에는 기본 너비 합을 최소 폭으로 두고(출결 열이 남는 폭을 채움), 끈 뒤에는 열 너비 합으로 고정한다.
+  const tableStyle = resize.tableStyle ?? {
+    minWidth: MEMBER_COLUMN_IDS.reduce((sum, id) => sum + DEFAULT_MEMBER_COL_WIDTHS[id], 0),
+  };
+  const weekLabel = `${leaderWeek.week.week_no}주차`;
+
+  return (
+    <>
+      <SubmissionHeader
+        slot={headerSlot}
+        status={submission.status}
+        time={submission.submitted_at && formatSubmittedAt(submission.submitted_at)}
+        isLate={submission.is_late === true}
+        isEditing={isEditing}
+        canWrite={canWrite}
+        submitBlock={submitBlock}
+        onCancelEdit={cancelEdit}
+        onSubmit={() => void submit()}
+      />
+
+      {/* contents: 패널의 줄 간격(space-y)이 사진 칸 아래에 붙지 않게 한다. */}
+      <div className="contents">
+        <SubmissionPhoto
+          draft={photoDraft}
+          savedUrl={evidences.photo?.url ?? null}
+          alt={`${group.name} ${weekLabel} 인증 사진`}
+          canChange={canEdit && !isSubmitting}
+          canEdit={canEdit}
+          status={submission.status}
+          blockedText={blockedText}
+          onChange={setPhotoDraft}
+          onZoom={() => setIsLightboxOpen(true)}
+        />
+      </div>
+
+      {members.length === 0 ? (
+        <EmptyState
+          variant="first"
+          title="등록된 팀원이 없습니다."
+          description="팀 개설 시 등록된 팀원 명단이 표시됩니다."
+        />
+      ) : (
+        <div className="w-full rounded-md border border-slate-200 bg-white overflow-hidden shadow-2xs">
+          <ScrollTableBox className="select-none relative">
+            <table className="w-full text-sm table-fixed border-collapse" style={tableStyle}>
+              <thead className="bg-slate-100 select-none">
+                <tr className={HEAD_ROW}>
+                  <MemberTh id="index" label="#" resize={resize} width={colWidth('index')} />
+                  <MemberTh id="name" label="이름" resize={resize} width={colWidth('name')} />
+                  <MemberTh id="year" label="기수" resize={resize} width={colWidth('year')} />
+                  <MemberTh id="track" label="부문" resize={resize} width={colWidth('track')} />
+                  {/* 끌기 전에는 출결이 남는 폭을 채운다(너비를 정하지 않음). */}
+                  <MemberTh
+                    id="status"
+                    label="출결"
+                    isWide
+                    resize={resize}
+                    width={resize.widthOf('status')}
+                    minWidth={DEFAULT_MEMBER_COL_WIDTHS.status}
+                  >
+                    <SubmissionEditToggle
+                      status={submission.status}
+                      isEditing={isEditing}
+                      canWrite={canWrite}
+                      isWritable={isWritable}
+                      submitBlock={submitBlock}
+                      lockedReason={blockedText ?? '수정할 수 없는 주차입니다.'}
+                      onEdit={() => setIsEditing(true)}
+                      onSubmit={() => void submit()}
+                    />
+                  </MemberTh>
+                </tr>
+              </thead>
+              {members.map((member, index) => {
+                const status = statusDraft[member.enrollment_id];
+                const isActive = isTarget(member);
+                return (
+                  <tbody
+                    key={member.enrollment_id}
+                    className="border-b border-slate-200 last:border-b-0 font-mono [&>tr+tr]:border-t [&>tr+tr]:border-slate-200"
+                  >
+                    <tr className={isActive ? ROW_CLASS : INACTIVE_ROW_CLASS}>
+                      <td className={BODY_CELL}>{index + 1}</td>
+                      <td className={NAME_CELL}>
+                        <FadeOverflowText text={displayNameOf(member.name, member.name_suffix)} />
+                      </td>
+                      <td className={`${BODY_CELL} whitespace-nowrap`}>{member.term}기</td>
+                      <td className={`${BODY_CELL} font-sans whitespace-nowrap`}>
+                        {trackLabelOf(group.track, member.term)}
+                      </td>
+                      <td className="relative px-2 py-1.5 text-center">
+                        {canEdit && isActive ? (
+                          <StatusButtons
+                            value={status}
+                            options={options}
+                            disabled={isSubmitting}
+                            onSelect={(next) =>
+                              setStatusDraft((current) => ({
+                                ...current,
+                                [member.enrollment_id]: next,
+                              }))
+                            }
+                          />
+                        ) : (
+                          <StatusText
+                            status={status ? ADV_STATUS[status].tone : 'unmarked'}
+                            label={status && ADV_STATUS[status].label}
+                          />
+                        )}
+                      </td>
+                    </tr>
+                  </tbody>
+                );
+              })}
+            </table>
+          </ScrollTableBox>
+        </div>
+      )}
+
+      {isLightboxOpen && photoUrl && (
         <PhotoLightbox
-          url={photo.url}
-          caption={`${selectedTeamName} · ${weekNum}주차 출석 인증 사진 (${photo.name})`}
-          onClose={() => setLightboxOpen(false)}
+          url={photoUrl}
+          caption={`${group.name} ${weekLabel} 출석 인증 사진`}
+          onClose={() => setIsLightboxOpen(false)}
         />
       )}
-    </div>
+    </>
   );
 }

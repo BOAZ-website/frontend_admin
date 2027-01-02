@@ -61,6 +61,7 @@ import {
 } from '../seasonQueries';
 import { semesterRecordCounts, voidImpactOf } from '../semesterOps';
 import { type Body, readBody } from '../validate';
+import { hasPermission, requireAny } from './adminAccountRoutes';
 import { freezeSeasonScores } from './seasonScoreRoutes';
 
 const BASE = '/api/v1/admin/attendance';
@@ -83,6 +84,38 @@ const ACTIVITY_OF_START: Record<StartKey, SemesterActivity> = {
   vacation_study_start_on: 'STUDY_VACATION',
   semester_study_start_on: 'STUDY_TERM',
 };
+
+/** 반기 조회 권한. 하나라도 있으면 group_id 없이 주차를 읽는다. */
+const SEASON_READ = [
+  'SEASON_CONFIG_WRITE',
+  'ATTENDANCE_BASE_READ',
+  'ATTENDANCE_ADV_READ',
+  'ATTENDANCE_STUDY_READ',
+  'ATTENDANCE_EVENT_READ',
+  'ATTENDANCE_SCORE_READ',
+];
+
+function checkCurrentLeader(db: Database, groupId: number | null, memberId: number): void {
+  const isLeader =
+    groupId !== null &&
+    queryAll(
+      db,
+      `SELECT 1 FROM admin_group_leader l JOIN member_enrollment e ON e.id = l.enrollment_id
+        WHERE l.current_group_id = ? AND e.member_id = ? AND e.deleted_at IS NULL`,
+      [groupId, memberId],
+    ).length > 0;
+  if (!isLeader) throw new ApiError(403, 'ACCESS_DENIED', '담당 그룹만 확인할 수 있습니다.');
+}
+
+function checkGroupOfSeason(db: Database, groupId: number, seasonId: number): void {
+  const [group] = queryAll<{ activity_season_id: number }>(
+    db,
+    'SELECT activity_season_id FROM activity_group WHERE id = ? AND deleted_at IS NULL',
+    [groupId],
+  );
+  if (!group) throw new ApiError(404, 'GROUP_NOT_FOUND', '그룹을 찾을 수 없습니다.');
+  if (group.activity_season_id !== seasonId) throw invalid('이 반기의 그룹이 아닙니다.');
+}
 
 const ok = <T>(data: T) => ({ status: 200, data });
 const created = <T>(data: T) => ({ status: 201, data });
@@ -1120,10 +1153,21 @@ export const seasonRoutes: MockRoute[] = [
   {
     method: 'GET',
     pattern: `${BASE}/seasons/:seasonId/weeks`,
-    // shortcut: group_id를 받아도 activity_week_no를 계산하지 않는다(반기 관리 화면은 그룹 없이 부른다).
-    summary: 'ATT-08 반기 주차 목록',
-    handler: ({ db, params }) =>
-      ok(seasonWeeksOf(db, seasonRowOrThrow(db, idParam(params.seasonId, 'seasonId')))),
+    // shortcut: group_id를 받아도 activity_week_no를 그 그룹 기준으로 계산하지 않는다(화면에서 쓰지 않는다).
+    summary: 'ATT-08 반기 주차 목록. 반기 조회 권한 없는 팀장은 담당 그룹의 group_id 필수',
+    handler: ({ db, params, query }) => {
+      const actor = requireAny(db, ...SEASON_READ, 'ATTENDANCE_ADV_ENTRY_OWN_GROUP_READ');
+      const seasonId = idParam(params.seasonId, 'seasonId');
+      const raw = query.get('group_id');
+      const groupId = raw === null ? null : idParam(raw, 'group_id');
+      // 다른 그룹이 있는지 알려 주지 않도록 반기·그룹 검사보다 먼저 본다.
+      if (!SEASON_READ.some((key) => hasPermission(db, actor, key))) {
+        checkCurrentLeader(db, groupId, actor.member_id);
+      }
+      const season = seasonRowOrThrow(db, seasonId);
+      if (groupId !== null) checkGroupOfSeason(db, groupId, seasonId);
+      return ok(seasonWeeksOf(db, season));
+    },
   },
   {
     method: 'PATCH',
