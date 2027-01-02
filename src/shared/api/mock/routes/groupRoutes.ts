@@ -464,6 +464,12 @@ function createAdvTeamGroup(db: Database, seasonId: number, input: Body): number
     [seasonId, name, track],
   );
   const id = lastInsertId(db);
+  // shortcut: 옛 ADV 출결 관리 화면은 이 표에 주차가 있는 칸만 바꾼 값을 바로 보여 줌, 화면을 옮기면 삭제
+  execute(
+    db,
+    'INSERT INTO adv_attendance_sessions (team_id, week_id) SELECT ?, id FROM weeks ORDER BY week_num',
+    [id],
+  );
   enrollmentIds.forEach((enrollmentId) => addMembership(db, id, enrollmentId));
   assignLeader(db, id, leaderEnrollmentId);
   return id;

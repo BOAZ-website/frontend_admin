@@ -1,25 +1,38 @@
 import type { Database } from 'sql.js';
 
 import type { SessionDto } from '@/entities/attendance/model/dto';
+import type { PeriodTypeValue } from '@/entities/cohort/model/seasonDto';
 import { queryAll } from '@/shared/db/createDatabase';
+import { todayKst } from '@/shared/lib/clock';
 
-import { advScheduleOf, loadAdvTeamWeeks } from './advAttendance';
+import { advScheduleOf, isAdvWeekMissing, loadAdvTeamWeeks } from './advAttendance';
 import { STATUS_OF } from './baseRecords';
-import { semesterWeeks, type TeamDto } from './queries';
+import type { TeamDto } from './queries';
 import { seasonRowOrThrow } from './seasonQueries';
 
 /** 점수(ATT-72)와 출결 종합(ATT-79)이 읽는 ADV 팀의 한 주차. */
-type AdvSession = Pick<SessionDto, 'weekNum' | 'period' | 'weekStatus' | 'submitted' | 'records'>;
+interface AdvSession {
+  /** 공통 주차 번호. 칸 위치는 이 번호로 찾는다. */
+  weekNo: number;
+  /** 휴강을 뺀 ADV 활동 주차 번호. 휴강 주차는 null이다. */
+  activityNo: number | null;
+  periodType: PeriodTypeValue;
+  startDate: string;
+  endDate: string;
+  /** 미제출 주차인지. 기록이 없는 출결 대상만 미제출로 센다. */
+  isMissing: boolean;
+  records: SessionDto['records'];
+}
 
-/**
- * ADV 팀의 주차별 확정 기록. weekNum은 휴강을 뺀 ADV 활동 주차 번호이고, 기록이 없는 주차도 비어 있는 채로 준다.
- * 주차 표(1~16주차)를 넘는 주차는 기록이나 제출이 있을 때만 준다. 팀장이 낸 주차(승인 대기 포함)는 submitted다.
- */
-export function loadAdvSessions(db: Database, team: TeamDto): AdvSession[] {
+/** ADV 팀의 주차별 확정 기록. ADV 1주차부터 반기 끝까지, 기록이 없는 주차도 비어 있는 채로 준다. */
+export function loadAdvSessions(
+  db: Database,
+  team: TeamDto,
+  today: string = todayKst(),
+): AdvSession[] {
   const groupId = Number(team.id);
-  const { weeks, activityNoOf } = advScheduleOf(db, seasonRowOrThrow(db, team.seasonId));
+  const schedule = advScheduleOf(db, seasonRowOrThrow(db, team.seasonId));
   const teamWeekOf = loadAdvTeamWeeks(db, team.seasonId);
-  const tableWeeks = new Map(semesterWeeks(db, team.seasonId).map((week) => [week.weekNum, week]));
   const memberIdOf = new Map(
     queryAll<{ enrollment_id: number; id: string }>(
       db,
@@ -27,27 +40,23 @@ export function loadAdvSessions(db: Database, team: TeamDto): AdvSession[] {
       [groupId],
     ).map((row) => [row.enrollment_id, row.id]),
   );
-  return weeks.flatMap((week): AdvSession[] => {
-    const weekNum = activityNoOf(week);
-    if (weekNum === null) return [];
-    const { records, submission } = teamWeekOf(groupId, week.id);
-    const tableWeek = tableWeeks.get(weekNum);
-    if (!tableWeek && records.size === 0 && !submission) return [];
-    const status = tableWeek?.status ?? 'UPCOMING';
-    return [
-      {
-        weekNum,
-        period: tableWeek?.period ?? (week.period_type === 'VACATION' ? '방학' : '학기'),
-        // 기록이 있으면 이미 진행한 주차다. 주차 표의 상태는 날짜가 지나도 바뀌지 않는다.
-        weekStatus: status === 'UPCOMING' && records.size > 0 ? 'OPEN' : status,
-        submitted: submission !== undefined,
+  return schedule.weeks
+    .filter((week) => week.week_no >= schedule.firstWeekNo)
+    .map((week) => {
+      const { records, submission } = teamWeekOf(groupId, week.id);
+      return {
+        weekNo: week.week_no,
+        activityNo: schedule.activityNoOf(week),
+        periodType: week.period_type,
+        startDate: week.start_date,
+        endDate: week.end_date,
+        isMissing: isAdvWeekMissing(schedule, week, submission, team.createdAt, today),
         records: [...records].flatMap(([enrollmentId, record]) => {
           const memberId = memberIdOf.get(enrollmentId);
           return memberId === undefined
             ? []
             : [{ memberId, subType: '' as const, status: STATUS_OF[record.status], memo: null }];
         }),
-      },
-    ];
-  });
+      };
+    });
 }

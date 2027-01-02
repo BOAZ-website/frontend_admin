@@ -1,9 +1,10 @@
-/** ADV 점수, 출결 현황, 반기 집계가 옛 표를 읽던 때와 같은지 본다. 기준값은 조회를 옮기기 전 코드의 응답에서 미제출 감점만 뺀 값이다. */
+/** ADV 점수, 출결 현황, 반기 집계가 기준값(advScoreBaseline.ts)과 같은지, 공통 주차로 세는지 본다. */
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 
 import initSqlJs from 'sql.js';
 
+import type { AdvDashboard } from '../src/entities/attendance/api/advAttendanceApi';
 import type { AttendanceOverview } from '../src/entities/attendance/model/attendanceOverviewDto';
 import type { AttendanceScoresResponse } from '../src/entities/attendance/model/dto';
 import type { SeasonScores } from '../src/entities/attendance/model/seasonScoreDto';
@@ -100,7 +101,7 @@ async function setup(t: TestContext) {
   return { db, router, get, snapshotOf, sessionScoreOf };
 }
 
-test('ADV 점수와 출결 현황이 옛 표를 읽던 때와 같다', async (t) => {
+test('ADV 점수와 출결 현황이 기준값과 같다', async (t) => {
   const { snapshotOf } = await setup(t);
   for (const id of [25, 26, 27] as const) assert.deepEqual(snapshotOf(id), ADV_BASELINE[id].lines);
 });
@@ -162,13 +163,107 @@ test('ADV 직접 입력은 바로 점수에 들어가고, 승인 대기 제출�
   assert.deepEqual(weeksOf(''), [1, 2, 3, 4, 21]);
   assert.deepEqual(weeksOf('학기'), [21]);
 
-  // 120번 팀의 4주차는 승인 대기라, 끝나도 미정이고 미제출로 세지 않는다.
+  // 120번 팀의 4주차는 승인 대기라, 끝나도 미제출로 세지 않고 출석률의 대상 주차에도 넣지 않는다.
   t.mock.timers.setTime(new Date('2026-08-05T12:00:00+09:00').getTime());
   const pending = get<{ data: SeasonScores }>(`${BASE}/seasons/27/scores`).data.rows.find(
     (row) => row.member_id === 34,
   );
   assert.deepEqual(
     [pending?.attendance.target_week_count, pending?.attendance.missing_submission_count],
-    [4, 0],
+    [3, 0],
   );
+});
+
+test('휴강 뒤 주차의 ADV 기록은 그 공통 주차 칸에 나오고, 그 주차의 기간 점수에 들어간다', async (t) => {
+  const { db, router, get } = await setup(t);
+  const [member] = queryAll<{ enrollment_id: number }>(
+    db,
+    `SELECT gm.enrollment_id FROM group_membership gm JOIN member_enrollment e ON e.id = gm.enrollment_id
+      WHERE gm.group_id = ? AND e.member_id = 25`,
+    [TEAM],
+  );
+  assert.ok(member);
+  const weeks = weekRowsOf(db, 27);
+  // 12주차가 휴강이라 공통 13주차는 ADV 12주차다. 공통 8주차는 학기의 첫 주차다.
+  assert.equal(weeks.find((week) => week.week_no === 12)?.is_void, 1);
+  for (const [weekNo, status] of [
+    [8, 'LATE'],
+    [13, 'EXCUSED_ABSENCE'],
+  ] as const)
+    router.dispatch(db, 'PUT', `${BASE}/adv/records`, {
+      week_id: weeks.find((week) => week.week_no === weekNo)?.id,
+      group_id: TEAM,
+      cells: [{ enrollment_id: member.enrollment_id, status, record_id: null, version: null }],
+    });
+
+  const { data: overview } = get<{ data: AttendanceOverview }>(`${BASE}/seasons/27/overview`);
+  const row = overview.rows.find((item) => item.enrollment_id === member.enrollment_id);
+  const recorded = overview.columns.flatMap((column, index) => {
+    const status = row?.cells[index]?.status;
+    return column.activity_type === 'ADV' && status ? [[column.week_no, status]] : [];
+  });
+  assert.deepEqual(recorded, [
+    [1, 'PRESENT'],
+    [2, 'PRESENT'],
+    [3, 'PRESENT'],
+    [8, 'LATE'],
+    [13, 'EXCUSED_ABSENCE'],
+  ]);
+  const [summary] = row?.summaries ?? [];
+  assert.deepEqual(
+    [summary?.present_count, summary?.late_count, summary?.absence_count, summary?.attendance_rate],
+    [3, 1, 1, 80],
+  );
+
+  const scoreOf = (unit: string) => {
+    const scored = get<{ data: SeasonScores }>(
+      `${BASE}/seasons/27/scores?unit=${unit}`,
+    ).data.rows.find((item) => item.enrollment_id === member.enrollment_id);
+    return [
+      scored?.scores.find((score) => score.kind === 'SESSION')?.subtotal,
+      scored?.attendance.target_week_count,
+    ];
+  };
+  assert.deepEqual(scoreOf('VACATION'), [0, 3]);
+  assert.deepEqual(scoreOf('SEMESTER'), [-4, 2]);
+
+  const semester = get<AttendanceScoresResponse>(
+    `/api/v1/attendance/scores?group=ADV&teamId=${TEAM}&period=${encodeURIComponent('학기')}`,
+  ).teams[0]?.members.find((item) => item.userId === 25);
+  assert.deepEqual(
+    semester?.weeks.map((week) => [week.weekNum, week.status]),
+    [
+      [8, 'late'],
+      [12, 'absent'],
+    ],
+  );
+  assert.equal(semester?.totalScore, -4);
+});
+
+test('미제출 수는 출석부(ATT-41), 점수(ATT-72), 출결 종합(ATT-79)이 같고 직접 입력 주차는 세지 않는다', async (t) => {
+  const { get } = await setup(t);
+  const missingOf = () => {
+    const { data: scores } = get<{ data: SeasonScores }>(`${BASE}/seasons/27/scores`);
+    const { data: overview } = get<{ data: AttendanceOverview }>(`${BASE}/seasons/27/overview`);
+    const { data: sheet } = get<{ data: AdvDashboard }>(`${BASE}/adv/sheet?season_id=27`);
+    const members = scores.rows.filter((row) => row.season_role === 'ADV');
+    assert.ok(members.length > 0);
+    return members.map(({ enrollment_id, attendance }) => [
+      sheet.rows
+        .filter((row) => row.enrollment_id === enrollment_id)
+        .flatMap((row) => row.cells.filter((cell) => cell.is_missing_submission)).length,
+      attendance.missing_submission_count,
+      overview.rows
+        .find((row) => row.enrollment_id === enrollment_id)
+        ?.cells.filter((cell) => cell.is_missing_submission).length,
+    ]);
+  };
+  // 3주차까지 끝난 날. 119번 팀은 2, 3주차 기록이 없지만 운영지원팀이 직접 입력하는 주차다.
+  assert.ok(missingOf().every((counts) => counts.every((count) => count === 0)));
+  // 휴강(12주차)을 지나 15주차까지 끝난 날.
+  t.mock.timers.setTime(new Date('2026-10-26T12:00:00+09:00').getTime());
+  const counts = missingOf();
+  assert.ok(counts.some(([sheet]) => sheet! > 0));
+  for (const [sheet, score, overview] of counts)
+    assert.deepEqual([score, overview], [sheet, sheet]);
 });

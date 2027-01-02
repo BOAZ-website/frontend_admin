@@ -339,12 +339,6 @@ function calculate(
   today: string = todayKst(),
 ): { rows: SeasonScoreRow[]; not_scored: SeasonNotScored[] } {
   const groups = studyScoresOf(db, season, unit, rule, final, today);
-  const period = unit === 'VACATION' ? '방학' : unit === 'SEMESTER' ? '학기' : undefined;
-  const weeks = queryAll<{ week_no: number; is_void: number; end_date: string }>(
-    db,
-    'SELECT week_no, is_void, end_date FROM season_week WHERE activity_season_id = ?',
-    [season.id],
-  );
   const allBaseSessions = loadBaseSessions(db, season.id);
   const baseSessions = allBaseSessions.filter(
     (session) => unit === 'SEASON' || session.period_type === unit,
@@ -352,7 +346,9 @@ function calculate(
   const advTeams = listTeams(db, { semesterCohort: season.id, group: 'ADV' }).map((team) => ({
     ...team,
     members: listMembers(db, team),
-    sessions: loadAdvSessions(db, team).filter((session) => !period || session.period === period),
+    sessions: loadAdvSessions(db, team, today).filter(
+      (session) => unit === 'SEASON' || session.periodType === unit,
+    ),
   }));
   const events = queryAll<{
     user_id: number;
@@ -397,24 +393,15 @@ function calculate(
         : [];
     const team = ownTeams[0];
     let missing = 0;
-    // shortcut: 백엔드와 다르게 마감 뒤 미제출을 결석으로 계산하지 않음, 백엔드가 같은 기획으로 바뀌면 이 주석을 지움
+    // 공식 기록만 센다. 기록이 없는 주차는 미제출이면 건수만 세고, 승인 대기를 포함해 모두 출석률에서 뺀다(ATT-79와 같다).
     const advStatuses = ownTeams.flatMap((own) => {
       const teamMember = own.members.find((member) => member.userId === identity.member_id);
       return own.sessions.flatMap((session) => {
-        const record = session.records.find(
-          (item) => item.memberId === teamMember?.id && item.status !== 'unmarked',
-        );
-        const week = weeks.find(({ week_no }) => week_no === session.weekNum);
-        if (week?.is_void && !record) return [];
-        if (own.track === parallel_track && isAfterParallelQuit(week?.end_date, parallel_quit_on))
+        if (own.track === parallel_track && isAfterParallelQuit(session.endDate, parallel_quit_on))
           return [];
+        const record = session.records.find((item) => item.memberId === teamMember?.id);
         if (record) return [record.status];
-        const isClosed = week ? week.end_date < today : session.weekStatus === 'CLOSED';
-        if (!isClosed) return [];
-        if (session.submitted) return [null];
-        // 팀을 만들기 전에 끝난 주차는 미제출로 세지 않는다.
-        if (week && week.end_date < own.createdAt) return [];
-        missing++;
+        if (session.isMissing) missing++;
         return [];
       });
     });

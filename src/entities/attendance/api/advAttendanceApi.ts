@@ -43,7 +43,7 @@ export interface AdvSummary {
 
 export interface AdvSheetMember extends AdvMember {
   record: AdvRecord | null;
-  /** 기록이 있으면 그 상태, 마감 뒤 미제출이면 UNEXCUSED_ABSENCE */
+  /** 기록이 있으면 그 상태, 없으면 null. 마감 뒤 미제출도 null이고 is_missing_submission으로만 알린다 */
   effective_status: AdvStatus | null;
   is_missing_submission: boolean;
 }

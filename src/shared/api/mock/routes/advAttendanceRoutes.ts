@@ -38,6 +38,7 @@ import {
   directEditBlockedReason,
   ensureAdvSession,
   isAdvTarget,
+  isAdvWeekMissing,
   isTeamRemote,
   leaderBlockedReason,
   loadAdvTeamWeeks,
@@ -78,11 +79,16 @@ const LEADER_WEEK_PATH = `${BASE}/leader/groups/:groupId/weeks/:weekId/submissio
 const invalid = (message = '입력값이 올바르지 않습니다.') =>
   new ApiError(400, 'INVALID_INPUT_VALUE', message);
 
+/** 출석부의 팀. created_on은 첫 팀장을 지정한 날(팀을 만든 날)이다. */
+type SheetTeamRow = AdvTeamRow & { created_on: string };
+
 /** 반기의 ADV 팀. 부문 → 이름 순이고 지운 팀은 뺀다. */
-const teamsOf = (db: Database, seasonId: number): AdvTeamRow[] =>
-  queryAll<AdvTeamRow>(
+const teamsOf = (db: Database, seasonId: number): SheetTeamRow[] =>
+  queryAll<SheetTeamRow>(
     db,
-    `SELECT g.id, g.activity_season_id, g.name, g.track
+    `SELECT g.id, g.activity_season_id, g.name, g.track,
+            COALESCE((SELECT substr(MIN(l.assigned_at), 1, 10) FROM admin_group_leader l
+                       WHERE l.group_id = g.id), '') AS created_on
        FROM activity_group g JOIN tracks t ON t.code = g.track
       WHERE g.activity_season_id = ? AND g.group_type = 'ADV_TEAM' AND g.deleted_at IS NULL
       ORDER BY t.sort_order, g.name`,
@@ -92,16 +98,18 @@ const teamsOf = (db: Database, seasonId: number): AdvTeamRow[] =>
 type TeamWeek = ReturnType<ReturnType<typeof loadAdvTeamWeeks>>;
 
 /** 칸 하나의 표시 상태. 팀장 입력 주차가 마감될 때까지 기록도 승인 대기 제출도 없으면 미제출(상태는 미기록)이다. */
-// shortcut: 백엔드와 다르게 마감 뒤 미제출을 결석으로 계산하지 않음, 백엔드가 같은 기획으로 바뀌면 이 주석을 지움
-function cellStateOf(schedule: AdvSchedule, week: WeekRow, member: AdvMember, teamWeek: TeamWeek) {
+function cellStateOf(
+  schedule: AdvSchedule,
+  team: SheetTeamRow,
+  week: WeekRow,
+  member: AdvMember,
+  teamWeek: TeamWeek,
+) {
   const status = teamWeek.records.get(member.enrollment_id)?.status ?? null;
   const isMissing =
     status === null &&
     isAdvTarget(member, week) &&
-    schedule.isLeaderEntry(week) &&
-    week.is_void === 0 &&
-    week.end_date < todayKst() &&
-    teamWeek.submission?.status !== 'PENDING';
+    isAdvWeekMissing(schedule, week, teamWeek.submission, team.created_on);
   return {
     status,
     effective_status: status,
@@ -117,13 +125,14 @@ function weekSheetOf(db: Database, season: SeasonRow, week: WeekRow): AdvWeekShe
   const entryWeek = advLeaderEntryWeekOf(season, weeks, firstWeeksOf(season, weeks));
   const weeksSoFar = weeks.filter((item) => item.week_no <= week.week_no);
 
-  const toTeam = (team: AdvTeamRow): AdvSheetTeam => {
+  const toTeam = (team: SheetTeamRow): AdvSheetTeam => {
     const teamWeek = teamWeekOf(team.id, week.id);
     const { records, submission } = teamWeek;
     const blocked = directEditBlockedReason(season, submission);
     const members = advMembersOf(db, team.id).map((member) => {
       const { effective_status, is_missing_submission } = cellStateOf(
         schedule,
+        team,
         week,
         member,
         teamWeek,
@@ -190,7 +199,7 @@ function dashboardOf(db: Database, season: SeasonRow): AdvDashboard {
   const { weeks } = schedule;
   const teamWeekOf = loadAdvTeamWeeks(db, season.id);
   const today = todayKst();
-  const cellOf = (team: AdvTeamRow, member: AdvMember, week: WeekRow) => {
+  const cellOf = (team: SheetTeamRow, member: AdvMember, week: WeekRow) => {
     if (week.week_no < schedule.firstWeekNo)
       return {
         week_id: week.id,
@@ -202,7 +211,7 @@ function dashboardOf(db: Database, season: SeasonRow): AdvDashboard {
     const teamWeek = teamWeekOf(team.id, week.id);
     return {
       week_id: week.id,
-      ...cellStateOf(schedule, week, member, teamWeek),
+      ...cellStateOf(schedule, team, week, member, teamWeek),
       submission_status: teamWeek.submission?.status ?? null,
     };
   };

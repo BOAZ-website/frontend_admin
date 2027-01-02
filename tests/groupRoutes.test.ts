@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import initSqlJs from 'sql.js';
 
+import type { AdvDashboard } from '../src/entities/attendance/api/advAttendanceApi';
 import { listSelectableSemesterUsers } from '../src/entities/user/api/usersRepository';
 import { ApiError } from '../src/shared/api/apiError';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
@@ -905,7 +906,7 @@ const saveLeaderWeek1 = ({ db, call }: Awaited<ReturnType<typeof setup>>, team: 
     );
 };
 
-test('ATT-26: ADV 팀을 만들 때 출결 행은 만들지 않고, 점수 조회는 기록 없는 주차를 준다', async () => {
+test('ATT-26: ADV 팀을 만들면 옛 출결 관리 화면이 쓰는 빈 주차만 생기고, 점수 조회는 기록 없는 주차를 준다', async () => {
   const context = await setup();
   const team = createAdvTeam(context, freeAdvEnrollments(context, 2));
   assert.deepEqual(
@@ -913,21 +914,23 @@ test('ATT-26: ADV 팀을 만들 때 출결 행은 만들지 않고, 점수 조�
     ['ADV_TEAM', 'ANALYSIS', '시험 프로젝트', 0, 2],
   );
   assert.ok(team.members.some((m) => m.member_id === team.leader?.member_id));
-  assert.equal(
-    queryAll(
-      context.db,
-      `SELECT team_id FROM adv_attendance_sessions WHERE team_id = ?1
-       UNION ALL SELECT group_id FROM attendance_session WHERE group_id = ?1`,
-      [team.id],
-    ).length,
-    0,
+  const teamDto = findTeam(context.db, String(team.id));
+  const legacySessions = loadSessions(context.db, teamDto);
+  assert.equal(legacySessions.length, 16);
+  assert.ok(legacySessions.every((s) => s.records.length === 0 && !s.submitted));
+  assert.deepEqual(
+    queryAll(context.db, 'SELECT id FROM attendance_session WHERE group_id = ?', [team.id]),
+    [],
   );
-  const sessions = loadAdvSessions(context.db, findTeam(context.db, String(team.id)));
-  assert.equal(sessions.length, 16);
-  assert.ok(sessions.every((s) => s.records.length === 0 && !s.submitted));
+  const sessions = loadAdvSessions(context.db, teamDto);
+  assert.deepEqual(
+    sessions.map((s) => s.weekNo),
+    Array.from({ length: 22 }, (_, index) => index + 1),
+  );
+  assert.ok(sessions.every((s) => s.records.length === 0));
 });
 
-test('ATT-26·72·79: 반기 중간에 만든 ADV 팀은 만들기 전에 끝난 주차를 무단결석으로 세지 않는다', async (t) => {
+test('ATT-26·41·72·79: 반기 중간에 만든 ADV 팀은 만들기 전에 끝난 주차를 미제출로 세지 않는다', async (t) => {
   // 반기 14주차(2026-10-12~10-18)에 팀을 만든다.
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-14T12:00:00+09:00') });
   const context = await setup();
@@ -948,23 +951,39 @@ test('ATT-26·72·79: 반기 중간에 만든 ADV 팀은 만들기 전에 끝난
     const overview = context
       .data<AttendanceOverview>('GET', `${BASE}/seasons/${SEASON}/overview`)
       .rows.find((row) => row.enrollment_id === member);
+    const sheet = context
+      .data<AdvDashboard>('GET', `${BASE}/adv/sheet?season_id=${SEASON}`)
+      .rows.find((row) => row.enrollment_id === member);
     return {
+      sheetCells: sheet?.cells.filter((cell) => cell.is_missing_submission).length,
       unexcused: score?.attendance.unexcused_absence_count,
       missing: score?.attendance.missing_submission_count,
       points: score?.scores.find((section) => section.kind === 'SESSION')?.subtotal,
       cells: overview?.cells.filter((cell) => cell.is_missing_submission).length,
     };
   };
-  assert.deepEqual(resultOf(), { unexcused: 0, missing: 0, points: 0, cells: 0 });
+  assert.deepEqual(resultOf(), {
+    sheetCells: 0,
+    unexcused: 0,
+    missing: 0,
+    points: 0,
+    cells: 0,
+  });
 
   // 만든 주(14주차)와 다음 주(15주차)가 제출 없이 끝나면 미제출로만 세고 감점하지 않는다.
   t.mock.timers.setTime(new Date('2026-10-26T12:00:00+09:00').getTime());
-  assert.deepEqual(resultOf(), { unexcused: 0, missing: 2, points: 0, cells: 2 });
+  assert.deepEqual(resultOf(), {
+    sheetCells: 2,
+    unexcused: 0,
+    missing: 2,
+    points: 0,
+    cells: 2,
+  });
 });
 
 test('ATT-72: 시드 ADV 팀은 반기 시작 전에 만든 팀이라 제출하지 않은 주차를 미제출로 센다', async (t) => {
-  // 3주차까지 끝난 날.
-  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-07-30T12:00:00+09:00') });
+  // 5주차까지 끝난 날.
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-08-12T12:00:00+09:00') });
   const { db, data } = await setup(`${seed}\n${devSeedSql}`);
   assert.deepEqual(
     queryAll(
@@ -984,8 +1003,8 @@ test('ATT-72: 시드 ADV 팀은 반기 시작 전에 만든 팀이라 제출하�
     memberIds.includes(row.member_id),
   );
   assert.ok(rows.length > 0);
-  // 2, 3주차를 제출하지 않았다.
-  assert.ok(rows.every((row) => row.attendance.missing_submission_count === 2));
+  // 2, 3주차는 직접 입력 주차, 4주차는 승인 대기라 5주차만 미제출이다.
+  assert.ok(rows.every((row) => row.attendance.missing_submission_count === 1));
 });
 
 test('ATT-26: ADV 팀 생성의 잘못된 요청을 거절한다', async () => {
