@@ -11,6 +11,7 @@ import type {
   BaseStatus,
   SaveBaseRecordsResponse,
 } from '@/entities/attendance/api/baseAttendanceApi';
+import type { SeasonRoleValue } from '@/entities/cohort/model/seasonDto';
 import { baseTeamId } from '@/entities/study-team/model/db';
 import { isTrack, type Track } from '@/entities/track/model/track';
 import { execute, queryAll } from '@/shared/db/createDatabase';
@@ -68,6 +69,20 @@ const invalidTrack = () =>
 const invalidType = (name: string) =>
   new ApiError(400, 'INVALID_PARAMETER_TYPE', `파라미터 '${name}'의 값이 올바르지 않습니다.`);
 
+/** 부문별 출석부 조회(ATT-37·85)의 조건. week_id가 있으면 그 주차 하나다. */
+export function trackSheetQuery(
+  db: Database,
+  query: URLSearchParams,
+): { season: SeasonRow; weekId: number | null; track: Track } {
+  const seasonId = idQuery(query, 'season_id');
+  const weekId = idQuery(query, 'week_id');
+  const track = trackQuery(query);
+  if (seasonId === null && weekId === null) throw invalidParameter();
+  const selected = weekId === null ? null : seasonOfWeek(db, weekId);
+  if (selected && seasonId !== null && selected.season.id !== seasonId) throw invalidParameter();
+  return { season: selected?.season ?? seasonRowOrThrow(db, Number(seasonId)), weekId, track };
+}
+
 function trackQuery(query: URLSearchParams): Track {
   const value = query.get('track');
   if (!value) throw new ApiError(400, 'MISSING_PARAMETER', '요청 파라미터가 누락되었습니다.');
@@ -98,19 +113,27 @@ interface RosterRow extends Record<string, unknown> {
   name_suffix: string | null;
   term: number;
   is_parallel: number;
+  /** 이 부문을 병행하다 그만둔 날 */
+  parallel_quit_on: string | null;
 }
 
-/** 부문의 BASE 명단. */
-const rosterOf = (db: Database, seasonId: number, track: Track): RosterRow[] =>
+/** 부문의 BASE나 ADV 명단. 이 부문을 병행하는 회원도 든다. */
+export const trackRosterOf = (
+  db: Database,
+  seasonId: number,
+  track: Track,
+  role: SeasonRoleValue,
+): RosterRow[] =>
   queryAll<RosterRow>(
     db,
     `SELECT e.id AS enrollment_id, u.id AS member_id, u.name, u.name_suffix, u.term,
-            e.parallel_track IS ?2 AS is_parallel
+            e.parallel_track IS ?2 AS is_parallel,
+            CASE WHEN e.parallel_track = ?2 THEN e.parallel_quit_on END AS parallel_quit_on
        FROM member_enrollment e JOIN member u ON u.id = e.member_id
-      WHERE e.activity_season_id = ?1 AND e.deleted_at IS NULL AND e.season_role = 'BASE'
+      WHERE e.activity_season_id = ?1 AND e.deleted_at IS NULL AND e.season_role = ?3
         AND (u.track = ?2 OR e.parallel_track = ?2)
       ORDER BY is_parallel, u.term DESC, u.name, u.name_suffix`,
-    [seasonId, track],
+    [seasonId, track, role],
   );
 
 interface SessionRow extends Record<string, unknown> {
@@ -134,20 +157,14 @@ const plannedDateOf = (db: Database, weekId: number, track: Track): string | nul
   )[0]?.held_on ?? null;
 
 function baseSheetOf(db: Database, query: URLSearchParams): BaseSheet {
-  const seasonId = idQuery(query, 'season_id');
-  const weekId = idQuery(query, 'week_id');
-  const track = trackQuery(query);
-  if (seasonId === null && weekId === null) throw invalidParameter();
-  const selected = weekId === null ? null : seasonOfWeek(db, weekId);
-  if (selected && seasonId !== null && selected.season.id !== seasonId) throw invalidParameter();
-  const season = selected?.season ?? seasonRowOrThrow(db, Number(seasonId));
+  const { season, weekId, track } = trackSheetQuery(db, query);
 
   const allWeeks = weekRowsOf(db, season.id);
   const first = {
     ...firstWeeksOf(season, allWeeks),
     base: { week_no: firstBaseWeekNo(season, allWeeks) },
   };
-  const roster = rosterOf(db, season.id, track);
+  const roster = trackRosterOf(db, season.id, track, 'BASE');
   const today = todayKst();
   const weeks = allWeeks
     .filter((week) => weekId === null || week.id === weekId)
@@ -204,7 +221,12 @@ function baseSheetOf(db: Database, query: URLSearchParams): BaseSheet {
   };
 }
 
-function parseRecordsBody(value: unknown): { weekId: number; track: Track; cells: CellInput[] } {
+/** 부문별 출결 저장(ATT-38·86)의 요청. */
+export function parseTrackRecords(value: unknown): {
+  weekId: number;
+  track: Track;
+  cells: CellInput[];
+} {
   const body = readBody(value);
   rejectUnknownFields(body, ['week_id', 'track', 'cells']);
   const weekId = requiredId(body.week_id);
@@ -218,12 +240,12 @@ function parseRecordsBody(value: unknown): { weekId: number; track: Track; cells
 }
 
 function saveRecords(db: Database, body: unknown, actorId: number): SaveBaseRecordsResponse {
-  const { weekId, track, cells } = parseRecordsBody(body);
+  const { weekId, track, cells } = parseTrackRecords(body);
   const { week, season } = seasonOfWeek(db, weekId);
   const blocked = blockedReasonOf(season, week, weekRowsOf(db, season.id));
   if (blocked) throw new ApiError(409, blocked, BLOCKED_MESSAGES[blocked]);
 
-  const roster = rosterOf(db, season.id, track);
+  const roster = trackRosterOf(db, season.id, track, 'BASE');
   execute(
     db,
     `INSERT INTO attendance_session (activity_season_id, activity_type, week_id, track, held_on)
@@ -269,7 +291,7 @@ export const baseAttendanceRoutes: MockRoute[] = [
       // 대상은 그 반기의 BASE 트랙이다. 요청 검사가 끝난 뒤(result가 있을 때) 본문에서 읽는다.
       targets: ({ db, body }, result) => {
         if (result === undefined) return [];
-        const { weekId, track } = parseRecordsBody(body);
+        const { weekId, track } = parseTrackRecords(body);
         return [baseTeamId(seasonOfWeek(db, weekId).season.id, track)];
       },
       detail: () => ({ group: 'BASE' }),

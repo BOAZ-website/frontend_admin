@@ -38,22 +38,6 @@ export async function readPdf(url: string, pageUrl: string): Promise<Blob> {
   return new Blob([blob], { type: 'application/pdf' });
 }
 
-/** blob URL 대신 임시 로컬 DB에 보관할 수 있는 문자열로 파일을 읽는다. */
-function readBlobAsDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error ?? new Error('파일을 읽지 못했습니다.'));
-    reader.readAsDataURL(blob);
-  });
-}
-
-/** 임시 업로드 계층. 서버 저장소가 연결되면 이 함수가 영속 경로와 공개 URL을 반환한다. */
-export async function uploadFile(blob: Blob): Promise<{ path: string; url: string }> {
-  const url = await readBlobAsDataUrl(blob);
-  return { path: url, url };
-}
-
 /** DB에 저장된 파일 경로를 화면에서 열 수 있는 주소로 바꾼다(업로드한 blob 주소는 그대로 둔다). */
 export function resolveFileUrl(path: string): string {
   return resolveImageUrl({ path });

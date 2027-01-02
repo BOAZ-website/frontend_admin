@@ -3,14 +3,14 @@ import test from 'node:test';
 
 import initSqlJs from 'sql.js';
 
-import type { UserProfile } from '../src/entities/user/model/types';
+import { listSelectableSemesterUsers } from '../src/entities/user/api/usersRepository';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
 import { schemaSql as schema, seedSql as seed } from './dbSql';
 import { groupApi } from './groupApi';
 
-// 동아리원 명단(회원 마스터)과 스터디·팀 생성 창의 회원 목록(GET /api/v1/users)이 맞는지(#83).
+// 동아리원 명단(회원 마스터)과 팀원으로 고를 수 있는 회원이 맞는지(#83).
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -21,7 +21,7 @@ async function setup() {
   const call = <T>(method: Method, path: string, body?: unknown) =>
     router.dispatch(db, method, path, body) as T;
   call('PUT', '/api/v1/mock/admin-session', { accountId: 1 });
-  const pickable = () => call<UserProfile[]>('GET', '/api/v1/users');
+  const pickable = () => listSelectableSemesterUsers(db, 27);
   return { db, call, pickable };
 }
 

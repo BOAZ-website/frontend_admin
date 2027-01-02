@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import initSqlJs from 'sql.js';
 
+import { listSelectableSemesterUsers } from '../src/entities/user/api/usersRepository';
 import type { AttendanceMetaResponse } from '../src/entities/attendance/model/dto';
 import { createDatabase, queryAll } from '../src/shared/db/createDatabase';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
@@ -157,9 +158,7 @@ function enroll(db: Parameters<typeof router.dispatch>[0], memberId: number, rol
 
 test('새 반기는 빈 회원 명단으로 시작하고 반기 API로 등록한 회원만 조회한다', async () => {
   const db = await freshDb();
-  const currentUsers = router.dispatch(db, 'GET', '/api/v1/users?semester=26-2', undefined) as {
-    id: number;
-  }[];
+  const currentUsers = listSelectableSemesterUsers(db, 27);
   assert.ok(currentUsers.length > 0);
 
   router.dispatch(db, 'POST', '/api/v1/semesters', {
@@ -172,27 +171,20 @@ test('새 반기는 빈 회원 명단으로 시작하고 반기 API로 등록한
   });
   // 종료 반기 명단은 고칠 수 없다(409 SEMESTER_LOCKED). 이 경로로 만든 반기는 종료 상태라 진행 예정으로 둔다.
   db.run('UPDATE cohorts SET is_preparing = 1 WHERE cohort = 28');
-  assert.deepEqual(router.dispatch(db, 'GET', '/api/v1/users?semester=27-1', undefined), []);
+  assert.deepEqual(listSelectableSemesterUsers(db, 28), []);
 
   // 반기 명단 개별 등록(백엔드 ATT-19). 반기 id는 BASE 기수(28)다.
   enroll(db, 45, 'ADV');
   enroll(db, 71, 'BASE');
   assert.deepEqual(
-    (router.dispatch(db, 'GET', '/api/v1/users?semester=27-1', undefined) as { id: number }[]).map(
-      ({ id }) => id,
-    ),
+    listSelectableSemesterUsers(db, 28).map(({ id }) => id),
     [71, 45],
   );
 
   // 이름은 동아리원 명단(회원 마스터)의 지금 값을 따른다(#83).
   db.run("UPDATE member SET name = '변경된 시스템 계정 이름' WHERE id = 45");
   assert.equal(
-    (
-      router.dispatch(db, 'GET', '/api/v1/users?semester=27-1', undefined) as {
-        id: number;
-        name: string;
-      }[]
-    ).find(({ id }) => id === 45)?.name,
+    listSelectableSemesterUsers(db, 28).find(({ id }) => id === 45)?.name,
     '변경된 시스템 계정 이름',
   );
 });

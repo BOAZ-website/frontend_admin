@@ -24,14 +24,15 @@ CREATE TABLE attendance_session (
   session_key TEXT GENERATED ALWAYS AS (
     CASE activity_type
       WHEN 'BASE' THEN 'BASE:' || week_id || ':' || track
-      WHEN 'ADV' THEN 'ADV:' || week_id || ':' || group_id
+      -- 부문 입력 주차는 부문(track), 팀장 입력 주차는 팀(group_id)마다 하나다.
+      WHEN 'ADV' THEN 'ADV:' || week_id || ':' || IFNULL(group_id, track)
       WHEN 'STUDY' THEN 'STUDY:' || study_round_id || ':' || study_row
       WHEN 'EVENT' THEN 'EVENT:' || event_id || ':' || event_column_id
     END
   ) STORED NOT NULL UNIQUE,
   CHECK (
     (activity_type = 'BASE' AND week_id IS NOT NULL AND track IS NOT NULL) OR
-    (activity_type = 'ADV' AND week_id IS NOT NULL AND group_id IS NOT NULL) OR
+    (activity_type = 'ADV' AND week_id IS NOT NULL AND (group_id IS NULL) <> (track IS NULL)) OR
     (activity_type = 'STUDY' AND study_round_id IS NOT NULL AND study_row IS NOT NULL) OR
     (activity_type = 'EVENT' AND event_id IS NOT NULL AND event_column_id IS NOT NULL)
   )

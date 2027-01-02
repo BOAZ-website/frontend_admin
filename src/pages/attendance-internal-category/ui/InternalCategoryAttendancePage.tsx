@@ -32,17 +32,11 @@ import { InlineLoadFailure } from '@/shared/ui/status/InlineLoadFailure';
 
 import type { AttendanceState } from '@/entities/attendance/model/types';
 import { SegmentedToggle } from '@/shared/ui/tabs/SegmentedToggle';
-import {
-  defaultWeekNum,
-  isHeldWeek,
-  weekStatusOf,
-  type WeekInfo,
-} from '@/entities/attendance/model/week';
+import { weekStatusOf, type WeekInfo } from '@/entities/attendance/model/week';
 import {
   baseTeamId,
   getStudyCell,
   studyDisplayName,
-  type AttendanceChange,
   type CreateAdvTeamInput,
 } from '@/entities/study-team/model/db';
 import type { Member, StudyTeamInfo } from '@/entities/study-team/model/types';
@@ -65,9 +59,11 @@ import {
   advTrackOfViewId,
   advTrackViewId,
   advTrackViewTitle,
-  isAdvDirectWeek,
-  isAdvTrackWeekCorrectable,
-  withTeamTrack,
+  advTrackBoard,
+  advTrackCellOf,
+  advTrackCellRequest,
+  advTrackEditModeOf,
+  canEditAdvTrackCell,
 } from '../model/advTrackView';
 import {
   matrixCsvColumns,
@@ -190,7 +186,8 @@ import {
 import { useBaseSheet } from '../model/useBaseSheet';
 import {
   advCellRequest,
-  advEditModeOf,
+  type AdvEditMode,
+  canCorrectAdvWeek,
   advMissingCells,
   advSheetAttendees,
   advSheetDates,
@@ -202,7 +199,7 @@ import {
   recordedStatusOf,
 } from '../model/advSheetView';
 import { SCREEN_STATUS_OF } from '../model/sheetRecords';
-import { useAdvDashboard, useAdvSheet } from '../model/useAdvSheet';
+import { useAdvDashboard, useAdvSheet, useAdvTrackSheet } from '../model/useAdvSheet';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { BLANK_CELL, downloadCsv } from '@/shared/lib/csv';
 import {
@@ -422,7 +419,6 @@ const CATEGORY_CONFIG: Record<
     icon: any;
     teamLabel: string;
     teams: TeamMeta[];
-    initialAttendees: InternalAttendee[];
   }
 > = {
   SESSION: {
@@ -432,7 +428,6 @@ const CATEGORY_CONFIG: Record<
     teamLabel: '트랙',
     // 트랙과 트랙원, 출결은 출석부(ATT-37)에서 온다.
     teams: [],
-    initialAttendees: [],
   },
   STUDY: {
     title: CATEGORY_TITLES.STUDY,
@@ -441,16 +436,14 @@ const CATEGORY_CONFIG: Record<
     teamLabel: '스터디 팀',
     // 스터디 팀·명단은 임시 DB(db/study-seed.sql)에서 내려받은 값으로 채운다.
     teams: [],
-    initialAttendees: [],
   },
   ADV: {
     title: CATEGORY_TITLES.ADV,
     subTitle: '산학 연계 및 실무 프로젝트 어드브 팀별 마일스톤 및 멘토링 출결을 관리합니다.',
     icon: Rocket,
     teamLabel: '프로젝트 팀',
-    // 팀은 그룹 목록(ATT-24)에서, 팀원과 출결은 ADV 출결 조회에서 온다.
+    // 팀은 그룹 목록(ATT-24)에서, 팀원과 출결은 출석부(ATT-41·85)에서 온다.
     teams: [],
-    initialAttendees: [],
   },
 };
 
@@ -551,13 +544,8 @@ export type CreateTeamResult = { teamId: string } | { error: unknown };
 
 interface InternalCategoryAttendancePageProps {
   category: InternalCategory;
-  attendance?: AttendanceState;
-  /** 공용 저장소(DB)의 팀·팀원(스터디·ADV). 이 화면은 이 값에서 파생해 조회한다. BASE는 출석부(ATT-37)를 직접 읽는다. */
+  /** 그룹 목록(ATT-24)의 스터디나 ADV 팀. 주차, 명단, 출결은 화면이 출석부를 직접 읽는다. */
   studyTeams?: readonly StudyTeamInfo[];
-  studyMembers?: Readonly<Record<string, readonly Member[]>>;
-  users?: readonly UserProfile[];
-  /** 주차와 활성 상태(DB의 weeks). 진행 예정 주차는 미정으로 보이고, 종료·진행 중 주차만 기록을 보여준다. */
-  weeks?: readonly WeekInfo[];
   /** 반기 API의 기수 목록과 현재 기수. 현재보다 작은 기수는 지난 기수로 조회만 할 수 있다. ADV 화면은 ADV 기수다. */
   cohorts?: readonly number[];
   currentCohort: number;
@@ -567,11 +555,6 @@ interface InternalCategoryAttendancePageProps {
   tracks: readonly Track[];
   /** 스터디 생성(ATT-26). 서버가 만든 팀 id 또는 사용자에게 보여줄 실패 사유를 돌려준다. */
   onCreateStudy?: (input: CreateStudyGroupInput) => Promise<CreateTeamResult>;
-  onStudyAttendanceChange?: (change: AttendanceChange) => void;
-  /** 기수별 주차 날짜 매핑(DB). ADV 부문별 출석 현황의 표 머리가 읽어서 쓴다. */
-  weekDates?: Readonly<Record<number, Readonly<Record<number, string>>>>;
-  /** 기수별 주차 진행 상태(반기 주차 API). 고른 기수의 반기 상태로 입력 가능 주차를 정한다. 없으면 weeks를 쓴다. */
-  weeksByCohort?: Readonly<Record<number, readonly WeekInfo[]>>;
   /** 기수별 반기(반기 API). 지금 주차와 기간(방학·학기)을 이 값에서 읽는다. */
   semesterByCohort?: Readonly<Record<number, SemesterDto>>;
   /** ADV 팀 개설: 그 기수·부문의 다음 번호 팀과 팀원, 주차별 미정 출결을 만든다. */
@@ -602,25 +585,18 @@ export interface TeamInfoChanges {
 
 export function InternalCategoryAttendancePage({
   category,
-  attendance: attendanceProp,
   studyTeams,
-  studyMembers,
-  users = [],
-  weeks: weeksProp = NO_WEEKS,
   cohorts,
   currentCohort,
   cohortLabels,
   tracks,
   onCreateStudy,
-  onStudyAttendanceChange,
   onDeleteTeam,
   onSaveAdvSettings,
   canWriteGroups = true,
   canWriteStudy = true,
   canWriteAdv = true,
   onGroupChanged,
-  weekDates: weekDatesProp,
-  weeksByCohort,
   semesterByCohort,
   onCreateAdvTeam,
 }: InternalCategoryAttendancePageProps) {
@@ -656,10 +632,7 @@ export function InternalCategoryAttendancePage({
   });
   /** ADV 목록에서 부문 전체 칸을 골랐으면 그 부문. */
   const viewAdvTrack = category === 'ADV' ? advTrackOfViewId(selectedTeamId) : undefined;
-  /**
-   * ADV 총점수 집계와 팀 화면. 출석부(ATT-41)로 그린다.
-   * 부문 전체는 부문 입력 API(ATT-85·86)가 생길 때까지 옛 경로의 팀원, 주차, 출결을 그대로 쓴다.
-   */
+  /** ADV 총점수 집계와 팀 화면. 출석부(ATT-41)로 그린다. 부문 전체는 부문 출석부(ATT-85)로 그린다. */
   const isAdvSheetView = category === 'ADV' && !viewAdvTrack;
   const baseTrack =
     category === 'SESSION'
@@ -688,16 +661,15 @@ export function InternalCategoryAttendancePage({
     () =>
       buildStudyView(
         (studyTeams ?? []).filter((team) => team.cohort === viewCohort),
-        studyMembers ?? {},
+        {},
         '',
       ),
-    [studyTeams, studyMembers, viewCohort],
+    [studyTeams, viewCohort],
   );
   // 지금 주차와 기간(방학·학기)은 반기 API가 정한다.
   const viewSemester = semesterByCohort?.[viewCohort] ?? null;
-  const advDashboardState = useAdvDashboard(
-    category === 'ADV' ? (viewSemester?.cohort ?? null) : null,
-  );
+  const advBaseTerm = category === 'ADV' ? (viewSemester?.cohort ?? null) : null;
+  const advDashboardState = useAdvDashboard(advBaseTerm);
   const advDashboard = advDashboardState.data ?? undefined;
   const activeAdvTeamId =
     isAdvSheetView && selectedTeamId !== 'ALL'
@@ -706,19 +678,9 @@ export function InternalCategoryAttendancePage({
   // 주차 진행 상태는 고른 기수의 반기 값(DB)을 따른다. 지난 기수는 모든 주차가 끝난 상태로 보여 주고 수정할 수 없다.
   const viewWeeks = useMemo<readonly PeriodColumn[]>(() => {
     if (category === 'SESSION') return shownBaseSheet ? baseSheetWeeks(shownBaseSheet) : NO_WEEKS;
-    if (isAdvSheetView)
-      return advDashboard ? advSheetWeeks(advDashboard, activeAdvTeamId) : NO_WEEKS;
-    return weeksByCohort?.[viewCohort] ?? weeksProp;
-  }, [
-    activeAdvTeamId,
-    advDashboard,
-    category,
-    isAdvSheetView,
-    shownBaseSheet,
-    viewCohort,
-    weeksByCohort,
-    weeksProp,
-  ]);
+    // 스터디의 회차는 출결표에서 따로 읽는다(roundColumns).
+    return advDashboard ? advSheetWeeks(advDashboard, activeAdvTeamId) : NO_WEEKS;
+  }, [activeAdvTeamId, advDashboard, category, shownBaseSheet]);
   const weeks = useMemo<readonly PeriodColumn[]>(
     () =>
       isArchivedView
@@ -735,13 +697,12 @@ export function InternalCategoryAttendancePage({
         ? {
             ...CATEGORY_CONFIG[category],
             teams: studyView.teams,
-            initialAttendees: studyView.attendees,
           }
         : CATEGORY_CONFIG[category],
     [category, isDbCategory, studyView],
   );
 
-  // 스터디는 방학/학기 모두 1~8주차, ADV 부문 전체는 학기에 9~16주차를 사용. BASE와 ADV는 출석부가 준 기간으로 나눈다.
+  // BASE와 ADV는 출석부가 준 기간(방학·학기)으로 주차를 나눈다.
   // 처음 여는 탭은 반기 API가 알려 주는 지금 기간이다.
   const semesterPeriod = viewSemester?.currentPeriod === '학기' ? 'SEMESTER' : 'VACATION';
   // BASE는 출석부를 읽어야 지금 기간을 알 수 있어, 고르기 전에는 null로 두고 출석부의 주차를 따른다.
@@ -755,26 +716,10 @@ export function InternalCategoryAttendancePage({
     if (chosenPeriod !== null) writeStorage(`boaz_${category}_period`, chosenPeriod, 'session');
   }, [category, chosenPeriod]);
   const usesOneToEightWeeks = termPeriod === 'VACATION';
-  /** 주차가 출석부에서 온 반기 공통 주차인지. 아니면 옛 주차 번호다. */
-  const usesSheetWeeks = category === 'SESSION' || isAdvSheetView;
-  const isVacationWeek = useCallback(
-    (week: WeekInfo) => (usesSheetWeeks ? week.period === '방학' : week.weekNum <= 8),
-    [usesSheetWeeks],
+  const weekList = useMemo(
+    () => weeks.filter((week) => (week.period === '방학') === usesOneToEightWeeks),
+    [usesOneToEightWeeks, weeks],
   );
-  const vacationWeeks = useMemo(() => weeks.filter(isVacationWeek), [isVacationWeek, weeks]);
-  const semesterWeeks = useMemo(
-    () => weeks.filter((week) => !isVacationWeek(week)),
-    [isVacationWeek, weeks],
-  );
-  const weekList = usesOneToEightWeeks ? vacationWeeks : semesterWeeks;
-  /** 처음·기본으로 다루는 주차: 반기 API의 지금 주차. 보고 있는 기간 밖이면 그 기간의 기본 주차. */
-  const apiCurrentWeekNum =
-    // 반기 API의 지금 주차는 옛 주차 번호다. BASE와 ADV는 출석부의 진행 중 주차를 쓴다.
-    usesSheetWeeks ? null : (viewSemester?.currentWeekNum ?? null);
-  const latestWeekNum =
-    apiCurrentWeekNum !== null && weekList.some((w) => w.weekNum === apiCurrentWeekNum)
-      ? apiCurrentWeekNum
-      : defaultWeekNum(weekList);
 
   const availableTeams = useMemo(
     () =>
@@ -867,8 +812,7 @@ export function InternalCategoryAttendancePage({
     isAdvTotalView ||
     (((category === 'STUDY' && !isLoadingStudySheet) ||
       (category === 'SESSION' && shownBaseSheet !== undefined) ||
-      // ADV는 부문 전체와 팀 화면의 주차 번호가 달라, 옮겨 간 쪽에 없는 주차면 전체 주차로 둔다.
-      (category === 'ADV' && (viewAdvTrack !== undefined || advDashboard !== undefined))) &&
+      (category === 'ADV' && advDashboard !== undefined)) &&
       !roundColumns.some((column) => column.weekNum === storedWeek))
       ? 0
       : storedWeek;
@@ -879,39 +823,51 @@ export function InternalCategoryAttendancePage({
   const isVoidWeek = roundColumns.some((week) => week.weekNum === selectedWeek && week.isVoid);
   // 병행 여부와 세션 출석 점수는 총점수 집계에서만 보인다. ADV 팀의 전체 주차는 주차별 출석 상태와 횟수 열까지만 보인다(BASE는 집계 카드가 없어 전체 주차에 둔다).
   const showsMatrixSummary = selectedWeek === 0 && (category !== 'ADV' || isAdvTotalView);
+  const advTeamSheet = useAdvSheet(
+    advDashboardState,
+    isAdvSheetView ? selectedWeek : 0,
+    studyTeams,
+  );
+  const advTrackState = useAdvTrackSheet(advDashboardState, advBaseTerm, viewAdvTrack, studyTeams);
+  const { weekSheet: advWeekSheet } = advTeamSheet;
+  const { trackSheet: advTrackSheet } = advTrackState;
   const {
-    weekSheet: advWeekSheet,
     error: advSheetError,
     isLoading: isLoadingAdvSheet,
     isSaving: isSavingAdvCell,
     isLocked: isAdvLocked,
     reload: reloadAdvSheet,
-    save: saveAdvCell,
-  } = useAdvSheet(advDashboardState, isAdvSheetView ? selectedWeek : 0, studyTeams);
-  const advSheetFailure = isAdvSheetView ? toLoadFailure(advSheetError) : null;
+  } = viewAdvTrack ? advTrackState : advTeamSheet;
+  /** 표로 그리는 ADV 출석부: 고른 부문이나, 반기의 모든 팀. */
+  const advBoard = useMemo(
+    () => (viewAdvTrack ? advTrackSheet && advTrackBoard(advTrackSheet) : advDashboard),
+    [advDashboard, advTrackSheet, viewAdvTrack],
+  );
+  const advSheetFailure = category === 'ADV' ? toLoadFailure(advSheetError) : null;
   const advTeam = advTeamOf(advWeekSheet, activeAdvTeamId);
-  const advEditMode =
-    isArchivedView || !canWriteAdv ? null : advEditModeOf(advWeekSheet, activeAdvTeamId);
+  const advEditMode = ((): AdvEditMode => {
+    if (isArchivedView || !canWriteAdv) return null;
+    if (viewAdvTrack) return advTrackEditModeOf(advTrackSheet, selectedWeek);
+    return canCorrectAdvWeek(advWeekSheet, activeAdvTeamId) ? 'BUTTON' : null;
+  })();
   const attendance = useMemo<AttendanceState | undefined>(() => {
     if (category === 'SESSION')
       return shownBaseSheet && buildBaseAttendance(shownBaseSheet, viewBaseTeamId);
-    if (isAdvSheetView) return advDashboard && buildAdvAttendance(advDashboard, advWeekSheet);
-    if (!shownStudySheet || activeStudyId === null) return attendanceProp;
+    if (category === 'ADV') return advBoard && buildAdvAttendance(advBoard, advWeekSheet);
+    if (!shownStudySheet || activeStudyId === null) return undefined;
     return buildStudyAttendance(shownStudySheet, activeStudyId);
   }, [
     activeStudyId,
-    advDashboard,
+    advBoard,
     advWeekSheet,
-    attendanceProp,
     category,
-    isAdvSheetView,
     shownBaseSheet,
     shownStudySheet,
     viewBaseTeamId,
   ]);
   const missingCells = useMemo(
-    () => (isAdvSheetView && advDashboard ? advMissingCells(advDashboard) : new Set<string>()),
-    [advDashboard, isAdvSheetView],
+    () => (advBoard ? advMissingCells(advBoard) : new Set<string>()),
+    [advBoard],
   );
   const selectedStudyRound = studySheet?.rounds.find((round) => round.round_no === selectedWeek);
   /** 고른 회차(스터디)나 팀 주차(ADV)의 제출. */
@@ -1023,8 +979,7 @@ export function InternalCategoryAttendancePage({
       const team = availableTeams.find((item) => item.id === viewBaseTeamId);
       return shownBaseSheet && team ? baseSheetAttendees(shownBaseSheet, team) : [];
     }
-    if (isAdvSheetView) return advDashboard ? advSheetAttendees(advDashboard, selectedWeek) : [];
-    if (category !== 'STUDY') return withTeamTrack(studyView.attendees, availableTeams);
+    if (category === 'ADV') return advBoard ? advSheetAttendees(advBoard, selectedWeek) : [];
     const team = (studyTeams ?? []).find((info) => info.id === String(activeStudyId));
     if (!team || !shownStudySheet) return [];
     const members = shownStudySheet.members.map<Member>((member) => ({
@@ -1037,15 +992,13 @@ export function InternalCategoryAttendancePage({
     return buildStudyView([team], { [team.id]: members }, '').attendees;
   }, [
     activeStudyId,
-    advDashboard,
+    advBoard,
     availableTeams,
     category,
-    isAdvSheetView,
     selectedWeek,
     shownBaseSheet,
     shownStudySheet,
     studyTeams,
-    studyView.attendees,
     viewBaseTeamId,
   ]);
   const studyTeamGroups = [
@@ -1072,16 +1025,9 @@ export function InternalCategoryAttendancePage({
   /** 표 수정 모드를 켠 화면(기수, 기간, 주차). 주차 탭 말고 기간 전환이나 뒤로 가기로 옮겨도 다른 주차까지 열리지 않는다. */
   const [tableEditKey, setTableEditKey] = useState<string | null>(null);
   const currentTableEditKey = `${viewCohort}|${termPeriod}|${selectedWeek}`;
-  /** ADV 부문 전체에서 수정 버튼으로 고치는 주차인지. 시작 주차는 반기 관리에서 정한다. */
-  const advLeaderEntryFromWeek = viewSemester?.advLeaderEntryFromWeek ?? null;
-  const canCorrectTrackWeek =
-    canWriteAdv &&
-    viewAdvTrack !== undefined &&
-    isAdvTrackWeekCorrectable(weeks, selectedWeek, advLeaderEntryFromWeek);
   // 켜 둔 수정 모드가 다른 팀이나 부문 전체로 넘어와 볼 수만 있는 주차까지 열리지 않게 한다.
   const isTableEditMode =
-    tableEditKey === currentTableEditKey &&
-    (category !== 'ADV' || (viewAdvTrack ? canCorrectTrackWeek : advEditMode === 'BUTTON'));
+    tableEditKey === currentTableEditKey && (category !== 'ADV' || advEditMode === 'BUTTON');
   const setIsTableEditMode = (isEditing: boolean) =>
     setTableEditKey(isEditing ? currentTableEditKey : null);
   /** 사유를 받는 중인 스터디·BASE 상태 변경. */
@@ -1297,7 +1243,7 @@ export function InternalCategoryAttendancePage({
       (member) =>
         (isGroupSettings
           ? rosterUserOf(member.id)
-          : users.find((user) => user.id === member.userId)) ?? [],
+          : rosterCandidates?.find((user) => user.id === member.userId)) ?? [],
     ),
     leaderId: savedLeaderId,
   };
@@ -1501,8 +1447,6 @@ export function InternalCategoryAttendancePage({
 
   const [termFilter] = useState<string>('ALL'); // "ALL" | "28" | "27" | "26"
   // Settings: Committed/Saved State vs Modal Draft State
-  // 주차 날짜는 DB 값(weekDates)으로 채운다. 아래 효과가 기수별 DB 매핑을 넣기 전까지는 비어 있다.
-  const [legacyWeekDates, setSavedWeekDateMapping] = useState<Record<number, string>>({});
   const savedWeekDateMapping = useMemo(
     () =>
       category === 'STUDY'
@@ -1515,23 +1459,14 @@ export function InternalCategoryAttendancePage({
           ? shownBaseSheet
             ? baseSheetDates(shownBaseSheet)
             : NO_WEEK_DATES
-          : isAdvSheetView
-            ? advDashboard
-              ? advSheetDates(advDashboard)
-              : NO_WEEK_DATES
-            : legacyWeekDates,
-    [advDashboard, category, isAdvSheetView, legacyWeekDates, shownBaseSheet, shownStudySheet],
+          : advDashboard
+            ? advSheetDates(advDashboard)
+            : NO_WEEK_DATES,
+    [advDashboard, category, shownBaseSheet, shownStudySheet],
   );
   const [savedCustomColOrder, setSavedCustomColOrder] = useState<string[] | null>(null);
 
   const [customColOrder, setCustomColOrder] = useState<string[] | null>(null);
-
-  // ADV 부문 전체는 주차 날짜가 DB의 기수별 매핑이다. 기수를 바꾸거나 DB 값이 바뀌면 화면 매핑도 그 값으로 맞춘다.
-  const dbWeekDates = weekDatesProp ? (weekDatesProp[viewCohort] ?? NO_WEEK_DATES) : null;
-  useEffect(() => {
-    if (!dbWeekDates) return;
-    setSavedWeekDateMapping({ ...dbWeekDates });
-  }, [dbWeekDates]);
 
   const handleOpenSettingsModal = () => {
     setCustomColOrder(savedCustomColOrder ? [...savedCustomColOrder] : null);
@@ -1673,10 +1608,10 @@ export function InternalCategoryAttendancePage({
     category === 'STUDY' && termPeriod === 'VACATION' && selectedTeam.studyKind === 'MENTORING';
 
   // 선택한 팀·주차의 출결 명단
-  const baseAttendees = isAllSelected
-    ? attendees
-    : viewAdvTrack
-      ? attendees.filter((a) => a.track === viewAdvTrack)
+  // 부문 전체의 명단은 고른 부문만 온다.
+  const baseAttendees =
+    isAllSelected || viewAdvTrack
+      ? attendees
       : attendees.filter((a) => a.teamId === (selectedTeam?.id || ''));
 
   // 점수는 화면에서 계산하지 않고 점수 API에서 받는다(API가 적용 중인 점수 규칙으로 계산한다).
@@ -1693,7 +1628,8 @@ export function InternalCategoryAttendancePage({
   }>({ scope: '', scores: null, error: null });
   const [scoreReloadCount, setScoreReloadCount] = useState(0);
   // ADV는 주차를 고를 때마다 attendance가 바뀌므로, 저장한 뒤 다시 읽는 전체 주차 출석부를 따른다.
-  const scoreSource = category === 'ADV' ? advDashboard : attendance;
+  // 스터디 총 점수 집계는 출결표가 없어 팀 목록을 따른다.
+  const scoreSource = category === 'ADV' ? advDashboard : (attendance ?? studyTeams);
   // 아직 읽지 않았거나 읽지 못했으면 null이다. 0점과 구분해 점수 칸에 `-`를 보인다.
   const memberScores = scoreState.scope === scoreScope ? scoreState.scores : null;
   const scoreFailure = scoreState.scope === scoreScope ? toLoadFailure(scoreState.error) : null;
@@ -1773,7 +1709,7 @@ export function InternalCategoryAttendancePage({
     ): { status: AttendStatus; memo?: string } | undefined => {
       if (!isDbCategory || !attendance) return undefined;
       const team =
-        category === 'SESSION'
+        category !== 'STUDY'
           ? { id: teamId }
           : studyTeams?.find((candidate) => candidate.id === teamId);
       if (!team) return undefined;
@@ -1867,31 +1803,16 @@ export function InternalCategoryAttendancePage({
   // BASE의 지난(CLOSED) 주차는 값만 보이고, 표 위의 수정 버튼을 눌러야 고칠 수 있다.
   const isWeekDirectEditable = useCallback(
     (weekNum: number) => {
-      // ADV: 팀장 입력이 시작되기 전의 진행 중 주차만 바로 고른다. 팀 화면은 출석부(ATT-41)가 준 값으로 정한다.
-      if (isAdvSheetView) return advEditMode === 'INLINE';
-      if (category === 'ADV')
-        return (
-          canWriteAdv &&
-          !isArchivedView &&
-          isAdvDirectWeek(weekNum, advLeaderEntryFromWeek) &&
-          weekStatusOf(weeks, weekNum) === 'OPEN'
-        );
+      // ADV: 부문 전체의 진행 중인 부문 입력 주차만 바로 고른다. 출석부(ATT-85)가 준 값으로 정한다.
+      if (category === 'ADV') return advEditMode === 'INLINE';
       // BASE: 지난 주차만 잠기고, 진행 중·아직 오지 않은 주차는 이 화면에서 버튼으로 입력한다.
-      if (category === 'SESSION')
-        return canEditBaseWeek(weekNum) && weekStatusOf(weeks, weekNum) !== 'CLOSED';
-      return !isArchivedView && usesOneToEightWeeks && isHeldWeek(weeks, weekNum);
+      return (
+        category === 'SESSION' &&
+        canEditBaseWeek(weekNum) &&
+        weekStatusOf(weeks, weekNum) !== 'CLOSED'
+      );
     },
-    [
-      advEditMode,
-      advLeaderEntryFromWeek,
-      canEditBaseWeek,
-      canWriteAdv,
-      category,
-      isAdvSheetView,
-      isArchivedView,
-      usesOneToEightWeeks,
-      weeks,
-    ],
+    [advEditMode, canEditBaseWeek, category, weeks],
   );
 
   // BASE 단일 팀 표: 지난(CLOSED) 주차가 아니면(진행 중·아직 오지 않은 주차 모두) 이 탭에서 버튼으로 상태를 입력한다.
@@ -1904,15 +1825,11 @@ export function InternalCategoryAttendancePage({
     return isWeekDirectEditable(weekNum ?? selectedWeek);
   };
   const editStatusOptions = category === 'ADV' ? ADV_STATUS_OPTIONS : BASE_STATUS_OPTIONS;
-  /** 수정 버튼 없이 바로 고르는 칸의 상태. 부문 전체는 지금처럼 비대면이 없다. */
-  const inlineStatusOptions = viewAdvTrack ? BASE_STATUS_OPTIONS : editStatusOptions;
   /** 주차 하나 표의 출결 칸에 놓이는 상태 버튼 수. 글자만 보이면 0이다. */
   const statusButtonCount =
-    isTableEditMode && category !== 'STUDY' && !isMatrixMode
+    (isTableEditMode && category !== 'STUDY' && !isMatrixMode) || isBaseWeekSelectable()
       ? editStatusOptions.length
-      : isBaseWeekSelectable()
-        ? inlineStatusOptions.length
-        : 0;
+      : 0;
 
   // 열 너비는 표 모양(열 구성)마다 따로 기억한다. 한 표에서 끈 너비가 열 구성이 다른 표로 옮겨 가지 않는다.
   const tableLayoutKey = [
@@ -2007,7 +1924,7 @@ export function InternalCategoryAttendancePage({
         colWidths.status +
         defaultStatusColWidth(
           category === 'ADV',
-          statusButtonCount || (isWeekEditable ? inlineStatusOptions.length : 0),
+          statusButtonCount || (isWeekEditable ? editStatusOptions.length : 0),
         ),
       690,
     );
@@ -2094,7 +2011,6 @@ export function InternalCategoryAttendancePage({
     termPeriod,
     distinctMembers,
     concurrentMemberIds,
-    studyMembers,
     viewCohort,
     currentTermWeeks,
     attendance,
@@ -2192,7 +2108,7 @@ export function InternalCategoryAttendancePage({
     memberScores,
   ]);
 
-  /** 출석부 칸 하나를 저장한다(BASE ATT-38, ADV ATT-42). */
+  /** 출석부 칸 하나를 저장한다(BASE ATT-38, ADV ATT-42·86). */
   function saveSheetCell<Request extends { cells: readonly { record_id: number | null }[] }>(
     request: Request | null,
     canEdit: boolean,
@@ -2210,104 +2126,92 @@ export function InternalCategoryAttendancePage({
     void save(request, () => setPendingStudyChange(null));
   }
 
-  /** 이 화면에서 바꾼 상태를 공용 저장소(DB)에 저장한다. rawId는 멤버ID 또는 "멤버ID:멘멘"/"멤버ID:친바". */
+  /** 이 화면에서 바꾼 상태를 저장한다. rawId는 멤버ID 또는 "멤버ID:멘멘"/"멤버ID:친바". */
   function reportStudyChange(
     rawId: string,
     weekNum: number,
-    change: Partial<AttendanceChange>,
+    status: AttendStatus,
     reason?: string,
   ) {
     if (!isDbCategory || isArchivedView) return;
     const [memberId] = rawId.split(':');
     // 다시 읽기에 실패한 뒤에도 사유 창에서 다시 저장할 수 있게 둔다. 옛 version이면 서버가 거절한다.
     if (category === 'SESSION') {
-      if (isSavingBaseCell || isLoadingBaseSheet || !baseSheet || !change.status) return;
+      if (isSavingBaseCell || isLoadingBaseSheet || !baseSheet) return;
       saveSheetCell(
-        baseCellRequest(baseSheet, Number(memberId), weekNum, change.status, reason),
+        baseCellRequest(baseSheet, Number(memberId), weekNum, status, reason),
         canEditBaseCell(baseSheet, Number(memberId), weekNum),
         reason,
         saveBaseCell,
       );
       return;
     }
-    if (isAdvSheetView) {
-      if (isSavingAdvCell || isLoadingAdvSheet || !advWeekSheet || !activeAdvTeamId) return;
-      if (!change.status) return;
+    if (viewAdvTrack) {
+      if (isSavingAdvCell || isLoadingAdvSheet || !advTrackSheet) return;
       saveSheetCell(
-        advCellRequest(advWeekSheet, activeAdvTeamId, Number(memberId), change.status, reason),
+        advTrackCellRequest(advTrackSheet, Number(memberId), weekNum, status, reason),
+        canEditAdvTrackCell(advTrackSheet, Number(memberId), weekNum),
+        reason,
+        advTrackState.save,
+      );
+      return;
+    }
+    if (category === 'ADV') {
+      if (isSavingAdvCell || isLoadingAdvSheet || !advWeekSheet || !activeAdvTeamId) return;
+      saveSheetCell(
+        advCellRequest(advWeekSheet, activeAdvTeamId, Number(memberId), status, reason),
         editableAdvMember(advWeekSheet, activeAdvTeamId, Number(memberId)) !== undefined,
         reason,
-        saveAdvCell,
+        advTeamSheet.save,
       );
       return;
     }
-    // 두 팀에 속한 회원이 있어, 지금 보는 명단(팀 하나나 부문 하나)에서 팀을 찾는다.
-    const teamId = baseAttendees.find((a) => a.id === memberId)?.teamId;
-    const team = studyTeams?.find((t) => t.id === teamId);
-    if (!team) return;
-    if (category === 'STUDY') {
-      if (
-        isSavingStudyCell ||
-        isStudyReloadFailed ||
-        !canWriteStudy ||
-        !activeStudyId ||
-        !change.status ||
-        team.id !== String(activeStudyId)
-      )
-        return;
-      const subType = rawId.split(':')[1];
-      const studyRow: StudyRow =
-        subType === '멘멘' ? 'MENMEN' : subType === '친바' ? 'CHINBA' : 'GENERAL';
-      const round = studySheet?.rounds.find((item) => item.round_no === weekNum);
-      const cell = round?.cells.find(
-        (item) => item.enrollment_id === Number(memberId) && item.study_row === studyRow,
-      );
-      // 저장할 것이 없으면 사유 창도 닫는다(열려 있지 않으면 아무 일 없음).
-      if (!round?.can_direct_edit || !cell) {
-        setPendingStudyChange(null);
-        return;
-      }
-      const status = studyStatusOf(change.status);
-      if ((cell.record?.status ?? null) === status) {
-        setPendingStudyChange(null);
-        return;
-      }
-      if (cell.record && !reason) return;
-      const cellBody = {
-        enrollment_id: cell.enrollment_id,
-        status,
-        record_id: cell.record?.record_id ?? null,
-        version: cell.record?.version ?? null,
-        ...(reason ? { reason } : {}),
-      };
-      // 일반 스터디의 첫 기록은 진행일과 함께 저장한다(ATT-50).
-      if (studyRow === 'GENERAL' && !round.held_on) {
-        setHeldOnRequest({
-          roundNo: round.round_no,
-          description: `${studyRoundLabelOf(round.round_no)} 첫 기록을 저장하려면 진행일을 입력해주세요.`,
-          currentHeldOn: null,
-          first: { enrollmentId: cell.enrollment_id, status },
-        });
-        return;
-      }
-      saveStudyCells(
-        {
-          group_id: activeStudyId,
-          round_no: round.round_no,
-          study_row: studyRow,
-          cells: [cellBody],
-        },
-        // 사유 창은 저장에 성공했을 때만 닫는다. 실패하면 입력한 사유를 두고 다시 저장하게 한다.
-        () => setPendingStudyChange(null),
-      );
+    if (isSavingStudyCell || isStudyReloadFailed || !canWriteStudy || !activeStudyId) return;
+    const subType = rawId.split(':')[1];
+    const studyRow: StudyRow =
+      subType === '멘멘' ? 'MENMEN' : subType === '친바' ? 'CHINBA' : 'GENERAL';
+    const round = studySheet?.rounds.find((item) => item.round_no === weekNum);
+    const cell = round?.cells.find(
+      (item) => item.enrollment_id === Number(memberId) && item.study_row === studyRow,
+    );
+    // 저장할 것이 없으면 사유 창도 닫는다(열려 있지 않으면 아무 일 없음).
+    if (!round?.can_direct_edit || !cell) {
+      setPendingStudyChange(null);
       return;
     }
-    onStudyAttendanceChange?.({
-      teamId: team.id,
-      weekNum,
-      memberKey: rawId,
-      ...change,
-    });
+    const nextStatus = studyStatusOf(status);
+    if ((cell.record?.status ?? null) === nextStatus) {
+      setPendingStudyChange(null);
+      return;
+    }
+    if (cell.record && !reason) return;
+    const cellBody = {
+      enrollment_id: cell.enrollment_id,
+      status: nextStatus,
+      record_id: cell.record?.record_id ?? null,
+      version: cell.record?.version ?? null,
+      ...(reason ? { reason } : {}),
+    };
+    // 일반 스터디의 첫 기록은 진행일과 함께 저장한다(ATT-50).
+    if (studyRow === 'GENERAL' && !round.held_on) {
+      setHeldOnRequest({
+        roundNo: round.round_no,
+        description: `${studyRoundLabelOf(round.round_no)} 첫 기록을 저장하려면 진행일을 입력해주세요.`,
+        currentHeldOn: null,
+        first: { enrollmentId: cell.enrollment_id, status: nextStatus },
+      });
+      return;
+    }
+    saveStudyCells(
+      {
+        group_id: activeStudyId,
+        round_no: round.round_no,
+        study_row: studyRow,
+        cells: [cellBody],
+      },
+      // 사유 창은 저장에 성공했을 때만 닫는다. 실패하면 입력한 사유를 두고 다시 저장하게 한다.
+      () => setPendingStudyChange(null),
+    );
   }
 
   function studyRoundLabelOf(roundNo: number): string {
@@ -2398,27 +2302,21 @@ export function InternalCategoryAttendancePage({
     );
   }
 
-  function handleStatusChange(attendeeId: string, newStatus: AttendStatus, targetWeekNum?: number) {
-    if (isArchivedView) return;
-    const targetWeek = targetWeekNum || (selectedWeek === 0 ? latestWeekNum : selectedWeek);
-    reportStudyChange(attendeeId, targetWeek, { status: newStatus });
-  }
-
   /** 고른 주차의 ADV 출석부에서 이 회원의 칸. */
-  const advMemberOf = (att: InternalAttendee) =>
-    isAdvSheetView
-      ? advTeam?.members.find((member) => String(member.enrollment_id) === att.id)
-      : undefined;
+  const advCellOf = (att: InternalAttendee) =>
+    viewAdvTrack
+      ? advTrackCellOf(advTrackSheet, Number(att.id), selectedWeek)
+      : advTeam?.members.find((member) => String(member.enrollment_id) === att.id);
   /** 고칠 때 보이는 상태. ADV는 저장된 기록이다. */
   const editStatusOf = (att: InternalAttendee): AttendStatus =>
-    isAdvSheetView ? recordedStatusOf(advMemberOf(att)) : att.status;
+    category === 'ADV' ? recordedStatusOf(advCellOf(att)) : att.status;
 
-  /** BASE·ADV 칸의 상태를 고르면: 기록이 있으면 사유 창을 띄우고, 첫 입력이면 바로 저장한다(ATT-38·42). */
+  /** BASE·ADV 칸의 상태를 고르면: 기록이 있으면 사유 창을 띄우고, 첫 입력이면 바로 저장한다(ATT-38·42·86). */
   function requestSheetStatus(att: InternalAttendee, to: AttendStatus) {
     const from = editStatusOf(att);
     if (from === to) return;
     if (from === 'unmarked') {
-      handleStatusChange(att.id, to, selectedWeek);
+      reportStudyChange(att.id, selectedWeek, to);
       return;
     }
     // 기록을 지우는 것(미정)도 사유를 받는다.
@@ -2543,7 +2441,7 @@ export function InternalCategoryAttendancePage({
     if (!cell?.record) {
       if (to === 'unmarked') return;
       if (confirmStatusEdit(`${row.name} ${week.label}`, from, to, STUDY_STATUS_LABEL))
-        handleStatusChange(row.id, to, week.weekNum);
+        reportStudyChange(row.id, week.weekNum, to);
       return;
     }
     if (cell.record.status === studyStatusOf(to)) return;
@@ -3253,7 +3151,7 @@ export function InternalCategoryAttendancePage({
     );
   };
 
-  const isSheetLocked = isBaseLocked || (isAdvSheetView && isAdvLocked);
+  const isSheetLocked = isBaseLocked || (category === 'ADV' && isAdvLocked);
   /** 주차 하나 표의 출결 글자. 승인 전 제출 값은 흐리게, 마감 뒤 미제출은 흐린 무단결석으로 보인다. */
   const rosterStatusText = (att: InternalAttendee) => {
     const item = pendingAdvItemOf(att);
@@ -3276,7 +3174,7 @@ export function InternalCategoryAttendancePage({
     }
     // 주차 출석부를 읽는 동안에는 전체 출석부의 값을 쓴다.
     const isMissing =
-      advMemberOf(att)?.is_missing_submission ??
+      advCellOf(att)?.is_missing_submission ??
       missingCells.has(missingCellKey(att.teamId, att.id, selectedWeek));
     const label = ATTEND_STATUS_LABEL[att.status] || att.status;
     return (
@@ -3311,14 +3209,10 @@ export function InternalCategoryAttendancePage({
             <StatusSegment
               ariaLabel="출결 상태"
               value={editStatusOf(att)}
-              options={inlineStatusOptions}
+              options={editStatusOptions}
               styles={ATTEND_STATUS_STYLES}
               disabled={isSheetLocked}
-              onChange={(next) =>
-                usesSheetWeeks
-                  ? requestSheetStatus(att, next)
-                  : handleStatusChange(att.originalId || att.id, next, att.weekNum)
-              }
+              onChange={(next) => requestSheetStatus(att, next)}
             />
           </div>
         </td>
@@ -3333,20 +3227,14 @@ export function InternalCategoryAttendancePage({
               disabled={isSheetLocked}
               onChange={(next) => {
                 // BASE와 ADV 출석부의 기존 기록은 확인 창 대신 사유 창으로 묻는다.
-                if (usesSheetWeeks && editStatusOf(att) !== 'unmarked') {
+                if (editStatusOf(att) !== 'unmarked') {
                   requestSheetStatus(att, next);
                   return;
                 }
                 const weekLabel =
                   weekList.find((week) => week.weekNum === att.weekNum)?.label ?? '';
-                if (
-                  confirmStatusEdit(
-                    `${att.name} ${weekLabel}`.trim(),
-                    editStatusOf(att) || 'unmarked',
-                    next,
-                  )
-                ) {
-                  handleStatusChange(att.originalId || att.id, next, att.weekNum);
+                if (confirmStatusEdit(`${att.name} ${weekLabel}`.trim(), 'unmarked', next)) {
+                  reportStudyChange(att.id, selectedWeek, next);
                 }
               }}
             />
@@ -3373,9 +3261,7 @@ export function InternalCategoryAttendancePage({
   /** 수정 버튼으로 고치는 주차인지. BASE는 지난 주차만이고, 진행 중 주차는 바로 입력한다. */
   const canCorrectWeek =
     category === 'ADV'
-      ? viewAdvTrack
-        ? canCorrectTrackWeek
-        : advEditMode === 'BUTTON'
+      ? advEditMode === 'BUTTON'
       : category === 'SESSION' &&
         weekStatusOf(weeks, selectedWeek) === 'CLOSED' &&
         canEditBaseWeek(selectedWeek);
@@ -3449,7 +3335,7 @@ export function InternalCategoryAttendancePage({
   const weekBar =
     (isLoadingStudySheet && !shownStudySheet) ||
     (isLoadingBaseSheet && !shownBaseSheet) ||
-    (isAdvSheetView && isLoadingAdvSheet && !advDashboard) ? (
+    (category === 'ADV' && isLoadingAdvSheet && !advDashboard) ? (
       <div className="invisible" aria-hidden="true" inert>
         {periodTabs}
       </div>
@@ -3834,7 +3720,6 @@ export function InternalCategoryAttendancePage({
 
             {/* Photo Section: 원래처럼 사진만 깔끔하게 노출 */}
             {(() => {
-              const currentWeekKey = selectedWeek === 0 ? latestWeekNum : selectedWeek;
               const teamUploadedPhoto = liveEvidenceUrl(submissionDetail?.evidences.photo);
               const currentDisplayPhoto = teamUploadedPhoto || '';
 
@@ -3871,8 +3756,8 @@ export function InternalCategoryAttendancePage({
                       setZoomPhoto({
                         url: currentDisplayPhoto,
                         weekLabel:
-                          roundColumns.find((column) => column.weekNum === currentWeekKey)?.label ??
-                          `${currentWeekKey}주차`,
+                          roundColumns.find((column) => column.weekNum === selectedWeek)?.label ??
+                          `${selectedWeek}주차`,
                       })
                     }
                     className="relative group w-fit max-w-[480px] sm:max-w-[540px] rounded-md overflow-hidden border border-slate-200/90 bg-white shadow-2xs hover:border-slate-300 transition-all duration-300 cursor-zoom-in select-none"
@@ -3968,7 +3853,7 @@ export function InternalCategoryAttendancePage({
             )}
 
             {/* Table Container: 상단 모서리 깨짐 없는 깔끔한 솔리드 라운드 박스 */}
-            {(category === 'SESSION' && !shownBaseSheet) || (isAdvSheetView && !advDashboard) ? (
+            {(category === 'SESSION' && !shownBaseSheet) || (category === 'ADV' && !advBoard) ? (
               // 읽기 실패는 위 안내가 알린다. 기록이 없는 것으로 보이지 않게 빈 표 안내를 띄우지 않는다.
               (isLoadingBaseSheet || isLoadingAdvSheet) && (
                 <p role="status" className="py-8 text-center text-xs text-slate-400">
@@ -4120,7 +4005,7 @@ export function InternalCategoryAttendancePage({
           }}
           onSave={(reason) => {
             const { rowId, weekNum, status } = pendingStudyChange;
-            reportStudyChange(rowId, weekNum, { status }, reason);
+            reportStudyChange(rowId, weekNum, status, reason);
           }}
         />
       )}
@@ -4394,7 +4279,8 @@ export function InternalCategoryAttendancePage({
                     title="팀 정보를 불러오지 못했습니다."
                     onRetry={() => void groupSettings.reload()}
                   />
-                ) : (isGroupSettings ? settingsDetail && rosterCandidates : true) &&
+                ) : (!isGroupSettings || settingsDetail) &&
+                  rosterCandidates &&
                   settingsSelection.leaderId === null ? (
                   <p className="text-xs text-slate-600">
                     저장하려면 {isGroupSettings ? '스터디장' : '팀장'}을 지정해 주세요.

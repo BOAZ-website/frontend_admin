@@ -12,7 +12,11 @@ type Schemas = components['schemas'];
 /** ADV 출결 상태. 스터디에서만 쓰는 ABSENT_STUDY를 뺀다. */
 export type AdvStatus = Exclude<NonNullable<Schemas['Record']['status']>, 'ABSENT_STUDY'>;
 export type AdvSubmissionStatus = NonNullable<Schemas['SubmissionDetailResponse']['status']>;
-export type AdvEditBlockedReason = 'SEASON_ARCHIVED' | 'SEASON_NOT_ACTIVE' | 'SUBMISSION_PENDING';
+export type AdvEditBlockedReason =
+  'SEASON_ARCHIVED' | 'SEASON_NOT_ACTIVE' | 'ADV_TRACK_ENTRY_WEEK' | 'SUBMISSION_PENDING';
+/** 부문 출석부(ATT-85)의 입력을 막는 이유. */
+export type AdvTrackEditBlockedReason =
+  'SEASON_ARCHIVED' | 'SEASON_NOT_ACTIVE' | 'ADV_TEAM_ENTRY_WEEK';
 
 export interface AdvRecord {
   record_id: number;
@@ -164,6 +168,55 @@ export interface SaveAdvRecordsResponse extends Required<
   results: AdvRecordResult[];
 }
 
+/** ATT-85 응답의 한 줄. 팀이 없는 회원도 있다. */
+export interface AdvTrackSheetRow extends AdvMember {
+  is_parallel: boolean;
+  /** 이 부문의 ADV 팀 */
+  group_id: number | null;
+  group_name: string | null;
+  /** 주차별 칸. weeks와 순서와 개수가 같다. */
+  cells: {
+    week_id: number;
+    record: AdvRecord | null;
+    effective_status: AdvStatus | null;
+    is_missing_submission: boolean;
+    submission_status: AdvSubmissionStatus | null;
+  }[];
+}
+
+/** ATT-85 응답. */
+export interface AdvTrackSheet {
+  season: SeasonRef;
+  track: Track;
+  allowed_statuses: AdvStatus[];
+  weeks: {
+    week_id: number;
+    week_no: number;
+    activity_week_no: number | null;
+    period_type: PeriodTypeValue;
+    period_week_no: number;
+    start_date: string;
+    end_date: string;
+    is_void: boolean;
+    is_current: boolean;
+    is_closed: boolean;
+    entry_mode: AdvWeekSheet['entry_mode'];
+    can_edit: boolean;
+    edit_blocked_reason: AdvTrackEditBlockedReason | null;
+    summary: AdvSummary;
+  }[];
+  rows: AdvTrackSheetRow[];
+}
+
+/** ATT-86 요청. 칸은 ATT-42와 같다. */
+export interface SaveAdvTrackRecordsRequest
+  extends Pick<Schemas['AdvTrackRecordsRequest'], 'week_id'>, Pick<SaveAdvRecordsRequest, 'cells'> {
+  track: Track;
+}
+
+/** ATT-86 응답. */
+export type SaveAdvTrackRecordsResponse = Pick<SaveAdvRecordsResponse, 'summary' | 'results'>;
+
 type Account = { admin_id: number; name: string };
 
 /** ATT-44 응답(ADV 제출). */
@@ -226,6 +279,20 @@ export async function saveAdvRecords(
   request: SaveAdvRecordsRequest,
 ): Promise<SaveAdvRecordsResponse> {
   return responseData(await api.put(`${BASE}/adv/records`, request), 'write');
+}
+
+/** 부문 하나의 ADV 출석부를 반기 전체 주차로 조회한다(ATT-85). */
+export async function fetchAdvTrackSheet(track: Track, seasonId: number): Promise<AdvTrackSheet> {
+  return responseData(
+    await api.get(withQuery(`${BASE}/adv/track-sheet`, { track, season_id: seasonId })),
+  );
+}
+
+/** ADV 부문 출결을 저장한다(ATT-86). 팀장 입력이 시작되기 전 주차만 받는다. 칸별 결과는 results에 있다. */
+export async function saveAdvTrackRecords(
+  request: SaveAdvTrackRecordsRequest,
+): Promise<SaveAdvTrackRecordsResponse> {
+  return responseData(await api.put(`${BASE}/adv/track-records`, request), 'write');
 }
 
 /** ADV 제출 상세(ATT-44). 승인과 증빙 주소는 studySubmissionReviewApi.ts의 함수를 같이 쓴다. */

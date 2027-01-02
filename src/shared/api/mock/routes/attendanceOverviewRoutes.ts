@@ -12,9 +12,8 @@ import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { queryAll } from '@/shared/db/createDatabase';
 import { todayKst } from '@/shared/lib/clock';
 
-import { loadAdvSessions } from '../advRecords';
+import { loadAdvMemberWeeks } from '../advRecords';
 import { isAfterParallelQuit, loadBaseSessions, recordedBaseTracks } from '../baseRecords';
-import { listMembers, listTeams } from '../queries';
 import { ApiError, type MockRoute } from '../router';
 import { hasPermission, requireAny } from './adminAccountRoutes';
 import { enrollmentsOf, filterOf, readSeasonScores, seasonOf } from './seasonScoreRoutes';
@@ -120,24 +119,7 @@ export function readAttendanceOverview(
       ?.statuses.get(memberId);
     return status ? { ...BLANK, status: STATUS[status], source: 'DIRECT' } : BLANK;
   };
-  const advTeams = listTeams(db, { semesterCohort: season.id, group: 'ADV' }).map((team) => ({
-    ...team,
-    members: listMembers(db, team),
-    sessions: loadAdvSessions(db, team),
-  }));
-  type Team = (typeof advTeams)[number];
-  const advStateOf = (team: Team | undefined, memberId: number, week: Week): OverviewCellState => {
-    const teamMember = team?.members.find((member) => member.userId === memberId);
-    const session = team?.sessions.find((item) => item.weekNo === week.week_no);
-    const record = session?.records.find(
-      (item) => item.memberId === teamMember?.id && item.subType === '' && STATUS[item.status],
-    );
-    if (record) return { ...BLANK, status: STATUS[record.status], source: 'DIRECT' };
-    // ATT-72와 같게, 마감이 지나도록 제출하지 않은 ADV 주차는 무단결석으로 본다.
-    return session?.isMissing
-      ? { ...BLANK, status: 'UNEXCUSED_ABSENCE', is_missing_submission: true }
-      : BLANK;
-  };
+  const advWeeksOf = loadAdvMemberWeeks(db, season.id, today);
 
   const scores =
     hasPermission(db, actor, 'ATTENDANCE_SCORE_READ') && season.status !== 'DRAFT'
@@ -171,19 +153,27 @@ export function readAttendanceOverview(
       const ownTrack = recordedTracks.has(row.track)
         ? row.track
         : ([...recordedTracks].find((track) => track !== parallelTrack) ?? row.track);
-      const ownAdvTeams = advTeams.filter((team) =>
-        team.members.some((member) => member.userId === row.member_id),
-      );
-      // 두 ADV 팀이면 하나는 병행 부문 팀이다(groupRoutes.ts canJoinAdvTeam).
-      const ownAdvTeam = ownAdvTeams.find((team) => team.track !== parallelTrack);
-      const parallelAdvTeam = ownAdvTeams.find((team) => team.track === parallelTrack);
+      const advWeeks = row.season_role === 'ADV' ? advWeeksOf({ ...row, parallel_quit_on }) : [];
+      const advStateOf = (week: Week, isParallel: boolean): OverviewCellState => {
+        const found = advWeeks.find(
+          (item) => item.weekNo === week.week_no && item.isParallel === isParallel,
+        );
+        if (!found) return BLANK;
+        // ATT-72와 같게, 마감이 지나도록 제출하지 않은 ADV 주차는 무단결석으로 본다.
+        return {
+          ...BLANK,
+          status: STATUS[found.status],
+          source: found.isMissing ? null : 'DIRECT',
+          is_missing_submission: found.isMissing,
+        };
+      };
       const stateOf = (week: Week) =>
         row.season_role === 'ADV'
-          ? advStateOf(ownAdvTeam, row.member_id, week)
+          ? advStateOf(week, false)
           : baseStateOf(ownTrack, row.member_id, week);
       const parallelStateOf = (track: string, week: Week) =>
         row.season_role === 'ADV'
-          ? advStateOf(parallelAdvTeam, row.member_id, week)
+          ? advStateOf(week, true)
           : baseStateOf(track, row.member_id, week);
       const cells = weeks.flatMap((week) =>
         types.map((type) => {

@@ -1,36 +1,18 @@
 /**
  * BASE·ADV·스터디 출결 관리 화면 데이터. 화면을 열 때 API로 읽는다.
- *   · 이 구분의 팀(모든 반기). 명단과 출결은 화면이 출석부에서 따로 읽는다(useBaseSheet, useAdvSheet, useStudySheet)
- *   · ADV 부문별 출석 현황의 팀원과 출결. 부문 입력 API(ATT-85·86)가 생기기 전까지 옛 경로로 읽고 저장한다
- *   · 병행 판정용 다른 구분의 팀과 팀원
- *   · 회원 목록, 반기별 주차(진행 상태·날짜)
- * 저장(부문별 출결 변경·팀원 관리·팀 생성)은 API로 한 뒤 다시 읽는다. 출결 칸 변경은 화면에 먼저 반영하고 저장한다.
+ * 이 구분의 팀(모든 반기)만 읽는다. 주차, 명단, 출결은 화면이 출석부에서 따로 읽고 저장한다(useBaseSheet, useAdvSheet, useStudySheet).
+ * 저장(팀원 관리·팀 생성)은 API로 한 뒤 다시 읽는다.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import {
-  fetchAdvTeamAttendance,
-  saveWeekAttendance,
-} from '@/entities/attendance/api/attendanceApi';
-import type { AttendanceState, AttendanceStatus } from '@/entities/attendance/model/types';
-import type { WeekInfo } from '@/entities/attendance/model/week';
 import {
   fetchEnrollments,
   fetchSeasonIdOfTerm,
   fetchSeasons,
 } from '@/entities/cohort/api/seasonApi';
-import { fetchSemesterWeeks } from '@/entities/cohort/api/semesterApi';
 import type { SemesterDto } from '@/entities/cohort/model/dto';
-import {
-  attendanceOfTeams,
-  membersOfTeams,
-  toStudyTeamInfo,
-} from '@/entities/study-team/model/adapters';
-import {
-  applyAttendanceChange,
-  type AttendanceChange,
-  type CreateAdvTeamInput,
-} from '@/entities/study-team/model/db';
+import { toStudyTeamInfo } from '@/entities/study-team/model/adapters';
+import type { CreateAdvTeamInput } from '@/entities/study-team/model/db';
 import {
   addGroupMember,
   assignGroupLeader,
@@ -43,10 +25,8 @@ import {
   renameGroup,
 } from '@/entities/study-team/api/groupApi';
 import type { CreateStudyGroupInput } from '@/entities/study-team/model/groupDto';
-import type { TeamAttendanceDto, TeamGroup } from '@/entities/study-team/model/dto';
-import type { Member, StudyTeamInfo } from '@/entities/study-team/model/types';
-import { fetchUsers } from '@/entities/user/api/usersApi';
-import type { UserProfile } from '@/entities/user/model/types';
+import type { TeamGroup } from '@/entities/study-team/model/dto';
+import type { StudyTeamInfo } from '@/entities/study-team/model/types';
 import { ApiError, isApiError } from '@/shared/api/apiError';
 import { alertApiError } from '@/shared/lib/alertApiError';
 import { formatApiError } from '@/shared/lib/formatApiError';
@@ -67,30 +47,12 @@ const GROUP_OF: Record<InternalCategory, TeamGroup> = {
 /** 화면의 팀과, 바꾸는 요청에 보낼 version. */
 type OwnTeam = StudyTeamInfo & { version: number };
 
-interface Source {
-  own: OwnTeam[];
-  /** ADV 부문별 출석 현황의 팀원과 주차별 출결(옛 경로). 스터디와 BASE는 비어 있다. */
-  advAttendance: TeamAttendanceDto[];
-  users: UserProfile[];
-  weekDates: Record<number, Record<number, string>>;
-  weeksByCohort: Record<number, WeekInfo[]>;
-  semesterByCohort: Record<number, SemesterDto>;
-}
-
 interface CategoryAttendanceData {
   status: 'loading' | 'ready' | 'error';
   error: Error | null;
   teams: StudyTeamInfo[];
-  members: Record<string, Member[]>;
-  attendance: AttendanceState;
-  users: UserProfile[];
-  /** 기수(ADV는 ADV 기수) → 주차 번호 → 날짜 */
-  weekDates: Record<number, Record<number, string>>;
-  /** 기수(ADV는 ADV 기수) → 그 반기의 주차와 진행 상태 */
-  weeksByCohort: Record<number, WeekInfo[]>;
   /** 기수(ADV는 ADV 기수) → 반기(지금 주차·기간 포함) */
   semesterByCohort: Record<number, SemesterDto>;
-  changeAttendance: (change: AttendanceChange) => void;
   reload: () => void;
   /** 읽기에 실패했을 때 이 화면의 데이터만 다시 읽는다(다른 화면 데이터는 건드리지 않음). */
   retry: () => void;
@@ -107,63 +69,10 @@ interface CategoryAttendanceData {
   createAdv: (input: CreateAdvTeamInput) => Promise<CreateTeamResult>;
 }
 
-const EMPTY: Source = {
-  own: [],
-  advAttendance: [],
-  users: [],
-  weekDates: {},
-  weeksByCohort: {},
-  semesterByCohort: {},
-};
+const NO_TEAMS: OwnTeam[] = [];
 
 function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
-}
-
-/**
- * 반기별 주차(진행 상태·날짜)를 화면이 쓰는 키(활동 기수, ADV는 ADV 기수)로 모은다.
- * 출결 주차는 주차 API 값만 쓴다. 반기 관리의 1주차 시작일·휴강과는 따로 관리한다.
- */
-async function loadSemesterWeeks(
-  semesters: readonly SemesterDto[],
-  group: TeamGroup,
-): Promise<Pick<Source, 'weekDates' | 'weeksByCohort' | 'semesterByCohort'>> {
-  // BASE의 주차와 날짜는 출석부(ATT-37)가 준다.
-  if (group === 'BASE')
-    return {
-      semesterByCohort: semestersByViewCohort(semesters, group),
-      weekDates: {},
-      weeksByCohort: {},
-    };
-  const entries = await Promise.all(
-    semesters.map(async (semester) => {
-      const key = group === 'ADV' ? semester.advTerm : semester.cohort;
-      if (key === null) return null;
-      return { key, weeks: await fetchSemesterWeeks(semester.semester) };
-    }),
-  );
-  const loaded = entries.filter((entry) => entry !== null);
-  return {
-    semesterByCohort: semestersByViewCohort(semesters, group),
-    weekDates: Object.fromEntries(
-      loaded.map(({ key, weeks }) => [
-        key,
-        Object.fromEntries(weeks.flatMap((week) => (week.date ? [[week.weekNum, week.date]] : []))),
-      ]),
-    ),
-    weeksByCohort: Object.fromEntries(
-      loaded.map(({ key, weeks }) => [
-        key,
-        weeks.map(({ weekNum, label, period, status }) => ({
-          id: `w${weekNum}`,
-          weekNum,
-          label,
-          period,
-          status,
-        })),
-      ]),
-    ),
-  };
 }
 
 /** 반기마다 그룹 목록(ATT-24)을 읽는다. 순서는 서버가 내려 준 그대로 둔다. */
@@ -192,7 +101,7 @@ async function loadGroups(
 }
 
 /**
- * @param semesters 반기 목록(반기 API). 주차 날짜와 생성 요청의 반기 표기를 찾는 데 쓴다.
+ * @param semesters 반기 목록(반기 API). 반기마다 팀을 읽고, 팀을 만들 반기를 찾는 데 쓴다.
  */
 export function useCategoryAttendanceData(
   category: InternalCategory,
@@ -201,39 +110,28 @@ export function useCategoryAttendanceData(
   const group = GROUP_OF[category];
   const [version, setVersion] = useState(0);
   const [state, setState] = useState<{
-    source: Source;
+    own: OwnTeam[];
     status: CategoryAttendanceData['status'];
     error: Error | null;
   }>({
-    source: EMPTY,
+    own: NO_TEAMS,
     status: 'loading',
     error: null,
   });
-  // 출결 칸 변경은 저장 응답을 기다리지 않고 화면에 먼저 반영한다.
-  const [attendance, setAttendance] = useState<AttendanceState>({});
+  const semesterByCohort = useMemo(
+    () => semestersByViewCohort(semesters, group),
+    [semesters, group],
+  );
 
   useEffect(() => {
     let isCancelled = false;
-    Promise.all([
-      group === 'BASE' ? [] : loadGroups(semesters, group === 'ADV' ? 'ADV_TEAM' : 'STUDY'),
-      group === 'ADV' ? fetchAdvTeamAttendance() : [],
-      // 회원 목록은 ADV·스터디 팀 설정에서만 쓴다.
-      group === 'BASE' ? [] : fetchUsers(),
-      loadSemesterWeeks(semesters, group),
-    ])
-      .then(([own, advAttendance, users, semesterWeeks]) => {
-        if (isCancelled) return;
-        setState({
-          source: {
-            own,
-            advAttendance,
-            users,
-            ...semesterWeeks,
-          },
-          status: 'ready',
-          error: null,
-        });
-        setAttendance(attendanceOfTeams(advAttendance));
+    const load =
+      group === 'BASE'
+        ? Promise.resolve(NO_TEAMS)
+        : loadGroups(semesters, group === 'ADV' ? 'ADV_TEAM' : 'STUDY');
+    load
+      .then((own) => {
+        if (!isCancelled) setState({ own, status: 'ready', error: null });
       })
       .catch((error: unknown) => {
         if (!isCancelled) setState((prev) => ({ ...prev, status: 'error', error: toError(error) }));
@@ -250,48 +148,17 @@ export function useCategoryAttendanceData(
     setVersion((value) => value + 1);
   }, []);
 
-  const { source } = state;
-  const view = useMemo(
-    () => ({ teams: source.own, members: membersOfTeams(source.advAttendance) }),
-    [source],
-  );
-
-  const changeAttendance = useCallback(
-    (change: AttendanceChange) => {
-      // 스터디(ATT-50), BASE(ATT-38), ADV 팀(ATT-42) 칸은 화면이 따로 저장한다. 여기로 오면 화면이 잘못 부른 것이다.
-      if (group !== 'ADV') {
-        console.error('스터디·BASE 출결은 이 함수로 저장하지 않습니다.');
-        return;
-      }
-      const [memberId, subType = ''] = change.memberKey.split(':');
-      const current =
-        attendance[`w${change.weekNum}|study|${change.teamId}`]?.statuses[change.memberKey];
-      const status: AttendanceStatus = change.status ?? current ?? 'unmarked';
-      setAttendance((prev) => applyAttendanceChange(prev, change));
-      saveWeekAttendance(group, change.teamId, change.weekNum, {
-        records: [{ memberId, subType: subType as '' | '멘멘' | '친바', status }],
-      }).catch((error: unknown) => {
-        alertApiError(error);
-        reload();
-      });
-    },
-    [attendance, group, reload],
-  );
+  const { own } = state;
 
   return {
     status: state.status,
     error: state.error,
-    ...view,
-    attendance,
-    users: source.users,
-    weekDates: source.weekDates,
-    weeksByCohort: source.weeksByCohort,
-    semesterByCohort: source.semesterByCohort,
-    changeAttendance,
+    teams: own,
+    semesterByCohort,
     reload,
     retry,
     removeTeam: async (teamId) => {
-      const team = source.own.find((item) => item.id === teamId);
+      const team = own.find((item) => item.id === teamId);
       if (!team) return false;
       try {
         // 화면이 본 version을 보낸다. 다시 읽어 보내면 그사이 다른 사람이 바꾼 그룹도 지워진다.
@@ -306,7 +173,7 @@ export function useCategoryAttendanceData(
       }
     },
     saveAdvSettings: async (teamId, changes, add, remove) => {
-      const team = source.own.find((item) => item.id === teamId);
+      const team = own.find((item) => item.id === teamId);
       if (!team) return false;
       let savedChange = false;
       try {
@@ -380,7 +247,7 @@ export function useCategoryAttendanceData(
     createAdv: async ({ cohort, track, teamName, leaderId, members }) => {
       try {
         // ADV 기수는 반기끼리 겹칠 수 있어, 기수로 다시 찾지 않고 화면이 보는 반기에 만든다.
-        const semester: SemesterDto | undefined = source.semesterByCohort[cohort];
+        const semester: SemesterDto | undefined = semesterByCohort[cohort];
         if (!semester)
           return {
             error: `${cohort}기가 ADV인 반기를 찾을 수 없습니다. 반기 관리에서 이 기수의 반기를 확인해 주세요.`,

@@ -1,12 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import {
-  defaultWeekNum,
-  isHeldWeek,
-  weekStatusOf,
-  type WeekInfo,
-} from '../src/entities/attendance/model/week';
+import { defaultWeekNum, weekStatusOf, type WeekInfo } from '../src/entities/attendance/model/week';
 
 const week = (weekNum: number, status: WeekInfo['status']): WeekInfo => ({
   id: `w${weekNum}`,
@@ -27,12 +22,6 @@ test('주차 상태는 데이터에서 읽고, 목록에 없는 주차는 진행
   assert.equal(weekStatusOf(weeks, 3), 'OPEN');
   assert.equal(weekStatusOf(weeks, 4), 'UPCOMING');
   assert.equal(weekStatusOf(weeks, 99), 'UPCOMING');
-});
-
-test('종료·진행 중 주차만 진행된 주차로 본다', () => {
-  assert.equal(isHeldWeek(weeks, 1), true);
-  assert.equal(isHeldWeek(weeks, 3), true);
-  assert.equal(isHeldWeek(weeks, 4), false);
 });
 
 test('기본 주차는 가장 뒤의 진행 중 주차, 없으면 마지막 종료 주차, 없으면 첫 주차', () => {

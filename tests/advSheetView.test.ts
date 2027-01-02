@@ -13,13 +13,13 @@ import type {
 } from '../src/entities/attendance/api/advAttendanceApi';
 import {
   advCellRequest,
-  advEditModeOf,
   advMissingCells,
   advSheetAttendees,
   advSheetDates,
   advSheetWeeks,
   advTeamOf,
   buildAdvAttendance,
+  canCorrectAdvWeek,
   editableAdvMember,
   isAdvInactive,
   missingCellKey,
@@ -144,34 +144,27 @@ test('정정 사유는 주차 출석부를 읽은 뒤에만 있고, 정정한 �
   assert.equal(memosOf(sheet)?.[members[1].enrollment_id], '');
 });
 
-test('고치는 방법은 서버 값으로 정한다', async (t) => {
-  const sheet = (await setup(t)).weekSheet(WEEK_1);
-  const withWeek = (week: Partial<AdvWeekSheet['week']>, over: Partial<AdvWeekSheet> = {}) => ({
+test('수정 버튼은 서버가 고칠 수 있다고 한 진행 중, 지난 주차에만 있다', async (t) => {
+  const { weekSheet } = await setup(t);
+  const sheet = weekSheet(WEEK_4);
+  const withWeek = (week: Partial<AdvWeekSheet['week']>) => ({
     ...sheet,
-    ...over,
     week: { ...sheet.week, ...week },
   });
-  const current = { is_closed: false, is_current: true };
-  assert.equal(advEditModeOf(sheet, TEAM), 'BUTTON');
-  assert.equal(advEditModeOf(withWeek(current, { entry_mode: 'DIRECT' }), TEAM), 'INLINE');
-  assert.equal(
-    advEditModeOf(withWeek(current, { entry_mode: 'LEADER_SUBMISSION' }), TEAM),
-    'BUTTON',
-  );
-  assert.equal(advEditModeOf(withWeek({ is_closed: false, is_current: false }), TEAM), null);
-  assert.equal(advEditModeOf(withWeek({ is_void: true }), TEAM), null);
-  const locked = {
-    ...sheet,
-    teams: sheet.teams.map((team) => ({ ...team, can_direct_edit: false })),
-  };
-  assert.equal(advEditModeOf(locked, TEAM), null);
-  assert.equal(advCellRequest(locked, TEAM, firstMemberOf(sheet).enrollment_id, 'late'), null);
-  assert.equal(advEditModeOf(sheet, '없는 팀'), null);
+  assert.equal(canCorrectAdvWeek(sheet, TEAM), true);
+  assert.equal(canCorrectAdvWeek(withWeek({ is_closed: true, is_current: false }), TEAM), true);
+  assert.equal(canCorrectAdvWeek(withWeek({ is_closed: false, is_current: false }), TEAM), false);
+  assert.equal(canCorrectAdvWeek(withWeek({ is_void: true }), TEAM), false);
+  assert.equal(canCorrectAdvWeek(sheet, '없는 팀'), false);
+  // 부문 입력 주차는 팀 화면에서 고치지 못한다.
+  const direct = weekSheet(WEEK_1);
+  assert.equal(canCorrectAdvWeek(direct, TEAM), false);
+  assert.equal(advCellRequest(direct, TEAM, firstMemberOf(direct).enrollment_id, 'late'), null);
 });
 
 test('휴동 회원과 병행 포기일이 든 주차부터의 회원은 고칠 수 없다', async (t) => {
   const { weekSheet, dashboard: read } = await setup(t);
-  const sheet = weekSheet(WEEK_1);
+  const sheet = weekSheet(WEEK_4);
   const { enrollment_id: id } = firstMemberOf(sheet);
   const { start_date, end_date } = sheet.week;
   assert.ok(editableAdvMember(sheet, TEAM, id));
@@ -198,7 +191,11 @@ test('휴동 회원과 병행 포기일이 든 주차부터의 회원은 고칠 
 
 test('바뀐 칸만 version과 함께 저장하고, 옛 version이면 충돌로 알린다', async (t) => {
   const { weekSheet, save } = await setup(t);
-  const sheet = weekSheet(WEEK_1);
+  const empty = weekSheet(WEEK_4);
+  const first = advCellRequest(empty, TEAM, firstMemberOf(empty).enrollment_id, 'present');
+  assert.ok(first);
+  save(first);
+  const sheet = weekSheet(WEEK_4);
   const member = advTeamOf(sheet, TEAM)?.members.find((item) => item.record);
   assert.ok(member?.record);
   const id = member.enrollment_id;
@@ -208,7 +205,7 @@ test('바뀐 칸만 version과 함께 저장하고, 옛 version이면 충돌로 
   assert.ok(request);
   assert.equal(request.cells[0].version, member.record.version);
   assert.equal(saveFailureOf(save(request).results), null);
-  const saved = advTeamOf(weekSheet(WEEK_1), TEAM)?.members.find(
+  const saved = advTeamOf(weekSheet(WEEK_4), TEAM)?.members.find(
     (item) => item.enrollment_id === id,
   );
   assert.equal(recordedStatusOf(saved), next);

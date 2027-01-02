@@ -60,32 +60,6 @@ export interface SessionDto {
   records: AttendanceRecordDto[];
 }
 
-export interface AttendanceRecordInput {
-  memberId: string;
-  subType?: SubType;
-  status: AttendanceStatus;
-}
-
-/** 첨부 파일. 백엔드 연동 시 multipart로 바꾼다. */
-export interface FileUpload {
-  /** data URL 또는 이미 올라가 있는 파일 경로·URL. */
-  dataUrl: string;
-  name: string;
-  size?: string;
-}
-
-export interface SaveWeekAttendanceRequest {
-  records: AttendanceRecordInput[];
-}
-
-export interface SubmitWeekRequest {
-  records?: AttendanceRecordInput[];
-  /** 생략하면 기존 사진 유지, null이면 삭제. */
-  photo?: FileUpload | null;
-  /** 멘멘 스터디만. 생략하면 기존 PDF 유지, null이면 삭제. */
-  pdf?: FileUpload | null;
-}
-
 export interface SubmitWeekResponse {
   submittedAt: string;
   /** 이미 제출한 주차를 다시 제출했는지(운영진 수정 후 재제출). */

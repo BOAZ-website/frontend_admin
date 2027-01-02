@@ -6,7 +6,7 @@ import initSqlJs from 'sql.js';
 
 import type { AttendanceOverview } from '../src/entities/attendance/model/attendanceOverviewDto';
 import type { MemberListItem } from '../src/entities/club-member/model/memberDto';
-import type { UserProfile } from '../src/entities/user/model/types';
+import { listSelectableSemesterUsers } from '../src/entities/user/api/usersRepository';
 import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
 import { createRouter } from '../src/shared/api/mock/router';
 import { setSession } from '../src/shared/api/mock/session';
@@ -79,7 +79,7 @@ test('users의 가입 경로는 백엔드처럼 소문자만 받고, 같은 소�
 });
 
 test('MEM-07과 회원 선택 목록의 id는 계정이 있는 회원도 member.id다', async () => {
-  const { get } = await setup();
+  const { db, get } = await setup();
   const { data } = get<{ data: MemberListItem }>('/api/v1/admin/members/1001');
   assert.deepEqual(data, {
     member_id: 1001,
@@ -100,7 +100,7 @@ test('MEM-07과 회원 선택 목록의 id는 계정이 있는 회원도 member.
     is_leader: null,
   });
 
-  const users = get<UserProfile[]>('/api/v1/users?semester=27-1');
+  const users = listSelectableSemesterUsers(db, 28);
   assert.equal(users.find((user) => user.id === 1001)?.provider, 'kakao');
   // 계정이 없는 27기 회원도 목록에서 빠지지 않는다.
   assert.equal(users.find((user) => user.id === 71)?.provider, null);

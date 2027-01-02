@@ -1,5 +1,5 @@
 /**
- * 출결 칸(회원 한 명의 한 주차)의 요청 확인, 판정, 저장. BASE(ATT-37·38)와 ADV(ATT-41·42·46)가 같이 쓴다.
+ * 출결 칸(회원 한 명의 한 주차)의 요청 확인, 판정, 저장. BASE(ATT-37·38)와 ADV(ATT-41·42·46·85·86)가 같이 쓴다.
  * 고를 수 있는 상태(allowed)만 활동마다 다르다.
  */
 import type { Database } from 'sql.js';
@@ -96,7 +96,7 @@ export const toRecord = <S extends string>(
 /** 주차 하나의 출결 집계. 명단에 없는 회원의 기록은 세지 않는다. */
 export function summaryOf<S extends string>(
   roster: readonly { enrollment_id: number }[],
-  records: ReadonlyMap<number, StoredRecord<S>>,
+  records: ReadonlyMap<number, Pick<StoredRecord<S>, 'status'>>,
   allowed: readonly S[],
 ) {
   const statuses = roster.flatMap((row) => records.get(row.enrollment_id)?.status ?? []);

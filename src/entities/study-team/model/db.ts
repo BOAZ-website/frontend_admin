@@ -6,34 +6,6 @@ import type { Track } from '@/entities/track/model/track';
 
 import type { StudyTeamInfo } from './types';
 
-/** 출결 셀 하나의 변경. memberKey는 일반 스터디는 멤버ID, 멘멘 스터디는 "멤버ID:멘멘" / "멤버ID:친바". */
-export interface AttendanceChange {
-  /** 팀 id (팀 이름은 부문이 다르면 겹칠 수 있다) */
-  teamId: string;
-  weekNum: number;
-  memberKey: string;
-  status?: AttendanceStatus;
-}
-
-/** 출결 셀 변경을 반영한 새 상태를 돌려준다. 해당 주차 레코드가 없으면 그대로 돌려준다. */
-export function applyAttendanceChange(
-  attendance: AttendanceState,
-  change: AttendanceChange,
-): AttendanceState {
-  const key = sessionKey(`w${change.weekNum}`, 'study', change.teamId);
-  const record = attendance[key];
-  if (!record) return attendance;
-  return {
-    ...attendance,
-    [key]: {
-      ...record,
-      statuses: change.status
-        ? { ...record.statuses, [change.memberKey]: change.status }
-        : record.statuses,
-    },
-  };
-}
-
 export function getStudyCell(
   attendance: AttendanceState,
   teamId: string,

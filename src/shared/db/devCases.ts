@@ -19,7 +19,7 @@ export interface DevCase {
   /** 반기 id(BASE 기수). */
   seasonId: 25 | 26 | 27;
   period?: Period;
-  /** 그룹 id(activity_group.id, BASE는 base_tracks.id)나 행사 id. 없으면 총점수 집계다. */
+  /** 그룹 id(activity_group.id, BASE는 base_tracks.id)나 행사 id, ADV 부문 전체는 TRACK:<부문>이다. 없으면 총점수 집계다. */
   targetId?: string;
   /** 회차나 주차. 없으면 전체다. */
   week?: number;
@@ -214,19 +214,19 @@ export const DEV_CASES: readonly DevCase[] = [
     page: 'att-adv',
     seasonId: 27,
     period: 'VACATION',
-    targetId: '120',
+    targetId: 'TRACK:ENGINEERING',
     week: 2,
     label: 'ADV: 사진 없이 직접 입력',
-    where: '피처 스토어 구축, 2주차',
+    where: '엔지니어링 출석 현황, 2주차',
   },
   {
     page: 'att-adv',
     seasonId: 27,
     period: 'VACATION',
-    targetId: '119',
+    targetId: 'TRACK:VISUALIZATION',
     week: 2,
     label: 'ADV: 직접 입력 주차에 기록 없음',
-    where: '도시 데이터 지도, 2주차, 모두 미정',
+    where: '시각화 출석 현황, 2주차, 모두 미정',
   },
   {
     page: 'att-adv',
@@ -389,10 +389,10 @@ export const DEV_CASES: readonly DevCase[] = [
     page: 'att-adv',
     seasonId: 25,
     period: 'VACATION',
-    targetId: '113',
+    targetId: 'TRACK:ENGINEERING',
     week: 2,
     label: 'ADV: 사진 없이 직접 입력',
-    where: '로그 수집 파이프라인, 2주차',
+    where: '엔지니어링 출석 현황, 2주차',
   },
   {
     page: 'att-events',

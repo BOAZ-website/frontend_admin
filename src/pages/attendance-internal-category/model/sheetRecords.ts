@@ -1,4 +1,4 @@
-/** 출석부(BASE ATT-37·38, ADV ATT-41·42)의 상태 이름, 주차, 칸 저장을 화면 모양과 잇는 공용 함수. */
+/** 출석부(BASE ATT-37·38, ADV ATT-41·42·85·86)의 상태 이름, 주차, 칸 저장을 화면 모양과 잇는 공용 함수. */
 import type { AdvRecordResult, AdvStatus } from '@/entities/attendance/api/advAttendanceApi';
 import type { BaseRecordResult } from '@/entities/attendance/api/baseAttendanceApi';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';

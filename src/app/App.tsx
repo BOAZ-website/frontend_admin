@@ -49,7 +49,6 @@ import { roleTitleOf } from '@/entities/admin-account/model/roleTitle';
 import { logout, restoreSession, withLeaderGroups } from '@/entities/auth/api/authApi';
 import type { AuthSession } from '@/entities/auth/model/types';
 import type { SemesterDto } from '@/entities/cohort/model/dto';
-import type { WeekInfo } from '@/entities/attendance/model/week';
 import { useScoreRules } from '@/entities/score-rule/model/useScoreRules';
 import type { UserRole } from '@/entities/user/model/types';
 import type { ActivePage } from '@/shared/config/activePage';
@@ -97,7 +96,6 @@ const MY_PW_MISMATCH_ERROR = '새 비밀번호가 일치하지 않습니다. 다
 /** 내 계정 창의 소속 배지(팀, 부문). */
 const MY_ACCOUNT_BADGE =
   'shrink-0 rounded-full border border-slate-200 px-2 text-xs leading-5 font-normal text-slate-500';
-const NO_WEEKS: WeekInfo[] = [];
 
 /** 서류 평가 부문 메뉴의 화면 ID. 세 메뉴가 같은 평가 목록을 부문만 바꿔 보여 준다. */
 const EVALUATION_TRACK_PAGES: Record<TrackType, ActivePage> = {
@@ -279,18 +277,6 @@ export default function App() {
     [labeledSemesters],
   );
   const tracks = attendanceMeta?.tracks ?? NO_TRACKS;
-  // 현재 반기의 주차와 진행 상태(semester_weeks). 화면이 쓰는 주차 모양(WeekInfo)으로만 바꾼다.
-  const weeks = useMemo<WeekInfo[]>(
-    () =>
-      attendanceMeta?.weeks.map((week) => ({
-        id: `w${week.weekNum}`,
-        weekNum: week.weekNum,
-        period: week.period,
-        label: week.label,
-        status: week.status,
-      })) ?? NO_WEEKS,
-    [attendanceMeta],
-  );
   /** 반기 조회에 의존하는 출결 화면 자리. 실패, 불러오는 중, 성공(null) 가운데 하나만 그린다. */
   const semesterNotice = attendanceMetaError ? (
     <LoadFailureNotice
@@ -985,7 +971,6 @@ export default function App() {
                 <InternalCategoryAttendanceContainer
                   category="SESSION"
                   semesters={semesters}
-                  weeks={weeks}
                   cohorts={semesterCohorts}
                   currentCohort={currentCohort}
                   cohortLabels={cohortLabels}
@@ -1001,7 +986,6 @@ export default function App() {
                 <InternalCategoryAttendanceContainer
                   category="ADV"
                   semesters={semesters}
-                  weeks={weeks}
                   cohorts={advCohorts}
                   currentCohort={advCurrentCohort}
                   cohortLabels={advCohortLabels}
@@ -1019,7 +1003,6 @@ export default function App() {
                 <InternalCategoryAttendanceContainer
                   category="STUDY"
                   semesters={semesters}
-                  weeks={weeks}
                   cohorts={semesterCohorts}
                   currentCohort={currentCohort}
                   cohortLabels={cohortLabels}

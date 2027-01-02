@@ -196,7 +196,9 @@ export function approveAdvSubmission(
   const applied = context.items.filter(
     (item) => recordAt(item)?.source !== 'DIRECT' || overwritten.includes(item),
   );
-  const sessionId = ensureAdvSession(db, context.team, saved.week_id);
+  const sessionId = ensureAdvSession(db, context.season.id, saved.week_id, {
+    groupId: saved.group_id,
+  });
   for (const item of applied)
     applyItem(db, {
       sessionId,

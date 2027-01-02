@@ -14,7 +14,7 @@ INSERT INTO adv_seed VALUES
   (108, 92, 'LLL'), (108, 77, 'PPP'), (108, 93, 'PPP'), (108, 94, 'PPP'),
   (109, 95, 'LLL'), (109, 96, 'PPP'), (109, 53, 'PPP'), (109, 97, 'PPP');
 
--- n번째 자리는 ADV 1주차가 든 주부터 휴강을 뺀 n번째 공통 주차다. 팀장 입력 시작 주차부터(is_leader)는 팀장 제출을 승인한 기록이다.
+-- n번째 자리는 ADV 1주차가 든 주부터 휴강을 뺀 n번째 공통 주차다. 팀장 입력 시작 주차부터(is_leader)는 팀장 제출을 승인한 팀 출석부의 기록이고, 그 전은 부문 출석부의 기록이다.
 CREATE TEMP TABLE adv_seed_cell AS
 WITH adv_week AS (
   SELECT w.id, w.activity_season_id, w.start_date, s.adv_leader_entry_from_week_no AS entry_no,
@@ -22,18 +22,20 @@ WITH adv_week AS (
     FROM season_week w JOIN activity_season s ON s.id = w.activity_season_id
    WHERE w.is_void = 0 AND w.end_date >= s.adv_start_on
 )
-SELECT s.group_id, g.activity_season_id, w.id AS week_id, w.start_date, w.adv_no >= w.entry_no AS is_leader, e.id AS enrollment_id,
+SELECT s.group_id, g.track, g.activity_season_id, w.id AS week_id, w.start_date, IFNULL(w.adv_no >= w.entry_no, 0) AS is_leader, e.id AS enrollment_id,
        CASE substr(s.marks, w.adv_no, 1) WHEN 'P' THEN 'PRESENT' WHEN 'L' THEN 'LATE' WHEN 'E' THEN 'EARLY_LEAVE'
          WHEN 'A' THEN 'EXCUSED_ABSENCE' WHEN 'X' THEN 'APPROVED_ABSENCE' WHEN 'R' THEN 'REMOTE'
          WHEN 'l' THEN 'UNEXCUSED_LATE' WHEN 'U' THEN 'UNEXCUSED_ABSENCE' END AS status
   FROM adv_seed s JOIN activity_group g ON g.id = s.group_id
   JOIN member_enrollment e ON e.member_id = s.member_id AND e.activity_season_id = g.activity_season_id
   JOIN adv_week w ON w.activity_season_id = g.activity_season_id AND substr(s.marks, w.adv_no, 1) NOT IN ('', '-');
-INSERT INTO attendance_session (activity_season_id, activity_type, week_id, group_id)
-SELECT DISTINCT activity_season_id, 'ADV', week_id, group_id FROM adv_seed_cell ORDER BY group_id, week_id;
+INSERT INTO attendance_session (activity_season_id, activity_type, week_id, group_id, track)
+SELECT DISTINCT activity_season_id, 'ADV', week_id, CASE WHEN is_leader THEN group_id END, CASE WHEN is_leader THEN NULL ELSE track END
+  FROM adv_seed_cell ORDER BY group_id, week_id;
 INSERT INTO attendance_record (session_id, enrollment_id, status, source)
 SELECT a.id, c.enrollment_id, c.status, 'DIRECT'
-  FROM adv_seed_cell c JOIN attendance_session a ON a.week_id = c.week_id AND a.group_id = c.group_id
+  FROM adv_seed_cell c JOIN attendance_session a ON a.activity_type = 'ADV' AND a.week_id = c.week_id
+   AND CASE WHEN c.is_leader THEN a.group_id = c.group_id ELSE a.track = c.track END
  ORDER BY a.id, c.enrollment_id;
 DROP TABLE adv_seed_cell;
 DROP TABLE adv_seed;

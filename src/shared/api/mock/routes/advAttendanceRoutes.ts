@@ -2,10 +2,12 @@
  * ADV 출결 임시 API.
  *   GET .../adv/sheet                                        ATT-41 출석부 조회(주차 하나, 전체 주차)
  *   PUT .../adv/records                                      ATT-42 출결 직접 입력
+ *   GET .../adv/track-sheet                                  ATT-85 부문 출석부 조회
+ *   PUT .../adv/track-records                                ATT-86 부문 출결 입력
  *   GET .../leader/groups/:groupId/weeks/:weekId/submission  ATT-68 팀장 주차 조회
  *   PUT .../leader/groups/:groupId/weeks/:weekId/submission  ATT-69 팀장 주차 제출
  * 담당 그룹 목록(ATT-67)과 제출 검토(ATT-44~46)는 스터디와 경로가 같아 studyAttendanceRoutes.ts에 있다.
- * shortcut: 출결 관리의 부문 전체 보기와 팀장 입력 화면은 아직 옛 경로(teamAttendanceRoutes.ts)와 옛 표를 쓴다. 두 화면을 옮기면(#372) 옛 경로와 표를 지운다.
+ * shortcut: 옛 경로(teamAttendanceRoutes.ts)와 옛 표는 이제 부르는 화면이 없다. 다음 작업(#372)에서 지운다.
  */
 import type { Database } from 'sql.js';
 
@@ -14,8 +16,10 @@ import type {
   AdvMember,
   AdvSheetTeam,
   AdvStatus,
+  AdvTrackSheet,
   AdvWeekSheet,
   SaveAdvRecordsResponse,
+  SaveAdvTrackRecordsResponse,
 } from '@/entities/attendance/api/advAttendanceApi';
 import type {
   AdvLeaderEvidence,
@@ -23,6 +27,7 @@ import type {
   AdvLeaderWeek,
   SubmitAdvWeekResponse,
 } from '@/entities/attendance/api/advLeaderApi';
+import type { Track } from '@/entities/track/model/track';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 import { todayKst } from '@/shared/lib/clock';
 
@@ -41,7 +46,8 @@ import {
   isAdvWeekMissing,
   isTeamRemote,
   leaderBlockedReason,
-  loadAdvTeamWeeks,
+  loadAdvSheets,
+  trackEditBlockedReason,
 } from '../advAttendance';
 import {
   assertCellList,
@@ -73,6 +79,7 @@ import {
 } from '../submissionEvidence';
 import { idQuery, pathId, readBody, rejectUnknownFields } from '../validate';
 import { requireAny } from './adminAccountRoutes';
+import { parseTrackRecords, trackRosterOf, trackSheetQuery } from './baseAttendanceRoutes';
 import { seasonOfWeek } from './seasonRoutes';
 
 const BASE = '/api/v1/admin/attendance';
@@ -97,7 +104,7 @@ const teamsOf = (db: Database, seasonId: number): SheetTeamRow[] =>
     [seasonId],
   );
 
-type TeamWeek = ReturnType<ReturnType<typeof loadAdvTeamWeeks>>;
+type TeamWeek = ReturnType<ReturnType<typeof loadAdvSheets>['teamWeekOf']>;
 
 /** 칸 하나의 표시 상태. 팀장 입력 주차가 마감될 때까지 기록도 승인 대기 제출도 없으면 미제출 무단결석이다. */
 function cellStateOf(
@@ -122,7 +129,8 @@ function cellStateOf(
 function weekSheetOf(db: Database, season: SeasonRow, week: WeekRow): AdvWeekSheet {
   const schedule = advScheduleOf(db, season);
   const { weeks } = schedule;
-  const teamWeekOf = loadAdvTeamWeeks(db, season.id);
+  const { teamWeekOf } = loadAdvSheets(db, season.id, schedule);
+  const isLeaderEntry = schedule.isLeaderEntry(week);
   const today = todayKst();
   const entryWeek = advLeaderEntryWeekOf(season, weeks, firstWeeksOf(season, weeks));
   const weeksSoFar = weeks.filter((item) => item.week_no <= week.week_no);
@@ -132,7 +140,7 @@ function weekSheetOf(db: Database, season: SeasonRow, week: WeekRow): AdvWeekShe
     const { records, submission, sessionId } = teamWeek;
     const reasons =
       sessionId === null ? new Map<number, string | null>() : lastReasonsOf(db, sessionId);
-    const blocked = directEditBlockedReason(season, submission);
+    const blocked = directEditBlockedReason(season, isLeaderEntry, submission);
     const members = advMembersOf(db, team.id).map((member) => {
       const { effective_status, is_missing_submission } = cellStateOf(
         schedule,
@@ -154,7 +162,8 @@ function weekSheetOf(db: Database, season: SeasonRow, week: WeekRow): AdvWeekShe
       name: team.name,
       track: team.track,
       activity_week_no: schedule.activityNoOf(week),
-      session: { session_id: teamWeek.sessionId, held_on: null },
+      // 부문 입력 주차에는 팀 출석부가 없다.
+      session: { session_id: isLeaderEntry ? sessionId : null, held_on: null },
       submission: {
         submission_id: submission?.id ?? null,
         status: submission?.status ?? null,
@@ -193,7 +202,7 @@ function weekSheetOf(db: Database, season: SeasonRow, week: WeekRow): AdvWeekShe
       week_id: entryWeek.week_id,
       week_no: entryWeek.week_no,
     },
-    entry_mode: schedule.isLeaderEntry(week) ? 'LEADER_SUBMISSION' : 'DIRECT',
+    entry_mode: isLeaderEntry ? 'LEADER_SUBMISSION' : 'DIRECT',
     allowed_statuses: [...ADV_STATUSES],
     teams: teamsOf(db, season.id).map(toTeam),
   };
@@ -202,7 +211,7 @@ function weekSheetOf(db: Database, season: SeasonRow, week: WeekRow): AdvWeekShe
 function dashboardOf(db: Database, season: SeasonRow): AdvDashboard {
   const schedule = advScheduleOf(db, season);
   const { weeks } = schedule;
-  const teamWeekOf = loadAdvTeamWeeks(db, season.id);
+  const { teamWeekOf } = loadAdvSheets(db, season.id, schedule);
   const today = todayKst();
   const cellOf = (team: SheetTeamRow, member: AdvMember, week: WeekRow) => {
     if (week.week_no < schedule.firstWeekNo)
@@ -256,7 +265,7 @@ function saveRecords(db: Database, value: unknown, actorId: number): SaveAdvReco
   const cells = body.cells.map(parseCell);
   assertCellList(cells);
 
-  const weekSeasonId = seasonOfWeek(db, weekId).season.id;
+  const { week, season: weekSeason } = seasonOfWeek(db, weekId);
   const team = queryAll<AdvTeamRow & { group_type: string }>(
     db,
     'SELECT id, activity_season_id, name, track, group_type FROM activity_group WHERE id = ? AND deleted_at IS NULL',
@@ -265,14 +274,18 @@ function saveRecords(db: Database, value: unknown, actorId: number): SaveAdvReco
   if (!team) throw new ApiError(404, 'GROUP_NOT_FOUND', '그룹을 찾을 수 없습니다.');
   const season = seasonRowOrThrow(db, team.activity_season_id);
   if (season.status === 'ARCHIVED') throw advBlockedError('SEASON_ARCHIVED');
-  if (team.group_type !== 'ADV_TEAM' || team.activity_season_id !== weekSeasonId)
+  if (team.group_type !== 'ADV_TEAM' || team.activity_season_id !== weekSeason.id)
     throw invalid('그 반기의 ADV 팀이 아닙니다.');
-  const blocked = directEditBlockedReason(season, advSubmissionOf(db, groupId, weekId));
+  const blocked = directEditBlockedReason(
+    season,
+    advScheduleOf(db, season).isLeaderEntry(week),
+    advSubmissionOf(db, groupId, weekId),
+  );
   if (blocked) throw advBlockedError(blocked);
 
   const members = advMembersOf(db, groupId);
   const editable = new Set(members.filter((m) => !m.is_on_leave).map((m) => m.enrollment_id));
-  const sessionId = ensureAdvSession(db, team, weekId);
+  const sessionId = ensureAdvSession(db, season.id, weekId, { groupId });
   const results = cells.map((cell) =>
     writeCell(db, {
       sessionId,
@@ -287,6 +300,131 @@ function saveRecords(db: Database, value: unknown, actorId: number): SaveAdvReco
     session: { session_id: sessionId, held_on: null },
     is_team_remote: isTeamRemote(records),
     summary: summaryOf(members, records, ADV_STATUSES),
+    results,
+  };
+}
+
+/** 부문의 ADV 명단. 휴동은 advMembersOf와 같이 모두 아님으로 둔다. */
+const trackMembersOf = (db: Database, seasonId: number, track: Track) =>
+  trackRosterOf(db, seasonId, track, 'ADV').map((row) => ({
+    ...row,
+    is_parallel: row.is_parallel === 1,
+    is_on_leave: false,
+  }));
+
+function trackSheetOf(db: Database, query: URLSearchParams): AdvTrackSheet {
+  const { season, weekId, track } = trackSheetQuery(db, query);
+  const schedule = advScheduleOf(db, season);
+  const { trackWeekOf, teamWeekOf } = loadAdvSheets(db, season.id, schedule);
+  const today = todayKst();
+  const members = trackMembersOf(db, season.id, track);
+  const teamOf = new Map(
+    teamsOf(db, season.id)
+      .filter((team) => team.track === track)
+      .flatMap((team) => advMembersOf(db, team.id).map((m) => [m.enrollment_id, team] as const)),
+  );
+  const weeks = schedule.weeks.filter((week) => weekId === null || week.id === weekId);
+  const leaderWeeks = new Set(weeks.filter(schedule.isLeaderEntry));
+  const cellOf = (
+    member: (typeof members)[number],
+    week: WeekRow,
+  ): AdvTrackSheet['rows'][number]['cells'][number] => {
+    const recordIn = (sheet: Pick<TeamWeek, 'records'>) =>
+      toRecord(sheet.records.get(member.enrollment_id));
+    const team = teamOf.get(member.enrollment_id);
+    if (!leaderWeeks.has(week) || !team) {
+      const record = leaderWeeks.has(week) ? null : recordIn(trackWeekOf(track, week.id));
+      return {
+        week_id: week.id,
+        record,
+        effective_status: record?.status ?? null,
+        is_missing_submission: false,
+        submission_status: null,
+      };
+    }
+    const teamWeek = teamWeekOf(team.id, week.id);
+    const { effective_status, is_missing_submission } = cellStateOf(
+      schedule,
+      team,
+      week,
+      member,
+      teamWeek,
+    );
+    return {
+      week_id: week.id,
+      record: recordIn(teamWeek),
+      effective_status,
+      is_missing_submission,
+      submission_status: teamWeek.submission?.status ?? null,
+    };
+  };
+  const rows = members.map((member) => ({
+    ...member,
+    group_id: teamOf.get(member.enrollment_id)?.id ?? null,
+    group_name: teamOf.get(member.enrollment_id)?.name ?? null,
+    cells: weeks.map((week) => cellOf(member, week)),
+  }));
+  return {
+    season: { season_id: season.id, status: season.status },
+    track,
+    allowed_statuses: [...ADV_STATUSES],
+    weeks: weeks.map((week, index) => {
+      const isLeaderEntry = leaderWeeks.has(week);
+      const blocked = trackEditBlockedReason(season, isLeaderEntry);
+      return {
+        week_id: week.id,
+        week_no: week.week_no,
+        activity_week_no: schedule.activityNoOf(week),
+        period_type: week.period_type,
+        period_week_no: periodWeekNoOf(schedule.weeks, week),
+        start_date: week.start_date,
+        end_date: week.end_date,
+        is_void: week.is_void === 1,
+        is_current: week.start_date <= today && today <= week.end_date,
+        is_closed: today > week.end_date,
+        entry_mode: isLeaderEntry ? 'LEADER_SUBMISSION' : 'DIRECT',
+        can_edit: blocked === null,
+        edit_blocked_reason: blocked,
+        summary: summaryOf(
+          members,
+          new Map(
+            rows.flatMap(({ enrollment_id, cells }) => {
+              const { record } = cells[index];
+              return record ? [[enrollment_id, record] as const] : [];
+            }),
+          ),
+          ADV_STATUSES,
+        ),
+      };
+    }),
+    rows,
+  };
+}
+
+function saveTrackRecords(
+  db: Database,
+  body: unknown,
+  actorId: number,
+): SaveAdvTrackRecordsResponse {
+  const { weekId, track, cells } = parseTrackRecords(body);
+  const { week, season } = seasonOfWeek(db, weekId);
+  const blocked = trackEditBlockedReason(season, advScheduleOf(db, season).isLeaderEntry(week));
+  if (blocked) throw advBlockedError(blocked);
+
+  const members = trackMembersOf(db, season.id, track);
+  const editable = new Set(members.filter((m) => !m.is_on_leave).map((m) => m.enrollment_id));
+  const sessionId = ensureAdvSession(db, season.id, weekId, { track });
+  const results = cells.map((cell) =>
+    writeCell(db, {
+      sessionId,
+      isEditable: editable.has(cell.enrollment_id),
+      cell,
+      actorId,
+      allowed: ADV_STATUSES,
+    }),
+  );
+  return {
+    summary: summaryOf(members, recordsOf<AdvStatus>(db, sessionId), ADV_STATUSES),
     results,
   };
 }
@@ -490,6 +628,31 @@ export const advAttendanceRoutes: MockRoute[] = [
     handler: ({ db, body }) => {
       const actor = requireAny(db, 'ATTENDANCE_ADV_WRITE');
       return { status: 200, data: saveRecords(db, body, actor.id) };
+    },
+  },
+  {
+    method: 'GET',
+    pattern: `${BASE}/adv/track-sheet`,
+    summary: 'ATT-85 ADV 부문 출석부 조회. week_id면 주차 하나, season_id면 전체 주차',
+    handler: ({ db, query }) => {
+      requireAny(db, 'ATTENDANCE_ADV_READ');
+      return { status: 200, data: trackSheetOf(db, query) };
+    },
+  },
+  {
+    method: 'PUT',
+    pattern: `${BASE}/adv/track-records`,
+    summary: 'ATT-86 ADV 부문 출결 입력. 팀장 입력이 시작되기 전 주차만 받는다',
+    audit: {
+      action: 'ATTENDANCE_EDIT',
+      targetType: 'TEAM',
+      // 팀이 아니라 부문에 저장해 대상 팀이 없다. 부문과 주차는 요청 내용에 남는다.
+      targets: () => [],
+      detail: () => ({ group: 'ADV' }),
+    },
+    handler: ({ db, body }) => {
+      const actor = requireAny(db, 'ATTENDANCE_ADV_WRITE');
+      return { status: 200, data: saveTrackRecords(db, body, actor.id) };
     },
   },
   {

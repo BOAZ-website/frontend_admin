@@ -4,7 +4,7 @@ import { alertApiError } from '@/shared/lib/alertApiError';
 
 import { saveFailureOf } from './sheetRecords';
 
-/** 출석부 칸 저장. BASE(ATT-38)와 ADV(ATT-42)가 같이 쓴다. reload는 출석부를 다시 읽는 함수다. */
+/** 출석부 칸 저장. BASE(ATT-38)와 ADV(ATT-42·86)가 같이 쓴다. reload는 출석부를 다시 읽는 함수다. */
 export function useSheetSave<Request>(
   send: (request: Request) => Promise<{ results: Parameters<typeof saveFailureOf>[0] }>,
   isLoading: boolean,
