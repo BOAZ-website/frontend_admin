@@ -25,6 +25,7 @@ import type { ScoreRule } from '@/entities/score-rule/model/types';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 import { todayKst } from '@/shared/lib/clock';
 
+import { loadAdvSessions } from '../advRecords';
 import {
   type BaseSession,
   countedBaseWeeks,
@@ -33,7 +34,7 @@ import {
   recordedBaseTracks,
 } from '../baseRecords';
 import { parallelRuleKeyOf } from '../parallelScore';
-import { listMembers, listTeams, loadSessions } from '../queries';
+import { listMembers, listTeams } from '../queries';
 import { ApiError, type MockRoute } from '../router';
 import { requireAny } from './adminAccountRoutes';
 import { listScoreRules } from './scoreRuleRoutes';
@@ -351,7 +352,7 @@ function calculate(
   const advTeams = listTeams(db, { semesterCohort: season.id, group: 'ADV' }).map((team) => ({
     ...team,
     members: listMembers(db, team),
-    sessions: loadSessions(db, team).filter((session) => !period || session.period === period),
+    sessions: loadAdvSessions(db, team).filter((session) => !period || session.period === period),
   }));
   const events = queryAll<{
     user_id: number;
@@ -396,6 +397,7 @@ function calculate(
         : [];
     const team = ownTeams[0];
     let missing = 0;
+    // shortcut: 백엔드와 다르게 마감 뒤 미제출을 결석으로 계산하지 않음, 백엔드가 같은 기획으로 바뀌면 이 주석을 지움
     const advStatuses = ownTeams.flatMap((own) => {
       const teamMember = own.members.find((member) => member.userId === identity.member_id);
       return own.sessions.flatMap((session) => {
@@ -410,10 +412,10 @@ function calculate(
         const isClosed = week ? week.end_date < today : session.weekStatus === 'CLOSED';
         if (!isClosed) return [];
         if (session.submitted) return [null];
-        // 팀을 만들기 전에 끝난 주차는 결석이 아니라 미정이다.
+        // 팀을 만들기 전에 끝난 주차는 미제출로 세지 않는다.
         if (week && week.end_date < own.createdAt) return [];
         missing++;
-        return ['unexcusedAbsent' as const];
+        return [];
       });
     });
     const statuses =

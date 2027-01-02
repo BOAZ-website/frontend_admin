@@ -36,7 +36,7 @@ export function assertPreparing(semester: SemesterDto, message: string): void {
   if (semester.status !== 'PREPARING') throw new ApiError(409, 'SEMESTER_LOCKED', message);
 }
 
-/** 반기에 묶인 기록 건수. 출결은 입력하지 않은 칸(unmarked)을 빼고 센다. 반기를 지워도 이 기록은 남는다. */
+/** 반기에 묶인 기록 건수. 출결은 입력한 칸만 센다. 반기를 지워도 이 기록은 남는다. */
 export interface SemesterRecordCounts {
   teams: number;
   attendance: number;
@@ -50,11 +50,8 @@ export function semesterRecordCounts(db: Database, cohort: number): SemesterReco
       'SELECT COUNT(*) AS n FROM activity_group WHERE activity_season_id = ? AND deleted_at IS NULL',
     ),
     attendance: countOf(
-      // shortcut: ADV는 옛 표의 기록만 센다. 새 표에도 같은 기록이 있어 두 번 세지 않게 뺀다. 조회를 옮길 때(#372) 바꾼다.
-      `SELECT (SELECT COUNT(*) FROM adv_attendance_records r JOIN activity_group g ON g.id = r.team_id
-                WHERE g.activity_season_id = ?1 AND r.status <> 'unmarked')
-            + (SELECT COUNT(*) FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
-                WHERE s.activity_season_id = ?1 AND s.activity_type <> 'ADV') AS n`,
+      `SELECT COUNT(*) AS n FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
+        WHERE s.activity_season_id = ?`,
     ),
     events: countOf('SELECT COUNT(*) AS n FROM events WHERE semester_cohort = ?'),
   };
@@ -62,7 +59,7 @@ export function semesterRecordCounts(db: Database, cohort: number): SemesterReco
 
 /**
  * 공통 주차 하나를 휴강으로 바꾸면 계산에서 빠지는 출결 세션·기록 수(백엔드 ATT-09 impact).
- * BASE는 그 공통 주차의 출석부를, ADV는 출결 주차 날짜(cohort_week_dates)가 그 주 안에 있는 세션을 센다. 기록은 입력된 것(unmarked 제외)만 센다.
+ * BASE와 ADV는 그 공통 주차의 출석부를 센다. 지운 팀의 출석부는 뺀다.
  * shortcut: 승인 대기 제출과 스터디 회차를 따로 나눈 건수는 세지 않는다. 백엔드 연동 때 서버 값으로 바뀐다.
  */
 export function voidImpactOf(
@@ -70,26 +67,15 @@ export function voidImpactOf(
   cohort: number,
   week: CommonWeek,
 ): { sessionCount: number; recordCount: number } {
-  const adv = queryAll<{ sessions: number; records: number }>(
-    db,
-    `SELECT COUNT(DISTINCT s.team_id || '|' || s.week_id) AS sessions,
-            COUNT(r.member_id) AS records
-       FROM adv_attendance_sessions s
-       JOIN activity_group g ON g.id = s.team_id
-       JOIN weeks w ON w.id = s.week_id
-       JOIN cohort_week_dates d ON d.cohort = g.activity_season_id AND d.week_num = w.week_num
-       LEFT JOIN adv_attendance_records r
-         ON r.team_id = s.team_id AND r.week_id = s.week_id AND r.status <> 'unmarked'
-      WHERE g.activity_season_id = ? AND d.date BETWEEN ? AND ?`,
-    [cohort, week.startDate, week.endDate],
-  )[0];
-  const base = queryAll<{ sessions: number; records: number }>(
+  const weekly = queryAll<{ sessions: number; records: number }>(
     db,
     `SELECT COUNT(DISTINCT s.id) AS sessions, COUNT(r.id) AS records
        FROM attendance_session s
        JOIN season_week w ON w.id = s.week_id
+       LEFT JOIN activity_group g ON g.id = s.group_id
        LEFT JOIN attendance_record r ON r.session_id = s.id
-      WHERE s.activity_type = 'BASE' AND s.activity_season_id = ? AND w.week_no = ?`,
+      WHERE s.activity_type IN ('BASE', 'ADV') AND g.deleted_at IS NULL
+        AND s.activity_season_id = ? AND w.week_no = ?`,
     [cohort, week.weekNo],
   )[0];
   // 스터디는 진행일이 그 주 안에 있는 회차를 센다.
@@ -104,7 +90,7 @@ export function voidImpactOf(
     [cohort, week.startDate, week.endDate],
   )[0];
   return {
-    sessionCount: adv.sessions + base.sessions + study.sessions,
-    recordCount: adv.records + base.records + study.records,
+    sessionCount: weekly.sessions + study.sessions,
+    recordCount: weekly.records + study.records,
   };
 }

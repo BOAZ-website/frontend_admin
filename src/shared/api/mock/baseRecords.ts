@@ -7,7 +7,8 @@ import { queryAll } from '@/shared/db/createDatabase';
 
 type BaseRecordStatus = Exclude<OverviewStatus, 'ABSENT_STUDY'>;
 
-const STATUS_OF: Record<BaseRecordStatus, AttendanceStatus> = {
+/** ERD 출결 상태를 화면 상태로 바꾼다. BASE와 ADV가 함께 쓴다. */
+export const STATUS_OF: Record<BaseRecordStatus, AttendanceStatus> = {
   PRESENT: 'present',
   LATE: 'late',
   EARLY_LEAVE: 'earlyLeave',

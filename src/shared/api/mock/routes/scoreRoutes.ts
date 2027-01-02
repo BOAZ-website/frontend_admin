@@ -6,7 +6,7 @@
  *   · BASE의 휴강 주차와 병행 부문의 포기일부터의 주차는 뺀다(seasonScoreRoutes.ts의 calculate와 같은 조건)
  *   · 병행 가점, 감점은 넣지 않는다. 출결 관리 탭의 총점은 출결로 생긴 점수만이다(ATT-72)
  *   · period(방학·학기)를 주면 그 기간의 주차만 계산한다
- *   · BASE의 weekNum은 공통 주차 번호다(ADV와 스터디는 옛 주차 번호)
+ *   · BASE의 weekNum은 공통 주차 번호다(ADV는 ADV 활동 주차 번호, 스터디는 옛 주차 번호)
  * 점수 규칙은 DB(score_rules)에서 반기 시작일에 적용되던 버전을 쓴다.
  * shortcut: BASE 줄은 옛 주차 번호로 방학과 학기를 가른다. BASE 화면을 /admin/attendance/base로 옮기면(#372) BASE를 이 API에서 뺀다.
  */
@@ -23,6 +23,7 @@ import type { StudyPeriod } from '@/entities/study-team/model/dto';
 import { queryAll } from '@/shared/db/createDatabase';
 import { todayKst } from '@/shared/lib/clock';
 
+import { loadAdvSessions } from '../advRecords';
 import {
   type BaseSession,
   countedBaseWeeks,
@@ -85,11 +86,15 @@ function teamScores(
   const baseSessions = (isBase ? loadBaseSessions(db, seasonId) : []).filter(
     (session) => (weekNum === undefined || session.week_no === weekNum) && isInPeriod(session),
   );
-  const sessions = (isBase ? [] : loadSessions(db, team)).filter(
+  const groupSessions = team.group === 'ADV' ? loadAdvSessions(db, team) : loadSessions(db, team);
+  const sessions = (isBase ? [] : groupSessions).filter(
     (session) =>
       session.weekStatus !== 'UPCOMING' &&
       (weekNum === undefined || session.weekNum === weekNum) &&
-      (periodWeekNums === undefined || periodWeekNums.has(session.weekNum)),
+      (periodWeekNums === undefined ||
+        periodWeekNums.has(session.weekNum) ||
+        // ADV는 주차 표(1~16주차)를 넘는 주차의 기록도 센다.
+        (team.group === 'ADV' && session.period === period)),
   );
   const subTypes: readonly SubType[] = team.kind === 'MENTORING' ? MENTORING_SUB_TYPES : [''];
   const weekOf = new Map(

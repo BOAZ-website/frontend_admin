@@ -177,7 +177,10 @@ test('지운 팀은 기록할 때의 이름을 남긴다', async () => {
     'SELECT name FROM activity_group WHERE id = 101',
   );
   // 출결이 있는 팀은 409라 지우지 못하므로(ATT-28), 출결을 먼저 비운다.
-  execute(db, 'DELETE FROM adv_attendance_sessions WHERE team_id = 101');
+  execute(
+    db,
+    'DELETE FROM attendance_record WHERE session_id IN (SELECT id FROM attendance_session WHERE group_id = 101)',
+  );
   call('DELETE', '/api/v1/admin/attendance/groups/101', { version: 0 });
   const teamEntry = latest();
   assert.equal(teamEntry.action, 'TEAM_DELETE');

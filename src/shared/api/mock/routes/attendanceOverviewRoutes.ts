@@ -12,8 +12,9 @@ import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { queryAll } from '@/shared/db/createDatabase';
 import { todayKst } from '@/shared/lib/clock';
 
+import { loadAdvSessions } from '../advRecords';
 import { isAfterParallelQuit, loadBaseSessions, recordedBaseTracks } from '../baseRecords';
-import { listMembers, listTeams, loadSessions } from '../queries';
+import { listMembers, listTeams } from '../queries';
 import { ApiError, type MockRoute } from '../router';
 import { hasPermission, requireAny } from './adminAccountRoutes';
 import { enrollmentsOf, filterOf, readSeasonScores, seasonOf } from './seasonScoreRoutes';
@@ -122,7 +123,7 @@ export function readAttendanceOverview(
   const advTeams = listTeams(db, { semesterCohort: season.id, group: 'ADV' }).map((team) => ({
     ...team,
     members: listMembers(db, team),
-    sessions: loadSessions(db, team),
+    sessions: loadAdvSessions(db, team),
   }));
   type Team = (typeof advTeams)[number];
   const advStateOf = (team: Team | undefined, memberId: number, week: Week): OverviewCellState => {
@@ -132,16 +133,15 @@ export function readAttendanceOverview(
       (item) => item.memberId === teamMember?.id && item.subType === '' && STATUS[item.status],
     );
     if (record) return { ...BLANK, status: STATUS[record.status], source: 'DIRECT' };
-    // ATT-72와 같게, 마감이 지나도록 제출하지 않은 ADV 주차는 무단결석으로 본다. 팀을 만들기 전에 끝난 주차는 미정이다.
+    // ATT-72와 같게, 마감이 지나도록 제출하지 않은 ADV 주차는 미제출로만 표시한다. 팀을 만들기 전에 끝난 주차는 미정이다.
+    // shortcut: 백엔드와 다르게 마감 뒤 미제출을 결석으로 계산하지 않음, 백엔드가 같은 기획으로 바뀌면 이 주석을 지움
     const isMissing =
       session !== undefined &&
       !session.submitted &&
       !week.is_void &&
       week.end_date < today &&
       week.end_date >= (team?.createdAt ?? '');
-    return isMissing
-      ? { ...BLANK, status: 'UNEXCUSED_ABSENCE', is_missing_submission: true }
-      : BLANK;
+    return isMissing ? { ...BLANK, is_missing_submission: true } : BLANK;
   };
 
   const scores =

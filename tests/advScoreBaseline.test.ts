@@ -1,0 +1,174 @@
+/** ADV 점수, 출결 현황, 반기 집계가 옛 표를 읽던 때와 같은지 본다. 기준값은 조회를 옮기기 전 코드의 응답에서 미제출 감점만 뺀 값이다. */
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+
+import initSqlJs from 'sql.js';
+
+import type { AttendanceOverview } from '../src/entities/attendance/model/attendanceOverviewDto';
+import type { AttendanceScoresResponse } from '../src/entities/attendance/model/dto';
+import type { SeasonScores } from '../src/entities/attendance/model/seasonScoreDto';
+import { MOCK_ROUTES } from '../src/shared/api/mock/mockRoutes';
+import { createRouter } from '../src/shared/api/mock/router';
+import { seedArchivedSeasonScores } from '../src/shared/api/mock/routes/seasonScoreRoutes';
+import { semesterRecordCounts, voidImpactOf } from '../src/shared/api/mock/semesterOps';
+import { weekRowsOf } from '../src/shared/api/mock/seasonQueries';
+import { createDatabase, execute, queryAll } from '../src/shared/db/createDatabase';
+import { ADV_BASELINE } from './advScoreBaseline';
+import { devSeedSql, schemaSql, seedSql } from './dbSql';
+
+const SEASONS = { 25: '25-2', 26: '26-1', 27: '26-2' } as const;
+type SeasonId = keyof typeof SEASONS;
+const BASE = '/api/v1/admin/attendance';
+const TEAM = 118;
+/** 시드의 ADV 기록이 모두 들어 있는 3주차가 끝난 뒤다. */
+const TODAY = '2026-07-30';
+
+const MARKS: Readonly<Record<string, string>> = {
+  present: 'P',
+  late: 'L',
+  earlyLeave: 'E',
+  absent: 'A',
+  excusedAbsent: 'X',
+  remote: 'R',
+  unexcusedLate: 'l',
+  unexcusedAbsent: 'U',
+  PRESENT: 'P',
+  LATE: 'L',
+  EARLY_LEAVE: 'E',
+  EXCUSED_ABSENCE: 'A',
+  APPROVED_ABSENCE: 'X',
+  REMOTE: 'R',
+  UNEXCUSED_LATE: 'l',
+  UNEXCUSED_ABSENCE: 'U',
+};
+
+/**
+ * 팀원 한 명이 한 줄. `팀:회원 | 출결 관리 점수(첫 주차부터의 표시, 총점) | 반기 점수(전체, 방학, 학기) | 출결 현황`.
+ * 반기 점수는 `출결 점수/센 주차/미제출`, 출결 현황은 주차 칸(M은 미제출, .은 빈칸)과 `출석/지각/결석/출석률`이다.
+ * 반기 명단에서 ADV가 아닌 팀원(시드의 101~109번 팀)은 반기 점수와 출결 현황에 ADV 출결이 없어 앞의 둘만 적는다.
+ */
+function linesOf(
+  scores: AttendanceScoresResponse,
+  units: readonly SeasonScores[],
+  overview: AttendanceOverview,
+): string[] {
+  return scores.teams.flatMap((team) =>
+    team.members.map((member) => {
+      const weeks = member.weeks.map((week) => MARKS[week.status] ?? '.').join('');
+      const teamScore = [
+        `${team.teamId}:${member.userId}`,
+        `${member.weeks[0]?.weekNum}${weeks} ${member.totalScore}`,
+      ];
+      const row = overview.rows.find((item) => item.member_id === member.userId)!;
+      if (row.season_role !== 'ADV') return teamScore.join(' | ');
+      const unitText = units.map(({ rows }) => {
+        const scored = rows.find((item) => item.member_id === member.userId)!;
+        const session = scored.scores.find((score) => score.kind === 'SESSION')!;
+        const { target_week_count, missing_submission_count } = scored.attendance;
+        return `${session.subtotal}/${target_week_count}/${missing_submission_count}`;
+      });
+      const cells = row.cells
+        .filter((cell) => cell.column_key.startsWith('ADV:'))
+        .map((cell) => (cell.is_missing_submission ? 'M' : (MARKS[cell.status ?? ''] ?? '.')))
+        .join('');
+      const [summary] = row.summaries;
+      const counts = `${summary?.present_count}/${summary?.late_count}/${summary?.absence_count}/${summary?.attendance_rate}`;
+      return [...teamScore, unitText.join(' '), `${cells} ${counts}`].join(' | ');
+    }),
+  );
+}
+
+async function setup(t: TestContext) {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(`${TODAY}T12:00:00+09:00`) });
+  const db = createDatabase(await initSqlJs(), schemaSql, `${seedSql}\n${devSeedSql}`);
+  seedArchivedSeasonScores(db);
+  const router = createRouter(MOCK_ROUTES);
+  router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 1 });
+  const get = <T>(path: string) => router.dispatch(db, 'GET', path, undefined) as T;
+  const snapshotOf = (id: SeasonId) =>
+    linesOf(
+      get(`/api/v1/attendance/scores?group=ADV&semester=${SEASONS[id]}`),
+      ['SEASON', 'VACATION', 'SEMESTER'].map(
+        (unit) => get<{ data: SeasonScores }>(`${BASE}/seasons/${id}/scores?unit=${unit}`).data,
+      ),
+      get<{ data: AttendanceOverview }>(`${BASE}/seasons/${id}/overview`).data,
+    );
+  const sessionScoreOf = (memberId: number) =>
+    get<{ data: SeasonScores }>(`${BASE}/seasons/27/scores`)
+      .data.rows.find((row) => row.member_id === memberId)
+      ?.scores.find((score) => score.kind === 'SESSION')?.subtotal;
+  return { db, router, get, snapshotOf, sessionScoreOf };
+}
+
+test('ADV 점수와 출결 현황이 옛 표를 읽던 때와 같다', async (t) => {
+  const { snapshotOf } = await setup(t);
+  for (const id of [25, 26, 27] as const) assert.deepEqual(snapshotOf(id), ADV_BASELINE[id].lines);
+});
+
+test('반기의 출결 기록 수와 휴강 영향 기록 수가 옛 표를 읽던 때와 같다', async (t) => {
+  const { db } = await setup(t);
+  for (const id of [25, 26, 27] as const) {
+    assert.equal(semesterRecordCounts(db, id).attendance, ADV_BASELINE[id].attendance);
+    assert.deepEqual(
+      weekRowsOf(db, id).map(
+        (week) =>
+          voidImpactOf(db, id, {
+            weekNo: week.week_no,
+            periodType: week.period_type,
+            startDate: week.start_date,
+            endDate: week.end_date,
+          }).recordCount,
+      ),
+      ADV_BASELINE[id].voidRecords,
+    );
+  }
+});
+
+test('ADV 직접 입력은 바로 점수에 들어가고, 승인 대기 제출과 옛 표의 기록은 들어가지 않는다', async (t) => {
+  const { db, router, get, sessionScoreOf } = await setup(t);
+  const [member] = queryAll<{ enrollment_id: number; member_id: number }>(
+    db,
+    `SELECT gm.enrollment_id, e.member_id FROM group_membership gm JOIN member_enrollment e ON e.id = gm.enrollment_id
+      WHERE gm.group_id = ? AND e.member_id = 25`,
+    [TEAM],
+  );
+  assert.ok(member);
+  assert.equal(sessionScoreOf(member.member_id), 0);
+  execute(db, "UPDATE adv_attendance_records SET status = 'unexcusedAbsent' WHERE team_id = ?", [
+    TEAM,
+  ]);
+  assert.equal(sessionScoreOf(member.member_id), 0);
+
+  const save = (weekNo: number) => {
+    const [week] = weekRowsOf(db, 27).filter((item) => item.week_no === weekNo);
+    router.dispatch(db, 'PUT', `${BASE}/adv/records`, {
+      week_id: week?.id,
+      group_id: TEAM,
+      cells: [
+        { enrollment_id: member.enrollment_id, status: 'LATE', record_id: null, version: null },
+      ],
+    });
+  };
+  // 4주차와, 옛 주차 표(1~16주차)를 넘는 ADV 21주차(공통 22주차).
+  save(4);
+  save(22);
+  assert.equal(sessionScoreOf(member.member_id), -2);
+  const weeksOf = (period: string) =>
+    get<AttendanceScoresResponse>(
+      `/api/v1/attendance/scores?group=ADV&teamId=${TEAM}${period && `&period=${encodeURIComponent(period)}`}`,
+    )
+      .teams[0]?.members.find((item) => item.userId === member.member_id)
+      ?.weeks.map((week) => week.weekNum);
+  assert.deepEqual(weeksOf(''), [1, 2, 3, 4, 21]);
+  assert.deepEqual(weeksOf('학기'), [21]);
+
+  // 120번 팀의 4주차는 승인 대기라, 끝나도 미정이고 미제출로 세지 않는다.
+  t.mock.timers.setTime(new Date('2026-08-05T12:00:00+09:00').getTime());
+  const pending = get<{ data: SeasonScores }>(`${BASE}/seasons/27/scores`).data.rows.find(
+    (row) => row.member_id === 34,
+  );
+  assert.deepEqual(
+    [pending?.attendance.target_week_count, pending?.attendance.missing_submission_count],
+    [4, 0],
+  );
+});

@@ -91,7 +91,8 @@ const teamsOf = (db: Database, seasonId: number): AdvTeamRow[] =>
 
 type TeamWeek = ReturnType<ReturnType<typeof loadAdvTeamWeeks>>;
 
-/** 칸 하나의 표시 상태. 팀장 입력 주차가 마감될 때까지 기록도 승인 대기 제출도 없으면 미제출 무단결석이다. */
+/** 칸 하나의 표시 상태. 팀장 입력 주차가 마감될 때까지 기록도 승인 대기 제출도 없으면 미제출(상태는 미기록)이다. */
+// shortcut: 백엔드와 다르게 마감 뒤 미제출을 결석으로 계산하지 않음, 백엔드가 같은 기획으로 바뀌면 이 주석을 지움
 function cellStateOf(schedule: AdvSchedule, week: WeekRow, member: AdvMember, teamWeek: TeamWeek) {
   const status = teamWeek.records.get(member.enrollment_id)?.status ?? null;
   const isMissing =
@@ -103,7 +104,7 @@ function cellStateOf(schedule: AdvSchedule, week: WeekRow, member: AdvMember, te
     teamWeek.submission?.status !== 'PENDING';
   return {
     status,
-    effective_status: isMissing ? ('UNEXCUSED_ABSENCE' as const) : status,
+    effective_status: status,
     is_missing_submission: isMissing,
   };
 }

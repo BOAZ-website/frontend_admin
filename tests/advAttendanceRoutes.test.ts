@@ -207,16 +207,15 @@ test('주차 출석부는 직접 입력 주차와 팀장 입력 주차를 나누
   );
 });
 
-test('마감 뒤 내지 않은 팀장 입력 주차는 무단결석으로 보이고, 승인 대기면 그렇지 않다', async (t) => {
+test('마감 뒤 내지 않은 팀장 입력 주차는 결석 없이 미제출로만 표시하고, 승인 대기면 표시하지 않는다', async (t) => {
   const { teamOf, login, call } = await setup(t, '2026-08-05');
   login(MASTER);
   const missing = teamOf(WEEK_4, TEAM);
   assert.equal(missing.summary.missing_submission_count, 4);
   assert.ok(
-    missing.members.every(
-      (member) => member.record === null && member.effective_status === 'UNEXCUSED_ABSENCE',
-    ),
+    missing.members.every((member) => member.record === null && member.effective_status === null),
   );
+  assert.deepEqual(missing.summary.status_counts, []);
   assert.equal(teamOf(WEEK_4, ON_TIME_TEAM).summary.missing_submission_count, 0);
 
   const dashboard = call<AdvDashboard>('GET', `${BASE}/adv/sheet?season_id=${SEASON}`);
@@ -226,7 +225,7 @@ test('마감 뒤 내지 않은 팀장 입력 주차는 무단결석으로 보이
   assert.deepEqual(week4, {
     week_id: WEEK_4,
     status: null,
-    effective_status: 'UNEXCUSED_ABSENCE',
+    effective_status: null,
     is_missing_submission: true,
     submission_status: null,
   });
@@ -558,7 +557,7 @@ test('병행을 포기한 회원은 포기 주차부터 대상이 아니고, 항
   assert.equal(submit(first(rest)).item_count, rest.length);
 });
 
-test('휴강 주차도 팀장 입력 주차로 판정하지만 미제출 결석은 없다', async (t) => {
+test('휴강 주차도 팀장 입력 주차로 판정하지만 미제출로 세지 않는다', async (t) => {
   const { db, login, weekSheet, teamOf, call } = await setup(t, '2026-08-12');
   execute(db, 'UPDATE season_week SET is_void = 1 WHERE id = ?', [WEEK_4 + 1]);
   login(MASTER);
@@ -567,7 +566,8 @@ test('휴강 주차도 팀장 입력 주차로 판정하지만 미제출 결석�
   const dashboard = call<AdvDashboard>('GET', `${BASE}/adv/sheet?season_id=${SEASON}`);
   const cells = dashboard.rows.find((row) => row.group_id === TEAM)?.cells;
   assert.equal(cells?.find((c) => c.week_id === WEEK_4 + 1)?.effective_status, null);
-  assert.equal(cells?.find((c) => c.week_id === WEEK_4)?.effective_status, 'UNEXCUSED_ABSENCE');
+  assert.equal(cells?.find((c) => c.week_id === WEEK_4 + 1)?.is_missing_submission, false);
+  assert.equal(cells?.find((c) => c.week_id === WEEK_4)?.is_missing_submission, true);
 });
 
 test('직접 입력은 같은 값이면 그대로 두고, 빈 값이면 기록을 지운다', async (t) => {
