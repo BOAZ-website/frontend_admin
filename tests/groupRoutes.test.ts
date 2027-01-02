@@ -979,6 +979,15 @@ test('ATT-26·41·72·79: 반기 중간에 만든 ADV 팀은 만들기 전에 �
     points: -8,
     cells: 2,
   });
+
+  // 저장된 시각은 UTC다. 한국 시각 월요일 오전 1시에 만들었으면 전날(일요일)에 끝난 13주차는 세지 않는다.
+  const made = resultOf();
+  execute(
+    context.db,
+    "UPDATE admin_group_leader SET assigned_at = '2026-10-11 16:00:00' WHERE enrollment_id = ?",
+    [leader!],
+  );
+  assert.deepEqual(resultOf(), made);
 });
 
 test('ATT-72: 시드 ADV 팀은 반기 시작 전에 만든 팀이라 제출하지 않은 주차를 무단결석으로 센다', async (t) => {

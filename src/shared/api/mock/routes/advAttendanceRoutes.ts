@@ -80,7 +80,7 @@ const LEADER_WEEK_PATH = `${BASE}/leader/groups/:groupId/weeks/:weekId/submissio
 const invalid = (message = '입력값이 올바르지 않습니다.') =>
   new ApiError(400, 'INVALID_INPUT_VALUE', message);
 
-/** 출석부의 팀. created_on은 첫 팀장을 지정한 날(팀을 만든 날)이다. */
+/** 출석부의 팀. created_on은 첫 팀장을 지정한 날(팀을 만든 날, 한국 날짜)이다. 저장된 시각은 UTC다. */
 type SheetTeamRow = AdvTeamRow & { created_on: string };
 
 /** 반기의 ADV 팀. 부문 → 이름 순이고 지운 팀은 뺀다. */
@@ -88,7 +88,7 @@ const teamsOf = (db: Database, seasonId: number): SheetTeamRow[] =>
   queryAll<SheetTeamRow>(
     db,
     `SELECT g.id, g.activity_season_id, g.name, g.track,
-            COALESCE((SELECT substr(MIN(l.assigned_at), 1, 10) FROM admin_group_leader l
+            COALESCE((SELECT date(MIN(l.assigned_at), '+9 hours') FROM admin_group_leader l
                        WHERE l.group_id = g.id), '') AS created_on
        FROM activity_group g JOIN tracks t ON t.code = g.track
       WHERE g.activity_season_id = ? AND g.group_type = 'ADV_TEAM' AND g.deleted_at IS NULL

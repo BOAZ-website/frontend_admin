@@ -126,12 +126,7 @@ export function readAttendanceOverview(
     sessions: loadAdvSessions(db, team),
   }));
   type Team = (typeof advTeams)[number];
-  const advStateOf = (
-    team: Team | undefined,
-    memberId: number,
-    quitOn: string | null,
-    week: Week,
-  ): OverviewCellState => {
+  const advStateOf = (team: Team | undefined, memberId: number, week: Week): OverviewCellState => {
     const teamMember = team?.members.find((member) => member.userId === memberId);
     const session = team?.sessions.find((item) => item.weekNo === week.week_no);
     const record = session?.records.find(
@@ -139,7 +134,7 @@ export function readAttendanceOverview(
     );
     if (record) return { ...BLANK, status: STATUS[record.status], source: 'DIRECT' };
     // ATT-72와 같게, 마감이 지나도록 제출하지 않은 ADV 주차는 무단결석으로 본다.
-    return session?.isMissing && !isAfterParallelQuit(week.end_date, quitOn)
+    return session?.isMissing
       ? { ...BLANK, status: 'UNEXCUSED_ABSENCE', is_missing_submission: true }
       : BLANK;
   };
@@ -170,8 +165,7 @@ export function readAttendanceOverview(
         a.name.localeCompare(b.name, 'ko'),
     )
     .map(({ member_status, parallel_quit_on, ...row }): OverviewRow => {
-      // shortcut: 병행 부문 출결은 BASE 칸만 준다. ADV 병행 출결을 따로 기록하게 되면 더한다.
-      const parallelTrack = row.season_role === 'BASE' ? row.parallel_track : null;
+      const parallelTrack = row.parallel_track;
       // 본래 부문의 기록을 먼저 고른다. 부문을 옮긴 회원만 옮기기 전 부문의 기록을 보인다.
       const recordedTracks = recordedBaseTracks(baseSessions, row.member_id);
       const ownTrack = recordedTracks.has(row.track)
@@ -180,16 +174,17 @@ export function readAttendanceOverview(
       const ownAdvTeams = advTeams.filter((team) =>
         team.members.some((member) => member.userId === row.member_id),
       );
-      const advTeam = ownAdvTeams.find((team) => team.track === row.track) ?? ownAdvTeams[0];
+      // 두 ADV 팀이면 하나는 병행 부문 팀이다(groupRoutes.ts canJoinAdvTeam).
+      const ownAdvTeam = ownAdvTeams.find((team) => team.track !== parallelTrack);
+      const parallelAdvTeam = ownAdvTeams.find((team) => team.track === parallelTrack);
       const stateOf = (week: Week) =>
         row.season_role === 'ADV'
-          ? advStateOf(
-              advTeam,
-              row.member_id,
-              advTeam?.track === row.parallel_track ? parallel_quit_on : null,
-              week,
-            )
+          ? advStateOf(ownAdvTeam, row.member_id, week)
           : baseStateOf(ownTrack, row.member_id, week);
+      const parallelStateOf = (track: string, week: Week) =>
+        row.season_role === 'ADV'
+          ? advStateOf(parallelAdvTeam, row.member_id, week)
+          : baseStateOf(track, row.member_id, week);
       const cells = weeks.flatMap((week) =>
         types.map((type) => {
           const isApplicable = type === row.season_role;
@@ -205,14 +200,15 @@ export function readAttendanceOverview(
                     // shortcut: 포기일부터의 병행 칸은 비운다. 포기 표시 방법이 명세에서 정해지면 맞춘다(ATT-72 협의 항목).
                     ...(isAfterParallelQuit(week.end_date, parallel_quit_on)
                       ? BLANK
-                      : baseStateOf(parallelTrack, row.member_id, week)),
+                      : parallelStateOf(parallelTrack, week)),
                   }
                 : null,
           };
         }),
       );
+      // ATT-72와 같게, 휴강 주차는 BASE만 뺀다. ADV는 기록이 있는 칸만 세어진다(빈 칸은 null).
       const statuses = cells.flatMap((cell, index) =>
-        cell.is_applicable && !columns[index]?.is_void
+        cell.is_applicable && !(columns[index]?.is_void && row.season_role === 'BASE')
           ? [cell.status, ...(cell.parallel ? [cell.parallel.status] : [])]
           : [],
       );

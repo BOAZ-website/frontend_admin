@@ -679,7 +679,7 @@ test('시드의 BASE 기록이 공통 주차 순서로 빠짐없이 점수에 �
   });
   assert.deepEqual(
     [25, 26, 27].map((seasonId) => semesterRecordCounts(db, seasonId).attendance),
-    [503, 971, 1406],
+    [523, 1075, 1406],
   );
 
   // 반기 점수: 회원 id → 세션 점수. 본래 부문과 병행 부문을 함께 센다. 0점은 뺀다.

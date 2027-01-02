@@ -283,7 +283,7 @@ export interface TeamDto {
   /** 현재 그룹장의 회원 id. */
   leaderId: number | null;
   plannedSessions: number | null;
-  /** 첫 그룹장을 지정한 날(YYYY-MM-DD). 그룹은 그룹장과 함께 만들어지므로 그룹을 만든 날이다. BASE 트랙은 빈 값이다. */
+  /** 첫 그룹장을 지정한 날(한국 날짜, YYYY-MM-DD). 그룹은 그룹장과 함께 만들어지므로 그룹을 만든 날이다. BASE 트랙은 빈 값이다. */
   createdAt: string;
 }
 
@@ -309,7 +309,7 @@ const TEAM_SELECT = `SELECT t.*, s.base_term
                                     CASE g.study_kind WHEN 'MENMEN' THEN 'MENTORING' ELSE 'GENERAL' END AS kind,
                                     CASE p.period_type WHEN 'SEMESTER' THEN '학기' ELSE '방학' END AS period,
                                     e.member_id AS leader_id, g.planned_sessions,
-                                    (SELECT substr(MIN(assigned_at), 1, 10) FROM admin_group_leader
+                                    (SELECT date(MIN(assigned_at), '+9 hours') FROM admin_group_leader
                                       WHERE group_id = g.id) AS created_on
                                FROM activity_group g
                                LEFT JOIN season_period p ON p.id = g.season_period_id

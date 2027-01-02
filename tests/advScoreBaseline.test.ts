@@ -106,7 +106,7 @@ test('ADV 점수와 출결 현황이 기준값과 같다', async (t) => {
   for (const id of [25, 26, 27] as const) assert.deepEqual(snapshotOf(id), ADV_BASELINE[id].lines);
 });
 
-test('반기의 출결 기록 수와 휴강 영향 기록 수가 옛 표를 읽던 때와 같다', async (t) => {
+test('반기의 출결 기록 수와 휴강 영향 기록 수가 기준값과 같다', async (t) => {
   const { db } = await setup(t);
   for (const id of [25, 26, 27] as const) {
     assert.equal(semesterRecordCounts(db, id).attendance, ADV_BASELINE[id].attendance);
@@ -240,8 +240,45 @@ test('휴강 뒤 주차의 ADV 기록은 그 공통 주차 칸에 나오고, 그
   assert.equal(semester?.totalScore, -4);
 });
 
+test('휴강 주차의 ADV 공식 기록은 점수(ATT-72)와 출결 종합(ATT-79)이 똑같이 세고, BASE 기록은 둘 다 뺀다', async (t) => {
+  const { db, get } = await setup(t);
+  const countsOf = () => {
+    const { data: scores } = get<{ data: SeasonScores }>(`${BASE}/seasons/27/scores`);
+    const { data: overview } = get<{ data: AttendanceOverview }>(`${BASE}/seasons/27/overview`);
+    return new Map(
+      scores.rows.map(({ enrollment_id, member_id, season_role, attendance }) => {
+        const summary = overview.rows.find((row) => row.enrollment_id === enrollment_id)
+          ?.summaries[0];
+        // BASE 출석률은 두 조회의 대상 주차가 달라(미기록 주차) 출석 수만 비교한다.
+        const isAdv = season_role === 'ADV';
+        assert.deepEqual(
+          [summary?.present_count, isAdv && summary?.attendance_rate],
+          [attendance.present_count, isAdv && attendance.attendance_rate],
+        );
+        return [member_id, attendance.present_count];
+      }),
+    );
+  };
+  const before = countsOf();
+  execute(db, 'UPDATE season_week SET is_void = 1 WHERE activity_season_id = 27 AND week_no = 1');
+  const after = countsOf();
+  // 회원 25(ADV)와 89(BASE)은 1주차에 출석했다.
+  assert.equal(after.get(25), before.get(25));
+  assert.equal(after.get(89), before.get(89)! - 1);
+});
+
 test('미제출 수는 출석부(ATT-41), 점수(ATT-72), 출결 종합(ATT-79)이 같고 직접 입력 주차는 세지 않는다', async (t) => {
-  const { get } = await setup(t);
+  const { db, get } = await setup(t);
+  // 회원 25(118번 팀, 분석)를 엔지니어링 병행으로 바꿔 120번 팀에도 넣는다. 두 팀을 모두 세야 한다.
+  execute(
+    db,
+    "UPDATE member_enrollment SET parallel_track = 'ENGINEERING' WHERE activity_season_id = 27 AND member_id = 25",
+  );
+  execute(
+    db,
+    `INSERT INTO group_membership (group_id, enrollment_id)
+     SELECT 120, id FROM member_enrollment WHERE activity_season_id = 27 AND member_id = 25`,
+  );
   const missingOf = () => {
     const { data: scores } = get<{ data: SeasonScores }>(`${BASE}/seasons/27/scores`);
     const { data: overview } = get<{ data: AttendanceOverview }>(`${BASE}/seasons/27/overview`);
@@ -255,7 +292,8 @@ test('미제출 수는 출석부(ATT-41), 점수(ATT-72), 출결 종합(ATT-79)�
       attendance.missing_submission_count,
       overview.rows
         .find((row) => row.enrollment_id === enrollment_id)
-        ?.cells.filter((cell) => cell.is_missing_submission).length,
+        ?.cells.flatMap((cell) => [cell, cell.parallel])
+        .filter((cell) => cell?.is_missing_submission).length,
     ]);
   };
   // 3주차까지 끝난 날. 119번 팀은 2, 3주차 기록이 없지만 운영지원팀이 직접 입력하는 주차다.
@@ -266,4 +304,22 @@ test('미제출 수는 출석부(ATT-41), 점수(ATT-72), 출결 종합(ATT-79)�
   assert.ok(counts.some(([sheet]) => sheet! > 0));
   for (const [sheet, score, overview] of counts)
     assert.deepEqual([score, overview], [sheet, sheet]);
+
+  // 118번 팀은 4~11, 13~15주차, 120번 팀은 승인 대기인 4주차를 뺀 5~11, 13~15주차가 미제출이다.
+  const missingOfParallel = () => {
+    const { data } = get<{ data: SeasonScores }>(`${BASE}/seasons/27/scores`);
+    const { data: overview } = get<{ data: AttendanceOverview }>(`${BASE}/seasons/27/overview`);
+    const { attendance } = data.rows.find((row) => row.member_id === 25)!;
+    const row = overview.rows.find((item) => item.member_id === 25);
+    assert.equal(row?.summaries[0]?.attendance_rate, attendance.attendance_rate);
+    assert.equal(row?.summaries[0]?.absence_count, attendance.missing_submission_count);
+    return attendance.missing_submission_count;
+  };
+  assert.equal(missingOfParallel(), 21);
+  // 6주차(8월 10일~16일)에 병행을 포기하면 120번 팀은 5주차만 센다.
+  execute(
+    db,
+    "UPDATE member_enrollment SET parallel_quit_on = '2026-08-12', parallel_quit_type = 'GIVE_UP', parallel_quit_reason = '시험' WHERE activity_season_id = 27 AND member_id = 25",
+  );
+  assert.equal(missingOfParallel(), 12);
 });
