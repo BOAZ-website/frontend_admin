@@ -1,8 +1,7 @@
 /**
- * 회원(member) API. 반기 출결 명단 기준의 회원 검색·이름 검증(팀원·팀장 선택)과
- * member 표의 기수 목록(동아리원 명단의 기수 필터)을 내려준다.
+ * 회원(member) API. 반기 출결 명단 기준의 회원 검색·이름 검증(팀원·팀장 선택)을 내려준다.
  */
-import { listSelectableSemesterUsers, listUserTerms } from '@/entities/user/api/usersRepository';
+import { listSelectableSemesterUsers } from '@/entities/user/api/usersRepository';
 
 import { resolveSemester } from '../queries';
 import type { MockRoute } from '../router';
@@ -41,12 +40,5 @@ export const userRoutes: MockRoute[] = [
         : [];
       return { name, registered: matches.length > 0, matches };
     },
-  },
-  {
-    method: 'GET',
-    pattern: '/api/v1/users/terms',
-    summary:
-      '회원(member)에 있는 기수 목록(중복 없이 큰 기수부터). 동아리원 명단의 기수 필터 선택지로 쓴다',
-    handler: ({ db }) => listUserTerms(db),
   },
 ];

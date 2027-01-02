@@ -1,5 +1,5 @@
 /**
- * 그룹 계정 관리 화면 데이터. 화면을 열 때 진행 중인 그룹의 팀장 계정·현재 반기의 ADV/스터디 팀·회원을 API로 읽고,
+ * 그룹 계정 관리 화면 데이터. 화면을 열 때 진행 중인 그룹의 팀장 계정·현재 반기의 ADV/스터디 팀·명단을 API로 읽고,
  * 계정 발급·비밀번호 초기화도 API로 한 뒤 다시 읽는다.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -14,8 +14,6 @@ import type { RosterEntryDto } from '@/entities/cohort/model/dto';
 import { fetchGroups } from '@/entities/study-team/api/groupApi';
 import { studiesOfRoster, toStudyTeamInfo } from '@/entities/study-team/model/adapters';
 import type { RosterStudy, StudyTeamInfo } from '@/entities/study-team/model/types';
-import { fetchUsers } from '@/entities/user/api/usersApi';
-import type { UserProfile } from '@/entities/user/model/types';
 
 import { leaderEnrollmentIdOf } from './leaderEnrollment';
 
@@ -26,11 +24,10 @@ interface HostsPageSource {
   advTeams: StudyTeamInfo[];
   /** 현재 반기의 BASE 기수. 명단을 다시 읽을 때 쓴다. */
   baseTerm: number | null;
-  /** 현재 반기 명단(ATT-18). 스터디 이름과 유형, 스터디장 이름을 여기서 읽는다. */
+  /** 현재 반기 명단(ATT-18). 스터디 이름과 유형을 여기서 읽는다. */
   roster: RosterEntryDto[];
   /** 명단만 읽지 못했으면 그 오류. 명단이 필요 없는 ADV 쪽은 그대로 보인다. */
   rosterError: unknown;
-  users: UserProfile[];
 }
 
 export interface HostsPageData {
@@ -43,10 +40,9 @@ export interface HostsPageData {
   /** 진행 중인 그룹마다 현재 팀장과 그 계정(표의 행). */
   leaders: GroupLeaderAccount[];
   advTeams: StudyTeamInfo[];
-  studyTeams: (RosterStudy & { leaderName: string })[];
+  studyTeams: RosterStudy[];
   /** 명단을 읽지 못해 스터디 이름·유형을 알 수 없으면 그 오류. 없으면 null. */
   rosterError: unknown;
-  users: UserProfile[];
   /** 계정이 없는 팀장에게 HOST 계정을 발급한다. */
   issueAccount: (input: HostIssueInput) => Promise<void>;
   /** 계정 비밀번호를 운영지원팀이 정한 값으로 초기화한다. */
@@ -60,7 +56,6 @@ const EMPTY_SOURCE: HostsPageSource = {
   baseTerm: null,
   roster: [],
   rosterError: null,
-  users: [],
 };
 
 const fetchRoster = (baseTerm: number): Promise<RosterEntryDto[]> =>
@@ -101,14 +96,13 @@ export function useHostsPageData(): HostsPageData {
     Promise.all([
       fetchGroupLeaderAccounts(),
       loadCurrentSeason(),
-      fetchUsers(),
       // 내 권한은 버튼을 미리 막는 데만 쓴다. 못 읽어도 화면은 열고 재설정 가능 여부는 서버가 판정한다.
       fetchMyAccount().catch(() => null),
     ])
-      .then(([leaders, { teams, baseTerm, roster, rosterError }, users, me]) => {
+      .then(([leaders, { teams, baseTerm, roster, rosterError }, me]) => {
         if (!isCancelled) {
           setState({
-            source: { me, leaders, advTeams: teams, baseTerm, roster, rosterError, users },
+            source: { me, leaders, advTeams: teams, baseTerm, roster, rosterError },
             status: 'ready',
             error: null,
           });
@@ -139,11 +133,7 @@ export function useHostsPageData(): HostsPageData {
   const view = useMemo(
     () => ({
       advTeams: source.advTeams,
-      studyTeams: studiesOfRoster(source.roster).map((study) => {
-        const leader = source.leaders.find(({ teamId }) => teamId === study.id);
-        const entry = source.roster.find(({ userId }) => userId === leader?.leaderUserId);
-        return { ...study, leaderName: entry?.name ?? '' };
-      }),
+      studyTeams: studiesOfRoster(source.roster),
     }),
     [source],
   );
@@ -177,7 +167,6 @@ export function useHostsPageData(): HostsPageData {
     retry,
     me: source.me,
     leaders: source.leaders,
-    users: source.users,
     rosterError: source.rosterError,
     ...view,
     issueAccount,

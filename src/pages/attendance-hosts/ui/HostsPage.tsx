@@ -116,7 +116,6 @@ export function HostsPage() {
     leaders,
     advTeams,
     studyTeams,
-    users,
     rosterError,
     issueAccount,
     resetPassword,
@@ -151,23 +150,21 @@ export function HostsPage() {
     if (deliveryModal) deliveryTextRef.current?.focus();
   }, [deliveryModal]);
 
-  // 계정 API가 준 행(진행 중인 그룹의 현재 팀장)에 팀 이름·유형과 팀장의 기수·부문을 붙인다.
+  // 계정 API가 준 행(진행 중인 그룹의 현재 팀장)에 팀 이름·유형을 붙인다.
   const rowsByCategory = useMemo(() => {
     const adv = new Map(advTeams.map((team) => [team.id, team]));
     const teams = new Map([...advTeams, ...studyTeams].map((team) => [team.id, team]));
-    const people = new Map(users.map((user) => [user.id, user]));
     const toRow = (leader: (typeof leaders)[number]): LeaderRow => {
       const team = teams.get(leader.teamId);
       const advTeam = adv.get(leader.teamId);
-      const person = people.get(leader.leaderUserId);
       return {
         teamId: leader.teamId,
         teamTitle: team ? studyDisplayName(team) : leader.teamId,
         trackLabel: trackLabelOf(advTeam?.track, advTeam?.cohort) ?? '-',
         studyKind: team?.studyKind,
-        name: person?.name ?? team?.leaderName ?? '-',
-        generation: person ? `${person.term}기` : '-',
-        memberTrack: (person && trackLabelOf(person.track, person.term)) ?? '-',
+        name: leader.leaderName,
+        generation: `${leader.leaderTerm}기`,
+        memberTrack: trackLabelOf(leader.leaderTrack, leader.leaderTerm) ?? '-',
         account: leader.account,
       };
     };
@@ -175,7 +172,7 @@ export function HostsPage() {
       ADV: leaders.filter((leader) => leader.groupType === 'ADV').map(toRow),
       STUDY: leaders.filter((leader) => leader.groupType === 'STUDY').map(toRow),
     };
-  }, [leaders, advTeams, studyTeams, users]);
+  }, [leaders, advTeams, studyTeams]);
 
   const visibleRows = rowsByCategory[activeCategory];
   /** 스터디 이름·유형은 반기 명단에만 있다. 명단을 못 읽으면 스터디 표와 발급을 막고 안내한다. */

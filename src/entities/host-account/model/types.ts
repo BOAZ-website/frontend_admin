@@ -1,3 +1,5 @@
+import type { GroupLeaderAccountResponse } from './dto';
+
 /** 계정의 역할. 운영진(MASTER·SUPER·TEAM)이 팀장이면 HOST 계정을 따로 두지 않고 운영진 계정을 쓴다. */
 export type LeaderAccountRole = 'MASTER' | 'SUPER' | 'TEAM' | 'HOST';
 
@@ -19,6 +21,10 @@ export interface GroupLeaderAccount {
   groupType: 'ADV' | 'STUDY';
   /** 현재 팀장(member.id) */
   leaderUserId: number;
+  /** 팀장의 표시 이름(동명이인 구분값 포함) */
+  leaderName: string;
+  leaderTerm: number;
+  leaderTrack: GroupLeaderAccountResponse['track'];
   /** 팀장의 계정. 없으면 null이고 표에 "발급 필요"로 보인다. */
   account: LeaderAccount | null;
 }

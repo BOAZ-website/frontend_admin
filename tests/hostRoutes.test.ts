@@ -79,6 +79,8 @@ test('표: 진행 중인 그룹마다 현재 팀장과 그 계정을 주고, 계
   assert.equal(row?.study_kind, null);
   assert.equal(row?.member_id, 46);
   assert.deepEqual([row?.admin_id, row?.username, row?.role], [102, 'host_adv_ana1', 'HOST']);
+  // 화면은 팀장 이름·기수·부문을 이 응답에서 읽는다.
+  assert.ok(row?.display_name && row.term && row.track);
   const empty = rowOf('102');
   assert.deepEqual([empty?.admin_id, empty?.username, empty?.role], [null, null, null]);
   assert.ok(rows('STUDY').every((item) => item.group_type === 'STUDY' && item.study_kind));

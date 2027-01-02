@@ -18,6 +18,9 @@ const toGroupLeaderAccount = (row: GroupLeaderAccountResponse): GroupLeaderAccou
   teamId: String(row.group_id),
   groupType: row.group_type === 'ADV_TEAM' ? 'ADV' : 'STUDY',
   leaderUserId: row.member_id,
+  leaderName: row.display_name,
+  leaderTerm: row.term,
+  leaderTrack: row.track,
   account:
     row.admin_id === null || row.username === null || row.role === null
       ? null
