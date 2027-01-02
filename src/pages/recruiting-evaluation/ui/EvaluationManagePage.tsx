@@ -8,6 +8,7 @@ import { useToast } from '@/shared/ui/useToast';
 import {
   DEFAULT_REVIEW_QUERY,
   filterReviewList,
+  isSubmitted,
   type ReviewListQuery,
 } from '../model/applicantList';
 import { registerDraftSnapshot, takeRecoveredDraft } from '../model/draftRecovery';
@@ -24,6 +25,7 @@ import {
 import { FINAL_DECISION_SAVED_MESSAGE, finalDecisionFailureNoticeOf } from '../model/finalDecision';
 import {
   type ApplicantEvaluationDto,
+  type SubmittedApplicantDto,
   type EvaluationDecision,
   type EvaluationTab,
   type MyEvaluationInput,
@@ -89,7 +91,7 @@ export function EvaluationManagePage({
   });
 
   // 지원자 상세와 그 탭. 탭은 이전·다음으로 다른 지원자를 열어도 유지한다.
-  const [selectedApplicant, setSelectedApplicant] = useState<ApplicantEvaluationDto | null>(null);
+  const [selectedApplicant, setSelectedApplicant] = useState<SubmittedApplicantDto | null>(null);
   const [modalTab, setModalTab] = useState<ReviewDetailTab>('review');
 
   // 내 평가 입력 초안과 마지막으로 불러오거나 저장한 값. 둘이 다르면 저장하지 않은 수정이 있다.
@@ -196,7 +198,7 @@ export function EvaluationManagePage({
 
   // 평가 화면을 열고 내 평가(REC-ADMIN-16)를 읽어 폼을 채운다. 없으면(null) 빈 폼으로 둔다.
   async function handleOpenModal(
-    app: ApplicantEvaluationDto,
+    app: SubmittedApplicantDto,
     tab: ReviewDetailTab,
     queueIds: number[],
   ) {
@@ -229,13 +231,13 @@ export function EvaluationManagePage({
   // 서류 평가 목록에서 지원자를 고르면 그 목록 순서로 평가 화면을 연다.
   function handleOpenFromMyList(applicantId: number, orderedIds: number[]) {
     const app = applicants.find((item) => item.id === applicantId);
-    if (app) void handleOpenModal(app, 'review', orderedIds);
+    if (app && isSubmitted(app)) void handleOpenModal(app, 'review', orderedIds);
   }
 
   // 전체 지원 현황 상세의 "평가하기": 그 지원자 부문의 서류 평가 메뉴로 옮기고 평가 화면을 연다.
   function handleEvaluateFromOverview(applicantId: number) {
     const app = applicants.find((item) => item.id === applicantId);
-    if (!app || app.status !== 'SUBMITTED') return;
+    if (!app || !isSubmitted(app)) return;
     onOpenTrack(app.track);
     // 이전·다음은 그 부문 서류 평가 목록의 기본 순서(제출 완료, 제출일 최신순)를 따른다.
     const defaultOrder = filterReviewList(applicants, {
@@ -257,7 +259,8 @@ export function EvaluationManagePage({
     const step = direction === 'PREV' ? -1 : 1;
     const nextId = reviewQueue[(curIdx + step + reviewQueue.length) % reviewQueue.length];
     const nextApp = applicants.find((item) => item.id === nextId);
-    if (nextApp) void leaveAfterSave(() => void handleOpenModal(nextApp, modalTab, reviewQueue));
+    if (nextApp && isSubmitted(nextApp))
+      void leaveAfterSave(() => void handleOpenModal(nextApp, modalTab, reviewQueue));
   }
 
   // 평가 화면에서 목록으로 돌아간다. 저장하지 않은 평가가 있으면 먼저 저장할지 묻는다.
@@ -284,7 +287,7 @@ export function EvaluationManagePage({
   }
 
   async function submitMyEvaluation(
-    applicant: ApplicantEvaluationDto,
+    applicant: SubmittedApplicantDto,
     input: MyEvaluationInput,
   ): Promise<boolean> {
     // 저장 중 메뉴를 옮기면 요청 번호가 바뀐다. 그때는 저장 결과로 닫힌 상세를 다시 열지 않는다.

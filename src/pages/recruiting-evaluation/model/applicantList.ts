@@ -15,6 +15,7 @@ import {
   type ApplicationStatus,
   type EvaluationDecision,
   MILITARY_STATUS_LABELS,
+  type SubmittedApplicantDto,
   TRACK_LABELS,
   type TrackType,
 } from './types';
@@ -60,10 +61,10 @@ const compareSubmittedAt = (a: string | null, b: string | null, order: 1 | -1): 
 };
 
 /** 조건에 맞는 지원자만 남기고 정렬한다. 비어 있는(null) 필드는 검색에서 빠진다. */
-export function filterApplicants(
-  applicants: readonly ApplicantEvaluationDto[],
+export function filterApplicants<T extends ApplicantEvaluationDto>(
+  applicants: readonly T[],
   query: ApplicantListQuery,
-): ApplicantEvaluationDto[] {
+): T[] {
   const keyword = query.search.trim().toLowerCase();
   return applicants
     .filter((applicant) => query.status === 'ALL' || applicant.status === query.status)
@@ -221,10 +222,10 @@ export const MY_EVALUATION_FILTER_LABELS: Record<MyEvaluationFilter, string> = {
 };
 
 /** 내 평가 판정으로 거른다. my_decision이 null이면 미정으로 본다. */
-export function filterByMyEvaluation(
-  applicants: readonly ApplicantEvaluationDto[],
+export function filterByMyEvaluation<T extends ApplicantEvaluationDto>(
+  applicants: readonly T[],
   filter: MyEvaluationFilter,
-): ApplicantEvaluationDto[] {
+): T[] {
   if (filter === 'ALL') return [...applicants];
   return applicants.filter((applicant) => (applicant.my_decision ?? 'PENDING') === filter);
 }
@@ -260,6 +261,10 @@ export const DEFAULT_REVIEW_QUERY: ReviewListQuery = {
   finalDecision: 'ALL',
 };
 
+export const isSubmitted = (
+  applicant: ApplicantEvaluationDto,
+): applicant is SubmittedApplicantDto => applicant.status === 'SUBMITTED';
+
 /**
  * 제출 완료 지원자만 남겨 거르고 정렬한다. 집계 정렬은 같은 값끼리 제출일 최신순을 유지한다.
  * 이전·다음 이동 순서도 이 결과를 따른다.
@@ -267,10 +272,10 @@ export const DEFAULT_REVIEW_QUERY: ReviewListQuery = {
 export function filterReviewList(
   applicants: readonly ApplicantEvaluationDto[],
   query: ReviewListQuery,
-): ApplicantEvaluationDto[] {
+): SubmittedApplicantDto[] {
   const isCountSort = query.sort === 'PASS_COUNT_DESC' || query.sort === 'TOTAL_SCORE_DESC';
   const rows = filterByMyEvaluation(
-    filterApplicants(applicants, {
+    filterApplicants(applicants.filter(isSubmitted), {
       status: 'SUBMITTED',
       track: query.track,
       search: query.search,

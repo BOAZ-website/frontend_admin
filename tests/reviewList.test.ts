@@ -30,9 +30,9 @@ test('최종 판정·내 평가 상태 필터를 함께 걸러낸다', () => {
   }
   const unevaluated = filterReviewList(applicants, {
     ...DEFAULT_REVIEW_QUERY,
-    myFilter: 'UNEVALUATED',
+    myFilter: 'PENDING',
   });
-  assert.ok(unevaluated.every((row) => row.my_decision === null));
+  assert.ok(unevaluated.every((row) => (row.my_decision ?? 'PENDING') === 'PENDING'));
 });
 
 test('합격 평가 많은순은 합격 수, 같으면 총점이 큰 순이고 총점 높은순은 그 반대 순서로 비교한다', () => {

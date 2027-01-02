@@ -1,31 +1,33 @@
+import type { components } from '@/shared/api/schema';
+
+import type { ApplicantAnswerDto, ApplicantEvaluationSummaryDto } from './applicantDto';
 import type { Question } from './types';
-import type { Track } from '@/entities/track/model/track';
 
-/** REC-ADMIN-14의 제출 완료 지원서. CSV에 필요한 실제 응답 필드만 선언한다. */
-export interface ExportApplicant {
-  id: number;
-  user_id: number;
-  track: Track;
-  name: string;
-  email: string;
-  phone: string | null;
-  university: string | null;
-  major: string | null;
-  minor_double_major: string[];
-  last_semester: number | null;
-  military_status: 'COMPLETED_OR_EXEMPT' | 'NOT_COMPLETED' | null;
-  birth_date: string | null;
-  graduation_date: string | null;
-  grad_school_plan: boolean | null;
-  submitted_at: string | null;
-  final_decision: 'PASS' | 'FAIL' | 'HOLD' | 'PENDING';
-}
+/** REC-ADMIN-14의 제출 완료 지원서. CSV에 필요한 실제 응답 필드만 고른다. */
+export type ExportApplicant = Pick<
+  ApplicantEvaluationSummaryDto,
+  | 'id'
+  | 'user_id'
+  | 'track'
+  | 'name'
+  | 'email'
+  | 'phone'
+  | 'university'
+  | 'major'
+  | 'minor_double_major'
+  | 'last_semester'
+  | 'birth_date'
+  | 'graduation_date'
+  | 'grad_school_plan'
+  | 'submitted_at'
+  | 'final_decision'
+> & {
+  // CSV에는 백엔드 병역 값을 그대로 쓴다(화면·임시 DB의 MilitaryStatus와 값이 다르다).
+  military_status: components['schemas']['ApplicantEvaluationResponse']['military_status'] | null;
+};
 
-export type ExportAnswerValue = string | Record<string, string | string[] | null> | null;
-export interface ExportAnswer {
-  question_id: number;
-  answer: ExportAnswerValue;
-}
+export type ExportAnswerValue = ApplicantAnswerDto['answer'];
+export type ExportAnswer = Pick<ApplicantAnswerDto, 'question_id' | 'answer'>;
 export interface ExportAnswersResponse {
   applicant_id: number;
   answers: ExportAnswer[];

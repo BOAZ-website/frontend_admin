@@ -19,7 +19,18 @@ import type {
 interface ApplicantRow
   extends
     Record<string, unknown>,
-    Omit<ApplicantSummaryDto, 'minor_double_major' | 'grad_school_plan'> {
+    Omit<
+      ApplicantSummaryDto,
+      | 'track'
+      | 'name'
+      | 'email'
+      | 'phone'
+      | 'university'
+      | 'minor_double_major'
+      | 'grad_school_plan'
+    >,
+    // 임시 DB에서 NOT NULL인 열.
+    Pick<ApplicantEvaluationSummaryDto, 'track' | 'name' | 'email' | 'phone' | 'university'> {
   minor_double_major: string;
   grad_school_plan: number;
 }
@@ -105,7 +116,8 @@ export function listApplicantEvaluations(
   }));
 }
 
-export type ApplicantKey = Pick<ApplicantSummaryDto, 'id' | 'status' | 'track'>;
+/** 임시 DB의 track은 NOT NULL이다. */
+export type ApplicantKey = Pick<ApplicantSummaryDto, 'id' | 'status'> & { track: Track };
 
 /** 권한과 제출 여부를 볼 때 쓰는 지원서의 기본 값. 없으면 undefined. */
 export function findApplicant(db: Database, id: number): ApplicantKey | undefined {
