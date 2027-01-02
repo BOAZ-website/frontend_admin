@@ -92,7 +92,8 @@ test('ADV 팀과 스터디 시드의 구성원과 그룹장이 반기 명단과 
     queryAll<{ count: number }>(
       db,
       `SELECT COUNT(*) AS count FROM attendance_submission sub
-       JOIN activity_group g ON g.id = sub.group_id WHERE g.activity_season_id = 26`,
+       JOIN activity_group g ON g.id = sub.group_id
+       WHERE g.activity_season_id = 26 AND g.group_type = 'STUDY'`,
     )[0].count,
     94,
   );

@@ -140,7 +140,7 @@ export function activityWeekNosOf<W extends WeekNoInput>(
 }
 
 /** ADV 리더 입력 시작 번호(ADV 활동 주차 번호)가 지금 가리키는 공통 주차. 번호가 없거나 그 주차가 반기에 없으면 null(ATT-02). */
-function advLeaderEntryWeekOf(
+export function advLeaderEntryWeekOf(
   row: SeasonRow,
   weeks: readonly WeekRow[],
   first: FirstWeeks,

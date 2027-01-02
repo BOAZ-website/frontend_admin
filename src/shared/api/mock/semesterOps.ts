@@ -50,10 +50,11 @@ export function semesterRecordCounts(db: Database, cohort: number): SemesterReco
       'SELECT COUNT(*) AS n FROM activity_group WHERE activity_season_id = ? AND deleted_at IS NULL',
     ),
     attendance: countOf(
+      // shortcut: ADV는 옛 표의 기록만 센다. 새 표에도 같은 기록이 있어 두 번 세지 않게 뺀다. 조회를 옮길 때(#372) 바꾼다.
       `SELECT (SELECT COUNT(*) FROM adv_attendance_records r JOIN activity_group g ON g.id = r.team_id
                 WHERE g.activity_season_id = ?1 AND r.status <> 'unmarked')
             + (SELECT COUNT(*) FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
-                WHERE s.activity_season_id = ?1) AS n`,
+                WHERE s.activity_season_id = ?1 AND s.activity_type <> 'ADV') AS n`,
     ),
     events: countOf('SELECT COUNT(*) AS n FROM events WHERE semester_cohort = ?'),
   };

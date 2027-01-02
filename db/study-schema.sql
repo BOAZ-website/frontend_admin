@@ -1,4 +1,4 @@
--- 임시 DB 스키마: 백엔드 출결 ERD의 회차, 세션, 출결 기록, 제출. 스터디와 BASE 출결, 점수 집계가 쓴다.
+-- 임시 DB 스키마: 백엔드 출결 ERD의 회차, 세션, 출결 기록, 제출. BASE, ADV, 스터디가 같이 쓴다.
 -- 기록자, 제출자가 운영진 계정(admin)을 가리켜 admin-schema.sql 다음에 읽는다.
 
 CREATE TABLE study_round (
@@ -123,7 +123,7 @@ CREATE TABLE submission_item (
   held_on TEXT,
   study_row TEXT CHECK (study_row IN ('MENMEN', 'CHINBA', 'GENERAL')),
   enrollment_id INTEGER NOT NULL REFERENCES member_enrollment(id),
-  status TEXT CHECK (status IN ('PRESENT', 'EXCUSED_ABSENCE', 'REMOTE', 'ABSENT_STUDY')),
+  status TEXT CHECK (status IN ('PRESENT', 'LATE', 'EARLY_LEAVE', 'EXCUSED_ABSENCE', 'APPROVED_ABSENCE', 'REMOTE', 'UNEXCUSED_LATE', 'UNEXCUSED_ABSENCE', 'ABSENT_STUDY')),
   UNIQUE (submission_id, slot_key, enrollment_id)
 );
 

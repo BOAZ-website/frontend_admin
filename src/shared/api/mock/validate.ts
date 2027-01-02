@@ -18,6 +18,32 @@ export function readBody(body: unknown): Body {
   return body as Body;
 }
 
+/** 요청 DTO에 없는 필드가 오면 400이다. */
+export function rejectUnknownFields(body: Body, allowed: readonly string[]): void {
+  const unknown = Object.keys(body).find((key) => !allowed.includes(key));
+  if (unknown) throw badRequest(`'${unknown}'는 요청에 없는 필드입니다.`);
+}
+
+/** 경로의 숫자 값. 숫자가 아니면 400 INVALID_PARAMETER_TYPE이다(api-common 공통 에러). */
+export function pathId(value: string): number {
+  if (!/^\d+$/.test(value))
+    throw new ApiError(400, 'INVALID_PARAMETER_TYPE', '경로 값의 형식이 올바르지 않습니다.');
+  return Number(value);
+}
+
+/** 쿼리의 숫자 값. 없으면 null, 숫자가 아니면 400 INVALID_PARAMETER_TYPE이다. */
+export function idQuery(query: URLSearchParams, name: string): number | null {
+  const value = query.get(name);
+  if (!value) return null;
+  if (!/^-?\d+$/.test(value))
+    throw new ApiError(
+      400,
+      'INVALID_PARAMETER_TYPE',
+      `파라미터 '${name}'의 값이 올바르지 않습니다.`,
+    );
+  return Number(value);
+}
+
 export function requiredString(body: Body, key: string): string {
   const value = body[key];
   if (typeof value !== 'string' || value.trim() === '') {

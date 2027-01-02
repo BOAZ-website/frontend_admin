@@ -7,23 +7,26 @@ import type { Database } from 'sql.js';
 
 import type {
   BaseEditBlockedReason,
-  BaseRecord,
-  BaseRecordResult,
   BaseSheet,
   BaseStatus,
-  BaseSummary,
   SaveBaseRecordsResponse,
 } from '@/entities/attendance/api/baseAttendanceApi';
-import {
-  REASON_MAX_LENGTH,
-  REASON_MIN_LETTERS,
-  reasonLetterCount,
-} from '@/entities/attendance/model/reason';
 import { baseTeamId } from '@/entities/study-team/model/db';
 import { isTrack, type Track } from '@/entities/track/model/track';
 import { execute, queryAll } from '@/shared/db/createDatabase';
 import { todayKst } from '@/shared/lib/clock';
 
+import {
+  assertCellList,
+  type CellInput,
+  parseCell,
+  recordsOf,
+  requiredId,
+  type StoredRecord,
+  summaryOf,
+  toRecord,
+  writeCell,
+} from '../attendanceCells';
 import { ApiError, type MockRoute } from '../router';
 import {
   activityWeekNosOf,
@@ -35,7 +38,7 @@ import {
   type WeekRow,
   weekRowsOf,
 } from '../seasonQueries';
-import { type Body, readBody } from '../validate';
+import { idQuery, readBody, rejectUnknownFields } from '../validate';
 import { requireAny } from './adminAccountRoutes';
 import { seasonOfWeek } from './seasonRoutes';
 
@@ -50,9 +53,6 @@ const ALLOWED_STATUSES: readonly BaseStatus[] = [
   'UNEXCUSED_LATE',
   'UNEXCUSED_ABSENCE',
 ];
-/** BASE에서 쓰지 않는 출결 상태. */
-const OTHER_STATUSES: readonly string[] = ['REMOTE', 'ABSENT_STUDY'];
-
 const BLOCKED_MESSAGES: Record<BaseEditBlockedReason, string> = {
   SEASON_ARCHIVED: '종료된 반기는 수정할 수 없습니다.',
   SEASON_NOT_ACTIVE: '진행 중인 반기에서만 입력할 수 있습니다.',
@@ -60,22 +60,12 @@ const BLOCKED_MESSAGES: Record<BaseEditBlockedReason, string> = {
   SEASON_WEEK_VOIDED: '해당 주차는 공통 휴강으로 지정되어 출결을 입력하거나 승인할 수 없습니다.',
 };
 
-const isAllowed = (status: unknown): status is BaseStatus =>
-  ALLOWED_STATUSES.some((allowed) => allowed === status);
-const invalidBody = (message = '입력값이 올바르지 않습니다.') =>
-  new ApiError(400, 'INVALID_INPUT_VALUE', message);
+const invalidBody = () => new ApiError(400, 'INVALID_INPUT_VALUE', '입력값이 올바르지 않습니다.');
 const invalidParameter = () => new ApiError(400, 'INVALID_PARAMETER', '잘못된 요청 값 입니다.');
 const invalidTrack = () =>
   new ApiError(400, 'INVALID_TRACK_SELECTION', '지원 부문을 올바르게 선택해주세요.');
 const invalidType = (name: string) =>
   new ApiError(400, 'INVALID_PARAMETER_TYPE', `파라미터 '${name}'의 값이 올바르지 않습니다.`);
-
-function idQuery(query: URLSearchParams, name: string): number | null {
-  const value = query.get(name);
-  if (!value) return null;
-  if (!/^-?\d+$/.test(value)) throw invalidType(name);
-  return Number(value);
-}
 
 function trackQuery(query: URLSearchParams): Track {
   const value = query.get('track');
@@ -142,21 +132,6 @@ const plannedDateOf = (db: Database, weekId: number, track: Track): string | nul
     [weekId, track],
   )[0]?.held_on ?? null;
 
-interface StoredRecord extends BaseRecord {
-  modifier: string | null;
-  recorded_by: number | null;
-}
-
-function recordsOf(db: Database, sessionId: number): Map<number, StoredRecord> {
-  const rows = queryAll<StoredRecord & Record<string, unknown> & { enrollment_id: number }>(
-    db,
-    `SELECT enrollment_id, id AS record_id, status, modifier, source, recorded_by, version
-       FROM attendance_record WHERE session_id = ? AND enrollment_id IS NOT NULL`,
-    [sessionId],
-  );
-  return new Map(rows.map((row) => [row.enrollment_id, row]));
-}
-
 const cellKey = (sessionId: number, enrollmentId: number) => `${sessionId}:${enrollmentId}`;
 
 /** 그 반기·부문 출석부에서 칸마다 가장 최근 변경 이력의 사유. 지운 칸도 마지막 사유를 준다. */
@@ -172,33 +147,6 @@ function lastReasonsOf(db: Database, seasonId: number, track: Track): Map<string
     [seasonId, track],
   );
   return new Map(rows.map((row) => [cellKey(row.session_id, row.enrollment_id), row.reason]));
-}
-
-const toRecord = (record: StoredRecord | undefined): BaseRecord | null =>
-  record
-    ? {
-        record_id: record.record_id,
-        status: record.status,
-        source: record.source,
-        version: record.version,
-      }
-    : null;
-
-/** 주차 하나의 출결 집계. */
-function summaryOf(
-  roster: readonly RosterRow[],
-  records: ReadonlyMap<number, StoredRecord>,
-): BaseSummary {
-  const statuses = roster.flatMap((row) => records.get(row.enrollment_id)?.status ?? []);
-  return {
-    total_count: roster.length,
-    recorded_count: statuses.length,
-    unrecorded_count: roster.length - statuses.length,
-    status_counts: ALLOWED_STATUSES.map((status) => ({
-      status,
-      count: statuses.filter((item) => item === status).length,
-    })).filter((item) => item.count > 0),
-  };
 }
 
 function baseSheetOf(db: Database, query: URLSearchParams): BaseSheet {
@@ -225,7 +173,9 @@ function baseSheetOf(db: Database, query: URLSearchParams): BaseSheet {
       return {
         week,
         session,
-        records: session ? recordsOf(db, session.id) : new Map<number, StoredRecord>(),
+        records: session
+          ? recordsOf<BaseStatus>(db, session.id)
+          : new Map<number, StoredRecord<BaseStatus>>(),
       };
     });
   return {
@@ -251,7 +201,7 @@ function baseSheetOf(db: Database, query: URLSearchParams): BaseSheet {
         },
         can_edit: blocked === null,
         edit_blocked_reason: blocked,
-        summary: summaryOf(roster, records),
+        summary: summaryOf(roster, records, ALLOWED_STATUSES),
       };
     }),
     rows: roster.map((row) => ({
@@ -270,48 +220,6 @@ function baseSheetOf(db: Database, query: URLSearchParams): BaseSheet {
   };
 }
 
-interface CellInput {
-  enrollment_id: number;
-  status: string | null | undefined;
-  record_id: number | null | undefined;
-  version: number | null | undefined;
-  reason: string | null;
-}
-
-function rejectUnknownFields(body: Body, allowed: readonly string[]): void {
-  const unknown = Object.keys(body).find((key) => !allowed.includes(key));
-  if (unknown) throw invalidBody(`'${unknown}'는 요청에 없는 필드입니다.`);
-}
-
-function requiredId(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value)) throw invalidBody();
-  return value;
-}
-
-const nullableId = (value: unknown): number | null | undefined =>
-  value === undefined || value === null ? value : requiredId(value);
-
-function parseCell(value: unknown): CellInput {
-  const cell = readBody(value);
-  rejectUnknownFields(cell, ['enrollment_id', 'status', 'reason', 'record_id', 'version']);
-  const { status, reason = null } = cell;
-  if (
-    status !== undefined &&
-    status !== null &&
-    !isAllowed(status) &&
-    !(typeof status === 'string' && OTHER_STATUSES.includes(status))
-  )
-    throw invalidBody();
-  if (reason !== null && typeof reason !== 'string') throw invalidBody();
-  return {
-    enrollment_id: requiredId(cell.enrollment_id),
-    status,
-    record_id: nullableId(cell.record_id),
-    version: nullableId(cell.version),
-    reason,
-  };
-}
-
 function parseRecordsBody(value: unknown): { weekId: number; track: Track; cells: CellInput[] } {
   const body = readBody(value);
   rejectUnknownFields(body, ['week_id', 'track', 'cells']);
@@ -321,88 +229,8 @@ function parseRecordsBody(value: unknown): { weekId: number; track: Track; cells
   if (!Array.isArray(body.cells)) throw invalidBody();
   const cells = body.cells.map(parseCell);
   if (!isTrack(track)) throw invalidTrack();
-  if (cells.length === 0 || new Set(cells.map((cell) => cell.enrollment_id)).size !== cells.length)
-    throw invalidBody();
+  assertCellList(cells);
   return { weekId, track, cells };
-}
-
-const snapshotOf = (record: StoredRecord | undefined): string | null =>
-  record
-    ? JSON.stringify({
-        status: record.status,
-        modifier: record.modifier,
-        source: record.source,
-        recorded_by: record.recorded_by,
-        version: record.version,
-      })
-    : null;
-
-/** 칸 하나를 판정하고 저장한다(ATT-38). */
-function writeCell(
-  db: Database,
-  sessionId: number,
-  isInRoster: boolean,
-  cell: CellInput,
-  actorId: number,
-): BaseRecordResult {
-  const { enrollment_id, status, record_id, version, reason } = cell;
-  const before = recordsOf(db, sessionId).get(enrollment_id);
-  const result = (
-    outcome: BaseRecordResult['result'],
-    error_code: BaseRecordResult['error_code'],
-    record: StoredRecord | undefined,
-  ): BaseRecordResult => ({ enrollment_id, result: outcome, error_code, record: toRecord(record) });
-
-  if (
-    !isInRoster ||
-    (status !== null && !isAllowed(status)) ||
-    record_id === undefined ||
-    version === undefined ||
-    (record_id === null) !== (version === null) ||
-    (reason !== null && [...reason].length > REASON_MAX_LENGTH)
-  )
-    return result('INVALID', 'INVALID_INPUT_VALUE', undefined);
-  if (record_id !== (before?.record_id ?? null) || version !== (before?.version ?? null))
-    return result('CONFLICT', 'OPTIMISTIC_LOCK_CONFLICT', before);
-  if (status === (before?.status ?? null)) return result('UNCHANGED', null, before);
-  if (before && reasonLetterCount(reason ?? '') < REASON_MIN_LETTERS)
-    return result('INVALID', 'INVALID_INPUT_VALUE', before);
-
-  if (status === null)
-    execute(db, 'DELETE FROM attendance_record WHERE id = ?', [before?.record_id ?? null]);
-  else if (before)
-    execute(
-      db,
-      `UPDATE attendance_record
-          SET status = ?, source = 'DIRECT', recorded_by = ?, version = version + 1, updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?`,
-      [status, actorId, before.record_id],
-    );
-  else
-    execute(
-      db,
-      `INSERT INTO attendance_record (session_id, enrollment_id, status, source, recorded_by, updated_at)
-       VALUES (?, ?, ?, 'DIRECT', ?, CURRENT_TIMESTAMP)`,
-      [sessionId, enrollment_id, status, actorId],
-    );
-  const after = recordsOf(db, sessionId).get(enrollment_id);
-  execute(
-    db,
-    `INSERT INTO attendance_record_history
-       (record_id, session_id, enrollment_id, action, before_json, after_json, reason, actor_admin_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      before?.record_id ?? after?.record_id ?? null,
-      sessionId,
-      enrollment_id,
-      !after ? 'DELETE' : before ? 'UPDATE' : 'CREATE',
-      snapshotOf(before),
-      snapshotOf(after),
-      before ? (reason?.trim() ?? null) : null,
-      actorId,
-    ],
-  );
-  return result(!after ? 'DELETED' : before ? 'UPDATED' : 'CREATED', null, after);
 }
 
 function saveRecords(db: Database, body: unknown, actorId: number): SaveBaseRecordsResponse {
@@ -422,11 +250,17 @@ function saveRecords(db: Database, body: unknown, actorId: number): SaveBaseReco
   if (!session) throw new Error(`BASE 출석부를 만들지 못했습니다: ${weekId}, ${track}`);
   const enrollmentIds = new Set(roster.map((row) => row.enrollment_id));
   const results = cells.map((cell) =>
-    writeCell(db, session.id, enrollmentIds.has(cell.enrollment_id), cell, actorId),
+    writeCell(db, {
+      sessionId: session.id,
+      isEditable: enrollmentIds.has(cell.enrollment_id),
+      cell,
+      actorId,
+      allowed: ALLOWED_STATUSES,
+    }),
   );
   return {
     session: { session_id: session.id, held_on: session.held_on },
-    summary: summaryOf(roster, recordsOf(db, session.id)),
+    summary: summaryOf(roster, recordsOf<BaseStatus>(db, session.id), ALLOWED_STATUSES),
     results,
   };
 }
