@@ -393,7 +393,7 @@ function calculate(
         : [];
     const team = ownTeams[0];
     let missing = 0;
-    // 공식 기록만 센다. 기록이 없는 주차는 미제출이면 건수만 세고, 승인 대기를 포함해 모두 출석률에서 뺀다(ATT-79와 같다).
+    // 공식 기록을 세고 미제출은 무단결석으로 센다. 승인 대기처럼 그 밖의 빈 주차는 출석률에서 뺀다(ATT-79와 같다).
     const advStatuses = ownTeams.flatMap((own) => {
       const teamMember = own.members.find((member) => member.userId === identity.member_id);
       return own.sessions.flatMap((session) => {
@@ -401,8 +401,9 @@ function calculate(
           return [];
         const record = session.records.find((item) => item.memberId === teamMember?.id);
         if (record) return [record.status];
-        if (session.isMissing) missing++;
-        return [];
+        if (!session.isMissing) return [];
+        missing++;
+        return ['unexcusedAbsent' as const];
       });
     });
     const statuses =

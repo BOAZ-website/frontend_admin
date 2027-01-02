@@ -970,18 +970,18 @@ test('ATT-26·41·72·79: 반기 중간에 만든 ADV 팀은 만들기 전에 �
     cells: 0,
   });
 
-  // 만든 주(14주차)와 다음 주(15주차)가 제출 없이 끝나면 미제출로만 세고 감점하지 않는다.
+  // 만든 주(14주차)와 다음 주(15주차)가 제출 없이 끝나면 무단결석이다.
   t.mock.timers.setTime(new Date('2026-10-26T12:00:00+09:00').getTime());
   assert.deepEqual(resultOf(), {
     sheetCells: 2,
-    unexcused: 0,
+    unexcused: 2,
     missing: 2,
-    points: 0,
+    points: -8,
     cells: 2,
   });
 });
 
-test('ATT-72: 시드 ADV 팀은 반기 시작 전에 만든 팀이라 제출하지 않은 주차를 미제출로 센다', async (t) => {
+test('ATT-72: 시드 ADV 팀은 반기 시작 전에 만든 팀이라 제출하지 않은 주차를 무단결석으로 센다', async (t) => {
   // 5주차까지 끝난 날.
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-08-12T12:00:00+09:00') });
   const { db, data } = await setup(`${seed}\n${devSeedSql}`);

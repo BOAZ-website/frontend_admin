@@ -125,7 +125,6 @@ export function advScheduleOf(db: Database, season: SeasonRow): AdvSchedule {
  * 마감이 지나도록 팀장이 내지 않은 주차인지. 직접 입력 주차, 휴강, 승인 대기, 팀을 만들기 전에 끝난 주차는 아니다.
  * 출석부(ATT-41), 점수(ATT-72), 출결 종합(ATT-79)이 같이 쓴다. 기록이 있거나 출결 대상이 아닌 팀원은 부르는 쪽에서 뺀다.
  */
-// shortcut: 백엔드와 다르게 마감 뒤 미제출을 결석으로 계산하지 않음, 백엔드가 같은 기획으로 바뀌면 이 주석을 지움
 export const isAdvWeekMissing = (
   schedule: AdvSchedule,
   week: WeekRow,

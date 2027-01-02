@@ -19,7 +19,7 @@ interface AdvSession {
   periodType: PeriodTypeValue;
   startDate: string;
   endDate: string;
-  /** 미제출 주차인지. 기록이 없는 출결 대상만 미제출로 센다. */
+  /** 미제출 주차인지. 기록이 없는 출결 대상만 미제출 무단결석으로 센다. */
   isMissing: boolean;
   records: SessionDto['records'];
 }

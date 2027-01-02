@@ -2,7 +2,7 @@
 import type { Database } from 'sql.js';
 
 import { execute, queryAll } from '@/shared/db/createDatabase';
-import { todayKst } from '@/shared/lib/clock';
+import { nowKst, todayKst } from '@/shared/lib/clock';
 
 import { ApiError } from './router';
 import type { Body } from './validate';
@@ -14,6 +14,9 @@ export const isLateSubmission = (submittedAt: string, weekEnd: string): boolean 
 /** 한국 시각 ISO 문자열(`+09:00`). 명세의 일시 칸 형식이다. */
 export const kstIso = (time: number) =>
   `${new Date(time + 9 * 3_600_000).toISOString().slice(0, 19)}+09:00`;
+
+/** 제출 시각. 마감 판정(todayKst)과 같은 시계를 써야 개발용 기준 날짜에서도 지각 판정이 맞는다. */
+export const submittedAtNow = (): string => `${nowKst()}+09:00`;
 
 /** 증빙 보관 기간(ATT-45 설계요약 기본안 6개월). 지나면 파일이 없는 것으로 본다. */
 const EVIDENCE_RETENTION_MONTHS = 6;

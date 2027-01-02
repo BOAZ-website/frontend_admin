@@ -163,7 +163,7 @@ test('ADV 직접 입력은 바로 점수에 들어가고, 승인 대기 제출�
   assert.deepEqual(weeksOf(''), [1, 2, 3, 4, 21]);
   assert.deepEqual(weeksOf('학기'), [21]);
 
-  // 120번 팀의 4주차는 승인 대기라, 끝나도 미제출로 세지 않고 출석률의 대상 주차에도 넣지 않는다.
+  // 120번 팀의 4주차는 승인 대기라, 끝나도 무단결석으로 세지 않고 출석률의 대상 주차에도 넣지 않는다.
   t.mock.timers.setTime(new Date('2026-08-05T12:00:00+09:00').getTime());
   const pending = get<{ data: SeasonScores }>(`${BASE}/seasons/27/scores`).data.rows.find(
     (row) => row.member_id === 34,

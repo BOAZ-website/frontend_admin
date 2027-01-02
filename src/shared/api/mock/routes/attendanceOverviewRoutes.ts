@@ -138,9 +138,9 @@ export function readAttendanceOverview(
       (item) => item.memberId === teamMember?.id && item.subType === '' && STATUS[item.status],
     );
     if (record) return { ...BLANK, status: STATUS[record.status], source: 'DIRECT' };
-    // ATT-72와 같게, 마감이 지나도록 제출하지 않은 ADV 주차는 미제출로만 표시한다.
+    // ATT-72와 같게, 마감이 지나도록 제출하지 않은 ADV 주차는 무단결석으로 본다.
     return session?.isMissing && !isAfterParallelQuit(week.end_date, quitOn)
-      ? { ...BLANK, is_missing_submission: true }
+      ? { ...BLANK, status: 'UNEXCUSED_ABSENCE', is_missing_submission: true }
       : BLANK;
   };
 

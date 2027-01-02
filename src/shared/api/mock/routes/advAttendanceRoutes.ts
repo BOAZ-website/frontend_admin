@@ -67,6 +67,7 @@ import {
   evidenceOf,
   isLateSubmission,
   kstIso,
+  submittedAtNow,
   saveEvidences,
 } from '../submissionEvidence';
 import { idQuery, pathId, readBody, rejectUnknownFields } from '../validate';
@@ -97,7 +98,7 @@ const teamsOf = (db: Database, seasonId: number): SheetTeamRow[] =>
 
 type TeamWeek = ReturnType<ReturnType<typeof loadAdvTeamWeeks>>;
 
-/** 칸 하나의 표시 상태. 팀장 입력 주차가 마감될 때까지 기록도 승인 대기 제출도 없으면 미제출(상태는 미기록)이다. */
+/** 칸 하나의 표시 상태. 팀장 입력 주차가 마감될 때까지 기록도 승인 대기 제출도 없으면 미제출 무단결석이다. */
 function cellStateOf(
   schedule: AdvSchedule,
   team: SheetTeamRow,
@@ -112,7 +113,7 @@ function cellStateOf(
     isAdvWeekMissing(schedule, week, teamWeek.submission, team.created_on);
   return {
     status,
-    effective_status: status,
+    effective_status: isMissing ? ('UNEXCUSED_ABSENCE' as const) : status,
     is_missing_submission: isMissing,
   };
 }
@@ -419,7 +420,7 @@ function submitWeek(
   if (files.length === 0 && !evidenceOf(db, before?.id ?? null).photo)
     throw new ApiError(400, 'SUBMISSION_EVIDENCE_REQUIRED', '사진을 첨부해 주세요.');
 
-  const now = kstIso(Date.now());
+  const now = submittedAtNow();
   // 다시 내도 처음 낸 사람(submitted_by)은 그대로 둔다.
   if (before)
     execute(

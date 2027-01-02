@@ -22,6 +22,7 @@ import {
   isEvidenceExpired,
   isLateSubmission,
   kstIso,
+  submittedAtNow,
   saveEvidences,
   submissionActor,
 } from '../submissionEvidence';
@@ -917,7 +918,7 @@ studyAttendanceRoutes.push(
       )
         throw new ApiError(400, 'SUBMISSION_EVIDENCE_REQUIRED', 'PDF를 첨부해 주세요.');
       const files = evidenceFilesOf(photo, pdf);
-      const now = kstIso(Date.now());
+      const now = submittedAtNow();
       if (before)
         execute(
           db,
