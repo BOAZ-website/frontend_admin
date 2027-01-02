@@ -565,12 +565,7 @@ function newbieStudyMissingOf(db: Database, seasonId: number) {
 const hasAttendance = (db: Database, seasonId: number, memberId: number) =>
   queryAll(
     db,
-    `SELECT 1 FROM adv_attendance_records r
-       JOIN group_membership gm ON gm.id = r.member_id
-       JOIN member_enrollment e ON e.id = gm.enrollment_id
-      WHERE e.activity_season_id = ?1 AND e.member_id = ?2 AND r.status <> 'unmarked'
-     UNION ALL
-     SELECT 1 FROM attendance_record r JOIN member_enrollment e ON e.id = r.enrollment_id
+    `SELECT 1 FROM attendance_record r JOIN member_enrollment e ON e.id = r.enrollment_id
       WHERE e.activity_season_id = ?1 AND e.member_id = ?2
      UNION ALL
      SELECT 1 FROM submission_item i JOIN member_enrollment e ON e.id = i.enrollment_id
@@ -1061,11 +1056,8 @@ export const seasonRoutes: MockRoute[] = [
       const hasRecords =
         queryAll(
           db,
-          `SELECT 1 FROM adv_attendance_records r JOIN activity_group g ON g.id = r.team_id
-            WHERE g.activity_season_id = ?1 AND r.status <> 'unmarked'
-           UNION ALL
-           SELECT 1 FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
-            WHERE s.activity_season_id = ?1 LIMIT 1`,
+          `SELECT 1 FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
+            WHERE s.activity_season_id = ? LIMIT 1`,
           [id],
         ).length > 0;
       if (row.status !== 'DRAFT' || hasRecords) {

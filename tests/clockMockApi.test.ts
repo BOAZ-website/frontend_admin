@@ -9,6 +9,7 @@ import test, { after, before, mock } from 'node:test';
 import initSqlJs from 'sql.js';
 import { createServer, type ViteDevServer } from 'vite';
 
+import type { AdvLeaderWeek } from '../src/entities/attendance/api/advLeaderApi';
 import type { SeasonWeek } from '../src/entities/cohort/model/seasonDto';
 import { devSeedSql, schemaSql as schema, seedSql as seed } from './dbSql';
 
@@ -80,6 +81,8 @@ async function setup() {
     return response.data;
   };
   return {
+    db,
+    router,
     canArchive: () => {
       const readiness = data(`${BASE}/seasons/27/archive-readiness`);
       assert.ok(typeof readiness === 'object' && readiness !== null && 'can_archive' in readiness);
@@ -132,6 +135,24 @@ test('주차의 is_current·is_closed가 기준 날짜를 따른다', async () =
   assert.equal(moved.find((week) => week.week_id === currentId)?.is_current, false);
   assert.ok(real.some((week) => !week.is_closed));
   assert.ok(moved.every((week) => week.is_closed));
+});
+
+test('ADV 팀장 제출 시각이 기준 날짜를 따라 마감 전 제출이 지각이 되지 않는다', async () => {
+  const { db, router } = await setup();
+  const path = `${BASE}/leader/groups/101/weeks/104/submission`;
+  const items = db
+    .exec('SELECT enrollment_id FROM group_membership WHERE group_id = 101')[0]!
+    .values.map(([enrollment_id]) => ({ enrollment_id, status: 'PRESENT' }));
+  const photo = { type: 'image/png', size: 1, dataUrl: 'data:image/png;base64,AA==' };
+  // db/admin-seed.sql의 101번 팀장 계정.
+  router.dispatch(db, 'PUT', '/api/v1/mock/admin-session', { accountId: 102 });
+  // 실제 시각은 12월 1일이고, 기준 날짜는 4주차(7월 27일~8월 2일) 안이다.
+  stored = '2026-07-30';
+  router.dispatch(db, 'PUT', path, { data: { version: null, items }, photo });
+  const { data } = router.dispatch(db, 'GET', path, undefined) as { data: AdvLeaderWeek };
+  stored = null;
+  assert.equal(data.submission.submitted_at?.slice(0, 10), '2026-07-30');
+  assert.equal(data.submission.is_late, false);
 });
 
 test('종료 반기의 보관 점수는 기준 날짜를 바꿔도 같다', async () => {

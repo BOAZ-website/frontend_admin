@@ -208,14 +208,13 @@ function maxUsedRoundOf(db: Database, groupId: number): number {
   );
 }
 
-/** 공식 출결이 있는 그룹인지. ADV 팀은 출결을 입력했거나 제출한 주차가 있으면 그렇게 본다. */
+/** 공식 출결이 있는 그룹인지. 직접 입력한 기록이나 승인된 제출이 있으면 그렇게 본다. */
 function isGroupInUse(db: Database, groupId: number): boolean {
   return (
     queryAll(
       db,
-      `SELECT 1 FROM adv_attendance_records WHERE team_id = ?1 AND status <> 'unmarked'
-       UNION ALL
-       SELECT 1 FROM adv_attendance_sessions WHERE team_id = ?1 AND submitted = 1
+      `SELECT 1 FROM attendance_session s JOIN attendance_record a ON a.session_id = s.id
+        WHERE s.activity_type = 'ADV' AND s.group_id = ?1
        UNION ALL
        SELECT 1 FROM study_round r
          JOIN attendance_session s ON s.study_round_id = r.id
@@ -430,18 +429,11 @@ function assertAdvAssignable(
 const lastInsertId = (db: Database) =>
   queryAll<{ id: number }>(db, 'SELECT last_insert_rowid() AS id')[0].id;
 
-/** 구성원을 넣는다. ADV 팀은 이미 만든 주차마다 미정 출결도 만든다(출결 표는 기록이 있는 칸만 고칠 수 있다). */
 function addMembership(db: Database, groupId: number, enrollmentId: number): void {
   execute(db, 'INSERT INTO group_membership (group_id, enrollment_id) VALUES (?, ?)', [
     groupId,
     enrollmentId,
   ]);
-  execute(
-    db,
-    `INSERT INTO adv_attendance_records (team_id, week_id, member_id)
-     SELECT team_id, week_id, ? FROM adv_attendance_sessions WHERE team_id = ?`,
-    [lastInsertId(db), groupId],
-  );
 }
 
 /** ADV 팀 생성(ATT-26). 저장한 팀의 id를 돌려준다. */
@@ -472,6 +464,7 @@ function createAdvTeamGroup(db: Database, seasonId: number, input: Body): number
     [seasonId, name, track],
   );
   const id = lastInsertId(db);
+  // shortcut: 옛 ADV 출결 관리 화면은 이 표에 주차가 있는 칸만 바꾼 값을 바로 보여 줌, 화면을 옮기면 삭제
   execute(
     db,
     'INSERT INTO adv_attendance_sessions (team_id, week_id) SELECT ?, id FROM weeks ORDER BY week_num',
@@ -720,7 +713,7 @@ export const groupRoutes: MockRoute[] = [
         "UPDATE activity_group SET deleted_at = datetime('now'), version = version + 1 WHERE id = ?",
         [group.id],
       );
-      // 미정만 남은 ADV 주차 출결은 함께 지운다(기록은 외래 키로 지워진다).
+      // 옛 경로로 저장한 ADV 출결은 함께 지운다(기록은 외래 키로 지워진다).
       execute(db, 'DELETE FROM adv_attendance_sessions WHERE team_id = ?', [group.id]);
       revokeLeader(db, group.id);
       cleanupHostAccounts(db, [group.leader_member_id]);
@@ -730,7 +723,7 @@ export const groupRoutes: MockRoute[] = [
   {
     method: 'POST',
     pattern: `${BASE}/groups/:groupId/memberships`,
-    summary: 'ATT-29 구성원 추가(반기 명단의 enrollment_id). 만들어진 주차마다 미정 출결이 생긴다',
+    summary: 'ATT-29 구성원 추가(반기 명단의 enrollment_id)',
     audit: groupAudit('TEAM_MEMBER_ADD'),
     handler: ({ db, params, body }) => {
       requireGroupWrite(db);
@@ -797,7 +790,7 @@ export const groupRoutes: MockRoute[] = [
           'GROUP_HAS_PENDING_SUBMISSIONS',
           '승인 대기 중인 제출에 포함된 회원입니다. 제출을 처리한 뒤 해제해 주세요.',
         );
-      // ADV 팀은 그 구성원의 주차 출결도 함께 지워진다(외래 키).
+      // ADV 팀은 옛 경로로 저장한 그 구성원의 출결도 함께 지워진다(외래 키).
       execute(db, 'DELETE FROM group_membership WHERE group_id = ? AND enrollment_id = ?', [
         group.id,
         enrollmentId,

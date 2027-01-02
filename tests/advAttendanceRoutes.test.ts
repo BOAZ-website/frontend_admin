@@ -116,7 +116,7 @@ const cell = (enrollmentId: number, status: string | null, over: object = {}) =>
 });
 
 // 옛 표를 지울 때(#372) 이 테스트도 같이 지운다.
-test('옛 ADV 시드와 새 표의 확정 출결이 같다', async (t) => {
+test('옛 ADV 시드와 새 표의 확정 출결이 같다(종료 반기는 옛 표에 있는 16주차까지)', async (t) => {
   const { db } = await setup(t);
   const old = queryAll(
     db,
@@ -135,7 +135,12 @@ test('옛 ADV 시드와 새 표의 확정 출결이 같다', async (t) => {
     db,
     `SELECT s.group_id, s.week_id, r.enrollment_id, r.status
        FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
-      WHERE s.activity_type = 'ADV' ORDER BY 1, 2, 3`,
+       JOIN season_week w ON w.id = s.week_id
+      WHERE s.activity_type = 'ADV'
+        AND (s.activity_season_id = ? OR w.start_date <= (
+          SELECT MAX(d.date) FROM cohort_week_dates d WHERE d.cohort = s.activity_season_id))
+      ORDER BY 1, 2, 3`,
+    [SEASON],
   );
   assert.ok(old.length > 0);
   // 날짜로 이어지지 않아 빠진 옛 기록이 없는지 전체 수로도 본다.
@@ -217,6 +222,7 @@ test('마감 뒤 내지 않은 팀장 입력 주차는 무단결석으로 보이
       (member) => member.record === null && member.effective_status === 'UNEXCUSED_ABSENCE',
     ),
   );
+  assert.deepEqual(missing.summary.status_counts, []);
   assert.equal(teamOf(WEEK_4, ON_TIME_TEAM).summary.missing_submission_count, 0);
 
   const dashboard = call<AdvDashboard>('GET', `${BASE}/adv/sheet?season_id=${SEASON}`);
@@ -567,6 +573,7 @@ test('휴강 주차도 팀장 입력 주차로 판정하지만 미제출 결석�
   const dashboard = call<AdvDashboard>('GET', `${BASE}/adv/sheet?season_id=${SEASON}`);
   const cells = dashboard.rows.find((row) => row.group_id === TEAM)?.cells;
   assert.equal(cells?.find((c) => c.week_id === WEEK_4 + 1)?.effective_status, null);
+  assert.equal(cells?.find((c) => c.week_id === WEEK_4 + 1)?.is_missing_submission, false);
   assert.equal(cells?.find((c) => c.week_id === WEEK_4)?.effective_status, 'UNEXCUSED_ABSENCE');
 });
 

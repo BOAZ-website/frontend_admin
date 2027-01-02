@@ -6,8 +6,10 @@
  *   · BASE의 휴강 주차와 병행 부문의 포기일부터의 주차는 뺀다(seasonScoreRoutes.ts의 calculate와 같은 조건)
  *   · 병행 가점, 감점은 넣지 않는다. 출결 관리 탭의 총점은 출결로 생긴 점수만이다(ATT-72)
  *   · period(방학·학기)를 주면 그 기간의 주차만 계산한다
- *   · BASE의 weekNum은 공통 주차 번호다(ADV와 스터디는 옛 주차 번호)
+ *   · BASE의 weekNum은 공통 주차 번호다(ADV는 ADV 활동 주차 번호, 스터디는 옛 주차 번호)
+ *   · ADV의 기간은 공통 주차의 기간(방학·학기)으로 가르고, 시작하지 않은 주차는 기록이 있을 때만 준다
  * 점수 규칙은 DB(score_rules)에서 반기 시작일에 적용되던 버전을 쓴다.
+ * shortcut: ADV의 휴강 주차는 활동 주차 번호가 없어 직접 입력한 기록이 있어도 빠진다. ADV 화면을 ERD 점수 API로 옮기면 ADV를 이 API에서 뺀다.
  * shortcut: BASE 줄은 옛 주차 번호로 방학과 학기를 가른다. BASE 화면을 /admin/attendance/base로 옮기면(#372) BASE를 이 API에서 뺀다.
  */
 import type { Database } from 'sql.js';
@@ -23,6 +25,7 @@ import type { StudyPeriod } from '@/entities/study-team/model/dto';
 import { queryAll } from '@/shared/db/createDatabase';
 import { todayKst } from '@/shared/lib/clock';
 
+import { loadAdvSessions } from '../advRecords';
 import {
   type BaseSession,
   countedBaseWeeks,
@@ -85,20 +88,26 @@ function teamScores(
   const baseSessions = (isBase ? loadBaseSessions(db, seasonId) : []).filter(
     (session) => (weekNum === undefined || session.week_no === weekNum) && isInPeriod(session),
   );
-  const sessions = (isBase ? [] : loadSessions(db, team)).filter(
-    (session) =>
-      session.weekStatus !== 'UPCOMING' &&
-      (weekNum === undefined || session.weekNum === weekNum) &&
-      (periodWeekNums === undefined || periodWeekNums.has(session.weekNum)),
+  const advSessions = () =>
+    loadAdvSessions(db, team).flatMap(({ activityNo, periodType, startDate, endDate, records }) =>
+      activityNo !== null &&
+      (startDate <= todayKst() || records.length > 0) &&
+      (period === undefined || periodType === PERIOD_TYPE_OF[period])
+        ? [{ weekNum: activityNo, endDate, records }]
+        : [],
+    );
+  const studySessions = () =>
+    loadSessions(db, team)
+      .filter(
+        (session) =>
+          session.weekStatus !== 'UPCOMING' &&
+          (periodWeekNums === undefined || periodWeekNums.has(session.weekNum)),
+      )
+      .map((session) => ({ ...session, endDate: undefined }));
+  const sessions = (isBase ? [] : team.group === 'ADV' ? advSessions() : studySessions()).filter(
+    (session) => weekNum === undefined || session.weekNum === weekNum,
   );
   const subTypes: readonly SubType[] = team.kind === 'MENTORING' ? MENTORING_SUB_TYPES : [''];
-  const weekOf = new Map(
-    queryAll<{ week_no: number; end_date: string }>(
-      db,
-      'SELECT week_no, end_date FROM season_week WHERE activity_season_id = ?',
-      [seasonId],
-    ).map((week) => [week.week_no, week]),
-  );
   const enrollments = new Map(enrollmentsOf(db, seasonId).map((row) => [row.member_id, row]));
 
   const rows = listMembers(db, team).flatMap((member) =>
@@ -117,8 +126,7 @@ function teamScores(
         points: regularWeekPoints(rule, status ?? 'unmarked'),
       }));
       const groupWeeks = sessions.flatMap((session) => {
-        const week = weekOf.get(session.weekNum);
-        if (team.group === 'ADV' && isAfterParallelQuit(week?.end_date, quitOn)) return [];
+        if (isAfterParallelQuit(session.endDate, quitOn)) return [];
         const status =
           session.records.find(
             (record) => record.memberId === member.id && record.subType === subType,

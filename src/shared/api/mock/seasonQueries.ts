@@ -415,11 +415,10 @@ export function enrollmentsOf(
             e.season_role, e.menmen_joined, e.parallel_track, e.note, e.deleted_at,
             e.parallel_quit_on, e.parallel_quit_type, e.parallel_quit_reason,
             e.version,
-            (EXISTS (SELECT 1 FROM adv_attendance_records r
-                       JOIN group_membership gm ON gm.id = r.member_id
-                       JOIN activity_group g ON g.id = gm.group_id
-                      WHERE gm.enrollment_id = e.id AND g.track = e.parallel_track
-                        AND r.status <> 'unmarked')
+            (EXISTS (SELECT 1 FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
+                       JOIN activity_group g ON g.id = s.group_id
+                      WHERE r.enrollment_id = e.id AND s.activity_type = 'ADV'
+                        AND g.track = e.parallel_track)
              OR EXISTS (SELECT 1 FROM attendance_record r JOIN attendance_session s ON s.id = r.session_id
                          WHERE r.enrollment_id = e.id AND s.activity_type = 'BASE'
                            AND s.track = e.parallel_track)) AS has_parallel_attendance,
@@ -428,10 +427,7 @@ export function enrollmentsOf(
                   AND EXISTS (${PARALLEL_DONE_SQL('BASE')})
                   AND EXISTS (${PARALLEL_DONE_SQL('ADV')}) THEN 1
                  ELSE 0 END AS is_parallel_completed,
-            (EXISTS (SELECT 1 FROM adv_attendance_records r
-                       JOIN group_membership gm ON gm.id = r.member_id
-                      WHERE gm.enrollment_id = e.id AND r.status <> 'unmarked')
-             OR EXISTS (SELECT 1 FROM attendance_record sr WHERE sr.enrollment_id = e.id)
+            (EXISTS (SELECT 1 FROM attendance_record sr WHERE sr.enrollment_id = e.id)
              OR EXISTS (SELECT 1 FROM submission_item si WHERE si.enrollment_id = e.id)) AS has_attendance
        FROM member_enrollment e JOIN member u ON u.id = e.member_id
       WHERE ${where.join(' AND ')}

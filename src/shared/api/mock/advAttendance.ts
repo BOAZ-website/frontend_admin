@@ -121,6 +121,23 @@ export function advScheduleOf(db: Database, season: SeasonRow): AdvSchedule {
   };
 }
 
+/**
+ * 마감이 지나도록 팀장이 내지 않은 주차인지. 직접 입력 주차, 휴강, 승인 대기, 팀을 만들기 전에 끝난 주차는 아니다.
+ * 출석부(ATT-41), 점수(ATT-72), 출결 종합(ATT-79)이 같이 쓴다. 기록이 있거나 출결 대상이 아닌 팀원은 부르는 쪽에서 뺀다.
+ */
+export const isAdvWeekMissing = (
+  schedule: AdvSchedule,
+  week: WeekRow,
+  submission: AdvSubmissionRow | undefined,
+  teamCreatedOn: string,
+  today: string = todayKst(),
+): boolean =>
+  week.is_void === 0 &&
+  week.end_date < today &&
+  week.end_date >= teamCreatedOn &&
+  submission?.status !== 'PENDING' &&
+  schedule.isLeaderEntry(week);
+
 export interface AdvSubmissionRow extends Record<string, unknown> {
   id: number;
   group_id: number;

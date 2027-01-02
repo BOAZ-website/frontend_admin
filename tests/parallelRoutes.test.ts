@@ -239,11 +239,16 @@ function joinAdvTeam(
     [id, memberId],
   );
   if (!attended) return;
-  execute(db, "INSERT INTO adv_attendance_sessions (team_id, week_id) VALUES (?, 'w1')", [id]);
   execute(
     db,
-    `INSERT INTO adv_attendance_records (team_id, week_id, member_id, status)
-     SELECT group_id, 'w1', id, 'present' FROM group_membership WHERE group_id = ?`,
+    "INSERT INTO attendance_session (activity_season_id, activity_type, week_id, group_id) VALUES (27, 'ADV', 101, ?)",
+    [id],
+  );
+  execute(
+    db,
+    `INSERT INTO attendance_record (session_id, enrollment_id, status, source)
+     SELECT s.id, gm.enrollment_id, 'PRESENT', 'DIRECT'
+       FROM attendance_session s JOIN group_membership gm ON gm.group_id = s.group_id WHERE s.group_id = ?`,
     [id],
   );
 }
