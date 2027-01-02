@@ -4061,7 +4061,7 @@ export function InternalCategoryAttendancePage({
             </>
           }
         >
-          <div className="grid gap-5 text-xs lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] lg:gap-6">
+          <div className="grid gap-5 text-xs lg:grid-cols-2 lg:gap-6">
             <div className="flex min-w-0 flex-col gap-6">
               {termPeriod === 'VACATION' && (
                 // 멘멘 스터디를 고르면 배치 부문을 스터디 종류 오른쪽 칸에 제목과 함께 보인다.
@@ -4313,7 +4313,7 @@ export function InternalCategoryAttendancePage({
           }
         >
           {/* 왼쪽은 팀 정보(이름, 계획 회차), 오른쪽은 팀원 명단이다. */}
-          <div className="grid gap-5 text-xs lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] lg:gap-6">
+          <div className="grid gap-5 text-xs lg:grid-cols-2 lg:gap-6">
             <div className="flex min-w-0 flex-col gap-6">
               <div className={isGroupSettings ? 'flex items-start gap-3' : 'grid gap-4'}>
                 <div className="min-w-0 flex-1">
