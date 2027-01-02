@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useState } from 'react';
 
 import { displayNameOf } from '@/entities/club-member/model/nameSuffix';
 import type {
@@ -8,14 +7,10 @@ import type {
   StudyEntryRow,
   StudyEntryStatus,
 } from '@/entities/attendance/api/studyLeaderApi';
-import { EditToggleButton } from '@/entities/attendance/ui/EditToggleButton';
 import type { AttendanceStatus } from '@/entities/attendance/model/types';
 import { WeekHeading } from '@/entities/attendance/ui/WeekHeading';
 import { getCurrentTrackLabel, getTrackLabel, groupByTrack } from '@/entities/track/model/track';
-import { isApiError } from '@/shared/api/apiError';
-import { alertApiError } from '@/shared/lib/alertApiError';
 import { formatFileSize } from '@/shared/lib/file';
-import { confirmLeave, registerLeaveGuard } from '@/shared/lib/leaveGuard';
 import { DatePickerField } from '@/shared/ui/DatePickerField';
 import { EmptyState } from '@/shared/ui/empty/EmptyState';
 import { FadeOverflowText } from '@/shared/ui/FadeOverflowText';
@@ -34,10 +29,17 @@ import { INDEX_WIDTH } from '@/shared/ui/table/columnWidths';
 import { useColumnResize } from '@/shared/ui/table/useColumnResize';
 import { useToast } from '@/shared/ui/useToast';
 
-import { useStudyInputData, type StudyInputState } from '../model/useStudyInputData';
-import { PdfSlot, PhotoLightbox, PhotoSlot } from './EvidenceSlots';
+import { totalSizeError } from '../model/photoFile';
 import {
-  CancelEditButton,
+  blockedTextOf,
+  moveAfterConfirm,
+  useDraftLeaveGuard,
+  useFileDraft,
+  useSubmitRequest,
+} from '../model/submissionDraft';
+import { useStudyInputData, type StudyInputState } from '../model/useStudyInputData';
+import { PdfSlot, PhotoLightbox } from './EvidenceSlots';
+import {
   HostListHeader,
   InputPageHeader,
   InputSplitLayout,
@@ -46,10 +48,9 @@ import {
   PanelHeader,
   StatusButtons,
   StatusText,
-  SubmissionLabel,
-  SubmitIconButton,
   TeamCard,
 } from './InputPageParts';
+import { SubmissionEditToggle, SubmissionHeader, SubmissionPhoto } from './SubmissionParts';
 
 /** 출결 선택지(서버의 allowed_statuses)의 글자와 버튼 색. */
 const STUDY_STATUS: Record<StudyEntryStatus, { label: string; tone: AttendanceStatus }> = {
@@ -61,13 +62,6 @@ const ROW_LABEL: Record<StudyEntryRow, string> = {
   CHINBA: '친바',
   GENERAL: '일반',
 };
-const BLOCKED_LABEL: Record<string, string> = {
-  WEEK_NOT_STARTED: '아직 시작하지 않은 주차입니다.',
-  SEASON_WEEK_VOIDED: '휴강 주차입니다.',
-  SUBMISSION_ALREADY_CONFIRMED: '이미 승인된 출결입니다.',
-  SEASON_NOT_ACTIVE: '진행 중인 반기가 아닙니다.',
-  PERIOD_ENDED: '스터디 진행 기간이 끝났습니다.',
-};
 
 type MemberColumnId = 'index' | 'name' | 'year' | 'type' | 'status' | 'count';
 /** 팀원 표를 처음 그릴 때의 열 너비(px). 누적 출석은 최소 폭이고 남는 폭을 채운다. */
@@ -78,22 +72,6 @@ const DEFAULT_COL_WIDTHS: Record<MemberColumnId, number> = {
   type: 64,
   status: 150,
   count: 120,
-};
-
-interface FileDraft {
-  file: File;
-  /** 미리 보기용 주소(URL.createObjectURL). 바꾸거나 지울 때 풀어 준다. */
-  url: string;
-}
-
-const draftOf = (file: File): FileDraft => ({ file, url: URL.createObjectURL(file) });
-const releaseDraft = (draft: FileDraft | null) => {
-  if (draft) URL.revokeObjectURL(draft.url);
-};
-
-/** 회차·스터디·기간을 바꾸면 입력 초안이 사라지므로, 제출하지 않은 입력이 있으면 먼저 묻는다. */
-const moveAfterConfirm = (move: () => void) => {
-  if (confirmLeave(move)) move();
 };
 
 interface StudyInputPageProps {
@@ -327,10 +305,11 @@ function StudyRoundPanel({
     );
   const [statusDraft, setStatusDraft] = useState(initialStatuses);
   const [heldOnDraft, setHeldOnDraft] = useState(round.suggested_held_on ?? '');
-  const [photoDraft, setPhotoDraft] = useState<FileDraft | null>(null);
-  const [pdfDraft, setPdfDraft] = useState<FileDraft | null>(null);
+  const [photoDraft, setPhotoDraft] = useFileDraft();
+  const [pdfDraft, setPdfDraft] = useFileDraft();
   const [isEditing, setIsEditing] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  // 다른 사람이 먼저 제출했을 때만 다시 읽는다.
+  const { isSubmitting, send } = useSubmitRequest(['OPTIMISTIC_LOCK_CONFLICT'], onConflict);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [isPdfPreviewOpen, setIsPdfPreviewOpen] = useState(false);
   const { showToast, toastNode } = useToast();
@@ -342,9 +321,7 @@ function StudyRoundPanel({
   const isWritable = canWrite && round.can_submit;
   // 처음 제출하기 전에는 바로 입력하고, 제출한 뒤에는 수정 모드(연필 버튼)에서만 고친다.
   const canEdit = isWritable && (status === null || isEditing);
-  const blockedText = round.blocked_reason
-    ? (BLOCKED_LABEL[round.blocked_reason] ?? round.blocked_reason)
-    : null;
+  const blockedText = blockedTextOf(round.blocked_reason);
   const slots = round.members.flatMap((member) =>
     member.study_rows.map((row) => ({ key: `${member.enrollment_id}:${row}`, member, row })),
   );
@@ -355,19 +332,7 @@ function StudyRoundPanel({
     pdfDraft !== null ||
     heldOnDraft !== (round.suggested_held_on ?? '') ||
     slots.some(({ key }) => statusDraft[key] !== savedStatuses[key]);
-  // 제출하지 않은 입력이 있으면 새로고침·탭 닫기와 다른 메뉴·회차·스터디로 옮기기 전에 묻는다(R12-14).
-  useEffect(() => {
-    if (!isDirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    const unregister = registerLeaveGuard(() =>
-      window.confirm('제출하지 않은 스터디 출결을 버리고 이동할까요?'),
-    );
-    return () => {
-      window.removeEventListener('beforeunload', warn);
-      unregister();
-    };
-  }, [isDirty]);
+  useDraftLeaveGuard(isDirty, '제출하지 않은 스터디 출결을 버리고 이동할까요?');
 
   const photoUrl = photoDraft?.url ?? round.evidences.photo?.url ?? null;
   const pdfUrl = pdfDraft?.url ?? round.evidences.pdf?.url ?? null;
@@ -393,13 +358,12 @@ function StudyRoundPanel({
               ? '활동 사진을 등록해 주세요.'
               : round.pdf_required && !pdfUrl
                 ? 'PDF 파일을 등록해 주세요.'
-                : null;
+                : totalSizeError([photoDraft?.file, pdfDraft?.file]);
 
   async function submit(): Promise<void> {
     if (submitBlock !== null) return;
-    setIsSubmitting(true);
-    try {
-      await onSubmit(
+    await send(() =>
+      onSubmit(
         {
           version: round.submission.version,
           ...(isGeneral ? { held_on: heldOnDraft } : {}),
@@ -413,19 +377,11 @@ function StudyRoundPanel({
         },
         photoDraft?.file ?? null,
         pdfDraft?.file ?? null,
-      );
-    } catch (cause) {
-      alertApiError(cause);
-      // 다른 사람이 먼저 제출했을 때만 다시 읽는다. 그 밖의 실패는 입력한 값을 그대로 둔다(R10-4).
-      if (isApiError(cause, { code: 'OPTIMISTIC_LOCK_CONFLICT' })) onConflict();
-    } finally {
-      setIsSubmitting(false);
-    }
+      ),
+    );
   }
 
   function cancelEdit() {
-    releaseDraft(photoDraft);
-    releaseDraft(pdfDraft);
     setPhotoDraft(null);
     setPdfDraft(null);
     setStatusDraft(initialStatuses());
@@ -447,59 +403,30 @@ function StudyRoundPanel({
 
   return (
     <>
-      {headerSlot &&
-        createPortal(
-          isEditing ? (
-            <CancelEditButton onClick={cancelEdit} />
-          ) : (
-            <>
-              <SubmissionLabel
-                label={
-                  status === 'CONFIRMED'
-                    ? '승인 완료'
-                    : status === 'PENDING'
-                      ? '승인 대기'
-                      : '미제출'
-                }
-              />
-              {status === null && canWrite && (
-                <SubmitIconButton blockedReason={submitBlock} onClick={() => void submit()} />
-              )}
-            </>
-          ),
-          headerSlot,
-        )}
+      <SubmissionHeader
+        slot={headerSlot}
+        status={status}
+        isEditing={isEditing}
+        canWrite={canWrite}
+        submitBlock={submitBlock}
+        onCancelEdit={cancelEdit}
+        onSubmit={() => void submit()}
+      />
 
       <div
         className={
           showPdf || showHeldOn ? 'flex w-full flex-col items-center gap-3 py-2' : 'contents'
         }
       >
-        <PhotoSlot
-          url={photoUrl}
+        <SubmissionPhoto
+          draft={photoDraft}
+          savedUrl={round.evidences.photo?.url ?? null}
           alt={`${groupName} ${round.round_no}회차 인증 사진`}
-          isEditMode={canEdit && !isSubmitting}
           canChange={canEdit && !isSubmitting}
-          emptyMessage={
-            canEdit
-              ? '사진을 등록해 주세요'
-              : status === null && blockedText
-                ? blockedText
-                : '등록된 사진이 없습니다'
-          }
-          onSelect={(file) => {
-            releaseDraft(photoDraft);
-            setPhotoDraft(draftOf(file));
-          }}
-          // 이미 제출한 사진은 지울 수 없고 바꾸기만 한다(재제출 때 사진을 빼면 그대로 둔다).
-          onRemove={
-            photoDraft
-              ? () => {
-                  releaseDraft(photoDraft);
-                  setPhotoDraft(null);
-                }
-              : undefined
-          }
+          canEdit={canEdit}
+          status={status}
+          blockedText={blockedText}
+          onChange={setPhotoDraft}
           onZoom={() => setIsLightboxOpen(true)}
         />
 
@@ -511,18 +438,10 @@ function StudyRoundPanel({
             canChange={canEdit && !isSubmitting}
             emptyMessage={canEdit ? '파일을 업로드해 주세요' : '등록된 파일이 없습니다'}
             onSelect={(file) => {
-              releaseDraft(pdfDraft);
-              setPdfDraft(draftOf(file));
+              setPdfDraft(file);
               showToast('PDF를 첨부했습니다. 제출해야 저장됩니다.');
             }}
-            onRemove={
-              pdfDraft
-                ? () => {
-                    releaseDraft(pdfDraft);
-                    setPdfDraft(null);
-                  }
-                : undefined
-            }
+            onRemove={pdfDraft ? () => setPdfDraft(null) : undefined}
             onPreview={() => setIsPdfPreviewOpen(true)}
           />
         )}
@@ -583,25 +502,16 @@ function StudyRoundPanel({
                     width={resize.widthOf('count')}
                     minWidth={DEFAULT_COL_WIDTHS.count}
                   >
-                    {/* 연필로 수정을 시작하고, 수정 중에는 같은 자리의 체크로 저장한다. */}
-                    {(isEditing || (status !== null && isWritable)) && (
-                      <EditToggleButton
-                        isInHeadCell
-                        isEditing={isEditing}
-                        doneLabel="저장"
-                        blockedReason={isEditing ? submitBlock : null}
-                        onClick={() => (isEditing ? void submit() : setIsEditing(true))}
-                      />
-                    )}
-                    {/* 승인됐거나 기간이 지나 고칠 수 없으면 연필을 흐리게 두고 이유를 보인다. */}
-                    {status !== null && canWrite && !isWritable && (
-                      <EditToggleButton
-                        isInHeadCell
-                        isEditing={false}
-                        doneLabel="저장"
-                        blockedReason={blockedText ?? '수정할 수 없는 회차입니다.'}
-                      />
-                    )}
+                    <SubmissionEditToggle
+                      status={status}
+                      isEditing={isEditing}
+                      canWrite={canWrite}
+                      isWritable={isWritable}
+                      submitBlock={submitBlock}
+                      lockedReason={blockedText ?? '수정할 수 없는 회차입니다.'}
+                      onEdit={() => setIsEditing(true)}
+                      onSubmit={() => void submit()}
+                    />
                   </MemberTh>
                 </tr>
               </thead>

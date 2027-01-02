@@ -29,6 +29,7 @@ import { ATTEND_STATUS_STYLES } from '@/entities/attendance/ui/attendStatusButto
 type Period = '방학' | '학기';
 
 const PERIODS: readonly Period[] = ['방학', '학기'];
+const VOID_WEEK_LABEL = '휴강 주차';
 
 interface InputPageHeaderProps {
   title: string;
@@ -74,6 +75,8 @@ interface NumberTabBarProps {
     title: string;
     isBlocked?: boolean;
     isFuture?: boolean;
+    /** 휴강 주차. 분홍 탭과 말풍선으로 알린다. 고를 수 없는 주차는 isBlocked 모양이 먼저다. */
+    isVoid?: boolean;
   }[];
   activeId: number;
   onSelect: (id: number) => void;
@@ -93,26 +96,43 @@ export function NumberTabBar({ items, activeId, onSelect, unit, resetKey }: Numb
     const row = scrollRef.current;
     if (!row) return;
     const active = row.querySelector<HTMLElement>('[aria-pressed="true"]');
+    // 휴강 탭은 말풍선 상자(relative) 안에 있어 offsetLeft로는 줄 안의 위치를 알 수 없다.
+    const activeLeft = active
+      ? row.scrollLeft + active.getBoundingClientRect().left - row.getBoundingClientRect().left
+      : 0;
     row.scrollTo({
-      left: active ? active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2 : 0,
+      left: active ? activeLeft - (row.clientWidth - active.offsetWidth) / 2 : 0,
     });
   }, [scrollRef, resetKey]);
 
   return (
     <ArrowScrollRow scroll={scroll} unit={unit}>
-      {items.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          disabled={item.isBlocked}
-          onClick={() => onSelect(item.id)}
-          title={item.title}
-          aria-pressed={item.id === activeId}
-          className={`${PERIOD_TAB_WIDTH} ${periodTabClass({ unit, isActive: item.id === activeId, isUpcoming: item.isFuture, isBlocked: item.isBlocked })}`}
-        >
-          <span>{item.label}</span>
-        </button>
-      ))}
+      {items.map((item) => {
+        const isVoid = item.isVoid && !item.isBlocked;
+        const isActive = item.id === activeId;
+        const tab = (
+          <button
+            key={item.id}
+            type="button"
+            disabled={item.isBlocked}
+            onClick={() => onSelect(item.id)}
+            title={isVoid ? undefined : item.title}
+            // 색만으로 구분하지 않게 접근 이름에도 상태를 넣는다.
+            aria-label={isVoid ? `${item.label}, ${VOID_WEEK_LABEL}` : undefined}
+            aria-pressed={isActive}
+            className={`${PERIOD_TAB_WIDTH} ${periodTabClass({ unit, isActive, isUpcoming: item.isFuture, isBlocked: item.isBlocked, isVoid })}`}
+          >
+            <span>{item.label}</span>
+          </button>
+        );
+        return isVoid ? (
+          <Tooltip key={item.id} label={VOID_WEEK_LABEL} className="shrink-0">
+            {tab}
+          </Tooltip>
+        ) : (
+          tab
+        );
+      })}
     </ArrowScrollRow>
   );
 }
@@ -400,7 +420,9 @@ export function StatusButtons<T extends string>({
     <div className="flex items-center justify-center w-full px-1">
       <div
         style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
-        className="grid w-full p-0.5 rounded-md bg-slate-100/90 border border-slate-200/60 font-sans select-none gap-0.5 shadow-2xs max-w-[140px] min-w-[130px]"
+        className={`grid w-full p-0.5 rounded-md bg-slate-100/90 border border-slate-200/60 font-sans select-none gap-0.5 shadow-2xs ${
+          options.length > 2 ? 'max-w-[210px] min-w-[195px]' : 'max-w-[140px] min-w-[130px]'
+        }`}
       >
         {options.map((option) => {
           const styleCfg = ATTEND_STATUS_STYLES[option.tone];
@@ -439,11 +461,17 @@ const STATUS_LABEL: Record<AttendanceStatus, string> = {
   unmarked: '미정',
 };
 
-/** 고칠 수 없을 때 표 칸에 보이는 출결 글자. */
-export function StatusText({ status }: { status: AttendanceStatus }) {
+/** 고칠 수 없을 때 표 칸에 보이는 출결 글자. label을 주면 그 글자로 보인다. */
+export function StatusText({
+  status,
+  label = STATUS_LABEL[status],
+}: {
+  status: AttendanceStatus;
+  label?: string;
+}) {
   return (
     <div className="flex items-center justify-center h-8 font-sans text-sm">
-      <span className={ATTEND_STATUS_TEXT[status]}>{STATUS_LABEL[status]}</span>
+      <span className={ATTEND_STATUS_TEXT[status]}>{label}</span>
     </div>
   );
 }

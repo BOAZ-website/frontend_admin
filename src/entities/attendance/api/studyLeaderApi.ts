@@ -28,6 +28,7 @@ export interface LeaderAdvGroup {
   name: string;
   group_type: 'ADV_TEAM';
   track: Track;
+  season: { season_id: number; name: string };
   /** 이번 주. 반기 기간 밖이면 null. 제출 내용은 advLeaderApi.ts(ATT-68·69)로 읽고 낸다. */
   current_target: AdvLeaderTarget | null;
 }

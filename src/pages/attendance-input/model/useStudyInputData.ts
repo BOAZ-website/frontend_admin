@@ -14,6 +14,8 @@ import {
 import { groupByTrack } from '@/entities/track/model/track';
 import { useLoaded, type LoadedState } from '@/shared/lib/useLoaded';
 
+import { useReloadOf } from './submissionDraft';
+
 type Period = '방학' | '학기';
 type SubmitInput = Parameters<typeof submitLeaderStudyRound>[2];
 
@@ -73,10 +75,9 @@ export function useStudyInputData(currentPeriod: Period | null): StudyInputState
       ? selection.roundNo
       : (group.suggested_round_no ?? 1)
     : null;
-  const roundState = useLoaded(
-    group && roundNo !== null ? `${group.group_id}:${roundNo}` : null,
-    loadRound,
-  );
+  const roundKey = group && roundNo !== null ? `${group.group_id}:${roundNo}` : null;
+  const loadedRound = useLoaded(roundKey, loadRound);
+  const roundState = { ...loadedRound, reload: useReloadOf(roundKey, loadedRound.reload) };
 
   async function submit(input: SubmitInput, photo: File | null, pdf: File | null) {
     if (!group || roundNo === null) return;
