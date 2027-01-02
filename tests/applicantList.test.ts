@@ -6,6 +6,7 @@ import {
   DEFAULT_APPLICANT_QUERY,
   displayValue,
   filterApplicants,
+  isSubmitted,
   filterByMyEvaluation,
   isAnswerEmpty,
   minorDoubleMajorText,
@@ -41,8 +42,8 @@ test('제출 상태·트랙·검색어를 함께 거른다', () => {
   const drafts = filterApplicants(applicants, { ...DEFAULT_APPLICANT_QUERY, status: 'DRAFT' });
   assert.ok(drafts.length > 0 && drafts.every((row) => row.status === 'DRAFT'));
 
-  const target = applicants.find((row) => row.status === 'SUBMITTED');
-  assert.ok(target);
+  const target = applicants.find(isSubmitted);
+  assert.ok(target?.email);
   const searched = filterApplicants(applicants, {
     ...DEFAULT_APPLICANT_QUERY,
     track: target.track,

@@ -22,6 +22,7 @@ export type {
   MyEvaluationInput,
   PromoteUsersRequest,
   PromoteUsersResponse,
+  SubmittedApplicantDto,
 } from '@/entities/recruitment/model/applicantDto';
 
 /** 화면 상단 탭. 사이드바 메뉴 3개와 1:1로 대응한다. */

@@ -441,7 +441,7 @@ const handleSave = async () => {
 ```
 
 - 근거: 데이터를 가져오는 방법이 바뀌어도(임시 API → 실제 서버, 캐시 라이브러리 도입) Hook과 API 함수만 고치고 화면 파일은 그대로 둘 수 있음. `client.ts`가 시간 초과(10초), 오류 응답 읽기, 응답 없는 성공(204)을 한곳에서 처리함 R7-10(2026-11-23, #92): 비밀번호 변경 요청을 camelCase로 보내고 있어 백엔드 ADMIN-06(snake_case)과 맞지 않았음
-- R7-11(2026-12-30, #424): 생성한 타입은 실행 중 응답을 검사하지 않으므로 `responseData()`와 필드 확인은 그대로 둠. 지금은 내 계정과 사전 알림만 바꿈. 다시 만드는 방법은 `git -C ../backend fetch origin` 뒤 `JAVA_HOME`을 JDK 21로 두고 `npm run generate:types`. 기준 커밋은 `schema.d.ts` 첫 줄에 남음
+- R7-11(2026-12-30, #424): 생성한 타입은 실행 중 응답을 검사하지 않으므로 `responseData()`와 필드 확인은 그대로 둠. 지금은 내 계정, 사전 알림, 콘텐츠, 모집 영역을 바꿈. 다시 만드는 방법은 `git -C ../backend fetch origin` 뒤 `JAVA_HOME`을 JDK 21로 두고 `npm run generate:types`. 기준 커밋은 `schema.d.ts` 첫 줄에 남음
 - 다시 볼 때: 캐시 라이브러리를 들이면 R7-6을 "캐시 무효화"로 바꿈
 
 ## 8. 임시 API와 임시 DB

@@ -31,6 +31,7 @@ import {
   type ApplicantEvaluationDto,
   type PromoteUsersRequest,
   type PromoteUsersResponse,
+  type SubmittedApplicantDto,
   TRACK_LABELS,
   type TrackType,
 } from '../model/types';
@@ -52,7 +53,7 @@ interface MemberRegistrationListProps {
 const COLUMNS: {
   label: string;
   width?: string;
-  value: (row: ApplicantEvaluationDto) => string;
+  value: (row: SubmittedApplicantDto) => string;
 }[] = [
   { label: '이름', width: '96px', value: (row) => displayValue(row.name) },
   { label: '부문', width: '96px', value: (row) => TRACK_LABELS[row.track] },

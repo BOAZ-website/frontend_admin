@@ -76,7 +76,7 @@ export function buildApplicationCsv(track: Track, data: ApplicationExportData): 
       '합격',
       applicant.university ?? '',
       applicant.major ?? '',
-      applicant.minor_double_major.join(', '),
+      applicant.minor_double_major?.join(', ') ?? '',
       String(applicant.last_semester ?? ''),
       applicant.military_status ?? '',
       applicant.birth_date ?? '',

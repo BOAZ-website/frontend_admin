@@ -6,7 +6,12 @@ import { isApiError } from '@/shared/api/apiError';
 import { errorCodeLine } from '@/shared/lib/formatApiError';
 
 import { DEFAULT_REVIEW_QUERY, filterReviewList, type ReviewSort } from './applicantList';
-import type { ApplicantEvaluationDto, PromoteUsersResponse, TrackType } from './types';
+import type {
+  ApplicantEvaluationDto,
+  PromoteUsersResponse,
+  SubmittedApplicantDto,
+  TrackType,
+} from './types';
 
 /** 행 상태. WAITING은 화면의 초기 표시값이고 서버에서 확인한 회원 상태가 아니다. */
 export type RegistrationStatus =
@@ -32,7 +37,7 @@ export const isRetryable = (status: RegistrationStatus): boolean =>
 export function registrationRows(
   applicants: readonly ApplicantEvaluationDto[],
   query: { track: 'ALL' | TrackType; search: string; sort: ReviewSort },
-): ApplicantEvaluationDto[] {
+): SubmittedApplicantDto[] {
   return filterReviewList(applicants, { ...DEFAULT_REVIEW_QUERY, ...query, finalDecision: 'PASS' });
 }
 

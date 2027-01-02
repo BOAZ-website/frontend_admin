@@ -17,7 +17,9 @@ import type {
   MyEvaluationInput,
   PromoteUsersRequest,
   PromoteUsersResponse,
+  SubmittedApplicantDto,
 } from './types';
+import { isSubmitted } from './applicantList';
 
 /** 서류 평가 화면의 서버 데이터와 저장 함수. 화면의 선택·필터·입력 상태는 화면이 따로 가진다. */
 export interface EvaluationDataState {
@@ -37,9 +39,9 @@ export interface EvaluationDataState {
   fetchMyEvaluation: (applicantId: number) => Promise<MyEvaluationDto | null>;
   /** [REC-ADMIN-17] 개인 평가를 저장하고 갱신된 지원자를 돌려준다. 거절되면 ApiError를 던진다. */
   saveMyEvaluation: (
-    applicant: ApplicantEvaluationDto,
+    applicant: SubmittedApplicantDto,
     input: MyEvaluationInput,
-  ) => Promise<ApplicantEvaluationDto>;
+  ) => Promise<SubmittedApplicantDto>;
   /** [REC-ADMIN-18] 지원자별 최종 판정을 바꾼다. 거절되면 ApiError를 던지고 데이터는 그대로 둔다. */
   updateFinalDecision: (applicantId: number, decision: EvaluationDecision) => Promise<void>;
   /** [USER-ADMIN-01] 부원 등록. 200이면 실패 목록을 돌려주고, 4xx·5xx·연결 오류는 ApiError를 던진다. */
@@ -123,9 +125,9 @@ export function useEvaluationData(): EvaluationDataState {
   }, []);
 
   const saveMyEvaluation = async (
-    applicant: ApplicantEvaluationDto,
+    applicant: SubmittedApplicantDto,
     input: MyEvaluationInput,
-  ): Promise<ApplicantEvaluationDto> => {
+  ): Promise<SubmittedApplicantDto> => {
     throwScenarioError(mockScenario(), 'save');
     await applicantApi.saveMyEvaluation(applicant.id, input);
     // 저장은 끝났으므로 집계를 다시 읽지 못해도 저장 실패로 알리지 않는다. 목록을 다시 열면 새로 읽는다.
@@ -134,7 +136,7 @@ export function useEvaluationData(): EvaluationDataState {
       return [];
     });
     return (
-      reloaded.find((item) => item.id === applicant.id) ?? {
+      reloaded.filter(isSubmitted).find((item) => item.id === applicant.id) ?? {
         ...applicant,
         my_decision: input.decision,
       }
